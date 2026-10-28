@@ -242,6 +242,8 @@ static const ModTranslation sModTranslations[]={
  {"CPU tactics preset","Perfil de tácticas de CPU"},
  {"When outmatched uses health, Ki, recent damage and known form tiers. Presets change pressure thresholds and cooldowns. Normal stock costs and model admission still apply. Native keeps the original AI. Training has separate behavior below; online and replays are unchanged.","La desventaja considera salud, Ki, daño reciente y niveles de formas conocidos. El perfil cambia los umbrales y tiempos de espera. Se mantienen costos normales y modelos válidos. Original conserva la IA del juego. El entrenamiento se configura abajo; no se modifica el juego en línea ni las repeticiones."},
  {"Training behavior","Comportamiento en entrenamiento"},
+ {"Tactical retreat and combo rescue","Retirada táctica y rescate de combos"},
+ {"CPUs execute defensive backdashes to create space when low on health or Ki, and attempt vanishing escapes when trapped in enemy hitstun combos.","La CPU realiza retrocesos defensivos para ganar espacio con salud o Ki bajos, e intenta escapes con desaparición al quedar atrapada en combos rivales."},
  {"BT4 mechanics: fatigue, blast, evade","Tácticas BT4: fatiga, onda y evasión"},
  {"CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks.","La CPU vuelve a su forma base tras fatiga prolongada por falta de Ki, usa ondas explosivas de emergencia con salud baja y recibe reservas al esquivar técnicas limpiamente."},
  {"Emergency fusion, fury and pride","Fusión de emergencia, furia y orgullo"},

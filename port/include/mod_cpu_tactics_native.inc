@@ -8,6 +8,7 @@ static unsigned sCpuPolicyLogged;
 static int sCpuFusionEval[12],sCpuFusionChoice[12];
 static int sCpuFuryTicks[12],sCpuPrideTicks[12],sCpuLastHp[12];
 static int sBt4FatigueTicks[12],sBt4BlastCooldown[12],sBt4EvadeSince[12],sBt4EvadeHp[12];
+static int sCpuRetreatCooldown[12],sCpuComboRescueCooldown[12];
 static int ct_is_bonded(int fa, int fb) {
     if (!fa || !fb) return 0;
     if (fa == fb) return 1;
@@ -23,7 +24,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=0;}}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=0;}}
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
@@ -133,6 +134,38 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
      }
     } else { sBt4EvadeSince[i]=0; }
    } else { sBt4EvadeSince[i]=0; }
+  }
+ }
+ if(Port_Setting("cpu_retreat_rescue",0)){
+  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
+   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
+   int act=BtlAct_GetCurrent(c);
+   int maxHp=ct_read(g,4);
+   int ki=ct_read(g,12);
+   if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
+   else if((act==11||act==0||act==10||act==12||act==13) && maxHp>0 && ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000)){
+    int tgt=Port_CamTarget(i);
+    if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
+     BtlActJChr *en=BtlChar_Get(tgt);
+     float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
+     if(p1 && p2){
+      float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
+      if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f){
+       sCpuRetreatCooldown[i]=300;
+       BtlAct_Request(c, 42);
+       fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing\n", i);
+      }
+     }
+    }
+   }
+   if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
+   else if(act>=200 && act<=299 && ki>=10000){
+    sCpuComboRescueCooldown[i]=240;
+    *(int*)((unsigned char*)g+12)-=5000;
+    BtlAct_Request(c, 142);
+    fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);
+   }
   }
  }
 }

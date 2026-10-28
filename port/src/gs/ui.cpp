@@ -2176,6 +2176,9 @@ static void mod_training_settings(){
  bool bt4=Port_Setting("cpu_bt4_tactics",0)!=0;
  if(ImGui::Checkbox(mod_l10n("BT4 mechanics: fatigue, blast, evade"),&bt4)){Port_SettingSave("cpu_bt4_tactics",bt4);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks."));
+ bool retreat=Port_Setting("cpu_retreat_rescue",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("Tactical retreat and combo rescue"),&retreat)){Port_SettingSave("cpu_retreat_rescue",retreat);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs execute defensive backdashes to create space when low on health or Ki, and attempt vanishing escapes when trapped in enemy hitstun combos."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
