@@ -1,5 +1,30 @@
 /* Prior Beta8 form-tier metadata; unknown IDs remain neutral. Actual native slot/admission is always rechecked. */
-static void ct_tier(int chara,int *family,int *tier){*family=0;*tier=-1;switch(chara){
+#ifdef PORT
+extern int Port_Setting(const char *name, int defval);
+extern int Port_ModelFileOk(int id);
+#endif
+static void ct_tier(int chara,int *family,int *tier){
+    *family=0;*tier=-1;
+#ifdef PORT
+    if(Port_Setting("cpu_dbs_form_tiers", 0)){
+        if(chara == 39){ *family=21; *tier=0; return; }
+        if(chara == 40){ *family=21; *tier=1; return; }
+        if(chara == 41){ *family=21; *tier=0; return; }
+        if(chara == 42){ *family=21; *tier=2; return; }
+        if(chara == 43){ *family=21; *tier=3; return; }
+        if(chara == 233 && Port_ModelFileOk(233*10+1424)){ *family=11; *tier=5; return; }
+        if((chara == 158 || chara == 213) && Port_ModelFileOk(158*10+1424)){
+            *family=61; *tier=(chara==213)?1:0; return;
+        }
+        if((chara == 208 || chara == 209) && Port_ModelFileOk(208*10+1424)){
+            *family=62; *tier=(chara==209)?1:0; return;
+        }
+        if((chara == 245 || chara == 251) && Port_ModelFileOk(245*10+1424)){
+            *family=63; *tier=(chara==251)?1:0; return;
+        }
+    }
+#endif
+    switch(chara){
 case 0:*family=8;*tier=0;break;
 case 1:*family=9;*tier=0;break;
 case 2:*family=9;*tier=1;break;

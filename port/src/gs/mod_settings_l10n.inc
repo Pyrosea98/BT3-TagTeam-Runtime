@@ -248,6 +248,8 @@ static const ModTranslation sModTranslations[]={
  {"CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks.","La CPU vuelve a su forma base tras fatiga prolongada por falta de Ki, usa ondas explosivas de emergencia con salud baja y recibe reservas al esquivar técnicas limpiamente."},
  {"Emergency fusion, fury and pride","Fusión de emergencia, furia y orgullo"},
  {"CPUs trigger emergency fusion when health drops below 15%. Bonded allies enter a temporary fury state with full Ki when a teammate falls, and proud fighters refuse to switch out after a KO.","La CPU activa la fusión de emergencia si la salud baja del 15%. Los aliados vinculados entran en furia con Ki al máximo al caer un compañero, y los luchadores orgullosos no piden relevo tras un KO."},
+ {"DBS transformation trees","Árboles de transformación DBS"},
+ {"Integrates DBS progression trees (Trunks Rage, Jiren, Toppo, Cell Max) into CPU form tier evaluation for characters verified in the ISO.","Integra los árboles de progresión DBS (Trunks Rage, Jiren, Toppo, Cell Max) en los niveles de forma de la CPU para personajes verificados en la ISO."},
  {"CPU threat and bodyguard targeting","Prioridad de amenazas y guardaespaldas CPU"},
  {"CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies.","La CPU prioriza al rival mas peligroso por distancia, Ki, ataques especiales y nivel de forma. Si un aliado reanima, el companero mas sano actua de guardaespaldas para interceptar a los rivales que se acerquen."},
 };

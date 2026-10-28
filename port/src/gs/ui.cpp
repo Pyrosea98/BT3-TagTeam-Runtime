@@ -2179,6 +2179,9 @@ static void mod_training_settings(){
  bool retreat=Port_Setting("cpu_retreat_rescue",0)!=0;
  if(ImGui::Checkbox(mod_l10n("Tactical retreat and combo rescue"),&retreat)){Port_SettingSave("cpu_retreat_rescue",retreat);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs execute defensive backdashes to create space when low on health or Ki, and attempt vanishing escapes when trapped in enemy hitstun combos."));
+ bool dbsTiers=Port_Setting("cpu_dbs_form_tiers",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("DBS transformation trees"),&dbsTiers)){Port_SettingSave("cpu_dbs_form_tiers",dbsTiers);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Integrates DBS progression trees (Trunks Rage, Jiren, Toppo, Cell Max) into CPU form tier evaluation for characters verified in the ISO."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
