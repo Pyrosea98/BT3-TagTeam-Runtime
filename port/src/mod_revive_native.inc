@@ -78,3 +78,18 @@ int Port_ReviveCpuHold(int who){
   if(d>=0&&d<=(float)radius*radius)return 1;
  }return 0;
 }
+
+int Port_ReviveGetActive(int team, int *outReviver, float outPos[3]){
+ int i;
+ for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+  if(Port_Team(i)==team&&sRevive[i].target>0&&!sRevive[i].recovering){
+   void *c=BtlChar_Get(i);float *p=c?(float*)BtlChar_GetPos(c):0;
+   if(p){
+    if(outReviver)*outReviver=i;
+    if(outPos){outPos[0]=p[0];outPos[1]=p[1];outPos[2]=p[2];}
+    return 1;
+   }
+  }
+ }
+ return 0;
+}

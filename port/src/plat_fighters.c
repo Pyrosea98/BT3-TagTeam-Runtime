@@ -1743,5 +1743,6 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
  if(target<0||Port_FusionConsumedActor(target)||!Port_TargetHuman(target))return -1;c=BtlChar_Get(target);return c?*(int*)((unsigned char*)c+4):-1;}
 
 #include "mod_revive_native.inc"
+#include "mod_cpu_threat_native.inc"
 #include "mod_assists_native.inc"
 #include "mod_training_health_native.inc"

@@ -242,6 +242,8 @@ static const ModTranslation sModTranslations[]={
  {"CPU tactics preset","Perfil de tácticas de CPU"},
  {"When outmatched uses health, Ki, recent damage and known form tiers. Presets change pressure thresholds and cooldowns. Normal stock costs and model admission still apply. Native keeps the original AI. Training has separate behavior below; online and replays are unchanged.","La desventaja considera salud, Ki, daño reciente y niveles de formas conocidos. El perfil cambia los umbrales y tiempos de espera. Se mantienen costos normales y modelos válidos. Original conserva la IA del juego. El entrenamiento se configura abajo; no se modifica el juego en línea ni las repeticiones."},
  {"Training behavior","Comportamiento en entrenamiento"},
+ {"CPU threat and bodyguard targeting","Prioridad de amenazas y guardaespaldas CPU"},
+ {"CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies.","La CPU prioriza al rival mas peligroso por distancia, Ki, ataques especiales y nivel de forma. Si un aliado reanima, el companero mas sano actua de guardaespaldas para interceptar a los rivales que se acerquen."},
 };
 static const char *mod_l10n(const char *text){
  if(Port_Setting("mod_language",1)!=1)return text;

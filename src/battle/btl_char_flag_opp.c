@@ -593,6 +593,16 @@ void Port_UpdateTarget(void) {
             sPortTargetHold[i]--;
             continue;
         }
+#ifdef PORT
+        if (!Port_TargetHuman(i) && Port_Setting("cpu_threat_bodyguard", 0)) {
+            extern int Port_CpuThreatTarget(int who, int cur);
+            s32 threat = Port_CpuThreatTarget(i, cur);
+            if (threat >= 0) {
+                gPortTarget[i] = threat;
+                continue;
+            }
+        }
+#endif
         for (k = 0; k < count; k++) {
             f32 dist;
 
