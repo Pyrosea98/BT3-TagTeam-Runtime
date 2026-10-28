@@ -6,8 +6,23 @@ typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;} Cp
 static CpuTacticsState sCpuTactics[12];
 static unsigned sCpuPolicyLogged;
 static int sCpuFusionEval[12],sCpuFusionChoice[12];
+static int sCpuFuryTicks[12],sCpuPrideTicks[12],sCpuLastHp[12];
+static int ct_is_bonded(int fa, int fb) {
+    if (!fa || !fb) return 0;
+    if (fa == fb) return 1;
+    int aG = (fa==4||fa==8||fa==9||fa==11||fa==12||fa==13||fa==14||fa==16||fa==10);
+    int bG = (fb==4||fb==8||fb==9||fb==11||fb==12||fb==13||fb==14||fb==16||fb==10);
+    if (aG && bG) return 1;
+    int aV = (fa==2||fa==3||fa==6||fa==7||fa==5||fa==17||fa==20);
+    int bV = (fb==2||fb==3||fb==6||fb==7||fb==5||fb==17||fb==20);
+    if (aV && bV) return 1;
+    if ((fa==15 && (fb==13||fb==14)) || (fb==15 && (fa==13||fa==14))) return 1;
+    return 0;
+}
+static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15); }
+int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=0;}}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=0;}}
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
@@ -23,7 +38,51 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  /* Bounded combat age; keep remaining deadlines when rebasing after many hours. */
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
-}}
+ }
+ if(Port_Setting("cpu_fury_pride_fusion",0)){
+  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+   BtlActJChr *c=BtlChar_Get(i);if(!c)continue;
+   BtlActJGauge *g=BtlMember_GetActiveGauge(c);
+   int hp = g ? g->health : 0;
+   if(sCpuLastHp[i] > 0 && hp <= 0){
+    int deadFam=0,deadTier=0;
+    ct_tier(BtlMember_GetActive(c)->chara, &deadFam, &deadTier);
+    int j;
+    for(j=0;j<BtlChar_GetCount()&&j<12;j++){
+     if(j==i || Port_Team(j)!=Port_Team(i) || Port_TargetHuman(j))continue;
+     BtlActJChr *tm=BtlChar_Get(j);if(!tm)continue;
+     BtlActJGauge *tg=BtlMember_GetActiveGauge(tm);
+     if(!tg || tg->health <= 0)continue;
+     int tFam=0,tTier=0;
+     ct_tier(BtlMember_GetActive(tm)->chara, &tFam, &tTier);
+     if(ct_is_bonded(deadFam, tFam)){
+      sCpuFuryTicks[j] = 300;
+      *(int*)((unsigned char*)tg + 12) = 50000;
+      fprintf(stderr, "bt3: cpu fury: actor%d enraged by fallen teammate%d\n", j, i);
+     }
+    }
+    for(j=0;j<BtlChar_GetCount()&&j<12;j++){
+     if(Port_Team(j)==Port_Team(i) || Port_TargetHuman(j))continue;
+     BtlActJChr *en=BtlChar_Get(j);if(!en)continue;
+     BtlActJGauge *eg=BtlMember_GetActiveGauge(en);
+     if(!eg || eg->health <= 0)continue;
+     int eFam=0,eTier=0;
+     ct_tier(BtlMember_GetActive(en)->chara, &eFam, &eTier);
+     if(ct_is_proud(eFam)){
+      sCpuPrideTicks[j] = 150;
+      fprintf(stderr, "bt3: cpu pride: actor%d pride active after KO\n", j);
+     }
+    }
+   }
+   sCpuLastHp[i] = hp;
+   if(sCpuFuryTicks[i] > 0){
+    sCpuFuryTicks[i]--;
+    if(g && ct_read(g,12) < 40000) *(int*)((unsigned char*)g + 12) = 40000;
+   }
+   if(sCpuPrideTicks[i] > 0) sCpuPrideTicks[i]--;
+  }
+ }
+}
 static int ct_pressure(int hp,int max,int ki,int enemyHp,int enemyMax,int enemyKi,int lastHp,int tierBehind){
  int ownPct,enemyPct,score=0;if(hp<=0||max<=0||enemyHp<=0||enemyMax<=0)return -1;
  ownPct=(int)((long long)hp*100/max);enemyPct=(int)((long long)enemyHp*100/enemyMax);
@@ -106,13 +165,18 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  enemy=BtlChar_Get(target);if(!enemy)return 0;g=BtlMember_GetActiveGauge(c);eg=BtlMember_GetActiveGauge(enemy);
  ct_tier(cid,&family,&tier);ct_tier(BtlMember_GetActive(enemy)->chara,&ef,&et);
  score=ct_pressure(g->health,ct_read(g,4),ct_read(g,12),eg->health,ct_read(eg,4),ct_read(eg,12),sCpuTactics[who].lastHp,et>tier);
- if(score<1&&(long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
+ int isEmergency = 0;
+ if(Port_Setting("cpu_fury_pride_fusion",0)){
+  int maxHp = ct_read(g,4);
+  if(maxHp > 0 && (long long)g->health * 100 <= (long long)maxHp * 15) isEmergency = 1;
+ }
+ if(!isEmergency && score<1 && (long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
  start=(who+sCpuFusionChoice[who]++)%3;
  for(k=0;k<3;k++){slot=(start+k)%3;if(!BtlAct_CanFuse(c,slot,1,0,&member))continue;
   partner=Port_FusionPartnerActor(who,member);if(partner<0||partner>=BtlChar_GetCount()||Port_TargetHuman(partner)||Port_FusionConsumedActor(partner))continue;
   ally=BtlChar_Get(partner);if(!ally||BtlMember_GetActiveGauge(ally)->health<=0||BtlChar_IsFrozen(ally)||ChrCam_IsCutActive(ally))continue;
   action=BtlAct_GetCurrent(ally);if(action!=7&&action!=11&&action!=15)continue;
-  if(BtlAct_QueueFusion(c,slot,member)){sCpuFusionEval[who]=sCpuTactics[who].age+240;fprintf(stderr,"bt3: cpu fusion: actor%d partner%d slot%d under pressure\n",who,partner,slot);return 1;}
+  if(BtlAct_QueueFusion(c,slot,member)){sCpuFusionEval[who]=sCpuTactics[who].age+240;fprintf(stderr,"bt3: cpu fusion: actor%d partner%d slot%d %s\n",who,partner,slot,isEmergency?"emergency fusion":"under pressure");return 1;}
  }return 0;
 }
 #endif

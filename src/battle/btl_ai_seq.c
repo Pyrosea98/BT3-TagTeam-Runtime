@@ -662,6 +662,10 @@ s32 BtlAiPick_TransformSlot(BtlAiWork *ai, s32 n, s32 arg) {
  * candidates (none, or more than four) the parameter is 0. A single candidate is taken as it is with alternative
  * 0; otherwise the alternative is a second draw, Rand_Range(n). */
 s32 BtlAiPick_SwitchMember(BtlAiWork *ai, s32 n, s32 arg) {
+#ifdef PORT
+    extern int Port_CpuPrideActive(int who);
+    if (Port_CpuPrideActive(ai->objId)) return 0;
+#endif
     s32 score[8];
     s32 member[8];
     BtlAiSeqA *seq = SEQA(ai);

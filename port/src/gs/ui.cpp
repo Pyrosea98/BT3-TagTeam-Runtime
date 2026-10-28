@@ -2170,6 +2170,9 @@ static void mod_training_settings(){
  bool threat=Port_Setting("cpu_threat_bodyguard",0)!=0;
  if(ImGui::Checkbox(mod_l10n("CPU threat and bodyguard targeting"),&threat)){Port_SettingSave("cpu_threat_bodyguard",threat);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies."));
+ bool fusionExp=Port_Setting("cpu_fury_pride_fusion",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("Emergency fusion, fury and pride"),&fusionExp)){Port_SettingSave("cpu_fury_pride_fusion",fusionExp);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs trigger emergency fusion when health drops below 15%. Bonded allies enter a temporary fury state with full Ki when a teammate falls, and proud fighters refuse to switch out after a KO."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
