@@ -112,6 +112,9 @@ static void load_map(void) {
         return;
     }
     sCount = 0;
+    if (Port_IsBeta25()) {
+        return; /* Beta 2.5: its own routes (plat_beta25.c); no pak3us3 volume. */
+    }
     snprintf(path, sizeof(path), "%s/beta8/bundle-map.bin", root_dir());
     fp = fopen(path, "rb");
     if (fp == NULL) {
@@ -197,7 +200,7 @@ static int b8_model_override(int chara,int costume,int damaged,int kind) {
 }
 
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
-    if (Port_IsBeta25()) { int b25 = Port_Beta25FileId(chara, costume, damaged, kind); if (b25 >= 0) return b25; }
+    if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
     uint32_t transport;
     const B8Alias *alias;
     int i;
@@ -248,7 +251,7 @@ static int sVoiceCount=-1;
 static unsigned char sVoiceWarned[291];
 static void load_voices(void){
  char path[600];FILE *fp;uint32_t h[4],i;
- if(sVoiceCount>=0)return;sVoiceCount=0;
+ if(sVoiceCount>=0)return;sVoiceCount=0;if(Port_IsBeta25())return;
  snprintf(path,sizeof(path),"%s/beta8/voice-map.bin",root_dir());fp=fopen(path,"rb");if(!fp)return;
  if(fread(h,1,16,fp)!=16||memcmp(h,"B8VC",4)||h[1]!=1||h[2]>582||h[3]!=16){fclose(fp);return;}
  sVoices=(B8VoiceRow*)malloc(h[2]*sizeof(B8VoiceRow));if(!sVoices){fclose(fp);return;}
@@ -284,7 +287,7 @@ typedef struct B8PortraitRow {uint32_t chara,costume,transport,bytes;} B8Portrai
 static B8PortraitRow *sPortraits;static int sPortraitCount=-1;
 static void load_portraits(void){
  char path[600];FILE *fp;uint32_t h[4],i;
- if(sPortraitCount>=0)return;sPortraitCount=0;
+ if(sPortraitCount>=0)return;sPortraitCount=0;if(Port_IsBeta25())return;
  snprintf(path,sizeof(path),"%s/beta8/portrait-map.bin",root_dir());fp=fopen(path,"rb");if(!fp)return;
  if(fread(h,1,16,fp)!=16||memcmp(h,"B8PM",4)||h[1]!=1||h[2]>4096||h[3]!=16){fclose(fp);return;}
  sPortraits=(B8PortraitRow*)malloc(h[2]*sizeof(B8PortraitRow));if(!sPortraits){fclose(fp);return;}
@@ -466,6 +469,7 @@ int Port_Beta8IsAnyTransform(int target) {
 
 static B8PortraitRow *sMembers;static int sMemberCount=-1;
 int Port_Beta8MemberFileId(int chara,int side){
+ if(Port_IsBeta25())return -1;
  int custom=b8_custom_index(chara);if(custom>=0&&side>=0&&side<2){int entry=6560+custom*2+side;if(b8_mod_resource(entry,0))return (int)(0x43000000u+(unsigned)entry);}
  int i;const B8Alias *a=b8_alias(chara);if(a!=NULL)chara=a->chara;if(chara<165||chara>290||side<0||side>1)return -1;
  if(sMemberCount<0){
