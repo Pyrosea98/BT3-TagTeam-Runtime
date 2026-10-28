@@ -1256,9 +1256,9 @@ s32 Tour_Main(void) {
                     if(Port_TagTourDraftTeam()>=0)break;
                     memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));
                     t=0;
-                    for(k=0;k<4;k++){struct TTTeam team;if(Port_TagTourTeam(k,&team)&&(team.human||(Port_TagTourConfig(0)==0&&k==0))){
+                    for(k=0;k<17;k++){struct TTTeam team;if(Port_TagTourTeam(k,&team)&&(team.human||(Port_TagTourConfig(0)==0&&k==0)||k<Port_TagTourDraftPos())){
                         TourEntrant *e=&TOUR_PROG->t.entrant[t++];
-                        e->chara=team.fighter[0].character;e->costume=team.fighter[0].costume;e->player=t-1;e->flags=TOUR_ENT_PLAYER|TOUR_ENT_ITEMS;e->unk2=0x5400+k;
+                        e->chara=team.fighter[0].character;e->costume=team.fighter[0].costume;e->player=(team.human||(Port_TagTourConfig(0)==0&&k==0))?t-1:-1;e->flags=(e->player>=0?TOUR_ENT_PLAYER:0)|TOUR_ENT_ITEMS;e->unk2=0x5400+k;
                         memcpy(e->item,team.fighter[0].items,sizeof(e->item));
                     }}
                     TOUR_PROG->t.entryNum=t;
@@ -1272,10 +1272,25 @@ s32 Tour_Main(void) {
                 }
             } else {
                 Adx_StopAll();
-                gProgress->mode = 33;
 #ifdef PORT
+                if(Port_TagTourActive()&&Port_TagTourDraftPos()>0){
+                    s32 k,t;
+                    Port_TagTourDraftFinish();
+                    memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));
+                    t=0;
+                    for(k=0;k<17;k++){struct TTTeam team;if(Port_TagTourTeam(k,&team)&&(team.human||(Port_TagTourConfig(0)==0&&k==0)||k<Port_TagTourDraftPos())){
+                        TourEntrant *e=&TOUR_PROG->t.entrant[t++];
+                        e->chara=team.fighter[0].character;e->costume=team.fighter[0].costume;e->player=(team.human||(Port_TagTourConfig(0)==0&&k==0))?t-1:-1;e->flags=(e->player>=0?TOUR_ENT_PLAYER:0)|TOUR_ENT_ITEMS;e->unk2=0x5400+k;
+                        memcpy(e->item,team.fighter[0].items,sizeof(e->item));
+                    }}
+                    TOUR_PROG->t.entryNum=t;
+                    gProgress->mode=35;
+                    if(gMenuArc4!=NULL){Heap_Free(gMenuArc4);gMenuArc4=NULL;}
+                    break;
+                }
                 if(Port_TagTourActive()){Port_ModMenuReturnFromTournament();Port_TagTourCancel();gProgress->mode=4;result=0;done=1;}
 #endif
+                gProgress->mode = 33;
             }
             break;
         case 35:

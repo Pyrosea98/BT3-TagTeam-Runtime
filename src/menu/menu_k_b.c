@@ -57,6 +57,12 @@ void Bracket_Init(void) {
         Bracket_FillEntrants(gBracket);
         Bracket_ShuffleEntrants(gBracket);
         Bracket_InitMatches(gBracket);
+#ifdef PORT
+        if (Port_TagTourActive() && Port_Setting("tour_eight_bye", 0)) {
+            extern void Port_TagTourResolveByes(void *bracket);
+            Port_TagTourResolveByes(gBracket);
+        }
+#endif
         StreamSe_PlayDefault(0, BRK_SE_FANFARE);
         gBracket->flags |= BRK_FANFARE;
     }

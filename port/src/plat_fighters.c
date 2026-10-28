@@ -55,6 +55,7 @@
 extern int Port_Setting(const char *name, int def); /* plat_settings.c */
 extern void Port_SettingSave(const char *name, int value);
 extern void Port_SettingsWrite(void);
+__attribute__((weak)) int Battle_GetMode(void) { return 0; }
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size); /* plat_file.c */
 extern int Port_NetActive(void);                                    /* gs/net.c */
 extern int PortA11y_Utf8(char *out, int cap, const uint16_t *str); /* gs/a11y.c: the game's text as UTF-8 */
@@ -247,7 +248,9 @@ static int fight_mode(int *forced) {
         int m = atoi(e);
         return m > PORT_MODE_NONE && m < PORT_MODE_COUNT ? m : PORT_MODE_NONE;
     }
-    return Port_TagTourActive()?PORT_MODE_TEAM:Port_ModesFight();
+    if (Port_TagTourActive()) return PORT_MODE_TEAM;
+    if (Port_Setting("duel_team_battle", 0) && Battle_GetMode() == 0) return PORT_MODE_TEAM;
+    return Port_ModesFight();
 }
 
 static void fight_log(void) {

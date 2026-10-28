@@ -12,6 +12,9 @@ extern "C" void Port_TagTourCancel(void){active.store(0,std::memory_order_releas
 extern "C" int Port_TagTourActive(void){return active.load(std::memory_order_acquire);}
 extern "C" int Port_TagTourConfig(int f){return active.load(std::memory_order_acquire)&&f>=0&&f<5?configView[f].load():-1;}
 extern "C" int Port_TagTourDraftTeam(void){return TT_DraftTeam(&state);}
+extern "C" int Port_TagTourDraftPos(void){return TT_DraftPos(&state);}
+extern "C" int Port_TagTourDraftCount(void){return TT_DraftCount(&state);}
+extern "C" void Port_TagTourDraftFinish(void){TT_DraftFinish(&state);}
 extern "C" void Port_TagTourDraftCursor(int member){draftOwner=TT_DraftOwner(&state,member<state.config.team_size?member:0);Port_TagTourHudState(TT_DraftTeam(&state),member,draftOwner,0);}
 extern "C" void Port_TagTourDraftStop(void){draftOwner=-1;}
 extern "C" int Port_TagTourDraftMember(int member,int character,int costume,const unsigned short *items){TTFighter f={};f.character=character;f.costume=costume;if(items)memcpy(f.items,items,sizeof(f.items));return TT_SetMember(&state,TT_DraftTeam(&state),member,&f);}

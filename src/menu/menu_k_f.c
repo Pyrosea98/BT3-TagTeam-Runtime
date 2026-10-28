@@ -822,6 +822,7 @@ void Port_TagTourSkip(LBracket *b){
     b->match_[b->match].flags|=LTOUR_MATCH_DONE;
     Bracket_StartWin(b);
 }
+
 #endif
 
 /* Starts the movie of the current match's two chips meeting, and starts loading their large pictures. */
@@ -1199,3 +1200,43 @@ s32 Bracket_DrawDragonBall(s32 tour, s32 level, s32 second) {
     }
     return list[Rand_Range(count)];
 }
+
+#ifdef PORT
+extern int Port_Setting(const char *name, int def);
+void Port_TagTourResolveByes(LBracket *b){
+    int k, both[8], none[8], bothCount = 0, noneCount = 0;
+    if (!b || !Port_TagTourActive() || !Port_Setting("tour_eight_bye", 0)) return;
+    for (k = 0; k < 8; k++) {
+        int e0 = b->match_[k].ent[0], e1 = b->match_[k].ent[1];
+        int c0 = (b->entrant[e0].unk2 >= 0x5400 && b->entrant[e0].unk2 < 0x5408);
+        int c1 = (b->entrant[e1].unk2 >= 0x5400 && b->entrant[e1].unk2 < 0x5408);
+        if (c0 && c1) both[bothCount++] = k;
+        else if (!c0 && !c1) none[noneCount++] = k;
+    }
+    int swaps = bothCount < noneCount ? bothCount : noneCount;
+    for (k = 0; k < swaps; k++) {
+        int kc = both[k], kf = none[k];
+        int tmp = b->match_[kc].ent[1];
+        b->match_[kc].ent[1] = b->match_[kf].ent[0];
+        b->match_[kf].ent[0] = tmp;
+    }
+    for (k = 0; k < 8; k++) {
+        if (b->match_[k].flags & LTOUR_MATCH_DONE) continue;
+        int e0 = b->match_[k].ent[0], e1 = b->match_[k].ent[1];
+        int c0 = (b->entrant[e0].unk2 >= 0x5400 && b->entrant[e0].unk2 < 0x5408);
+        int c1 = (b->entrant[e1].unk2 >= 0x5400 && b->entrant[e1].unk2 < 0x5408);
+        if (c0 == c1) continue;
+        int winner = c0 ? e0 : e1;
+        int loser = c0 ? e1 : e0;
+        b->match_[k].flags |= LTOUR_MATCH_DONE;
+        int next_idx = b->match_[k].next;
+        if (b->match_[k].flags & LTOUR_MATCH_TO_LEFT) b->match_[next_idx].ent[0] = winner;
+        else if (b->match_[k].flags & LTOUR_MATCH_TO_RIGHT) b->match_[next_idx].ent[1] = winner;
+        b->entrant[loser].flags |= LTOUR_ENT_LOST;
+        b->entrant[winner].pos = 0x10 + k;
+        b->entrant[winner].health = 100.0f;
+    }
+    b->round = 1;
+    b->match = 8;
+}
+#endif

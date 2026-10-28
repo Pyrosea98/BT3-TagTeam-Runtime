@@ -1760,6 +1760,60 @@ static void experiments_tab(void) {
     if (last > 0 && last < (int)(sizeof(kLast) / sizeof(kLast[0])) && (on || last == 1)) {
         ImGui::TextDisabled("%s", kLast[last]);
     }
+    ImGui::Spacing();
+    ImGui::SeparatorText(mod_l10n("Classic Duel"));
+    {
+        bool duelTeam = Port_Setting("duel_team_battle", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Classic Duel: Team Battle"), &duelTeam)) {
+            Port_SettingSave("duel_team_battle", duelTeam);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Allow full team battles and COM vs COM spectator in the classic Duel menu."));
+    }
+    ImGui::Spacing();
+    ImGui::SeparatorText(mod_l10n("Tag Tournament"));
+    {
+        const char *rivalOpts[] = {
+            mod_l10n("Random (16)"),
+            mod_l10n("You choose (16)"),
+            mod_l10n("You choose (8)")
+        };
+        int rivals = Port_Setting("tour_rivals", 0);
+        if (rivals < 0 || rivals > 2) rivals = 0;
+        if (ImGui::Combo(mod_l10n("Rival teams"), &rivals, rivalOpts, 3)) {
+            Port_SettingSave("tour_rivals", rivals);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Choose whether to pick rival teams manually (16 or 8 teams) or keep them random."));
+
+        bool eightBye = Port_Setting("tour_eight_bye", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Tournament of 8: Direct to quarterfinals"), &eightBye)) {
+            Port_SettingSave("tour_eight_bye", eightBye);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Resolve first round byes directly to quarter-finals with full health."));
+
+        bool mixedSizes = Port_Setting("tour_mixed_sizes", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Random team sizes (1-5)"), &mixedSizes)) {
+            Port_SettingSave("tour_mixed_sizes", mixedSizes);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("CPU teams draw random sizes from 1 to 5 fighters."));
+
+        bool dlcMix = Port_Setting("tour_dlc_mix", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("50% DLC rivals"), &dlcMix)) {
+            Port_SettingSave("tour_dlc_mix", dlcMix);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Swap half of the CPU rival roster with DLC fighters."));
+
+        bool discCostumes = Port_Setting("tour_disc_costumes", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Disc costumes only"), &discCostumes)) {
+            Port_SettingSave("tour_disc_costumes", discCostumes);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Pick random costumes only among models that exist on the disc."));
+    }
 }
 
 // The Controls tab's part for the sticks: each stick of the player's controller as it is now (the dot), its deadzone

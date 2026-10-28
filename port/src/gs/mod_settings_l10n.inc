@@ -1,6 +1,23 @@
 // Settings UI translation catalogue. Persisted keys and game data are never translated.
 struct ModTranslation {const char *en,*es;};
 static const ModTranslation sModTranslations[]={
+ {"Classic Duel","Duelo clásico"},
+ {"Classic Duel: Team Battle","Duelo clásico: Batalla por equipos"},
+ {"Allow full team battles and COM vs COM spectator in the classic Duel menu.","Permitir batallas por equipos completas y espectador COM vs COM en el menú clásico de Duelo."},
+ {"Tag Tournament","Torneo por equipos"},
+ {"Rival teams","Equipos rivales"},
+ {"Random (16)","Aleatorios (16)"},
+ {"You choose (16)","Los eliges tú (16)"},
+ {"You choose (8)","Los eliges tú (8)"},
+ {"Choose whether to pick rival teams manually (16 or 8 teams) or keep them random.","Elige si configurar los equipos rivales manualmente (16 u 8) o dejarlos al azar."},
+ {"Tournament of 8: Direct to quarterfinals","Torneo de 8: Directo a cuartos"},
+ {"Resolve first round byes directly to quarter-finals with full health.","Resolver la primera ronda directo a cuartos con vida completa."},
+ {"Random team sizes (1-5)","Tamaño al azar (1-5)"},
+ {"CPU teams draw random sizes from 1 to 5 fighters.","Los equipos CPU eligen tamaño aleatorio de 1 a 5 luchadores."},
+ {"50% DLC rivals","50% rivales DLC"},
+ {"Swap half of the CPU rival roster with DLC fighters.","Cambiar la mitad de los rivales CPU por personajes DLC."},
+ {"Disc costumes only","Trajes existentes en disco"},
+ {"Pick random costumes only among models that exist on the disc.","Elegir trajes al azar solo entre los que existen en el disco."},
  {"Damage scaling","Cálculo del daño"},
  {"Bonus per helper","Bonificación por ayudante"},
  {"By participant count","Según participantes"},
