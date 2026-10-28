@@ -49,6 +49,14 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
         snprintf(path, n, "%s/%s", Port_FileRoot(), rel);
         fp = fopen(path, "rb");
     }
+    if (fp == NULL && strncmp(rel, "pak3us4/", 8) == 0) {
+        snprintf(path, n, "%s/dlc/%s", Port_FileRoot(), rel + 8);
+        fp = fopen(path, "rb");
+    }
+    if (fp == NULL && strncmp(rel, "dlc/", 4) == 0) {
+        snprintf(path, n, "%s/pak3us4/%s", Port_FileRoot(), rel + 4);
+        fp = fopen(path, "rb");
+    }
     return fp;
 }
 

@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "plat_beta8.h"
+#include "plat_beta25.h"
 #include "b8_selection_rules.h"
 
 #define B8_MAX_ROWS 4096
@@ -196,6 +197,7 @@ static int b8_model_override(int chara,int costume,int damaged,int kind) {
 }
 
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
+    if (Port_IsBeta25()) { int b25 = Port_Beta25FileId(chara, costume, damaged, kind); if (b25 >= 0) return b25; }
     uint32_t transport;
     const B8Alias *alias;
     int i;
@@ -236,7 +238,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) { int c25 = Port_Beta25CostumeCount(chara, costume); if (c25 >= 0) return c25; } return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
 
 /* Source-verified added-character banks. They use the ISO's separate 46-entry
    rows, not the stock +character voice IDs (which overlap other resources). */
@@ -334,6 +336,7 @@ int Port_Beta8PortraitFileId(int chara,int costume){
 int Port_Beta8PortraitResolve(int chara,int costume,int legacy){int id=Port_Beta8PortraitFileId(chara,costume);return id>=0?id:legacy;}
 
 int Port_Beta8HasCharacter(int chara){
+ if (Port_IsBeta25()) return Port_Beta25HasCharacter(chara);
  int i;
  /* The separated entries (Yamu, Gokhan, Vegetto GT) and their split forms are aliases of stock
     characters' costumes. Their bundle lookup maps below the added-range check, so without this the

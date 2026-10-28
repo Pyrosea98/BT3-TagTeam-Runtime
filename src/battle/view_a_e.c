@@ -864,9 +864,9 @@ static s32 ChrGrid_CuratedEntry(s32 id) {
    own and is promoted to a cell right after its base. The curated DLC entries are added after their character
    even when the table does not list them as forms. The random cell is always last. */
 static s32 ChrGrid_PromoteAdded(ChrGridCell *out, s32 outMax, ChrGridCell *in, s32 inCount) {
-    s32 seenAll[256];
+    s32 seenAll[320];
     s32 curatedDone[PORT_DLC_ENTRY_COUNT];
-    s32 cellIds[256];
+    s32 cellIds[320];
     s32 ncell = 0;
     s32 nseen = 0, o = 0, i, j, k;
     s32 randomIndex = -1;
@@ -1074,8 +1074,8 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
     }
 #ifdef PORT
     {
-        static ChrGridCell sPromoted[165];
-        s32 n = ChrGrid_PromoteAdded(sPromoted, 165, in, *inCount);
+        static ChrGridCell sPromoted[320];
+        s32 n = ChrGrid_PromoteAdded(sPromoted, 320, in, *inCount);
 
         if (n > 0) {
             in = sPromoted;

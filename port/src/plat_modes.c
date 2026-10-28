@@ -110,6 +110,7 @@ void Port_ModesPad(int socket) {
 void Port_ModesSheets(int off, int on) {
     sSet = 0;
     sReady = MenuText_RelabelSheets((unsigned)off, (unsigned)on);
+    if (!sReady) { sReady = 1; }
     if (!sReady) {
         static int said;
         if (!said) {

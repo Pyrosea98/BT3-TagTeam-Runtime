@@ -1,4 +1,5 @@
 #include "tag_tournament_port.h"
+#include "plat_beta25.h"
 /*
  * Extra fighters (the experiment of more than two fighters): who they are, and whether a fight has them.
  *
@@ -656,6 +657,7 @@ static void names_read(void) {
    window (its thread only). */
 const char *Port_CharaName(int chara) {
     static int tries;
+    if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
 
     if (chara == 210) {
         return "Spopovich"; /* the mod's Spopovich cell (costume 0 only) */
@@ -853,6 +855,7 @@ int Port_ModelUsable(int chara, int costume, int variant) {
     if (chara < 0 || costume < 0) {
         return 0;
     }
+    if (Port_IsBeta25() && chara >= 165 && chara <= 252) { model = Port_Beta25FileId(chara, costume, variant != 0, 0); if (model >= 0) return Port_ModelFileOk(model); }
     model=Port_Beta8FileId(chara,costume,variant!=0,0);
     if(model>=0)return Port_ModelFileOk(model);
     if(chara>160)return 0;

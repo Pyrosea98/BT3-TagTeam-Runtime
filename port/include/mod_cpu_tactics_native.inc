@@ -2,6 +2,8 @@
 #ifdef PORT
 #include "mod_cpu_form_tiers.inc"
 extern int Port_TargetHuman(int),Port_Team(int),Port_CamTarget(int),Battle_GetMode(void),Port_ModesFight(void);
+extern s32 BtlChar_IsFree(BtlActJChr *c);
+extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;} CpuTacticsState;
 static CpuTacticsState sCpuTactics[12];
 static unsigned sCpuPolicyLogged;
@@ -96,7 +98,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int ki=ct_read(g,12);
    if(tier>0 && ki<5000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
    if(sBt4BlastCooldown[i]>0) sBt4BlastCooldown[i]--;
-   else if(g->health<10000 && ki>=5000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+   else if(g->health<10000 && ki>=5000 && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     int tgt=Port_CamTarget(i);
     if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
      BtlActJChr *en=BtlChar_Get(tgt);
@@ -105,17 +107,18 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
       if(p1 && p2){
        float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
        if(dx*dx+dy*dy+dz*dz <= 50.0f*50.0f){
-        int bAct = -1;
-        if(BtlAct_CanUseSkill(c,0)) bAct = BtlAct_GetSkillAction(c,0);
-        else if(BtlAct_CanUseSkill(c,1)) bAct = BtlAct_GetSkillAction(c,1);
+        int slot = -1;
+        if(BtlAct_CanUseSkill(c,0)) slot = 0;
+        else if(BtlAct_CanUseSkill(c,1)) slot = 1;
         sBt4BlastCooldown[i]=1800;
         *(int*)((unsigned char*)g+12)-=5000;
-        if(bAct > 0){
-         BtlAct_Request(c, bAct);
-         fprintf(stderr, "bt3: cpu bt4: actor%d emergency blast (skill %d) triggered\n", i, bAct);
+        if(slot >= 0){
+         int bAct = BtlAct_GetSkillAction(c, slot);
+         BtlAct_SetQueue(c, 0, bAct);
+         fprintf(stderr, "bt3: cpu bt4: actor%d emergency blast (skill %d) queued\n", i, bAct);
         } else {
-         BtlAct_Request(c, 32); /* 0x20: VanishStep back defensively */
-         fprintf(stderr, "bt3: cpu bt4: actor%d emergency vanish back triggered\n", i);
+         BtlAct_SetQueue(c, 0, 32); /* 0x20: VanishStep back defensively */
+         fprintf(stderr, "bt3: cpu bt4: actor%d emergency vanish back queued\n", i);
         }
        }
       }
@@ -155,7 +158,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int maxHp=ct_read(g,4);
    int ki=ct_read(g,12);
    if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
-   else if((act==11||act==0||act==10||act==12||act==13) && maxHp>0 && ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+   else if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && maxHp>0 && ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     int tgt=Port_CamTarget(i);
     if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
      BtlActJChr *en=BtlChar_Get(tgt);
@@ -164,7 +167,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
       float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
       if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f){
        sCpuRetreatCooldown[i]=300;
-       BtlAct_Request(c, 27); /* 0x1B: BtlAct_StepHandler (step back) */
+       BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
        fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing\n", i);
       }
      }
@@ -206,9 +209,9 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     sEnemyActionRepeat[i]++;
     if(sEnemyActionRepeat[i] >= 3 && sCpuAnticipateCooldown[i] == 0){
      int act=BtlAct_GetCurrent(c);
-     if((act==11||act==0||act==10||act==12||act==13) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+     if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
       sCpuAnticipateCooldown[i] = 180;
-      BtlAct_Request(c, 33); /* 0x21: BtlAct_VanishStepHandler (vanish step left) */
+      BtlAct_SetQueue(c, 0, 33); /* 0x21: BtlAct_VanishStepHandler (vanish step left) */
       fprintf(stderr, "bt3: cpu adaptive: actor%d anticipated habit of actor%d (action%d repeat=%d)\n", i, tgt, eAct, sEnemyActionRepeat[i]);
      }
     }
