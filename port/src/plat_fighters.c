@@ -1083,6 +1083,19 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
             }
         }
     }
+    /* Goku/Vegeta (Fin) transformation limits on native param (param+152..155 -> p[0x98..0x9B]) */
+    if (Port_Setting("goku_vegeta_form_limits", 0)) {
+        extern int Port_Beta8FormSlotTarget(int, int, int);
+        for (i = 0; i < 4; i++) {
+            int t = p[0x98 + i];
+            if (t != 0xFF) {
+                int mapped = Port_Beta8FormSlotTarget(chara, i, t);
+                if (!Port_IsFormAllowed(chara, costume, mapped)) {
+                    p[0x98 + i] = 0xFF;
+                }
+            }
+        }
+    }
     /* Split hybrid entries must not inherit unrelated fusion recipes from a
        Vegetto/Gogeta animation donor. Only explicitly authored pairs below apply. */
     {static const int hybrid[]={214,215,216,218,219,220,221,222,223,224,225,226,229,230,234,235,238,239,241};
@@ -1749,3 +1762,54 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
 #include "mod_cpu_threat_native.inc"
 #include "mod_assists_native.inc"
 #include "mod_training_health_native.inc"
+
+
+int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
+    extern int Port_Setting(const char *key, int def);
+    extern int Port_IsBeta25(void);
+    if (!Port_Setting("goku_vegeta_form_limits", 0)) {
+        return 1;
+    }
+    if (targetChara < 0 || targetChara == 255) {
+        return 0;
+    }
+
+    int is_b25 = Port_IsBeta25();
+    int g_ssj4 = is_b25 ? -1 : 200;
+    int v_ssj3 = is_b25 ? -1 : 237;
+    int v_ssj4 = is_b25 ? -1 : 202;
+
+    int is_goku = (currentChara == 3 || currentChara == 4 || currentChara == 5 || currentChara == 6 || (g_ssj4 > 0 && currentChara == g_ssj4));
+    int is_vegeta = (currentChara == 34 || currentChara == 35 || currentChara == 36 || (v_ssj3 > 0 && currentChara == v_ssj3) || (v_ssj4 > 0 && currentChara == v_ssj4));
+
+    if (is_goku) {
+        /* Goku (Fin) Color 1 (costume 0): solo hasta Super Saiyajin (SSJ1) */
+        if (costume == 0) {
+            if (targetChara == 5 || targetChara == 6 || (g_ssj4 > 0 && targetChara == g_ssj4)) {
+                return 0;
+            }
+        }
+        /* Goku (Fin) Color 3 (costume 2): hasta Super Saiyajin 3 */
+        else if (costume == 2) {
+            if (g_ssj4 > 0 && targetChara == g_ssj4) {
+                return 0;
+            }
+        }
+    }
+    else if (is_vegeta) {
+        /* Vegeta (Fin) Color 1 (costume 0): hasta Super Saiyajin 2 */
+        if (costume == 0) {
+            if ((v_ssj3 > 0 && targetChara == v_ssj3) || (v_ssj4 > 0 && targetChara == v_ssj4)) {
+                return 0;
+            }
+        }
+        /* Vegeta (Fin) Color 4 (costume 3): hasta Super Saiyajin 3 */
+        else if (costume == 3) {
+            if (v_ssj4 > 0 && targetChara == v_ssj4) {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}

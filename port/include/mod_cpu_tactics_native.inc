@@ -3,6 +3,7 @@
 #include "mod_cpu_form_tiers.inc"
 extern int Port_TargetHuman(int),Port_Team(int),Port_CamTarget(int),Battle_GetMode(void),Port_ModesFight(void);
 extern s32 BtlChar_IsFree(BtlActJChr *c);
+extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara);
 extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;} CpuTacticsState;
 static CpuTacticsState sCpuTactics[12];
@@ -264,6 +265,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,rank;
   if(dest<0||dest>=291||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_Setting("cpu_bt4_tactics",0) && sBt4FatigueTicks[who]>=240){
    if(family && family==df && dt==0 && BtlAct_CanTransform(c,k,1,1)){
     sBt4FatigueTicks[who]=0;
@@ -300,6 +302,7 @@ static int Port_CpuFormAllowed(BtlActJChr*c,int slot){
  int who=c->player,cid,dest,policy,chance;unsigned seed;char key[48];
  if(Port_NetActive()||BattleReplay_IsActive()||who<0||who>=12||Port_TargetHuman(who)||ct_read(c,0x1278)!=1)return 1;
  cid=BtlMember_GetActive(c)->chara;dest=BtlParam_GetSlotId(c,slot);
+ if(!Port_IsFormAllowed(cid,BtlMember_GetActive(c)->costume,dest))return 0;
  snprintf(key,sizeof(key),"cpu_transform_%d",cid);policy=Port_Setting(key,0);
  if(policy==2)return 0;
  if(policy!=1){if(Port_Setting("disable_npc_transformations",0))return 0;

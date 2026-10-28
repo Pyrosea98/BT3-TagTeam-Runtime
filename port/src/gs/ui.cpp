@@ -2185,6 +2185,9 @@ static void mod_training_settings(){
  bool adaptive=Port_Setting("cpu_adaptive_learning",0)!=0;
  if(ImGui::Checkbox(mod_l10n("Adaptive learning, anti-patterns and DDA"),&adaptive)){Port_SettingSave("cpu_adaptive_learning",adaptive);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Tracks opponent habits to anticipate repeated techniques, adapts CPU tactics when penalized by previous patterns, and dynamically balances difficulty according to match momentum."));
+ bool formLimits=Port_Setting("goku_vegeta_form_limits",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("Goku/Vegeta (End) Transformation Limits"),&formLimits)){Port_SettingSave("goku_vegeta_form_limits",formLimits);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Restricts Goku (End) and Vegeta (End) transformations by starting costume: Goku C1 up to SSJ1, Goku C3 up to SSJ3; Vegeta C1 up to SSJ2, Vegeta C4 up to SSJ3. Neither reaches SSJ4 with these colors."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};

@@ -26,7 +26,8 @@ extern s32 BtlInput_GetFramesSincePress(BtlActJChr *chr, s32 n);
 extern s32 BtlInput_GetNotHeldFrames(BtlActJChr *chr, s32 n);
 extern int Port_FusionCostume(int source, int partner, int result);   /* [beta8-fusion] port/src/plat_sys.c */
 extern int Port_Beta8FormTarget(int source, int target);               /* port/src/plat_beta8.c: split form entries */
-extern int Port_Beta8FormSlotTarget(int source, int slot, int target); /* ... with the free-slot SSJ4 link */
+extern int Port_Beta8FormSlotTarget(int source, int slot, int target);
+extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara); /* ... with the free-slot SSJ4 link */
 extern int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
 extern void Port_TeamFillFusion(void *chr); /* port/src/plat_fighters.c: the extra allies into the stock team list */
 extern int Port_ModelUsable(int chara, int costume, int variant); /* port/src/plat_fighters.c: can the loader bind it? */
@@ -269,6 +270,9 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
     chara = BtlParam_GetSlotId(chr, index);
 #ifdef PORT
     chara = Port_Beta8FormSlotTarget(BtlMember_GetActive(chr)->chara, (int)index, chara);
+    if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
+        return 0;
+    }
 #endif
     cost = BtlParam_GetSlotCost(chr, index);
     kind = BtlParam_GetSlotA4(chr, index);
