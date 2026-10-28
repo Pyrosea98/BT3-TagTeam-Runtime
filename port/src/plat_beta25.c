@@ -48,6 +48,23 @@ int Port_IsBeta25(void) {
     return 0;
 }
 
+/* Size of DLC entry `entry` (gamedata/dlc/NNNNN.bin), -1 when missing. */
+static long b25_entry_size(int entry) {
+    char path[512];
+    FILE *fp;
+    long n;
+
+    snprintf(path, sizeof(path), "%s/dlc/%05d.bin", Port_FileRoot(), entry);
+    fp = fopen(path, "rb");
+    if (fp == NULL) {
+        return -1;
+    }
+    fseek(fp, 0, SEEK_END);
+    n = ftell(fp);
+    fclose(fp);
+    return n;
+}
+
 int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
     if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
         return -1;
@@ -59,12 +76,15 @@ int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
         /* Model: 0..3 normal, 4..7 damaged */
         int cost = (costume >= 0 && costume < 4) ? costume : 0;
         entry = base + cost + (damaged ? 4 : 0);
-    } else if (kind == 1 || kind == 2) {
-        /* Animation: +8 */
-        entry = base + 8;
-    } else if (kind == 3) {
-        /* Combat / BtlParam: +12 */
-        entry = base + 12;
+    } else if (kind == 1 || kind == 2 || kind == 3) {
+        /* kind 1: animation, +8 + costume; kind 2 and 3: combat file (the stock +9), +12 + costume. An empty slot
+           (a 16-byte file) falls back to costume 0's. */
+        int first = kind == 1 ? 8 : 12;
+        int cost = (costume >= 0 && costume < 4) ? costume : 0;
+        entry = base + first + cost;
+        if (cost != 0 && b25_entry_size(entry) <= 16) {
+            entry = base + first;
+        }
     } else {
         return -1;
     }
