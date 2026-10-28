@@ -2182,6 +2182,9 @@ static void mod_training_settings(){
  bool dbsTiers=Port_Setting("cpu_dbs_form_tiers",0)!=0;
  if(ImGui::Checkbox(mod_l10n("DBS transformation trees"),&dbsTiers)){Port_SettingSave("cpu_dbs_form_tiers",dbsTiers);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Integrates DBS progression trees (Trunks Rage, Jiren, Toppo, Cell Max) into CPU form tier evaluation for characters verified in the ISO."));
+ bool adaptive=Port_Setting("cpu_adaptive_learning",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("Adaptive learning, anti-patterns and DDA"),&adaptive)){Port_SettingSave("cpu_adaptive_learning",adaptive);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Tracks opponent habits to anticipate repeated techniques, adapts CPU tactics when penalized by previous patterns, and dynamically balances difficulty according to match momentum."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
