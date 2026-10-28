@@ -94,8 +94,9 @@ static s32 Port_LoadObj(s32 i) {
 /* The Beta8 image's playable disc stages (0..34 and 0x27..0x29) load the mod's own stage maps, not the stock
    disc's: AFS1 entry 1141 + stage for the normal model (global id 1142 + stage) and 1203 + stage for the
    split-screen one (global 1204 + stage). The stock 0x171/0x198 ids point at the 1x variants. */
-#define PORT_DISC_STAGE_MODEL(stage) ((stage) + 1142)
-#define PORT_DISC_STAGE_SPLIT(stage) ((stage) + 1204)
+extern int Port_IsBeta25(void); /* port/src/plat_beta25.c: the 2.5 disc keeps the stock ids */
+#define PORT_DISC_STAGE_MODEL(stage) ((stage) + (Port_IsBeta25() ? BTL_FILE_STAGE : 1142))
+#define PORT_DISC_STAGE_SPLIT(stage) ((stage) + (Port_IsBeta25() ? BTL_FILE_STAGE_SPLIT : 1204))
 #define BTL_STAGE_MODEL(stage) (Port_IsAddedStage(stage) ? PORT_ADDED_STAGE_FILE(stage) : PORT_DISC_STAGE_MODEL(stage))
 /* Only stages 0..34 have a bank at 0x14E + stage on this disc. 0x23 (random) and the Beta8 extras 0x27..0x29
    would fall on stage model files (AFS1 368+, header 0x19), which Snd_SetupBank reads as a bank and crashes on;
