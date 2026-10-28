@@ -7,8 +7,8 @@ Covers:
      * Low health / low Ki in neutral does NOT trigger backdash spacing.
      * Hitstun combo does NOT trigger vanish escape.
 2. Active behavior with cpu_retreat_rescue = 1:
-   - Low health (<= 30%) or low Ki (<= 2000) in neutral IDLE near an enemy triggers tactical backdash (action 42).
-   - Being caught in hitstun (actions 200..299) with Ki >= 10000 triggers vanishing escape (action 142) and spends 5000 Ki.
+   - Low health (<= 30%) or low Ki (<= 2000) in neutral IDLE near an enemy triggers tactical backdash (action 27).
+   - Being caught in hitstun (actions 193..235) with Ki >= 10000 triggers vanishing escape (action 36) and spends 5000 Ki.
 """
 from pathlib import Path
 import subprocess, tempfile
@@ -35,7 +35,7 @@ int simulate_tactical_retreat(int act, int hp, int maxHp, int ki, float dist, in
     if (isNeutral && maxHp > 0 && ((long long)hp * 100 <= (long long)maxHp * 30 || ki <= 2000)) {
         if (dist <= 15.0f) {
             *cooldown = 300; /* 10s cooldown */
-            return 42; /* Action 42: Tactical Backdash */
+            return 27; /* Action 27 (0x1B): BtlAct_StepHandler (step back) */
         }
     }
     return 0;
@@ -45,10 +45,10 @@ int simulate_tactical_retreat(int act, int hp, int maxHp, int ki, float dist, in
 int simulate_combo_rescue(int act, int *ki, int *cooldown) {
     if (!Port_Setting("cpu_retreat_rescue", 0)) return 0;
     if (*cooldown > 0) return 0;
-    if (act >= 200 && act <= 299 && *ki >= 10000) {
+    if (act >= 193 && act <= 235 && *ki >= 10000) {
         *cooldown = 240; /* 8s cooldown */
         *ki -= 5000;
-        return 142; /* Action 142: Vanish Escape */
+        return 36; /* Action 36 (0x24): BtlAct_VanishBehindHandler */
     }
     return 0;
 }
@@ -75,7 +75,7 @@ int main(void) {
     /* Low HP (25%) but enemy far (20.0 > 15.0): no retreat */
     assert(simulate_tactical_retreat(11, 25000, 100000, 15000, 20.0f, &cd_retreat) == 0);
     /* Low HP (25%) and enemy close (10.0 <= 15.0): backdash triggers! */
-    assert(simulate_tactical_retreat(11, 25000, 100000, 15000, 10.0f, &cd_retreat) == 42);
+    assert(simulate_tactical_retreat(11, 25000, 100000, 15000, 10.0f, &cd_retreat) == 27);
     assert(cd_retreat == 300);
     /* While in cooldown: does not spam backdash */
     assert(simulate_tactical_retreat(11, 25000, 100000, 15000, 10.0f, &cd_retreat) == 0);
@@ -90,7 +90,7 @@ int main(void) {
     int low_ki = 8000;
     assert(simulate_combo_rescue(230, &low_ki, &cd_rescue) == 0);
     /* In hitstun (action 230) with Ki >= 10000: vanish escape triggers! */
-    assert(simulate_combo_rescue(230, &ki, &cd_rescue) == 142);
+    assert(simulate_combo_rescue(230, &ki, &cd_rescue) == 36);
     assert(ki == 10000); /* 5000 Ki spent */
     assert(cd_rescue == 240);
     /* While in cooldown: cannot rescue again */

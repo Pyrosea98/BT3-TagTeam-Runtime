@@ -10,7 +10,7 @@ Covers:
 2. Active behavior with cpu_bt4_tactics = 1:
    - Transformed fighter suffering prolonged low Ki (>= 240 ticks / 8s) reverts to base form.
    - Emergency blast triggers when HP < 10000, Ki >= 5000 and enemy within 50.0 units, spending 5000 Ki.
-   - Clean dodge (action 24..27 held without damage for 30 ticks during enemy super) rewards +1 stock (+100000).
+   - Clean dodge (actions 27..29 or 32..36 held without damage for 30 ticks during enemy super) rewards +1 stock (+100000).
 """
 from pathlib import Path
 import subprocess, tempfile

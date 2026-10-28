@@ -15,7 +15,7 @@ Covers:
      * When CPU attempts an action and loses >= 15% max HP within 90 frames, safe mode activates (300 ticks).
      * In safe mode near the enemy (<= 15 units), risky transformations are blocked to prevent repeated punishment.
    - Opponent Habit Tracking:
-     * When opponent spams the same technique (repeat >= 3), neutral CPU anticipatively evades (action 24).
+     * When opponent spams the same technique (repeat >= 3), neutral CPU anticipatively evades (action 33).
 """
 from pathlib import Path
 import subprocess, tempfile
@@ -78,7 +78,7 @@ int simulate_habit_anticipate(int enemyAct, int *lastEnemyAct, int *repeatCount,
         (*repeatCount)++;
         if (*repeatCount >= 3 && *cooldown == 0 && isNeutral) {
             *cooldown = 180;
-            return 24; /* Action 24: Lateral evasive response */
+            return 33; /* Action 33 (0x21): BtlAct_VanishStepHandler (vanish step left) */
         }
     } else {
         *lastEnemyAct = enemyAct;
@@ -139,7 +139,7 @@ int main(void) {
     lastAct = 0; rep = 0; cd = 0;
     assert(simulate_habit_anticipate(50, &lastAct, &rep, &cd, 1) == 0); /* 1st */
     assert(simulate_habit_anticipate(50, &lastAct, &rep, &cd, 1) == 0); /* 2nd */
-    assert(simulate_habit_anticipate(50, &lastAct, &rep, &cd, 1) == 24); /* 3rd triggers evasive response! */
+    assert(simulate_habit_anticipate(50, &lastAct, &rep, &cd, 1) == 33); /* 3rd triggers evasive response! */
     assert(cd == 180);
 
     printf("PASS 6d: cpu_adaptive_learning=1 successfully anticipates repeated opponent habits\n");

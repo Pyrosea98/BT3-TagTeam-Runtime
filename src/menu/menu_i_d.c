@@ -1239,7 +1239,7 @@ s32 Tour_Main(void) {
                 gProgress->flags&=~(PORT_TT_PROGRESS_RUNNING|PORT_TT_PROGRESS_GREETED);
                 memset(&TOUR_PROG->t,0,sizeof(TOUR_PROG->t));
                 TOUR_PROG->t.entry=1;TOUR_PROG->t.tour=Port_TagTourConfig(2);TOUR_PROG->t.level=Port_TagTourConfig(3);
-                TOUR_PROG->t.entryNum=Port_Setting("tour_rivals",0)?5:Port_TagTourConfig(1);gProgress->mode=34;break;
+                TOUR_PROG->t.entryNum=Port_TagTourConfig(1);gProgress->mode=34;break;
             }
 #endif
             if (gMenuArc4 == NULL) {
@@ -1274,7 +1274,7 @@ s32 Tour_Main(void) {
                         if(!Port_TagTourDraftMember(k,e->chara,e->costume,(e->flags&TOUR_ENT_ITEMS)?e->item:NULL))break;
                     }
                     if(k!=TOUR_PROG->t.entryNum||!Port_TagTourCommit()){Port_ModMenuReturnFromTournament();Port_TagTourCancel();gProgress->mode=4;result=0;done=1;break;}
-                    if(Port_TagTourDraftTeam()>=0){TOUR_PROG->t.entryNum=Port_Setting("tour_rivals",0)?5:Port_TagTourConfig(1);break;}
+                    if(Port_TagTourDraftTeam()>=0){TOUR_PROG->t.entryNum=Port_TagTourConfig(1);break;}
                     memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));
                     t=0;
                     if(!Port_Setting("tour_rivals",0)){

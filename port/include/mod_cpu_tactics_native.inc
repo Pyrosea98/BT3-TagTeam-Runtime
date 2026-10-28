@@ -28,7 +28,7 @@ static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
 void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=0;}}
-static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
+static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5;}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -96,7 +96,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int ki=ct_read(g,12);
    if(tier>0 && ki<5000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
    if(sBt4BlastCooldown[i]>0) sBt4BlastCooldown[i]--;
-   else if(g->health<10000 && ki>=5000){
+   else if(g->health<10000 && ki>=5000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     int tgt=Port_CamTarget(i);
     if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
      BtlActJChr *en=BtlChar_Get(tgt);
@@ -105,10 +105,18 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
       if(p1 && p2){
        float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
        if(dx*dx+dy*dy+dz*dz <= 50.0f*50.0f){
+        int bAct = -1;
+        if(BtlAct_CanUseSkill(c,0)) bAct = BtlAct_GetSkillAction(c,0);
+        else if(BtlAct_CanUseSkill(c,1)) bAct = BtlAct_GetSkillAction(c,1);
         sBt4BlastCooldown[i]=1800;
         *(int*)((unsigned char*)g+12)-=5000;
-        BtlAct_Request(c, 22);
-        fprintf(stderr, "bt3: cpu bt4: actor%d emergency blast triggered\n", i);
+        if(bAct > 0){
+         BtlAct_Request(c, bAct);
+         fprintf(stderr, "bt3: cpu bt4: actor%d emergency blast (skill %d) triggered\n", i, bAct);
+        } else {
+         BtlAct_Request(c, 32); /* 0x20: VanishStep back defensively */
+         fprintf(stderr, "bt3: cpu bt4: actor%d emergency vanish back triggered\n", i);
+        }
        }
       }
      }
@@ -116,7 +124,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
    int act=BtlAct_GetCurrent(c);
    int tgt=Port_CamTarget(i);
-   int isEvading=(act>=24 && act<=27);
+   int isEvading=((act>=27 && act<=29) || (act>=32 && act<=36));
    if(isEvading && tgt>=0 && tgt<BtlChar_GetCount()){
     BtlActJChr *en=BtlChar_Get(tgt);
     int eAct=en?BtlAct_GetCurrent(en):0;
@@ -147,7 +155,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int maxHp=ct_read(g,4);
    int ki=ct_read(g,12);
    if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
-   else if((act==11||act==0||act==10||act==12||act==13) && maxHp>0 && ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000)){
+   else if((act==11||act==0||act==10||act==12||act==13) && maxHp>0 && ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     int tgt=Port_CamTarget(i);
     if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
      BtlActJChr *en=BtlChar_Get(tgt);
@@ -156,17 +164,17 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
       float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
       if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f){
        sCpuRetreatCooldown[i]=300;
-       BtlAct_Request(c, 42);
+       BtlAct_Request(c, 27); /* 0x1B: BtlAct_StepHandler (step back) */
        fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing\n", i);
       }
      }
     }
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
-   else if(act>=200 && act<=299 && ki>=10000){
+   else if(act>=193 && act<=235 && ki>=10000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     sCpuComboRescueCooldown[i]=240;
     *(int*)((unsigned char*)g+12)-=5000;
-    BtlAct_Request(c, 142);
+    BtlAct_Request(c, 36); /* 0x24: BtlAct_VanishBehindHandler */
     fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);
    }
   }
@@ -198,9 +206,9 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     sEnemyActionRepeat[i]++;
     if(sEnemyActionRepeat[i] >= 3 && sCpuAnticipateCooldown[i] == 0){
      int act=BtlAct_GetCurrent(c);
-     if(act==11||act==0||act==10||act==12||act==13){
+     if((act==11||act==0||act==10||act==12||act==13) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
       sCpuAnticipateCooldown[i] = 180;
-      BtlAct_Request(c, 24);
+      BtlAct_Request(c, 33); /* 0x21: BtlAct_VanishStepHandler (vanish step left) */
       fprintf(stderr, "bt3: cpu adaptive: actor%d anticipated habit of actor%d (action%d repeat=%d)\n", i, tgt, eAct, sEnemyActionRepeat[i]);
      }
     }
