@@ -10,7 +10,7 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 122:n=2;break;
     case 59:case 54:n=2;break;
     case 52:case 166:case 149:case 53:case 249:case 172:n=1;break;
-    default:if(chara==210||chara==51||isAlias||chara>=161)n=1;break;
+    default:if(chara==210||chara==51||isAlias)n=1;break;
     }
     /* 110 intentionally falls through to stock: retain its current costumes. */
     if(n>0&&costume&&(*costume<0||*costume>=n))*costume=0;

@@ -867,6 +867,26 @@ void Bracket_StartWin(LBracket *b) {
 }
 
 /* One step of the background loader of the two fighters' large pictures (files 0x2F9 + character). */
+/* Size of the bracket's unpacked picture buffers (menu_k_b.c allocates imageRes[] with it). */
+#define LBRK_IMAGE_RAW_BYTES 0x20800
+
+/* A compressed picture whose header promises more than the buffers hold must never be decoded: Bpe_Decode has no
+   limit and writes on past the end (Power Scale, 28-10: some fighter/costume pictures crashed the bracket). Such a
+   picture is replaced by the game's own large picture of the character (file 0x2F9 + character; 0 for added
+   fighters), loaded at once. */
+static void Bracket_UnpackImage(LBracket *b, s32 side) {
+    s32 *head = (s32 *)b->imageFile[side];
+    s32 chara = b->entrant[b->match_[b->match].ent[side]].chara;
+
+    if (head[0] <= 0 || head[0] > LBRK_IMAGE_RAW_BYTES || head[1] <= 0 || head[1] > MCHAR_FACE_PACKED_BYTES - 8) {
+        File_LoadSync((chara <= 160 ? chara : 0) + 0x2F9, b->imageFile[side], MCHAR_FACE_PACKED_BYTES);
+        if (head[0] <= 0 || head[0] > LBRK_IMAGE_RAW_BYTES || head[1] <= 0 || head[1] > MCHAR_FACE_PACKED_BYTES - 8) {
+            File_LoadSync(0x2F9, b->imageFile[side], MCHAR_FACE_PACKED_BYTES);
+        }
+    }
+    Sprite_Unpack(b->imageFile[side], b->imageRes[side], NULL);
+}
+
 void Bracket_UpdateImages(LBracket *b) {
     s32 chara[2];
     MTexRes *res;
@@ -890,8 +910,8 @@ void Bracket_UpdateImages(LBracket *b) {
         }
         break;
     case LBRK_LOAD_UNPACK:
-        Sprite_Unpack(b->imageFile[0], b->imageRes[0], NULL);
-        Sprite_Unpack(b->imageFile[1], b->imageRes[1], NULL);
+        Bracket_UnpackImage(b, 0);
+        Bracket_UnpackImage(b, 1);
         res = b->imageRes[0];
         Res_RelocateOffsets(&res, res, res);
         b->texVs[6] = MTEX(res, 0);
@@ -915,8 +935,8 @@ void Bracket_LoadImages(LBracket *b) {
     chara[1] = b->entrant[b->match_[b->match].ent[1]].chara;
     File_LoadSync(Port_Beta8PortraitResolve(chara[0],b->entrant[b->match_[b->match].ent[0]].costume,(chara[0]<=160?chara[0]:0)+0x2F9), b->imageFile[0], MCHAR_FACE_PACKED_BYTES);
     File_LoadSync(Port_Beta8PortraitResolve(chara[1],b->entrant[b->match_[b->match].ent[1]].costume,(chara[1]<=160?chara[1]:0)+0x2F9), b->imageFile[1], MCHAR_FACE_PACKED_BYTES);
-    Sprite_Unpack(b->imageFile[0], b->imageRes[0], NULL);
-    Sprite_Unpack(b->imageFile[1], b->imageRes[1], NULL);
+    Bracket_UnpackImage(b, 0);
+    Bracket_UnpackImage(b, 1);
     res = b->imageRes[0];
     Res_RelocateOffsets(&res, res, res);
     b->texVs[6] = MTEX(res, 0);

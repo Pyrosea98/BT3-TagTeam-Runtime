@@ -164,8 +164,9 @@ void test_active_user_options() {
     struct TTConfig c = {0, 5, 4, 2, {0, 1, 2, 3}};
     assert(TT_Begin(&s, &c) == 1);
 
-    // COM vs COM: team 0 has owner 0 so pad 0 can draft it
-    assert(s.team[0].owner[0] == 0);
+    // COM vs COM: the followed team stays CPU-owned (its fights are CPU), and pad 0 still drafts it
+    assert(s.team[0].owner[0] == -1);
+    assert(TT_DraftOwner(&s, 0) == 0);
     // rivals=2 expands draft to 8 teams
     assert(s.draft_count == 8);
 
@@ -175,6 +176,17 @@ void test_active_user_options() {
         assert(TT_SetMember(&s, 0, m, &f) == 1);
     }
     assert(TT_CommitDraft(&s) == 1);
+    assert(s.team[0].count == 5);
+
+    // Chosen rivals keep any size 1..5 (Start confirms early): a one-fighter rival, then an empty one is refused
+    {
+        int rival = s.draft[s.draft_pos];
+        struct TTFighter f = {20, 0, {0}};
+        assert(TT_SetMember(&s, rival, 0, &f) == 1);
+        assert(TT_CommitDraft(&s) == 1);
+        assert(s.team[rival].count == 1);
+        assert(TT_CommitDraft(&s) == 0);
+    }
 
     // User finishes draft early (Triangle: rest random)
     TT_DraftFinish(&s);

@@ -736,6 +736,20 @@ void EntrySel_Input(s32 *result) {
     }
     switch (gEntrySel->sel->step) {
     case ESEL_STEP_CHARA:
+#ifdef PORT
+        {
+            /* Chosen rivals (tour_rivals): Start confirms this team with the fighters picked so far (1..5). */
+            extern int Port_Setting(const char *name, int def);
+            if (Port_TagTourActive() && Port_Setting("tour_rivals", 0) && gEntrySel->sel->cur >= 1 &&
+                (gPad[0].gamePressed & 0x1000)) {
+                TOUR_PROG->t.entryNum = gEntrySel->sel->cur;
+                Flash_GotoLabel(&gEntrySel->flash[1], "fl_out", 1);
+                gEntrySel->endStep = ESEL_END_SPEAK;
+                Snd_PlaySe(1, 1);
+                break;
+            }
+        }
+#endif
         if ((gPad[0].gameRepeat & 1) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(1, 0, "fl_off_start");
             ChrGrid_MoveLeft(gEntrySel->grid, &ES_CUR.col, ES_CUR.row);
@@ -1225,7 +1239,7 @@ s32 Tour_Main(void) {
                 gProgress->flags&=~(PORT_TT_PROGRESS_RUNNING|PORT_TT_PROGRESS_GREETED);
                 memset(&TOUR_PROG->t,0,sizeof(TOUR_PROG->t));
                 TOUR_PROG->t.entry=1;TOUR_PROG->t.tour=Port_TagTourConfig(2);TOUR_PROG->t.level=Port_TagTourConfig(3);
-                TOUR_PROG->t.entryNum=Port_TagTourConfig(1);gProgress->mode=34;break;
+                TOUR_PROG->t.entryNum=Port_Setting("tour_rivals",0)?5:Port_TagTourConfig(1);gProgress->mode=34;break;
             }
 #endif
             if (gMenuArc4 == NULL) {
@@ -1260,7 +1274,7 @@ s32 Tour_Main(void) {
                         if(!Port_TagTourDraftMember(k,e->chara,e->costume,(e->flags&TOUR_ENT_ITEMS)?e->item:NULL))break;
                     }
                     if(k!=TOUR_PROG->t.entryNum||!Port_TagTourCommit()){Port_ModMenuReturnFromTournament();Port_TagTourCancel();gProgress->mode=4;result=0;done=1;break;}
-                    if(Port_TagTourDraftTeam()>=0)break;
+                    if(Port_TagTourDraftTeam()>=0){TOUR_PROG->t.entryNum=Port_Setting("tour_rivals",0)?5:Port_TagTourConfig(1);break;}
                     memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));
                     t=0;
                     if(!Port_Setting("tour_rivals",0)){
