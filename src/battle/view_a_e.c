@@ -1075,8 +1075,10 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
 #ifdef PORT
     {
         /* Every select screen's grid holds 165 cells (MCHR_CELL_MAX, TS_CELL_MAX...): never more, padding included. */
+        extern int Port_IsBeta25(void);
         static ChrGridCell sPromoted[165];
-        s32 n = ChrGrid_PromoteAdded(sPromoted, 165, in, *inCount);
+        /* Beta 8 only: the 2.5 disc's grid already places its added fighters (forms of their cells). */
+        s32 n = Port_IsBeta25() ? 0 : ChrGrid_PromoteAdded(sPromoted, 165, in, *inCount);
 
         if (n > 0) {
             in = sPromoted;
