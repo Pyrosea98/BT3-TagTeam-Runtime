@@ -1414,7 +1414,9 @@ static void Port_LoadExtras(void) {
         /* (Local players 3 and 4, port/src/plat_fighters.c: a fight chosen for one player becomes the two players'
            split-screen one, side 2 on controller 2, before its stage, made for the screen mode, is asked for) */
         extern int Port_LocalQuadFight(int mode, int members0, int members1, int replay, int script);
-        if (!Battle_IsSplitScreen() && !(setup->sides[0].control == 2 && setup->sides[1].control == 2) && Port_LocalQuadFight(Battle_GetMode(), setup->sides[0].memberCount, setup->sides[1].memberCount,
+        extern int Port_Setting(const char *name, int def);
+        int com_vs_com = Port_Setting("duel_team_battle", 0) && (setup->sides[0].control == 2 && setup->sides[1].control == 2);
+        if (!Battle_IsSplitScreen() && !com_vs_com && Port_LocalQuadFight(Battle_GetMode(), setup->sides[0].memberCount, setup->sides[1].memberCount,
                                                           BattleReplay_IsActive(), Battle_GetScript() >= 0)) {
             setup->rule.screenMode = 1;
             if (!Port_CoopActive()) {

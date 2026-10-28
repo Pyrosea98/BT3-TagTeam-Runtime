@@ -384,7 +384,8 @@ static void Port_UpdateSpectate(void) {
         s32 was = sPortWatch[p];
         if(sControlNotice[p]>0)sControlNotice[p]--;
         if(!Port_Setting("spectate_fallen_fighters",1)){sPortWatch[p]=-1;sPortWatchWait[p]=0;continue;}
-        if (BtlChar_GetCount() < 3 || (!Port_TargetHuman(p) && !(p == 0 && !Port_TargetHuman(0) && !Port_TargetHuman(1))) || !BtlChar_IsDead(BtlChar_Get(p))) {
+        int com_spectate = Port_Setting("duel_team_battle", 0) && (p == 0 && !Port_TargetHuman(0) && !Port_TargetHuman(1));
+        if (BtlChar_GetCount() < 3 || (!Port_TargetHuman(p) && !com_spectate) || !BtlChar_IsDead(BtlChar_Get(p))) {
             sPortWatch[p] = -1;
             sPortWatchWait[p] = 0;
             continue;
@@ -400,7 +401,7 @@ static void Port_UpdateSpectate(void) {
             }
         } else {
             s32 pad = BtlChar_Get(p)->pad;
-            if (pad < 0 && p == 0 && !Port_TargetHuman(0) && !Port_TargetHuman(1)) pad = 0;
+            if (pad < 0 && com_spectate) pad = 0;
             int t=Port_TakeoverCandidate(p);
             if(t>=0&&(u32)pad<4&&(Port_Pad(pad)->held&PAD_L2)&&(Port_PadPressed(pad)&PAD_SQUARE)){
              int seconds=Port_Setting("takeover_confirmation_seconds",3);if(seconds<1)seconds=1;if(seconds>10)seconds=10;

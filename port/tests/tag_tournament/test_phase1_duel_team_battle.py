@@ -40,6 +40,8 @@ extern "C" int Port_TagTourConfig(int) { return 0; }
 
 static int sMockMode = 0;
 extern "C" int Battle_GetMode(void) { return sMockMode; }
+static int sProgressBuf[500];
+extern "C" void *gProgress = sProgressBuf;
 
 extern "C" {
 int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay, int script);
@@ -64,17 +66,19 @@ int main() {
 
     // -------------------------------------------------------------
     // Test 2: duel_team_battle is ON (value = 1)
-    // 1v1 Single battle (1 vs 1) stays 1v1 (returns 0)
+    // 1v1 Single battle (battleType = 0) stays 1v1 (returns 0)
     // -------------------------------------------------------------
     Port_SettingSave("duel_team_battle", 1);
+    sProgressBuf[393] = 0; // battleType 0: Single
     int res_single = Port_ExtraSetup(0, 1, 1, 0, 0, 0);
     assert(res_single == 0);
     assert(Port_FightExtras() == 0);
 
     // -------------------------------------------------------------
     // Test 3: duel_team_battle is ON (value = 1)
-    // Team battle (3 vs 3) activates PORT_MODE_TEAM and registers extra fighters
+    // Team battle (battleType = 1, 3 vs 3) activates PORT_MODE_TEAM and registers extra fighters
     // -------------------------------------------------------------
+    sProgressBuf[393] = 1; // battleType 1: Team
     int res_team = Port_ExtraSetup(0, 3, 3, 0, 0, 0);
     assert(res_team == PORT_MODE_TEAM);
 

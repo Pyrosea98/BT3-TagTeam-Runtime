@@ -4,6 +4,7 @@
 #include "tag_tournament_grid.h"
 static void *sPortTournamentGrid;
 extern int BattleResult_GetFlags(void);
+extern int Port_Setting(const char *name, int def);
 #endif
 #include "common.h"
 #ifdef PORT
@@ -1273,7 +1274,7 @@ s32 Tour_Main(void) {
             } else {
                 Adx_StopAll();
 #ifdef PORT
-                if(Port_TagTourActive()&&Port_TagTourDraftPos()>0){
+                if(Port_TagTourActive()&&Port_Setting("tour_rivals",0)&&Port_TagTourDraftPos()>0){
                     s32 k,t;
                     Port_TagTourDraftFinish();
                     memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));

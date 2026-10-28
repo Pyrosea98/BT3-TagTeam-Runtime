@@ -46,6 +46,18 @@
 #include "plat_fighters.h"
 #include "port_fighters.h"
 
+#ifndef GAME_PTR
+#if defined(__x86_64__) && defined(__clang__)
+#undef __ptr32
+#undef __uptr
+#define GAME_PTR *__ptr32 __uptr
+#else
+#define GAME_PTR *
+#endif
+#endif
+struct PortProgressStub { int unk0, baseFile; };
+extern struct PortProgressStub GAME_PTR gProgress;
+__attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
 #define CHARA_COUNT 291  /* characters 0..160 (MCHR_RANDOM, include/menu/menu_d.h) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
@@ -249,7 +261,10 @@ static int fight_mode(int *forced) {
         return m > PORT_MODE_NONE && m < PORT_MODE_COUNT ? m : PORT_MODE_NONE;
     }
     if (Port_TagTourActive()) return PORT_MODE_TEAM;
-    if (Port_Setting("duel_team_battle", 0) && Battle_GetMode() == 0) return PORT_MODE_TEAM;
+    if (Port_Setting("duel_team_battle", 0) && Battle_GetMode() == 0) {
+        int battleType = gProgress != NULL ? ((int GAME_PTR)gProgress)[393] : 0;
+        if (battleType != 0) return PORT_MODE_TEAM;
+    }
     return Port_ModesFight();
 }
 
@@ -552,8 +567,6 @@ int Port_TestRoster(int side, int index) {
 #else
 #define GAME_PTR *
 #endif
-extern struct { int unk0, baseFile; } GAME_PTR gProgress;
-
 #define NAMES_FILE_DEFAULT 449 /* gProgress->baseFile on the USA disc: pzs3us1/00448.bin */
 #define NAMES_MEMBER 2
 #define NAMES_UNPACKED_MAX (64u * 1024 * 1024)
