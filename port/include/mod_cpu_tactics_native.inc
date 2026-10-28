@@ -7,6 +7,7 @@ static CpuTacticsState sCpuTactics[12];
 static unsigned sCpuPolicyLogged;
 static int sCpuFusionEval[12],sCpuFusionChoice[12];
 static int sCpuFuryTicks[12],sCpuPrideTicks[12],sCpuLastHp[12];
+static int sBt4FatigueTicks[12],sBt4BlastCooldown[12],sBt4EvadeSince[12],sBt4EvadeHp[12];
 static int ct_is_bonded(int fa, int fb) {
     if (!fa || !fb) return 0;
     if (fa == fb) return 1;
@@ -22,7 +23,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=0;}}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=0;}}
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
@@ -82,6 +83,58 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    if(sCpuPrideTicks[i] > 0) sCpuPrideTicks[i]--;
   }
  }
+ if(Port_Setting("cpu_bt4_tactics",0)){
+  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
+   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
+   int cid=BtlMember_GetActive(c)->chara;
+   int fam=0,tier=0;ct_tier(cid,&fam,&tier);
+   int ki=ct_read(g,12);
+   if(tier>0 && ki<5000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
+   if(sBt4BlastCooldown[i]>0) sBt4BlastCooldown[i]--;
+   else if(g->health<10000 && ki>=5000){
+    int tgt=Port_CamTarget(i);
+    if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
+     BtlActJChr *en=BtlChar_Get(tgt);
+     if(en && !BtlChar_IsDead(en)){
+      float *p1=(float*)BtlChar_GetPos(c),*p2=(float*)BtlChar_GetPos(en);
+      if(p1 && p2){
+       float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
+       if(dx*dx+dy*dy+dz*dz <= 50.0f*50.0f){
+        sBt4BlastCooldown[i]=1800;
+        *(int*)((unsigned char*)g+12)-=5000;
+        BtlAct_Request(c, 22);
+        fprintf(stderr, "bt3: cpu bt4: actor%d emergency blast triggered\n", i);
+       }
+      }
+     }
+    }
+   }
+   int act=BtlAct_GetCurrent(c);
+   int tgt=Port_CamTarget(i);
+   int isEvading=(act>=24 && act<=27);
+   if(isEvading && tgt>=0 && tgt<BtlChar_GetCount()){
+    BtlActJChr *en=BtlChar_Get(tgt);
+    int eAct=en?BtlAct_GetCurrent(en):0;
+    if(BtlAct_IsTechniqueId(eAct)){
+     if(!sBt4EvadeSince[i]){
+      sBt4EvadeSince[i]=1;
+      sBt4EvadeHp[i]=g->health;
+     } else {
+      sBt4EvadeSince[i]++;
+      if(g->health < sBt4EvadeHp[i]){
+       sBt4EvadeSince[i]=0;
+      } else if(sBt4EvadeSince[i]>=30){
+       void *m=BtlMember_GetActive(c);
+       if(m){ *(int*)((unsigned char*)m+0x54)+=100000; }
+       sBt4EvadeSince[i]=0;
+       fprintf(stderr, "bt3: cpu bt4: actor%d clean evade +1 stock\n", i);
+      }
+     }
+    } else { sBt4EvadeSince[i]=0; }
+   } else { sBt4EvadeSince[i]=0; }
+  }
+ }
 }
 static int ct_pressure(int hp,int max,int ki,int enemyHp,int enemyMax,int enemyKi,int lastHp,int tierBehind){
  int ownPct,enemyPct,score=0;if(hp<=0||max<=0||enemyHp<=0||enemyMax<=0)return -1;
@@ -113,6 +166,13 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,rank;
   if(dest<0||dest>=291||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+  if(Port_Setting("cpu_bt4_tactics",0) && sBt4FatigueTicks[who]>=240){
+   if(family && family==df && dt==0 && BtlAct_CanTransform(c,k,1,1)){
+    sBt4FatigueTicks[who]=0;
+    fprintf(stderr, "bt3: cpu bt4: actor%d fatigued, reverting to base\n", who);
+    return k;
+   }
+  }
   if(family&&family==df&&dt<=tier)continue;
   if(cost<=0&&!(family&&family==df&&dt>tier))continue;
   rank=cost/100000+(family&&family==df?dt*256:0);

@@ -242,6 +242,8 @@ static const ModTranslation sModTranslations[]={
  {"CPU tactics preset","Perfil de tácticas de CPU"},
  {"When outmatched uses health, Ki, recent damage and known form tiers. Presets change pressure thresholds and cooldowns. Normal stock costs and model admission still apply. Native keeps the original AI. Training has separate behavior below; online and replays are unchanged.","La desventaja considera salud, Ki, daño reciente y niveles de formas conocidos. El perfil cambia los umbrales y tiempos de espera. Se mantienen costos normales y modelos válidos. Original conserva la IA del juego. El entrenamiento se configura abajo; no se modifica el juego en línea ni las repeticiones."},
  {"Training behavior","Comportamiento en entrenamiento"},
+ {"BT4 mechanics: fatigue, blast, evade","Tácticas BT4: fatiga, onda y evasión"},
+ {"CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks.","La CPU vuelve a su forma base tras fatiga prolongada por falta de Ki, usa ondas explosivas de emergencia con salud baja y recibe reservas al esquivar técnicas limpiamente."},
  {"Emergency fusion, fury and pride","Fusión de emergencia, furia y orgullo"},
  {"CPUs trigger emergency fusion when health drops below 15%. Bonded allies enter a temporary fury state with full Ki when a teammate falls, and proud fighters refuse to switch out after a KO.","La CPU activa la fusión de emergencia si la salud baja del 15%. Los aliados vinculados entran en furia con Ki al máximo al caer un compañero, y los luchadores orgullosos no piden relevo tras un KO."},
  {"CPU threat and bodyguard targeting","Prioridad de amenazas y guardaespaldas CPU"},

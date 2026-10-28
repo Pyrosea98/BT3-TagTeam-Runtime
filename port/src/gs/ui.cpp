@@ -2173,6 +2173,9 @@ static void mod_training_settings(){
  bool fusionExp=Port_Setting("cpu_fury_pride_fusion",0)!=0;
  if(ImGui::Checkbox(mod_l10n("Emergency fusion, fury and pride"),&fusionExp)){Port_SettingSave("cpu_fury_pride_fusion",fusionExp);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs trigger emergency fusion when health drops below 15%. Bonded allies enter a temporary fury state with full Ki when a teammate falls, and proud fighters refuse to switch out after a KO."));
+ bool bt4=Port_Setting("cpu_bt4_tactics",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("BT4 mechanics: fatigue, blast, evade"),&bt4)){Port_SettingSave("cpu_bt4_tactics",bt4);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
