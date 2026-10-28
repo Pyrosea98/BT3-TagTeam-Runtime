@@ -1074,12 +1074,16 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
     }
 #ifdef PORT
     {
-        static ChrGridCell sPromoted[320];
-        s32 n = ChrGrid_PromoteAdded(sPromoted, 320, in, *inCount);
+        /* Every select screen's grid holds 165 cells (MCHR_CELL_MAX, TS_CELL_MAX...): never more, padding included. */
+        static ChrGridCell sPromoted[165];
+        s32 n = ChrGrid_PromoteAdded(sPromoted, 165, in, *inCount);
 
         if (n > 0) {
             in = sPromoted;
             *inCount = n;
+        }
+        if (*inCount > 165) {
+            *inCount = 165;
         }
     }
 #endif
@@ -1141,6 +1145,11 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
     if (pad != 0) {
         pad -= *outCount;
         for (i = 0; i < pad; i++) {
+#ifdef PORT
+            if (*outCount >= 165) {
+                break; /* 165 is not a whole number of rows of 7: the last row stays short */
+            }
+#endif
             out[*outCount].id = CHRGRID_ID_EMPTY;
             out[*outCount].formCount = 0;
             (*outCount)++;
