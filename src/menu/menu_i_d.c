@@ -5,6 +5,9 @@
 static void *sPortTournamentGrid;
 extern int BattleResult_GetFlags(void);
 extern int Port_Setting(const char *name, int def);
+#define IS_TOUR_YAMCHA_LOCKED (TOUR_PROG->t.tour == TOUR_YAMCHA && !Port_TagTourActive())
+#else
+#define IS_TOUR_YAMCHA_LOCKED (TOUR_PROG->t.tour == TOUR_YAMCHA)
 #endif
 #include "common.h"
 #ifdef PORT
@@ -397,6 +400,9 @@ void EntrySel_Init(s32 section) {
     case 3:
         break;
     case 4:
+#ifdef PORT
+        if (Port_TagTourActive()) break;
+#endif
         memset(gEntrySel->sel, 0, sizeof(ESelEntry));
         for (i = 0; i < TOUR_PROG->t.entryNum; i++) {
             s32 cols = ESEL_COLS;
@@ -618,7 +624,7 @@ void EntrySel_Draw(void) {
             Flash_FindLabel(flash, i != 0 ? "mc_yajirusi_down" : "mc_yajirusi_up",
                             i != 0 ? "mc_yajirusi_icon_down" : "mc_yajirusi_icon_up", &ref);
             Flash_ClipSetUv(flash, &ref, &uv);
-            if ((gEntrySel->sel->flags & ESEL_SEL_FORM) || TOUR_PROG->t.tour == TOUR_YAMCHA) {
+            if ((gEntrySel->sel->flags & ESEL_SEL_FORM) || IS_TOUR_YAMCHA_LOCKED) {
                 Flash_ClipSetFlags(flash, &ref, 2, 0);
             } else {
                 Flash_ClipSetFlags(flash, &ref, 2, 1);
@@ -730,21 +736,21 @@ void EntrySel_Input(s32 *result) {
     }
     switch (gEntrySel->sel->step) {
     case ESEL_STEP_CHARA:
-        if ((gPad[0].gameRepeat & 1) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        if ((gPad[0].gameRepeat & 1) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(1, 0, "fl_off_start");
             ChrGrid_MoveLeft(gEntrySel->grid, &ES_CUR.col, ES_CUR.row);
             EntrySel_ClipGoto(1, 0, "fl_on_start");
             gEntrySel->sel->image = gEntrySel->sel->rowChara[ES_CUR.col];
             EntrySel_ChangeImage();
             Snd_PlaySe(2, 0);
-        } else if ((gPad[0].gameRepeat & 2) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        } else if ((gPad[0].gameRepeat & 2) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(1, 0, "fl_off_start");
             ChrGrid_MoveRight(gEntrySel->grid, &ES_CUR.col, ES_CUR.row);
             EntrySel_ClipGoto(1, 0, "fl_on_start");
             gEntrySel->sel->image = gEntrySel->sel->rowChara[ES_CUR.col];
             EntrySel_ChangeImage();
             Snd_PlaySe(2, 0);
-        } else if ((gPad[0].gameRepeat & 8) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        } else if ((gPad[0].gameRepeat & 8) && !IS_TOUR_YAMCHA_LOCKED) {
             if (gEntrySel->rows >= 2) {
                 Flash_GotoLabel(&gEntrySel->flash[1], "fl_reel_down", 1);
                 gEntrySel->sel->rowAnim = 1;
@@ -756,7 +762,7 @@ void EntrySel_Input(s32 *result) {
                 EntrySel_ChangeImage();
                 Snd_PlaySe(2, 2);
             }
-        } else if ((gPad[0].gameRepeat & 4) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        } else if ((gPad[0].gameRepeat & 4) && !IS_TOUR_YAMCHA_LOCKED) {
             if (gEntrySel->rows >= 2) {
                 Flash_GotoLabel(&gEntrySel->flash[1], "fl_reel_up", 1);
                 gEntrySel->sel->rowAnim = 1;
@@ -830,14 +836,14 @@ void EntrySel_Input(s32 *result) {
         }
         break;
     case ESEL_STEP_FORM:
-        if ((gPad[0].gameRepeat & 1) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        if ((gPad[0].gameRepeat & 1) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(1, 1, "fl_off_start");
             ChrGrid_PrevForm(gEntrySel->sel->rowChara, &ES_CUR.form);
             EntrySel_ClipGoto(1, 1, "fl_on_start");
             gEntrySel->sel->image = gEntrySel->sel->rowChara[ES_CUR.form];
             EntrySel_ChangeImage();
             Snd_PlaySe(2, 0);
-        } else if ((gPad[0].gameRepeat & 2) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        } else if ((gPad[0].gameRepeat & 2) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(1, 1, "fl_off_start");
             ChrGrid_NextForm(gEntrySel->sel->rowChara, &ES_CUR.form);
             EntrySel_ClipGoto(1, 1, "fl_on_start");
@@ -869,7 +875,7 @@ void EntrySel_Input(s32 *result) {
         }
         break;
     case ESEL_STEP_CUSTOM:
-        if ((gPad[0].gameRepeat & 8) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        if ((gPad[0].gameRepeat & 8) && !IS_TOUR_YAMCHA_LOCKED) {
             if (gEntrySel->customCount >= 2) {
                 EntrySel_ClipGoto(2, 2, "fl_off_start");
                 ES_CUR.custom--;
@@ -879,7 +885,7 @@ void EntrySel_Input(s32 *result) {
                 EntrySel_ClipGoto(2, 2, "fl_on_start");
                 Snd_PlaySe(1, 0);
             }
-        } else if ((gPad[0].gameRepeat & 4) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        } else if ((gPad[0].gameRepeat & 4) && !IS_TOUR_YAMCHA_LOCKED) {
             if (gEntrySel->customCount >= 2) {
                 EntrySel_ClipGoto(2, 2, "fl_off_start");
                 ES_CUR.custom++;
@@ -943,7 +949,7 @@ void EntrySel_Input(s32 *result) {
         }
         break;
     case ESEL_STEP_COLOR:
-        if ((gPad[0].gameRepeat & 1) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        if ((gPad[0].gameRepeat & 1) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(2, 5, "fl_off_start");
             ES_CUR.costume--;
             if (ES_CUR.costume < 0) {
@@ -952,7 +958,7 @@ void EntrySel_Input(s32 *result) {
             EntrySel_ClipGoto(2, 5, "fl_on_start");
             EntrySel_ChangeImage();
             Snd_PlaySe(1, 0);
-        } else if ((gPad[0].gameRepeat & 2) && TOUR_PROG->t.tour != TOUR_YAMCHA) {
+        } else if ((gPad[0].gameRepeat & 2) && !IS_TOUR_YAMCHA_LOCKED) {
             EntrySel_ClipGoto(2, 5, "fl_off_start");
             ES_CUR.costume++;
             if (ES_CUR.costume >= gEntrySel->colorCount) {
@@ -1257,11 +1263,19 @@ s32 Tour_Main(void) {
                     if(Port_TagTourDraftTeam()>=0)break;
                     memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));
                     t=0;
-                    for(k=0;k<17;k++){struct TTTeam team;if(Port_TagTourTeam(k,&team)&&(team.human||(Port_TagTourConfig(0)==0&&k==0)||k<Port_TagTourDraftPos())){
-                        TourEntrant *e=&TOUR_PROG->t.entrant[t++];
-                        e->chara=team.fighter[0].character;e->costume=team.fighter[0].costume;e->player=(team.human||(Port_TagTourConfig(0)==0&&k==0))?t-1:-1;e->flags=(e->player>=0?TOUR_ENT_PLAYER:0)|TOUR_ENT_ITEMS;e->unk2=0x5400+k;
-                        memcpy(e->item,team.fighter[0].items,sizeof(e->item));
-                    }}
+                    if(!Port_Setting("tour_rivals",0)){
+                        for(k=0;k<4;k++){struct TTTeam team;if(Port_TagTourTeam(k,&team)&&(team.human||(Port_TagTourConfig(0)==0&&k==0))){
+                            TourEntrant *e=&TOUR_PROG->t.entrant[t++];
+                            e->chara=team.fighter[0].character;e->costume=team.fighter[0].costume;e->player=t-1;e->flags=TOUR_ENT_PLAYER|TOUR_ENT_ITEMS;e->unk2=0x5400+k;
+                            memcpy(e->item,team.fighter[0].items,sizeof(e->item));
+                        }}
+                    }else{
+                        for(k=0;k<17;k++){struct TTTeam team;if(Port_TagTourTeam(k,&team)&&(team.human||(Port_TagTourConfig(0)==0&&k==0)||k<Port_TagTourDraftPos())){
+                            TourEntrant *e=&TOUR_PROG->t.entrant[t++];
+                            e->chara=team.fighter[0].character;e->costume=team.fighter[0].costume;e->player=(team.human||(Port_TagTourConfig(0)==0&&k==0))?t-1:-1;e->flags=(e->player>=0?TOUR_ENT_PLAYER:0)|TOUR_ENT_ITEMS;e->unk2=0x5400+k;
+                            memcpy(e->item,team.fighter[0].items,sizeof(e->item));
+                        }}
+                    }
                     TOUR_PROG->t.entryNum=t;
                 }
 #endif

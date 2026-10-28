@@ -7,9 +7,13 @@ extern "C" {
 #ifdef __GNUC__
 __attribute__((weak)) int Port_Setting(const char *name, int def) { (void)name; return def; }
 __attribute__((weak)) int Port_ModelUsable(int chara, int costume, int variant) { (void)chara; (void)costume; (void)variant; return 1; }
+__attribute__((weak)) int Port_Beta8HasCharacter(int chara) { (void)chara; return 0; }
+__attribute__((weak)) int ChrTbl_WrapCostume(int chara, int *costume) { (void)chara; (void)costume; return 1; }
 #else
 extern int Port_Setting(const char *name, int def);
 extern int Port_ModelUsable(int chara, int costume, int variant);
+extern int Port_Beta8HasCharacter(int chara);
+extern int ChrTbl_WrapCostume(int chara, int *costume);
 #endif
 #ifdef __cplusplus
 }
@@ -27,7 +31,10 @@ int TT_Begin(struct TTState *s,const struct TTConfig *c){
   int slot=0;n.draft[n.draft_count++]=i;n.team[i].human=1;
   for(j=0;j<c->players;j++)if(c->player_team[j]==i)n.team[i].owner[slot++]=j;
  }
- if(!n.draft_count)n.draft[n.draft_count++]=0; /* CPU-only: draft the team to follow. */
+ if(!n.draft_count){
+  n.draft[n.draft_count++]=0; /* CPU-only: draft the team to follow. */
+  n.team[0].owner[0]=0;
+ }
  {
   int rivals=Port_Setting("tour_rivals",0);
   if(rivals==1||rivals==2){
@@ -56,10 +63,24 @@ int TT_SetMember(struct TTState *s,int t,int m,const struct TTFighter *f){
 int TT_CommitDraft(struct TTState *s){int t=TT_DraftTeam(s),i;if(t<0)return 0;for(i=0;i<s->config.team_size;i++)if(!valid_fighter(&s->team[t].fighter[i]))return 0;s->draft_pos++;return 1;}
 static uint32_t random_next(uint32_t *seed){uint32_t x=*seed?*seed:1;x^=x<<13;x^=x>>17;x^=x<<5;return *seed=x;}
 static int pick_disc_costume(int chara,uint32_t *seed){
- int valid[8],count=0,c;
- for(c=0;c<8;c++)if(Port_ModelUsable(chara,c,0))valid[count++]=c;
+ int valid[8],count=0,c,max_costumes;
+ if(chara<0||chara>290)return 0;
+ max_costumes=ChrTbl_WrapCostume(chara,NULL);
+ if(max_costumes<=0)max_costumes=1;
+ if(max_costumes>4)max_costumes=4;
+ for(c=0;c<max_costumes;c++){
+  if(Port_ModelUsable(chara,c,0))valid[count++]=c;
+ }
  if(count>0)return valid[(int)(random_next(seed)%(unsigned)count)];
  return 0;
+}
+static int pick_dlc_character(uint32_t *seed){
+ int tries;
+ for(tries=0;tries<100;tries++){
+  int c=165+(int)(random_next(seed)%86); /* 165..250 */
+  if(Port_Beta8HasCharacter(c)&&Port_ModelUsable(c,0,0)) return c;
+ }
+ return -1;
 }
 int TT_FillCpuTeams(struct TTState *s,const struct TTFighter *roster,int count,uint32_t seed){
  int t,m,i,mixed=Port_Setting("tour_mixed_sizes",0),dlc_mix=Port_Setting("tour_dlc_mix",0),disc_costumes=Port_Setting("tour_disc_costumes",0);
@@ -75,11 +96,17 @@ int TT_FillCpuTeams(struct TTState *s,const struct TTFighter *roster,int count,u
    int chosen=-1,k;
    if(dlc_mix){
     int want_dlc=(random_next(&seed)%100)<50;
-    for(k=0;k<count;k++){
-     int candidate=(int)(random_next(&seed)%(unsigned)count),duplicate=0;
-     if((roster[candidate].character>=165)!=want_dlc)continue;
-     for(i=0;i<m;i++)if(s->team[t].fighter[i].character==roster[candidate].character)duplicate=1;
-     if(!duplicate){chosen=candidate;break;}
+    if(want_dlc){
+     int dlc=pick_dlc_character(&seed);
+     if(dlc>=0){
+      int duplicate=0;
+      for(i=0;i<m;i++)if(s->team[t].fighter[i].character==dlc)duplicate=1;
+      if(!duplicate){
+       s->team[t].fighter[m].character=dlc;
+       s->team[t].fighter[m].costume=disc_costumes?pick_disc_costume(dlc,&seed):0;
+       chosen=0; /* assigned */
+      }
+     }
     }
    }
    if(chosen<0){
@@ -89,11 +116,11 @@ int TT_FillCpuTeams(struct TTState *s,const struct TTFighter *roster,int count,u
      for(i=0;i<m;i++)if(s->team[t].fighter[i].character==roster[candidate].character)duplicate=1;
      if(!duplicate){chosen=candidate;break;}
     }
-   }
-   if(chosen<0)return 0;
-   s->team[t].fighter[m]=roster[chosen];
-   if(disc_costumes){
-    s->team[t].fighter[m].costume=pick_disc_costume(roster[chosen].character,&seed);
+    if(chosen<0)return 0;
+    s->team[t].fighter[m]=roster[chosen];
+    if(disc_costumes){
+     s->team[t].fighter[m].costume=pick_disc_costume(roster[chosen].character,&seed);
+    }
    }
   }
  }

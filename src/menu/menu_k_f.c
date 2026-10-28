@@ -742,7 +742,7 @@ void Bracket_NextMatch(LBracket *b) {
         if (b->entrant[b->match_[b->match].ent[0]].flags & LTOUR_ENT_PLAYER) {
             break;
         }
-    } while (!(b->entrant[b->match_[b->match].ent[1]].flags & LTOUR_ENT_PLAYER));
+    } while (b->match < 15 && !(b->entrant[b->match_[b->match].ent[1]].flags & LTOUR_ENT_PLAYER));
 }
 
 /*
@@ -1208,6 +1208,7 @@ void Port_TagTourResolveByes(LBracket *b){
     if (!b || !Port_TagTourActive() || !Port_Setting("tour_eight_bye", 0)) return;
     for (k = 0; k < 8; k++) {
         int e0 = b->match_[k].ent[0], e1 = b->match_[k].ent[1];
+        if (e0 < 0 || e0 >= 17 || e1 < 0 || e1 >= 17) continue;
         int c0 = (b->entrant[e0].unk2 >= 0x5400 && b->entrant[e0].unk2 < 0x5408);
         int c1 = (b->entrant[e1].unk2 >= 0x5400 && b->entrant[e1].unk2 < 0x5408);
         if (c0 && c1) both[bothCount++] = k;
@@ -1223,6 +1224,7 @@ void Port_TagTourResolveByes(LBracket *b){
     for (k = 0; k < 8; k++) {
         if (b->match_[k].flags & LTOUR_MATCH_DONE) continue;
         int e0 = b->match_[k].ent[0], e1 = b->match_[k].ent[1];
+        if (e0 < 0 || e0 >= 17 || e1 < 0 || e1 >= 17) continue;
         int c0 = (b->entrant[e0].unk2 >= 0x5400 && b->entrant[e0].unk2 < 0x5408);
         int c1 = (b->entrant[e1].unk2 >= 0x5400 && b->entrant[e1].unk2 < 0x5408);
         if (c0 == c1) continue;
@@ -1230,8 +1232,10 @@ void Port_TagTourResolveByes(LBracket *b){
         int loser = c0 ? e1 : e0;
         b->match_[k].flags |= LTOUR_MATCH_DONE;
         int next_idx = b->match_[k].next;
-        if (b->match_[k].flags & LTOUR_MATCH_TO_LEFT) b->match_[next_idx].ent[0] = winner;
-        else if (b->match_[k].flags & LTOUR_MATCH_TO_RIGHT) b->match_[next_idx].ent[1] = winner;
+        if (next_idx >= 8 && next_idx < 16) {
+            if (b->match_[k].flags & LTOUR_MATCH_TO_LEFT) b->match_[next_idx].ent[0] = winner;
+            else if (b->match_[k].flags & LTOUR_MATCH_TO_RIGHT) b->match_[next_idx].ent[1] = winner;
+        }
         b->entrant[loser].flags |= LTOUR_ENT_LOST;
         b->entrant[winner].pos = 0x10 + k;
         b->entrant[winner].health = 100.0f;

@@ -91,7 +91,7 @@ void Bracket_Init(void) {
         }
     }
     /* skip the matches no player entrant takes part in */
-    while (1) {
+    while (gBracket->match < 15) {
         if ((BRK_ENT(BRK_MATCH.ent[0]).flags & TOUR_ENT_PLAYER) || (BRK_ENT(BRK_MATCH.ent[1]).flags & TOUR_ENT_PLAYER)) {
             break;
         }
