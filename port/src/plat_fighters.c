@@ -1767,8 +1767,8 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
 int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_Setting(const char *key, int def);
     extern int Port_IsBeta25(void);
-    if (!Port_Setting("goku_vegeta_form_limits", 0)) {
-        return 1;
+    if (!Port_Setting("goku_vegeta_form_limits", 0) || Port_IsBeta25()) {
+        return 1; /* Only BETA 8 and 8.1 (the 2.5 keeps every form). */
     }
     if (targetChara < 0 || targetChara == 255) {
         return 0;

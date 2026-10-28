@@ -36,54 +36,8 @@ int Port_IsBeta25(void) {
     return s_mock_beta25;
 }
 
-/* Include function implementation directly */
-int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
-    if (!Port_Setting("goku_vegeta_form_limits", 0)) {
-        return 1;
-    }
-    if (targetChara < 0 || targetChara == 255) {
-        return 0;
-    }
-
-    int is_b25 = Port_IsBeta25();
-    int g_ssj4 = is_b25 ? -1 : 200;
-    int v_ssj3 = is_b25 ? -1 : 237;
-    int v_ssj4 = is_b25 ? -1 : 202;
-
-    int is_goku = (currentChara == 3 || currentChara == 4 || currentChara == 5 || currentChara == 6 || (g_ssj4 > 0 && currentChara == g_ssj4));
-    int is_vegeta = (currentChara == 34 || currentChara == 35 || currentChara == 36 || (v_ssj3 > 0 && currentChara == v_ssj3) || (v_ssj4 > 0 && currentChara == v_ssj4));
-
-    if (is_goku) {
-        /* Goku (Fin) Color 1 (costume 0): solo hasta Super Saiyajin (SSJ1) */
-        if (costume == 0) {
-            if (targetChara == 5 || targetChara == 6 || (g_ssj4 > 0 && targetChara == g_ssj4)) {
-                return 0;
-            }
-        }
-        /* Goku (Fin) Color 3 (costume 2): hasta Super Saiyajin 3 */
-        else if (costume == 2) {
-            if (g_ssj4 > 0 && targetChara == g_ssj4) {
-                return 0;
-            }
-        }
-    }
-    else if (is_vegeta) {
-        /* Vegeta (Fin) Color 1 (costume 0): hasta Super Saiyajin 2 */
-        if (costume == 0) {
-            if ((v_ssj3 > 0 && targetChara == v_ssj3) || (v_ssj4 > 0 && targetChara == v_ssj4)) {
-                return 0;
-            }
-        }
-        /* Vegeta (Fin) Color 4 (costume 3): hasta Super Saiyajin 3 */
-        else if (costume == 3) {
-            if (v_ssj4 > 0 && targetChara == v_ssj4) {
-                return 0;
-            }
-        }
-    }
-
-    return 1;
-}
+/* The real Port_IsFormAllowed, taken from port/src/plat_fighters.c by main(). */
+@FORM_ALLOWED@
 
 int main(void) {
     /* -------------------------------------------------------------
@@ -171,20 +125,13 @@ int main(void) {
      * TEST 3: Beta 2.5 Mode
      * ------------------------------------------------------------- */
     s_mock_beta25 = 1;
-    /* In 2.5: Goku C1 only up to SSJ1 */
-    assert(Port_IsFormAllowed(3, 0, 4) == 1);
-    assert(Port_IsFormAllowed(3, 0, 5) == 0);
-    assert(Port_IsFormAllowed(3, 0, 6) == 0);
-    /* In 2.5: Goku C3 up to SSJ3 */
-    assert(Port_IsFormAllowed(3, 2, 4) == 1);
-    assert(Port_IsFormAllowed(3, 2, 5) == 1);
-    assert(Port_IsFormAllowed(3, 2, 6) == 1);
-    /* In 2.5: Vegeta C1 up to SSJ2 */
-    assert(Port_IsFormAllowed(34, 0, 35) == 1);
+    /* The 2.5 keeps every form, even with the setting on. */
+    assert(Port_IsFormAllowed(3, 0, 5) == 1);
+    assert(Port_IsFormAllowed(3, 0, 6) == 1);
     assert(Port_IsFormAllowed(34, 0, 36) == 1);
-    /* In 2.5 slots 200/202/237 are other DBS characters, so they are not treated as SSJ4/3 */
+    assert(Port_IsFormAllowed(34, 3, 36) == 1);
     assert(Port_IsFormAllowed(165, 0, 166) == 1);
-    printf("PASS 7e: Beta 2.5 mode handles forms accurately\n");
+    printf("PASS 7e: Beta 2.5 keeps every form\n");
 
     return 0;
 }
@@ -193,7 +140,10 @@ int main(void) {
 def main():
     with tempfile.NamedTemporaryFile(suffix='.c', delete=False) as f:
         src_path = f.name
-        f.write(TEST_C.encode('utf-8'))
+        real = (RUNTIME_ROOT / 'port/src/plat_fighters.c').read_text(encoding='utf-8').replace('\r\n', '\n')
+        start = real.index('int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {')
+        body = real[start:real.index('\n}\n', start) + 3]
+        f.write(TEST_C.replace('@FORM_ALLOWED@', body).encode('utf-8'))
 
     exe_path = src_path + '.bin'
     try:
