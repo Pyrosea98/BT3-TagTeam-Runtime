@@ -1774,6 +1774,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (currentChara >= 112 && currentChara <= 117) {
             return 0;
         }
+        if (costume == 2 && (currentChara == 94 || currentChara == 95) && targetChara == 185) {
+            return 1; /* Frieza color 3 -> Golden Frieza color 1 (the one exception to keeping the color) */
+        }
         if (targetChara >= 0 && targetChara != 255 && !Port_Beta25HasCostume(targetChara, costume)) {
             return 0; /* the form has no variant of this color: no switching to another color */
         }

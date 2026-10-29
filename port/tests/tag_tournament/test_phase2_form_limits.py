@@ -142,7 +142,9 @@ int main(void) {
     assert(Port_IsFormAllowed(94, 0, 95) == 1);
     assert(Port_IsFormAllowed(95, 0, 185) == 0);
     assert(Port_IsFormAllowed(95, 1, 185) == 0);
-    assert(Port_IsFormAllowed(95, 2, 185) == 0); /* Golden has no color 3 */
+    assert(Port_IsFormAllowed(95, 2, 185) == 1); /* color 3 -> Golden color 1 */
+    assert(Port_IsFormAllowed(94, 2, 185) == 1);
+    assert(Port_IsFormAllowed(93, 2, 185) == 0);
     assert(Port_IsFormAllowed(185, 2, 239) == 0);
     assert(Port_IsFormAllowed(185, 3, 239) == 0); /* Black has only color 1 */
     s_setting_form_limits = 0;
