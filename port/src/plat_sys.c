@@ -22,6 +22,9 @@ int sceCdMmode(int media) { (void)media; return 1; }
    for Goku (Fin) 3 + Gohan Definitivo 21 -> Vegetto 51. Source/partner are member chara
    ids; result is the BtlParam +0xB4 value. Keep this identical to the MIPS runtime rule. */
 int Port_FusionCostume(int source, int partner, int result) {
+    extern int Port_IsBeta25(void);
+    if (Port_IsBeta25())
+        return 0; /* the rules below are the Beta 8 roster's */
     if (((source == 52 && partner == 53) || (source == 53 && partner == 52)) &&
         (result == 54 || result == 59))
         return 2;

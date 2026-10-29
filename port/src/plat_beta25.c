@@ -133,10 +133,17 @@ int Port_Beta25CostumeCount(int chara, int *costume) {
     if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
         return -1;
     }
-    if (costume != NULL) {
-        *costume = 4;
+    /* The colors it has: up to its last model (58 of the 2.5's fighters have fewer than four). */
+    int n = 1, k;
+    for (k = 0; k < 4; k++) {
+        if (b25_entry_size((chara - B25_FIRST_CID) * B25_STRIDE + k) > 16) {
+            n = k + 1;
+        }
     }
-    return 4;
+    if (costume != NULL && (*costume < 0 || *costume >= n)) {
+        *costume = 0;
+    }
+    return n;
 }
 
 const char *Port_Beta25CharaName(int chara) {

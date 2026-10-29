@@ -6,6 +6,10 @@ extern int Port_ModelFileOk(int id);
 static void ct_tier(int chara,int *family,int *tier){
     *family=0;*tier=-1;
 #ifdef PORT
+    {
+        extern int Port_IsBeta25(void);
+        if(Port_IsBeta25())return; /* the families below are numbered for the Beta 8 roster */
+    }
     if(Port_Setting("cpu_dbs_form_tiers", 0)){
         if(chara == 39){ *family=21; *tier=0; return; }
         if(chara == 40){ *family=21; *tier=1; return; }

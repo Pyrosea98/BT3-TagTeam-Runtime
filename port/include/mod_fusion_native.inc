@@ -71,6 +71,7 @@ static int pf_rate(int chara){
  case 50:case 149:case 172:case 219:case 222:case 229:case 239:tier=3;break;
  case 54:case 59:case 223:case 230:case 241:tier=4;break;
  default:break;}
+ {extern int Port_IsBeta25(void);if(Port_IsBeta25()&&chara!=49&&chara!=50&&chara!=52&&chara!=53&&chara!=54)tier=0;} /* other ids are the Beta 8 roster's */
 
  if(preset<0||preset>2)preset=1;
  return (6553600+(100-penalties[preset][tier])/2)/(100-penalties[preset][tier]);

@@ -1774,6 +1774,10 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (currentChara >= 112 && currentChara <= 117) {
             return 0;
         }
+        if (((currentChara == 51 || currentChara == 52) && (targetChara == 53 || targetChara == 54)) ||
+            ((currentChara == 53 || currentChara == 54) && (targetChara == 51 || targetChara == 52))) {
+            return 0; /* Vegito and Gogeta are separate fusions */
+        }
         if (costume == 2 && (currentChara == 94 || currentChara == 95) && targetChara == 185) {
             return 1; /* Frieza color 3 -> Golden Frieza color 1 (the one exception to keeping the color) */
         }

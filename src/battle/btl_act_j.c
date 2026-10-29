@@ -16,6 +16,7 @@
 #ifdef PORT
 #include <stdarg.h>
 #include <stdio.h>
+extern int Port_IsBeta25(void); /* port/src/plat_beta25.c */
 /* The battle button masks (include/battle/btl_input.h); repeated here because that header's prototypes use its
    own view of the fighter pointer and clash with this module's. */
 #define PORT_BTLB_UP 0x00000010
@@ -710,7 +711,7 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 #ifdef PORT
     /* Fin Vegeta also retains authored GT SSJ4 partners. Load that actual
        partner, rather than the Fin Goku representative shared by this slot. */
-    if (BtlMember_GetActive(chr)->chara == 202 &&
+    if (!Port_IsBeta25() && BtlMember_GetActive(chr)->chara == 202 && /* (Beta 8 ids) */
         (BtlMember_Get(chr, partner)->chara == 10 || BtlMember_Get(chr, partner)->chara == 233))
         chr->form.unk24 = BtlMember_Get(chr, partner)->chara;
 #endif

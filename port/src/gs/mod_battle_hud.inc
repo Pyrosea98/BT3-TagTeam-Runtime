@@ -12,6 +12,7 @@ struct MhTiming {
 };
 struct MhConfig {float background;bool portraits,owner,countdown,timer,es;int controls;};
 static MhConfig sMhConfig;
+extern "C" int Port_IsBeta25(void); /* plat_beta25.c */
 struct MhPortrait {int key,stamp;SDL_GPUTexture *tex;bool stock;};
 static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
@@ -19,7 +20,7 @@ static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
  for(int i=0;i<48;i++){if(sMhPortrait[i].key==key){sMhPortrait[i].stamp=sMhStamp;if(stock)*stock=sMhPortrait[i].stock;return sMhPortrait[i].tex;}if(sMhPortrait[i].stamp<sMhPortrait[slot].stamp)slot=i;}
  if(sMhPortrait[slot].tex)Ui_TextureFree(sMhPortrait[slot].tex);
  sMhPortrait[slot]={key,sMhStamp,NULL,false};
- for(int k=0;k<3;k++){
+ for(int k=0;k<3&&!Port_IsBeta25();k++){ /* (the beta8 portraits are the Beta 8 roster's) */
   if(k==0&&cid==59&&costume!=0)continue;
   if(k==0)snprintf(path,sizeof(path),"%s/beta8/custom-small-portraits/%03d.rgba",Port_FileRoot(),cid);
   else snprintf(path,sizeof(path),"%s/beta8/small-portraits/%03d-%d.rgba",Port_FileRoot(),cid,k==2?0:costume);

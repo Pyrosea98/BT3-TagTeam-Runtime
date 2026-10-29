@@ -241,7 +241,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) { int c25 = Port_Beta25CostumeCount(chara, costume); if (c25 >= 0) return c25; } return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); /* -1 for the disc's own: the stock table */ return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
 
 /* Source-verified added-character banks. They use the ISO's separate 46-entry
    rows, not the stock +character voice IDs (which overlap other resources). */
@@ -275,7 +275,7 @@ int Port_Beta8VoiceFileId(int chara,int language){
 int Port_Beta8ResolveFile(int chara,int costume,int damaged,int kind,int stock_id){
  int mapped=Port_Beta8FileId(chara,costume,damaged,kind);return mapped>=0?mapped:stock_id;
 }
-int Port_Beta8CharacterForModel(int id){
+int Port_Beta8CharacterForModel(int id){ if(Port_IsBeta25())return -1; /* Beta 8 only */
  int i;uint32_t transport;if(((uint32_t)id&0xf0000000u)!=0x40000000u)return -1;
  transport=(uint32_t)id&0x0fffffffu;load_map();
  for(i=0;i<B8_MODEL_OVERRIDE_COUNT;i++)if(sModelOverrides[i].model==transport||(sModelOverrides[i].damagedModel&&sModelOverrides[i].damagedModel==transport))return sModelOverrides[i].id;
@@ -329,7 +329,7 @@ static int b8_custom_portrait(int chara) {
  }return -1;
 }
 
-int Port_Beta8PortraitFileId(int chara,int costume){
+int Port_Beta8PortraitFileId(int chara,int costume){ if(Port_IsBeta25())return -1; /* Beta 8 only */
  /* New normal Vegetto SSJ4 only; costume1 and logical223 retain GT art. */
  if(chara==59&&costume==0&&b8_mod_resource(6551,1))return (int)(0x43000000u+6551u);
  int custom=b8_custom_portrait(chara);if(custom>=0)return custom;
@@ -388,12 +388,12 @@ static void load_params(void) {
     sParamCount = (int)(size / 256);
 }
 
-int Port_Beta8SizeClass(int chara,int costume){
+int Port_Beta8SizeClass(int chara,int costume){ if(Port_IsBeta25())return -1; /* Beta 8 only */
  int i,pass;const B8Alias *a=b8_alias(chara);if(a!=NULL){chara=a->chara;costume=a->costume;}costume=b8_costume_alias(chara,costume);load_map();load_params();
  for(pass=0;pass<2;pass++)for(i=0;i<sCount;i++)if((int)sRows[i].chara==chara&&sRows[i].costume==(pass?0:costume)&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount)return (signed char)sParams[sRows[i].param*256+2];
  return -1;
 }
-int Port_Beta8HasParam(int chara) {
+int Port_Beta8HasParam(int chara) { if(Port_IsBeta25())return 0; /* Beta 8 only */
     int i;
     int costume = 0;
     const B8Alias *a = b8_alias(chara);
@@ -415,7 +415,7 @@ int Port_Beta8HasParam(int chara) {
     return 0;
 }
 
-int Port_Beta8IsTransform(int source, int target) {
+int Port_Beta8IsTransform(int source, int target) { if(Port_IsBeta25())return 0; /* Beta 8 only */
     int i;
     int costume = 0;
     const unsigned char *b;
@@ -444,7 +444,7 @@ int Port_Beta8IsTransform(int source, int target) {
 
 /* Whether any character in the roster transforms into `target`: the target is a form, not a DLC character of
    its own, wherever the select table groups it. */
-int Port_Beta8IsAnyTransform(int target) {
+int Port_Beta8IsAnyTransform(int target) { if(Port_IsBeta25())return 0; /* Beta 8 only */
     int i, j;
 
     load_map();
@@ -525,7 +525,7 @@ void Port_Beta8FreeSmallPortrait(void *data){b8_game_bundle_free(data);}
 /* Exact 64x64 squared chip bundles authored from the large portraits. The stock 212 template is the
    MTexRes/PSMT8 face chip; the menu frame is separate geometry. The split forms use their base entry's
    chip until their own art is authored (the form's large portrait already comes from the stock costume). */
-void *Port_Beta8LoadChipBundle(int chara){
+void *Port_Beta8LoadChipBundle(int chara){ if(Port_IsBeta25())return NULL; /* Beta 8 only */
  char path[700];FILE *fp;unsigned char *b;
  if(chara<0||chara>290)return NULL;
  snprintf(path,sizeof(path),"%s/beta8/chips/%03d.bin",root_dir(),chara);
@@ -556,14 +556,14 @@ void Port_Beta8FreeChipBundle(void *data){b8_game_bundle_free(data);}
 
 /* The stock character an alias resolves to, or -1. The battle loader uses it for the stock voice bank
    and the stock member-face file, which only exist for ids 0..160. */
-int Port_Beta8StockAlias(int chara) {
+int Port_Beta8StockAlias(int chara) { if(Port_IsBeta25())return -1; /* Beta 8 only */
     const B8Alias *a = b8_alias(chara);
 
     return a != NULL && a->chara < 165 ? a->chara : -1;
 }
 
 /* The form entries of a split cell (the base entry first), or 0 for a character without one. */
-int Port_Beta8FormList(int id, int *out, int max) {
+int Port_Beta8FormList(int id, int *out, int max) { if(Port_IsBeta25())return 0; /* Beta 8 only */
     static const int sGokhanForms[] = { 214, 216, 218, 219 };
     static const int sGtForms[] = { 215, 220, 221, 222, 223 };
     static const int sGogettoForms[] = { 224, 225, 226, 229, 230 };
@@ -675,7 +675,7 @@ static const B8TransformBits sRound2TransformBits[]={
  /* Gogeta family (Juan 2026-10-27): the rows above give 110/53/249 their SSJ4 in the first free
     slot and 54 the back-to-base link, using the Gogetto family's own seq/kind convention. */
 };
-int Port_Beta8PatchFormParam(int chara, void *param) {
+int Port_Beta8PatchFormParam(int chara, void *param) { if(Port_IsBeta25())return 0; /* Beta 8 only */
     unsigned char *p = (unsigned char *)param;
     int i, j;
 
@@ -708,7 +708,7 @@ int Port_Beta8PatchFormParam(int chara, void *param) {
     return 0;
 }
 
-int Port_Beta8FormTarget(int source, int target) {
+int Port_Beta8FormTarget(int source, int target) { if(Port_IsBeta25())return target; /* Beta 8 only */
     int i;
 
     for (i = 0; i < B8_FORM_TARGET_COUNT; i++) {
@@ -721,7 +721,7 @@ int Port_Beta8FormTarget(int source, int target) {
 
 /* A stock SSJ3 with no upward slot (149 Vegetto / 172 Gogeta, costume 1) gets its SSJ4 on the first
    free slot, so the transformation input reaches it. */
-int Port_Beta8FormSlotTarget(int source, int slot, int target) {
+int Port_Beta8FormSlotTarget(int source, int slot, int target) { if(Port_IsBeta25())return target; /* Beta 8 only */
     if (target == 0xFF) {
         if (source == 149 && slot == 0) {
             return 59;
@@ -735,7 +735,7 @@ int Port_Beta8FormSlotTarget(int source, int slot, int target) {
 
 /* The entry a fusion really produces. Gokhan is the Goku (Fin) costume 3 + Gohan recipe and Vegetto GT
    the GT base pair; every other result keeps its stock id. `scost`/`pcost` are the UI costume indexes. */
-int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) {
+int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) { if(Port_IsBeta25())return result; /* Beta 8 only */
     (void)scost;
     (void)pcost;
     if (((source == 52 && partner == 53) || (source == 53 && partner == 52))) {
@@ -756,11 +756,11 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
 }
 
 
-int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){
+int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if(Port_IsBeta25())return count; /* Beta 8 only */
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);return n;
 }
 extern void Port_TextPatch(void *section,int line,const char *name);
-void Port_Beta8PatchPowerText(void *section){
+void Port_Beta8PatchPowerText(void *section){ if(Port_IsBeta25())return; /* Beta 8 only */
  unsigned i;if(!section)return;for(i=0;i<sizeof(b8PowerTextCandidate)/sizeof(b8PowerTextCandidate[0]);i++)
  Port_TextPatch(section,b8PowerTextCandidate[i].chara,b8PowerTextCandidate[i].text);
 }
@@ -787,13 +787,13 @@ static const B8MemberStats sRound2Stats[]={
  {223,{450000,100000,100000,6}},
  {244,{80000,60000,100000,6}},
 };
-int Port_Beta8UsesMemberStats(int chara){unsigned i;for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id==chara)return 1;return 0;}
-void Port_Beta8ApplyMemberStats(void *rows,int count){
+int Port_Beta8UsesMemberStats(int chara){ if(Port_IsBeta25())return 0; /* Beta 8 only */unsigned i;for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id==chara)return 1;return 0;}
+void Port_Beta8ApplyMemberStats(void *rows,int count){ if(Port_IsBeta25())return; /* Beta 8 only */
  unsigned i;if(!rows||count<0||count>4096)return;
  for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id<count)
  memcpy((unsigned char*)rows+sRound2Stats[i].id*16,sRound2Stats[i].row,16);
 }
-int Port_Beta8EffectTier(int chara){
+int Port_Beta8EffectTier(int chara){ if(Port_IsBeta25())return 0; /* Beta 8 only */
  if(chara==60||chara==229||chara==239||chara==230||chara==241||chara==244)return 2;
  switch(chara){case 225:case 226:case 235:case 238:return 1;default:return 0;}
 }
@@ -801,14 +801,14 @@ float Port_Beta8AuraMultiplier(int chara){int tier=Port_Beta8EffectTier(chara);r
 /* Logical identity is needed for244: its model otherwise identifies as its stock alias. */
 static int sSsj4Logical[12];
 static unsigned sSsj4TraceCount;
-int Port_Beta8Ssj4Object(int obj){return obj>=0&&obj<12?sSsj4Logical[obj]:0;}
-void Port_Beta8Ssj4Load(int obj,int chara,void*param){
+int Port_Beta8Ssj4Object(int obj){ if(Port_IsBeta25())return 0; /* Beta 8 only */return obj>=0&&obj<12?sSsj4Logical[obj]:0;}
+void Port_Beta8Ssj4Load(int obj,int chara,void*param){ if(Port_IsBeta25())return; /* Beta 8 only */
  unsigned char*p=(unsigned char*)param;int before;FILE*f;
  if(obj<0||obj>=12)return;sSsj4Logical[obj]=(chara==230||chara==241||chara==244)?chara:0;
  if(!sSsj4Logical[obj]||!p)return;before=p[0]|(p[1]<<8);p[0]=(p[0]&0xf0)|8;
  if(sSsj4TraceCount++<128){f=fopen("bt3_ssj4_lightning.log","a");if(f){fprintf(f,"ssj4-bind object=%d logical=%d flags_before=%04x flags_after=%04x\n",obj,chara,before,p[0]|(p[1]<<8));fclose(f);}}
 }
-void Port_Beta8Ssj4TraceAura(int obj,int flags){
+void Port_Beta8Ssj4TraceAura(int obj,int flags){ if(Port_IsBeta25())return; /* Beta 8 only */
  static int last[12],logical[12];int c=Port_Beta8Ssj4Object(obj);FILE*f;
  if(!c||sSsj4TraceCount>=128)return;if(last[obj]==flags&&logical[obj]==c)return;last[obj]=flags;logical[obj]=c;sSsj4TraceCount++;
  f=fopen("bt3_ssj4_lightning.log","a");if(f){fprintf(f,"ssj4-aura object=%d logical=%d actual_flags=%04x enable_requested=%d\n",obj,c,flags,(flags&12)!=0);fclose(f);}

@@ -266,13 +266,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,rank;
   if(dest<0||dest>=291||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
    if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
-  if(Port_Setting("cpu_bt4_tactics",0) && sBt4FatigueTicks[who]>=240){
-   if(family && family==df && dt==0 && BtlAct_CanTransform(c,k,1,1)){
-    sBt4FatigueTicks[who]=0;
-    fprintf(stderr, "bt3: cpu bt4: actor%d fatigued, reverting to base\n", who);
-    return k;
-   }
-  }
+  /* (No BT4 "fatigue" return to the base form: it reverted the CPU every few seconds, 29-10.) */
   if(family&&family==df&&dt<=tier)continue;
   if(cost<=0&&!(family&&family==df&&dt>tier))continue;
   rank=cost/100000+(family&&family==df?dt*256:0);

@@ -135,6 +135,7 @@ static void collect(void) {
 
 static void collect_iso(void){
  char path[512],line[256];FILE *fp;const char *root=data_root();int before=gPortSongCount;
+ {extern int Port_IsBeta25(void);if(Port_IsBeta25())return;} /* the Beta 8 disc's songs */
  snprintf(path,sizeof(path),"%s/beta8/iso-songs.tsv",root);fp=fopen(path,"r");if(!fp)return;
  while(fgets(line,sizeof(line),fp)&&gPortSongCount<PORT_SONG_MAX){
   char *end,*name;long entry=strtol(line,&end,10);unsigned char head[20];FILE *audio;int i;char target[192];
