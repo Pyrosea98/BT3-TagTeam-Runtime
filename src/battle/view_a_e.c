@@ -1090,6 +1090,14 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
     }
 #endif
 
+#ifdef PORT
+    {
+        extern void Port_Beta25NoteCell(int cell, const int *forms, int count);
+        for (i = 0; i < *inCount; i++) {
+            Port_Beta25NoteCell(i, (const int *)in[i].form, in[i].formCount);
+        }
+    }
+#endif
     for (i = 0; i < *inCount; i++) {
         if (in[i].formCount != 0) {
             out[*outCount].formCount = 0;

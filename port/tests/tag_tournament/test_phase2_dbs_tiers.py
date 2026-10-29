@@ -41,6 +41,7 @@ int Port_Setting(const char *name, int def) {
 }
 
 int Port_IsBeta25(void) { return 0; }
+int Port_Beta25Tier(int c, int *f, int *t) { (void)c; (void)f; (void)t; return 0; }
 int Port_ModelFileOk(int id) {
     (void)id;
     return s_mock_model_ok;

@@ -116,6 +116,33 @@ int Port_Beta25HasCostume(int chara, int costume) {
     return b25_entry_size((chara - B25_FIRST_CID) * B25_STRIDE + costume) > 16;
 }
 
+/* Form tiers of the 2.5, noted from its select grid (ChrGrid_Build): cell + 1 and place in the cell's reel. */
+static short sB25Family[300];
+static signed char sB25Tier[300];
+
+void Port_Beta25NoteCell(int cell, const int *forms, int count) {
+    int j;
+
+    if (!Port_IsBeta25() || forms == NULL || count < 2) {
+        return;
+    }
+    for (j = 0; j < count && j < 8; j++) {
+        if (forms[j] >= 0 && forms[j] < 300 && sB25Family[forms[j]] == 0) {
+            sB25Family[forms[j]] = (short)(1000 + cell); /* (apart from the Beta 8 families of ct_tier) */
+            sB25Tier[forms[j]] = (signed char)j;
+        }
+    }
+}
+
+int Port_Beta25Tier(int chara, int *family, int *tier) {
+    if (chara < 0 || chara >= 300 || sB25Family[chara] == 0) {
+        return 0;
+    }
+    *family = sB25Family[chara];
+    *tier = sB25Tier[chara];
+    return 1;
+}
+
 int Port_Beta25HasCharacter(int chara) {
     if (!Port_IsBeta25()) {
         return 0;
