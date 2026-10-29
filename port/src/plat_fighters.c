@@ -1768,8 +1768,24 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_Setting(const char *key, int def);
     extern int Port_IsBeta25(void);
     if (Port_IsBeta25()) {
-        /* The 2.5: no Majin Buu transforms, always (with or without the setting); every other form is kept. */
-        return !(currentChara >= 112 && currentChara <= 117);
+        /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
+           Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */
+        extern int Port_Beta25HasCostume(int chara, int costume);
+        if (currentChara >= 112 && currentChara <= 117) {
+            return 0;
+        }
+        if (targetChara >= 0 && targetChara != 255 && !Port_Beta25HasCostume(targetChara, costume)) {
+            return 0; /* the form has no variant of this color: no switching to another color */
+        }
+        if ((currentChara >= 91 && currentChara <= 95) || currentChara == 185 || currentChara == 239) {
+            if ((costume == 0 || costume == 1) && (targetChara == 185 || targetChara == 239)) {
+                return 0;
+            }
+            if (costume == 2 && targetChara == 239) {
+                return 0;
+            }
+        }
+        return 1;
     }
     if (!Port_Setting("goku_vegeta_form_limits", 0)) {
         return 1;

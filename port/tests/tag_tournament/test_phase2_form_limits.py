@@ -35,6 +35,9 @@ int Port_Setting(const char *key, int def) {
 int Port_IsBeta25(void) {
     return s_mock_beta25;
 }
+int Port_Beta25HasCostume(int chara, int costume) {
+    return !(chara == 185 && costume >= 2) && !(chara == 239 && costume >= 1);
+}
 
 /* The real Port_IsFormAllowed, taken from port/src/plat_fighters.c by main(). */
 @FORM_ALLOWED@
@@ -136,6 +139,12 @@ int main(void) {
     assert(Port_IsFormAllowed(34, 3, 36) == 1);
     assert(Port_IsFormAllowed(165, 0, 166) == 1);
     assert(Port_IsFormAllowed(114, 0, 115) == 0); /* no Buu transforms in the 2.5, always */
+    assert(Port_IsFormAllowed(94, 0, 95) == 1);
+    assert(Port_IsFormAllowed(95, 0, 185) == 0);
+    assert(Port_IsFormAllowed(95, 1, 185) == 0);
+    assert(Port_IsFormAllowed(95, 2, 185) == 0); /* Golden has no color 3 */
+    assert(Port_IsFormAllowed(185, 2, 239) == 0);
+    assert(Port_IsFormAllowed(185, 3, 239) == 0); /* Black has only color 1 */
     s_setting_form_limits = 0;
     assert(Port_IsFormAllowed(112, 0, 113) == 0);
     assert(Port_IsFormAllowed(3, 0, 6) == 1);

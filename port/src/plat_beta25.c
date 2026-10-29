@@ -76,6 +76,12 @@ int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
         /* Model: 0..3 normal, 4..7 damaged */
         int cost = (costume >= 0 && costume < 4) ? costume : 0;
         entry = base + cost + (damaged ? 4 : 0);
+        if (b25_entry_size(entry) <= 16) {
+            entry = base + cost; /* no damaged model of this costume */
+        }
+        if (b25_entry_size(entry) <= 16) {
+            entry = base + (damaged && b25_entry_size(base + 4) > 16 ? 4 : 0); /* a costume it does not have */
+        }
     } else if (kind == 1 || kind == 2 || kind == 3) {
         /* kind 1: animation, +8 + costume; kind 2 and 3: combat file (the stock +9), +12 + costume. An empty slot
            (a 16-byte file) falls back to costume 0's. */
@@ -97,6 +103,17 @@ int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
 
     /* Transport ID: Volume 4 (DLC.AFS) */
     return (int)(0x40000000u | (4u << 24) | ((unsigned)entry & 0xFFFFFFu));
+}
+
+/* 1 when DLC fighter `chara` has a model of color `costume` (0..3); fighters of the disc always do. */
+int Port_Beta25HasCostume(int chara, int costume) {
+    if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
+        return 1;
+    }
+    if (costume < 0 || costume > 3) {
+        return 0;
+    }
+    return b25_entry_size((chara - B25_FIRST_CID) * B25_STRIDE + costume) > 16;
 }
 
 int Port_Beta25HasCharacter(int chara) {
