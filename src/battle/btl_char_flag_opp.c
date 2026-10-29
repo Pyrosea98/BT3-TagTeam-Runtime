@@ -307,8 +307,12 @@ s32 Port_TargetMark(s32 p, Vec4 *head, Vec4 *feet, s32 *locked) {
     return 1;
 }
 
+static s32 sComView = -1; /* COM vs COM: the fighter L3 chose to watch (-1: the game's own view) */
+
 void Port_TargetReset(void) {
     s32 i;
+
+    sComView = -1;
 
     for (i = 0; i < PORT_FIGHTERS; i++) {
         gPortTarget[i] = i == 0 ? 1 : 0;
@@ -376,9 +380,44 @@ int Port_TakeoverHud(int who){int p;if(Port_NetActive()||BattleReplay_IsActive()
  for(p=0;p<BtlChar_GetCount()&&p<PORT_FIGHTERS;p++)if(sPortWatch[p]==who&&Port_TakeoverCandidate(p)==who)return 1;
  return 0;
 }
+/* COM vs COM (nobody in the fight is a player's): L3 on any pad watches the next standing fighter, either team;
+   a watched fighter that goes down passes the view on. Not online or in a replay. */
+static void Port_UpdateComView(void) {
+    extern u32 Port_PadPressed(s32 pad);
+    s32 count = BtlChar_GetCount(), k, pad, pressed = 0;
+
+    for (k = 0; k < count && k < PORT_FIGHTERS; k++) {
+        if (Port_TargetHuman(k)) {
+            break;
+        }
+    }
+    if (k < count || count < 2 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3 ||
+        !Port_Setting("com_view_cycle", 1)) {
+        sComView = -1;
+        return;
+    }
+    for (pad = 0; pad < 4; pad++) {
+        if (Port_PadPressed(pad) & 0x0002) { /* (L3 in the pad's own button bits: gs_input.c B_L3) */
+            pressed = 1;
+        }
+    }
+    if (!pressed && (sComView < 0 || !BtlChar_IsDead(BtlChar_Get(sComView)))) {
+        return;
+    }
+    for (k = 1; k <= count; k++) {
+        s32 c = ((sComView < 0 ? 0 : sComView) + k) % count;
+        if (!BtlChar_IsDead(BtlChar_Get(c))) {
+            sComView = c;
+            Port_SpectateLog(0, c, 2);
+            return;
+        }
+    }
+}
 static void Port_UpdateSpectate(void) {
     extern u32 Port_PadPressed(s32 pad); /* sys/pad.c: the pad's own buttons pressed this frame, any of the four */
     s32 p;
+
+    Port_UpdateComView();
 
     for (p = 0; p < BtlChar_GetCount() && p < PORT_FIGHTERS; p++) {
         s32 was = sPortWatch[p];
@@ -422,7 +461,8 @@ s32 Port_Spectated(s32 p) {
     {extern int Port_FusionViewOwner(int);p=Port_FusionViewOwner(p);}
 
     extern int Port_AssistView(int);s32 subject=p,assist;
-    if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
+    if(p==0&&sComView>=0&&sComView<BtlChar_GetCount())subject=sComView;
+    else if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
     else if((u32)p<PORT_FIGHTERS&&sPortWatch[p]>=0&&sPortWatch[p]<BtlChar_GetCount())subject=sPortWatch[p];
     assist=Port_AssistView(subject);return assist>=0?assist:subject;
 }
