@@ -1084,7 +1084,7 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
         }
     }
     /* Goku/Vegeta (Fin) transformation limits on native param (param+152..155 -> p[0x98..0x9B]) */
-    if (Port_Setting("goku_vegeta_form_limits", 0)) {
+    if (Port_Setting("goku_vegeta_form_limits", 0) || Port_IsBeta25()) { /* (the 2.5: the Buu rule, always) */
         extern int Port_Beta8FormSlotTarget(int, int, int);
         for (i = 0; i < 4; i++) {
             int t = p[0x98 + i];
@@ -1767,8 +1767,12 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
 int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_Setting(const char *key, int def);
     extern int Port_IsBeta25(void);
-    if (!Port_Setting("goku_vegeta_form_limits", 0) || Port_IsBeta25()) {
-        return 1; /* Only BETA 8 and 8.1 (the 2.5 keeps every form). */
+    if (Port_IsBeta25()) {
+        /* The 2.5: no Majin Buu transforms, always (with or without the setting); every other form is kept. */
+        return !(currentChara >= 112 && currentChara <= 117);
+    }
+    if (!Port_Setting("goku_vegeta_form_limits", 0)) {
+        return 1;
     }
     if (targetChara < 0 || targetChara == 255) {
         return 0;

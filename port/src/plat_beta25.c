@@ -85,6 +85,12 @@ int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
         if (cost != 0 && b25_entry_size(entry) <= 16) {
             entry = base + first;
         }
+    } else if (kind == 4 || kind == 5) {
+        /* Per-member block of side 0 / 1 (the stock BTL_FILE_CHARA_DATA + chara * 2 + side). */
+        entry = base + 20 + (kind - 4);
+    } else if (kind == 6) {
+        /* Voice bank. */
+        entry = base + 23;
     } else {
         return -1;
     }

@@ -264,6 +264,7 @@ static void load_voices(void){
  fclose(fp);sVoiceCount=h[2];fprintf(stderr,"bt3: beta8: %d verified ISO voice routes\n",sVoiceCount);
 }
 int Port_Beta8VoiceFileId(int chara,int language){
+ if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6); /* the 2.5: its own bank, DLC +23 */
  int i,alternate=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL)chara=a->chara;if(chara<165||chara>290||language<0||language>1)return -1;
  load_voices();
  for(i=0;i<sVoiceCount;i++)if((int)sVoices[i].chara==chara){if((int)sVoices[i].language==language)return (int)(0x40000000u|sVoices[i].transport);alternate=i;}
@@ -469,7 +470,7 @@ int Port_Beta8IsAnyTransform(int target) {
 
 static B8PortraitRow *sMembers;static int sMemberCount=-1;
 int Port_Beta8MemberFileId(int chara,int side){
- if(Port_IsBeta25())return -1;
+ if(Port_IsBeta25())return side>=0&&side<2?Port_Beta25FileId(chara,0,0,4+side):-1;
  int custom=b8_custom_index(chara);if(custom>=0&&side>=0&&side<2){int entry=6560+custom*2+side;if(b8_mod_resource(entry,0))return (int)(0x43000000u+(unsigned)entry);}
  int i;const B8Alias *a=b8_alias(chara);if(a!=NULL)chara=a->chara;if(chara<165||chara>290||side<0||side>1)return -1;
  if(sMemberCount<0){

@@ -135,6 +135,10 @@ int main(void) {
     assert(Port_IsFormAllowed(34, 0, 36) == 1);
     assert(Port_IsFormAllowed(34, 3, 36) == 1);
     assert(Port_IsFormAllowed(165, 0, 166) == 1);
+    assert(Port_IsFormAllowed(114, 0, 115) == 0); /* no Buu transforms in the 2.5, always */
+    s_setting_form_limits = 0;
+    assert(Port_IsFormAllowed(112, 0, 113) == 0);
+    assert(Port_IsFormAllowed(3, 0, 6) == 1);
     printf("PASS 7e: Beta 2.5 keeps every form\n");
 
     return 0;
