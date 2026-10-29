@@ -1773,6 +1773,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (targetChara < 0 || targetChara == 255) {
         return 0;
     }
+    if (currentChara >= 112 && currentChara <= 117) {
+        return 0; /* No Majin Buu transforms (Fat, Evil, Super, both absorptions, Kid). */
+    }
 
     int is_b25 = Port_IsBeta25();
     int g_ssj4 = is_b25 ? -1 : 200;

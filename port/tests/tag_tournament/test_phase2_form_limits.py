@@ -120,6 +120,10 @@ int main(void) {
     assert(Port_IsFormAllowed(14, 0, 15) == 1);
     assert(Port_IsFormAllowed(14, 0, 16) == 1);
     printf("PASS 7d: Unrelated characters completely unrestricted\n");
+    for (int b = 112; b <= 117; b++)
+        for (int f = 112; f <= 117; f++)
+            if (b != f) assert(Port_IsFormAllowed(b, 0, f) == 0);
+    printf("PASS 7f: no Majin Buu transforms\n");
 
     /* -------------------------------------------------------------
      * TEST 3: Beta 2.5 Mode
