@@ -97,7 +97,9 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int cid=BtlMember_GetActive(c)->chara;
    int fam=0,tier=0;ct_tier(cid,&fam,&tier);
    int ki=ct_read(g,12);
-   if(tier>0 && ki<5000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
+   /* Canon fatigue: only a strong form (tier 2+: SSJ2, SSJ3...) with its ki run dry (under a tenth of a bar)
+      for 20 seconds in a row tires; any ki back resets it. */
+   if(tier>=2 && ki<1000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
    if(sBt4BlastCooldown[i]>0) sBt4BlastCooldown[i]--;
    else if(g->health<10000 && ki>=5000 && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     int tgt=Port_CamTarget(i);
@@ -266,7 +268,13 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,rank;
   if(dest<0||dest>=291||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
    if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
-  /* (No BT4 "fatigue" return to the base form: it reverted the CPU every few seconds, 29-10.) */
+  /* Tired (above): one form down, never straight to the base (it once reverted every few seconds, 29-10). */
+  if(Port_Setting("cpu_bt4_tactics",0) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
+     family && family==df && dt==tier-1 && BtlAct_CanTransform(c,k,1,1)){
+   sBt4FatigueTicks[who]=0;
+   fprintf(stderr, "bt3: cpu bt4: actor%d tired, one form down\n", who);
+   return k;
+  }
   if(family&&family==df&&dt<=tier)continue;
   if(cost<=0&&!(family&&family==df&&dt>tier))continue;
   rank=cost/100000+(family&&family==df?dt*256:0);
