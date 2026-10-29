@@ -35,6 +35,12 @@ int Port_Setting(const char *key, int def) {
 int Port_IsBeta25(void) {
     return s_mock_beta25;
 }
+static int b25_vegeta_ultra_ego(int chara) { return chara == 299; }
+int Port_Beta25Tier(int chara, int *family, int *tier) {
+    if (chara == 201) { *family = 1001; *tier = 5; return 1; }
+    if (chara == 299) { *family = 1001; *tier = 6; return 1; }
+    return 0;
+}
 int Port_Beta25HasCostume(int chara, int costume) {
     return !(chara == 185 && costume >= 2) && !(chara == 239 && costume >= 1);
 }
@@ -139,6 +145,7 @@ int main(void) {
     assert(Port_IsFormAllowed(34, 3, 36) == 1);
     assert(Port_IsFormAllowed(165, 0, 166) == 1);
     assert(Port_IsFormAllowed(114, 0, 115) == 0); /* no Buu transforms in the 2.5, always */
+    assert(Port_IsFormAllowed(201, 0, 299) == 0); /* nothing past Blue Evolution */
     assert(Port_IsFormAllowed(94, 0, 95) == 1);
     assert(Port_IsFormAllowed(95, 0, 185) == 0);
     assert(Port_IsFormAllowed(95, 1, 185) == 0);

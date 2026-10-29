@@ -1764,6 +1764,31 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
 #include "mod_training_health_native.inc"
 
 
+/* Beta 2.5: 1 when character `chara` is Vegeta's Ultra Ego, by its name (asked once per id). */
+static int b25_vegeta_ultra_ego(int chara) {
+    static signed char known[300];
+    const char *n;
+    char low[96];
+    int i;
+
+    if (chara < 0 || chara >= 300) {
+        return 0;
+    }
+    if (known[chara] == 0) {
+        n = Port_CharaName(chara);
+        for (i = 0; n != NULL && n[i] != '\0' && i < 95; i++) {
+            low[i] = (char)((n[i] >= 'A' && n[i] <= 'Z') ? n[i] + 32 : n[i]);
+        }
+        low[i] = '\0';
+        known[chara] = (strstr(low, "vegeta") && !strstr(low, "vegetto") && !strstr(low, "vegito") &&
+                        strstr(low, "ego")) ? 1 : -1;
+        if (known[chara] > 0) {
+            fprintf(stderr, "bt3: beta25: %d (%s) is Vegeta Ultra Ego: not reached by transforming\n", chara, n);
+        }
+    }
+    return known[chara] > 0;
+}
+
 int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_Setting(const char *key, int def);
     extern int Port_IsBeta25(void);
@@ -1773,6 +1798,17 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         extern int Port_Beta25HasCostume(int chara, int costume);
         if (currentChara >= 112 && currentChara <= 117) {
             return 0;
+        }
+        {
+            /* Nothing past Vegeta Blue Evolution (201) in its own cell of the 2.5 grid (that is Ultra Ego). */
+            extern int Port_Beta25Tier(int chara, int *family, int *tier);
+            int ef = 0, et = -1, tf = 0, tt = -1;
+            if (Port_Beta25Tier(201, &ef, &et) && Port_Beta25Tier(targetChara, &tf, &tt) && tf == ef && tt > et) {
+                return 0;
+            }
+        }
+        if (targetChara != currentChara && b25_vegeta_ultra_ego(targetChara)) {
+            return 0; /* Vegeta (Super) does not reach Ultra Ego by transforming */
         }
         if (((currentChara == 51 || currentChara == 52) && (targetChara == 53 || targetChara == 54)) ||
             ((currentChara == 53 || currentChara == 54) && (targetChara == 51 || targetChara == 52))) {
