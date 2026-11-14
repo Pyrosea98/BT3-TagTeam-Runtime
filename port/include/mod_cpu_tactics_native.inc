@@ -12,6 +12,7 @@ static int sCpuFusionEval[12],sCpuFusionChoice[12];
 static int sCpuFuryTicks[12],sCpuPrideTicks[12],sCpuLastHp[12];
 static int sBt4FatigueTicks[12],sBt4BlastCooldown[12],sBt4EvadeSince[12],sBt4EvadeHp[12];
 static int sCpuRetreatCooldown[12],sCpuComboRescueCooldown[12];
+static int sCpuAssistCooldown[12];
 static int sCpuPatternNoteAction[12],sCpuPatternNoteHp[12],sCpuPatternNoteTime[12];
 static int sCpuAntiPatternCount[12],sCpuAntiPatternTicks[12];
 static int sEnemyLastAction[12],sEnemyActionRepeat[12],sCpuAnticipateCooldown[12];
@@ -30,7 +31,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=0;}}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=0;}}
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5;}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
@@ -221,6 +222,93 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    } else {
     sEnemyLastAction[i] = eAct;
     sEnemyActionRepeat[i] = 1;
+   }
+  }
+ }
+ if(Port_Setting("cpu_team_assist_intercept",0)){
+  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+   if(sCpuAssistCooldown[i]>0) sCpuAssistCooldown[i]--;
+   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
+   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
+   int myKi=ct_read(g,12);
+   if(myKi<4000||sCpuAssistCooldown[i]>0)continue;
+   int myAct=BtlAct_GetCurrent(c);
+   if(!(myAct==11||myAct==0||myAct==10||myAct==12||myAct==13)||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
+
+   int myTeam=Port_Team(i);
+   int bestAlly=-1,bestAttacker=-1;
+   float bestDistSq=9999999.0f;
+   int a;
+   for(a=0;a<BtlChar_GetCount()&&a<12;a++){
+    if(a==i||Port_Team(a)!=myTeam)continue;
+    BtlActJChr *ally=BtlChar_Get(a);if(!ally||BtlChar_IsDead(ally))continue;
+    BtlActJGauge *ag=BtlMember_GetActiveGauge(ally);if(!ag||ag->health<=0)continue;
+    int aAct=BtlAct_GetCurrent(ally);
+    int inTrouble=(aAct>=193&&aAct<=235)||(aAct>=180&&aAct<=191)||(aAct>=280&&aAct<=350)||BtlAct_IsTechniqueId(aAct);
+    if(!inTrouble)continue;
+
+    int e,attacker=-1;
+    for(e=0;e<BtlChar_GetCount()&&e<12;e++){
+     if(!Port_IsEnemy(i,e))continue;
+     BtlActJChr *en=BtlChar_Get(e);if(!en||BtlChar_IsDead(en))continue;
+     int eTgt=Port_CamTarget(e);
+     int eAct=BtlAct_GetCurrent(en);
+     float *pEn=(float*)BtlChar_GetPos(en),*pAl=(float*)BtlChar_GetPos(ally);
+     if(pEn&&pAl){
+      float edx=pEn[0]-pAl[0],edy=pEn[1]-pAl[1],edz=pEn[2]-pAl[2];
+      if(edx*edx+edy*edy+edz*edz<=25.0f*25.0f||eTgt==a||eAct>=30){
+       attacker=e;
+       break;
+      }
+     }
+    }
+    if(attacker<0)continue;
+
+    float *pMe=(float*)BtlChar_GetPos(c),*pAtk=(float*)BtlChar_GetPos(BtlChar_Get(attacker));
+    if(!pMe||!pAtk)continue;
+    float mdx=pMe[0]-pAtk[0],mdy=pMe[1]-pAtk[1],mdz=pMe[2]-pAtk[2];
+    float mDistSq=mdx*mdx+mdy*mdy+mdz*mdz;
+
+    int o,otherIsCloser=0;
+    for(o=0;o<BtlChar_GetCount()&&o<12;o++){
+     if(o==i||o==a||Port_Team(o)!=myTeam||Port_TargetHuman(o))continue;
+     BtlActJChr *other=BtlChar_Get(o);
+     if(!other||BtlChar_IsDead(other)||!BtlChar_IsFree(other))continue;
+     float *pOther=(float*)BtlChar_GetPos(other);if(!pOther)continue;
+     float odx=pOther[0]-pAtk[0],ody=pOther[1]-pAtk[1],odz=pOther[2]-pAtk[2];
+     if(odx*odx+ody*ody+odz*odz<mDistSq){
+      otherIsCloser=1;
+      break;
+     }
+    }
+    if(otherIsCloser)continue;
+
+    if(mDistSq<bestDistSq){
+     bestDistSq=mDistSq;
+     bestAlly=a;
+     bestAttacker=attacker;
+    }
+   }
+
+   if(bestAttacker>=0){
+    sCpuAssistCooldown[i]=300;
+    *(int*)((unsigned char*)g+12)-=4000;
+    if(bestDistSq<=15.0f*15.0f){
+     BtlAct_SetQueue(c,0,40);
+     fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) rushing to intercept enemy%d attacking ally%d\n",i,myTeam,bestAttacker,bestAlly);
+    } else {
+     int slot=-1;
+     if(BtlAct_CanUseSkill(c,0))slot=0;
+     else if(BtlAct_CanUseSkill(c,1))slot=1;
+     if(slot>=0){
+      int bAct=BtlAct_GetSkillAction(c,slot);
+      BtlAct_SetQueue(c,0,bAct);
+      fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) firing skill%d to intercept enemy%d attacking ally%d\n",i,myTeam,bAct,bestAttacker,bestAlly);
+     } else {
+      BtlAct_SetQueue(c,0,39);
+      fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) firing ki blast to intercept enemy%d attacking ally%d\n",i,myTeam,bestAttacker,bestAlly);
+     }
+    }
    }
   }
  }

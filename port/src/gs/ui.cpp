@@ -2188,6 +2188,9 @@ static void mod_training_settings(){
  bool formLimits=Port_Setting("goku_vegeta_form_limits",0)!=0;
  if(ImGui::Checkbox(mod_l10n("Goku/Vegeta (End) Transformation Limits"),&formLimits)){Port_SettingSave("goku_vegeta_form_limits",formLimits);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Restricts Goku (End) and Vegeta (End) transformations by starting costume: Goku C1 and C3 up to SSJ3 (no SSJ4/God); Vegeta C1 up to SSJ2, Vegeta C4 up to SSJ3. Gohan (Adult) top form is Ultimate (no SSJ4). No Majin Buu transforms."));
+ bool assistIntercept=Port_Setting("cpu_team_assist_intercept",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("Team assist combo intercept"),&assistIntercept)){Port_SettingSave("cpu_team_assist_intercept",assistIntercept);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("In multi-fighter battles, the closest free teammate intercepts enemies attacking or grabbing allies by firing Ki blasts or rushing to break the combo."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};

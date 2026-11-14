@@ -256,6 +256,8 @@ static const ModTranslation sModTranslations[]={
  {"Goku/Vegeta (End) Transformation Limits","Límite de transformaciones Goku/Vegeta/Gohan"},
  {"Restricts Goku (End) and Vegeta (End) transformations by starting costume: Goku C1 and C3 up to SSJ3 (no SSJ4/God); Vegeta C1 up to SSJ2, Vegeta C4 up to SSJ3. Gohan (Adult) top form is Ultimate (no SSJ4). No Majin Buu transforms.","Restringe las transformaciones de Goku (Fin) y Vegeta (Fin) según el traje inicial: Goku C1 y C3 hasta SSJ3 (sin SSJ4 ni SSJ Dios); Vegeta C1 hasta SSJ2, Vegeta C4 hasta SSJ3. Gohan (Adulto) tiene como tope Estado Definitivo (sin SSJ4). Ningún Majin Buu se transforma."},
  {"CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies.","La CPU prioriza al rival mas peligroso por distancia, Ki, ataques especiales y nivel de forma. Si un aliado reanima, el companero mas sano actua de guardaespaldas para interceptar a los rivales que se acerquen."},
+ {"Team assist combo intercept","Interrupción de combos en equipo"},
+ {"In multi-fighter battles, the closest free teammate intercepts enemies attacking or grabbing allies by firing Ki blasts or rushing to break the combo.","En batallas con varios luchadores, el compañero libre más cercano intercepta a los enemigos que atacan o agarran a sus aliados disparando ráfagas Ki o embistiendo para romper el combo."},
 };
 static const char *mod_l10n(const char *text){
  if(Port_Setting("mod_language",1)!=1)return text;
