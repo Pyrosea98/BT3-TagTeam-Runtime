@@ -329,7 +329,11 @@ static int b8_custom_portrait(int chara) {
  }return -1;
 }
 
-int Port_Beta8PortraitFileId(int chara,int costume){ if(Port_IsBeta25())return -1; /* Beta 8 only */
+int Port_Beta8PortraitFileId(int chara,int costume){
+ if(Port_IsBeta25()){
+  if(chara>=165&&chara<=252)return 0x2F9+chara; /* Beta 2.5 DLC portrait in pzs3us1 */
+  return -1;
+ }
  /* New normal Vegetto SSJ4 only; costume1 and logical223 retain GT art. */
  if(chara==59&&costume==0&&b8_mod_resource(6551,1))return (int)(0x43000000u+6551u);
  int custom=b8_custom_portrait(chara);if(custom>=0)return custom;

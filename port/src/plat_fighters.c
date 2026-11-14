@@ -1772,6 +1772,9 @@ static int b25_vegeta_ultra_ego(int chara) {
     if (chara < 0 || chara >= 300) {
         return 0;
     }
+    if (chara == 72 || chara == 233 || chara == 234) {
+        return 1;
+    }
     if (known[chara] == 0) {
         n = Port_CharaName(chara);
         for (i = 0; n != NULL && n[i] != '\0' && i < 95; i++) {
@@ -1800,6 +1803,16 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         extern int Port_Beta25HasCostume(int chara, int costume);
         if (currentChara >= 112 && currentChara <= 117) {
             return 0;
+        }
+        /* Ultra Ego / Mega Instinto (72, 233, 234) is never reached via in-battle transformation */
+        if (targetChara == 72 || targetChara == 233 || targetChara == 234) {
+            return 0;
+        }
+        /* Vegeta Blue Evolution (201): block transformation upward */
+        if (currentChara == 201) {
+            if (targetChara != 201 && targetChara != 184 && targetChara != 183 && targetChara != 63 && targetChara != 181 && targetChara != 60) {
+                return 0;
+            }
         }
         {
             /* Nothing past Vegeta Blue Evolution (201) in its own cell of the 2.5 grid (that is Ultra Ego). */
@@ -1839,11 +1852,19 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (targetChara >= 0 && targetChara != 255 && !Port_Beta25HasCostume(targetChara, costume)) {
             return 0; /* the form has no variant of this color: no switching to another color */
         }
-        if ((currentChara >= 91 && currentChara <= 95) || currentChara == 185 || currentChara == 239) {
+        /* Frieza rules in Beta 2.5:
+           - Black Frieza (239) is never reached from any form of Frieza (91..95) or Golden Frieza (185)
+           - Colors 0 and 1 stop at Full Power (95), cannot reach Golden Frieza (185)
+           - Color 3 (costume == 2) can reach Golden Frieza (185), but Golden Frieza cannot transform to Black Frieza (239)
+        */
+        if (targetChara == 239 && ((currentChara >= 91 && currentChara <= 95) || currentChara == 185)) {
+            return 0;
+        }
+        if ((currentChara >= 91 && currentChara <= 95) || currentChara == 185) {
             if ((costume == 0 || costume == 1) && (targetChara == 185 || targetChara == 239)) {
                 return 0;
             }
-            if (costume == 2 && targetChara == 239) {
+            if (costume == 2 && currentChara == 185 && targetChara == 239) {
                 return 0;
             }
         }
@@ -1951,4 +1972,71 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
 
     return 1;
+}
+
+static unsigned int sExtendedParamTbl[320 * 4];
+
+void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
+    extern int Port_IsBeta25(void);
+    extern void Port_Beta8ApplyMemberStats(void *rows, int count);
+    int count = (origCount > 0 && origCount <= 320) ? origCount : 164;
+
+    if (origTbl4 != NULL) {
+        memcpy(sExtendedParamTbl, origTbl4, (size_t)count * 16);
+    }
+
+    if (Port_IsBeta25()) {
+        int c;
+        for (c = 164; c < 300; c++) {
+            sExtendedParamTbl[c * 4 + 0] = 40000;
+            sExtendedParamTbl[c * 4 + 1] = 60000;
+            sExtendedParamTbl[c * 4 + 2] = 100000;
+            sExtendedParamTbl[c * 4 + 3] = 4;
+        }
+        /* Joke / Weaker characters (3 bars) */
+        sExtendedParamTbl[168 * 4 + 0] = 30000; sExtendedParamTbl[168 * 4 + 1] = 20000; sExtendedParamTbl[168 * 4 + 3] = 3;
+        sExtendedParamTbl[170 * 4 + 0] = 30000; sExtendedParamTbl[170 * 4 + 1] = 20000; sExtendedParamTbl[170 * 4 + 3] = 3;
+        sExtendedParamTbl[227 * 4 + 0] = 30000; sExtendedParamTbl[227 * 4 + 1] = 20000; sExtendedParamTbl[227 * 4 + 3] = 3;
+        sExtendedParamTbl[191 * 4 + 0] = 30000; sExtendedParamTbl[191 * 4 + 1] = 40000; sExtendedParamTbl[191 * 4 + 3] = 3;
+        sExtendedParamTbl[247 * 4 + 0] = 30000; sExtendedParamTbl[247 * 4 + 1] = 40000; sExtendedParamTbl[247 * 4 + 3] = 3;
+
+        /* Great Apes / Giant Bosses (6 bars) */
+        static const int sApes[] = { 169, 174, 175, 176, 180, 188, 196, 228 };
+        int i;
+        for (i = 0; i < (int)(sizeof(sApes)/sizeof(sApes[0])); i++) {
+            sExtendedParamTbl[sApes[i] * 4 + 0] = 60000;
+            sExtendedParamTbl[sApes[i] * 4 + 1] = 60000;
+            sExtendedParamTbl[sApes[i] * 4 + 3] = 4;
+        }
+
+        /* High Tier / God / Blue / Fusions (5 bars) */
+        static const int sHighTier[] = {
+            166, 167, 177, 179, 183, 184, 185, 192, 193, 195, 197, 198, 199, 200, 201,
+            205, 206, 207, 208, 215, 216, 220, 221, 224, 225, 235, 241
+        };
+        for (i = 0; i < (int)(sizeof(sHighTier)/sizeof(sHighTier[0])); i++) {
+            sExtendedParamTbl[sHighTier[i] * 4 + 0] = 50000;
+            sExtendedParamTbl[sHighTier[i] * 4 + 1] = 80000;
+            sExtendedParamTbl[sHighTier[i] * 4 + 3] = 5;
+        }
+
+        /* Top Tier / Raid Bosses / Ultra / Angels (5-6 bars, 100k ki, 6 stocks) */
+        static const int sRaidBosses[] = {
+            178, 209, 212, 213, 217, 219, 222, 223, 226, 229, 230, 233, 234, 236, 237,
+            238, 239, 240, 242, 245, 246, 248, 249, 251, 252
+        };
+        for (i = 0; i < (int)(sizeof(sRaidBosses)/sizeof(sRaidBosses[0])); i++) {
+            int cid = sRaidBosses[i];
+            int hp = (cid == 213 || cid == 217 || cid == 245 || cid == 249 || cid == 251) ? 60000 : 50000;
+            sExtendedParamTbl[cid * 4 + 0] = (unsigned int)hp;
+            sExtendedParamTbl[cid * 4 + 1] = 100000;
+            sExtendedParamTbl[cid * 4 + 3] = 6;
+        }
+    } else {
+        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 320);
+    }
+
+    if (tbl4_out != NULL) {
+        *tbl4_out = sExtendedParamTbl;
+    }
 }

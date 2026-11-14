@@ -160,7 +160,8 @@ int ADXF_LoadPartitionNw(int ptid, char *fname, void *dir, void *ptinfo) {
         snprintf(sPartDir[3], sizeof(sPartDir[3]), "pak3us3");
     }
     if (sPartDir[4][0] == '\0') {
-        snprintf(sPartDir[4], sizeof(sPartDir[4]), "pak3us4");
+        extern int Port_IsBeta25(void);
+        snprintf(sPartDir[4], sizeof(sPartDir[4]), Port_IsBeta25() ? "dlc" : "pak3us4");
     }
     return 0;
 }

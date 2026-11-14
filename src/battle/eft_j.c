@@ -658,6 +658,10 @@ void EftPropShot_InitProp(EftJTask *task) {
     EftPropShotMgr *mgr = parent->work;
     EftProp *prop = &w->prop;
 
+    if (!w || !w->src || (u32)w->src < 0x1000 || !w->src->def || (u32)w->src->def < 0x1000) {
+        return;
+    }
+
     memset(prop, 0, sizeof(EftProp));
     switch (w->src->def->id) {
     case 0x165:
@@ -793,6 +797,9 @@ void EftPropShot_AddHit(EftJTask *task) {
     r = w->radius * EftEmit_GetTrailWidth(w->emit);
     rec->task = task;
     rec->src = w->src;
+    if (!w->src || (u32)w->src < 0x1000 || !w->src->def || (u32)w->src->def < 0x1000) {
+        return;
+    }
     switch (w->src->def->shape) {
     case 1: {
         void *a = EftHitArena_AllocBox();
@@ -822,7 +829,11 @@ void EftPropShot_AddHit(EftJTask *task) {
 void EftPropShot_UpdateBlur(EftJTask *task) {
     EftJVec pos;
     EftPropShot *w = task->work;
-    EftJSrc *src = w->src;
+    EftJSrc *src = w ? w->src : NULL;
+
+    if (!src || (u32)src < 0x1000 || !src->def || (u32)src->def < 0x1000) {
+        return;
+    }
 
     if (src->def->blurOn != 2) {
         s32 bits[6] = { 2, 4, 8, 0x10, 0x20, 0x40 };

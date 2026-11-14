@@ -1575,8 +1575,8 @@ void BtlChar_AllocAll(s32 count) {
     gBtlChars->tbl[4] = FILE_TABLE(gCommonRes->data[0], 8);
     gBtlChars->tbl[5] = FILE_TABLE(gCommonRes->data[0], 9);
 #ifdef PORT
-    { extern void Port_Beta8ApplyMemberStats(void*,int);
-      Port_Beta8ApplyMemberStats(gBtlChars->tbl[4],((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16); }
+    { extern void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount);
+      Port_InitMemberStats((void **)&gBtlChars->tbl[4], gBtlChars->tbl[4], ((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16); }
 #endif
     BtlChar_ResetAll();
     BtlCharSnd_Init();
