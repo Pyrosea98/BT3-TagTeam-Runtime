@@ -1858,9 +1858,10 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
 
     if (is_goku) {
-        /* Goku (Fin) Color 1 (costume 0) y Color 3 (costume 2): hasta Super Saiyajin 3 (SSJ4 denegado) */
+        /* Goku (Fin) Color 1 (costume 0) y Color 3 (costume 2): hasta Super Saiyajin 3.
+           Denegados SSJ4 (200), SSJ God / Dios (57) y cualquier otra forma superior. */
         if (costume == 0 || costume == 2) {
-            if (g_ssj4 > 0 && targetChara == g_ssj4) {
+            if (targetChara != 3 && targetChara != 4 && targetChara != 5 && targetChara != 6) {
                 return 0;
             }
         }
