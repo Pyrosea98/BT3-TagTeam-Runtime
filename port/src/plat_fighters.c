@@ -1814,6 +1814,14 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
             ((currentChara == 53 || currentChara == 54) && (targetChara == 51 || targetChara == 52))) {
             return 0; /* Vegito and Gogeta are separate fusions */
         }
+        if (Port_Setting("goku_vegeta_form_limits", 0) && costume == 0) {
+            if ((currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149) && targetChara == 237) {
+                return 0; /* Vegetto Color 1 does not reach SSJ4 in 2.5 */
+            }
+            if ((currentChara == 53 || currentChara == 110 || currentChara == 59 || currentChara == 58) && targetChara == 54) {
+                return 0; /* Gogeta Color 1 does not reach SSJ4 in 2.5 */
+            }
+        }
         if (costume == 2 && (currentChara == 94 || currentChara == 95) && targetChara == 185) {
             return 1; /* Frieza color 3 -> Golden Frieza color 1 (the one exception to keeping the color) */
         }
@@ -1845,10 +1853,33 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     int v_ssj3 = is_b25 ? -1 : 237;
     int v_ssj4 = is_b25 ? -1 : 202;
     int gohan_ssj4 = is_b25 ? -1 : 250;
+    int vegetto_ssj4 = is_b25 ? 237 : 223;
+    int gogeta_ssj4 = 54;
 
     int is_goku = (currentChara == 3 || currentChara == 4 || currentChara == 5 || currentChara == 6 || (g_ssj4 > 0 && currentChara == g_ssj4));
     int is_vegeta = (currentChara == 34 || currentChara == 35 || currentChara == 36 || (v_ssj3 > 0 && currentChara == v_ssj3) || (v_ssj4 > 0 && currentChara == v_ssj4));
     int is_gohan = (currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 20 || currentChara == 21);
+    int is_vegetto = (currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149 ||
+                      currentChara == 215 || currentChara == 220 || currentChara == 221 || currentChara == 222);
+    int is_gogeta = (currentChara == 53 || currentChara == 110 || currentChara == 59 || currentChara == 58 ||
+                     currentChara == 224 || currentChara == 225 || currentChara == 226 || currentChara == 229);
+
+    if (is_vegetto) {
+        /* Vegetto Color 1 (costume 0): no llegar a fase 4 (SSJ4) */
+        if (costume == 0) {
+            if (targetChara == vegetto_ssj4 || targetChara == 223 || targetChara == 237) {
+                return 0;
+            }
+        }
+    }
+    else if (is_gogeta) {
+        /* Gogeta Color 1 (costume 0): no llegar a fase 4 (SSJ4) */
+        if (costume == 0) {
+            if (targetChara == gogeta_ssj4 || targetChara == 230 || targetChara == 241) {
+                return 0;
+            }
+        }
+    }
 
     if (is_gohan) {
         /* Gohan (Adulto): Estado Definitivo (21) es su tope; denegado SSJ4 (250) */

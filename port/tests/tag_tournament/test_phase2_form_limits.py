@@ -69,6 +69,9 @@ int main(void) {
     /* Gohan Adult with limits 0 allows SSJ4 */
     assert(Port_IsFormAllowed(17, 0, 250) == 1);
     assert(Port_IsFormAllowed(21, 0, 250) == 1);
+    /* Vegetto and Gogeta with limits 0 allow SSJ4 */
+    assert(Port_IsFormAllowed(51, 0, 223) == 1);
+    assert(Port_IsFormAllowed(53, 0, 54) == 1);
     printf("PASS 7a: goku_vegeta_form_limits=0 strictly preserves all transformations for all costumes\n");
 
     /* -------------------------------------------------------------
@@ -148,6 +151,23 @@ int main(void) {
     assert(Port_IsFormAllowed(21, 0, 17) == 1);   /* Reverting to Base allowed */
     printf("PASS 7g: Gohan (Adult) form limits validated (Definitivo max, SSJ4 denied)\n");
 
+    /* Vegetto Color 1 (costume 0): Base -> SSJ1 allowed, SSJ4 denied */
+    assert(Port_IsFormAllowed(51, 0, 52) == 1);   /* Super Vegetto allowed */
+    assert(Port_IsFormAllowed(51, 0, 223) == 0);  /* SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(52, 0, 223) == 0);  /* From SSJ1 to SSJ4 denied in Color 1 */
+    /* Vegetto Color 2 (costume 1): SSJ4 allowed */
+    assert(Port_IsFormAllowed(51, 1, 223) == 1);
+    assert(Port_IsFormAllowed(52, 1, 223) == 1);
+    printf("PASS 7h: Vegetto form limits validated (Color 1 no SSJ4, Color 2 allowed)\n");
+
+    /* Gogeta Color 1 (costume 0): Super Gogeta -> Gogeta SSJ4 denied */
+    assert(Port_IsFormAllowed(53, 0, 54) == 0);   /* SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(53, 0, 230) == 0);  /* SSJ4 denied in Color 1 */
+    /* Gogeta Color 2 (costume 1): SSJ4 allowed */
+    assert(Port_IsFormAllowed(53, 1, 54) == 1);
+    assert(Port_IsFormAllowed(53, 1, 230) == 1);
+    printf("PASS 7i: Gogeta form limits validated (Color 1 no SSJ4, Color 2 allowed)\n");
+
     /* Unrelated characters (e.g. Goku GT 7, Teen Gohan 14, Trunks 92) */
     assert(Port_IsFormAllowed(7, 0, 8) == 1);
     assert(Port_IsFormAllowed(7, 0, 10) == 1);
@@ -179,8 +199,15 @@ int main(void) {
     assert(Port_IsFormAllowed(93, 2, 185) == 0);
     assert(Port_IsFormAllowed(185, 2, 239) == 0);
     assert(Port_IsFormAllowed(185, 3, 239) == 0); /* Black has only color 1 */
+    /* Vegetto and Gogeta limits in 2.5 when setting is 1 */
+    assert(Port_IsFormAllowed(51, 0, 237) == 0); /* Vegetto C1 no SSJ4 in 2.5 */
+    assert(Port_IsFormAllowed(53, 0, 54) == 0);  /* Gogeta C1 no SSJ4 in 2.5 */
+    assert(Port_IsFormAllowed(51, 1, 237) == 1); /* Vegetto C2 allowed */
+    assert(Port_IsFormAllowed(53, 1, 54) == 1);  /* Gogeta C2 allowed */
     s_setting_form_limits = 0;
     assert(Port_IsFormAllowed(112, 0, 113) == 0);
+    assert(Port_IsFormAllowed(51, 0, 237) == 1); /* Allowed when setting is 0 */
+    assert(Port_IsFormAllowed(53, 0, 54) == 1);  /* Allowed when setting is 0 */
     assert(Port_IsFormAllowed(3, 0, 6) == 1);
     printf("PASS 7e: Beta 2.5 keeps every form\n");
 
