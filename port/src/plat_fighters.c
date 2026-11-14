@@ -1976,6 +1976,136 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
 
 static unsigned int sExtendedParamTbl[320 * 4];
 
+static const struct {
+    int hp;
+    int ki;
+    int unk8;
+    int blast;
+} sBeta25DlcStats[88] = {
+    /* CID 165 (file 00024.bin) */ {   80000,  50000, 100000, 4 }, /*   8.0 barras */
+    /* CID 166 (file 00050.bin) */ {  450000, 100000, 100000, 7 }, /*  45.0 barras */
+    /* CID 167 (file 00076.bin) */ {  550000,  40000, 100000, 7 }, /*  55.0 barras */
+    /* CID 168 (file 00102.bin) */ {   30000,  80000, 100000, 2 }, /*   3.0 barras */
+    /* CID 169 (file 00128.bin) */ {   80000,  60000, 100000, 4 }, /*   8.0 barras */
+    /* CID 170 (file 00154.bin) */ {   30000,  20000, 100000, 2 }, /*   3.0 barras */
+    /* CID 171 (file 00180.bin) */ {  150000, 100000, 100000, 6 }, /*  15.0 barras */
+    /* CID 172 (file 00206.bin) */ {  150000,  60000, 100000, 6 }, /*  15.0 barras */
+    /* CID 173 (file 00232.bin) */ {   40000,  40000, 100000, 4 }, /*   4.0 barras */
+    /* CID 174 (file 00258.bin) */ {   50000,  40000, 100000, 4 }, /*   5.0 barras */
+    /* CID 175 (file 00284.bin) */ {   60000,  40000, 100000, 4 }, /*   6.0 barras */
+    /* CID 176 (file 00310.bin) */ {   60000,  40000, 100000, 4 }, /*   6.0 barras */
+    /* CID 177 (file 00336.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 178 (file 00362.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 179 (file 00388.bin) */ {  550000,  40000, 100000, 7 }, /*  55.0 barras */
+    /* CID 180 (file 00414.bin) */ {   40000,  40000, 100000, 3 }, /*   4.0 barras */
+    /* CID 181 (file 00440.bin) */ {  150000,  80000, 100000, 7 }, /*  15.0 barras */
+    /* CID 182 (file 00466.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 183 (file 00492.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 184 (file 00518.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 185 (file 00544.bin) */ {  550000,      0, 100000, 7 }, /*  55.0 barras */
+    /* CID 186 (file 00570.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 187 (file 00596.bin) */ {  150000,  80000, 100000, 5 }, /*  15.0 barras */
+    /* CID 188 (file 00622.bin) */ {   40000,  40000, 100000, 3 }, /*   4.0 barras */
+    /* CID 189 (file 00648.bin) */ {  250000, 100000, 100000, 6 }, /*  25.0 barras */
+    /* CID 190 (file 00674.bin) */ {  450000, 100000, 100000, 7 }, /*  45.0 barras */
+    /* CID 191 (file 00700.bin) */ {   30000,      0, 100000, 2 }, /*   3.0 barras */
+    /* CID 192 (file 00726.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 193 (file 00752.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 194 (file 00778.bin) */ {  200000, 100000, 100000, 6 }, /*  20.0 barras */
+    /* CID 195 (file 00804.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 196 (file 00830.bin) */ {   80000,  40000, 100000, 4 }, /*   8.0 barras */
+    /* CID 197 (file 00856.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 198 (file 00882.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 199 (file 00908.bin) */ {  550000,  40000, 100000, 7 }, /*  55.0 barras */
+    /* CID 200 (file 00934.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 201 (file 00960.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 202 (file 00986.bin) */ {   80000,  60000, 100000, 6 }, /*   8.0 barras */
+    /* CID 203 (file 01012.bin) */ {  150000,  80000, 100000, 6 }, /*  15.0 barras */
+    /* CID 204 (file 01038.bin) */ {   80000, 100000, 100000, 7 }, /*   8.0 barras */
+    /* CID 205 (file 01064.bin) */ {  550000,  40000, 100000, 7 }, /*  55.0 barras */
+    /* CID 206 (file 01090.bin) */ {  350000, 100000, 100000, 7 }, /*  35.0 barras */
+    /* CID 207 (file 01116.bin) */ {  360000, 100000, 100000, 7 }, /*  36.0 barras */
+    /* CID 208 (file 01142.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 209 (file 01168.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 210 (file 01194.bin) */ {   30000,  20000, 100000, 2 }, /*   3.0 barras */
+    /* CID 211 (file 01220.bin) */ {   50000,  40000, 100000, 4 }, /*   5.0 barras */
+    /* CID 212 (file 01246.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 213 (file 01272.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 214 (file 01298.bin) */ {  450000, 100000, 100000, 6 }, /*  45.0 barras */
+    /* CID 215 (file 01324.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 216 (file 01350.bin) */ { 1000000, 100000, 100000, 6 }, /* 100.0 barras */
+    /* CID 217 (file 01376.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 218 (file 01402.bin) */ {  100000,  40000, 100000, 5 }, /*  10.0 barras */
+    /* CID 219 (file 01428.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 220 (file 01454.bin) */ {  600000, 100000, 100000, 7 }, /*  60.0 barras */
+    /* CID 221 (file 01480.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 222 (file 01506.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 223 (file 01532.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 224 (file 01558.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 225 (file 01584.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 226 (file 01610.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 227 (file 01636.bin) */ {   20000,      0, 100000, 2 }, /*   2.0 barras */
+    /* CID 228 (file 01662.bin) */ {   60000,  40000, 100000, 4 }, /*   6.0 barras */
+    /* CID 229 (file 01688.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 230 (file 01714.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 231 (file 01740.bin) */ {   50000,  40000, 100000, 4 }, /*   5.0 barras */
+    /* CID 232 (file 01766.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 233 (file 01792.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 234 (file 01818.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 235 (file 01844.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 236 (file 01870.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 237 (file 01896.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 238 (file 01922.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 239 (file 01948.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 240 (file 01974.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 241 (file 02000.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 242 (file 02026.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 243 (file 02052.bin) */ {   60000,  60000, 100000, 4 }, /*   6.0 barras */
+    /* CID 244 (file 02078.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 245 (file 02104.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 246 (file 02130.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 247 (file 02156.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 248 (file 02182.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 249 (file 02208.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 250 (file 02234.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 251 (file 02260.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 252 (file 02286.bin) */ { 1000000, 100000, 100000, 7 }  /* 100.0 barras */
+};
+
+static int sBeta25StatsLoaded = 0;
+static struct {
+    int hp;
+    int ki;
+    int unk8;
+    int blast;
+} sBeta25DlcRuntimeStats[88];
+
+static void b25_load_dlc_stats(void) {
+    if (sBeta25StatsLoaded) return;
+    extern const char *Port_FileRoot(void);
+    int c;
+    for (c = 0; c < 88; c++) {
+        sBeta25DlcRuntimeStats[c].hp = sBeta25DlcStats[c].hp;
+        sBeta25DlcRuntimeStats[c].ki = sBeta25DlcStats[c].ki;
+        sBeta25DlcRuntimeStats[c].unk8 = sBeta25DlcStats[c].unk8;
+        sBeta25DlcRuntimeStats[c].blast = sBeta25DlcStats[c].blast;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/dlc/%05d.bin", Port_FileRoot(), c * 26 + 24);
+        FILE *fp = fopen(path, "rb");
+        if (fp != NULL) {
+            int buf[4];
+            if (fread(buf, 4, 4, fp) == 4 && buf[0] > 0) {
+                sBeta25DlcRuntimeStats[c].hp = buf[0];
+                sBeta25DlcRuntimeStats[c].ki = buf[1];
+                sBeta25DlcRuntimeStats[c].unk8 = buf[2];
+                sBeta25DlcRuntimeStats[c].blast = buf[3];
+            }
+            fclose(fp);
+        }
+    }
+    sBeta25StatsLoaded = 1;
+}
+
 void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
     extern int Port_IsBeta25(void);
     extern void Port_Beta8ApplyMemberStats(void *rows, int count);
@@ -1986,51 +2116,20 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
     }
 
     if (Port_IsBeta25()) {
+        b25_load_dlc_stats();
+        if (sExtendedParamTbl[164 * 4 + 0] == 0) {
+            sExtendedParamTbl[164 * 4 + 0] = 30000;
+            sExtendedParamTbl[164 * 4 + 1] = 100000;
+            sExtendedParamTbl[164 * 4 + 2] = 100000;
+            sExtendedParamTbl[164 * 4 + 3] = 2;
+        }
         int c;
-        for (c = 164; c < 300; c++) {
-            sExtendedParamTbl[c * 4 + 0] = 40000;
-            sExtendedParamTbl[c * 4 + 1] = 60000;
-            sExtendedParamTbl[c * 4 + 2] = 100000;
-            sExtendedParamTbl[c * 4 + 3] = 4;
-        }
-        /* Joke / Weaker characters (3 bars) */
-        sExtendedParamTbl[168 * 4 + 0] = 30000; sExtendedParamTbl[168 * 4 + 1] = 20000; sExtendedParamTbl[168 * 4 + 3] = 3;
-        sExtendedParamTbl[170 * 4 + 0] = 30000; sExtendedParamTbl[170 * 4 + 1] = 20000; sExtendedParamTbl[170 * 4 + 3] = 3;
-        sExtendedParamTbl[227 * 4 + 0] = 30000; sExtendedParamTbl[227 * 4 + 1] = 20000; sExtendedParamTbl[227 * 4 + 3] = 3;
-        sExtendedParamTbl[191 * 4 + 0] = 30000; sExtendedParamTbl[191 * 4 + 1] = 40000; sExtendedParamTbl[191 * 4 + 3] = 3;
-        sExtendedParamTbl[247 * 4 + 0] = 30000; sExtendedParamTbl[247 * 4 + 1] = 40000; sExtendedParamTbl[247 * 4 + 3] = 3;
-
-        /* Great Apes / Giant Bosses (6 bars) */
-        static const int sApes[] = { 169, 174, 175, 176, 180, 188, 196, 228 };
-        int i;
-        for (i = 0; i < (int)(sizeof(sApes)/sizeof(sApes[0])); i++) {
-            sExtendedParamTbl[sApes[i] * 4 + 0] = 60000;
-            sExtendedParamTbl[sApes[i] * 4 + 1] = 60000;
-            sExtendedParamTbl[sApes[i] * 4 + 3] = 4;
-        }
-
-        /* High Tier / God / Blue / Fusions (5 bars) */
-        static const int sHighTier[] = {
-            166, 167, 177, 179, 183, 184, 185, 192, 193, 195, 197, 198, 199, 200, 201,
-            205, 206, 207, 208, 215, 216, 220, 221, 224, 225, 235, 241
-        };
-        for (i = 0; i < (int)(sizeof(sHighTier)/sizeof(sHighTier[0])); i++) {
-            sExtendedParamTbl[sHighTier[i] * 4 + 0] = 50000;
-            sExtendedParamTbl[sHighTier[i] * 4 + 1] = 80000;
-            sExtendedParamTbl[sHighTier[i] * 4 + 3] = 5;
-        }
-
-        /* Top Tier / Raid Bosses / Ultra / Angels (5-6 bars, 100k ki, 6 stocks) */
-        static const int sRaidBosses[] = {
-            178, 209, 212, 213, 217, 219, 222, 223, 226, 229, 230, 233, 234, 236, 237,
-            238, 239, 240, 242, 245, 246, 248, 249, 251, 252
-        };
-        for (i = 0; i < (int)(sizeof(sRaidBosses)/sizeof(sRaidBosses[0])); i++) {
-            int cid = sRaidBosses[i];
-            int hp = (cid == 213 || cid == 217 || cid == 245 || cid == 249 || cid == 251) ? 60000 : 50000;
-            sExtendedParamTbl[cid * 4 + 0] = (unsigned int)hp;
-            sExtendedParamTbl[cid * 4 + 1] = 100000;
-            sExtendedParamTbl[cid * 4 + 3] = 6;
+        for (c = 0; c < 88; c++) {
+            int cid = 165 + c;
+            sExtendedParamTbl[cid * 4 + 0] = (unsigned int)sBeta25DlcRuntimeStats[c].hp;
+            sExtendedParamTbl[cid * 4 + 1] = (unsigned int)sBeta25DlcRuntimeStats[c].ki;
+            sExtendedParamTbl[cid * 4 + 2] = (unsigned int)sBeta25DlcRuntimeStats[c].unk8;
+            sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
         }
     } else {
         Port_Beta8ApplyMemberStats(sExtendedParamTbl, 320);
