@@ -77,18 +77,20 @@ int main(void) {
     s_setting_form_limits = 1;
     s_mock_beta25 = 0;
 
-    /* Goku (End) Color 1 (costume 0): only up to SSJ1 */
+    /* Goku (End) Color 1 (costume 0): up to SSJ3 (SSJ4 denied) */
     assert(Port_IsFormAllowed(3, 0, 4) == 1);   /* SSJ1 allowed */
-    assert(Port_IsFormAllowed(3, 0, 3) == 1);   /* Reverting to Base allowed */
-    assert(Port_IsFormAllowed(3, 0, 5) == 0);   /* SSJ2 denied */
-    assert(Port_IsFormAllowed(3, 0, 6) == 0);   /* SSJ3 denied */
+    assert(Port_IsFormAllowed(3, 0, 5) == 1);   /* SSJ2 allowed */
+    assert(Port_IsFormAllowed(3, 0, 6) == 1);   /* SSJ3 allowed */
     assert(Port_IsFormAllowed(3, 0, 200) == 0); /* SSJ4 denied */
+    assert(Port_IsFormAllowed(3, 0, 3) == 1);   /* Reverting to Base allowed */
 
-    /* If already in SSJ1, cannot advance to SSJ2/3/4 */
-    assert(Port_IsFormAllowed(4, 0, 3) == 1);   /* Reverting to Base allowed */
-    assert(Port_IsFormAllowed(4, 0, 5) == 0);   /* SSJ2 denied */
-    assert(Port_IsFormAllowed(4, 0, 6) == 0);   /* SSJ3 denied */
+    /* Advancing from SSJ1 to SSJ2/SSJ3 allowed, SSJ4 denied */
+    assert(Port_IsFormAllowed(4, 0, 5) == 1);   /* SSJ2 allowed */
+    assert(Port_IsFormAllowed(4, 0, 6) == 1);   /* SSJ3 allowed */
     assert(Port_IsFormAllowed(4, 0, 200) == 0); /* SSJ4 denied */
+    assert(Port_IsFormAllowed(5, 0, 6) == 1);   /* From SSJ2 to SSJ3 allowed */
+    assert(Port_IsFormAllowed(5, 0, 200) == 0); /* From SSJ2 to SSJ4 denied */
+    assert(Port_IsFormAllowed(6, 0, 200) == 0); /* From SSJ3 to SSJ4 denied */
 
     /* Goku (End) Color 3 (costume 2): up to SSJ3 */
     assert(Port_IsFormAllowed(3, 2, 4) == 1);   /* SSJ1 allowed */
@@ -102,7 +104,7 @@ int main(void) {
     assert(Port_IsFormAllowed(3, 1, 5) == 1);
     assert(Port_IsFormAllowed(3, 1, 6) == 1);
     assert(Port_IsFormAllowed(3, 1, 200) == 1); /* SSJ4 allowed */
-    printf("PASS 7b: Goku (End) form limits validated (C1 -> SSJ1 max, C3 -> SSJ3 max, others unrestricted)\n");
+    printf("PASS 7b: Goku (End) form limits validated (C1 & C3 -> SSJ3 max, others unrestricted)\n");
 
     /* Vegeta (End) Color 1 (costume 0): up to SSJ2 */
     assert(Port_IsFormAllowed(34, 0, 35) == 1);  /* SSJ1 allowed */

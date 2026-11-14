@@ -1858,14 +1858,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
 
     if (is_goku) {
-        /* Goku (Fin) Color 1 (costume 0): solo hasta Super Saiyajin (SSJ1) */
-        if (costume == 0) {
-            if (targetChara == 5 || targetChara == 6 || (g_ssj4 > 0 && targetChara == g_ssj4)) {
-                return 0;
-            }
-        }
-        /* Goku (Fin) Color 3 (costume 2): hasta Super Saiyajin 3 */
-        else if (costume == 2) {
+        /* Goku (Fin) Color 1 (costume 0) y Color 3 (costume 2): hasta Super Saiyajin 3 (SSJ4 denegado) */
+        if (costume == 0 || costume == 2) {
             if (g_ssj4 > 0 && targetChara == g_ssj4) {
                 return 0;
             }
