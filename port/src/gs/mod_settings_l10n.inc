@@ -258,6 +258,8 @@ static const ModTranslation sModTranslations[]={
  {"CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies.","La CPU prioriza al rival mas peligroso por distancia, Ki, ataques especiales y nivel de forma. Si un aliado reanima, el companero mas sano actua de guardaespaldas para interceptar a los rivales que se acerquen."},
  {"Team assist combo intercept","Interrupción de combos en equipo"},
  {"In multi-fighter battles, the closest free teammate intercepts enemies attacking or grabbing allies by firing Ki blasts or rushing to break the combo.","En batallas con varios luchadores, el compañero libre más cercano intercepta a los enemigos que atacan o agarran a sus aliados disparando ráfagas Ki o embistiendo para romper el combo."},
+ {"Form exhaustion and Ki fatigue","Desgaste y destransformación por fatiga"},
+ {"Hyper-tension forms (SSJ3, 100% Power, Super Trunks, etc.) passively drain Ki. When Ki reaches 0, suffering a hard knockdown collapses the form to lower tiers or Base with a 10s recovery cooldown.","Las formas de sobretensión (SSJ3, 100% de Poder, Super Trunks, etc.) drenan Ki pasivamente. Al llegar a 0 de Ki, sufrir un derribo colapsa la forma a niveles inferiores o Base con 10s de enfriamiento."},
 };
 static const char *mod_l10n(const char *text){
  if(Port_Setting("mod_language",1)!=1)return text;

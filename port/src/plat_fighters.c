@@ -1792,6 +1792,10 @@ static int b25_vegeta_ultra_ego(int chara) {
 int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_Setting(const char *key, int def);
     extern int Port_IsBeta25(void);
+    extern int Port_IsFormExhausted(int targetChara);
+    if (Port_IsFormExhausted(targetChara)) {
+        return 0; /* Form collapsed from exhaustion and is on 10s cooldown */
+    }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */

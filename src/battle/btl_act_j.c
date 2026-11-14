@@ -1602,3 +1602,5 @@ s32 BtlAct_GetAction11or15(BtlActJChr *chr) {
 #include "mod_fusion_native.inc"
 
 #include "mod_cpu_tactics_native.inc"
+
+#include "mod_exhaustion_native.inc"

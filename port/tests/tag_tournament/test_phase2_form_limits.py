@@ -44,6 +44,10 @@ int Port_Beta25Tier(int chara, int *family, int *tier) {
 int Port_Beta25HasCostume(int chara, int costume) {
     return !(chara == 185 && costume >= 2) && !(chara == 239 && costume >= 1);
 }
+int Port_IsFormExhausted(int targetChara) {
+    (void)targetChara;
+    return 0;
+}
 
 /* The real Port_IsFormAllowed, taken from port/src/plat_fighters.c by main(). */
 @FORM_ALLOWED@

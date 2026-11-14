@@ -2191,6 +2191,9 @@ static void mod_training_settings(){
  bool assistIntercept=Port_Setting("cpu_team_assist_intercept",0)!=0;
  if(ImGui::Checkbox(mod_l10n("Team assist combo intercept"),&assistIntercept)){Port_SettingSave("cpu_team_assist_intercept",assistIntercept);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("In multi-fighter battles, the closest free teammate intercepts enemies attacking or grabbing allies by firing Ki blasts or rushing to break the combo."));
+ bool exhaustion=Port_Setting("form_exhaustion_enabled",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("Form exhaustion and Ki fatigue"),&exhaustion)){Port_SettingSave("form_exhaustion_enabled",exhaustion);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Hyper-tension forms (SSJ3, 100% Power, Super Trunks, etc.) passively drain Ki. When Ki reaches 0, suffering a hard knockdown collapses the form to lower tiers or Base with a 10s recovery cooldown."));
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
