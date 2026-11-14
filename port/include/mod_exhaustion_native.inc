@@ -1,6 +1,7 @@
 /* Native Form Exhaustion & Ki Fatigue System.
-   Applies passive Ki drain to hyper-tension forms (SSJ3, 100% Muscular, Golden, etc.)
-   and triggers progressive/probabilistic down-transformation when reaching 0 Ki on hard knockdown. */
+   Applies passive Ki drain to hyper-tension forms (SSJ3, Hyper-Divine/UI, 100% Muscular, Golden, Giant Oozarus)
+   and triggers progressive/probabilistic down-transformation when reaching 0 Ki on hard knockdown.
+   Supports both Beta 8 / 8.1 and Beta 2.5 (88 DLC characters). */
 #ifdef PORT
 
 static int sExhaustionCharaCooldown[300];
@@ -45,15 +46,22 @@ void Port_FormExhaustionTick(void) {
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (cid == 6 || cid == 9 || cid == 50 || cid == 58 || cid == 149 || cid == 222 || cid == 229 || cid == 237);
-        int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119);
+        int is_hyper_divine = (cid == 83 || cid == 198 || cid == 212 || cid == 226 || cid == 233 || cid == 234 || cid == 236);
+        int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119 ||
+                             cid == 173 || cid == 191 || cid == 201 || cid == 205 || cid == 209 || cid == 213 || cid == 217 ||
+                             cid == 238 || cid == 239 || cid == 252);
         int is_golden = (cid == 185);
-        int is_oozaru = (cid == 30 || cid == 176 || cid == 188 || cid == 175 || cid == 228 || cid == 180 || cid == 124);
-        int is_cell_sp = (cid == 107 || cid == 108);
-        int is_ssj2 = (cid == 5 || cid == 16 || cid == 19 || cid == 36 || cid == 221 || cid == 226 || cid == 238);
-        int is_ssj1 = (cid == 2 || cid == 4 || cid == 8 || cid == 15 || cid == 18 || cid == 23 || cid == 26 || cid == 32 || cid == 35 || cid == 45 || cid == 47 || cid == 49 || cid == 160);
+        int is_oozaru = (cid == 30 || cid == 124 || cid == 169 || cid == 174 || cid == 175 || cid == 176 ||
+                         cid == 180 || cid == 188 || cid == 196 || cid == 228);
+        int is_cell_sp = (cid == 107 || cid == 108 || cid == 251);
+        int is_ssj2 = (cid == 5 || cid == 16 || cid == 19 || cid == 36 || cid == 166 || cid == 182 || cid == 189 ||
+                       cid == 221);
+        int is_ssj1 = (cid == 2 || cid == 4 || cid == 8 || cid == 15 || cid == 18 || cid == 23 || cid == 26 ||
+                       cid == 32 || cid == 35 || cid == 45 || cid == 47 || cid == 49 || cid == 160 || cid == 181 ||
+                       cid == 187 || cid == 203 || cid == 216);
 
         /* 1. Passive Ki drain: 150 Ki/s = 5 Ki every 2 frames at 60 fps */
-        if ((is_ssj3 || is_muscle_100 || is_golden) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             sDrainFrame[i]++;
             if ((sDrainFrame[i] & 1) == 0 && ki > 0) {
@@ -88,8 +96,14 @@ void Port_FormExhaustionTick(void) {
                     /* Goku GT SSJ3 -> SSJ1 or Base */
                     targetDest = (hpPct >= 40) ? 8 : 7;
                 } else if (cid == 237) {
-                    /* Vegeta SSJ3 -> SSJ2 or Base */
-                    targetDest = (hpPct >= 50) ? 36 : 34;
+                    extern int Port_IsBeta25(void);
+                    if (Port_IsBeta25()) {
+                        /* Vegetto SSJ4 in Beta 2.5 -> SSJ3 or SSJ2 */
+                        targetDest = (hpPct >= 50) ? 149 : 166;
+                    } else {
+                        /* Vegeta SSJ3 in Beta 8 -> SSJ2 or Base */
+                        targetDest = (hpPct >= 50) ? 36 : 34;
+                    }
                 } else if (cid == 149 || cid == 222) {
                     /* Vegetto SSJ3 -> SSJ2 or SSJ1 */
                     targetDest = (hpPct >= 50) ? 166 : 52;
@@ -98,21 +112,51 @@ void Port_FormExhaustionTick(void) {
                     targetDest = (hpPct >= 50) ? 59 : 53;
                 }
             }
+            else if (is_hyper_divine) {
+                if (cid == 212 || cid == 236) {
+                    /* Goku UI Dominado / Definitivo: colapsa a UI Senal (83) o Base (3) */
+                    targetDest = (hpPct >= 40) ? 83 : 3;
+                } else if (cid == 83) {
+                    /* Goku UI Senal -> Base (3) */
+                    targetDest = 3;
+                } else if (cid == 198) {
+                    /* Goku Blue Kaioken -> Goku Blue (179) o Base (3) */
+                    targetDest = (hpPct >= 40) ? 179 : 3;
+                } else if (cid == 226) {
+                    /* Moro Ultra Instinto -> Moro 73 (225) o Moro Base (224) */
+                    targetDest = (hpPct >= 40) ? 225 : 224;
+                } else if (cid == 233) {
+                    /* Vegetto Ultra Ego Instint -> Vegetto Dios (177) o Base (51) */
+                    targetDest = (hpPct >= 40) ? 177 : 51;
+                } else if (cid == 234) {
+                    /* Gogeta Ultra Ego Instint -> Gogeta Blue (219) o Base (110) */
+                    targetDest = (hpPct >= 40) ? 219 : 110;
+                }
+            }
             else if (is_muscle_100) {
-                if (cid == 67) targetDest = 66;        /* Roshi Max Power -> Roshi Base */
-                else if (cid == 95) targetDest = 94;   /* Freezer 100% -> Forma Final */
-                else if (cid == 24) targetDest = 23;   /* Trunks Dai San Dankai -> SSJ1 */
-                else if (cid == 27) targetDest = 26;   /* Trunks Fighting Dai San Dankai -> SSJ1 */
-                else if (cid == 33) targetDest = 32;   /* Super Vegeta -> Vegeta SSJ1 */
-                else if (cid == 136) targetDest = 135; /* Bojack 100% -> Bojack Base */
-                else if (cid == 119) targetDest = 118; /* Garlic Jr -> Garlic Jr Base */
+                if (cid == 67 || cid == 191) targetDest = 66;        /* Roshi Max Power -> Roshi Base */
+                else if (cid == 95) targetDest = 94;                 /* Freezer 100% -> Forma Final */
+                else if (cid == 24) targetDest = 23;                 /* Trunks Dai San Dankai -> SSJ1 */
+                else if (cid == 27) targetDest = 26;                 /* Trunks Fighting Dai San Dankai -> SSJ1 */
+                else if (cid == 33) targetDest = 32;                 /* Super Vegeta -> Vegeta SSJ1 */
+                else if (cid == 136) targetDest = 135;               /* Bojack 100% -> Bojack Base */
+                else if (cid == 119 || cid == 173) targetDest = 118; /* Garlic Jr -> Garlic Jr Base */
+                else if (cid == 213) targetDest = 158;               /* Jiren Full Power -> Jiren Base */
+                else if (cid == 209) targetDest = 208;               /* Toppo Hakaishin -> Toppo Base */
+                else if (cid == 217) targetDest = (hpPct >= 40) ? 216 : 214; /* Broly Super FP -> SSJ o Base */
+                else if (cid == 205) targetDest = (hpPct >= 40) ? 235 : 204; /* Kale LSSJ -> Controlada o Base */
+                else if (cid == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
+                else if (cid == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
+                else if (cid == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
+                else if (cid == 252) targetDest = 195;               /* Zamasu Fusion Corrupta -> Zamasu Fusion */
             }
             else if (is_golden) {
                 targetDest = 94; /* Golden Freezer -> Forma Final */
             }
             else if (is_cell_sp) {
-                /* Cell Super Perfecto: high health holds Perfect; critical health reverts to Semi-Perfect */
-                targetDest = (hpPct >= 40) ? 106 : 105;
+                /* Cell Super Perfecto / Cell Max Perfecto */
+                if (cid == 251) targetDest = 245;
+                else targetDest = (hpPct >= 40) ? 106 : 105;
             }
             else if (is_oozaru) {
                 /* Great Apes and Giant Slug: collapse to humanoid Saiyan / Namekian */
@@ -123,11 +167,14 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 228) targetDest = 71;  /* Rey Vegeta */
                 else if (cid == 180) targetDest = 11;  /* Goku Niño */
                 else if (cid == 124) targetDest = 123; /* Slug Gigante -> Slug */
+                else if (cid == 169) targetDest = 7;   /* Ozaru Dorado -> Goku GT Base */
+                else if (cid == 174) targetDest = 81;  /* Fasha Ozaru -> Fasha */
+                else if (cid == 196) targetDest = 79;  /* Turles Ozaru -> Turles */
             }
             else if (is_ssj2 && hpPct < 20) {
                 /* Standard SSJ2 only collapses when battered to critical health (< 20% HP) */
-                int toSsj1 = (cid == 5) ? 4 : (cid == 19) ? 18 : (cid == 36) ? 35 : (cid == 16) ? 15 : -1;
-                int toBase = (cid == 5) ? 3 : (cid == 19) ? 17 : (cid == 36) ? 34 : (cid == 16) ? 14 : -1;
+                int toSsj1 = (cid == 5) ? 4 : (cid == 19) ? 18 : (cid == 36) ? 35 : (cid == 16) ? 15 : (cid == 182) ? 181 : -1;
+                int toBase = (cid == 5) ? 3 : (cid == 19) ? 17 : (cid == 36) ? 34 : (cid == 16) ? 14 : (cid == 182) ? 34 : -1;
                 targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
             else if (is_ssj1 && hpPct < 20) {
@@ -140,6 +187,10 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 15) targetDest = 14;
                 else if (cid == 23) targetDest = 22;
                 else if (cid == 26) targetDest = 25;
+                else if (cid == 181) targetDest = 34;
+                else if (cid == 187) targetDest = 186;
+                else if (cid == 203) targetDest = 202;
+                else if (cid == 216) targetDest = 214;
             }
 
             if (targetDest >= 0) {
@@ -151,7 +202,7 @@ void Port_FormExhaustionTick(void) {
                         break;
                     }
                 }
-                /* Fallback: if no direct slot to targetDest, find lower tier slot in same family */
+                /* Fallback 1: if no direct slot to targetDest, find lower tier slot in same family */
                 if (foundSlot < 0) {
                     int curFam, curTier;
                     ct_tier(cid, &curFam, &curTier);
@@ -165,6 +216,17 @@ void Port_FormExhaustionTick(void) {
                                 targetDest = dest;
                                 break;
                             }
+                        }
+                    }
+                }
+                /* Fallback 2: default de-transform slot if available */
+                if (foundSlot < 0) {
+                    int def = BtlParam_GetUnkAC(chr);
+                    if (def >= 0 && def < 4) {
+                        int dest = BtlParam_GetSlotId(chr, def);
+                        if (dest >= 0 && dest != 255 && dest != cid) {
+                            foundSlot = def;
+                            targetDest = dest;
                         }
                     }
                 }
