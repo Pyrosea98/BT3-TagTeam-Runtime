@@ -1817,11 +1817,20 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
             return 0; /* Vegito and Gogeta are separate fusions */
         }
         if (Port_Setting("goku_vegeta_form_limits", 0) && costume == 0) {
-            if ((currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149) && targetChara == 237) {
-                return 0; /* Vegetto Color 1 does not reach SSJ4 in 2.5 */
+            if (currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149) {
+                if (targetChara != 51 && targetChara != 52 && targetChara != 166 && targetChara != 149) {
+                    return 0; /* Vegetto Color 1 stops at SSJ3 in 2.5 */
+                }
             }
-            if ((currentChara == 53 || currentChara == 110 || currentChara == 59 || currentChara == 58) && targetChara == 54) {
-                return 0; /* Gogeta Color 1 does not reach SSJ4 in 2.5 */
+            if (currentChara == 53 || currentChara == 110 || currentChara == 59 || currentChara == 58 || currentChara == 249 || currentChara == 172) {
+                if (targetChara != 110 && targetChara != 53 && targetChara != 249 && targetChara != 172 && targetChara != 58 && targetChara != 229) {
+                    return 0; /* Gogeta Color 1 stops at SSJ3 in 2.5 */
+                }
+            }
+            if (currentChara == 131 || currentChara == 132 || currentChara == 133) {
+                if (targetChara != 131 && targetChara != 132 && targetChara != 133) {
+                    return 0; /* Broly stops at LSSJ in 2.5 */
+                }
             }
         }
         if (costume == 2 && (currentChara == 94 || currentChara == 95) && targetChara == 185) {
@@ -1855,8 +1864,6 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     int v_ssj3 = is_b25 ? -1 : 237;
     int v_ssj4 = is_b25 ? -1 : 202;
     int gohan_ssj4 = is_b25 ? -1 : 250;
-    int vegetto_ssj4 = is_b25 ? 237 : 59;
-    int gogeta_ssj4 = 54;
     int broly_ssj3 = is_b25 ? -1 : 248;
     int broly_ssj4 = is_b25 ? -1 : 217;
 
@@ -1872,39 +1879,39 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     int is_broly_ssj4 = (broly_ssj4 > 0 && currentChara == broly_ssj4);
 
     if (is_vegetto) {
-        /* Vegetto Color 1 (costume 0): no llegar a fase 4 (SSJ4: 59 en Beta 8, 237 en 2.5) */
+        /* Vegetto Color 1 (costume 0): Lista blanca estricta (Base 51, SSJ 52, SSJ2 166, SSJ3 149).
+           Cualquier forma superior (SSJ4 59/223/237 o externa) queda 100% bloqueada. */
         if (costume == 0) {
-            if (targetChara == 59 || targetChara == 237 || targetChara == 223) {
+            if (targetChara != 51 && targetChara != 52 && targetChara != 166 && targetChara != 149) {
                 return 0;
             }
         }
     }
     else if (is_gogeta) {
-        /* Gogeta Color 1 (costume 0): no llegar a fase 4 (SSJ4: 54, 230, 241) */
+        /* Gogeta Color 1 (costume 0): Lista blanca estricta (Base 110, SSJ 53, SSJ2 249, SSJ3 172/58/229).
+           Cualquier forma superior (SSJ4 54/230/241 o externa) queda 100% bloqueada. */
         if (costume == 0) {
-            if (targetChara == gogeta_ssj4 || targetChara == 230 || targetChara == 241) {
+            if (targetChara != 110 && targetChara != 53 && targetChara != 249 && targetChara != 172 && targetChara != 58 && targetChara != 229) {
                 return 0;
             }
         }
     }
 
     if (is_broly_classic) {
-        /* Broly: hasta Super Saiyajin Legendario (133). Denegados SSJ3 (248) y SSJ4 (217) */
-        if (broly_ssj3 > 0 && targetChara == broly_ssj3) {
-            return 0;
-        }
-        if (broly_ssj4 > 0 && targetChara == broly_ssj4) {
+        /* Broly Clásico: Lista blanca estricta (Base 131, SSJ 132, SSJ Legendario 133).
+           Denegado cualquier salto a SSJ3 (248), SSJ4 (217) u otra forma. */
+        if (targetChara != 131 && targetChara != 132 && targetChara != 133) {
             return 0;
         }
     }
     else if (is_broly_ssj3) {
-        /* Broly SSJ3: no subir a SSJ4 (217) */
+        /* Broly SSJ3 (248): no subir a SSJ4 (217) */
         if (broly_ssj4 > 0 && targetChara == broly_ssj4) {
             return 0;
         }
     }
     else if (is_broly_ssj4) {
-        /* Broly SSJ4: no subir de forma */
+        /* Broly SSJ4 (217): no subir de forma */
         if (targetChara != currentChara && targetChara != 133 && targetChara != 132 && targetChara != 131) {
             return 0;
         }
@@ -1927,15 +1934,17 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         }
     }
     else if (is_vegeta) {
-        /* Vegeta (Fin) Color 1 (costume 0): hasta Super Saiyajin 2 */
+        /* Vegeta (Fin) Color 1 (costume 0): Lista blanca estricta hasta SSJ2 (34, 35, 36).
+           Denegados SSJ3 (237), SSJ4 (202) y cualquier otra forma. */
         if (costume == 0) {
-            if ((v_ssj3 > 0 && targetChara == v_ssj3) || (v_ssj4 > 0 && targetChara == v_ssj4)) {
+            if (targetChara != 34 && targetChara != 35 && targetChara != 36) {
                 return 0;
             }
         }
-        /* Vegeta (Fin) Color 4 (costume 3): hasta Super Saiyajin 3 */
+        /* Vegeta (Fin) Color 4 (costume 3): Lista blanca estricta hasta SSJ3 (34, 35, 36, 237).
+           Denegado SSJ4 (202) y cualquier otra forma superior. */
         else if (costume == 3) {
-            if (v_ssj4 > 0 && targetChara == v_ssj4) {
+            if (targetChara != 34 && targetChara != 35 && targetChara != 36 && targetChara != 237) {
                 return 0;
             }
         }
