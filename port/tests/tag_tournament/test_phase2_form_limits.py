@@ -74,8 +74,12 @@ int main(void) {
     assert(Port_IsFormAllowed(17, 0, 250) == 1);
     assert(Port_IsFormAllowed(21, 0, 250) == 1);
     /* Vegetto and Gogeta with limits 0 allow SSJ4 */
+    assert(Port_IsFormAllowed(51, 0, 59) == 1);
     assert(Port_IsFormAllowed(51, 0, 223) == 1);
     assert(Port_IsFormAllowed(53, 0, 54) == 1);
+    /* Broly with limits 0 allows SSJ3 and SSJ4 */
+    assert(Port_IsFormAllowed(133, 0, 248) == 1);
+    assert(Port_IsFormAllowed(248, 0, 217) == 1);
     printf("PASS 7a: goku_vegeta_form_limits=0 strictly preserves all transformations for all costumes\n");
 
     /* -------------------------------------------------------------
@@ -155,22 +159,42 @@ int main(void) {
     assert(Port_IsFormAllowed(21, 0, 17) == 1);   /* Reverting to Base allowed */
     printf("PASS 7g: Gohan (Adult) form limits validated (Definitivo max, SSJ4 denied)\n");
 
-    /* Vegetto Color 1 (costume 0): Base -> SSJ1 allowed, SSJ4 denied */
+    /* Vegetto Color 1 (costume 0): Base -> SSJ1 allowed, SSJ4 denied (59 en Beta 8) */
     assert(Port_IsFormAllowed(51, 0, 52) == 1);   /* Super Vegetto allowed */
-    assert(Port_IsFormAllowed(51, 0, 223) == 0);  /* SSJ4 denied in Color 1 */
-    assert(Port_IsFormAllowed(52, 0, 223) == 0);  /* From SSJ1 to SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(51, 0, 59) == 0);   /* SSJ4 (59) denied in Color 1 */
+    assert(Port_IsFormAllowed(52, 0, 59) == 0);   /* From SSJ1 to SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(166, 0, 59) == 0);  /* From SSJ2 to SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(149, 0, 59) == 0);  /* From SSJ3 to SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(51, 0, 223) == 0);
     /* Vegetto Color 2 (costume 1): SSJ4 allowed */
+    assert(Port_IsFormAllowed(51, 1, 59) == 1);
+    assert(Port_IsFormAllowed(149, 1, 59) == 1);
     assert(Port_IsFormAllowed(51, 1, 223) == 1);
     assert(Port_IsFormAllowed(52, 1, 223) == 1);
     printf("PASS 7h: Vegetto form limits validated (Color 1 no SSJ4, Color 2 allowed)\n");
 
     /* Gogeta Color 1 (costume 0): Super Gogeta -> Gogeta SSJ4 denied */
     assert(Port_IsFormAllowed(53, 0, 54) == 0);   /* SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(172, 0, 54) == 0);  /* From SSJ3 to SSJ4 denied in Color 1 */
+    assert(Port_IsFormAllowed(249, 0, 54) == 0);  /* From SSJ2 to SSJ4 denied in Color 1 */
     assert(Port_IsFormAllowed(53, 0, 230) == 0);  /* SSJ4 denied in Color 1 */
     /* Gogeta Color 2 (costume 1): SSJ4 allowed */
     assert(Port_IsFormAllowed(53, 1, 54) == 1);
+    assert(Port_IsFormAllowed(172, 1, 54) == 1);
     assert(Port_IsFormAllowed(53, 1, 230) == 1);
     printf("PASS 7i: Gogeta form limits validated (Color 1 no SSJ4, Color 2 allowed)\n");
+
+    /* Broly: up to LSSJ (133), no SSJ3 (248) nor SSJ4 (217). SSJ3 cannot rank up to SSJ4 */
+    assert(Port_IsFormAllowed(131, 0, 132) == 1); /* Broly Base -> SSJ allowed */
+    assert(Port_IsFormAllowed(131, 0, 133) == 1); /* Broly Base -> LSSJ allowed */
+    assert(Port_IsFormAllowed(132, 0, 133) == 1); /* Broly SSJ -> LSSJ allowed */
+    assert(Port_IsFormAllowed(131, 0, 248) == 0); /* Broly Base -> SSJ3 denied */
+    assert(Port_IsFormAllowed(133, 0, 248) == 0); /* Broly LSSJ -> SSJ3 denied */
+    assert(Port_IsFormAllowed(133, 0, 217) == 0); /* Broly LSSJ -> SSJ4 denied */
+    assert(Port_IsFormAllowed(248, 0, 217) == 0); /* Broly SSJ3 -> SSJ4 denied */
+    assert(Port_IsFormAllowed(133, 1, 248) == 0); /* Denied in all costumes */
+    assert(Port_IsFormAllowed(248, 1, 217) == 0); /* Denied in all costumes */
+    printf("PASS 7j: Broly form limits validated (LSSJ max, SSJ3 & SSJ4 denied/no rank up)\n");
 
     /* Unrelated characters (e.g. Goku GT 7, Teen Gohan 14, Trunks 92) */
     assert(Port_IsFormAllowed(7, 0, 8) == 1);

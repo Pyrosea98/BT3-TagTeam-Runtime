@@ -45,7 +45,7 @@ int Port_IsFormExhausted(int targetChara) {
 
 int simulate_collapse_destination(int cid, int hpPct) {
     int is_ssj3 = (cid == 6 || cid == 9 || cid == 50 || cid == 58 || cid == 149 || cid == 222 || cid == 229 || cid == 237);
-    int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119 || cid == 130);
+    int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119);
     int is_cell_sp = (cid == 107 || cid == 108);
 
     if (is_ssj3) {
@@ -109,6 +109,11 @@ int main(void) {
     assert(simulate_collapse_destination(149, 80) == 166);/* Vegetto SSJ2 */
     assert(simulate_collapse_destination(58, 80) == 59);  /* Gogeta SSJ2 */
     printf("PASS 5: Fusion SSJ3 collapse destinations verified\n");
+
+    /* TEST 6: Android Super 13 is an android and stays permanently fused */
+    assert(simulate_collapse_destination(130, 90) == -1);
+    assert(simulate_collapse_destination(130, 10) == -1);
+    printf("PASS 6: Android Super 13 stays fused without exhaustion/decay\n");
 
     return 0;
 }

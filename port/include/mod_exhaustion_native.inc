@@ -43,9 +43,9 @@ void Port_FormExhaustionTick(void) {
         int maxHp = ct_read(g, 4);
         int act = BtlAct_GetCurrent(chr);
 
-        /* Classification of Hyper-Tension and Exhaustible Forms */
+        /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (cid == 6 || cid == 9 || cid == 50 || cid == 58 || cid == 149 || cid == 222 || cid == 229 || cid == 237);
-        int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119 || cid == 130);
+        int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119);
         int is_golden = (cid == 185);
         int is_oozaru = (cid == 30 || cid == 176 || cid == 188 || cid == 175 || cid == 228 || cid == 180 || cid == 124);
         int is_cell_sp = (cid == 107 || cid == 108);
@@ -106,7 +106,6 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 33) targetDest = 32;   /* Super Vegeta -> Vegeta SSJ1 */
                 else if (cid == 136) targetDest = 135; /* Bojack 100% -> Bojack Base */
                 else if (cid == 119) targetDest = 118; /* Garlic Jr -> Garlic Jr Base */
-                else if (cid == 130) targetDest = 129; /* Super 13 -> C-13 Base */
             }
             else if (is_golden) {
                 targetDest = 94; /* Golden Freezer -> Forma Final */

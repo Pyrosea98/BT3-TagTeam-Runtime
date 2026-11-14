@@ -1088,11 +1088,9 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
         extern int Port_Beta8FormSlotTarget(int, int, int);
         for (i = 0; i < 4; i++) {
             int t = p[0x98 + i];
-            if (t != 0xFF) {
-                int mapped = Port_Beta8FormSlotTarget(chara, i, t);
-                if (!Port_IsFormAllowed(chara, costume, mapped)) {
-                    p[0x98 + i] = 0xFF;
-                }
+            int mapped = Port_Beta8FormSlotTarget(chara, i, t);
+            if (mapped != 0xFF && !Port_IsFormAllowed(chara, costume, mapped)) {
+                p[0x98 + i] = 0xFF;
             }
         }
     }
@@ -1857,31 +1855,58 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     int v_ssj3 = is_b25 ? -1 : 237;
     int v_ssj4 = is_b25 ? -1 : 202;
     int gohan_ssj4 = is_b25 ? -1 : 250;
-    int vegetto_ssj4 = is_b25 ? 237 : 223;
+    int vegetto_ssj4 = is_b25 ? 237 : 59;
     int gogeta_ssj4 = 54;
+    int broly_ssj3 = is_b25 ? -1 : 248;
+    int broly_ssj4 = is_b25 ? -1 : 217;
 
     int is_goku = (currentChara == 3 || currentChara == 4 || currentChara == 5 || currentChara == 6 || (g_ssj4 > 0 && currentChara == g_ssj4));
     int is_vegeta = (currentChara == 34 || currentChara == 35 || currentChara == 36 || (v_ssj3 > 0 && currentChara == v_ssj3) || (v_ssj4 > 0 && currentChara == v_ssj4));
     int is_gohan = (currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 20 || currentChara == 21);
-    int is_vegetto = (currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149 ||
+    int is_vegetto = (currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149 || currentChara == 59 ||
                       currentChara == 215 || currentChara == 220 || currentChara == 221 || currentChara == 222);
-    int is_gogeta = (currentChara == 53 || currentChara == 110 || currentChara == 59 || currentChara == 58 ||
+    int is_gogeta = (currentChara == 53 || currentChara == 110 || currentChara == 172 || currentChara == 249 || currentChara == 58 ||
                      currentChara == 224 || currentChara == 225 || currentChara == 226 || currentChara == 229);
+    int is_broly_classic = (currentChara == 131 || currentChara == 132 || currentChara == 133);
+    int is_broly_ssj3 = (broly_ssj3 > 0 && currentChara == broly_ssj3);
+    int is_broly_ssj4 = (broly_ssj4 > 0 && currentChara == broly_ssj4);
 
     if (is_vegetto) {
-        /* Vegetto Color 1 (costume 0): no llegar a fase 4 (SSJ4) */
+        /* Vegetto Color 1 (costume 0): no llegar a fase 4 (SSJ4: 59 en Beta 8, 237 en 2.5) */
         if (costume == 0) {
-            if (targetChara == vegetto_ssj4 || targetChara == 223 || targetChara == 237) {
+            if (targetChara == 59 || targetChara == 237 || targetChara == 223) {
                 return 0;
             }
         }
     }
     else if (is_gogeta) {
-        /* Gogeta Color 1 (costume 0): no llegar a fase 4 (SSJ4) */
+        /* Gogeta Color 1 (costume 0): no llegar a fase 4 (SSJ4: 54, 230, 241) */
         if (costume == 0) {
             if (targetChara == gogeta_ssj4 || targetChara == 230 || targetChara == 241) {
                 return 0;
             }
+        }
+    }
+
+    if (is_broly_classic) {
+        /* Broly: hasta Super Saiyajin Legendario (133). Denegados SSJ3 (248) y SSJ4 (217) */
+        if (broly_ssj3 > 0 && targetChara == broly_ssj3) {
+            return 0;
+        }
+        if (broly_ssj4 > 0 && targetChara == broly_ssj4) {
+            return 0;
+        }
+    }
+    else if (is_broly_ssj3) {
+        /* Broly SSJ3: no subir a SSJ4 (217) */
+        if (broly_ssj4 > 0 && targetChara == broly_ssj4) {
+            return 0;
+        }
+    }
+    else if (is_broly_ssj4) {
+        /* Broly SSJ4: no subir de forma */
+        if (targetChara != currentChara && targetChara != 133 && targetChara != 132 && targetChara != 131) {
+            return 0;
         }
     }
 

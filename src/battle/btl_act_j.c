@@ -394,6 +394,9 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
 
 #ifdef PORT
     chara = Port_Beta8FormSlotTarget(BtlMember_GetActive(chr)->chara, (int)index, chara);
+    if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
+        return 0;
+    }
 #endif
     chr->form.index = index;
     chr->form.chara = chara;
