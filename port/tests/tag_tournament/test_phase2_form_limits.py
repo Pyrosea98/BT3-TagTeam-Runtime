@@ -66,6 +66,9 @@ int main(void) {
     assert(Port_IsFormAllowed(34, 0, 36) == 1);
     assert(Port_IsFormAllowed(34, 0, 237) == 1);
     assert(Port_IsFormAllowed(34, 0, 202) == 1);
+    /* Gohan Adult with limits 0 allows SSJ4 */
+    assert(Port_IsFormAllowed(17, 0, 250) == 1);
+    assert(Port_IsFormAllowed(21, 0, 250) == 1);
     printf("PASS 7a: goku_vegeta_form_limits=0 strictly preserves all transformations for all costumes\n");
 
     /* -------------------------------------------------------------
@@ -122,6 +125,17 @@ int main(void) {
     assert(Port_IsFormAllowed(34, 1, 237) == 1);
     assert(Port_IsFormAllowed(34, 1, 202) == 1); /* SSJ4 allowed */
     printf("PASS 7c: Vegeta (End) form limits validated (C1 -> SSJ2 max, C4 -> SSJ3 max, others unrestricted)\n");
+
+    /* Gohan (Adult): Definitivo (21) is top form; SSJ4 (250) denied */
+    assert(Port_IsFormAllowed(17, 0, 18) == 1);   /* SSJ1 allowed */
+    assert(Port_IsFormAllowed(17, 0, 19) == 1);   /* SSJ2 allowed */
+    assert(Port_IsFormAllowed(17, 0, 21) == 1);   /* Definitivo allowed */
+    assert(Port_IsFormAllowed(17, 0, 250) == 0);  /* SSJ4 denied */
+    assert(Port_IsFormAllowed(18, 0, 250) == 0);  /* SSJ4 denied */
+    assert(Port_IsFormAllowed(19, 0, 250) == 0);  /* SSJ4 denied */
+    assert(Port_IsFormAllowed(21, 0, 250) == 0);  /* From Definitivo to SSJ4 denied */
+    assert(Port_IsFormAllowed(21, 0, 17) == 1);   /* Reverting to Base allowed */
+    printf("PASS 7g: Gohan (Adult) form limits validated (Definitivo max, SSJ4 denied)\n");
 
     /* Unrelated characters (e.g. Goku GT 7, Teen Gohan 14, Trunks 92) */
     assert(Port_IsFormAllowed(7, 0, 8) == 1);

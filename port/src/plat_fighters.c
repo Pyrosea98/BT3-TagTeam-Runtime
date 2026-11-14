@@ -1844,9 +1844,18 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     int g_ssj4 = is_b25 ? -1 : 200;
     int v_ssj3 = is_b25 ? -1 : 237;
     int v_ssj4 = is_b25 ? -1 : 202;
+    int gohan_ssj4 = is_b25 ? -1 : 250;
 
     int is_goku = (currentChara == 3 || currentChara == 4 || currentChara == 5 || currentChara == 6 || (g_ssj4 > 0 && currentChara == g_ssj4));
     int is_vegeta = (currentChara == 34 || currentChara == 35 || currentChara == 36 || (v_ssj3 > 0 && currentChara == v_ssj3) || (v_ssj4 > 0 && currentChara == v_ssj4));
+    int is_gohan = (currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 20 || currentChara == 21);
+
+    if (is_gohan) {
+        /* Gohan (Adulto): Estado Definitivo (21) es su tope; denegado SSJ4 (250) */
+        if (gohan_ssj4 > 0 && targetChara == gohan_ssj4) {
+            return 0;
+        }
+    }
 
     if (is_goku) {
         /* Goku (Fin) Color 1 (costume 0): solo hasta Super Saiyajin (SSJ1) */
