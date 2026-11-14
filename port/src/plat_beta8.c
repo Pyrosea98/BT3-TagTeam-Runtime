@@ -331,7 +331,20 @@ static int b8_custom_portrait(int chara) {
 
 int Port_Beta8PortraitFileId(int chara,int costume){
  if(Port_IsBeta25()){
-  if(chara>=165&&chara<=252)return 0x2F9+chara; /* Beta 2.5 DLC portrait in pzs3us1 */
+  if(chara>=165&&chara<=252){
+   extern long Port_Beta25EntrySize(int entry);
+   int base=(chara-165)*26;
+   int cost=(costume>=0&&costume<4)?costume:0;
+   int entry=base+16+cost;
+   if(cost!=0&&Port_Beta25EntrySize(entry)<=16){
+    entry=base+16;
+   }
+   if(Port_Beta25EntrySize(entry)<=16){
+    return -1;
+   }
+   /* Volume 4 (DLC.AFS) portrait entry */
+   return (int)(0x40000000u|(4u<<24)|((unsigned)entry&0xFFFFFFu));
+  }
   return -1;
  }
  /* New normal Vegetto SSJ4 only; costume1 and logical223 retain GT art. */

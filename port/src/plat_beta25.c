@@ -49,7 +49,7 @@ int Port_IsBeta25(void) {
 }
 
 /* Size of DLC entry `entry` (gamedata/dlc/NNNNN.bin), -1 when missing. */
-static long b25_entry_size(int entry) {
+long Port_Beta25EntrySize(int entry) {
     char path[512];
     FILE *fp;
     long n;
@@ -63,6 +63,10 @@ static long b25_entry_size(int entry) {
     n = ftell(fp);
     fclose(fp);
     return n;
+}
+
+static long b25_entry_size(int entry) {
+    return Port_Beta25EntrySize(entry);
 }
 
 int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {

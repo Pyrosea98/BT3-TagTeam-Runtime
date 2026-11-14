@@ -11,6 +11,7 @@ int Port_Beta25HasCharacter(int chara);
 int Port_Beta25CostumeCount(int chara, int *costume);
 const char *Port_Beta25CharaName(int chara);
 const char *Port_Beta25CharaForm(int chara);
+long Port_Beta25EntrySize(int entry);
 
 #if !defined(__PORT_BETA25_SRC__)
 __attribute__((weak)) int Port_IsBeta25(void) { return 0; }
@@ -19,6 +20,7 @@ __attribute__((weak)) int Port_Beta25HasCharacter(int chara) { (void)chara; retu
 __attribute__((weak)) int Port_Beta25CostumeCount(int chara, int *costume) { (void)chara; (void)costume; return -1; }
 __attribute__((weak)) const char *Port_Beta25CharaName(int chara) { (void)chara; return ""; }
 __attribute__((weak)) const char *Port_Beta25CharaForm(int chara) { (void)chara; return ""; }
+__attribute__((weak)) long Port_Beta25EntrySize(int entry) { (void)entry; return -1; }
 #endif
 
 #ifdef __cplusplus
