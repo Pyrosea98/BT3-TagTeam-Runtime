@@ -1808,6 +1808,16 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (targetChara == 72 || targetChara == 233 || targetChara == 234) {
             return 0;
         }
+        /* Gohan (Adulto): Estado Definitivo (21) es su tope; nunca pasa a Gohan Bestia (246) ni a ninguna forma superior */
+        if (currentChara >= 17 && currentChara <= 21) {
+            if (targetChara == 246 || (targetChara > 21 && targetChara != 255)) {
+                return 0;
+            }
+        }
+        /* Gohan Bestia (246) no se alcanza mediante transformacion en combate */
+        if (targetChara == 246 && currentChara != 246) {
+            return 0;
+        }
         /* Vegeta Blue Evolution (201): block transformation upward */
         if (currentChara == 201) {
             if (targetChara != 201 && targetChara != 184 && targetChara != 183 && targetChara != 63 && targetChara != 181 && targetChara != 60) {
@@ -1939,8 +1949,11 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
 
     if (is_gohan) {
-        /* Gohan (Adulto): Estado Definitivo (21) es su tope; denegado SSJ4 (250) */
+        /* Gohan (Adulto): Estado Definitivo (21) es su tope; denegado SSJ4 (250) o cualquier forma superior */
         if (gohan_ssj4 > 0 && targetChara == gohan_ssj4) {
+            return 0;
+        }
+        if (targetChara > 21 && targetChara != 255) {
             return 0;
         }
     }

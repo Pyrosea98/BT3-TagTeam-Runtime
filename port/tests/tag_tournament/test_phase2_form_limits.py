@@ -156,6 +156,7 @@ int main(void) {
     assert(Port_IsFormAllowed(18, 0, 250) == 0);  /* SSJ4 denied */
     assert(Port_IsFormAllowed(19, 0, 250) == 0);  /* SSJ4 denied */
     assert(Port_IsFormAllowed(21, 0, 250) == 0);  /* From Definitivo to SSJ4 denied */
+    assert(Port_IsFormAllowed(21, 0, 246) == 0);  /* Any form > 21 denied */
     assert(Port_IsFormAllowed(21, 0, 17) == 1);   /* Reverting to Base allowed */
     printf("PASS 7g: Gohan (Adult) form limits validated (Definitivo max, SSJ4 denied)\n");
 
@@ -232,6 +233,17 @@ int main(void) {
     assert(Port_IsFormAllowed(53, 0, 54) == 0);  /* Gogeta C1 no SSJ4 in 2.5 */
     assert(Port_IsFormAllowed(51, 1, 237) == 1); /* Vegetto C2 allowed */
     assert(Port_IsFormAllowed(53, 1, 54) == 1);  /* Gogeta C2 allowed */
+
+    /* Gohan (Adulto) in Beta 2.5: Definitivo (21) is max, Beast (246) denied in all costumes and settings */
+    assert(Port_IsFormAllowed(17, 0, 18) == 1);   /* SSJ1 allowed */
+    assert(Port_IsFormAllowed(17, 0, 19) == 1);   /* SSJ2 allowed */
+    assert(Port_IsFormAllowed(17, 0, 21) == 1);   /* Definitivo allowed */
+    assert(Port_IsFormAllowed(17, 0, 246) == 0);  /* Beast denied */
+    assert(Port_IsFormAllowed(18, 0, 246) == 0);  /* Beast denied */
+    assert(Port_IsFormAllowed(19, 0, 246) == 0);  /* Beast denied */
+    assert(Port_IsFormAllowed(21, 0, 246) == 0);  /* Beast denied from Definitivo */
+    assert(Port_IsFormAllowed(21, 1, 246) == 0);  /* Beast denied in other costumes */
+    assert(Port_IsFormAllowed(246, 0, 246) == 1); /* Standalone Beast Gohan in roster is allowed */
     s_setting_form_limits = 0;
     assert(Port_IsFormAllowed(112, 0, 113) == 0);
     assert(Port_IsFormAllowed(51, 0, 237) == 1); /* Allowed when setting is 0 */
