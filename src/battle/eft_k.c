@@ -599,7 +599,9 @@ void EftShotTech_Update(EftKTask *task) {
         }
         w->flags |= 1;
     }
-    EftShotTech_UpdateParts(src->objId, task, w->mgr);
+    if (w->mgr) {
+        EftShotTech_UpdateParts(src->objId, task, w->mgr);
+    }
     if (advance) {
         task->state++;
     }
@@ -1255,7 +1257,7 @@ void EftObjTech_TermRings(EftKTask *task) {
    endOnTarget, onTarget, objId and a loop pointer live on the stack in the original: the function uses all nine
    saved registers. */
 void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
-    EftObjTech *w = task->work;
+    EftObjTech *w;
     Vec4 pos;
     s32 endOnTarget = 0;
     s32 onTarget = 0;
@@ -1263,6 +1265,11 @@ void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
     s32 fast;
     s32 g;
     s32 i;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     Vec4_Copy(&pos, (Vec4 *)&w->body.pos);
     fast = w->flags & 8;
@@ -1281,13 +1288,16 @@ void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
 
+            if (!info) {
+                continue;
+            }
             for (i = 0; i < info[1]; i++) {
                 s32 idx = set->grp[g].base + i;
                 s32 res;
 
                 if (onTarget) {
                     end = endOnTarget;
-                    if (set->parts[idx].unk9 == 0 && set->parts[idx].unk18 > 0.0f) {
+                    if (set->parts && set->parts[idx].unk9 == 0 && set->parts[idx].unk18 > 0.0f) {
                         end = 0;
                         fast = 0;
                     }

@@ -431,14 +431,22 @@ s32 EftMulti_IsPartKind5(EftJSet *set, s32 group, s32 part) {
 
 /* Runs every emitter of the set for this frame, except the parts of kind 5. */
 void EftMulti_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
-    EftMulti *w = task->work;
+    EftMulti *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 if (!EftMulti_IsPartKind5(set, info[0], j)) {
                     s32 res;
@@ -873,14 +881,22 @@ void EftPropShot_UpdateBlur(EftJTask *task) {
 
 /* Runs every emitter of the set for this frame. */
 void EftPropShot_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
-    EftPropShot *w = task->work;
+    EftPropShot *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 s32 res;
 
@@ -1226,14 +1242,22 @@ void EftBlast_UpdateBlur(EftJTask *task) {
 
 /* Runs every emitter of the set for this frame. */
 void EftBlast_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
-    EftBlast *w = task->work;
+    EftBlast *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 s32 res;
 
@@ -1771,14 +1795,22 @@ s32 EftShotTech_UpdateShots(s32 objId, EftJTask *task) {
 
 /* Runs every emitter of the set for this frame; the "muzzle" emitters (kind 4) use the muzzle position. */
 void EftShotTech_UpdateParts(s32 objId, EftJTask *task, EftJSet *set) {
-    EftJShotTech *w = task->work;
+    EftJShotTech *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 s32 res;
                 s32 alt;
@@ -1791,8 +1823,10 @@ void EftShotTech_UpdateParts(s32 objId, EftJTask *task, EftJSet *set) {
                 res = EftEmit_GetFlagsFromReq(set, w->emit, objId, g, j, w->flags & 1, w->flags & 4);
                 if (res != 0) {
                     alt = 0;
-                    if ((u8)(EftEmit_GetHead26(w->mgr) & 1)) {
-                        alt = set->parts[set->grp[info[0]].base + j].type == 4;
+                    if (w->mgr && (u8)(EftEmit_GetHead26(w->mgr) & 1)) {
+                        if (set->parts && info[0] < 19) {
+                            alt = set->parts[set->grp[info[0]].base + j].type == 4;
+                        }
                     }
                     if (alt) {
                         EftEmit_SpawnOwn(set, w->emit, w->nodes, &w->muzzlePos, &w->muzzleDir, g, j, res, w->scale);
