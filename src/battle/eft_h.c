@@ -732,12 +732,19 @@ void EftVolley_UpdateParts(s32 objId, EftHTask *task, EftSet *set, s32 reset) {
    owner tag) has to go through the copy; a copy declared in front of the first call is folded away again. Found
    by decomp-permuter. */
 void EftVolley_Init(EftHTask *task, EftHSlot *arg) {
-    EftSet *set = BtlTask_GetParent(task)->data;
-    EftVolleyWork *w = task->data;
+    EftHTask *parent;
+    EftSet *set;
+    EftVolleyWork *w;
     EftHSlot *slot = arg;
     EftShotParam *p;
     s32 id;
 
+    if (task == NULL || task->data == NULL || slot == NULL || slot->param == NULL) {
+        return;
+    }
+    parent = BtlTask_GetParent(task);
+    set = parent ? parent->data : NULL;
+    w = task->data;
     memset(w, 0, sizeof(EftVolleyWork));
     w->slot = slot;
     p = slot->param;
@@ -747,8 +754,10 @@ void EftVolley_Init(EftHTask *task, EftHSlot *arg) {
     w->unk10 = p->unk30;
     w->unk14 = w->unkC;
     w->pack = set;
-    EftEmit_InitState(set, &w->state);
-    w->endLimit = EftEmit_GetEndFrames(w->pack);
+    if (set != NULL) {
+        EftEmit_InitState(set, &w->state);
+        w->endLimit = EftEmit_GetEndFrames(w->pack);
+    }
     id = slot->param->id;
     if (id == 0x1C6) {
         w->flags |= EFT_VOLLEY_ID1C6;
@@ -886,25 +895,35 @@ void EftVolley_Draw(EftHTask *task) {
 /* Group init: loads the technique's emitter set, makes room for two instances, and keeps pack entry 1 when the
    technique has flag 0x20000. */
 void EftVolleyGroup_Init(EftHTask *task, EftHSlot *slot) {
-    EftSet *set = task->data;
+    EftSet *set;
 
+    if (task == NULL || task->data == NULL || slot == NULL || slot->param == NULL) {
+        return;
+    }
+    set = task->data;
     EftShot_Nop(sizeof(EftSet));
     memset(set, 0, sizeof(EftSet));
-    EftEmit_LoadSet(slot, set, NULL, slot->pack, 0, 4);
+    if (slot->pack != NULL) {
+        EftEmit_LoadSet(slot, set, NULL, slot->pack, 0, 4);
+    }
     BtlTask_CreateChildList(task, 2, sizeof(EftVolleyWork));
-    if (slot->param->flags & 0x20000) {
+    if ((slot->param->flags & 0x20000) && slot->pack != NULL) {
         set->extra = BtlScene_GetPackEntry(slot->pack, 1);
     }
 }
 
 /* Group term: frees the set's resources. */
 void EftVolleyGroup_Term(EftHTask *task) {
-    EftEmit_FreeSet(task->data);
+    if (task != NULL) {
+        EftEmit_FreeSet(task->data);
+    }
 }
 
 /* Group update: per-frame clear of the set's resources. */
 void EftVolleyGroup_Update(EftHTask *task) {
-    EftEmit_BeginFrame(task->data);
+    if (task != NULL) {
+        EftEmit_BeginFrame(task->data);
+    }
 }
 
 /* Group reset: nothing. */
@@ -1074,6 +1093,7 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
 
 /* Frees the resource arrays of a set and forgets its tables. */
 void EftEmit_FreeSet(EftSet *set) {
+    if (set == NULL) return;
     set->head = NULL;
     set->entries = NULL;
     set->parts = NULL;
@@ -1096,6 +1116,7 @@ void EftEmit_BeginFrame(EftSet *set) {
     s32 kind;
     s32 i;
 
+    if (set == NULL) return;
     for (kind = 0; kind < 4; kind++) {
         for (i = 0; i < set->count[kind]; i++) {
             switch (kind) {
@@ -1126,56 +1147,72 @@ void EftEmit_BeginFrame(EftSet *set) {
 
 /* Header byte 0x21. */
 s32 EftEmit_GetHead21(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->unk21;
 }
 
 /* Header byte 0x26. */
 s32 EftEmit_GetHead26(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->unk26;
 }
 
 /* Header byte 6: how EftVolley_Aim bends the direction. */
 s32 EftEmit_GetAimKind(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->unk6;
 }
 
 /* Header byte 0x22. */
 s32 EftEmit_GetHead22(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->unk22;
 }
 
 /* Header byte 0x25. */
 s32 EftEmit_GetHead25(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->unk25;
 }
 
 /* Header float 0x28. */
 f32 EftEmit_GetHead28(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0.0f;
     return set->head->unk28;
 }
 
 /* Header byte 0x20: frames an instance lives on after its end was asked. */
 s32 EftEmit_GetEndFrames(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->unk20;
 }
 
 /* Header byte 0x27: bit per phase the set has emitters for. */
 s32 EftEmit_GetPhaseMask(EftSet *set) {
+    if (set == NULL || set->head == NULL) return 0;
     return set->head->phaseMask;
 }
 
 /* Flags byte of emitter `idx` of group `type`. */
 s32 EftEmit_GetPartFlags(EftSet *set, s32 type, s32 idx) {
+    if (set == NULL || set->head == NULL || set->parts == NULL || set->group == NULL) return 0;
     return set->parts[set->group[type].firstPart + idx].flags;
 }
 
 /* 1 when the emitter's phase is one the set handles through shots and its unkA matches that phase (or is 5):
    such an emitter is not driven by the owner task. */
 s32 EftEmit_IsPartDeferred(EftSet *set, s32 type, s32 idx) {
-    s32 n = set->group[type].firstPart + idx;
+    s32 n;
     s32 ret = 0;
-    s32 phase = set->parts[n].phase;
-    s32 a = set->parts[n].unkA;
+    s32 phase;
+    s32 a;
+
+    if (set == NULL || set->head == NULL || set->parts == NULL || set->group == NULL) {
+        return 0;
+    }
+    n = set->group[type].firstPart + idx;
+    phase = set->parts[n].phase;
+    a = set->parts[n].unkA;
 
     if ((set->head->phaseMask >> phase) & 1) {
         if (a == 5) {
@@ -1218,6 +1255,14 @@ void EftEmit_InitState(EftSet *set, EftSetState *st) {
     EftSetDef *parts;
     void **h;
     s32 j;
+
+    if (st == NULL) {
+        return;
+    }
+    memset(st, 0, sizeof(EftSetState));
+    if (set == NULL || set->head == NULL || set->parts == NULL) {
+        return;
+    }
 
     st->owner = set->owner;
     head = set->head;
@@ -1298,7 +1343,7 @@ s32 EftEmit_GetFlagsFromMask(EftSet *set, EftSetState *st, s32 objId, s32 type, 
    request bits 2, 4, 0x10, 0x20, 0x40 (phases 0, 1, 3, 4, 5 begin), `ending` that the instance is ending and
    `kill` that it must stop at once. */
 s32 EftEmit_GetFlags(EftSet *set, EftSetState *st, s32 objId, s32 type, s32 idx, s32 ending, s32 kill, s32 req) {
-    EftSetGroup *g = &set->group[type];
+    EftSetGroup *g;
     s32 flags = 0;
     EftSetGroupDef *def;
     EftSetDef *part;
@@ -1308,6 +1353,10 @@ s32 EftEmit_GetFlags(EftSet *set, EftSetState *st, s32 objId, s32 type, s32 idx,
     s32 pf;
     s32 f2;
 
+    if (set == NULL || set->group == NULL || set->parts == NULL || st == NULL) {
+        return 0;
+    }
+    g = &set->group[type];
     n = g->firstPart + idx;
     def = g->entry;
     part = &set->parts[n];
@@ -1418,10 +1467,17 @@ end:
 /* Flags for a reset: move and warp a started, not yet stopped emitter (type 17 always, others when they aim
    along the direction). */
 s32 EftEmit_GetResetFlags(EftSet *set, EftSetState *st, s32 type, s32 idx) {
-    s32 n = set->group[type].firstPart + idx;
+    s32 n;
     s32 flags = 0;
-    s32 f = st->flag[n];
-    EftSetDef *part = &set->parts[n];
+    s32 f;
+    EftSetDef *part;
+
+    if (set == NULL || set->group == NULL || set->parts == NULL || st == NULL) {
+        return 0;
+    }
+    n = set->group[type].firstPart + idx;
+    f = st->flag[n];
+    part = &set->parts[n];
 
     if (f & 2) {
         if (!(f & 4)) {
