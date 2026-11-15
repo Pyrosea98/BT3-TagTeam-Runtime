@@ -248,7 +248,7 @@ void EftAbsorbMgr_Init(EftTask *task, s32 *arg) {
     model = (EftAbsorbModel *)mgr->model;
     pack = BtlScene_GetCharPackEntry(arg[0], 0xB);
     model->pack = pack;
-    if (pack != NULL) {
+    if (pack != NULL && BtlScene_GetPackEntrySize(pack, 1) > 0) {
         EftEmit_LoadSet(NULL, model, 0, pack, 2, 1);
     }
     list = BtlTask_CreateChildList(task, 6, sizeof(EftAbsorb));

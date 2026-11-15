@@ -272,12 +272,41 @@ s32 *BtlScene_GetCommonEntry(s32 idx) {
 
 /* Returns entry idx of a pack: base + (offset table word idx, rounded down to 4). */
 s32 *BtlScene_GetPackEntry(s32 *base, s32 idx) {
-    return (s32 *)((u8 *)base + ((u32)base[idx] >> 2 << 2));
+    if (base == NULL || idx < 0) {
+        return NULL;
+    }
+    u32 count = (u32)base[0];
+    if ((u32)idx > count || count > 4096) {
+        return NULL;
+    }
+    u32 off = (u32)base[idx];
+    if (off >= 0x80000000u) {
+        return NULL;
+    }
+    if ((u32)idx < count) {
+        u32 next = (u32)base[idx + 1];
+        if (next <= off || next >= 0x80000000u) {
+            return NULL;
+        }
+    }
+    return (s32 *)((u8 *)base + ((off >> 2) << 2));
 }
 
 /* Returns the size of entry idx of a pack (next offset - this offset). */
 s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
-    return base[idx + 1] - base[idx];
+    if (base == NULL || idx < 0) {
+        return 0;
+    }
+    u32 count = (u32)base[0];
+    if ((u32)idx >= count || count > 4096) {
+        return 0;
+    }
+    u32 off = (u32)base[idx];
+    u32 next = (u32)base[idx + 1];
+    if (off >= 0x80000000u || next >= 0x80000000u || next <= off) {
+        return 0;
+    }
+    return (s32)(next - off);
 }
 
 /* Tests bit (bit - 1) of the first word of entry 1 of entry 1 of a character's pack. */
@@ -287,8 +316,15 @@ s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
 s32 BtlScene_TestCharPackBit(s32 side, s32 bit) {
     s32 *pack = BtlScene_GetCharPackEntry(side, 1);
     u32 mask = 1 << (bit - 1);
-    u32 *flags = (u32 *)BtlScene_GetPackEntry(pack, 1);
+    u32 *flags;
 
+    if (pack == NULL) {
+        return 0;
+    }
+    flags = (u32 *)BtlScene_GetPackEntry(pack, 1);
+    if (flags == NULL) {
+        return 0;
+    }
     return (*flags & mask) != 0;
 }
 
@@ -297,9 +333,9 @@ s32 *BtlScene_GetCharPackEntry(s32 side, s32 idx) {
     s32 *base = BtlCharApi_GetPlayerObjUnk58(side);
 
     if (base != NULL) {
-        return (s32 *)((u8 *)base + ((u32)base[idx] >> 2 << 2));
+        return BtlScene_GetPackEntry(base, idx);
     }
-    return base;
+    return NULL;
 }
 
 /* Returns gCommonRes + 0x24 (the stage data pointer). */

@@ -962,6 +962,9 @@ void EftEmit_LoadSet(void *owner, EftSet *set, EftSetHead *given, s32 *base, s32
     } else {
         head = (EftSetHead *)BtlScene_GetPackEntry(base, idx);
     }
+    if (head == NULL || head->nGroups <= 0 || head->nGroups > 128) {
+        return;
+    }
     off = sizeof(EftSetHead);
     set->head = head;
     defs = (EftSetGroupDef *)((u8 *)head + off);
