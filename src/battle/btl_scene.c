@@ -275,19 +275,9 @@ s32 *BtlScene_GetPackEntry(s32 *base, s32 idx) {
     if (base == NULL || idx < 0) {
         return NULL;
     }
-    u32 count = (u32)base[0];
-    if ((u32)idx > count || count > 4096) {
-        return NULL;
-    }
     u32 off = (u32)base[idx];
     if (off >= 0x80000000u) {
         return NULL;
-    }
-    if ((u32)idx < count) {
-        u32 next = (u32)base[idx + 1];
-        if (next <= off || next >= 0x80000000u) {
-            return NULL;
-        }
     }
     return (s32 *)((u8 *)base + ((off >> 2) << 2));
 }
@@ -297,13 +287,9 @@ s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
     if (base == NULL || idx < 0) {
         return 0;
     }
-    u32 count = (u32)base[0];
-    if ((u32)idx >= count || count > 4096) {
-        return 0;
-    }
     u32 off = (u32)base[idx];
     u32 next = (u32)base[idx + 1];
-    if (off >= 0x80000000u || next >= 0x80000000u || next <= off) {
+    if (off >= 0x80000000u || next >= 0x80000000u || next < off) {
         return 0;
     }
     return (s32)(next - off);
@@ -332,7 +318,10 @@ s32 BtlScene_TestCharPackBit(s32 side, s32 bit) {
 s32 *BtlScene_GetCharPackEntry(s32 side, s32 idx) {
     s32 *base = BtlCharApi_GetPlayerObjUnk58(side);
 
-    if (base != NULL) {
+    if (base != NULL && idx >= 0) {
+        if (base[0] == 0 && base[1] == 0) {
+            return NULL;
+        }
         return BtlScene_GetPackEntry(base, idx);
     }
     return NULL;
