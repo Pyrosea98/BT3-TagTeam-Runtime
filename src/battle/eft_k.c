@@ -622,10 +622,19 @@ void EftShotTech_Update(EftKTask *task) {
 
 /* Item post-update: steps the emitters and the shots unless time is stopped for the fighter. */
 void EftShotTech_PostUpdate(EftKTask *task) {
-    EftShotTech *w = task->work;
+    EftShotTech *w;
 
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    if (!w->src) {
+        return;
+    }
     if (!BtlScene_IsCharStopped(w->src->objId)) {
-        EftEmit_UpdateAlive(w->mgr, w->emit);
+        if (w->mgr && w->emit) {
+            EftEmit_UpdateAlive(w->mgr, w->emit);
+        }
         EftShotTech_ReapShots(task);
     }
 }
@@ -1704,14 +1713,25 @@ skip:
    stops the fighter's technique timers and pins the object on the target. */
 void EftObjTech_PostUpdate(EftKTask *task) {
     Vec4 d;
-    EftObjTech *w = task->work;
-    EftKSrc *src = w->src;
+    EftObjTech *w;
+    EftKSrc *src;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    src = w->src;
+    if (!src) {
+        return;
+    }
 
     EftObjTech_UpdateModelVisible(task);
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->mgr, w->emit);
+    if (w->mgr && w->emit) {
+        EftEmit_UpdateAlive(w->mgr, w->emit);
+    }
     if (task->hit & 1) {
         Vec3_Sub(&d, &task->pos, (Vec4 *)&w->body.pos);
         Vec3_Copy((Vec4 *)&w->body.pos, &task->pos);
@@ -1722,7 +1742,9 @@ void EftObjTech_PostUpdate(EftKTask *task) {
         if (!(task->flags & 2)) {
             EftTechEvt_RequestStop(src->objId);
             w->flags = (w->flags & ~0x20) | 0x400;
-            EftEmit_MarkKind6(w->mgr, w->emit);
+            if (w->mgr && w->emit) {
+                EftEmit_MarkKind6(w->mgr, w->emit);
+            }
         } else {
             w->flags = (w->flags | 2) & ~0x20;
         }

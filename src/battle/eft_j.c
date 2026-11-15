@@ -591,12 +591,22 @@ void EftMulti_Update(EftJTask *task) {
 /* Post-update callback of an item: follows the head moved by the stage test. */
 void EftMulti_PostUpdate(EftJTask *task) {
     Vec4 d;
-    EftMulti *w = task->work;
+    EftMulti *w;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    if (!w->src) {
+        return;
+    }
 
     if (BtlScene_IsCharStopped(w->src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->set, w->emit);
+    if (w->set && w->emit) {
+        EftEmit_UpdateAlive(w->set, w->emit);
+    }
     if ((u16)(task->hit & 1)) {
         Vec3_Sub(&d, &task->pos, &w->head);
         Vec3_Copy(&w->head, &task->pos);
@@ -1086,16 +1096,29 @@ void EftPropShot_Update(EftJTask *task) {
 /* Post-update callback of an item: shows the prop and follows the head moved by the stage test. */
 void EftPropShot_PostUpdate(EftJTask *task) {
     EftJVec d;
-    EftPropShot *w = task->work;
-    EftJSrc *src = w->src;
+    EftPropShot *w;
+    EftJSrc *src;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    src = w->src;
+    if (!src) {
+        return;
+    }
 
     EftPropShot_ShowProp(task);
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->set, w->emit);
+    if (w->set && w->emit) {
+        EftEmit_UpdateAlive(w->set, w->emit);
+    }
     if (task->unk4 & 1) {
-        EftEmit_MarkKind6(w->set, w->emit);
+        if (w->set && w->emit) {
+            EftEmit_MarkKind6(w->set, w->emit);
+        }
     }
     if ((u16)(task->hit & 1)) {
         Vec3_Sub(&d, &task->pos, &w->head);
@@ -1484,16 +1507,29 @@ void EftBlast_Update(EftJTask *task) {
 /* Post-update callback of an item: reacts to what the hit pass reported and follows the corrected head. */
 void EftBlast_PostUpdate(EftJTask *task) {
     EftJVec d;
-    EftBlast *w = task->work;
-    EftJSrc *src = w->src;
+    EftBlast *w;
+    EftJSrc *src;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    src = w->src;
+    if (!src) {
+        return;
+    }
 
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->set, w->emit);
+    if (w->set && w->emit) {
+        EftEmit_UpdateAlive(w->set, w->emit);
+    }
     if (task->unk4 & 1) {
-        EftEmit_MarkKind6(w->set, w->emit);
-        if (src->def->flags & 0x10000) {
+        if (w->set && w->emit) {
+            EftEmit_MarkKind6(w->set, w->emit);
+        }
+        if (src->def && (src->def->flags & 0x10000)) {
             w->flags &= ~0x10;
         }
         w->flags |= 0x2000;
