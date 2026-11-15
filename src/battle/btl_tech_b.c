@@ -1288,12 +1288,32 @@ s32 BtlSuper_GetUnk226(BtlTechBChr *chr, s32 slot) {
 
 /* Table +0x229: row of the roster's prompt table. */
 s32 BtlSuper_GetPromptRowIndex(BtlTechBChr *chr, s32 slot) {
-    return BtlChar_GetObj(chr)->super->promptRow[slot - 2];
+    BtlTechBObj *obj = BtlChar_GetObj(chr);
+    if (obj == NULL || obj->super == NULL || slot < 2 || slot > 4) {
+        return 0;
+    }
+    return obj->super->promptRow[slot - 2];
 }
 
 /* That row (roster +0x34, 0x14 bytes each). */
 BtlTechBPromptRow *BtlSuper_GetPromptRow(BtlTechBChr *chr, s32 slot) {
-    return &gBtlChars->promptRows[BtlSuper_GetPromptRowIndex(chr, slot)];
+    static const BtlTechBPromptRow sDummyPromptRow = {{0, 0}, 0, {0}};
+    extern void *BtlChar_GetTable(s32 idx);
+    BtlTechBPromptRow *rows;
+    s32 row;
+
+    if (chr == NULL) {
+        return (BtlTechBPromptRow *)&sDummyPromptRow;
+    }
+    rows = (BtlTechBPromptRow *)BtlChar_GetTable(5);
+    if (rows == NULL) {
+        return (BtlTechBPromptRow *)&sDummyPromptRow;
+    }
+    row = BtlSuper_GetPromptRowIndex(chr, slot);
+    if (row < 0 || row >= 19) {
+        return (BtlTechBPromptRow *)&sDummyPromptRow;
+    }
+    return &rows[row];
 }
 
 /* Table +0x165 (s8). */

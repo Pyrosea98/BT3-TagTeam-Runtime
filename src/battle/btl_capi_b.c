@@ -969,8 +969,11 @@ s32 BtlCharApi_GetStunTimer(s32 objId) {
 /* Buttons the open prompt (fighter +0x1594 >= 2) wants, as bits of the fighter's button word: 4 with flag 0xA3, else
    0x08 plus the direction bit 0x10 / 0x20 / 0x40 / 0x80 of the prompt's entry; 0 with flag 0xA2 or no prompt. */
 s32 BtlCharApi_GetPromptButtons(s32 objId) {
+    extern void *BtlChar_GetTable(s32 idx);
     BtlCapiBChr *chr = BtlChar_FindByObjId(objId);
+    BtlCapiBPrompt *prompts;
     BtlCapiBPrompt *p;
+    s32 row;
 
     if (chr == NULL) {
         return 0;
@@ -978,7 +981,15 @@ s32 BtlCharApi_GetPromptButtons(s32 objId) {
     if (chr->switchPrompt < 2) {
         return 0;
     }
-    p = &gBtlChars->prompts[BtlSuper_GetPromptRowIndex(chr, chr->switchPrompt)];
+    prompts = (BtlCapiBPrompt *)BtlChar_GetTable(5);
+    if (prompts == NULL) {
+        return 0;
+    }
+    row = BtlSuper_GetPromptRowIndex(chr, chr->switchPrompt);
+    if (row < 0 || row >= 19) {
+        return 0;
+    }
+    p = &prompts[row];
     if (BtlChar_TestFlag(chr, 0xA2)) {
         return 0;
     }

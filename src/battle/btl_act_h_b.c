@@ -2892,7 +2892,14 @@ s32 BtlDecide_QueueAttack(BtlActIChr *chr, s32 id) {
         return 0;
     }
     idx = id - 0x70;
-    rec = &gBtlChars->attackTbl[idx];
+    {
+        extern void *BtlChar_GetTable(s32 idx);
+        BtlActIAttackRec *atkTable = (BtlActIAttackRec *)BtlChar_GetTable(3);
+        if (atkTable == NULL) {
+            return 0;
+        }
+        rec = &atkTable[idx];
+    }
     if (!BtlAct_TestAttackSkill(chr, idx)) {
         return 0;
     }

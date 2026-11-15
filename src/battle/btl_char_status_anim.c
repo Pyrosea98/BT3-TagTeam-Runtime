@@ -317,17 +317,14 @@ s32 BtlAnim_GetPrevId(BtlStatChr *chr) {
 
 /* Flag word of an animation id from the roster table; 0 when out of range. */
 u32 BtlAnim_GetFlags(u32 anim) {
-    BtlStatRoster *roster = gBtlChars;
+    extern void *BtlChar_GetTable(s32 idx);
     u32 *tbl;
 
-    if (roster == NULL) {
-        return 0;
-    }
-    tbl = roster->animFlags;
-    if (tbl == NULL) {
-        return 0;
-    }
     if (anim >= BTL_ANIM_COUNT) {
+        return 0;
+    }
+    tbl = (u32 *)BtlChar_GetTable(0);
+    if (tbl == NULL) {
         return 0;
     }
     return tbl[anim];

@@ -404,7 +404,17 @@ s32 BtlCtrl_GetTechPromptPad1(s32 side, s32 *row, s32 *kind, s32 *idx) {
         return 0;
     }
     r = BtlSuper_GetPromptRowIndex(chr, n);
-    rowp = &gBtlChars->promptRows[r];
+    if (r < 0 || r >= 19) {
+        return 0;
+    }
+    {
+        extern void *BtlChar_GetTable(s32 idx);
+        BtlTechPromptRow *prompts = (BtlTechPromptRow *)BtlChar_GetTable(5);
+        if (prompts == NULL) {
+            return 0;
+        }
+        rowp = &prompts[r];
+    }
     k = 0;
     switch (rowp->kind[col]) {
         case 0:
@@ -466,7 +476,15 @@ s32 BtlCtrl_GetSwitchPrompt(s32 side, s32 *buttons, s32 *count, s32 *kind, s32 *
     if (n < 0) {
         return 0;
     }
-    row = &gBtlChars->promptRows[BtlSuper_GetPromptRowIndex(chr, n)];
+    {
+        extern void *BtlChar_GetTable(s32 idx);
+        BtlTechPromptRow *prompts = (BtlTechPromptRow *)BtlChar_GetTable(5);
+        s32 r = BtlSuper_GetPromptRowIndex(chr, n);
+        if (prompts == NULL || r < 0 || r >= 19) {
+            return 0;
+        }
+        row = &prompts[r];
+    }
     cnt = 0;
     k = 0;
     if (BtlChar_TestFlag(chr, 0xA2)) {
@@ -685,7 +703,13 @@ s32 BtlCtrl_TestMemberUnk70(s32 player) {
 
 /* Row of an attack action in the roster's table. */
 static inline BtlTechAtkAction *BtlAtk_GetActionRow(s32 n) {
-    return &gBtlChars->atkActions[n];
+    static const BtlTechAtkAction sDummyAtk = {{0}, 0xFF, {0}};
+    extern void *BtlChar_GetTable(s32 idx);
+    BtlTechAtkAction *tbl = (BtlTechAtkAction *)BtlChar_GetTable(3);
+    if (tbl == NULL || n < 0) {
+        return (BtlTechAtkAction *)&sDummyAtk;
+    }
+    return &tbl[n];
 }
 
 /* weak / medium / full record by charge */

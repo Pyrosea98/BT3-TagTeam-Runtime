@@ -1591,6 +1591,14 @@ void BtlChar_FreeAll(void) {
     gBtlChars = NULL;
 }
 
+/* Returns pointer to common table [0..5] stored in gBtlChars safely on 32/64-bit architectures. */
+void *BtlChar_GetTable(s32 idx) {
+    if (gBtlChars == NULL || idx < 0 || idx >= 6) {
+        return NULL;
+    }
+    return gBtlChars->tbl[idx];
+}
+
 /* Zeroes the manager's state and every fighter, then sets each fighter up from the battle setup. */
 void BtlChar_ResetAll(void) {
 #ifdef PORT
