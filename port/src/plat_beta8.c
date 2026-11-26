@@ -1028,25 +1028,108 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if(Port_IsBeta25())return count; /* Beta 8 only */
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
  if (Port_HasBeta25DLC()) {
+     /* Curated Beta 2.5 -> Beta 8 cell mapping (CHRGRID_FORM_MAX = 7 per cell).
+        Each target cell has enough free slots so all listed forms fit cleanly. */
      static const struct { int cell; int form; } b25_forms[] = {
-         { 3, 332 }, { 3, 344 }, { 3, 363 }, { 3, 377 }, { 3, 401 },
-         { 34, 348 }, { 34, 349 }, { 34, 366 },
-         { 91, 350 }, { 91, 404 },
-         { 119, 379 }, { 119, 380 }, { 119, 381 }, { 119, 382 },
-         { 39, 355 }, { 39, 357 }, { 39, 359 }, { 39, 360 },
-         { 60, 343 }, { 60, 414 }, { 60, 413 },
-         { 100, 378 }, { 100, 373 }, { 100, 374 },
-         { 101, 410 }, { 101, 416 },
-         { 113, 389 }, { 113, 390 }, { 113, 391 },
-         { 22, 406 }, { 22, 407 },
-         { 14, 411 },
-         { 51, 342 }, { 51, 362 }, { 51, 331 }, { 51, 398 },
-         { 110, 384 }, { 110, 399 }
+         /* Goku SSJ Dios (57, 0 orig -> 6 free): Goku DBS / UI */
+         {  57, 332 }, /* Goku Super Saiyajin Dios (B25) */
+         {  57, 344 }, /* Goku Super Saiyajin Blue */
+         {  57, 363 }, /* Goku Blue Kaioken */
+         {  57, 364 }, /* Goku Blue Perfecto */
+         {  57, 377 }, /* Goku Instinto Dominado */
+         {  57, 401 }, /* Goku UI Definitivo */
+         /* Goku Medio Peliculas Z (20, 3 orig -> 4 free) */
+         {  20, 408 }, /* Goku (Medio Peliculas Z) (B25) */
+         /* Vegeta (Fin) (34, 5 orig -> 2 free) */
+         {  34, 348 }, /* Vegeta Saiyajin Dios */
+         {  34, 349 }, /* Vegeta Super Saiyajin Blue */
+         /* Vegeta (Cell) (31, 3 orig -> 4 free) */
+         {  31, 365 }, /* Vegeta Blue Perfecto */
+         {  31, 366 }, /* Vegeta Blue Evolution */
+         {  31, 346 }, /* Vegeta Super Saiyajin (B25) */
+         {  31, 347 }, /* Vegeta Super Saiyajin2 (B25) */
+         /* Gohan (Joven) (14, 3 orig -> 4 free) */
+         {  14, 411 }, /* Gohan Bestia */
+         /* Piccoro (Fin) (23, 0 orig -> 6 free) */
+         {  23, 406 }, /* Piccoro (Fin) Definitivo */
+         {  23, 407 }, /* Piccoro (Fin) Orange */
+         {  23, 409 }, /* Piccoro (Medio) Saga Namek */
+         /* Trunks (Espada) (39, 4 orig -> 3 free) */
+         {  39, 354 }, /* Trunks Super Saiyajin 2 */
+         {  39, 358 }, /* Trunks Super Saiyajin Rage */
+         /* Vegetto (51, 5 orig -> 2 free) */
+         {  51, 342 }, /* Vegetto Ssj Saiyajin Dios */
+         {  51, 398 }, /* Vegetto Ultra Ego Instint */
+         /* Vegetto GT (215, 5 orig -> 2 free) */
+         { 215, 402 }, /* Vegetto Super Saiyajin 4 */
+         { 215, 362 }, /* Vegito SuperSaiyajin Dios */
+         /* Gogeta (110, 5 orig -> 2 free) */
+         { 110, 384 }, /* Gogeta Blue */
+         { 110, 399 }, /* Gogeta Ultra Ego Instint */
+         /* Gokhan (214, 4 orig -> 3 free): Kefla + Vegetto SSJ2 */
+         { 214, 371 }, /* Kefla */
+         { 214, 372 }, /* Kefla Super Saiyajin */
+         { 214, 331 }, /* Vegetto Super Saiyajin 2 (B25) */
+         /* Shallot (178, 3 orig -> 4 free): U6 Saiyans */
+         { 178, 351 }, /* Cabba */
+         { 178, 352 }, /* Cabba Super Saiyajin */
+         { 178, 367 }, /* Caulifla */
+         { 178, 368 }, /* Caulifla Super Saiyajin */
+         /* Zeno (164, 0 orig -> 6 free): Kale + U11 */
+         { 164, 369 }, /* Kale */
+         { 164, 370 }, /* Kale Saiyajin Legendario */
+         { 164, 400 }, /* Kale Controlada */
+         { 164, 373 }, /* Toppo */
+         { 164, 374 }, /* Toppo Hakaishin */
+         { 164, 378 }, /* Jiren Full Power */
+         /* Beerus (60, 0 orig -> 6 free): Angels */
+         {  60, 343 }, /* Wiss */
+         {  60, 414 }, /* Daishinkan */
+         {  60, 413 }, /* Merus */
+         /* Supremo Kaiosama (58, 2 orig -> 5 free): Goku Black & Zamasu */
+         {  58, 355 }, /* Black Goku Super Saiyajin */
+         {  58, 357 }, /* Black Goku Rose */
+         {  58, 359 }, /* Zamas */
+         {  58, 360 }, /* Zamas (Fusion) */
+         {  58, 417 }, /* Zamasu Fusion Corrupta */
+         /* Mecha Freezer (96, 0 orig -> 6 free): Golden & Black Freezer */
+         {  96, 350 }, /* Golden Freezer */
+         {  96, 404 }, /* Black Freezer */
+         /* Cell 1a Forma (105, 4 orig -> 3 free): Cell Max */
+         { 105, 410 }, /* Cell Max */
+         { 105, 416 }, /* Cell Max Perfecto */
+         /* Bio Broly (267, 0 orig -> 6 free): Broly DBS */
+         { 267, 379 }, /* Broly Base */
+         { 267, 380 }, /* Broly Ikary */
+         { 267, 381 }, /* Broly Super Saiyajin */
+         { 267, 382 }, /* Broly Super Saiyajin F.P */
+         /* Mira (273, 0 orig -> 6 free): SDBH Villains */
+         { 273, 395 }, /* Dark Fuu */
+         { 273, 387 }, /* Hearts Godslayer */
+         { 273, 388 }, /* Hearts Super */
+         { 273, 415 }, /* Hearts */
+         { 273, 385 }, /* Cumber */
+         { 273, 386 }, /* Cumber Super Saiyajin */
+         /* Xicor (194, 0 orig -> 6 free): DBS Manga Villains */
+         { 194, 389 }, /* Moro */
+         { 194, 390 }, /* Moro 73 Absorvido */
+         { 194, 391 }, /* Moro Ultra Instinto */
+         { 194, 394 }, /* Gas Heata */
+         { 194, 403 }, /* Gas Heata Berserk */
+         { 194, 405 }, /* Gas Heata Zombie */
+         /* Pan (186, 0 orig -> 6 free) & Videl (56, 0 orig -> 6 free) */
+         { 186, 412 }, /* Pan (B25) */
+         {  56, 392 }  /* Videl (B25) */
      };
      int k, j;
      for (k = 0; k < (int)(sizeof(b25_forms)/sizeof(b25_forms[0])); k++) {
          if (b25_forms[k].cell == chara && n < capacity) {
              int have = 0;
+             /* Keep the base cell fighter at slot 0 when promoting a 0-form cell */
+             if (n == 0 && capacity >= 2) {
+                 forms[n++] = chara;
+             }
+             if (n >= capacity) break;
              for (j = 0; j < n; j++) {
                  if (forms[j] == b25_forms[k].form) { have = 1; break; }
              }
