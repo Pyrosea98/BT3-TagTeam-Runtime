@@ -486,10 +486,7 @@ static s32 td_collision_leaf(ColNode*node,void*ctx){
 s32 ColMesh_WalkBox(ColMesh *mesh, ColBox *box, void *ctx, ColMeshCb cb) {
     ColNode *nodes;
 
-    if (mesh->nodeCount <= 0) {
-        return 0;
-    }
-    if (cb == NULL) {
+    if (mesh == NULL || box == NULL || mesh->nodeCount <= 0 || cb == NULL) {
         return 0;
     }
     nodes = (ColNode *)(gColMeshBase + mesh->nodeOfs);
