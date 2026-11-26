@@ -72,6 +72,21 @@ void File_AdxErrorCallback(void *obj, char *msg) {
 s32 File_LoadPartitionNw(s32 pt) {
     AfsPartition *part = &gAfsPartitionTbl[pt];
 
+#ifdef PORT
+    /* Release builds use the original table data, but skeleton builds leave the
+       three archive-name literals empty.  The host file layer addresses these
+       archives by their extracted folder names, so provide the canonical names
+       when the stripped table has no literal. */
+    if (part->name == NULL) {
+        static char *const kPortPartitionNames[FILE_PT_COUNT] = {
+            "pzs3us0.afs", "pzs3us1.afs", "pzs3us2.afs"
+        };
+        if (pt >= 0 && pt < FILE_PT_COUNT) {
+            part->name = kPortPartitionNames[pt];
+        }
+    }
+#endif
+
     return ADXF_LoadPartitionNw(pt, part->name, NULL, part->info);
 }
 
@@ -130,6 +145,26 @@ void File_InitAdx(void) {
     ADXT_Init();
     Vsync_InstallHandler();
     ADXERR_EntryErrFunc(File_AdxErrorCallback, NULL);
+
+#ifdef PORT
+    /* Skeleton data preserves table shapes but not the original CRI work
+       sizes.  These are the SLUS-21678 USA values; the host ADXF layer still
+       uses the extracted folders, but the allocations must remain real. */
+    {
+        static const s32 kPortInfoSize[FILE_PT_COUNT] = {0x11C, 0x1BA8, 0x1FE7C};
+        static const s32 kPortWorkSize[ADX_PLAYER_COUNT] = {
+            0x659E4, 0x299E4, 0x301E4, 0x301E4, 0x301E4, 0x301E4
+        };
+        static const s32 kPortReloadSct[ADX_PLAYER_COUNT] = {0x28, 0x14, 0x28, 0x28, 0x28, 0x28};
+        for (i = 0; i < FILE_PT_COUNT; i++) {
+            if (gAfsPartitionTbl[i].infoSize == 0) gAfsPartitionTbl[i].infoSize = kPortInfoSize[i];
+        }
+        for (i = 0; i < ADX_PLAYER_COUNT; i++) {
+            if (gAdxPlayerTbl[i].workSize == 0) gAdxPlayerTbl[i].workSize = kPortWorkSize[i];
+            if (gAdxPlayerTbl[i].reloadSct == 0) gAdxPlayerTbl[i].reloadSct = kPortReloadSct[i];
+        }
+    }
+#endif
 
     part = gAfsPartitionTbl;
     for (i = 0; i < FILE_PT_COUNT; i++, part++) {
@@ -298,6 +333,19 @@ s32 File_GetPendingCount(void) {
     return List_GetCount(&gFileReq.pending);
 }
 
+#ifdef PORT
+/* Transfer one queue-allocated buffer to its explicit resource owner before
+   cancellation. Cancel still stops the reader; only the resource frees this buffer. */
+void Port_FileKeepRequestBuffer(void *buffer) {
+    FileReq *req;
+    if (buffer == NULL) return;
+    for (req = (FileReq *)List_GetHead(&gFileReq.pending); req != NULL;
+         req = (FileReq *)List_GetNext(&req->node)) {
+        if (req->buf == buffer) req->flags &= ~FILE_REQ_OWNS_BUF;
+    }
+}
+#endif
+
 /* Aborts the batch in progress: stops the read, frees the buffers the queue allocated, drops every pending request. */
 void File_CancelRequests(void) {
     FileReqQueue *queue = &gFileReq;
@@ -352,7 +400,7 @@ void *File_Request(s32 id, void *buf) {
 }
 
 /* Advances the request queue by one step; returns 1 when every request has been read. */
-s32 File_UpdateRequests(void) {
+static s32 File_UpdateRequestsOnce(void) {
     FileReqQueue *queue = &gFileReq;
     s32 done = 0;
     List *pending;
@@ -430,6 +478,26 @@ void *File_LoadSync(s32 id, void *buf, s32 unused) {
 }
 
 /* Returns the request queue. */
+/* Interlude assets are local PC reads: advance completed queue states in
+   bounded batches instead of waiting a rendered frame for OPEN/READ/WAIT/NEXT.
+   Stop immediately on an actual pending read; ordinary matches are unchanged. */
+s32 File_UpdateRequests(void) {
+#ifdef PORT
+ extern int Port_StoryActive(void),Port_StoryChapter(void);
+ int ch=Port_StoryChapter(),i;
+ if(Port_StoryActive()&&(ch==17||ch==18)){
+  for(i=0;i<32;i++){
+   int state=gFileReq.state,count=File_GetPendingCount();
+   int done=File_UpdateRequestsOnce();
+   if(done)return 1;
+   if(state==gFileReq.state&&count==File_GetPendingCount())return 0;
+  }
+  return 0;
+ }
+#endif
+ return File_UpdateRequestsOnce();
+}
+
 FileReqQueue *File_GetRequestQueue(void) {
     return &gFileReq;
 }

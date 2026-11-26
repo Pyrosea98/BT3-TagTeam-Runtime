@@ -66,6 +66,7 @@ static void mod_startup_draw(void) {
         }
         line(kModCreditNames[3],379,14,colour(255,192,72));
         line(kModCreditUrls[3],401,11,colour(255,255,255));
+        line(kModTesterNames,425,12,colour(255,219,119));
     } else {
         char title[160];snprintf(title,sizeof(title),"%s: %s",es?kModCreditRolesEs[2]:kModCreditRoles[2],kModCreditNames[2]);
         dl->AddRectFilled(at(42,238),at(598,327),colour(18,30,43,165));
@@ -73,14 +74,14 @@ static void mod_startup_draw(void) {
         line(title,251,20,colour(255,192,72));
         line(kModCreditUrls[2],292,13,colour(255,255,255));
         line(kModThanks[es?1:0],355,12,colour(255,255,255));
-        line(es?"Gracias!":"Thank you!",394,22,colour(255,192,72));
+        line(es?"¡Gracias!":"Thank you!",394,22,colour(255,192,72));
     }
 }
 
 // Same credit source as the startup and installer assets; keyboard/gamepad links.
 static void mod_credits_settings(void) {
     bool es=Port_Setting("mod_language",1)==1;
-    if(!ImGui::CollapsingHeader(es?"Creditos y agradecimientos":"Credits and thanks"))return;
+    if(!ImGui::CollapsingHeader(es?"Créditos y agradecimientos":"Credits and thanks"))return;
     for(int i=0;i<4;i++){
         ImGui::PushID(i);
         ImGui::TextColored(ImVec4(1,.77f,.28f,1),"%s: %s",es?kModCreditRolesEs[i]:kModCreditRoles[i],kModCreditNames[i]);
@@ -88,5 +89,6 @@ static void mod_credits_settings(void) {
         ImGui::PopID();
     }
     ImGui::TextWrapped("%s",kModThanks[es?1:0]);
+    ImGui::TextWrapped("%s: %s",es?"Pruebas y colaboración":"Testing and feedback",kModTesterNames);
     ImGui::Separator();
 }

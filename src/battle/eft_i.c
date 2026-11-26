@@ -1,19 +1,6 @@
 #include "common.h"
 
-#ifndef EFT_OWNER_TAG
-#ifdef PORT
-/* More than two fighters: whose a task is. The game has two tags, "object 0's" and "anybody else's", and ends a
-   fighter's effects by resetting every task of its tag: with more fighters one fighter's change of model ended
-   the techniques of all the others past the first (a beam gone, and a technique's camera cut left running with
-   its data freed under it: a crash). Every extra fighter (objects 2..9) has a tag and a reset group of its own
-   (BtlTaskList_Reset, BtlScene_Reset); any other object keeps "anybody else's". */
-#define EFT_OWNER_TAG(n) ((n) == 0 ? 0x800 : ((u32)(n) - 2 < 8) ? (0x100000 << ((n) - 2)) : 0x1000)
-#define EFT_OWNER_RESET(n) ((n) == 0 ? 2 : ((u32)(n) - 2 < 8) ? (n) + 3 : 3)
-#else
-#define EFT_OWNER_TAG(n) n == 0 ? 0x800 : 0x1000
-#define EFT_OWNER_RESET(n) n == 0 ? 2 : 3
-#endif
-#endif
+#include "battle/eft_owner.h"
 #include "battle/eft_i.h"
 
 /*
@@ -884,6 +871,10 @@ void EftEmit_MarkCond(s32 objId, s32 extra, EftEmitSet *set, EftEmitState *state
             if (hdr->mask & (1 << type)) {
                 EftEmitGroup *grp = &set->grp[type];
                 EftEmitGroupDef *gd = grp->def;
+#ifdef PORT
+                /* Mask-only groups have no emitters to update or release. */
+                if (gd == NULL) { continue; }
+#endif
 
                 if (!gd || !set->defs) {
                     continue;
@@ -919,6 +910,10 @@ void EftEmit_MarkKind6(EftEmitSet *set, EftEmitState *state) {
         if (hdr->mask & (1 << type)) {
             EftEmitGroup *grp = &set->grp[type];
             EftEmitGroupDef *gd = grp->def;
+#ifdef PORT
+                /* Mask-only groups have no emitters to update or release. */
+                if (gd == NULL) { continue; }
+#endif
 
             if (!gd || !set->defs) {
                 continue;
@@ -961,6 +956,10 @@ void EftEmit_KillAll(EftEmitSet *set, EftEmitState *state) {
             if (hdr->mask & (1 << type)) {
                 EftEmitGroup *grp = &set->grp[type];
                 EftEmitGroupDef *gd = grp->def;
+#ifdef PORT
+                /* Mask-only groups have no emitters to update or release. */
+                if (gd == NULL) { continue; }
+#endif
 
                 if (!gd) {
                     continue;
@@ -1066,6 +1065,10 @@ s32 EftEmit_UpdateAlive(EftEmitSet *set, EftEmitState *state) {
             if (hdr->mask & (1 << type)) {
                 EftEmitGroup *grp = &set->grp[type];
                 EftEmitGroupDef *gd = grp->def;
+#ifdef PORT
+                /* Mask-only groups have no emitters to update or release. */
+                if (gd == NULL) { continue; }
+#endif
 
                 if (!gd || !set->defs) {
                     continue;
@@ -1610,6 +1613,10 @@ void EftSweep_Emit(s32 objId, EftTask *task, EftEmitSet *set, s32 reset) {
     for (type = 0; type < EFT_EMIT_TYPES; type++) {
         if (set->hdr->mask & (1 << type)) {
             EftEmitGroupDef *gd = set->grp[type].def;
+#ifdef PORT
+                /* Mask-only groups have no emitters to update or release. */
+                if (gd == NULL) { continue; }
+#endif
 
             if (!gd) {
                 continue;
@@ -1885,6 +1892,10 @@ void EftFollow_Emit(s32 objId, EftTask *task, EftEmitSet *set, s32 reset) {
     for (type = 0; type < EFT_EMIT_TYPES; type++) {
         if (set->hdr->mask & (1 << type)) {
             EftEmitGroupDef *gd = set->grp[type].def;
+#ifdef PORT
+                /* Mask-only groups have no emitters to update or release. */
+                if (gd == NULL) { continue; }
+#endif
 
             if (!gd) {
                 continue;

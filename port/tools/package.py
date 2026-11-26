@@ -79,7 +79,7 @@ Added stages are not written to your save, and they are not offered in an online
 SONGS_NOTE = """Music from outside the disc.
 
 Put a song as an .mp3 or an .adx file (CRI ADX, the game's own music format) into this folder. It is added to the
-music choice of the stage select, before "Random", named after the file. Up to 40 songs. An .mp3 is converted to
+music choice of the stage select, before "Random", named after the file. Up to 256 songs. An .mp3 is converted to
 .adx when the game starts, once (the .adx is written next to it, while the game is already running: a new song may
 be missing from the first select screen and is there from the next one on). An .mp3 that is replaced by another is
 converted again. An .adx you made yourself is never replaced: an .mp3 of the same name beside it is left alone. An
@@ -143,6 +143,59 @@ def take_fonts(out, lic):
 def take_tbo_art(out, lic):
     """The pictures of the Tenkaichi Budokai Online screens, and who made them (port/tbo/ui/CREDITS.md)."""
     src = ROOT / "port/tbo/ui"
+    soil = ROOT / "port/assets/terrain/crater_soil.rgba"
+    if soil.exists():
+        target = out / "assets/terrain"
+        target.mkdir(parents=True, exist_ok=True)
+        for name in ("soil", "urban", "rock", "ice", "alien", "desert",
+                     "wasteland", "wasteland_night", "rocky", "namek", "namek_dying", "glacier", "canyon", "rocky_evening", "rocky_night", "canyon_evening", "canyon_night"):
+            asset = soil.parent / ("crater_" + name + ".rgba")
+            if not asset.is_file() or asset.stat().st_size != 256 * 256 * 4:
+                raise RuntimeError("Missing or invalid crater material: " + str(asset))
+            shutil.copy2(asset, target / asset.name)
+    kit = ROOT / "port/assets/mod-select/select-kit-v1.rgba"
+    if kit.exists():
+        (out / "mod-select").mkdir(exist_ok=True)
+        shutil.copy2(kit, out / "mod-select/select-kit-v1.rgba")
+    # Standalone whole icons: retained with each package, no atlas crop dependency.
+    menu_art = ROOT / "port/assets/mod-menu-story-20261101"
+    for icon in ("dragon-history-v1", "achievements-v1", "story-difficulty-plaque-v1"):
+        asset = menu_art / (icon + ".rgba")
+        if asset.exists():
+            target = out / "gamedata/tagteam-ui/menu-hd"
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(asset, target / asset.name)
+    readable = ROOT / "port/third_party/fonts/dejavu/DejaVuSansCondensed.ttf"
+    readable_target = out / "gamedata/tagteam-ui/story-readable.ttf"
+    readable_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(readable, readable_target)
+    history_art = ROOT / "port/assets/history-v2"
+    if history_art.exists():
+        target = out / "gamedata/tagteam-ui/history-v2"
+        target.mkdir(parents=True, exist_ok=True)
+        for asset in history_art.glob("*.rgba"):
+            shutil.copy2(asset, target / asset.name)
+    # Owned-disc story resources stay separate from generated artwork and ordinary roster slots.
+    story_roster = ROOT / "port/assets/story-roster"
+    if story_roster.exists():
+        for asset in story_roster.rglob("*"):
+            if not asset.is_file() or asset.suffix not in (".bin", ".rgba"): continue
+            target = out / "gamedata" / asset.relative_to(story_roster)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(asset, target)
+    story_stages = ROOT / "port/assets/story-stages"
+    if story_stages.exists():
+        target = out / "stages"
+        target.mkdir(parents=True, exist_ok=True)
+        for stage in story_stages.glob("*.unk"):
+            shutil.copy2(stage,target/stage.name)
+    presentation = ROOT / "port/assets/history-prefight"
+    if presentation.exists():
+        target = out / "gamedata/tagteam-ui/history-prefight"
+        target.mkdir(parents=True, exist_ok=True)
+        for asset in presentation.iterdir():
+            if asset.suffix in (".rgba", ".adx", ".txt", ".json"):
+                shutil.copy2(asset, target / asset.name)
     (out / "tbo/ui").mkdir(parents=True, exist_ok=True)
     for p in sorted(src.glob("*.png")):
         shutil.copy2(p, out / "tbo/ui" / p.name)
@@ -208,7 +261,7 @@ def main_win():
     (out / "textures").mkdir()
     (out / "textures/README.txt").write_text(TEXTURES_NOTE.replace("\n", "\r\n"))
     for kind, note in (("stages", STAGES_NOTE), ("songs", SONGS_NOTE)):
-        (out / kind).mkdir()
+        (out / kind).mkdir(exist_ok=True)
         (out / kind / "README.txt").write_text(note.replace("\n", "\r\n"))
     (lic / "sdl3.txt").write_text("SDL3 (SDL3.dll) is distributed under the zlib license: https://www.libsdl.org/license.php\n")
     for f in (out / "Tenkaichi3Decomp.exe", out / "Tenkaichi3Decomp-setup.exe"):

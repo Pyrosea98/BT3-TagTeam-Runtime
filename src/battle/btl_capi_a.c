@@ -303,7 +303,29 @@ s32 BtlCharApi_GetPlayerObjUnk9C(s32 player, u32 n) {
 }
 
 /* Technique table (object +0x92C, slots 2..4) of fighter `player`. */
+#ifdef PORT
+/* The native FX builder reads this override only during the synchronous
+   initialization of the extra group. The object's native table stays bound. */
+static s32 sStoryUltimateFxActor = -1;
+static const void *sStoryUltimateFxTable;
+
+void Port_StoryBuildUltimateFx(s32 actor, void *def, const void *table)
+{
+    extern void EftShot_BuildParam(s32, s32, void *, s32);
+    sStoryUltimateFxActor = actor;
+    sStoryUltimateFxTable = table;
+    EftShot_BuildParam(actor, 4, def, 0);
+    sStoryUltimateFxTable = NULL;
+    sStoryUltimateFxActor = -1;
+}
+#endif
+
 void *BtlCharApi_GetPlayerSuperData(s32 player) {
+#ifdef PORT
+    if (player == sStoryUltimateFxActor && sStoryUltimateFxTable) {
+        return (void *)sStoryUltimateFxTable;
+    }
+#endif
     BtlCapiChr *chr = BtlChar_Get(player);
     BtlCapiObj *obj;
 
@@ -514,6 +536,14 @@ f32 BtlCharApi_GetAltitude(s32 objId) {
     return BtlCharApi_GetGroundY(objId) - pos.y;
 }
 
+#ifdef PORT
+#include "mod_imported_muzzle.h"
+static int Port_ImportedMuzzle(BtlCapiObj*obj,int node,BtlCapiNode*n,Vec4*out){
+ BtlCapiNode*l,*r;if(!obj||(obj->chara!=213&&obj->chara!=245)||node!=0x36)return 0;
+ l=BtlObj_GetNode(obj,0x15);r=BtlObj_GetNode(obj,0x23);
+ return MIM_Repair(obj->chara,node,obj->pos.y,n?(float*)&n->mtx.m[3]:NULL,l?(float*)&l->mtx.m[3]:NULL,r?(float*)&r->mtx.m[3]:NULL,(float*)out);
+}
+#endif
 /* World position of a model node (translation of its matrix); the object position when the node does not exist. */
 void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out) {
     BtlCapiObj *obj = BtlObj_Get(objId);
@@ -521,6 +551,9 @@ void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out) {
 
     if (obj != NULL) {
         n = BtlObj_GetNode(obj, node);
+#ifdef PORT
+        if(Port_ImportedMuzzle(obj,node,n,out))return;
+#endif
         if (n != NULL) {
             Vec4_Copy(out, (Vec4 *)&n->mtx.m[3]);
             return;
@@ -561,9 +594,15 @@ void BtlCharApi_GetNodeMtx(s32 objId, s32 node, Mtx44 *out) {
         n = BtlObj_GetNode(obj, node);
         if (n != NULL) {
             Mtx_Copy(out, &n->mtx);
+#ifdef PORT
+            {Vec4 fixed;if(Port_ImportedMuzzle(obj,node,n,&fixed))Vec4_Copy((Vec4*)&out->m[3],&fixed);}
+#endif
             return;
         }
         Mtx_StoreIdentity(out);
+#ifdef PORT
+        {Vec4 fixed;if(Port_ImportedMuzzle(obj,node,NULL,&fixed))Vec4_Copy((Vec4*)&out->m[3],&fixed);}
+#endif
     }
     if (obj == NULL) {
         Mtx_StoreIdentity(out);
@@ -883,6 +922,10 @@ f32 BtlCharApi_GetRadius(s32 objId) {
     if (obj != NULL) {
         if (obj->param != NULL) {
             r = obj->param->radius;
+#ifdef PORT
+            /* The fallback below already reads scaled body dimensions. */
+            if(r>0){extern float Port_GiantScale(const void*);r*=Port_GiantScale(obj);}
+#endif
         }
         if (r <= 0.0f) {
             r = obj->unkFF0 * 1.8f;

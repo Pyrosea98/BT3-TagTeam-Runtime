@@ -1,19 +1,6 @@
 #include "common.h"
 
-#ifndef EFT_OWNER_TAG
-#ifdef PORT
-/* More than two fighters: whose a task is. The game has two tags, "object 0's" and "anybody else's", and ends a
-   fighter's effects by resetting every task of its tag: with more fighters one fighter's change of model ended
-   the techniques of all the others past the first (a beam gone, and a technique's camera cut left running with
-   its data freed under it: a crash). Every extra fighter (objects 2..9) has a tag and a reset group of its own
-   (BtlTaskList_Reset, BtlScene_Reset); any other object keeps "anybody else's". */
-#define EFT_OWNER_TAG(n) ((n) == 0 ? 0x800 : ((u32)(n) - 2 < 8) ? (0x100000 << ((n) - 2)) : 0x1000)
-#define EFT_OWNER_RESET(n) ((n) == 0 ? 2 : ((u32)(n) - 2 < 8) ? (n) + 3 : 3)
-#else
-#define EFT_OWNER_TAG(n) n == 0 ? 0x800 : 0x1000
-#define EFT_OWNER_RESET(n) n == 0 ? 2 : 3
-#endif
-#endif
+#include "battle/eft_owner.h"
 #include "battle/eft_j.h"
 
 /*
@@ -443,6 +430,20 @@ void EftMulti_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
+#ifdef PORT
+            /* Modded packs can advertise a group with no descriptor. The
+               table built by EftEmit_LoadSet is authoritative; never read
+               info[1] through an absent group (COM crash at +0xFE075). */
+            if (info == NULL) {
+                static u32 reported[16];
+                if ((u32)objId < 16 && !(reported[objId] & (1u << g))) {
+                    extern void Port_Dbg3(const char *, int, int, int, int);
+                    reported[objId] |= 1u << g;
+                    Port_Dbg3("effect missing emitter group (actor/group/mask)", objId, g, *set->mask, 0);
+                }
+                continue;
+            }
+#endif
 
             if (!info) {
                 continue;
@@ -903,6 +904,20 @@ void EftPropShot_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) 
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
+#ifdef PORT
+            /* Modded packs can advertise a group with no descriptor. The
+               table built by EftEmit_LoadSet is authoritative; never read
+               info[1] through an absent group (COM crash at +0xFE075). */
+            if (info == NULL) {
+                static u32 reported[16];
+                if ((u32)objId < 16 && !(reported[objId] & (1u << g))) {
+                    extern void Port_Dbg3(const char *, int, int, int, int);
+                    reported[objId] |= 1u << g;
+                    Port_Dbg3("effect missing emitter group (actor/group/mask)", objId, g, *set->mask, 0);
+                }
+                continue;
+            }
+#endif
 
             if (!info) {
                 continue;
@@ -1277,6 +1292,20 @@ void EftBlast_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
+#ifdef PORT
+            /* Modded packs can advertise a group with no descriptor. The
+               table built by EftEmit_LoadSet is authoritative; never read
+               info[1] through an absent group (COM crash at +0xFE075). */
+            if (info == NULL) {
+                static u32 reported[16];
+                if ((u32)objId < 16 && !(reported[objId] & (1u << g))) {
+                    extern void Port_Dbg3(const char *, int, int, int, int);
+                    reported[objId] |= 1u << g;
+                    Port_Dbg3("effect missing emitter group (actor/group/mask)", objId, g, *set->mask, 0);
+                }
+                continue;
+            }
+#endif
 
             if (!info) {
                 continue;
@@ -1313,6 +1342,9 @@ void EftBlast_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
  * there (bnel with `li a0,717` in the slot, target behind both loads). The same form fixes EftVolley_Init
  * (eft_h.c), where decomp-permuter found it. It replaces the volatile read this function used as a stand-in.
  */
+#ifdef PORT
+#include "mod_big_beam.inc"
+#endif
 void EftBlast_Init(EftJTask *task, EftJSrc *arg) {
     EftJTask *parent = BtlTask_GetParent(task);
     EftBlast *w = task->work;
@@ -1357,17 +1389,26 @@ void EftBlast_Init(EftJTask *task, EftJSrc *arg) {
     }
     w->life = EftEmit_GetEndFrames(w->set);
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(src->objId));
+#ifdef PORT
+    big_beam_register(task);
+#endif
 }
 
 /* Term callback of an item. */
 void EftBlast_Term(EftJTask *task) {
     EftBlast *w = task->work;
     EftJSrc *src = w->src;
+#ifdef PORT
+    src=big_beam_original(task,src);
+#endif
 
     EftEmit_TermState(w->set, w->emit);
     if (src->def->unk4 != 0) {
         EftShot_SetHeldFlagA8(src->objId);
     }
+#ifdef PORT
+    big_beam_forget(task);
+#endif
 }
 
 /* Update callback of an item: charge (grows with the fighter's charge), fire, fly (with homing), end. */
@@ -1376,6 +1417,9 @@ void EftBlast_Update(EftJTask *task) {
     EftBlast *w = task->work;
     EftJSrc *src = w->src;
     s32 advance = 0;
+#ifdef PORT
+    if(big_beam_step(task))return;
+#endif
 
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
@@ -1471,6 +1515,10 @@ void EftBlast_Update(EftJTask *task) {
         }
         w->flags |= 1;
     }
+#ifdef PORT
+    {extern s32 Port_StorySkyAim(s32,float*);if(Port_StorySkyAim(src->objId,(float*)&w->dir))Vec3_Scale(&w->vel,&w->dir,w->speed);}
+    {extern void Port_StoryBeamHead(s32,const float*);Port_StoryBeamHead(src->objId,(const float*)&w->head);}
+#endif
     EftBlast_UpdateParts(src->objId, task, w->set, 0);
     if (w->flags & 0x10) {
         if (w->flags & 0x200) {
@@ -1518,6 +1566,9 @@ void EftBlast_PostUpdate(EftJTask *task) {
     if (!src) {
         return;
     }
+#ifdef PORT
+    if(big_beam_post(task))return;
+#endif
 
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
@@ -1843,6 +1894,20 @@ void EftShotTech_UpdateParts(s32 objId, EftJTask *task, EftJSet *set) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
             s32 j;
+#ifdef PORT
+            /* Modded packs can advertise a group with no descriptor. The
+               table built by EftEmit_LoadSet is authoritative; never read
+               info[1] through an absent group (COM crash at +0xFE075). */
+            if (info == NULL) {
+                static u32 reported[16];
+                if ((u32)objId < 16 && !(reported[objId] & (1u << g))) {
+                    extern void Port_Dbg3(const char *, int, int, int, int);
+                    reported[objId] |= 1u << g;
+                    Port_Dbg3("effect missing emitter group (actor/group/mask)", objId, g, *set->mask, 0);
+                }
+                continue;
+            }
+#endif
 
             if (!info) {
                 continue;

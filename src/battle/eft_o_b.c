@@ -1,19 +1,6 @@
 #include "common.h"
 
-#ifndef EFT_OWNER_TAG
-#ifdef PORT
-/* More than two fighters: whose a task is. The game has two tags, "object 0's" and "anybody else's", and ends a
-   fighter's effects by resetting every task of its tag: with more fighters one fighter's change of model ended
-   the techniques of all the others past the first (a beam gone, and a technique's camera cut left running with
-   its data freed under it: a crash). Every extra fighter (objects 2..9) has a tag and a reset group of its own
-   (BtlTaskList_Reset, BtlScene_Reset); any other object keeps "anybody else's". */
-#define EFT_OWNER_TAG(n) ((n) == 0 ? 0x800 : ((u32)(n) - 2 < 8) ? (0x100000 << ((n) - 2)) : 0x1000)
-#define EFT_OWNER_RESET(n) ((n) == 0 ? 2 : ((u32)(n) - 2 < 8) ? (n) + 3 : 3)
-#else
-#define EFT_OWNER_TAG(n) n == 0 ? 0x800 : 0x1000
-#define EFT_OWNER_RESET(n) n == 0 ? 2 : 3
-#endif
-#endif
+#include "battle/eft_owner.h"
 #include "battle/eft_o.h"
 
 /*
@@ -152,6 +139,10 @@ extern void EftObj_SetVisible(s32 obj, s32 show);
 extern void EftObj_Nop(s32 obj, s32 a1);
 
 extern void *gEftBlastObjClass[6];
+#ifdef PORT
+extern f32 sqrtf(f32);
+#include "mod_big_shot.inc"
+#endif
 
 /* Publishes this frame's hit record of a blast object. */
 void EftBlastObj_AddHit(EftOTask *task) {
@@ -414,10 +405,16 @@ void EftBlastObj_Init(EftOTask *task, EftBlastObjArg *arg) {
         EftBlastObj_InitModel(task);
     }
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(src->objId));
+#ifdef PORT
+    big_shot_register(task);
+#endif
 }
 
 /* Term callback. */
 void EftBlastObj_Term(EftOTask *task) {
+#ifdef PORT
+    big_shot_forget(task);
+#endif
     EftBlastObj *w = task->work;
 
     if (w->flags & EFT_BLASTOBJ_MODEL) {
@@ -429,6 +426,9 @@ void EftBlastObj_Term(EftOTask *task) {
 
 /* Update callback: see the notes at the top of the file. */
 void EftBlastObj_Update(EftOTask *task) {
+#ifdef PORT
+    if(big_shot_step(task))return;
+#endif
     EftBlastObj *w = task->work;
     EftOSrc *src = w->src;
 
@@ -483,6 +483,9 @@ void EftBlastObj_Update(EftOTask *task) {
 
 /* Post-update callback: reacts to what the hit pass left in the task. */
 void EftBlastObj_PostUpdate(EftOTask *task) {
+#ifdef PORT
+    if(big_shot_post(task))return;
+#endif
     EftBlastObj *w = task->work;
 
     if (BtlScene_IsCharStopped(w->src->objId)) {

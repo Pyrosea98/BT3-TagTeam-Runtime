@@ -20,6 +20,11 @@
 #define SAVE_FLAG8_COUNT 7    /* bits of unlockFlags set by Save_UnlockAll */
 #define SAVE_ITEM_COUNT 350   /* entries of item[] and of the item table in common file 4 */
 #define SAVE_SLOT_COUNT 9
+#ifdef PORT
+#define SAVE_STORY_RANK_CAPACITY (SAVE_SLOT_COUNT * 8)
+s32 Save_GetStoryRank(s32 chapter);
+void Save_RaiseStoryRank(s32 chapter, s32 rank);
+#endif
 #define SAVE_CUSTOM_COUNT 97
 #define SAVE_CUSTOM_SETS 3
 #define SAVE_CUSTOM_ITEMS 8   /* 7 usable item slots + a zero terminator */
@@ -28,7 +33,12 @@
 #define SAVE_KEY_COUNT 8
 #define SAVE_RULE_COUNT 6
 
+#ifdef PORT
+/* Same signed 32-bit save field; reserve ample headroom for stock score transfers. */
+#define SAVE_MONEY_MAX 999999999
+#else
 #define SAVE_MONEY_MAX 9999999
+#endif
 #define SAVE_MONEY_UNLOCK_ALL 4850000
 #define SAVE_VOLUME_DEFAULT 9 /* volumes are 0..9 */
 
@@ -58,6 +68,14 @@ typedef struct SaveCustom {
     /* 0x34 */ u16 level;  /* added to the character table's u16 at +0xE by ChrTbl_GetLevel; indexes its s32 table at +0x10 in ChrTbl_GetExp */
     /* 0x36 */ u16 unk36;
 } SaveCustom;
+
+/* Port-only Potara modes stored in the existing per-character reserved word.  Zero keeps
+   the stock behavior.  The health value is a maximum, in native 10,000-point bars. */
+#ifdef PORT
+#define SAVE_CUSTOM_POTARA_RED 0x8000
+#define SAVE_CUSTOM_POTARA_HP_MASK 0x007F
+#define SAVE_CUSTOM_POTARA_RESERVED_MASK (SAVE_CUSTOM_POTARA_RED | SAVE_CUSTOM_POTARA_HP_MASK)
+#endif
 
 /* 0x1C bytes; fourteen of them at 0x2D40. */
 typedef struct SaveRec {

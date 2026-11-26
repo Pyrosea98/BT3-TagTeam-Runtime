@@ -1,5 +1,6 @@
 #ifdef PORT
 #include "tag_tournament_port.h"
+#include "mod_select.h"
 #include "plat_beta8.h"
 #include "tag_tournament_grid.h"
 static void *sPortTournamentGrid;
@@ -361,11 +362,11 @@ void EntrySel_Init(s32 section) {
     gEntrySel->grid = ((ESelGridList *)MPACK_AT(gEntrySel->res, 29))->cell;
     gEntrySel->gridCount = gEntrySel->res[gEntrySel->res[29] >> 2];
 #ifdef PORT
-    if(Port_TagTourActive()&&gEntrySel->gridCount>0&&gEntrySel->gridCount<=1024){
-        int capacity=(gEntrySel->gridCount+6)/7*7;
+    if(gEntrySel->gridCount>0&&gEntrySel->gridCount<=1024){
+        int capacity=TT_GridCapacity(gEntrySel->gridCount);
         sPortTournamentGrid=Heap_Alloc(capacity*sizeof(ESelCell),0x20,0,2);
         ChrGrid_Build(&gEntrySel->gridOutCount,sPortTournamentGrid,&gEntrySel->gridCount,gEntrySel->grid,NULL,NULL);
-        gEntrySel->gridOutCount=TT_CompactGrid(sPortTournamentGrid,gEntrySel->gridOutCount,capacity);
+        if(Port_TagTourActive())gEntrySel->gridOutCount=TT_CompactGrid(sPortTournamentGrid,gEntrySel->gridOutCount,capacity);
         gEntrySel->grid=sPortTournamentGrid;
     }else
 #endif
@@ -410,7 +411,7 @@ void EntrySel_Init(s32 section) {
 
             while (1) {
                 n = Rand_Range(gEntrySel->gridCount);
-                if (gEntrySel->grid[n].id <= 0xA0 || Port_Beta8HasCharacter(gEntrySel->grid[n].id)) {
+                if (gEntrySel->grid[n].id <= 0xA0 || Port_Beta8HasEntry(gEntrySel->grid[n].id)) {
                     gEntrySel->sel->entry[i].col = n % cols;
                     gEntrySel->sel->entry[i].row = n / cols;
                     gEntrySel->sel->entry[i].custom = Rand_Range(4);
@@ -514,7 +515,23 @@ void EntrySel_Draw(void) {
     Flash_FindLabel(flash, NULL, "mc_name_text_l", &ref);
     TextBox_AttachLine(flash, &ref, 0, 0, gEntrySel->sel->image, &gEntrySel->box[0]);
     Flash_FindLabel(flash, NULL, "mc_form_text_l", &ref);
-    TextBox_AttachLine(flash, &ref, 0, 0, gEntrySel->sel->image, &gEntrySel->box[1]);
+#ifdef PORT
+    {
+        extern int Port_CharaPowerText(int, int, unsigned short *, int);
+        extern void TextBox_AttachString(MFlash *, MFlashRef *, s32, s32, u16 *, MTextBox *);
+        static u16 power[48];
+        s32 entrant = gEntrySel->sel->cur;
+        if (entrant == TOUR_PROG->t.entryNum)
+            entrant--;
+        s32 costume = entrant >= 0 && entrant < ESEL_ENTRY_MAX ? gEntrySel->sel->entry[entrant].costume : 0;
+        if (Port_CharaPowerText(gEntrySel->sel->image, costume, power, 48))
+            TextBox_AttachString(flash, &ref, 0, 0, power, &gEntrySel->box[1]);
+        else
+#endif
+        TextBox_AttachLine(flash, &ref, 0, 0, gEntrySel->sel->image, &gEntrySel->box[1]);
+#ifdef PORT
+    }
+#endif
     for (i = 0; i < ESEL_ENTRY_MAX; i++) {
         /* the entry list: "entry n" for those still to choose, the "decided" text for the chosen ones */
         sprintf(name, "mc_entry_text_%d", i);
@@ -1123,6 +1140,22 @@ void EntrySel_UpdateEnd(void) {
 s32 EntrySel_Run(s32 section) {
     s32 result = 1;
 
+#ifdef PORT
+    if(Port_TagTourActive()){
+        MsPick picks[TT_MEMBERS];s32 n=TOUR_PROG->t.entryNum,i,j,ok;
+        /* Retain the native announcer resources/voice bank; our selector owns
+           models, input, family forms, costumes and saved Potara sets. */
+        EntrySel_Init(section);
+        Voice_PlayWithSubtitle(gEntrySel->subtitles,TOUR_VOICE_BASE,TOUR_PROG->t.tour==TOUR_WORLD?0x22:TOUR_PROG->t.tour==TOUR_BIG?0x7A:TOUR_PROG->t.tour==TOUR_CELL?0x4D:TOUR_PROG->t.tour==TOUR_OTHERWORLD?0x9F:0xCA);
+        ok=Port_ModSelectTournamentRun(picks,n);
+        if(ok)for(i=0;i<n;i++){
+            TourEntrant *e=&TOUR_PROG->t.entrant[i];memset(e,0,sizeof(*e));
+            e->chara=picks[i].chara;e->costume=picks[i].costume;e->player=i;e->flags=TOUR_ENT_PLAYER|TOUR_ENT_ITEMS;
+            for(j=0;j<8;j++)e->item[j]=(u16)picks[i].items[j];
+        }
+        EntrySel_Term();Dma_ResetBuffers();return ok;
+    }
+#endif
     EntrySel_Init(section);
     ColorFade_StartIn(0, 0, 0, 0x14);
     while (1) {

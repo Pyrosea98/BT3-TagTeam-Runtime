@@ -1,19 +1,6 @@
 #include "common.h"
 
-#ifndef EFT_OWNER_TAG
-#ifdef PORT
-/* More than two fighters: whose a task is. The game has two tags, "object 0's" and "anybody else's", and ends a
-   fighter's effects by resetting every task of its tag: with more fighters one fighter's change of model ended
-   the techniques of all the others past the first (a beam gone, and a technique's camera cut left running with
-   its data freed under it: a crash). Every extra fighter (objects 2..9) has a tag and a reset group of its own
-   (BtlTaskList_Reset, BtlScene_Reset); any other object keeps "anybody else's". */
-#define EFT_OWNER_TAG(n) ((n) == 0 ? 0x800 : ((u32)(n) - 2 < 8) ? (0x100000 << ((n) - 2)) : 0x1000)
-#define EFT_OWNER_RESET(n) ((n) == 0 ? 2 : ((u32)(n) - 2 < 8) ? (n) + 3 : 3)
-#else
-#define EFT_OWNER_TAG(n) n == 0 ? 0x800 : 0x1000
-#define EFT_OWNER_RESET(n) n == 0 ? 2 : 3
-#endif
-#endif
+#include "battle/eft_owner.h"
 #include "battle/eft_o.h"
 
 /*
@@ -356,6 +343,9 @@ void EftDiscMgr_Reset(void) {
 
 /* Term callback of the manager. */
 void EftDiscMgr_Term(void) {
+#ifdef PORT
+ extern void Port_StoryNativeDiscReset(void);Port_StoryNativeDiscReset();
+#endif
     BtlPool_Free(BtlPool_GetCurrent(), gEftDisc->res);
     BtlPool_Free(BtlPool_GetCurrent(), gEftDisc);
     gEftDisc = NULL;
@@ -454,6 +444,9 @@ void EftDisc_Init(EftOTask *task, EftODiscArg *arg) {
 
 /* Update callback of a disc: see the notes at the top of the file. */
 void EftDisc_Update(EftOTask *task) {
+#ifdef PORT
+    extern int Port_StoryNativeDiscUpdate(void*);if(Port_StoryNativeDiscUpdate(task))return;
+#endif
     Vec4 v[2];
     Vec4 c;
     Mtx44 mtx;

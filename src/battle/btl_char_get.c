@@ -158,6 +158,10 @@ s32 BtlUtil_AngleToSector(f32 a) {
 
 /* Number of fighters. */
 s32 BtlChar_GetCount(void) {
+#ifdef PORT
+    /* The native character viewer has objects/stage rendering, but no battle roster. */
+    if(gBtlChars==NULL)return 0;
+#endif
     return gBtlChars->count;
 }
 
@@ -232,6 +236,7 @@ Pad *BtlChar_GetPad(BtlCharGetChr *chr) {
 s32 BtlChar_IsFrozen(BtlCharGetChr *chr) {
 #ifdef PORT
     {extern int Port_FusionConsumedActor(int);if(Port_FusionConsumedActor(chr->player))return 1;}
+    /* Story grips use motion/position holds, not IsFrozen: beams must hit them. */
 #endif
     return chr->freeze > 0;
 }
@@ -335,8 +340,11 @@ void BtlChar_Vibrate(BtlCharGetChr *chr, f32 power, f32 seconds) {
 void BtlChar_UpdateVibration(BtlCharGetChr *chr) {
     BtlCharVib *vib = &chr->vib;
 
-#ifdef PORT /* PC build: BT3_RUMBLE_TEST=1 lets a replay vibrate as the fight it shows did (testing without a player) */
-    if (!vib->enabled || (BattleReplay_IsActive() && !Port_RumbleTest()) || chr->injectOn) {
+#ifdef PORT
+    /* The port's per-player vibration switch/strength is applied by
+       Port_PadVibrate. The retired PS2 Options save bit must not silently veto
+       that switch. Keep replay and CPU suppression unchanged. */
+    if ((BattleReplay_IsActive() && !Port_RumbleTest()) || chr->injectOn) {
 #else
     if (!vib->enabled || BattleReplay_IsActive() || chr->injectOn) {
 #endif

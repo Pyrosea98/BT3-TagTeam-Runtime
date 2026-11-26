@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef PORT
+extern void Port_StoryCh2KrillinFallTrace(void *, const char *);
+#endif
 #include "battle/btl_char_action.h"
 
 /*
@@ -628,6 +631,9 @@ void BtlAct_SetFormCurrent(BtlActChr *chr) {
 
 /* Fills the form-change request with one of six fixed {chara, costume} pairs, picked by the frame counter. */
 void BtlAct_SetFormRandom(BtlActChr *chr) {
+#ifdef PORT
+    {extern int Port_BodyChangeForm(void*);if(Port_BodyChangeForm(chr))return;}
+#endif
     s32 forms[6][2] = { { 1, 0 }, { 0xD, 2 }, { 0x19, 1 }, { 0x1D, 1 }, { 0x18, 0 }, { 0x59, 0 } };
     s32 i = BtlChar_FrameMod(6);
 
@@ -696,6 +702,14 @@ extern s32 BtlChar_SetFlagRet(BtlActChr *chr, s32 bit) __asm__("BtlChar_SetFlag"
 void BtlAct_CheckForced(BtlActChr *chr) {
     BtlActState *act = &chr->act;
 
+#ifdef PORT
+    /* A defeated actor may still hold its KO action. Only an owned story scene
+       may replace that hold with its explicitly requested scripted pose. */
+    {extern s32 Port_StorySceneActorShown(s32 actor);
+     if(act->current!=4 && Port_StorySceneActorShown(chr->player) && BtlChar_TestFlag(chr,0xFA)){
+         BtlAct_Request(chr,4);return;
+     }}
+#endif
     if (chr->holdAction != 0) {
         return;
     }
@@ -1164,12 +1178,27 @@ void BtlAct_UpdateTimers(BtlActChr *chr) {
 void BtlAct_Update(BtlActChr *chr) {
     BtlActState *act = &chr->act;
     BtlActHandler *tbl = gBtlActHandlers;
+#ifdef PORT
+    extern int Port_StoryMoonLaunchPending(s32 obj);
+    s32 moonLaunch = -1;
+
+    if (BtlAct_IsTechniqueId(act->request) && Port_StoryMoonLaunchPending(chr->objId)) {
+        moonLaunch = act->request;
+    }
+#endif
 
     BtlChar_SetStage(chr, 4);
     if (tbl[act->current] != NULL) {
         tbl[act->current](chr, BTLACT_PHASE_DECIDE);
     }
     BtlAct_CheckForced(chr);
+#ifdef PORT
+    if (moonLaunch != -1 && !BtlChar_IsDead(chr) && act->request != moonLaunch) {
+        extern void Port_Dbg3(const char*, int, int, int, int);
+        Port_Dbg3("story moon launch restored", chr->player, act->current, act->request, moonLaunch);
+        act->request = moonLaunch;
+    }
+#endif
     if (act->request != -1) {
         if (tbl[act->current] != NULL) {
             tbl[act->current](chr, BTLACT_PHASE_LEAVE);
@@ -1206,9 +1235,18 @@ void BtlAct_Update(BtlActChr *chr) {
     chr->holdAction = 0;
     if (gBtlActHandlers[act->current] != NULL) {
         gBtlActHandlers[act->current](chr, BTLACT_PHASE_RUN);
+#ifdef PORT
+        Port_StoryCh2KrillinFallTrace(chr, "handler-return");
+#endif
     }
     BtlAct_UpdateGauges(chr);
+#ifdef PORT
+    Port_StoryCh2KrillinFallTrace(chr, "after-gauges");
+#endif
     BtlAct_UpdateTimers(chr);
+#ifdef PORT
+    Port_StoryCh2KrillinFallTrace(chr, "after-timers");
+#endif
 }
 
 /* Action 1 (forced by flag 0xEF): plays motions 0x180 -> 0x181 in place; flag 0xF0 ends it (to action 0xB). */

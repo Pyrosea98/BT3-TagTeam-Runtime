@@ -2,6 +2,9 @@
 #include "menu/menu_h.h"
 #include "sys/pad.h"
 #include "sys/save.h"
+#ifdef PORT
+#include "mod_power_display.h"
+#endif
 
 CharRef *gCharRef = NULL; /* 0x3B4854 */
 
@@ -228,6 +231,17 @@ done:
 /* The clip of list row / details plate `n` + 1. */
 #define CR_PLATE2(n) sprintf(name, "mc_menu_plate2_%d", n)
 
+#ifdef PORT
+static void CharRef_AttachPower(MFlash *flash, MFlashRef *ref, s32 chara, s32 costume,
+                                u16 power[48], MTextBox *box) {
+    extern void TextBox_AttachString(MFlash *, MFlashRef *, s32, s32, u16 *, MTextBox *);
+    if (Port_CharaPowerText(chara, costume, power, 48))
+        TextBox_AttachString(flash, ref, 0, 0, power, box);
+    else
+        TextBox_AttachLine(flash, ref, 0, 0, chara, box);
+}
+#endif
+
 /* Draws the background and the movie with everything that depends on the state, the windows and the fade. */
 void CharRef_Draw(void) {
     MFlashRef ref;
@@ -237,6 +251,11 @@ void CharRef_Draw(void) {
     MFlashUv uv;
     MFlash *flash = &gCharRef->flash[0];
     s32 state = gCharRef->state;
+#ifdef PORT
+    static u16 detailPower[48], listPower[5][48];
+    s32 costume = state >= CHARREF_ST_COSTUME && state <= CHARREF_ST_VIEW_WAIT
+        ? gCharRef->costume : 0;
+#endif
     s32 pose = gCharRef->pose;
     s32 chara = gCharRef->entry[gCharRef->cursor].chara;
     s32 line;
@@ -268,7 +287,11 @@ void CharRef_Draw(void) {
     Flash_FindLabel(flash, NULL, "mc_name_text_1", &ref);
     TextBox_AttachLine(flash, &ref, 0, 0, chara, &gCharRef->box[CHARREF_BOX_NAME]);
     Flash_FindLabel(flash, NULL, "mc_form_text_1", &ref);
+#ifdef PORT
+    CharRef_AttachPower(flash, &ref, chara, costume, detailPower, &gCharRef->box[CHARREF_BOX_FORM]);
+#else
     TextBox_AttachLine(flash, &ref, 0, 0, chara, &gCharRef->box[CHARREF_BOX_FORM]);
+#endif
     Flash_FindLabel(flash, NULL, "mc_voice_text_1", &ref);
     line = chara * 2;
     TextBox_AttachLine(flash, &ref, 0, 0, line, &gCharRef->box[CHARREF_BOX_VOICE]);
@@ -296,7 +319,11 @@ void CharRef_Draw(void) {
         TextBox_AttachLine(flash, &ref, 0, 0, gCharRef->entry[n].chara, &gCharRef->box[CHARREF_BOX_LIST_NAME + i]);
         CR_PLATE2(i + 1);
         Flash_FindLabel(flash, name, "mc_form_text", &ref);
+#ifdef PORT
+        CharRef_AttachPower(flash, &ref, gCharRef->entry[n].chara, 0, listPower[i], &gCharRef->box[CHARREF_BOX_LIST_FORM + i]);
+#else
         TextBox_AttachLine(flash, &ref, 0, 0, gCharRef->entry[n].chara, &gCharRef->box[CHARREF_BOX_LIST_FORM + i]);
+#endif
     }
     if (gCharRef->scrollDir == 4) {
         n = gCharRef->cursor - gCharRef->row - 1;
@@ -308,7 +335,11 @@ void CharRef_Draw(void) {
         TextBox_AttachLine(flash, &ref, 0, 0, gCharRef->entry[n].chara, &gCharRef->box[CHARREF_BOX_LIST_NAME + 4]);
         CR_PLATE2(i);
         Flash_FindLabel(flash, name, "mc_form_text", &ref);
+#ifdef PORT
+        CharRef_AttachPower(flash, &ref, gCharRef->entry[n].chara, 0, listPower[4], &gCharRef->box[CHARREF_BOX_LIST_FORM + 4]);
+#else
         TextBox_AttachLine(flash, &ref, 0, 0, gCharRef->entry[n].chara, &gCharRef->box[CHARREF_BOX_LIST_FORM + 4]);
+#endif
     }
     uv.x0 = 0;
     uv.x1 = 0x100;
@@ -918,3 +949,21 @@ void CharRef_Term(void) {
         gCharRef = NULL;
     }
 }
+
+#ifdef PORT
+/* Original Reference data/voices, exposed to the modern roster without donor biographies. */
+extern int PortA11y_Utf8(char*,int,const u16*);
+extern void Port_RosterReferenceText(int,const char*,const char*);
+extern void Port_RosterReferenceState(int,int,int);
+extern void LipSync_Update(void);extern s32 LipSync_IsOpen(void);
+static int sPortRefCid;
+static int sPortRefEntry=-1,sPortRefLine=-1,sPortRefMode,sPortRefIdle,sPortRefOwn;
+static char sPortRefProfile[4096],sPortRefComment[2048];
+static void Port_RefText(void){Port_RosterReferenceText(sPortRefCid,sPortRefProfile,sPortRefComment);}
+void Port_ReferenceBegin(void){sPortRefOwn=gMenuArc9==NULL;if(sPortRefOwn)gMenuArc9=File_LoadSync(gProgress->baseFile+15,NULL,0);CharRef_Init(1);sPortRefEntry=sPortRefLine=-1;sPortRefMode=sPortRefIdle=0;sPortRefProfile[0]=sPortRefComment[0]=0;Port_RefText();}
+void Port_ReferenceSelect(s32 chara){int i;sPortRefCid=chara;Voice_StopWithLip();sPortRefEntry=-1;sPortRefLine=-1;sPortRefMode=sPortRefIdle=0;sPortRefProfile[0]=sPortRefComment[0]=0;for(i=0;i<gCharRef->count;i++)if(gCharRef->entry[i].chara==chara){sPortRefEntry=i;break;}if(sPortRefEntry>=0&&chara>=0&&chara<=160)PortA11y_Utf8(sPortRefProfile,sizeof(sPortRefProfile),(u16*)MPACK_AT(gCharRef->text[3],chara*2+2));Port_RefText();}
+static void Port_ReferenceSay(int line){PortA11y_Utf8(sPortRefComment,sizeof(sPortRefComment),(u16*)MPACK_AT(gCharRef->msgText,line+1));Voice_PlayWithSubtitle(gCharRef->subtitles,CHARREF_VOICE_BASE,line);Port_RefText();}
+void Port_ReferenceAction(int action,int chara){sPortRefIdle=0;sPortRefMode=action;Voice_StopWithLip();if(action==1){Voice_PlayChara(0,chara,Rand_Range(2));sPortRefLine=-1;}else if(action==2){sPortRefLine=0;if(sPortRefEntry>=0&&gCharRef->entry[sPortRefEntry].commentNum>0)Port_ReferenceSay(9+gCharRef->entry[sPortRefEntry].commentLine);}}
+void Port_ReferenceTick(void){LipSync_Update();if(sPortRefMode==2&&sPortRefEntry>=0&&Voice_GetStat(0)==MVOICE_IDLE&&sPortRefLine>=0){if(++sPortRefLine<gCharRef->entry[sPortRefEntry].commentNum)Port_ReferenceSay(9+gCharRef->entry[sPortRefEntry].commentLine+sPortRefLine);else sPortRefLine=-1;}if(sPortRefMode!=2&&Voice_GetStat(0)==MVOICE_IDLE&&++sPortRefIdle>720){sPortRefIdle=0;Port_ReferenceSay(2+Rand_Range(7));}Port_RosterReferenceState(sPortRefMode,LipSync_IsOpen(),sPortRefEntry>=0);}
+void Port_ReferenceEnd(void){Voice_StopWithLip();CharRef_Term();if(sPortRefOwn){Heap_Free(gMenuArc9);gMenuArc9=NULL;}sPortRefEntry=-1;}
+#endif

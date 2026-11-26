@@ -1,5 +1,6 @@
 #ifdef PORT
 #include "coop_selection.h"
+#include "plat_songs.h"
 #endif
 #include "common.h"
 #include "menu/menu_a.h"
@@ -9,6 +10,9 @@ extern void Port_ModMenuDrawScene(MFlash *flash);
 extern int Port_ModMenuActive(void);
 extern void Port_ModMenuReset(void);
 extern void Port_ModMenuEnterMain(void);
+extern void Port_ModMenuSetBalls(unsigned);
+extern void Port_ModMenuNativeStay(void);
+static s32 sPortQuitToTitle;
 extern int Port_ModMenuStep(unsigned pressed, unsigned repeat, int *players, int *sound);
 extern int Port_NetMenuListed(void);
 extern int Port_NetSession(void);
@@ -25,6 +29,9 @@ extern int Port_ModesChoosePlayers(int entry, int n);
 #endif
 #include "sys/pad.h"
 #include "sys/save.h"
+#ifdef PORT
+#include "mod_native_options.inc"
+#endif
 
 /* The screen's work (overlay .data, 0x3B0E80). */
 MainMenu *gMainMenu = NULL;
@@ -575,9 +582,15 @@ void MainMenu_Update(void) {
             }
         }
     }
+#ifdef PORT
+    {Pad saved;int owned=Port_ModMenuActive();if(owned){saved=gPad[0];memset(&gPad[0],0,sizeof(gPad[0]));}
+#endif
     for (i = 0; i < MAINMENU_FLASH_NUM; i++) {
         Flash_Advance(&gMainMenu->flash[i]);
     }
+#ifdef PORT
+    if(owned)gPad[0]=saved;}
+#endif
 }
 
 /* What a choice does: marks the screen as leaving, sets the next mode and plays the movie out. */
@@ -597,6 +610,9 @@ void MainMenu_Update(void) {
 
 /* Pad 0: up / down move the cursor (the ring scrolls at the ends), confirm enters a mode, cancel leaves. */
 void MainMenu_Input(s32 *result) {
+#ifdef PORT
+    if(Port_ModMenuActive())return;
+#endif
     if (!(gMainMenu->flash[0].flags & MFLASH_PAD)) {
         return;
     }
@@ -802,17 +818,69 @@ static void MainMenu_PortPlayersSwitch(s32 players, s32 pick) {
    Circle or SELECT goes back to the menu's own entries. A choice is made the way an entry's is (MAINMENU_CHOOSE), but for
    the character select behind the versus menu (40, the team select) or behind the training menu (45), and what
    that menu would have left in gProgress is set here. Returns 1 when this frame's input was taken. */
+/* Own only the special-menu ambience, on the game thread. Reuse verified native IDs:
+   HistSel waterfall 10BDB, Namek/Freezer saga ambience 10BDD; History BGM10B18,
+   episode-selection BGM10B1C. Never run an audio player from the render thread. */
+static s32 sPortSceneAudio,sPortSceneRetry;
+static void MainMenu_PortSceneAudio(s32 leaving) {
+    extern s32 Port_ModMenuAtmosphere(void);
+    extern void StreamSe_Play(s32,s32,s32,s32),StreamSe_Stop(s32);
+    extern s32 StreamSe_IsStopped(s32);
+    s32 scene = leaving ? 0 : Port_ModMenuAtmosphere();
+    s32 ambience = scene == 3 ? 1 : scene;
+    s32 previousAmbience = sPortSceneAudio == 3 ? 1 : sPortSceneAudio;
+    s32 stream = ambience == 1 ? 0x10BDB : 0x10BDD;
+
+    if (scene != sPortSceneAudio) {
+        if (previousAmbience && ambience != previousAmbience) StreamSe_Stop(0);
+        if (scene) {
+            s32 track = scene == 2 ? 0x10B1C : 0x10B18;
+            if (scene == 3) {
+                s32 offset = PortSongs_FindOffsetByFile("story-saiyan-normalized.adx");
+                if (offset >= 0) track = PORT_BGM_FILE(offset);
+            }
+            Bgm_Play(track);
+            if (ambience != previousAmbience) StreamSe_Play(0, stream, 0x28, 0);
+        } else if (!leaving) {
+            Bgm_Play(0x10B16);
+        }
+        sPortSceneAudio = scene;
+        if (ambience != previousAmbience) sPortSceneRetry = 0;
+    }
+    if (scene && ++sPortSceneRetry >= 120) {
+        sPortSceneRetry = 0;
+        if (StreamSe_IsStopped(0)) StreamSe_Play(0, stream, 0x28, 0);
+    }
+}
+
 static s32 MainMenu_PortModes(void) {
     s32 next, players = 1, sound = -1, result, was;
-    if (!(gMainMenu->flash[0].flags & MFLASH_PAD) || !(gMainMenu->flags & MAINMENU_STARTED)) return 0;
-    if (Port_NetSession()) { Port_ModMenuReset(); return 0; }
-    Port_ModesMenu(); /* renew hint; custom UI does not depend on relabelled sheets */
+    /* An active custom result/menu owns input independently of native Flash readiness.
+       Neutralising Flash input must not make our result wait on the hidden menu. */
+    if (!Port_ModMenuActive() && (!(gMainMenu->flash[0].flags & MFLASH_PAD) || !(gMainMenu->flags & MAINMENU_STARTED))) return 0;
+    if (Port_NetSession()) { MainMenu_PortSceneAudio(1);Port_ModMenuReset(); return 0; }
+    Port_NativeOptionsTick();
+    Port_ModMenuSetBalls(gSaveData->unlockFlags & 127);
     was = Port_ModMenuActive();
     result = Port_ModMenuStep(gPad[0].gamePressed, gPad[0].gameRepeat, &players, &sound);
+    MainMenu_PortSceneAudio(result>0);
     if (sound >= 0) Snd_PlaySe(1, sound);
     if (!was && Port_ModMenuActive()) {
         extern void Voice_StopWithLip(void);
         Voice_StopWithLip(); gMainMenu->voiceLine = -1;
+    }
+    if(result>=200){
+        switch(result){
+        case 200:MAINMENU_CHOOSE(49);break;
+        case 201:MAINMENU_CHOOSE(60);break;
+        case 202:MAINMENU_CHOOSE(70);break;
+        case 203:Port_NetMenuOpen();Port_ModMenuNativeStay();break;
+        case 204:MAINMENU_CHOOSE(13);break;
+        case 205:gPortScreen=PORT_SCREEN_TBO;MAINMENU_CHOOSE(MPROG_MODE_PORT_SCREEN);break;
+        case 206:MAINMENU_CHOOSE(53);break;
+        case 207:MAINMENU_CHOOSE(50);break;
+        case 210:sPortQuitToTitle=1;ColorFade_StartOut(0,0,0,0x14);break;
+        }return 1;
     }
     if (result == 30) { MAINMENU_CHOOSE(33); return 1; }
     if (result > 0) {
@@ -820,7 +888,7 @@ static s32 MainMenu_PortModes(void) {
         if (next == 40) {
             sPortModesDuel[0] = *(s32 *)((u8 *)gProgress + 0x620);
             sPortModesDuel[1] = *(s32 *)((u8 *)gProgress + 0x624);
-            *(s32 *)((u8 *)gProgress + 0x620) = Port_CoopActive() ? (Port_CoopLeader(0)>=0 && Port_CoopLeader(1)>=0 ? 1 : 0) : (players >= 2 ? 1 : 0);
+            *(s32 *)((u8 *)gProgress + 0x620) = players==0 ? 2 : Port_CoopActive() ? (Port_CoopLeader(0)>=0 && Port_CoopLeader(1)>=0 ? 1 : 0) : (players >= 2 ? 1 : 0);
             *(s32 *)((u8 *)gProgress + 0x624) = 1;
         } else if (next == 45) {
             *(s32 *)((u8 *)gProgress + 0x7D4) |= 0x10;
@@ -848,9 +916,14 @@ s32 MainMenu_Run(s32 section) {
     }
 #endif
 #ifdef PORT
-    Port_ModMenuEnterMain();
+    sPortQuitToTitle=0;Port_ModMenuEnterMain();
 #endif
     MainMenu_Init(section);
+#ifdef PORT
+    if(getenv("BT3_TEST_BALLS"))gSaveData->unlockFlags|=127;
+    Port_ModMenuSetBalls(gSaveData->unlockFlags & 127);
+    MainMenu_PortSceneAudio(0);
+#endif
     ColorFade_StartIn(0, 0, 0, 0x14);
     while (1) {
         Gfx_BeginFrame();
@@ -910,9 +983,13 @@ s32 MainMenu_Run(s32 section) {
         Port_ModesShow(NULL);
     }
     sPortModes = 0;
+    MainMenu_PortSceneAudio(1);
     Port_ModMenuReset();
 #endif
     MainMenu_Term();
     Dma_ResetBuffers();
+#ifdef PORT
+    if(sPortQuitToTitle)return 0;
+#endif
     return result;
 }

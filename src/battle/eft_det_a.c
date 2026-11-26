@@ -1,3 +1,6 @@
+#ifdef PORT
+#include "port_body_contacts.h"
+#endif
 #include "common.h"
 #include "battle/eft_det_a.h"
 
@@ -533,6 +536,9 @@ void EftVolleyAim_Steer(EftVolleyAimShot *shot, s32 objId, EftDetVec *offset, s3
     f32 dot;
     f32 c;
 
+#ifdef PORT /* Dragon History: the Spirit Bomb choreography follows (and once turns round) its ball */
+    {extern void Port_StoryShotSteer(int, float *, float *);Port_StoryShotSteer(objId, (float *)&shot->pos, (float *)&shot->dir);}
+#endif
     if (opp < 0) {
         return;
     }
@@ -696,7 +702,7 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
    the entry is cleared where the game clears the bits (BtlObjHit_BuildVolumes, bobj_a.c). In the word itself the
    bits are set as the game sets them for objects 0..3; for an object past them the attacker gets one of its
    four all the same, because the game asks "did my strike touch anybody" by those (& 0xF000000). */
-u16 gPortBodyTouch[12]; /* (BTL_OBJ_MAX) */
+unsigned int gPortBodyTouch[PORT_BODY_OBJECTS];
 #endif
 
 /* Tests the strike volumes of `atk` against the body of `def` and records the contact in both objects. */
@@ -727,16 +733,16 @@ s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
         return 0;
     }
 #ifdef PORT
-    if ((u32)atk->id < 12 && (u32)def->id < 12) {
-        gPortBodyTouch[atk->id] |= 1 << def->id;
+    if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) {
+        gPortBodyTouch[atk->id] |= Port_BodyObjectBit(def->id);
     }
-    work->hitFlags |= 1 << ((def->id & 3) + 0x18);
+    work->hitFlags |= 1u << ((def->id & 3) + 0x18);
     if ((u32)atk->id < 4) {
-        defWork->hitFlags |= 1 << (atk->id + 0x1C);
+        defWork->hitFlags |= 1u << (atk->id + 0x1C);
     }
 #else
     work->hitFlags |= 1 << (def->id + 0x18);
-    defWork->hitFlags |= 1 << (atk->id + 0x1C);
+    defWork->hitFlags |= 1u << (atk->id + 0x1C);
 #endif
     return 1;
 }
@@ -1005,7 +1011,7 @@ s32 EftDet_HitFighterMulti(EftDetRec *rec, s32 target, s32 idx) {
 static struct {
     void *task;
     u32 hit;     /* fighters this beam has hit (bit = roster index) */
-    u32 at[10];  /* the pass it last hit each of them */
+    u32 at[16];  /* the pass it last hit each of them */
     u32 last;    /* the pass it was last seen in */
 } sPortShotMemo[PORT_SHOT_MEMO];
 static u32 sPortShotPass, sPortShotNext;
@@ -1029,7 +1035,7 @@ static s32 Port_ShotMemo(void *task) {
     return m;
 }
 
-static void Port_ShotExtraVictims(EftDetRec *rec, s32 primary, s32 (*test)(EftDetObj *, EftDetShape *)) {
+static int Port_ShotExtraVictims(EftDetRec *rec, s32 primary, s32 (*test)(EftDetObj *, EftDetShape *),int index) {
     extern s32 Port_FighterObjId(s32 i);
     extern s32 Port_IsEnemy(s32 a, s32 b);
     extern s32 BtlChar_GetCount(void);
@@ -1038,7 +1044,7 @@ static void Port_ShotExtraVictims(EftDetRec *rec, s32 primary, s32 (*test)(EftDe
     s32 multi = EftHit_IsMultiHit(rec);
     s32 interval = EftHit_GetDefUnkB(rec) > 0 ? EftHit_GetDefUnkB(rec) : 8;
 
-    for (k = 0; k < BtlChar_GetCount() && k < 10; k++) {
+    for (k = 0; k < BtlChar_GetCount() && k < 16; k++) {
         s32 obj = Port_FighterObjId(k);
 
         if (obj == primary || !Port_IsEnemy(owner, k) || !test(BtlObj_Get(obj), &rec->shape)) {
@@ -1060,10 +1066,14 @@ static void Port_ShotExtraVictims(EftDetRec *rec, s32 primary, s32 (*test)(EftDe
         if (BtlColl_TryDodge(obj, rec)) {
             continue;
         }
+        {extern int Port_BigBeamTry(void*,int,void*,const void*);
+         int redirected=Port_BigBeamTry(rec->task,obj,rec,&rec->shape.contact);
+         if(redirected){EftHit_SetTaskFlag(index,redirected==1?0x40:0x80,rec->shape.contact);return 1;}}
         if (!BtlColl_TryGuard(obj, rec)) {
             BtlColl_Hit(obj, rec);
         }
     }
+    return 0;
 }
 #endif
 
@@ -1082,6 +1092,16 @@ void EftDet_FighterPass(void) {
 #endif
     for (i = 0; i < list->count; i++) {
         rec = &list->rec[i];
+#ifdef PORT
+        { /* Story: where a projectile really is (a straight beam never steers; CH8 Spirit Bomb beats) */
+            extern void Port_StoryShotReport(s32 owner, f32 x, f32 y, f32 z);
+            Port_StoryShotReport(rec->objId, (rec->shape.bounds.min[0] + rec->shape.bounds.max[0]) * 0.5f,
+                                 (rec->shape.bounds.min[1] + rec->shape.bounds.max[1]) * 0.5f,
+                                 (rec->shape.bounds.min[2] + rec->shape.bounds.max[2]) * 0.5f);
+            {extern int Port_StorySpiritBallPass(int);
+             if(Port_StorySpiritBallPass(rec->objId))continue;} /* Vegeta dodges; Gohan returns this same ball. */
+        }
+#endif
         if (EftHit_CanHit(rec, 1)) {
             s32 target = list->rec[i].objId ^ 1;
             s32 ok;
@@ -1125,7 +1145,7 @@ void EftDet_FighterPass(void) {
                     /* (the other enemies a technique's beam passes through; the test of its own victim below
                        is made again after these, so the record's contact is that victim's) */
                     if (list->rec[i].type == 1) {
-                        Port_ShotExtraVictims(rec, target, test[list->rec[i].shape.type]);
+                        if(Port_ShotExtraVictims(rec, target, test[list->rec[i].shape.type],i))continue;
                     }
                 }
             }
@@ -1151,6 +1171,11 @@ void EftDet_FighterPass(void) {
                     if (BtlColl_TryDodge(target, rec)) {
                         continue;
                     }
+#ifdef PORT
+                    {extern int Port_BigBeamTry(void*,int,void*,const void*);
+                     int redirected=Port_BigBeamTry(rec->task,target,rec,&rec->shape.contact);
+                     if(redirected){EftHit_SetTaskFlag(i,redirected==1?0x40:0x80,rec->shape.contact);continue;}}
+#endif
                     if (BtlColl_TryDeflect(target, rec)) {
                         EftHit_SetTaskFlag(i, 0x40, rec->shape.contact);
                     } else if (BtlColl_TryReflect(target, rec)) {
@@ -1543,6 +1568,10 @@ void EftDet_StagePass(void) {
     list = EftHit_GetList();
     for (i = 0; i < list->count; i++) {
         rec = &list->rec[i];
+#ifdef PORT
+        {extern int Port_StoryTechniqueDonor(int);
+         if(Port_StoryTechniqueDonor(rec->objId)>=0)continue;} /* authored Genkidama flight, including its rebound */
+#endif
         if (EftHit_CanHit(rec, 0)) {
             s32 objectsOnly = 0;
 
@@ -1558,6 +1587,10 @@ void EftDet_StagePass(void) {
                 }
             }
             if (EftDet_TestStage(&rec->shape, rec->type == 0, objectsOnly)) {
+#ifdef PORT
+                {extern void Port_TerrainTechniqueContact(void*,void*,int);
+                 Port_TerrainTechniqueContact(rec,&rec->shape.contact,1);}
+#endif
                 if (EftHit_IsStoppedByHit(rec)) {
                     EftHit_SetTaskFlag(i, 4, list->rec[i].shape.contact);
                     EftHit_NotifyBlastTask(i, &rec->shape.tri);
@@ -1687,3 +1720,50 @@ void StgGround_UpdateFighter(EftDetObj *obj) {
         }
     }
 }
+
+#ifdef PORT
+#include "mod_terrain_bridge.h"
+#include "mod_terrain_power.h"
+static int td_actor_power_milli(int actor){extern int BtlCharApi_GetChara(int),BtlCharApi_GetCostume(int);extern long long Port_CharaPowerValue(int,int);if(actor<0||actor>=16)return 1000;return TP_Milli(Port_CharaPowerValue(BtlCharApi_GetChara(actor),BtlCharApi_GetCostume(actor)));}
+extern int BtlStage_GetWaterLevel(void*);
+/* Probe the real floor at the event, then use a shared geometry/collision scar. */
+static int td_probe_event(int zone,float x,float y,float z,StgGroundOut*g){EftDetBox box;float water;memset(g,0,sizeof(*g));g->x=x;g->z=z;g->w=1;box.min[0]=x-.05f;box.max[0]=x+.05f;box.min[2]=z-.05f;box.max[2]=z+.05f;box.min[1]=y-2;box.max[1]=y+2;StgGround_Probe(zone,&box,g,y-2);return isfinite(g->y)&&g->y<1000000&&g->nrm.y<-.82f&&!(BtlStage_GetWaterLevel(&water)&&g->y>=water);}
+/* Use the detector's floor plane when it exists. Probing below a collision
+ * point that is fractionally under the surface otherwise misses that floor. */
+static int td_contact_ground(EftDetRec*r,EftDetVec*p,int stageHit,StgGroundOut*g){
+ float water;if(stageHit&&r->shape.tri.nrm.y<-.82f){EftDetVec*n=&r->shape.tri.nrm;
+  memset(g,0,sizeof(*g));g->x=p->x;g->z=p->z;g->w=1;g->nrm=*n;g->y=(n->w-n->x*p->x-n->z*p->z)/n->y;
+  return isfinite(g->y)&&fabsf(g->y-p->y)<240&&!(BtlStage_GetWaterLevel(&water)&&g->y>=water);
+ }
+ return td_probe_event(r->shape.zone,p->x,p->y,p->z,g);
+}
+void Port_TerrainTechniqueContact(void*raw,void*point,int stageHit){EftDetRec*r=raw;EftDetVec*p=point;unsigned char*d;int fx,kind,cls;float scale,powerScale,base,beamEndY=0;StgGroundOut g;TdEvent e;
+ if(!Port_TerrainEnabled()||!r||!p||r->type!=1||!r->src||!r->src->def||!r->shape.a)return;
+ d=(unsigned char*)r->src->def;fx=*(s16*)(d+0x42);kind=*(s8*)(d+5);cls=*(s8*)(d+4);scale=*(float*)(d+0x54);powerScale=(float)td_actor_power_milli(r->objId)*.001f;
+ if((cls==0&&kind==4)||(cls!=0&&kind==9))return; /* physical rushes */
+ /* Some projectiles intentionally have no stage splash, but still hit the floor. */
+ if(fx<0||!isfinite(scale)||scale<=0){fx=*(s16*)(d+0x40);scale=*(float*)(d+0x50);}
+ if(fx<0||!isfinite(scale)||scale<=0)return;
+ base=fx==12?180:fx==6?110:fx==8?80:fx==4?50:30;scale=td_clamp(scale,.25f,3.f);memset(&e,0,sizeof(e));e.owner=r->objId;e.fx=fx;
+ if(r->shape.type==1){EftDetCapsule*c=r->shape.a;float dx=c->end.x-c->start.x,dz=c->end.z-c->start.z,dy=c->end.y-c->start.y,length=sqrtf(dx*dx+dz*dz),radius=td_clamp(c->radius*powerScale,10,240);int i,first=-1,last=-1,run=0,best=0,begin=0,steps=(int)(length/td_max(radius*.5f,10.f));StgGroundOut ga={0},gb={0},runStart={0},tmp;
+  if(steps<24)steps=24;if(steps>64)steps=64;
+  if(length>=10)for(i=0;i<=steps;i++){float t=(float)i/(float)steps,x=c->start.x+dx*t,y=c->start.y+dy*t,z=c->start.z+dz*t;int ok=length*t>td_min(30,length*.2f)&&td_probe_event(r->shape.zone,x,y,z,&tmp)&&tmp.y-y>=-2&&tmp.y-y<1.5f*radius;
+   if(ok){if(!run){begin=i;runStart=tmp;}run++;if(run>best){best=run;first=begin;last=i;ga=runStart;gb=tmp;}}else run=0;
+  }
+  if(best>=2&&last>first){beamEndY=gb.y;float t=(float)first/(float)steps,u=(float)last/(float)steps;e.kind=1;e.ax=c->start.x+dx*t;e.az=c->start.z+dz*t;e.bx=c->start.x+dx*u;e.bz=c->start.z+dz*u;{float lx=e.bx-e.ax,lz=e.bz-e.az,ll=sqrtf(lx*lx+lz*lz);if(ll>1500){e.bx=e.ax+lx*1500/ll;e.bz=e.az+lz*1500/ll;beamEndY=ga.y+(beamEndY-ga.y)*1500/ll;}}g=ga;e.ay=g.y;e.r=radius;e.depth=td_min(60,radius*.5f);}
+  else {if(!stageHit||!td_contact_ground(r,p,1,&g)||g.y-p->y>base*scale*powerScale)return;e.ax=e.bx=p->x;e.az=e.bz=p->z;e.ay=g.y;e.r=td_clamp(base*scale*powerScale,10,600);e.depth=e.r*.3f;}
+ }else if(r->shape.type==0){EftDetSphere*sphere=r->shape.a;float physical=sphere->radius,shapeScale=r->shape.scale,radius,clearance;
+  if(!isfinite(physical)||physical<0)physical=0;if(!isfinite(shapeScale)||shapeScale<=0)shapeScale=1;
+  radius=td_clamp(td_max(base*scale,physical*shapeScale)*powerScale,10,600);
+  if(!td_contact_ground(r,p,stageHit,&g))return;clearance=td_max(0,g.y-p->y);if(clearance>=radius)return;
+  e.ax=e.bx=p->x;e.az=e.bz=p->z;e.ay=g.y;e.r=sqrtf(radius*radius-clearance*clearance);e.depth=td_min(240,(radius-clearance)*(fx==6||fx==12?.4f:.3f));if(e.r<3||e.depth<.1f)return;
+ }else return;
+ e.sx=-g.nrm.x/g.nrm.y;e.sz=-g.nrm.z/g.nrm.y;if(e.kind==1){float lx=e.bx-e.ax,lz=e.bz-e.az,ll=sqrtf(lx*lx+lz*lz),m=ll>1?(beamEndY-g.y)/ll:0;if(ll<=1||fabsf(m)>.5f)return;e.sx=lx/ll*m;e.sz=lz/ll*m;}
+ Port_TerrainImpactVisual(&e);
+}
+
+#endif
+
+#ifdef PORT
+void Port_TerrainStruggleContact(void*event,void*position){TdEvent*e=event;EftDetVec*p=position;StgGroundOut g;if(!Port_TerrainEnabled()||!td_probe_event(-1,p->x,p->y,p->z,&g)||g.y-p->y>e->r)return;e->ax=e->bx=p->x;e->az=e->bz=p->z;e->ay=g.y;e->sx=-g.nrm.x/g.nrm.y;e->sz=-g.nrm.z/g.nrm.y;Port_TerrainAdd(e);}
+#endif

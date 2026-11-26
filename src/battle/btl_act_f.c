@@ -1,3 +1,5 @@
+#include "mod_damage_safe.h"
+extern int Port_CombatScaleDamage(void*,int);
 #include "common.h"
 #include "battle/btl_act_f.h"
 
@@ -77,6 +79,12 @@ extern void BtlChar_SetUnk1310(BtlSuperChr *chr, Vec4 *v);
 
 extern s32 BtlAct_GetCurrentClass(BtlSuperChr *chr);
 extern s32 BtlAct_GetPrev(BtlSuperChr *chr);
+#ifdef PORT
+extern int Port_StoryClothesProtected(int);
+#define STORY_AUTO_CLOTHES(a) (!Port_StoryClothesProtected(a))
+#else
+#define STORY_AUTO_CLOTHES(a) 1
+#endif
 extern void BtlAct_SetFormCurrent(BtlSuperChr *chr);
 extern void BtlAct_SetPitchMotion(BtlSuperChr *chr, s32 motionUp, s32 motionDown, s32 recalc);
 extern void BtlAnim_Play(BtlSuperChr *chr, s32 anim, f32 blend);
@@ -477,10 +485,10 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
         damage = BtlSuper_GetDamage(chr, cls, 0, 1);
         rem = damage % 10;
         if (rem) {
-            damage = damage - rem + 10;
+            damage = MD_Round10(damage);
         }
         if (BtlChar_TestFlag(chr, 0xA0)) {
-            damage += damage / 2;
+            damage = MD_Add(damage,damage/2);
         }
         if (chr->unkEE8) {
             damage /= 2;
@@ -505,7 +513,7 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
             chr->dmgFlags = 0x2000180;
             break;
         }
-        chr->dmgPerHit = BtlUtil_Min(chr->dmgPerHit, 15000);
+        chr->dmgPerHit = BtlUtil_Min(chr->dmgPerHit, Port_CombatScaleDamage(chr,15000));
         rem = chr->dmgPerHit % 10;
         if (rem) {
             chr->dmgPerHit = chr->dmgPerHit - rem + 10;
@@ -598,7 +606,7 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
-        if ((flagsB & 0x2000) && BtlMember_GetActiveGauge(chr)->variant == 0) {
+        if ((flagsB & 0x2000) && BtlMember_GetActiveGauge(chr)->variant == 0 && STORY_AUTO_CLOTHES(chr->player)) {
             chr->work[0] |= 1;
         }
     }
@@ -636,6 +644,11 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
             if (++*timer > BTL_SUPER_TIMEOUT) {
                 BtlChar_SetHeldFlag(chr, 0xA7);
             }
+#ifdef PORT
+            {extern int Port_StoryBeamChargeGate(int);int gate=Port_StoryBeamChargeGate(chr->player);
+             if(gate==1){*timer=0;BtlChar_ClearFlag(chr,0xA7);}
+             else if(gate==2)BtlChar_SetHeldFlag(chr,0xA7);}
+#endif
             if (BtlChar_TestFlag(chr, 0xA7)) {
                 if (chr->work[0] & 1) {
                     if (BtlChange_IsLoadedFor(chr->player)) {
@@ -679,6 +692,10 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
             BtlAnim_AdvanceLoop(chr, 0);
             BtlSuper_ShakeOnEvent(chr, cls, 1);
             BtlSuper_Recoil(chr, cls, 1);
+#ifdef PORT
+            {extern int Port_StorySpiritBallPending(int);
+             if(Port_StorySpiritBallPending(chr->player))*timer=0;}
+#endif
             if (++*timer > BTL_SUPER_TIMEOUT) {
                 BtlChar_SetHeldFlag(chr, 0xA8);
             }
@@ -1122,6 +1139,11 @@ void BtlAct_SuperChargeHandler(BtlSuperChr *chr, s32 phase) {
                 }
                 chr->chargeFull++;
             }
+#ifdef PORT
+            {extern int Port_StoryBeamChargeGate(int);int gate=Port_StoryBeamChargeGate(chr->player);
+             if(gate==1){*timer=0;chr->work[0]&=~1;}
+             else if(gate==2){chr->work[0]|=1;chr->charge=1.0f;}}
+#endif
             if (chr->work[0] & 1) {
                 BtlAnim_Request(chr, SUPER_ANIM(cls, 2), 0.0f);
                 *timer = 0;
@@ -1295,6 +1317,12 @@ void BtlAct_SuperRepeatHandler(BtlSuperChr *chr, s32 phase) {
             if (++*timer > BTL_SUPER_TIMEOUT) {
                 BtlChar_SetHeldFlag(chr, 0xA7);
             }
+#ifdef PORT
+            /* Story beam pair (CH8 Kaioken x4 vs Galick Gun): hold until the partner charges too, then fire together. */
+            {extern int Port_StoryBeamChargeGate(int);int gate=Port_StoryBeamChargeGate(chr->player);
+             if(gate==1){*timer=0;BtlChar_ClearFlag(chr,0xA7);}
+             else if(gate==2)BtlChar_SetHeldFlag(chr,0xA7);}
+#endif
             if (BtlChar_TestFlag(chr, 0xA7)) {
                 BtlAnim_Request(chr, SUPER_ANIM(cls, 2), 0.0f);
                 *timer = 0;
@@ -2303,7 +2331,7 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
                 }
             }
             BtlAnim_Advance(chr, 0);
-            if (chr->thr.unk4C != 0 && chr->thr.unk1C == level) {
+            if (chr->thr.unk4C != 0 && chr->thr.unk1C == level && STORY_AUTO_CLOTHES(chr->thr.defSide)) {
                 switch (*stepB) {
                     case 0:
                         if (!(chr->work[0] & 1) && BtlAnim_IsNew(chr)) {
@@ -2341,7 +2369,7 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
             } else {
                 okB = 1;
             }
-            if (chr->thr.unk48 != 0 && chr->thr.unk10 - 1 == level) {
+            if (chr->thr.unk48 != 0 && chr->thr.unk10 - 1 == level && STORY_AUTO_CLOTHES(chr->thr.atkSide)) {
                 switch (*stepA) {
                     case 0:
                         if ((chr->work[0] & 1) && BtlAnim_IsNew(chr)) {
@@ -2427,6 +2455,12 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
                 BtlChar_SetFxBit(chr, 0x14);
             }
         }
+#ifdef PORT
+        /* Build this Story scar at the real final victim placement, before
+           rendering its first resting-body shot. Other rushes are unchanged. */
+        if(!(chr->work[0]&1)&&level==chr->thr.unk10-2){extern void Port_StoryYamchaWarning(int);Port_StoryYamchaWarning(chr->player);}
+        if(!(chr->work[0]&1)&&level==chr->thr.unk10-1){extern void Port_StoryYamchaFinalShot(int);Port_StoryYamchaFinalShot(chr->player);}
+#endif
         chr->stepFrame[level] = BtlAnim_GetFrame(chr);
         if (chr->work[1] != 0 && (chr->work[0] & 1) && (BtlSuper_GetFlags(chr, slot) & 0x2000)) {
             BtlMember_Damage(chr, BtlMember_GetActiveGauge(chr)->health - 1, 0x5B);
@@ -2435,6 +2469,11 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
     }
     if (phase == 2) {
         if (chr->work[1] != 0) {
+#ifdef PORT
+            /* Capture the victim's completed cinematic clip BEFORE the native
+               handler requests landing/recovery, not at later Story teardown. */
+            if(!(chr->work[0]&1)){extern void Port_StoryYamchaCinematicEnd(int);Port_StoryYamchaCinematicEnd(chr->player);}
+#endif
             if (chr->work[0] & 1) {
                 BtlChar_SetFlag(chr, 0x8C);
                 BtlChar_SetFlag(chr, 0x33);
@@ -3055,6 +3094,12 @@ void BtlAct_ClashStruggleHandler(ActGChr *chr, s32 phase) {
             chr->clashPower -= 3;
         }
     }
+#ifdef PORT
+    if(phase==0){extern void Port_ClashCpuReset(int,int,int);Port_ClashCpuReset(chr->player,chr->clashPower,1);}
+#endif
+#ifdef PORT
+    extern int Port_ClashCpuPoint(int,int,int);
+#endif
     if (phase == 1) {
         s32 up = -1;
         s32 down = -1;
@@ -3091,7 +3136,11 @@ void BtlAct_ClashStruggleHandler(ActGChr *chr, s32 phase) {
         BtlChar_SetFlag(chr, 0x45);
         BtlChar_SetFlag(chr, 0x46);
         BtlChar_SetFlag(chr, 0x134);
-        if (chr->actionFrame >= 0x10 && BtlInput_TestAction(chr, 0x33, 1)) {
+        if (chr->actionFrame >= 0x10 && BtlInput_TestAction(chr, 0x33, 1)
+#ifdef PORT
+            && Port_ClashCpuPoint(chr->player,chr->actionFrame,1)
+#endif
+        ) {
             chr->clashPower++;
 #ifdef PORT /* PC build: BT3_CLASH_LOG=1 says what a clash counts (testing the Square option) */
             Port_ClashLog(chr->player, "beam clash", 1, chr->clashPower, chr->actionFrame);
@@ -3130,6 +3179,18 @@ void BtlAct_ClashStruggleHandler(ActGChr *chr, s32 phase) {
 void BtlAct_ClashLostHandler(ActGChr *chr, s32 phase) {
     s32 *step = &chr->work[2];
 
+#ifdef PORT
+    /* Script-owned wardrobe: skip the clothes presentation AND its loader wait.
+       Preserve the normal post-impact down/recovery action and clash cleanup. */
+    if(!STORY_AUTO_CLOTHES(chr->player)){
+        if(phase==0){extern s32 BtlAct_IsAirMotion(ActGChr*,s32);chr->work[0]&=~3;chr->work[1]=1;
+            BtlAnim_Play(chr,BtlAct_IsAirMotion(chr,1)?0xC7:0xC6,.1f);ChrCam_EndCut(chr);}
+        if(phase==1){BtlMove_Step(chr,6,5,2,0.f,BTL_KMH(100.f));BtlMove_ApplyGravity(chr);}
+        if(phase==2){BtlChar_SetHeldFlag(chr,0x1D);BtlChar_SetHeldFlag(chr,0x1E);BtlAct_Request(chr,0xD9);}
+        if(phase==3){ChrCam_EndCut(chr);BtlChar_ClearFlagRange(chr,0xBF,0xC3);BtlChar_AddStageTimer(4.0f);}
+        return;
+    }
+#endif
     if (phase == 0) {
         BtlAnim_Play(chr, 0x172, 0.0f);
         #ifdef PORT
@@ -3313,7 +3374,7 @@ void BtlActThrow_SetupDamage(ActGChr *chr, s32 extraHit) {
     if (rem) {
         s32 up = chr->queue.perHit - rem + 10;
 
-        if (up * chr->queue.hits < chr->queue.unk0) {
+        if ((long long)up * chr->queue.hits < chr->queue.unk0) {
             chr->queue.perHit = up;
         }
     }
