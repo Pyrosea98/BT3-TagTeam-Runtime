@@ -31,7 +31,7 @@ extern long Port_FileSize(const char *rel); /* plat_fcache.c */
 extern void Port_TestSlow(int what, int amount); /* gs/net.c: testing, a machine that is slow at this */
 extern size_t Port_FileReadAt(const char *rel, long offset, void *buf, size_t bytes);
 
-static char sPartDir[8][64];
+static char sPartDir[8][64] = { "", "", "", "pak3us3", "", "dlc", "", "" };
 char gPortMoviePath[512]; /* host path of the movie file opened last */
 int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size);
 extern void *Port_LowAlloc(size_t size); /* plat_mem.c */
@@ -162,6 +162,9 @@ int ADXF_LoadPartitionNw(int ptid, char *fname, void *dir, void *ptinfo) {
     if (sPartDir[4][0] == '\0') {
         extern int Port_IsBeta25(void);
         snprintf(sPartDir[4], sizeof(sPartDir[4]), Port_IsBeta25() ? "dlc" : "pak3us4");
+    }
+    if (sPartDir[5][0] == '\0') {
+        snprintf(sPartDir[5], sizeof(sPartDir[5]), "dlc");
     }
     return 0;
 }

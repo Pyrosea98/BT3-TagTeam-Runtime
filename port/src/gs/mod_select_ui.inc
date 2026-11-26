@@ -40,7 +40,7 @@ static SDL_GPUTexture *ms_art(int cid,bool stage=false){
   int pid=Port_Beta8PortraitFileId(cid,0);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
-   if(volume==4){
+   if(volume==4||volume==5){
     snprintf(path,sizeof(path),"%s/dlc/%05u.bin",Port_FileRoot(),entry);
     FILE*df=fopen(path,"rb");
     if(df){

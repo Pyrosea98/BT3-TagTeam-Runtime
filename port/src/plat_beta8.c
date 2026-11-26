@@ -431,7 +431,7 @@ if(Port_IsBeta25()){
   if(Port_Beta25EntrySize(entry)<=16){
    return -1;
   }
-  return (int)(0x40000000u|(4u<<24)|((unsigned)entry&0xFFFFFFu));
+  return (int)(0x40000000u|(5u<<24)|((unsigned)entry&0xFFFFFFu));
  }
  if(chara==20&&costume==2)chara=231;else if(chara==231&&costume==2)costume=0;
  if(chara==301)return (int)(0x43000000u+6804u);

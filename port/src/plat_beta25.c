@@ -140,8 +140,11 @@ int Port_Beta25FileIdDirect(int chara, int costume, int damaged, int kind) {
         return -1;
     }
 
-    /* Transport ID: Volume 4 (DLC.AFS) */
-    return (int)(0x40000000u | (4u << 24) | ((unsigned)entry & 0xFFFFFFu));
+    /* Transport ID: Volume 4 (DLC.AFS) in standalone Beta 2.5, Volume 5 (dlc/) in unified Beta 8 + 2.5 */
+    {
+        unsigned vol = Port_IsBeta25() ? 4u : 5u;
+        return (int)(0x40000000u | (vol << 24) | ((unsigned)entry & 0xFFFFFFu));
+    }
 }
 
 int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
