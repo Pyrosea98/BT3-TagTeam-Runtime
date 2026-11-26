@@ -25,7 +25,7 @@ static int ct_read32(const void *p, int o) {
 
 /* Returns the threat-prioritized enemy target for CPU actor `who`, or -1 to keep default behavior */
 int Port_CpuThreatTarget(int who, int cur) {
-    if (!Port_Setting("cpu_threat_bodyguard", 0)) return -1;
+    if (!Port_Setting("cpu_threat_bodyguard", 1)) return -1;
     if (who < 0 || who >= BtlChar_GetCount() || Port_TargetHuman(who)) return -1;
 
     void *me = BtlChar_Get(who);

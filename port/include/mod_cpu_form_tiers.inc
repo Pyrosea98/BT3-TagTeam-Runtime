@@ -10,7 +10,7 @@ static void ct_tier(int chara,int *family,int *tier){
         extern int Port_IsBeta25(void),Port_Beta25Tier(int,int*,int*);
         if(Port_IsBeta25()){Port_Beta25Tier(chara,family,tier);return;} /* the 2.5's own grid; below: Beta 8 */
     }
-    if(Port_Setting("cpu_dbs_form_tiers", 0)){
+    if(Port_Setting("cpu_dbs_form_tiers", 1)){
         if(chara == 39){ *family=21; *tier=0; return; }
         if(chara == 40){ *family=21; *tier=1; return; }
         if(chara == 41){ *family=21; *tier=0; return; }

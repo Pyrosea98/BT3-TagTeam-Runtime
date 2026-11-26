@@ -2168,28 +2168,28 @@ static void mod_training_settings(){
  char exceptionKey[48];snprintf(exceptionKey,sizeof(exceptionKey),"cpu_transform_%d",policyCid);int exception=Port_Setting(exceptionKey,0);
  if(ImGui::Combo(mod_l10n("Character policy"),&exception,exceptionLabels,3)){Port_SettingSave(exceptionKey,exception);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Character exceptions override global bans. Chance still applies. Only CPU ordinary transformations are restricted; player transformations and fusion are unchanged."));
- bool threat=Port_Setting("cpu_threat_bodyguard",0)!=0;
+ bool threat=Port_Setting("cpu_threat_bodyguard",1)!=0;
  if(ImGui::Checkbox(mod_l10n("CPU threat and bodyguard targeting"),&threat)){Port_SettingSave("cpu_threat_bodyguard",threat);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies."));
- bool fusionExp=Port_Setting("cpu_fury_pride_fusion",0)!=0;
+ bool fusionExp=Port_Setting("cpu_fury_pride_fusion",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Emergency fusion, fury and pride"),&fusionExp)){Port_SettingSave("cpu_fury_pride_fusion",fusionExp);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs trigger emergency fusion when health drops below 15%. Bonded allies enter a temporary fury state with full Ki when a teammate falls, and proud fighters refuse to switch out after a KO."));
- bool bt4=Port_Setting("cpu_bt4_tactics",0)!=0;
+ bool bt4=Port_Setting("cpu_bt4_tactics",1)!=0;
  if(ImGui::Checkbox(mod_l10n("BT4 mechanics: fatigue, blast, evade"),&bt4)){Port_SettingSave("cpu_bt4_tactics",bt4);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks."));
- bool retreat=Port_Setting("cpu_retreat_rescue",0)!=0;
+ bool retreat=Port_Setting("cpu_retreat_rescue",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Tactical retreat and combo rescue"),&retreat)){Port_SettingSave("cpu_retreat_rescue",retreat);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("CPUs execute defensive backdashes to create space when low on health or Ki, and attempt vanishing escapes when trapped in enemy hitstun combos."));
- bool dbsTiers=Port_Setting("cpu_dbs_form_tiers",0)!=0;
+ bool dbsTiers=Port_Setting("cpu_dbs_form_tiers",1)!=0;
  if(ImGui::Checkbox(mod_l10n("DBS transformation trees"),&dbsTiers)){Port_SettingSave("cpu_dbs_form_tiers",dbsTiers);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Integrates DBS progression trees (Trunks Rage, Jiren, Toppo, Cell Max) into CPU form tier evaluation for characters verified in the ISO."));
- bool adaptive=Port_Setting("cpu_adaptive_learning",0)!=0;
+ bool adaptive=Port_Setting("cpu_adaptive_learning",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Adaptive learning, anti-patterns and DDA"),&adaptive)){Port_SettingSave("cpu_adaptive_learning",adaptive);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Tracks opponent habits to anticipate repeated techniques, adapts CPU tactics when penalized by previous patterns, and dynamically balances difficulty according to match momentum."));
  bool formLimits=Port_Setting("goku_vegeta_form_limits",0)!=0;
  if(ImGui::Checkbox(mod_l10n("Goku/Vegeta (End) Transformation Limits"),&formLimits)){Port_SettingSave("goku_vegeta_form_limits",formLimits);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Restricts Goku (End) and Vegeta (End) transformations by starting costume: Goku C1 and C3 up to SSJ3 (no SSJ4/God); Vegeta C1 up to SSJ2, Vegeta C4 up to SSJ3. Gohan (Adult) top form is Ultimate (no SSJ4). Vegetto and Gogeta C1 cannot reach SSJ4. No Majin Buu transforms."));
- bool assistIntercept=Port_Setting("cpu_team_assist_intercept",0)!=0;
+ bool assistIntercept=Port_Setting("cpu_team_assist_intercept",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Team assist combo intercept"),&assistIntercept)){Port_SettingSave("cpu_team_assist_intercept",assistIntercept);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("In multi-fighter battles, the closest free teammate intercepts enemies attacking or grabbing allies by firing Ki blasts or rushing to break the combo."));
  bool exhaustion=Port_Setting("form_exhaustion_enabled",1)!=0;

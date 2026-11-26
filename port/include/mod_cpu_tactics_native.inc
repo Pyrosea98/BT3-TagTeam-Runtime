@@ -52,7 +52,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
  }
- if(Port_Setting("cpu_fury_pride_fusion",0)){
+ if(Port_Setting("cpu_fury_pride_fusion",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
    BtlActJChr *c=BtlChar_Get(i);if(!c)continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);
@@ -95,7 +95,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    if(sCpuPrideTicks[i] > 0) sCpuPrideTicks[i]--;
   }
  }
- if(Port_Setting("cpu_bt4_tactics",0)){
+ if(Port_Setting("cpu_bt4_tactics",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
@@ -158,7 +158,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    } else { sBt4EvadeSince[i]=0; }
   }
  }
- if(Port_Setting("cpu_retreat_rescue",0)){
+ if(Port_Setting("cpu_retreat_rescue",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
@@ -190,7 +190,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
   }
  }
- if(Port_Setting("cpu_adaptive_learning",0)){
+ if(Port_Setting("cpu_adaptive_learning",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
@@ -229,7 +229,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
   }
  }
- if(Port_Setting("cpu_team_assist_intercept",0)){
+ if(Port_Setting("cpu_team_assist_intercept",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
    if(sCpuAssistCooldown[i]>0) sCpuAssistCooldown[i]--;
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
@@ -322,7 +322,7 @@ static int ct_pressure(int hp,int max,int ki,int enemyHp,int enemyMax,int enemyK
  ownPct=(int)((long long)hp*100/max);enemyPct=(int)((long long)enemyHp*100/enemyMax);
  if(ownPct<=50)score++;if(enemyPct-ownPct>=25)score+=2;
  if((long long)enemyKi-ki>=20000)score++;if(lastHp>hp)score++;if(tierBehind)score+=2;
- if(Port_Setting("cpu_adaptive_learning",0)){
+ if(Port_Setting("cpu_adaptive_learning",1)){
   if(enemyPct-ownPct>=35) score+=2;
   else if(ownPct-enemyPct>=40) score-=1;
  }
@@ -393,7 +393,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  }
  if(!jump&&scope==2&&ownHp>=enemyHp)return -1;
  if(s->age<s->nextTransform)return -1;
- if(Port_Setting("cpu_adaptive_learning",0) && sCpuAntiPatternTicks[who]>0){
+ if(Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
   float *p1=(float*)BtlChar_GetPos(c), *p2=enemy?(float*)BtlChar_GetPos(enemy):0;
   if(p1 && p2){
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
@@ -429,7 +429,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if((current>=291&&current<=299)||current==95||current==97)dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
   if(dest<0||dest>=330||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
-  if(Port_Setting("cpu_bt4_tactics",0) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
+  if(Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
      family && family==df && dt==tier-1 && BtlAct_CanTransform(c,k,1,1)){
    sBt4FatigueTicks[who]=0;
    fprintf(stderr, "bt3: cpu bt4: actor%d tired, one form down\n", who);
@@ -463,7 +463,7 @@ static void Port_CpuTacticsQueued(BtlActJChr *c,int slot,int success){
  static const int cooldowns[]={240,150,90};int p=Port_Setting("cpu_tactics_preset",0),who=c->player,wait,chain;
  if(who>=0&&who<12){chain=sCpuChain[who];sCpuChain[who]=0;}else chain=0;
  if(!success||who<0||who>=12)return;if(p<0||p>2)p=0;
- if(Port_Setting("cpu_adaptive_learning",0)){
+ if(Port_Setting("cpu_adaptive_learning",1)){
   BtlActJGauge *qg=BtlMember_GetActiveGauge(c);
   sCpuPatternNoteAction[who]=235;
   sCpuPatternNoteHp[who]=qg?qg->health:0;
@@ -512,7 +512,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  ct_tier(cid,&family,&tier);ct_tier(BtlMember_GetActive(enemy)->chara,&ef,&et);
  score=ct_pressure(g->health,ct_read(g,4),ct_read(g,12),eg->health,ct_read(eg,4),ct_read(eg,12),sCpuTactics[who].lastHp,et>tier);
  int isEmergency = 0;
- if(Port_Setting("cpu_fury_pride_fusion",0)){
+ if(Port_Setting("cpu_fury_pride_fusion",1)){
   int maxHp = ct_read(g,4);
   if(maxHp > 0 && (long long)g->health * 100 <= (long long)maxHp * 15) isEmergency = 1;
  }
