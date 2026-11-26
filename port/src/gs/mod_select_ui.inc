@@ -4,6 +4,8 @@
 #include "../../include/tag_tournament_port.h"
 #include "../../include/b8_selection_rules.h"
 extern "C" int Port_Beta8CostumeIdentity(int,int);
+extern "C" int Port_Beta8PortraitFileId(int,int);
+extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,int*);
 #include "mod_power_display.h"
 extern "C" int Port_ModernStageActive(void);
 static std::atomic<unsigned> sMsSequence{0};
@@ -33,7 +35,33 @@ static SDL_GPUTexture *ms_art(int cid,bool stage=false){
  int key=cid+1+(stage?1000:0),slot=0;char path[700];uint32_t wh[2];
  for(int i=0;i<128;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
  if(sMsArt[slot].tex)Ui_TextureFree(sMsArt[slot].tex);sMsArt[slot]={key,++sMsArtStamp,nullptr};
- snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);FILE*f=fopen(path,"rb");if(!f)return nullptr;
+ snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);FILE*f=fopen(path,"rb");
+ if(!f&&!stage&&cid>=330&&cid<=417){
+  int pid=Port_Beta8PortraitFileId(cid,0);
+  if(pid>=0){
+   unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
+   if(volume==4){
+    snprintf(path,sizeof(path),"%s/dlc/%05u.bin",Port_FileRoot(),entry);
+    FILE*df=fopen(path,"rb");
+    if(df){
+     fseek(df,0,SEEK_END);long n=ftell(df);rewind(df);
+     if(n>0&&n<=16*1024*1024){
+      auto*raw=(unsigned char*)malloc(n);
+      if(raw){
+       if(fread(raw,1,n,df)==(size_t)n){
+        unsigned char*rgba=nullptr;int w=0,h=0;
+        if(MenuLabels_PortraitRgba(raw,n,&rgba,&w,&h)){sMsArt[slot].tex=Ui_Texture(rgba,w,h);}
+       }
+       free(raw);
+      }
+     }
+     fclose(df);
+    }
+   }
+  }
+  return sMsArt[slot].tex;
+ }
+ if(!f)return nullptr;
  if(fread(wh,4,2,f)!=2||!wh[0]||!wh[1]||wh[0]>1024||wh[1]>1024){fclose(f);return nullptr;}
  size_t bytes=(size_t)wh[0]*wh[1]*4;auto *rgba=(uint8_t*)SDL_malloc(bytes);if(!rgba){fclose(f);return nullptr;}
  if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);return nullptr;}fclose(f);

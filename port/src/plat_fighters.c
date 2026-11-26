@@ -64,7 +64,7 @@
 struct PortProgressStub { int unk0, baseFile; };
 extern struct PortProgressStub GAME_PTR gProgress;
 __attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
-#define CHARA_COUNT 330  /* stock roster plus explicitly aliased native identities */
+#define CHARA_COUNT 420  /* stock roster, Beta 8 aliases and Beta 2.5 DLC (330..417) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
@@ -2218,7 +2218,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     return 1;
 }
 
-static unsigned int sExtendedParamTbl[320 * 4];
+static unsigned int sExtendedParamTbl[420 * 4];
 
 static const struct {
     int hp;
@@ -2377,6 +2377,17 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
         }
     } else {
         Port_Beta8ApplyMemberStats(sExtendedParamTbl, 320);
+        if (Port_HasBeta25DLC()) {
+            int c;
+            b25_load_dlc_stats();
+            for (c = 0; c < 88; c++) {
+                int cid = 330 + c;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)sBeta25DlcRuntimeStats[c].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)sBeta25DlcRuntimeStats[c].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)sBeta25DlcRuntimeStats[c].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
+            }
+        }
     }
 
     if (tbl4_out != NULL) {

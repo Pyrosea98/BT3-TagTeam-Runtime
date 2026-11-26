@@ -28,6 +28,7 @@ extern void Port_ModSelectTrace(int,int,int);
 extern int Port_ModSelectTakeMouse(void);
 extern int Port_Beta8FormList(int,int*,int);
 extern int Port_Beta8IsAnyTransform(int);
+extern int Port_HasBeta25DLC(void),Port_IsBeta25(void);
 extern int Port_RosterPotaraRead(int),Port_RosterPotaraWrite(int,int);
 static int ms_next_costume(int c,int current,int delta){int n=ChrTbl_WrapCostume(c,NULL),next=current,k;if(n<1||n>8)return current;for(k=0;k<n;k++){next=(next+(delta<0?-1:1)+n)%n;if(Port_Beta8CostumeSelectable(c,next)&&Port_ModSelectCostumeOk(c,next))return next;}return current;}
 static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].chara<0)return i;return -1;}
@@ -290,6 +291,21 @@ static int ms_catalog(MsView *v,int random){int i;
  }
  /* Verified fighters share IDs with stock menu markers: insert only after marker filtering. */
  {static const int ids[]={265,285,161,163,164,291,300,301,317,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,MS_FORMS);}}}
+ /* Separate Beta 2.5 Latino roster blocks (never mixed into Beta 8 cells) */
+ if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
+  static const int b25_cells[]={356,333,345,393,376,409,408,338,383,335,375,392,412,337,332,346,354,350,355,359,331,384,351,367,369,371,373,378,343,379,411,406,410,389,394,385,415,395};
+  int k,j,have;
+  for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
+   int cid=b25_cells[k];have=0;
+   for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   if(!have&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(cid,0)){
+    int at=v->roster_count++;v->roster[at]=cid;
+    memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
+    sMsCatalog[at].id=cid;
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,MS_FORMS);
+   }
+  }
+ }
  ms_sort_catalog(v);
  if(!v->roster_count)return 0;
  if(random&&v->roster_count<MS_ROSTER){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}

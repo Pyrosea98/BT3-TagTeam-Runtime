@@ -778,6 +778,59 @@ int Port_Beta8FormList(int id, int *out, int max) {
         src = sRilldForms; n = (int)(sizeof(sRilldForms) / sizeof(sRilldForms[0]));
     } else if (id == 260) {
         src = sGomahForms; n = (int)(sizeof(sGomahForms) / sizeof(sGomahForms[0]));
+    } else if (id >= 330 && id <= 417 && Port_HasBeta25DLC()) {
+        /* Separate Beta 2.5 blocks (never mixed into Beta 8 cells) */
+        static const int b25_goku_z[]     = { 408, 330, 396, 397 };
+        static const int b25_goku_dbs[]   = { 332, 344, 363, 364, 377, 401 };
+        static const int b25_vegeta_dbs[] = { 346, 347, 348, 349, 365, 366 };
+        static const int b25_trunks_dbs[] = { 354, 358 };
+        static const int b25_frieza_dbs[] = { 350, 404 };
+        static const int b25_black[]      = { 355, 357 };
+        static const int b25_zamasu[]     = { 359, 360, 417 };
+        static const int b25_vegetto[]    = { 331, 342, 362, 398, 402 };
+        static const int b25_gogeta[]     = { 384, 399 };
+        static const int b25_cabba[]      = { 351, 352 };
+        static const int b25_caulifla[]   = { 367, 368 };
+        static const int b25_kale[]       = { 369, 370, 400 };
+        static const int b25_kefla[]      = { 371, 372 };
+        static const int b25_toppo[]      = { 373, 374 };
+        static const int b25_angels[]     = { 343, 414, 413 };
+        static const int b25_broly_dbs[]  = { 379, 380, 381, 382 };
+        static const int b25_piccolo_sh[] = { 406, 407 };
+        static const int b25_cell_max[]   = { 410, 416 };
+        static const int b25_moro[]       = { 389, 390, 391 };
+        static const int b25_gas[]        = { 394, 403, 405 };
+        static const int b25_cumber[]     = { 385, 386 };
+        static const int b25_hearts[]     = { 415, 388, 387 };
+        static const int b25_kaioshin[]   = { 337, 336 };
+        static const int b25_apes[]       = { 345, 334, 339, 340, 341, 353, 361 };
+        switch (id) {
+        case 408: src = b25_goku_z;     n = 4; break;
+        case 332: src = b25_goku_dbs;   n = 6; break;
+        case 346: src = b25_vegeta_dbs; n = 6; break;
+        case 354: src = b25_trunks_dbs; n = 2; break;
+        case 350: src = b25_frieza_dbs; n = 2; break;
+        case 355: src = b25_black;      n = 2; break;
+        case 359: src = b25_zamasu;     n = 3; break;
+        case 331: src = b25_vegetto;    n = 5; break;
+        case 384: src = b25_gogeta;     n = 2; break;
+        case 351: src = b25_cabba;      n = 2; break;
+        case 367: src = b25_caulifla;   n = 2; break;
+        case 369: src = b25_kale;       n = 3; break;
+        case 371: src = b25_kefla;      n = 2; break;
+        case 373: src = b25_toppo;      n = 2; break;
+        case 343: src = b25_angels;     n = 3; break;
+        case 379: src = b25_broly_dbs;  n = 4; break;
+        case 406: src = b25_piccolo_sh; n = 2; break;
+        case 410: src = b25_cell_max;   n = 2; break;
+        case 389: src = b25_moro;       n = 3; break;
+        case 394: src = b25_gas;        n = 3; break;
+        case 385: src = b25_cumber;     n = 2; break;
+        case 415: src = b25_hearts;     n = 3; break;
+        case 337: src = b25_kaioshin;   n = 2; break;
+        case 345: src = b25_apes;       n = 7; break;
+        default: break;
+        }
     }
     if (src == NULL || out == NULL || max <= 0) {
         return 0;
@@ -1027,116 +1080,7 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
 
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if(Port_IsBeta25())return count; /* Beta 8 only */
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
- if (Port_HasBeta25DLC()) {
-     /* Curated Beta 2.5 -> Beta 8 cell mapping (CHRGRID_FORM_MAX = 7 per cell).
-        Each target cell has enough free slots so all listed forms fit cleanly. */
-     static const struct { int cell; int form; } b25_forms[] = {
-         /* Goku SSJ Dios (57, 0 orig -> 6 free): Goku DBS / UI */
-         {  57, 332 }, /* Goku Super Saiyajin Dios (B25) */
-         {  57, 344 }, /* Goku Super Saiyajin Blue */
-         {  57, 363 }, /* Goku Blue Kaioken */
-         {  57, 364 }, /* Goku Blue Perfecto */
-         {  57, 377 }, /* Goku Instinto Dominado */
-         {  57, 401 }, /* Goku UI Definitivo */
-         /* Goku Medio Peliculas Z (20, 3 orig -> 4 free) */
-         {  20, 408 }, /* Goku (Medio Peliculas Z) (B25) */
-         /* Vegeta (Fin) (34, 5 orig -> 2 free) */
-         {  34, 348 }, /* Vegeta Saiyajin Dios */
-         {  34, 349 }, /* Vegeta Super Saiyajin Blue */
-         /* Vegeta (Cell) (31, 3 orig -> 4 free) */
-         {  31, 365 }, /* Vegeta Blue Perfecto */
-         {  31, 366 }, /* Vegeta Blue Evolution */
-         {  31, 346 }, /* Vegeta Super Saiyajin (B25) */
-         {  31, 347 }, /* Vegeta Super Saiyajin2 (B25) */
-         /* Gohan (Joven) (14, 3 orig -> 4 free) */
-         {  14, 411 }, /* Gohan Bestia */
-         /* Piccoro (Fin) (23, 0 orig -> 6 free) */
-         {  23, 406 }, /* Piccoro (Fin) Definitivo */
-         {  23, 407 }, /* Piccoro (Fin) Orange */
-         {  23, 409 }, /* Piccoro (Medio) Saga Namek */
-         /* Trunks (Espada) (39, 4 orig -> 3 free) */
-         {  39, 354 }, /* Trunks Super Saiyajin 2 */
-         {  39, 358 }, /* Trunks Super Saiyajin Rage */
-         /* Vegetto (51, 5 orig -> 2 free) */
-         {  51, 342 }, /* Vegetto Ssj Saiyajin Dios */
-         {  51, 398 }, /* Vegetto Ultra Ego Instint */
-         /* Vegetto GT (215, 5 orig -> 2 free) */
-         { 215, 402 }, /* Vegetto Super Saiyajin 4 */
-         { 215, 362 }, /* Vegito SuperSaiyajin Dios */
-         /* Gogeta (110, 5 orig -> 2 free) */
-         { 110, 384 }, /* Gogeta Blue */
-         { 110, 399 }, /* Gogeta Ultra Ego Instint */
-         /* Gokhan (214, 4 orig -> 3 free): Kefla + Vegetto SSJ2 */
-         { 214, 371 }, /* Kefla */
-         { 214, 372 }, /* Kefla Super Saiyajin */
-         { 214, 331 }, /* Vegetto Super Saiyajin 2 (B25) */
-         /* Shallot (178, 3 orig -> 4 free): U6 Saiyans */
-         { 178, 351 }, /* Cabba */
-         { 178, 352 }, /* Cabba Super Saiyajin */
-         { 178, 367 }, /* Caulifla */
-         { 178, 368 }, /* Caulifla Super Saiyajin */
-         /* Zeno (164, 0 orig -> 6 free): Kale + U11 */
-         { 164, 369 }, /* Kale */
-         { 164, 370 }, /* Kale Saiyajin Legendario */
-         { 164, 400 }, /* Kale Controlada */
-         { 164, 373 }, /* Toppo */
-         { 164, 374 }, /* Toppo Hakaishin */
-         { 164, 378 }, /* Jiren Full Power */
-         /* Beerus (60, 0 orig -> 6 free): Angels */
-         {  60, 343 }, /* Wiss */
-         {  60, 414 }, /* Daishinkan */
-         {  60, 413 }, /* Merus */
-         /* Supremo Kaiosama (58, 2 orig -> 5 free): Goku Black & Zamasu */
-         {  58, 355 }, /* Black Goku Super Saiyajin */
-         {  58, 357 }, /* Black Goku Rose */
-         {  58, 359 }, /* Zamas */
-         {  58, 360 }, /* Zamas (Fusion) */
-         {  58, 417 }, /* Zamasu Fusion Corrupta */
-         /* Mecha Freezer (96, 0 orig -> 6 free): Golden & Black Freezer */
-         {  96, 350 }, /* Golden Freezer */
-         {  96, 404 }, /* Black Freezer */
-         /* Cell 1a Forma (105, 4 orig -> 3 free): Cell Max */
-         { 105, 410 }, /* Cell Max */
-         { 105, 416 }, /* Cell Max Perfecto */
-         /* Bio Broly (267, 0 orig -> 6 free): Broly DBS */
-         { 267, 379 }, /* Broly Base */
-         { 267, 380 }, /* Broly Ikary */
-         { 267, 381 }, /* Broly Super Saiyajin */
-         { 267, 382 }, /* Broly Super Saiyajin F.P */
-         /* Mira (273, 0 orig -> 6 free): SDBH Villains */
-         { 273, 395 }, /* Dark Fuu */
-         { 273, 387 }, /* Hearts Godslayer */
-         { 273, 388 }, /* Hearts Super */
-         { 273, 415 }, /* Hearts */
-         { 273, 385 }, /* Cumber */
-         { 273, 386 }, /* Cumber Super Saiyajin */
-         /* Xicor (194, 0 orig -> 6 free): DBS Manga Villains */
-         { 194, 389 }, /* Moro */
-         { 194, 390 }, /* Moro 73 Absorvido */
-         { 194, 391 }, /* Moro Ultra Instinto */
-         { 194, 394 }, /* Gas Heata */
-         { 194, 403 }, /* Gas Heata Berserk */
-         { 194, 405 }, /* Gas Heata Zombie */
-         /* Pan (186, 0 orig -> 6 free) & Videl (56, 0 orig -> 6 free) */
-         { 186, 412 }, /* Pan (B25) */
-         {  56, 392 }  /* Videl (B25) */
-     };
-     int k, j;
-     for (k = 0; k < (int)(sizeof(b25_forms)/sizeof(b25_forms[0])); k++) {
-         if (b25_forms[k].cell == chara && n < capacity) {
-             int have = 0;
-             /* Keep the base cell fighter at slot 0 when promoting a 0-form cell */
-             if (n == 0 && capacity >= 2) {
-                 forms[n++] = chara;
-             }
-             if (n >= capacity) break;
-             for (j = 0; j < n; j++) {
-                 if (forms[j] == b25_forms[k].form) { have = 1; break; }
-             }
-             if (!have) forms[n++] = b25_forms[k].form;
-         }
-     }
- }
+ /* Beta 2.5 fighters live in their own separate blocks in the modern roster, never mixed into Beta 8 cells. */
  return n;
 }
 extern void Port_TextPatch(void *section,int line,const char *name);
@@ -1432,6 +1376,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
+ if(base>=330&&base<=417&&target>=330&&target<=417&&Port_HasBeta25DLC())return 1;
  if(base==12&&target==316&&costume!=3)return 0;
  if(base==20&&target==232&&costume!=2)return 0;
  if(base==20&&target==165&&costume>=2)return 0;
@@ -1452,19 +1397,30 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
 int Port_Beta8SelectFormOwner(int id){if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id==295)return 91;if(id>=296&&id<=299)return 97;
 if(id>=330&&id<=417){
     switch(id){
-    case 332: case 344: case 363: case 377: case 401: return 3;
-    case 348: case 349: case 366: return 34;
-    case 350: case 404: return 91;
-    case 379: case 380: case 381: case 382: return 119;
-    case 355: case 357: case 359: case 360: return 39;
-    case 343: case 414: case 413: return 60;
-    case 378: case 373: case 374: return 100;
-    case 410: case 416: return 101;
-    case 389: case 390: case 391: return 113;
-    case 406: case 407: return 22;
-    case 411: return 14;
-    case 342: case 362: case 331: case 398: return 51;
-    case 384: case 399: return 110;
+    case 330: case 396: case 397: return 408;
+    case 344: case 363: case 364: case 377: case 401: return 332;
+    case 347: case 348: case 349: case 365: case 366: return 346;
+    case 358: return 354;
+    case 404: return 350;
+    case 357: return 355;
+    case 360: case 417: return 359;
+    case 342: case 362: case 398: case 402: return 331;
+    case 399: return 384;
+    case 352: return 351;
+    case 368: return 367;
+    case 370: case 400: return 369;
+    case 372: return 371;
+    case 374: return 373;
+    case 414: case 413: return 343;
+    case 380: case 381: case 382: return 379;
+    case 407: return 406;
+    case 416: return 410;
+    case 390: case 391: return 389;
+    case 403: case 405: return 394;
+    case 386: return 385;
+    case 388: case 387: return 415;
+    case 336: return 337;
+    case 334: case 339: case 340: case 341: case 353: case 361: return 345;
     default: return -1;
     }
 }
