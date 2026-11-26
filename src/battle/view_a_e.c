@@ -576,7 +576,7 @@ void Num_DrawEx(Flash *flash, NumStyle *style, char *a, char *b, s32 value) {
    characters). */
 static s32 ChrGrid_IsAdded(s32 id) {
 #ifdef PORT
-    return id >= 0xA5 && id <= 0x122;
+    return (id >= 0xA5 && id <= 0x122) || (id >= 330 && id <= 417);
 #else
     (void)id;
     return 0;

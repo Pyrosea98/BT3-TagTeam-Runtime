@@ -698,6 +698,7 @@ const char *Port_CharaName(int chara) {
     if(chara==329)return "Bardock Super Saiyajin Dios";
     static int tries;
 if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
+if (chara >= 330 && chara <= 417) { const char *n25 = Port_Beta25NameDirect(chara - 330 + 165); if (n25 && n25[0]) return n25; }
     const char *dragon=Port_Beta8DragonName(chara);if(dragon)return dragon;
     if(chara==291)return "Super Buu (Multiverse)";
     if(chara==292)return "Buu (Vegeta absorbed)";
@@ -897,6 +898,13 @@ long long Port_CharaPowerValue(int chara, int costume) {
 }
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
+    if (chara >= 330 && chara <= 417) {
+        const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
+        if (f25 && f25[0]) {
+            snprintf(out, cap, "%s", f25);
+            return 1;
+        }
+    }
     const char *label = B8PowerText(chara);
     long long power = Port_CharaPowerValue(chara, costume);
     if (label && strcmp(label, "MAX") == 0) {
@@ -1164,6 +1172,17 @@ int Port_CharaPowerText(int chara, int costume, unsigned short *out, int cap) {
         return 0;
     out[0] = 0xFEFF;
     n = skill_name_units(out + 1, cap - 2, label);
+    out[n + 1] = 0;
+    return 1;
+}
+
+int Port_CharaNameString(int chara, unsigned short *out, int cap) {
+    const char *name = Port_CharaName(chara);
+    int n;
+    if (cap < 2 || name == NULL || name[0] == '\0')
+        return 0;
+    out[0] = 0xFEFF;
+    n = skill_name_units(out + 1, cap - 2, name);
     out[n + 1] = 0;
     return 1;
 }

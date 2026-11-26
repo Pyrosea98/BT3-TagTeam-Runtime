@@ -260,6 +260,9 @@ static int b8_model_override(int chara,int costume,int damaged,int kind) {
 
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
+    if (chara >= 330 && chara <= 417) {
+        return Port_Beta25FileIdDirect(chara - 330 + 165, costume, damaged, kind);
+    }
     uint32_t transport;
     const B8Alias *alias;
     int i;
@@ -305,7 +308,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
 
 /* Source-verified added-character banks. They use the ISO's separate 46-entry
    rows, not the stock +character voice IDs (which overlap other resources). */
@@ -417,6 +420,19 @@ if(Port_IsBeta25()){
   }
   return -1;
  }
+ if(chara>=330&&chara<=417){
+  extern long Port_Beta25EntrySize(int entry);
+  int base=(chara-330)*26;
+  int cost=(costume>=0&&costume<4)?costume:0;
+  int entry=base+16+cost;
+  if(cost!=0&&Port_Beta25EntrySize(entry)<=16){
+   entry=base+16;
+  }
+  if(Port_Beta25EntrySize(entry)<=16){
+   return -1;
+  }
+  return (int)(0x40000000u|(4u<<24)|((unsigned)entry&0xFFFFFFu));
+ }
  if(chara==20&&costume==2)chara=231;else if(chara==231&&costume==2)costume=0;
  if(chara==301)return (int)(0x43000000u+6804u);
  b8_profile_route(&chara,&costume);
@@ -438,6 +454,7 @@ int Port_Beta8PortraitResolve(int chara,int costume,int legacy){int id=Port_Beta
 
 int Port_Beta8HasCharacter(int chara){
 if (Port_IsBeta25()) return Port_Beta25HasCharacter(chara);
+ if(chara>=330&&chara<=417)return Port_HasBeta25DLC();
  if(chara==301)return 1;
  int i;
  /* The separated entries (Yamu, Gokhan, Vegetto GT) and their split forms are aliases of stock
@@ -1009,7 +1026,35 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
 
 
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if(Port_IsBeta25())return count; /* Beta 8 only */
- int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);return n;
+ int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
+ if (Port_HasBeta25DLC()) {
+     static const struct { int cell; int form; } b25_forms[] = {
+         { 3, 332 }, { 3, 344 }, { 3, 363 }, { 3, 377 }, { 3, 401 },
+         { 34, 348 }, { 34, 349 }, { 34, 366 },
+         { 91, 350 }, { 91, 404 },
+         { 119, 379 }, { 119, 380 }, { 119, 381 }, { 119, 382 },
+         { 39, 355 }, { 39, 357 }, { 39, 359 }, { 39, 360 },
+         { 60, 343 }, { 60, 414 }, { 60, 413 },
+         { 100, 378 }, { 100, 373 }, { 100, 374 },
+         { 101, 410 }, { 101, 416 },
+         { 113, 389 }, { 113, 390 }, { 113, 391 },
+         { 22, 406 }, { 22, 407 },
+         { 14, 411 },
+         { 51, 342 }, { 51, 362 }, { 51, 331 }, { 51, 398 },
+         { 110, 384 }, { 110, 399 }
+     };
+     int k, j;
+     for (k = 0; k < (int)(sizeof(b25_forms)/sizeof(b25_forms[0])); k++) {
+         if (b25_forms[k].cell == chara && n < capacity) {
+             int have = 0;
+             for (j = 0; j < n; j++) {
+                 if (forms[j] == b25_forms[k].form) { have = 1; break; }
+             }
+             if (!have) forms[n++] = b25_forms[k].form;
+         }
+     }
+ }
+ return n;
 }
 extern void Port_TextPatch(void *section,int line,const char *name);
 /* One spelling/number convention across native menus, modern select, HUD and skill lists. */
@@ -1282,6 +1327,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    costumes keep their virtual lineage; no flattening to a global family list. */
 static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  int c=logical,k=outfit,i;const B8Alias*a;
+ if(logical>=330&&logical<=417)c=3;
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}
  k=b8_costume_alias(c,k);load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
@@ -1320,14 +1366,34 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  }
  return 0;
 }
-int Port_Beta8SelectFormOwner(int id){if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id==295)return 91;if(id>=296&&id<=299)return 97;static const int rows[][2]={{245,213},{292,291},{293,291},{294,291},{180,11},{191,66},{168,152},{173,118},{231,0},{188,77},{174,75},{176,73},{175,80},{228,71},{211,82},{196,121},{165,20},{232,1},{248,131},{217,131},{171,58},{200,3},{237,34},{202,34},{250,17},{166,51},{249,110},{172,110},{169,7},{233,7},{240,122},{236,122},{246,72},{243,81},{193,74},{227,64},{201,144},{54,110},{59,51},{160,159},{163,159},{182,13},{199,73},{244,29},{281,159},{282,178},{283,178},{284,13},{286,269},{287,260},{289,260},{290,269},{216,214},{218,214},{219,214},{220,215},{221,215},{222,215},{223,215},{225,224},{226,224},{229,224},{230,224},{235,234},{238,234},{239,234},{241,234}};int i;for(i=0;i<(int)(sizeof(rows)/sizeof(rows[0]));i++)if(rows[i][0]==id)return rows[i][1];return -1;}
+int Port_Beta8SelectFormOwner(int id){if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id==295)return 91;if(id>=296&&id<=299)return 97;
+if(id>=330&&id<=417){
+    switch(id){
+    case 332: case 344: case 363: case 377: case 401: return 3;
+    case 348: case 349: case 366: return 34;
+    case 350: case 404: return 91;
+    case 379: case 380: case 381: case 382: return 119;
+    case 355: case 357: case 359: case 360: return 39;
+    case 343: case 414: case 413: return 60;
+    case 378: case 373: case 374: return 100;
+    case 410: case 416: return 101;
+    case 389: case 390: case 391: return 113;
+    case 406: case 407: return 22;
+    case 411: return 14;
+    case 342: case 362: case 331: case 398: return 51;
+    case 384: case 399: return 110;
+    default: return -1;
+    }
+}
+static const int rows[][2]={{245,213},{292,291},{293,291},{294,291},{180,11},{191,66},{168,152},{173,118},{231,0},{188,77},{174,75},{176,73},{175,80},{228,71},{211,82},{196,121},{165,20},{232,1},{248,131},{217,131},{171,58},{200,3},{237,34},{202,34},{250,17},{166,51},{249,110},{172,110},{169,7},{233,7},{240,122},{236,122},{246,72},{243,81},{193,74},{227,64},{201,144},{54,110},{59,51},{160,159},{163,159},{182,13},{199,73},{244,29},{281,159},{282,178},{283,178},{284,13},{286,269},{287,260},{289,260},{290,269},{216,214},{218,214},{219,214},{220,215},{221,215},{222,215},{223,215},{225,224},{226,224},{229,224},{230,224},{235,234},{238,234},{239,234},{241,234}};int i;for(i=0;i<(int)(sizeof(rows)/sizeof(rows[0]));i++)if(rows[i][0]==id)return rows[i][1];return -1;}
 
 /* Expand only gauge rows in native memory; no original common-file bytes change. */
 int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
- static int extended[330*4];static const int donors[]={113,114,115,116,96,126,127,128,96,109,60,4,5,6,200,35,36,237,31,32,12,74,193,165,232,31,196,196,196,111,62,101,77,173,173,180,188,228,243};int i;
+ static int extended[418*4];static const int donors[]={113,114,115,116,96,126,127,128,96,109,60,4,5,6,200,35,36,237,31,32,12,74,193,165,232,31,196,196,196,111,62,101,77,173,173,180,188,228,243};int i;
  if(!rows||count<291)return rows;
  memcpy(extended,rows,291*16);
  for(i=0;i<39;i++)memcpy(extended+(291+i)*4,rows+donors[i]*4,16);
+ for(i=330;i<=417;i++)memcpy(extended+i*4,rows+3*4,16);
  Port_Beta8ApplyMemberStats(extended,330);
  {const int yaj[]={30000,100000,100000,3};memcpy(extended+301*4,yaj,16);}
  return extended;

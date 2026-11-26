@@ -8,6 +8,25 @@
 extern const char *Port_FileRoot(void);
 
 static int sIsBeta25 = -1;
+static int sHasBeta25DLC = -1;
+
+int Port_HasBeta25DLC(void) {
+    if (sHasBeta25DLC >= 0) {
+        return sHasBeta25DLC;
+    }
+    char path[512];
+    FILE *fp;
+
+    snprintf(path, sizeof(path), "%s/dlc/00000.bin", Port_FileRoot());
+    fp = fopen(path, "rb");
+    if (fp != NULL) {
+        fclose(fp);
+        sHasBeta25DLC = 1;
+        return 1;
+    }
+    sHasBeta25DLC = 0;
+    return 0;
+}
 
 int Port_IsBeta25(void) {
     if (sIsBeta25 >= 0) {
@@ -16,16 +35,32 @@ int Port_IsBeta25(void) {
     char path[512];
     FILE *fp;
 
-    /* Check for DLC directory, MOD.BIN or DLC.AFS */
-    snprintf(path, sizeof(path), "%s/dlc/00000.bin", Port_FileRoot());
+    /* Check for explicit marker */
+    snprintf(path, sizeof(path), "%s/.is_beta25", Port_FileRoot());
     fp = fopen(path, "rb");
     if (fp != NULL) {
         fclose(fp);
         sIsBeta25 = 1;
-        fprintf(stderr, "bt3: beta25: detected Beta 2.5 installation (via dlc/00000.bin)\n");
+        fprintf(stderr, "bt3: beta25: detected standalone Beta 2.5 installation (via .is_beta25)\n");
         return 1;
     }
 
+    /* Check import-receipt.json for Beta 2.5 SHA-256 (342f756b) */
+    snprintf(path, sizeof(path), "%s/import-receipt.json", Port_FileRoot());
+    fp = fopen(path, "rb");
+    if (fp != NULL) {
+        char buf[1024];
+        size_t n = fread(buf, 1, sizeof(buf) - 1, fp);
+        fclose(fp);
+        buf[n] = '\0';
+        if (strstr(buf, "342f756b") != NULL) {
+            sIsBeta25 = 1;
+            fprintf(stderr, "bt3: beta25: detected standalone Beta 2.5 installation (via import-receipt.json)\n");
+            return 1;
+        }
+    }
+
+    /* Standalone disk checks */
     snprintf(path, sizeof(path), "%s/disc/BIN/MOD.BIN", Port_FileRoot());
     fp = fopen(path, "rb");
     if (fp != NULL) {
@@ -69,8 +104,8 @@ static long b25_entry_size(int entry) {
     return Port_Beta25EntrySize(entry);
 }
 
-int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
-    if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
+int Port_Beta25FileIdDirect(int chara, int costume, int damaged, int kind) {
+    if (chara < B25_FIRST_CID || chara > B25_LAST_CID) {
         return -1;
     }
     int base = (chara - B25_FIRST_CID) * B25_STRIDE;
@@ -109,9 +144,16 @@ int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
     return (int)(0x40000000u | (4u << 24) | ((unsigned)entry & 0xFFFFFFu));
 }
 
+int Port_Beta25FileId(int chara, int costume, int damaged, int kind) {
+    if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
+        return -1;
+    }
+    return Port_Beta25FileIdDirect(chara, costume, damaged, kind);
+}
+
 /* 1 when DLC fighter `chara` has a model of color `costume` (0..3); fighters of the disc always do. */
 int Port_Beta25HasCostume(int chara, int costume) {
-    if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
+    if (chara < B25_FIRST_CID || chara > B25_LAST_CID) {
         return 1;
     }
     if (costume < 0 || costume > 3) {
@@ -160,11 +202,10 @@ int Port_Beta25HasCharacter(int chara) {
     return 0;
 }
 
-int Port_Beta25CostumeCount(int chara, int *costume) {
-    if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
+int Port_Beta25CostumeCountDirect(int chara, int *costume) {
+    if (chara < B25_FIRST_CID || chara > B25_LAST_CID) {
         return -1;
     }
-    /* The colors it has: up to its last model (58 of the 2.5's fighters have fewer than four). */
     int n = 1, k;
     for (k = 0; k < 4; k++) {
         if (b25_entry_size((chara - B25_FIRST_CID) * B25_STRIDE + k) > 16) {
@@ -177,12 +218,27 @@ int Port_Beta25CostumeCount(int chara, int *costume) {
     return n;
 }
 
-const char *Port_Beta25CharaName(int chara) {
+int Port_Beta25CostumeCount(int chara, int *costume) {
+    if (!Port_IsBeta25() || chara < B25_FIRST_CID || chara > B25_LAST_CID) {
+        return -1;
+    }
+    return Port_Beta25CostumeCountDirect(chara, costume);
+}
+
+const char *Port_Beta25NameDirect(int chara) {
     const Beta25ChrInfo *info = b25_find(chara);
     return info != NULL ? info->name : "";
 }
 
-const char *Port_Beta25CharaForm(int chara) {
+const char *Port_Beta25FormDirect(int chara) {
     const Beta25ChrInfo *info = b25_find(chara);
     return info != NULL ? info->form : "";
+}
+
+const char *Port_Beta25CharaName(int chara) {
+    return Port_Beta25NameDirect(chara);
+}
+
+const char *Port_Beta25CharaForm(int chara) {
+    return Port_Beta25FormDirect(chara);
 }

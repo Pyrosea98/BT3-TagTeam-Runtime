@@ -997,7 +997,19 @@ void CharSel_Draw(void) {
         Flash_ClipSetAlpha(f, &ref, gCharSel->faceAlpha[i]);
         Flash_ClipSetFlags(f, &ref, 0x80, (u8)gCharSel->faceMask);
         Flash_FindLabel(f, NULL, i ? "mc_name_text_r" : "mc_name_text_l", &ref);
+#ifdef PORT
+        {
+            extern int Port_CharaNameString(int, unsigned short *, int);
+            extern void TextBox_AttachString(MFlash *, MFlashRef *, s32, s32, u16 *, MTextBox *);
+            static u16 nameStr[2][48];
+            if (Port_CharaNameString(gCharSel->side[i]->chara, nameStr[i], 48))
+                TextBox_AttachString(f, &ref, 0, 0, nameStr[i], &gCharSel->nameBox[i]);
+            else
+                TextBox_AttachLine(f, &ref, 0, 0, gCharSel->side[i]->chara, &gCharSel->nameBox[i]);
+        }
+#else
         TextBox_AttachLine(f, &ref, 0, 0, gCharSel->side[i]->chara, &gCharSel->nameBox[i]);
+#endif
         Flash_FindLabel(f, NULL, i ? "mc_form_text_r" : "mc_form_text_l", &ref);
 #ifdef PORT
         {
