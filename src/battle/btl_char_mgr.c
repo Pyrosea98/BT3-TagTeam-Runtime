@@ -2195,6 +2195,7 @@ int Port_AssistQteSample(int objectId,int*anim,float*ratio){
  p=BtlAnim_GetProgress(c);if(!(p>=0&&p<=1000000))return 0;
  *anim=a;*ratio=p>1?1:p;return 1;
 }
-#endif#ifdef PORT
+#endif
+#ifdef PORT
 int Port_ScenarioActorForm(int who){BtlMgrChr*c=who>=0&&who<BtlChar_GetCount()?BtlChar_Get(who):NULL;return c?BtlMember_GetActive(c)->chara:-1;}
 #endif

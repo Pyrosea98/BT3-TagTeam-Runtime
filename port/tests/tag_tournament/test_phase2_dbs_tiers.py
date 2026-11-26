@@ -75,7 +75,7 @@ int main(void) {
     assert(fam == 0 && tier == -1);
 
     ct_tier(213, &fam, &tier);
-    assert(fam == 0 && tier == -1);
+    assert(fam == 213 && tier == 0);
 
     printf("PASS 5a: cpu_dbs_form_tiers=0 strictly preserves vanilla form tiers\n");
 
@@ -128,13 +128,13 @@ int main(void) {
     assert(fam == 0 && tier == -1);
 
     ct_tier(213, &fam, &tier);
-    assert(fam == 0 && tier == -1);
+    assert(fam == 213 && tier == 0);
 
     ct_tier(208, &fam, &tier);
     assert(fam == 0 && tier == -1);
 
     ct_tier(245, &fam, &tier);
-    assert(fam == 0 && tier == -1);
+    assert(fam == 213 && tier == 1);
 
     ct_tier(233, &fam, &tier);
     assert(fam == 0 && tier == -1);

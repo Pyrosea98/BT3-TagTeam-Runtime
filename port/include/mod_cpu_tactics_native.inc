@@ -457,7 +457,6 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   sCpuChain[who]=jump;
   fprintf(stderr,"bt3: cpu transform: actor%d slot%d destino%d power %lld vs %lld, health %d vs %d, jump%d rama%d paso%d actual%d\n",who,best,bestDest,ownPow,enemyPow,ownHp,enemyHp,jump,family,tier,current);
  }
- return best; }
  return best;
 }
 static void Port_CpuTacticsQueued(BtlActJChr *c,int slot,int success){

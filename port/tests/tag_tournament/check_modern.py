@@ -1,8 +1,10 @@
 from pathlib import Path
-import subprocess,tempfile
+import re, subprocess, tempfile
 r=Path(__file__).resolve().parents[3];source=(r/'port/include/mod_select_game.inc').read_text(encoding='utf-8')
 def extract(name):
- a=source.index('static int '+name+'(');i=source.index('{',a)+1;depth=1
+ m=re.search(r'static\s+[^;{()]+?\s*\*?\s*' + re.escape(name) + r'\s*\(', source)
+ if not m: raise ValueError('substring not found: ' + name)
+ a=m.start();i=source.index('{',a)+1;depth=1
  while depth:depth+=(source[i]=='{')-(source[i]=='}');i+=1
  return source[a:i]
 code=r"""
@@ -17,6 +19,8 @@ extern "C" int Port_NetActive(){return 0;}
 extern "C" void Port_TagTourHudState(int,int,int,int){}
 extern "C" int Port_ModSelectCostumeOk(int c,int k){return c>=0&&c<302&&k>=0&&k<8;}
 extern "C" int Port_ModSelectCommit(const MsView*){normalCommits++;return 1;}
+typedef struct {int valid,chara,costume;} MsLastPick;
+static MsLastPick *ms_last_pick(const MsView *v,int slot){(void)v;(void)slot;return NULL;}
 """+extract('ms_tour_init')+extract('ms_commit_draft')+r"""
 int main(){
  for(int size=1;size<=5;size++)for(int players=0;players<=4;players++)for(int assignment=0;assignment<256;assignment++){

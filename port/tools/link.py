@@ -94,8 +94,9 @@ def main():
     r = link(objs, [str(B / "gen/stubs.c")])
     errs = [l for l in r.stderr.splitlines() if "multiple definition" in l or "undefined reference" in l or "rror" in l or (MAC and "duplicate symbol" in l)]
     print(f"{len(need)} stubs; link {'OK -> ' + str(EXE.relative_to(ROOT)) if r.returncode == 0 else 'FAILED'}; {len(errs)} error lines")
-    for l in errs[:12]:
-        print("  " + l[-160:])
+    (B / "link_errors.txt").write_text(r.stderr)
+    for l in errs[:30]:
+        print("  " + l)
     if r.returncode == 0:
         # where the game's own variables lie in this program (for the state checksum; port/src/gs/state.c)
         d = subprocess.run([sys.executable, str(ROOT / "port/tools/make_state.py")], capture_output=True, text=True)

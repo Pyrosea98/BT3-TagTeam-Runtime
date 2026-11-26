@@ -40,6 +40,12 @@ extern "C" int Port_TagTourConfig(int) { return 0; }
 
 static int sMockMode = 0;
 extern "C" int Battle_GetMode(void) { return sMockMode; }
+extern "C" void Battle_SetBgm(int) {}
+extern "C" void Battle_SetStartStage(int) {}
+extern "C" int Port_ScenarioBgm(void) { return -1; }
+extern "C" int Port_ScenarioStage(void) { return -1; }
+extern "C" int Port_ScenarioActive(void) { return 0; }
+extern "C" void Port_ModSelectPublish(void*) {}
 static int sProgressBuf[500];
 extern "C" void *gProgress = sProgressBuf;
 

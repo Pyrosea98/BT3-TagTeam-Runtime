@@ -1146,9 +1146,12 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
 
 #ifdef PORT
     {
-        extern void Port_Beta25NoteCell(int cell, const int *forms, int count);
-        for (i = 0; i < *inCount; i++) {
-            Port_Beta25NoteCell(i, (const int *)in[i].form, in[i].formCount);
+        extern int Port_IsBeta25(void);
+        extern void Port_Beta25NoteCell(int cell, const int *forms, int count) __attribute__((weak));
+        if (Port_IsBeta25 && Port_IsBeta25() && Port_Beta25NoteCell) {
+            for (i = 0; i < *inCount; i++) {
+                Port_Beta25NoteCell(i, (const int *)in[i].form, in[i].formCount);
+            }
         }
     }
 #endif
@@ -1209,11 +1212,6 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
     if (pad != 0) {
         pad -= *outCount;
         for (i = 0; i < pad; i++) {
-#ifdef PORT
-            if (*outCount >= 165) {
-                break; /* 165 is not a whole number of rows of 7: the last row stays short */
-            }
-#endif
             out[*outCount].id = CHRGRID_ID_EMPTY;
             out[*outCount].formCount = 0;
             (*outCount)++;
