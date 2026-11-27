@@ -16,9 +16,12 @@ struct MhTiming {
 struct MhConfig {float background;bool portraits,owner,countdown,timer,es;int controls;};
 static MhConfig sMhConfig;
 extern "C" int Port_IsBeta25(void); /* plat_beta25.c */
+extern "C" int Port_Beta8PortraitFileId(int chara,int costume);
+extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,int*);
 struct MhPortrait {int key,stamp;SDL_GPUTexture *tex;bool stock;};
 static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
+ if(cid==445||cid==446){cid=(cid==445)?39:40;costume=0;}
  int key=cid*256+(costume&255)+1,slot=0;char path[700];uint32_t shape[2];FILE *f;uint8_t *rgba;
  for(int i=0;i<48;i++){if(sMhPortrait[i].key==key){sMhPortrait[i].stamp=sMhStamp;if(stock)*stock=sMhPortrait[i].stock;return sMhPortrait[i].tex;}if(sMhPortrait[i].stamp<sMhPortrait[slot].stamp)slot=i;}
  if(sMhPortrait[slot].tex)Ui_TextureFree(sMhPortrait[slot].tex);
@@ -33,6 +36,31 @@ static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
   rgba=(uint8_t*)SDL_malloc(bytes);if(!rgba){fclose(f);break;}
   if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);continue;}
   fclose(f);sMhPortrait[slot].tex=Ui_Texture(rgba,shape[0],shape[1]);sMhPortrait[slot].stock=k>=1;break;
+ }
+ if(!sMhPortrait[slot].tex&&cid>=330&&cid<=450){
+  int pid=Port_Beta8PortraitFileId(cid,costume);
+  if(pid>=0){
+   unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
+   if(volume>=3&&volume<=7){
+    const char*dir=volume==3?"pak3us3":volume==4?"pak3us4":volume==6?"p25_1":volume==7?"p25_2":"dlc";
+    snprintf(path,sizeof(path),"%s/%s/%05u.bin",Port_FileRoot(),dir,entry);
+    FILE*df=fopen(path,"rb");
+    if(df){
+     fseek(df,0,SEEK_END);long n=ftell(df);rewind(df);
+     if(n>0&&n<=16*1024*1024){
+      auto*raw=(unsigned char*)malloc(n);
+      if(raw){
+       if(fread(raw,1,n,df)==(size_t)n){
+        unsigned char*p=nullptr;int w=0,h=0;
+        if(MenuLabels_PortraitRgba(raw,n,&p,&w,&h)){sMhPortrait[slot].tex=Ui_Texture(p,w,h);sMhPortrait[slot].stock=true;}
+       }
+       free(raw);
+      }
+     }
+     fclose(df);
+    }
+   }
+  }
  }
  if(stock)*stock=sMhPortrait[slot].stock;return sMhPortrait[slot].tex;
 }

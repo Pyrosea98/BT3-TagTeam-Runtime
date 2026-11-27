@@ -852,7 +852,6 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363 };
         static const int b25_goku_ui[]    = { 422, 377, 401 };
         static const int b25_vegeta_dbs[] = { 423, 346, 424, 348, 349, 366 };
-        static const int b25_vegeta_ext[] = { 365, 347 };
         static const int b25_trunks_dbs[] = { 445, 446, 354, 358 };
         static const int b25_frieza_dbs[] = { 435, 436, 437, 438, 439, 350 };
         static const int b25_black[]      = { 426, 355, 357 };
@@ -881,7 +880,6 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 418: src = b25_goku_dbs;   n = 7; break;
         case 422: src = b25_goku_ui;    n = 3; break;
         case 423: src = b25_vegeta_dbs; n = 6; break;
-        case 365: src = b25_vegeta_ext; n = 2; break;
         case 445: src = b25_trunks_dbs; n = 4; break;
         case 435: src = b25_frieza_dbs; n = 6; break;
         case 426: src = b25_black;      n = 3; break;
@@ -1564,7 +1562,6 @@ if(id>=330&&id<=450){
     case 419: case 420: case 421: case 332: case 344: case 363: return 418;
     case 377: case 401: return 422;
     case 346: case 424: case 348: case 349: case 366: return 423;
-    case 347: return 365;
     case 446: case 354: case 358: return 445;
     case 436: case 437: case 438: case 439: case 350: return 435;
     case 441: case 442: case 443: case 411: return 440;
