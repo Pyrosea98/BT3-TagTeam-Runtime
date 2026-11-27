@@ -1601,14 +1601,20 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
     break;
    }
   }
-  /* Inject one-step-down form into slot 2 (if free) for 330..417 DLC top/mid forms */
+  /* Inject one-step-down (slot 2) and two-step-down/mid form (slot 1, if free) for 330..450 */
   {
-   static const struct { int id; unsigned char prev; } b25p[] = {
-    {363,179},{344,167},{401,212},{377,83},{366,184},{349,183},{357,190},
-    {382,216},{381,215},{370,235},{391,225},{405,238},{387,223},{368,202}
+   static const struct { int id; unsigned char prev1, prev2; } b25p[] = {
+    {363,179,167},{344,167, 74},{401,212,179},{377, 83,167},{366,184,183},{349,183, 63},{357,190,255},
+    {382,216,215},{381,215,255},{370,235,255},{391,225,255},{405,238,229},{387,223,255},{368,202,255},
+    {407,241,255},{358,189, 40},{430,177, 52},{342,166, 52},{384, 62, 59},{433, 58, 53},{432, 59, 53},
+    {439, 94, 93},{411, 21, 18},{443, 19, 18},{330,232,231}
    };
    for(k=0;k<(int)(sizeof(b25p)/sizeof(b25p[0]));k++){
-    if(b25p[k].id==source&&p[0x9a]==255){p[0x9a]=b25p[k].prev;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;break;}
+    if(b25p[k].id==source){
+     if(p[0x9a]==255&&b25p[k].prev1!=255){p[0x9a]=b25p[k].prev1;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;}
+     if(p[0x99]==255&&b25p[k].prev2!=255){p[0x99]=b25p[k].prev2;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;}
+     break;
+    }
    }
   }
   /* Also ensure Vegeta Super chain never keeps slot 72 (425) in BtlParam */

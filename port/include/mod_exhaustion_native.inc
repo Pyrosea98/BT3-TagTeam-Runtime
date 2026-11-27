@@ -206,7 +206,29 @@ void Port_FormExhaustionTick(void) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
                 int mappedNeed = ((cid >= 291 && cid <= 299) || cid == 95 || cid == 97 || (cid >= 330 && cid <= 450));
-                if (targetDest >= 0) {
+                int curFam = fam, curTier = tier;
+                /* Multi-tier stepped collapse for all fighters with 3+ forms (Beta 8 & Beta 2.5):
+                   HP >= 55% -> 1 form down (tier - 1);
+                   HP 20..54% -> 2+ forms down to an intermediate form (0 < dt < tier - 1) without hitting base;
+                   HP < 20%  -> straight to base (dt == 0). */
+                if (hpPct < 55 && curFam > 0 && curTier >= 2) {
+                    int midSlot = -1, midTier = -1, baseSlot = -1, baseDest = -1;
+                    for (s = 0; s < 4; s++) {
+                        int dest = BtlParam_GetSlotId(chr, s);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
+                        if (dest >= 0 && dest != 255 && dest != cid) {
+                            int df, dt;
+                            ct_tier(dest, &df, &dt);
+                            if (df == curFam && dt == 0) { baseSlot = s; baseDest = dest; }
+                            else if (df == curFam && dt > 0 && dt < curTier - 1) {
+                                if (midSlot < 0 || dt < midTier) { midSlot = s; midTier = dt; targetDest = dest; }
+                            }
+                        }
+                    }
+                    if (hpPct >= 20 && midSlot >= 0) foundSlot = midSlot;
+                    else if (hpPct < 20 && baseSlot >= 0) { foundSlot = baseSlot; targetDest = baseDest; }
+                }
+                if (foundSlot < 0 && targetDest >= 0) {
                     for (s = 0; s < 4; s++) {
                         int dest = BtlParam_GetSlotId(chr, s);
                         if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
@@ -216,11 +238,11 @@ void Port_FormExhaustionTick(void) {
                         }
                     }
                 }
-                /* Fallback 1: if no direct slot to targetDest, choose lower form (when HP >= 35%) or base (when HP < 35%) */
+                /* Fallback 1: if no direct slot to targetDest, choose 1 form down (HP >= 55%), mid form (HP 20..54%), or base (HP < 20%) */
                 if (foundSlot < 0) {
-                    int curFam = fam, curTier = tier;
                     int bestTier = -1;
-                    int preferLower = (hpPct >= 35);
+                    int preferBase = (hpPct < 20);
+                    int preferMid = (hpPct >= 20 && hpPct < 55);
                     for (s = 0; s < 4; s++) {
                         int dest = BtlParam_GetSlotId(chr, s);
                         if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
@@ -228,10 +250,12 @@ void Port_FormExhaustionTick(void) {
                             int df, dt;
                             ct_tier(dest, &df, &dt);
                             if (df == curFam && dt >= 0 && dt < curTier) {
-                                if ((preferLower && dt > bestTier) || (!preferLower && (bestTier < 0 || dt < bestTier))) {
-                                    bestTier = dt;
-                                    foundSlot = s;
-                                    targetDest = dest;
+                                if (preferBase) {
+                                    if (bestTier < 0 || dt < bestTier) { bestTier = dt; foundSlot = s; targetDest = dest; }
+                                } else if (preferMid && dt > 0 && dt < curTier - 1) {
+                                    if (bestTier < 0 || dt < bestTier) { bestTier = dt; foundSlot = s; targetDest = dest; }
+                                } else if (dt > bestTier) {
+                                    bestTier = dt; foundSlot = s; targetDest = dest;
                                 }
                             }
                         }
