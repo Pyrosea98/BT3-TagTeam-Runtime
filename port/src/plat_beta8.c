@@ -419,6 +419,13 @@ static void load_voices(void){
 }
 int Port_Beta8VoiceFileId(int chara,int language){
 if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
+ if(chara>=330&&chara<=417)return Port_Beta25FileIdDirect(chara-330+165,0,0,6);
+ if(chara>=418&&chara<=450){
+  int slot=b25_stock_slot(chara);
+  int leg=(language?0xC7B:0xBDA)+slot;
+  if(b25_p25_size(leg)<=16)leg=0xBDA+slot;
+  return b25_p25_id(leg);
+ }
  if(chara==329)chara=73;
  if(chara==301&&language>=0&&language<=1)return (int)(0x43000000u+6805u+(unsigned)language);
  int i,alternate=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL)chara=a->chara;if(chara<0||language<0||language>1)return -1;
@@ -1575,7 +1582,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    {435, { 92, 93, 94, 95}, {1,1,1,1}, {0,0,0,0}, {1,2,2,3}, 0},
    {436, { 93, 94, 95, 91}, {1,1,1,0}, {0,0,0,1}, {1,2,2,1}, 0},
    {437, { 94, 95,185, 91}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
-   {438, { 95,185,255, 91}, {1,1,0,0}, {0,0,0,1}, {1,3,0,1}, 0},
+   {438, { 95,185,255, 91}, {1,1,0,0}, {0,0,0,1}, {1,2,0,1}, 0},
    {439, {185,255, 94, 91}, {1,0,0,0}, {0,0,1,1}, {2,0,1,1}, 0},
    {350, {255, 94, 95, 91}, {0,0,0,0}, {0,1,1,1}, {0,1,1,1}, 255},
    /* Gohan Color 2 -> SSJ -> SSJ2 -> Definitivo -> Bestia */
