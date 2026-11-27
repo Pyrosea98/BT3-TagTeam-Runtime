@@ -30,17 +30,14 @@ static bool ms_snapshot(MsView &v){
 }
 // Render-thread caches use original selection chips, never cropped overhead faces.
 struct MsArt {int key,stamp;SDL_GPUTexture *tex;};
-static MsArt sMsArt[128];static int sMsArtStamp;
+static MsArt sMsArt[512];static int sMsArtStamp;
 static SDL_GPUTexture *ms_art(int cid,bool stage=false){
- int key=cid+1+(stage?1000:0),slot=0;char path[700];uint32_t wh[2];
- for(int i=0;i<128;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
+ if(!stage&&(cid==445||cid==446))cid=(cid==445)?39:40;
+ int key=cid+1+(stage?10000:0),slot=0;char path[700];uint32_t wh[2];
+ for(int i=0;i<512;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
  if(sMsArt[slot].tex)Ui_TextureFree(sMsArt[slot].tex);sMsArt[slot]={key,++sMsArtStamp,nullptr};
  snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);FILE*f=fopen(path,"rb");
  if(!f&&!stage&&cid>=330&&cid<=450){
-  if(cid==445||cid==446){
-   sMsArt[slot].tex=ms_art(cid==445?39:40,false);
-   return sMsArt[slot].tex;
-  }
   int pid=Port_Beta8PortraitFileId(cid,0);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
