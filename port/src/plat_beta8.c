@@ -1350,6 +1350,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if((source==39||source==40||source==312)&&target==193)return (costume<=2)?255:313;
  if((source>=91&&source<=95)&&target==96)return (costume!=4)?255:295;
  if(source==94&&target==95)return (costume==5)?255:95;
+ if((source==31||source==32)&&costume==0&&target==33)return 255;
  if(source==284&&target==46)return 13;
  return Port_Beta8FormTarget(source,target);
 }
@@ -1442,6 +1443,9 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==75&&costume==0){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
   p[0xac]=255;
+ }
+ if((source==31||source==32)&&costume==0){
+  for(j=0;j<4;j++)if(p[0x98+j]==33){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
  }
  if(source==29){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
@@ -1649,6 +1653,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==79&&(costume==0||costume==1))return 0;
  if((base==71||base==80)&&(costume==0||costume==1))return 0;
  if((base==75||base==190||base==323||base==324)&&costume==0)return 0;
+ if(base==31&&costume==0&&target==33)return 0;
  if(base==1&&costume==4)return target==232;
  if(base==91){if(costume!=4&&target==295)return 0;if(costume==5&&target==95)return 0;}
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
