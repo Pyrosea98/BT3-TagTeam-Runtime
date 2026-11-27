@@ -1358,7 +1358,7 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if(source==112&&target==113&&!Port_Beta8CostumeSelectable(113,costume))return 0;
  if(source==121&&target==196)return 0;
  if(source==316&&target==12)return 3;
- if((source==29||source==309||source==310||source==318||source==244)&&(target==309||target==310||target==318||target==244))return 5;
+ if((source==29||source==309||source==310||source==318||source==244)&&(target==309||target==310||target==318||target==244))return costume==3?3:5;
  if(source==11&&target==180&&costume==3)return 0;
  if(target==202&&costume==3)return 2;
  if(source==202&&target==34&&costume==2)return 3;
@@ -1369,7 +1369,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if((source==1||source==232)&&(target==1||target==232))return costume;
  if(source==29&&target==311)return 4;
  if(source==29&&target==30)return 2;
- if((source==309||source==310||source==244||source==318)&&target==29)return 5;
+ if((source==309||source==310)&&target==29)return costume==3?3:5;
+ if((source==244||source==318)&&target==29)return 5;
  if(source==311&&target==29)return 4;
  if(source==30&&target==29)return 2;
  if((b25_is_goku_dbs(source)&&b25_is_goku_dbs(target))||(b25_is_vegeta_dbs(source)&&b25_is_vegeta_dbs(target))||(b25_is_gohan_dbs(source)&&b25_is_gohan_dbs(target)))return costume;
@@ -1426,12 +1427,16 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
   p[0xac]=255;
   if(costume==2){p[0x98]=30;p[0x9c]=1;p[0xa4]=3;p[0xac]=0;}
+  else if(costume==3){p[0x98]=31;p[0x9c]=1;p[0xa4]=2;p[0x99]=32;p[0x9d]=1;p[0xa5]=2;p[0xac]=0;}
   else if(costume==4){p[0x98]=33;p[0x9c]=1;p[0xa4]=2;p[0xac]=0;}
   else if(costume==5){
    const unsigned char targets[4]={31,32,196,122};
    for(j=0;j<4;j++){p[0x98+j]=targets[j];p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=targets[j]==196?4:2;p[0xa8+j]=255;}
    p[0xac]=0;
   }
+ }
+ if((source==309||source==310)&&costume==3){
+  for(j=0;j<4;j++)if(p[0x98+j]==196||p[0x98+j]==122){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
  }
  if(source==79&&(costume==0||costume==1)){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
@@ -1609,8 +1614,9 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(costume==1&&b25_is_vegeta_dbs(base)&&target==366)return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
  if(base==29){
-  if(costume==0||costume==1||costume==3)return 0;
+  if(costume==0||costume==1)return 0;
   if(costume==2)return target==30;
+  if(costume==3)return target==309||target==310;
   if(costume==4)return target==311;
   if(costume==5)return target==309||target==310||target==318||target==244;
  }
