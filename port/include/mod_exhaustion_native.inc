@@ -64,14 +64,16 @@ void Port_FormExhaustionTick(void) {
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
-        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164);
+        int low_drain = (cid == 378 || cid == 380 || cid == 381 || cid == 382 || cid == 407 ||
+                         norm == 213 || norm == 215 || norm == 216 || norm == 217 || norm == 242);
+        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 443 && norm != 241 && norm != 21);
 
-        /* 1. Passive Ki drain: 40 Ki/s = 2 Ki every 3 frames at 60 fps (gentle, non-punishing) */
+        /* 1. Passive Ki drain: 40 Ki/s = 2 Ki every 3 frames (half for Broly/Jiren/Piccolo Orange; none for Gohan Def/Piccolo Def) */
         if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             sDrainFrame[i]++;
             if ((sDrainFrame[i] % 3) == 0 && ki > 0) {
-                ki -= 2;
+                ki -= (low_drain ? 1 : 2);
                 if (ki < 0) ki = 0;
                 *(int*)((unsigned char*)g + 12) = ki;
             }
@@ -157,7 +159,8 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 252) targetDest = 195;               /* Zamasu Fusion Corrupta -> Zamasu Fusion */
             }
             else if (is_golden) {
-                targetDest = 94; /* Golden Freezer -> Forma Final */
+                if (cid == 350) targetDest = (hpPct >= 45) ? 439 : 438; /* Golden Freezer -> 100% or Forma Final */
+                else targetDest = 94; /* Golden Freezer -> Forma Final */
             }
             else if (is_cell_sp) {
                 /* Cell Super Perfecto / Cell Max Perfecto */
@@ -213,19 +216,23 @@ void Port_FormExhaustionTick(void) {
                         }
                     }
                 }
-                /* Fallback 1: if no direct slot to targetDest, find lower tier slot in same family */
+                /* Fallback 1: if no direct slot to targetDest, choose lower form (when HP >= 35%) or base (when HP < 35%) */
                 if (foundSlot < 0) {
                     int curFam = fam, curTier = tier;
+                    int bestTier = -1;
+                    int preferLower = (hpPct >= 35);
                     for (s = 0; s < 4; s++) {
                         int dest = BtlParam_GetSlotId(chr, s);
                         if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
                         if (dest >= 0 && dest != 255 && dest != cid) {
                             int df, dt;
                             ct_tier(dest, &df, &dt);
-                            if (df == curFam && dt < curTier) {
-                                foundSlot = s;
-                                targetDest = dest;
-                                break;
+                            if (df == curFam && dt >= 0 && dt < curTier) {
+                                if ((preferLower && dt > bestTier) || (!preferLower && (bestTier < 0 || dt < bestTier))) {
+                                    bestTier = dt;
+                                    foundSlot = s;
+                                    targetDest = dest;
+                                }
                             }
                         }
                     }

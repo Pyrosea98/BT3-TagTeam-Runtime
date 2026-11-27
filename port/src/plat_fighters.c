@@ -706,11 +706,11 @@ if (chara >= 418 && chara <= 450) {
         "Black Goku[7]", "Jiren[80]", "Hit[55]", "Bills[160]",
         "Vegetto Blue[160]", "Gogeta Super Saiyajin 2[45]", "Gogeta Super Saiyajin 3[45]",
         "Gogeta Super Saiyajin Dios[80]", "Vegeta Super Saiyajin 3[25]",
-        "Freezer 1ª Forma (Color 3)[7]", "Freezer 2ª Forma (Color 3)[7]", "Freezer 3ª Forma (Color 3)[7]",
-        "Freezer Forma Final (Color 3)[7]", "Freezer 100% De Poder (Color 3)[7]",
+        "Freezer 1ª Forma (Super)[7]", "Freezer 2ª Forma (Super)[7]", "Freezer 3ª Forma (Super)[7]",
+        "Freezer Forma Final (Super)[7]", "Freezer 100% De Poder (Super)[7]",
         "Gohan (Dragon Ball Super)[7]", "Gohan (DBS) Super Saiyajin[15]", "Gohan (DBS) Super Saiyajin 2[15]", "Gohan (DBS) Definitivo[35]",
-        "Piccoro (Fin Color 3)[7]", "Trunks (DBS)[7]", "Trunks (DBS) Super Saiyajin[15]",
-        "Vegetto (Color 1)[35]", "Super Vegetto (Color 1)[45]", "Gogeta (Color 1)[25]", "Super Gogeta (Color 1)[45]"
+        "Piccolo (Super)[7]", "Trunks (DBS)[7]", "Trunks (DBS) Super Saiyajin[15]",
+        "Vegetto (Super)[35]", "Super Vegetto (Super)[45]", "Gogeta (Super)[25]", "Super Gogeta (Super)[45]"
     };
     return kB25StockNames[chara - 418];
 }
