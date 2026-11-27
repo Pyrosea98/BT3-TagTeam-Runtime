@@ -9,11 +9,18 @@ static void ct_tier(int chara,int *family,int *tier){
     {
         extern int Port_IsBeta25(void),Port_Beta25Tier(int,int*,int*);
         if(Port_IsBeta25()){Port_Beta25Tier(chara,family,tier);return;} /* the 2.5's own grid; below: Beta 8 */
-        if(chara>=330&&chara<=443){
+        if(chara>=330&&chara<=450){
             switch(chara){
             /* Gohan Color 2 -> Bestia */
             case 440:*family=221;*tier=0;return;case 441:*family=221;*tier=1;return;
             case 442:*family=221;*tier=2;return;case 443:*family=221;*tier=3;return;case 411:*family=221;*tier=4;return;
+            /* Piccolo Color 3 -> Definitivo -> Orange */
+            case 444:*family=215;*tier=0;return;case 406:*family=215;*tier=1;return;case 407:*family=215;*tier=2;return;
+            /* Trunks DBS */
+            case 445:*family=208;*tier=0;return;case 446:*family=208;*tier=1;return;
+            /* Vegetto & Gogeta Base/SSJ */
+            case 447:*family=204;*tier=0;return;case 448:*family=204;*tier=1;return;
+            case 449:*family=205;*tier=0;return;case 450:*family=205;*tier=1;return;
             /* Goku Super + UI */
             case 418:*family=200;*tier=0;return;case 419:*family=200;*tier=1;return;case 420:*family=200;*tier=2;return;
             case 421:*family=200;*tier=3;return;case 332:*family=200;*tier=4;return;case 344:*family=200;*tier=5;return;
@@ -22,7 +29,7 @@ static void ct_tier(int chara,int *family,int *tier){
             /* Vegeta Super + Mega Instinto */
             case 423:*family=201;*tier=0;return;case 346:*family=201;*tier=1;return;case 424:*family=201;*tier=2;return;
             case 347:*family=201;*tier=2;return;case 348:*family=201;*tier=3;return;case 349:*family=201;*tier=4;return;
-            case 365:*family=201;*tier=4;return;case 366:*family=201;*tier=5;return;case 425:*family=201;*tier=6;return;
+            case 365:*family=201;*tier=4;return;case 366:*family=201;*tier=5;return;case 425:*family=222;*tier=0;return;
             /* Black Goku & Zamasu */
             case 426:*family=202;*tier=0;return;case 355:*family=202;*tier=1;return;case 357:*family=202;*tier=2;return;
             case 359:*family=203;*tier=0;return;case 360:*family=203;*tier=1;return;case 417:*family=203;*tier=2;return;
@@ -42,7 +49,6 @@ static void ct_tier(int chara,int *family,int *tier){
             case 371:*family=212;*tier=0;return;case 372:*family=212;*tier=1;return;
             case 373:*family=213;*tier=0;return;case 374:*family=213;*tier=1;return;
             case 427:*family=214;*tier=0;return;case 378:*family=214;*tier=1;return;
-            case 406:*family=215;*tier=0;return;case 407:*family=215;*tier=1;return;
             case 410:*family=216;*tier=0;return;case 416:*family=216;*tier=1;return;
             case 389:*family=217;*tier=0;return;case 390:*family=217;*tier=1;return;case 391:*family=217;*tier=2;return;
             case 394:*family=218;*tier=0;return;case 403:*family=218;*tier=1;return;case 405:*family=218;*tier=2;return;

@@ -64,7 +64,7 @@
 struct PortProgressStub { int unk0, baseFile; };
 extern struct PortProgressStub GAME_PTR gProgress;
 __attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
-#define CHARA_COUNT 450  /* stock roster, Beta 8 aliases and Beta 2.5 (330..443) */
+#define CHARA_COUNT 455  /* stock roster, Beta 8 aliases and Beta 2.5 (330..450) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
@@ -699,7 +699,7 @@ const char *Port_CharaName(int chara) {
     static int tries;
 if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
 if (chara >= 330 && chara <= 417) { const char *n25 = Port_Beta25NameDirect(chara - 330 + 165); if (n25 && n25[0]) return n25; }
-if (chara >= 418 && chara <= 443) {
+if (chara >= 418 && chara <= 450) {
     static const char *const kB25StockNames[] = {
         "Goku (Super)[7]", "Goku Super Saiyajin[15]", "Goku Super Saiyajin 2[20]", "Goku Super Saiyajin 3[25]",
         "Goku Ultra Instinto Señal[80]", "Vegeta (Super)[7]", "Vegeta Super Saiyajin 2[20]", "Vegeta Mega Instinto[160]",
@@ -708,7 +708,9 @@ if (chara >= 418 && chara <= 443) {
         "Gogeta Super Saiyajin Dios[80]", "Vegeta Super Saiyajin 3[25]",
         "Freezer 1ª Forma (Color 3)[7]", "Freezer 2ª Forma (Color 3)[7]", "Freezer 3ª Forma (Color 3)[7]",
         "Freezer Forma Final (Color 3)[7]", "Freezer 100% De Poder (Color 3)[7]",
-        "Gohan (Color 2)[7]", "Gohan Super Saiyajin (Color 2)[15]", "Gohan Super Saiyajin 2 (Color 2)[15]", "Gohan Definitivo (Color 2)[35]"
+        "Gohan (Color 2)[7]", "Gohan Super Saiyajin (Color 2)[15]", "Gohan Super Saiyajin 2 (Color 2)[15]", "Gohan Definitivo (Color 2)[35]",
+        "Piccoro (Fin Color 3)[7]", "Trunks (DBS)[7]", "Trunks (DBS) Super Saiyajin[15]",
+        "Vegetto (Color 1)[35]", "Super Vegetto (Color 1)[45]", "Gogeta (Color 1)[25]", "Super Gogeta (Color 1)[45]"
     };
     return kB25StockNames[chara - 418];
 }
@@ -918,7 +920,7 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
             return 1;
         }
     }
-    if (chara >= 418 && chara <= 443) {
+    if (chara >= 418 && chara <= 450) {
         static const char *const kB25StockPowers[] = {
             "110.000M(2-3)-5.5B", "5.5B(2-3)-44B", "11B-11B-NO-80B", "44B-44B-NO-100B",
             "50.000B(2-3)-40.000B", "110.000M(2-3)-5.5B", "11B(2-3)-80B", "200.000B(2-3)-80.000B",
@@ -926,7 +928,8 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
             "2.5T-20.000B-2.5T-500T", "4.5B-1.000B-5T", "18B-4.000B-100T-2.5T",
             "50.000B-10.000B-5T", "34.000M-36.000M-40.000M",
             "530.000-5.300M", "1.06M-10.600M", "2.1M-21.200M", "60M-84.000M", "120M-120.000M",
-            "75M-5.5B-550M", "3.750M-44B", "7.500M-80B", "80.000M-10.000B"
+            "75M-5.5B-550M", "3.750M-44B", "7.500M-80B", "80.000M-10.000B",
+            "100M", "3.6M-3.4M", "180M-170M", "2.5B", "12.5B", "2B", "10B"
         };
         snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
         return 1;
@@ -2244,7 +2247,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     return 1;
 }
 
-static unsigned int sExtendedParamTbl[450 * 4];
+static unsigned int sExtendedParamTbl[455 * 4];
 
 static const struct {
     int hp;
@@ -2414,7 +2417,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
             }
             {
-                static const int kB25StockStats[26][4] = {
+                static const int kB25StockStats[33][4] = {
                     { 70000,  60000, 100000, 5 }, { 150000, 100000, 100000, 6 }, { 200000, 100000, 100000, 6 }, { 250000, 100000, 100000, 6 },
                     { 800000, 100000, 100000, 7 }, { 70000,  60000, 100000, 5 }, { 200000, 100000, 100000, 6 }, { 1600000,100000, 100000, 7 },
                     { 70000,  60000, 100000, 5 }, { 800000, 100000, 100000, 7 }, { 550000, 100000, 100000, 6 }, { 1600000,100000, 100000, 7 },
@@ -2422,9 +2425,11 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                     { 800000, 100000, 100000, 7 }, { 250000, 100000, 100000, 6 },
                     { 70000,  60000, 100000, 5 }, { 70000,  60000, 100000, 5 }, { 70000,  60000, 100000, 5 },
                     { 70000,  60000, 100000, 5 }, { 70000,  60000, 100000, 5 },
-                    { 70000,  60000, 100000, 5 }, { 150000, 100000, 100000, 6 }, { 150000, 100000, 100000, 6 }, { 350000, 100000, 100000, 6 }
+                    { 70000,  60000, 100000, 5 }, { 150000, 100000, 100000, 6 }, { 150000, 100000, 100000, 6 }, { 350000, 100000, 100000, 6 },
+                    { 70000,  60000, 100000, 5 }, { 70000,  60000, 100000, 5 }, { 150000, 100000, 100000, 6 },
+                    { 350000, 100000, 100000, 6 }, { 450000, 100000, 100000, 6 }, { 250000, 100000, 100000, 6 }, { 450000, 100000, 100000, 6 }
                 };
-                for (c = 0; c < 26; c++) {
+                for (c = 0; c < 33; c++) {
                     int cid = 418 + c;
                     sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kB25StockStats[c][0];
                     sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kB25StockStats[c][1];

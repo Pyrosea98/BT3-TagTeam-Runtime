@@ -97,16 +97,18 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  }
  if(Port_Setting("cpu_bt4_tactics",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
-   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
+   BtlActJChr *c=BtlChar_Get(i);if(!c)continue;
+   int isHuman=Port_TargetHuman(i)!=0;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
    int cid=BtlMember_GetActive(c)->chara;
    int fam=0,tier=0;ct_tier(cid,&fam,&tier);
    int ki=ct_read(g,12);
+   int maxHp=ct_read(g,4);
    /* Canon fatigue: only a strong form (tier 2+: SSJ2, SSJ3...) with its ki run dry (under a tenth of a bar)
       for 20 seconds in a row tires; any ki back resets it. */
-   if(tier>=2 && ki<1000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
+   if(!isHuman && tier>=2 && ki<1000){ sBt4FatigueTicks[i]++; } else { sBt4FatigueTicks[i]=0; }
    if(sBt4BlastCooldown[i]>0) sBt4BlastCooldown[i]--;
-   else if(g->health<10000 && ki>=5000 && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+   else if(!isHuman && maxHp>0 && g->health<=(maxHp/10) && ki>=5000 && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     int tgt=Port_CamTarget(i);
     if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
      BtlActJChr *en=BtlChar_Get(tgt);
@@ -412,8 +414,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(s->formAge>=spent&&s->reverts<3){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
-    if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=443))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-    if(dest<0||dest>=450||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+    if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=450))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
+    if(dest<0||dest>=455||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
     if(df!=family||dt!=0)continue;                          /* solo la base de esta familia */
     if(!BtlAct_CanTransform(c,k,0,1))continue;              /* volver no cuesta ki */
@@ -426,8 +428,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
-  if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=443))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-  if(dest<0||dest>=450||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+  if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=450))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
+  if(dest<0||dest>=455||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
      family && family==df && dt==tier-1 && BtlAct_CanTransform(c,k,1,1)){
