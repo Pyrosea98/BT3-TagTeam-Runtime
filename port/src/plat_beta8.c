@@ -123,6 +123,12 @@ static int b8_costume_alias(int chara, int costume) {
     if ((chara == 91 || chara == 92 || chara == 93 || chara == 94 || chara == 95 || chara == 295) && (costume == 4 || costume == 5)) {
         return 0; /* Trajes 5 y 6 de Freezer usan modelo del Color 1 */
     }
+    if ((chara == 71 || chara == 80) && (costume == 2 || costume == 3)) {
+        return costume - 2; /* Trajes 3 y 4 de Nappa/Rey Vegeta son copias de 1 y 2 */
+    }
+    if (chara == 75 && costume == 1) {
+        return 0; /* Traje 2 de Fasha es copia de Traje 1 */
+    }
     return costume;
 }
 
@@ -1353,7 +1359,12 @@ int Port_Beta8FormSlotTargetForCostume(int source,int costume,int slot,int targe
  return Port_Beta8CostumeFormTarget(source,costume,target);
 }
 int Port_Beta8TransformCostume(int source,int costume,int target){
- if(source==328&&target==190)return 0;
+ if((source==328&&target==190)||(source==190&&target==328))return costume;
+ if((source==326&&target==323)||(source==323&&target==326))return costume;
+ if((source==327&&target==324)||(source==324&&target==327))return costume;
+ if((source==75&&target==174)||(source==174&&target==75))return costume;
+ if((source==80&&target==175)||(source==175&&target==80))return costume;
+ if((source==71&&target==228)||(source==228&&target==71))return costume;
  /* Fat Buu must not inherit a costume promoted into Majin Duu or Multiverse Buu. */
  if(source==112&&target==113&&!Port_Beta8CostumeSelectable(113,costume))return 0;
  if(source==121&&target==196)return 0;
@@ -1422,6 +1433,15 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   int back=source==326||source==327||source==328;
   for(j=0;j<4;j++){p[0x9c+j]=p[0x98+j]!=255&&!back;p[0xa0+j]=back?1:0;p[0xa4+j]=p[0x98+j]==255?0:back?1:3;p[0xa8+j]=255;}
   p[0xac]=back?255:0;
+  if(!back&&costume==0){for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=255;}
+ }
+ if((source==71||source==80)&&(costume==0||costume==1)){
+  for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
+  p[0xac]=255;
+ }
+ if(source==75&&costume==0){
+  for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
+  p[0xac]=255;
  }
  if(source==29){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
@@ -1627,6 +1647,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
   if(costume==4)return target==314||target==315||target==199||target==329;
  }
  if(base==79&&(costume==0||costume==1))return 0;
+ if((base==71||base==80)&&(costume==0||costume==1))return 0;
+ if((base==75||base==190||base==323||base==324)&&costume==0)return 0;
  if(base==1&&costume==4)return target==232;
  if(base==91){if(costume!=4&&target==295)return 0;if(costume==5&&target==95)return 0;}
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
@@ -1699,7 +1721,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
  return extended;
 }
 
-int Port_Beta8CostumeSelectable(int c,int slot){if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if(c>=440&&c<=443&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
+int Port_Beta8CostumeSelectable(int c,int slot){if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80)&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==323||c==324||c>=440&&c<=443)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
 
 /* Separate R3-only fifth choice: native directional0..3 remain Left/Up/Right/Down. */
