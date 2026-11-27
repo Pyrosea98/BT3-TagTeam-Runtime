@@ -40,28 +40,34 @@ void Port_FormExhaustionTick(void) {
         if (!m) continue;
 
         int cid = m->chara;
+        int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
+        int fam = 0, tier = -1;
+        ct_tier(cid, &fam, &tier);
         int ki = ct_read(g, 12);
         int maxHp = ct_read(g, 4);
         int act = BtlAct_GetCurrent(chr);
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
-        int is_ssj3 = (cid == 6 || cid == 9 || cid == 50 || cid == 58 || cid == 149 || cid == 222 || cid == 229 || cid == 237);
-        int is_hyper_divine = (cid == 83 || cid == 198 || cid == 212 || cid == 226 || cid == 233 || cid == 234 || cid == 236);
-        int is_muscle_100 = (cid == 67 || cid == 95 || cid == 24 || cid == 27 || cid == 33 || cid == 136 || cid == 119 ||
-                             cid == 173 || cid == 191 || cid == 201 || cid == 205 || cid == 209 || cid == 213 || cid == 217 ||
-                             cid == 238 || cid == 239 || cid == 252);
-        int is_golden = (cid == 185);
-        int is_oozaru = (cid == 30 || cid == 124 || cid == 169 || cid == 174 || cid == 175 || cid == 176 ||
-                         cid == 180 || cid == 188 || cid == 196 || cid == 228);
-        int is_cell_sp = (cid == 107 || cid == 108 || cid == 251);
-        int is_ssj2 = (cid == 5 || cid == 16 || cid == 19 || cid == 36 || cid == 166 || cid == 182 || cid == 189 ||
-                       cid == 221);
-        int is_ssj1 = (cid == 2 || cid == 4 || cid == 8 || cid == 15 || cid == 18 || cid == 23 || cid == 26 ||
-                       cid == 32 || cid == 35 || cid == 45 || cid == 47 || cid == 49 || cid == 160 || cid == 181 ||
-                       cid == 187 || cid == 203 || cid == 216);
+        int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 222 || norm == 229 || norm == 237 ||
+                       cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432);
+        int is_hyper_divine = (norm == 83 || norm == 198 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
+                               norm == 246 || cid == 329 || cid == 407 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 358);
+        int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 33 || norm == 136 || norm == 119 ||
+                             norm == 173 || norm == 191 || norm == 201 || norm == 205 || norm == 209 || norm == 213 || norm == 217 ||
+                             norm == 238 || norm == 239 || norm == 252 || cid == 439);
+        int is_golden = (norm == 185);
+        int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
+                         norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328);
+        int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
+        int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 166 || norm == 182 || norm == 189 ||
+                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 431 || cid == 442 || cid == 443 || cid == 406);
+        int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
+                       norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
+                       norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
+        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164);
 
         /* 1. Passive Ki drain: 40 Ki/s = 2 Ki every 3 frames at 60 fps (gentle, non-punishing) */
-        if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             sDrainFrame[i]++;
             if ((sDrainFrame[i] % 3) == 0 && ki > 0) {
@@ -193,21 +199,26 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 216) targetDest = 214;
             }
 
-            if (targetDest >= 0) {
+            if (targetDest >= 0 || is_extreme_tier || (fam > 0 && tier >= 1 && hpPct < 20)) {
+                extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
-                for (s = 0; s < 4; s++) {
-                    int dest = BtlParam_GetSlotId(chr, s);
-                    if (dest == targetDest) {
-                        foundSlot = s;
-                        break;
+                int mappedNeed = ((cid >= 291 && cid <= 299) || cid == 95 || cid == 97 || (cid >= 330 && cid <= 450));
+                if (targetDest >= 0) {
+                    for (s = 0; s < 4; s++) {
+                        int dest = BtlParam_GetSlotId(chr, s);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
+                        if (dest == targetDest) {
+                            foundSlot = s;
+                            break;
+                        }
                     }
                 }
                 /* Fallback 1: if no direct slot to targetDest, find lower tier slot in same family */
                 if (foundSlot < 0) {
-                    int curFam, curTier;
-                    ct_tier(cid, &curFam, &curTier);
+                    int curFam = fam, curTier = tier;
                     for (s = 0; s < 4; s++) {
                         int dest = BtlParam_GetSlotId(chr, s);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
                         if (dest >= 0 && dest != 255 && dest != cid) {
                             int df, dt;
                             ct_tier(dest, &df, &dt);
@@ -224,6 +235,7 @@ void Port_FormExhaustionTick(void) {
                     int def = BtlParam_GetUnkAC(chr);
                     if (def >= 0 && def < 4) {
                         int dest = BtlParam_GetSlotId(chr, def);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, def, dest);
                         if (dest >= 0 && dest != 255 && dest != cid) {
                             foundSlot = def;
                             targetDest = dest;
