@@ -708,7 +708,7 @@ if (chara >= 418 && chara <= 450) {
         "Gogeta Super Saiyajin Dios[80]", "Vegeta Super Saiyajin 3[25]",
         "Freezer 1ª Forma (Color 3)[7]", "Freezer 2ª Forma (Color 3)[7]", "Freezer 3ª Forma (Color 3)[7]",
         "Freezer Forma Final (Color 3)[7]", "Freezer 100% De Poder (Color 3)[7]",
-        "Gohan (Color 2)[7]", "Gohan Super Saiyajin (Color 2)[15]", "Gohan Super Saiyajin 2 (Color 2)[15]", "Gohan Definitivo (Color 2)[35]",
+        "Gohan (Dragon Ball Super)[7]", "Gohan (DBS) Super Saiyajin[15]", "Gohan (DBS) Super Saiyajin 2[15]", "Gohan (DBS) Definitivo[35]",
         "Piccoro (Fin Color 3)[7]", "Trunks (DBS)[7]", "Trunks (DBS) Super Saiyajin[15]",
         "Vegetto (Color 1)[35]", "Super Vegetto (Color 1)[45]", "Gogeta (Color 1)[25]", "Super Gogeta (Color 1)[45]"
     };

@@ -60,12 +60,12 @@ void Port_FormExhaustionTick(void) {
                        cid == 32 || cid == 35 || cid == 45 || cid == 47 || cid == 49 || cid == 160 || cid == 181 ||
                        cid == 187 || cid == 203 || cid == 216);
 
-        /* 1. Passive Ki drain: 150 Ki/s = 5 Ki every 2 frames at 60 fps */
+        /* 1. Passive Ki drain: 40 Ki/s = 2 Ki every 3 frames at 60 fps (gentle, non-punishing) */
         if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             sDrainFrame[i]++;
-            if ((sDrainFrame[i] & 1) == 0 && ki > 0) {
-                ki -= 5;
+            if ((sDrainFrame[i] % 3) == 0 && ki > 0) {
+                ki -= 2;
                 if (ki < 0) ki = 0;
                 *(int*)((unsigned char*)g + 12) = ki;
             }
