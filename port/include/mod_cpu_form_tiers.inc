@@ -9,8 +9,11 @@ static void ct_tier(int chara,int *family,int *tier){
     {
         extern int Port_IsBeta25(void),Port_Beta25Tier(int,int*,int*);
         if(Port_IsBeta25()){Port_Beta25Tier(chara,family,tier);return;} /* the 2.5's own grid; below: Beta 8 */
-        if(chara>=330&&chara<=439){
+        if(chara>=330&&chara<=443){
             switch(chara){
+            /* Gohan Color 2 -> Bestia */
+            case 440:*family=221;*tier=0;return;case 441:*family=221;*tier=1;return;
+            case 442:*family=221;*tier=2;return;case 443:*family=221;*tier=3;return;case 411:*family=221;*tier=4;return;
             /* Goku Super + UI */
             case 418:*family=200;*tier=0;return;case 419:*family=200;*tier=1;return;case 420:*family=200;*tier=2;return;
             case 421:*family=200;*tier=3;return;case 332:*family=200;*tier=4;return;case 344:*family=200;*tier=5;return;

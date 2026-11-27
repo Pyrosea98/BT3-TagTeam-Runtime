@@ -412,8 +412,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(s->formAge>=spent&&s->reverts<3){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
-    if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=434))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-    if(dest<0||dest>=440||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+    if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=443))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
+    if(dest<0||dest>=450||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
     if(df!=family||dt!=0)continue;                          /* solo la base de esta familia */
     if(!BtlAct_CanTransform(c,k,0,1))continue;              /* volver no cuesta ki */
@@ -426,8 +426,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
-  if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=434))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-  if(dest<0||dest>=440||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+  if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=443))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
+  if(dest<0||dest>=450||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
      family && family==df && dt==tier-1 && BtlAct_CanTransform(c,k,1,1)){
@@ -470,7 +470,7 @@ static void Port_CpuTacticsQueued(BtlActJChr *c,int slot,int success){
   sCpuPatternNoteTime[who]=0;
  }
  wait=chain?10:cooldowns[p];
- sCpuTactics[who].nextTransform=sCpuTactics[who].age+wait;
+  sCpuTactics[who].nextTransform=sCpuTactics[who].age+wait;
  fprintf(stderr,"bt3: cpu tactics: actor%d slot%d admitted through ordinary transform, cooldown%d ticks\n",who,slot,wait);}
 #endif
 

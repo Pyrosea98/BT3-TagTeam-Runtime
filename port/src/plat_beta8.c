@@ -259,14 +259,15 @@ static int b8_model_override(int chara,int costume,int damaged,int kind) {
 }
 
 static int b25_stock_slot(int chara) {
-    static const int slots[22] = { 119, 76, 81, 74, 83, 60, 63, 72, 67, 158, 78, 57, 122, 59, 58, 62, 20, 91, 92, 93, 94, 95 };
-    if (chara >= 418 && chara <= 439) return slots[chara - 418];
+    static const int slots[26] = { 119, 76, 81, 74, 83, 60, 63, 72, 67, 158, 78, 57, 122, 59, 58, 62, 20, 91, 92, 93, 94, 95, 17, 18, 19, 21 };
+    if (chara >= 418 && chara <= 443) return slots[chara - 418];
     return -1;
 }
 
 static int b25_fixed_costume(int chara) {
-    /* Freezer 1a..100% (435..439) always use color 3 (costume index 2) from Beta 2.5 */
+    /* Freezer 1a..100% (435..439) use color 3 (costume 2); Gohan (440..443) use color 2 (costume 1) */
     if (chara >= 435 && chara <= 439) return 2;
+    if (chara >= 440 && chara <= 443) return 1;
     return -1;
 }
 
@@ -295,7 +296,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara >= 330 && chara <= 417) {
         return Port_Beta25FileIdDirect(chara - 330 + 165, costume, damaged, kind);
     }
-    if (chara >= 418 && chara <= 439) {
+    if (chara >= 418 && chara <= 443) {
         int slot = b25_stock_slot(chara);
         int fixed = b25_fixed_costume(chara);
         int cost = fixed >= 0 ? fixed : ((costume >= 0 && costume < 4) ? costume : 0);
@@ -358,7 +359,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 439) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 443) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
 
 /* Source-verified added-character banks. They use the ISO's separate 46-entry
    rows, not the stock +character voice IDs (which overlap other resources). */
@@ -483,7 +484,7 @@ if(Port_IsBeta25()){
   }
   return (int)(0x40000000u|(5u<<24)|((unsigned)entry&0xFFFFFFu));
  }
- if(chara>=418&&chara<=439){
+ if(chara>=418&&chara<=443){
   int slot = b25_stock_slot(chara);
   return b25_p25_id(0x2F9 + slot);
  }
@@ -508,7 +509,7 @@ int Port_Beta8PortraitResolve(int chara,int costume,int legacy){int id=Port_Beta
 
 int Port_Beta8HasCharacter(int chara){
 if (Port_IsBeta25()) return Port_Beta25HasCharacter(chara);
- if(chara>=330&&chara<=439)return Port_HasBeta25DLC();
+ if(chara>=330&&chara<=443)return Port_HasBeta25DLC();
  if(chara==301)return 1;
  int i;
  /* The separated entries (Yamu, Gokhan, Vegetto GT) and their split forms are aliases of stock
@@ -751,7 +752,7 @@ void Port_Beta8FreeChipBundle(void *data){b8_game_bundle_free(data);}
    and the stock member-face file, which only exist for ids 0..160. */
 int Port_Beta8StockAlias(int chara) {
     if(Port_IsBeta25())return -1;
-    if(chara>=418&&chara<=439)return b25_stock_slot(chara);
+    if(chara>=418&&chara<=443)return b25_stock_slot(chara);
     if(chara==329)return 73;
     if(chara==324||chara==325)return 118; /*173 is a transformed Garlic bank, not a stock voice-table row. */
     if(chara==316)return 12;
@@ -833,7 +834,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         src = sRilldForms; n = (int)(sizeof(sRilldForms) / sizeof(sRilldForms[0]));
     } else if (id == 260) {
         src = sGomahForms; n = (int)(sizeof(sGomahForms) / sizeof(sGomahForms[0]));
-    } else if (id >= 330 && id <= 439 && Port_HasBeta25DLC()) {
+    } else if (id >= 330 && id <= 443 && Port_HasBeta25DLC()) {
         /* Complete Beta 2.5 Latino roster blocks matching the video order (never mixed into Beta 8 cells) */
         static const int b25_goku_z[]     = { 408, 330, 396, 397 };
         static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363 };
@@ -854,6 +855,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_jiren[]      = { 427, 378 };
         static const int b25_angels[]     = { 429, 343, 413, 414 };
         static const int b25_broly_dbs[]  = { 379, 380, 381, 382 };
+        static const int b25_gohan_sh[]   = { 440, 441, 442, 443, 411 };
         static const int b25_piccolo_sh[] = { 406, 407 };
         static const int b25_cell_max[]   = { 410, 416 };
         static const int b25_moro[]       = { 389, 390, 391 };
@@ -882,6 +884,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 427: src = b25_jiren;      n = 2; break;
         case 429: src = b25_angels;     n = 4; break;
         case 379: src = b25_broly_dbs;  n = 4; break;
+        case 440: src = b25_gohan_sh;   n = 5; break;
         case 406: src = b25_piccolo_sh; n = 2; break;
         case 410: src = b25_cell_max;   n = 2; break;
         case 389: src = b25_moro;       n = 3; break;
@@ -1264,13 +1267,17 @@ void Port_Beta8TraceTexture(unsigned epoch,unsigned long long tex0,unsigned gen,
 }
 
 int Port_Beta8CostumeFormTarget(int source,int costume,int target){
- if(source>=330&&source<=439){
+ if(source>=330&&source<=443){
   int k;
   if(target<0||target==255)return target;
   if(target>=165&&target<=252)return target-165+330;
   /* Freezer Color 3 chain (91..95) stays within 435..439 */
   if(source>=435&&source<=439&&target>=91&&target<=95)return 435+(target-91);
-  for(k=0;k<22;k++)if(b25_stock_slot(418+k)==target)return 418+k;
+  /* Gohan Color 2 chain (17, 18, 19, 21) stays within 440..443 */
+  if(source>=440&&source<=443){
+   if(target==17)return 440;if(target==18)return 441;if(target==19)return 442;if(target==21)return 443;
+  }
+  for(k=0;k<26;k++)if(b25_stock_slot(418+k)==target)return 418+k;
   return target;
  }
  if(source==285&&target==109)return 255; /* encode donor109, resolve virtual255 after sentinel checks */
@@ -1446,7 +1453,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
- if(base>=330&&base<=439&&target>=330&&target<=439&&Port_HasBeta25DLC())return 1;
+ if(base>=330&&base<=443&&target>=330&&target<=443&&Port_HasBeta25DLC())return 1;
  if(base==12&&target==316&&costume!=3)return 0;
  if(base==20&&target==232&&costume!=2)return 0;
  if(base==20&&target==165&&costume>=2)return 0;
@@ -1465,7 +1472,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  return 0;
 }
 int Port_Beta8SelectFormOwner(int id){if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id==295)return 91;if(id>=296&&id<=299)return 97;
-if(id>=330&&id<=439){
+if(id>=330&&id<=443){
     switch(id){
     case 330: case 396: case 397: return 408;
     case 419: case 420: case 421: case 332: case 344: case 363: return 418;
@@ -1474,6 +1481,7 @@ if(id>=330&&id<=439){
     case 347: return 365;
     case 358: return 354;
     case 436: case 437: case 438: case 439: case 350: return 435;
+    case 441: case 442: case 443: case 411: return 440;
     case 355: case 357: return 426;
     case 360: case 417: return 359;
     case 342: case 430: return 331;
@@ -1501,12 +1509,12 @@ static const int rows[][2]={{245,213},{292,291},{293,291},{294,291},{180,11},{19
 
 /* Expand only gauge rows in native memory; no original common-file bytes change. */
 int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
- static int extended[445*4];static const int donors[]={113,114,115,116,96,126,127,128,96,109,60,4,5,6,200,35,36,237,31,32,12,74,193,165,232,31,196,196,196,111,62,101,77,173,173,180,188,228,243};int i;
+ static int extended[450*4];static const int donors[]={113,114,115,116,96,126,127,128,96,109,60,4,5,6,200,35,36,237,31,32,12,74,193,165,232,31,196,196,196,111,62,101,77,173,173,180,188,228,243};int i;
  if(!rows||count<291)return rows;
  memcpy(extended,rows,291*16);
  for(i=0;i<39;i++)memcpy(extended+(291+i)*4,rows+donors[i]*4,16);
- for(i=330;i<=439;i++){
-  if(count>=445&&rows[i*4]>0)memcpy(extended+i*4,rows+i*4,16);
+ for(i=330;i<=443;i++){
+  if(count>=450&&rows[i*4]>0)memcpy(extended+i*4,rows+i*4,16);
   else memcpy(extended+i*4,rows+3*4,16);
  }
  Port_Beta8ApplyMemberStats(extended,330);
