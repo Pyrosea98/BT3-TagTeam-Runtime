@@ -1826,7 +1826,7 @@ void BtlChar_AllocAll(s32 count) {
     { extern int *Port_Beta8MultiverseGaugeRows(int*,int);
       extern int Port_IsBeta25(void);
       if (!Port_IsBeta25()) {
-          gBtlChars->tbl[4] = Port_Beta8MultiverseGaugeRows((int*)gBtlChars->tbl[4], 440);
+          gBtlChars->tbl[4] = Port_Beta8MultiverseGaugeRows((int*)gBtlChars->tbl[4], 445);
       }
     }
 #endif

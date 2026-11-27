@@ -9,7 +9,7 @@ static void ct_tier(int chara,int *family,int *tier){
     {
         extern int Port_IsBeta25(void),Port_Beta25Tier(int,int*,int*);
         if(Port_IsBeta25()){Port_Beta25Tier(chara,family,tier);return;} /* the 2.5's own grid; below: Beta 8 */
-        if(chara>=330&&chara<=434){
+        if(chara>=330&&chara<=439){
             switch(chara){
             /* Goku Super + UI */
             case 418:*family=200;*tier=0;return;case 419:*family=200;*tier=1;return;case 420:*family=200;*tier=2;return;
@@ -25,12 +25,13 @@ static void ct_tier(int chara,int *family,int *tier){
             case 359:*family=203;*tier=0;return;case 360:*family=203;*tier=1;return;case 417:*family=203;*tier=2;return;
             /* Vegetto & Gogeta 2.5 */
             case 331:*family=204;*tier=1;return;case 342:*family=204;*tier=2;return;case 430:*family=204;*tier=3;return;
-            case 402:*family=204;*tier=3;return;case 398:*family=204;*tier=4;return;
             case 431:*family=205;*tier=1;return;case 432:*family=205;*tier=2;return;case 433:*family=205;*tier=3;return;
-            case 384:*family=205;*tier=4;return;case 399:*family=205;*tier=5;return;
-            /* Broly DBS, Freezer DBS, Trunks DBS, U6, U11, Manga/Heroes */
+            case 384:*family=205;*tier=4;return;
+            /* Broly DBS, Freezer DBS (Color 3 -> Golden -> Black), Trunks DBS, U6, U11, Manga/Heroes */
             case 379:*family=206;*tier=0;return;case 380:*family=206;*tier=1;return;case 381:*family=206;*tier=2;return;case 382:*family=206;*tier=3;return;
-            case 350:*family=207;*tier=1;return;case 404:*family=207;*tier=2;return;
+            case 435:*family=207;*tier=0;return;case 436:*family=207;*tier=1;return;case 437:*family=207;*tier=2;return;
+            case 438:*family=207;*tier=3;return;case 439:*family=207;*tier=4;return;
+            case 350:*family=207;*tier=5;return;
             case 354:*family=208;*tier=1;return;case 358:*family=208;*tier=2;return;
             case 351:*family=209;*tier=0;return;case 352:*family=209;*tier=1;return;
             case 367:*family=210;*tier=0;return;case 368:*family=210;*tier=1;return;

@@ -326,6 +326,15 @@ f32 BtlAiAtk_RollCharge(AiActSide *s, s8 base, s8 range) {
     } else {
         thr = chance[s->cpuLevel < 0 ? 0 : s->cpuLevel / 6];
     }
+#ifdef PORT
+    if (s->cpuLevel >= 24) {
+        extern int Port_Setting(const char *, int);
+        if (Port_Setting("cpu_bt4_extreme", 1)) {
+            thr += 15;
+            if (thr > 95) thr = 95;
+        }
+    }
+#endif
     if (roll < thr) {
         if (kind == 2) {
             if ((s32)Rand_Range(100) < thr) {
