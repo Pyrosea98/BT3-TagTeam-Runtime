@@ -36,12 +36,13 @@ static SDL_GPUTexture *ms_art(int cid,bool stage=false){
  for(int i=0;i<128;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
  if(sMsArt[slot].tex)Ui_TextureFree(sMsArt[slot].tex);sMsArt[slot]={key,++sMsArtStamp,nullptr};
  snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);FILE*f=fopen(path,"rb");
- if(!f&&!stage&&cid>=330&&cid<=417){
+ if(!f&&!stage&&cid>=330&&cid<=434){
   int pid=Port_Beta8PortraitFileId(cid,0);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
-   if(volume==4||volume==5){
-    snprintf(path,sizeof(path),"%s/dlc/%05u.bin",Port_FileRoot(),entry);
+   if(volume>=4&&volume<=7){
+    const char*dir=volume==6?"p25_1":volume==7?"p25_2":"dlc";
+    snprintf(path,sizeof(path),"%s/%s/%05u.bin",Port_FileRoot(),dir,entry);
     FILE*df=fopen(path,"rb");
     if(df){
      fseek(df,0,SEEK_END);long n=ftell(df);rewind(df);

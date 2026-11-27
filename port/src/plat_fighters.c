@@ -64,7 +64,7 @@
 struct PortProgressStub { int unk0, baseFile; };
 extern struct PortProgressStub GAME_PTR gProgress;
 __attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
-#define CHARA_COUNT 420  /* stock roster, Beta 8 aliases and Beta 2.5 DLC (330..417) */
+#define CHARA_COUNT 440  /* stock roster, Beta 8 aliases and Beta 2.5 (330..434) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
@@ -699,6 +699,16 @@ const char *Port_CharaName(int chara) {
     static int tries;
 if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
 if (chara >= 330 && chara <= 417) { const char *n25 = Port_Beta25NameDirect(chara - 330 + 165); if (n25 && n25[0]) return n25; }
+if (chara >= 418 && chara <= 434) {
+    static const char *const kB25StockNames[] = {
+        "Goku (Super)[7]", "Goku Super Saiyajin[15]", "Goku Super Saiyajin 2[20]", "Goku Super Saiyajin 3[25]",
+        "Goku Ultra Instinto Señal[80]", "Vegeta (Super)[7]", "Vegeta Super Saiyajin 2[20]", "Vegeta Mega Instinto[160]",
+        "Black Goku[7]", "Jiren[80]", "Hit[55]", "Bills[160]",
+        "Vegetto Blue[160]", "Gogeta Super Saiyajin 2[45]", "Gogeta Super Saiyajin 3[45]",
+        "Gogeta Super Saiyajin Dios[80]", "Vegeta Super Saiyajin 3[25]"
+    };
+    return kB25StockNames[chara - 418];
+}
     const char *dragon=Port_Beta8DragonName(chara);if(dragon)return dragon;
     if(chara==291)return "Super Buu (Multiverse)";
     if(chara==292)return "Buu (Vegeta absorbed)";
@@ -904,6 +914,17 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
             snprintf(out, cap, "%s", f25);
             return 1;
         }
+    }
+    if (chara >= 418 && chara <= 434) {
+        static const char *const kB25StockPowers[] = {
+            "110.000M(2-3)-5.5B", "5.5B(2-3)-44B", "11B-11B-NO-80B", "44B-44B-NO-100B",
+            "50.000B(2-3)-40.000B", "110.000M(2-3)-5.5B", "11B(2-3)-80B", "200.000B(2-3)-80.000B",
+            "100.000M-5.000B", "45.000B", "450B-5.000B-100B", "5T",
+            "2.5T-20.000B-2.5T-500T", "4.5B-1.000B-5T", "18B-4.000B-100T-2.5T",
+            "50.000B-10.000B-5T", "34.000M-36.000M-40.000M"
+        };
+        snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
+        return 1;
     }
     const char *label = B8PowerText(chara);
     long long power = Port_CharaPowerValue(chara, costume);
@@ -2218,7 +2239,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     return 1;
 }
 
-static unsigned int sExtendedParamTbl[420 * 4];
+static unsigned int sExtendedParamTbl[440 * 4];
 
 static const struct {
     int hp;
@@ -2386,6 +2407,22 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 sExtendedParamTbl[cid * 4 + 1] = (unsigned int)sBeta25DlcRuntimeStats[c].ki;
                 sExtendedParamTbl[cid * 4 + 2] = (unsigned int)sBeta25DlcRuntimeStats[c].unk8;
                 sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
+            }
+            {
+                static const int kB25StockStats[17][4] = {
+                    { 70000,  60000, 100000, 5 }, { 150000, 100000, 100000, 6 }, { 200000, 100000, 100000, 6 }, { 250000, 100000, 100000, 6 },
+                    { 800000, 100000, 100000, 7 }, { 70000,  60000, 100000, 5 }, { 200000, 100000, 100000, 6 }, { 1600000,100000, 100000, 7 },
+                    { 70000,  60000, 100000, 5 }, { 800000, 100000, 100000, 7 }, { 550000, 100000, 100000, 6 }, { 1600000,100000, 100000, 7 },
+                    { 1600000,100000, 100000, 7 }, { 450000, 100000, 100000, 6 }, { 450000, 100000, 100000, 6 },
+                    { 800000, 100000, 100000, 7 }, { 250000, 100000, 100000, 6 }
+                };
+                for (c = 0; c < 17; c++) {
+                    int cid = 418 + c;
+                    sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kB25StockStats[c][0];
+                    sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kB25StockStats[c][1];
+                    sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kB25StockStats[c][2];
+                    sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kB25StockStats[c][3];
+                }
             }
         }
     }
