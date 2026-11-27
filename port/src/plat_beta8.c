@@ -834,7 +834,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_frieza_dbs[] = { 350, 404 };
         static const int b25_black[]      = { 426, 355, 357 };
         static const int b25_zamasu[]     = { 359, 360, 417 };
-        static const int b25_vegetto[]    = { 331, 342, 362, 430, 398, 402 };
+        static const int b25_vegetto[]    = { 331, 342, 430, 398, 402 };
         static const int b25_gogeta[]     = { 431, 432, 433, 384, 399 };
         static const int b25_cabba[]      = { 351, 352 };
         static const int b25_caulifla[]   = { 367, 368 };
@@ -862,7 +862,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 350: src = b25_frieza_dbs; n = 2; break;
         case 426: src = b25_black;      n = 3; break;
         case 359: src = b25_zamasu;     n = 3; break;
-        case 331: src = b25_vegetto;    n = 6; break;
+        case 331: src = b25_vegetto;    n = 5; break;
         case 431: src = b25_gogeta;     n = 5; break;
         case 351: src = b25_cabba;      n = 2; break;
         case 367: src = b25_caulifla;   n = 2; break;
@@ -1254,6 +1254,13 @@ void Port_Beta8TraceTexture(unsigned epoch,unsigned long long tex0,unsigned gen,
 }
 
 int Port_Beta8CostumeFormTarget(int source,int costume,int target){
+ if(source>=330&&source<=434){
+  int k;
+  if(target<0||target==255)return target;
+  if(target>=165&&target<=252)return target-165+330;
+  for(k=0;k<17;k++)if(b25_stock_slot(418+k)==target)return 418+k;
+  return target;
+ }
  if(source==285&&target==109)return 255; /* encode donor109, resolve virtual255 after sentinel checks */
  if(source==323&&target==188)return 326;if(source==324&&target==180)return 327;
  if(source==326&&target==77)return 323;if(source==327&&target==173)return 324;
@@ -1486,7 +1493,10 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
  if(!rows||count<291)return rows;
  memcpy(extended,rows,291*16);
  for(i=0;i<39;i++)memcpy(extended+(291+i)*4,rows+donors[i]*4,16);
- for(i=330;i<=434;i++)memcpy(extended+i*4,rows+3*4,16);
+ for(i=330;i<=434;i++){
+  if(count>=440&&rows[i*4]>0)memcpy(extended+i*4,rows+i*4,16);
+  else memcpy(extended+i*4,rows+3*4,16);
+ }
  Port_Beta8ApplyMemberStats(extended,330);
  {const int yaj[]={30000,100000,100000,3};memcpy(extended+301*4,yaj,16);}
  return extended;

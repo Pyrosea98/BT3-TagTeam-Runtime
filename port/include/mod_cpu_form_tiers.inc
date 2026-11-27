@@ -9,6 +9,44 @@ static void ct_tier(int chara,int *family,int *tier){
     {
         extern int Port_IsBeta25(void),Port_Beta25Tier(int,int*,int*);
         if(Port_IsBeta25()){Port_Beta25Tier(chara,family,tier);return;} /* the 2.5's own grid; below: Beta 8 */
+        if(chara>=330&&chara<=434){
+            switch(chara){
+            /* Goku Super + UI */
+            case 418:*family=200;*tier=0;return;case 419:*family=200;*tier=1;return;case 420:*family=200;*tier=2;return;
+            case 421:*family=200;*tier=3;return;case 332:*family=200;*tier=4;return;case 344:*family=200;*tier=5;return;
+            case 363:*family=200;*tier=6;return;case 364:*family=200;*tier=6;return;
+            case 422:*family=200;*tier=7;return;case 377:*family=200;*tier=8;return;case 401:*family=200;*tier=9;return;
+            /* Vegeta Super + Mega Instinto */
+            case 423:*family=201;*tier=0;return;case 346:*family=201;*tier=1;return;case 424:*family=201;*tier=2;return;
+            case 347:*family=201;*tier=2;return;case 348:*family=201;*tier=3;return;case 349:*family=201;*tier=4;return;
+            case 365:*family=201;*tier=4;return;case 366:*family=201;*tier=5;return;case 425:*family=201;*tier=6;return;
+            /* Black Goku & Zamasu */
+            case 426:*family=202;*tier=0;return;case 355:*family=202;*tier=1;return;case 357:*family=202;*tier=2;return;
+            case 359:*family=203;*tier=0;return;case 360:*family=203;*tier=1;return;case 417:*family=203;*tier=2;return;
+            /* Vegetto & Gogeta 2.5 */
+            case 331:*family=204;*tier=1;return;case 342:*family=204;*tier=2;return;case 430:*family=204;*tier=3;return;
+            case 402:*family=204;*tier=3;return;case 398:*family=204;*tier=4;return;
+            case 431:*family=205;*tier=1;return;case 432:*family=205;*tier=2;return;case 433:*family=205;*tier=3;return;
+            case 384:*family=205;*tier=4;return;case 399:*family=205;*tier=5;return;
+            /* Broly DBS, Freezer DBS, Trunks DBS, U6, U11, Manga/Heroes */
+            case 379:*family=206;*tier=0;return;case 380:*family=206;*tier=1;return;case 381:*family=206;*tier=2;return;case 382:*family=206;*tier=3;return;
+            case 350:*family=207;*tier=1;return;case 404:*family=207;*tier=2;return;
+            case 354:*family=208;*tier=1;return;case 358:*family=208;*tier=2;return;
+            case 351:*family=209;*tier=0;return;case 352:*family=209;*tier=1;return;
+            case 367:*family=210;*tier=0;return;case 368:*family=210;*tier=1;return;
+            case 369:*family=211;*tier=0;return;case 400:*family=211;*tier=1;return;case 370:*family=211;*tier=2;return;
+            case 371:*family=212;*tier=0;return;case 372:*family=212;*tier=1;return;
+            case 373:*family=213;*tier=0;return;case 374:*family=213;*tier=1;return;
+            case 427:*family=214;*tier=0;return;case 378:*family=214;*tier=1;return;
+            case 406:*family=215;*tier=0;return;case 407:*family=215;*tier=1;return;
+            case 410:*family=216;*tier=0;return;case 416:*family=216;*tier=1;return;
+            case 389:*family=217;*tier=0;return;case 390:*family=217;*tier=1;return;case 391:*family=217;*tier=2;return;
+            case 394:*family=218;*tier=0;return;case 403:*family=218;*tier=1;return;case 405:*family=218;*tier=2;return;
+            case 385:*family=219;*tier=0;return;case 386:*family=219;*tier=1;return;
+            case 415:*family=220;*tier=0;return;case 388:*family=220;*tier=1;return;case 387:*family=220;*tier=2;return;
+            default:return;
+            }
+        }
     }
     if(Port_Setting("cpu_dbs_form_tiers", 1)){
         if(chara == 39){ *family=21; *tier=0; return; }
