@@ -266,11 +266,11 @@ static int b25_stock_slot(int chara) {
 
 static int b25_fixed_costume(int chara) {
     /* Freezer 1a..100% (435..439) use color 3 (costume 2); Gohan (440..443) use color 2 (costume 1);
-       Piccolo (444) uses color 3 (2); Trunks 8.0 (445..446) use costume 3; Vegetto/Gogeta (447..450) use color 1 (0) */
+       Piccolo (444) uses color 3 (2); Trunks 8.0 (445..446) use color 1 (0); Vegetto/Gogeta (447..450) use color 1 (0) */
     if (chara >= 435 && chara <= 439) return 2;
     if (chara >= 440 && chara <= 443) return 1;
     if (chara == 444) return 2;
-    if (chara == 445 || chara == 446) return 3;
+    if (chara == 445 || chara == 446) return 0;
     if (chara >= 447 && chara <= 450) return 0;
     return -1;
 }
@@ -301,9 +301,9 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
         return Port_Beta25FileIdDirect(chara - 330 + 165, costume, damaged, kind);
     }
     if (chara == 445 || chara == 446) {
-        /* Trunks Base/SSJ (Beta 8 costume 4 -> slot 39/40, costume 3) */
+        /* Trunks Base/SSJ (Beta 8 color 1 -> slot 39/40, costume 0) */
         chara = (chara == 445) ? 39 : 40;
-        costume = 3;
+        costume = 0;
         /* fall through to Beta 8 / stock loader below */
     } else if (chara >= 418 && chara <= 450) {
         int slot = b25_stock_slot(chara);
@@ -495,7 +495,7 @@ if(Port_IsBeta25()){
  }
  if(chara==445||chara==446){
   chara = (chara == 445) ? 39 : 40;
-  costume = 3;
+  costume = 0;
  } else if(chara>=418&&chara<=450){
   int slot = b25_stock_slot(chara);
   return b25_p25_id(0x2F9 + slot);
@@ -848,7 +848,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         src = sGomahForms; n = (int)(sizeof(sGomahForms) / sizeof(sGomahForms[0]));
     } else if (id >= 330 && id <= 450 && Port_HasBeta25DLC()) {
         /* Complete Beta 2.5 Latino roster blocks matching the video order (never mixed into Beta 8 cells) */
-        static const int b25_goku_z[]     = { 408, 330, 396, 397 };
+        static const int b25_goku_z[]     = { 408, 396, 397, 330 };
         static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363 };
         static const int b25_goku_ui[]    = { 422, 377, 401 };
         static const int b25_vegeta_dbs[] = { 423, 346, 424, 348, 349, 366 };
@@ -1348,6 +1348,7 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
 int Port_Beta8HasFormPolicy(int source,int costume){
  if(source==329||source==176)return 1;
  if(source==285)return 1;
+ if(source>=330&&source<=450)return 1;
  int i;if((source==159||source==160||source==13)&&costume==4)return 1;
  if(source==12||(source==20&&costume==2)||source==30||source==98||source==99||source==165||source==232||source==22||source==39||source==40||source==74||source==81||source==112||source==259||source==323||source==324||source==325||source==320||source==321||source==322||source==179||source==181||source==193||source==194||source==264||source==271||source==110||source==29||source==73||source==10||source==233||source==146||source==114||source==255)return 1;
  for(i=0;i<B8_FORM_PARAM_COUNT;i++)if(sFormParams[i].id==source)return 1;return 0;
@@ -1447,6 +1448,68 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(slot>=0)p[0xac]=(unsigned char)slot;
  }
  B8BardockPatch(source,p);
+ if(source>=330&&source<=450){
+  static const struct {
+   int id;
+   unsigned char tgt[4], cost[4], down[4], stock[4], r3;
+  } b25f[] = {
+   /* Piccolo Color 3 -> Definitivo -> Orange */
+   {444, {241,242,255,255}, {1,1,0,0}, {0,0,0,0}, {1,2,0,0}, 0},
+   {406, {242,255,255, 23}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
+   {407, {255,255,255, 23}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Trunks Color 1 -> SSJ -> SSJ2 -> SSJ Rage */
+   {445, { 40,189,193,255}, {1,1,1,0}, {0,0,0,0}, {1,2,3,0}, 0},
+   {446, {189,193,255, 39}, {1,1,0,0}, {0,0,0,1}, {1,2,0,1}, 0},
+   {354, {193,255,255, 39}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
+   {358, {255,255,255, 39}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Vegetto Color 1 -> Super Vegetto -> SSJ2 -> God -> Blue */
+   {447, { 52,166,177,122}, {1,1,1,1}, {0,0,0,0}, {1,1,2,3}, 0},
+   {448, {166,177,122, 51}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
+   {331, {177,122,255, 51}, {1,1,0,0}, {0,0,0,1}, {1,2,0,1}, 0},
+   {342, {122,255,255, 51}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
+   {430, {255,255,255, 51}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Gogeta Color 1 -> Super Gogeta -> SSJ2 -> God -> Blue -> UI/Evo (+slot4=384) */
+   {449, { 53, 59, 58, 62}, {1,1,1,1}, {0,0,0,0}, {1,1,2,3}, 0},
+   {450, { 59, 58, 62,110}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
+   {431, { 58, 62,219,110}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
+   {432, { 62,219,255,110}, {1,1,0,0}, {0,0,0,1}, {2,3,0,1}, 0},
+   {433, {219,255,255,110}, {1,0,0,0}, {0,0,0,1}, {3,0,0,1}, 0},
+   {384, {255,255,255,110}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Freezer Color 3 -> 2a -> 3a -> Final -> 100% -> Golden (+slot4=350) */
+   {435, { 92, 93, 94, 95}, {1,1,1,1}, {0,0,0,0}, {1,2,2,3}, 0},
+   {436, { 93, 94, 95, 91}, {1,1,1,0}, {0,0,0,1}, {1,2,2,1}, 0},
+   {437, { 94, 95,185, 91}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
+   {438, { 95,185,255, 91}, {1,1,0,0}, {0,0,0,1}, {1,3,0,1}, 0},
+   {439, {185,255,255, 91}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
+   {350, {255,255,255, 91}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Gohan Color 2 -> SSJ -> SSJ2 -> Definitivo -> Bestia */
+   {440, { 18, 19, 21,246}, {1,1,1,1}, {0,0,0,0}, {1,1,2,3}, 0},
+   {441, { 19, 21,246, 17}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
+   {442, { 21,246,255, 17}, {1,1,0,0}, {0,0,0,1}, {1,2,0,1}, 0},
+   {443, {246,255,255, 17}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
+   {411, {255,255,255, 17}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Goku Medio Peliculas Z -> Kaioken x3 -> Kaioken x20 -> SSJ Falso */
+   {408, {231,232,165,255}, {1,1,1,0}, {0,0,0,0}, {1,2,3,0}, 0},
+   {396, {232,165,255,243}, {1,1,0,0}, {0,0,0,1}, {1,2,0,1}, 0},
+   {397, {165,255,255,243}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
+   {330, {255,255,255,243}, {0,0,0,0}, {0,0,0,1}, {0,0,0,1}, 255},
+   /* Vegeta Mega Instinto (separate slot) & Black Freezer (separate slot) */
+   {425, {255,255,255,255}, {0,0,0,0}, {0,0,0,0}, {0,0,0,0}, 255},
+   {404, {255,255,255,255}, {0,0,0,0}, {0,0,0,0}, {0,0,0,0}, 255}
+  };
+  int k;
+  for(k=0;k<(int)(sizeof(b25f)/sizeof(b25f[0]));k++){
+   if(b25f[k].id==source){
+    for(j=0;j<4;j++){p[0x98+j]=b25f[k].tgt[j];p[0x9c+j]=b25f[k].cost[j];p[0xa0+j]=b25f[k].down[j];p[0xa4+j]=b25f[k].stock[j];p[0xa8+j]=255;}
+    p[0xac]=b25f[k].r3;
+    break;
+   }
+  }
+  /* Also ensure Vegeta Super chain never keeps slot 72 (425) in BtlParam */
+  if(source==423||source==346||source==424||source==348||source==349||source==366){
+   for(j=0;j<4;j++)if(p[0x98+j]==72){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
+  }
+ }
  b8_reduce_reviewed_form_costs(source,costume,p);
 }
 
@@ -1551,6 +1614,10 @@ int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOw
 /* Separate R3-only fifth choice: native directional0..3 remain Left/Up/Right/Down. */
 int Port_Beta8ExtraFormField(int source,int costume,int slot,int field){
  int bardock=B8BardockExtraField(source,slot,field);if(bardock>=0)return bardock;
+ if(slot==4&&field>=0&&field<5){
+  if(source==449||source==450){static const int g5[]={219,1,0,3,255};return g5[field];}
+  if(source==435||source==436){static const int f5[]={185,1,0,3,255};return f5[field];}
+ }
  static const int values[]={31,0,0,2,255};
  return source==29&&costume==4&&slot==4&&field>=0&&field<5?values[field]:-1;
 }
