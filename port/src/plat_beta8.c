@@ -1351,6 +1351,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if((source>=91&&source<=95)&&target==96)return (costume!=4)?255:295;
  if(source==94&&target==95)return (costume==5)?255:95;
  if((source==31||source==32)&&costume==0&&target==33)return 255;
+ if((source==309||source==310)&&costume==3&&(target==196||target==122))return 255;
  if(source==284&&target==46)return 13;
  return Port_Beta8FormTarget(source,target);
 }
