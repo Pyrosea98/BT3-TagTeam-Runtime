@@ -66,7 +66,7 @@ void Port_FormExhaustionTick(void) {
                        norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
         int low_drain = (cid == 378 || cid == 380 || cid == 381 || cid == 382 || cid == 407 ||
                          norm == 213 || norm == 215 || norm == 216 || norm == 217 || norm == 242);
-        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 443 && norm != 241 && norm != 21);
+        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Passive Ki drain: 40 Ki/s = 2 Ki every 3 frames (half for Broly/Jiren/Piccolo Orange; none for Gohan Def/Piccolo Def) */
         if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
