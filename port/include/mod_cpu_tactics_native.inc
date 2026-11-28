@@ -439,10 +439,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   }
   if(family&&family==df&&dt<=tier)continue;
   inFamily=(family&&family==df&&dt>tier);
-  pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
-  if(cost<=0&&!inFamily&&pw<=ownPow)continue;
+  if(cost<=0&&!inFamily)continue;
   if(!BtlAct_CanTransform(c,k,1,1))continue;
   if(tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
+  pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
   if(jump){
    if(best<0||pw>bestPow||(pw==bestPow&&cost>bestCost)){best=k;bestPow=pw;bestCost=cost;bestDest=dest;}
   }else if(inFamily){
