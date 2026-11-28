@@ -414,7 +414,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(s->formAge>=spent&&s->reverts<1){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
-    if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=450))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
+    dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
     if(dest<0||dest>=455||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
     if(df!=family||dt!=0)continue;                          /* solo la base de esta familia */
@@ -428,7 +428,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
-  if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=450))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
+  dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
   if(dest<0||dest>=455||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
@@ -439,10 +439,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   }
   if(family&&family==df&&dt<=tier)continue;
   inFamily=(family&&family==df&&dt>tier);
-  if(cost<=0&&!inFamily)continue;
+  pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
+  if(cost<=0&&!inFamily&&pw<=ownPow)continue;
   if(!BtlAct_CanTransform(c,k,1,1))continue;
   if(tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
-  pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
   if(jump){
    if(best<0||pw>bestPow||(pw==bestPow&&cost>bestCost)){best=k;bestPow=pw;bestCost=cost;bestDest=dest;}
   }else if(inFamily){
@@ -481,7 +481,7 @@ extern int Port_Beta8SizeClass(int,int),BtlChar_FrameMod(int);
 static int Port_CpuFormAllowed(BtlActJChr*c,int slot){
  int who=c->player,cid,dest,policy,chance;unsigned seed;char key[48];
  if(Port_NetActive()||BattleReplay_IsActive()||who<0||who>=12||Port_TargetHuman(who)||ct_read(c,0x1278)!=1)return 1;
- cid=BtlMember_GetActive(c)->chara;dest=BtlParam_GetSlotId(c,slot);
+ cid=BtlMember_GetActive(c)->chara;dest=Port_Beta8FormSlotTargetForCostume(cid,BtlMember_GetActive(c)->costume,slot,BtlParam_GetSlotId(c,slot));
  if(!Port_IsFormAllowed(cid,BtlMember_GetActive(c)->costume,dest))return 0;
  snprintf(key,sizeof(key),"cpu_transform_%d",cid);policy=Port_Setting(key,0);
  if(Port_ScenarioActive())return 1;

@@ -205,7 +205,7 @@ void Port_FormExhaustionTick(void) {
             if (targetDest >= 0 || is_extreme_tier || (fam > 0 && tier >= 1 && hpPct < 20)) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
-                int mappedNeed = ((cid >= 291 && cid <= 299) || cid == 95 || cid == 97 || (cid >= 330 && cid <= 450));
+                int mappedNeed = 1;
                 int curFam = fam, curTier = tier;
                 /* Multi-tier stepped collapse for all fighters with 3+ forms (Beta 8 & Beta 2.5):
                    HP >= 55% -> 1 form down (tier - 1);

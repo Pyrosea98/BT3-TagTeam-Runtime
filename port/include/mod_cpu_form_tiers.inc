@@ -241,6 +241,9 @@ case 213:*family=213;*tier=0;break;
 case 245:*family=213;*tier=1;break;
 case 291:*family=291;*tier=0;break;case 292:*family=291;*tier=1;break;case 293:*family=291;*tier=2;break;case 294:*family=291;*tier=3;break;
 case 295:*family=41;*tier=5;break;
+case 309:*family=16;*tier=1;break;case 310:*family=16;*tier=3;break;case 311:*family=16;*tier=1;break;case 318:*family=16;*tier=4;break;
+case 312:*family=20;*tier=2;break;case 313:*family=20;*tier=3;break;
+case 314:*family=33;*tier=1;break;case 315:*family=33;*tier=2;break;case 199:*family=33;*tier=3;break;case 329:*family=33;*tier=4;break;
 case 97:*family=97;*tier=0;break;
 case 296:*family=97;*tier=1;break;case 297:*family=97;*tier=2;break;case 298:*family=97;*tier=3;break;case 299:*family=97;*tier=4;break;
 default:break;}}
