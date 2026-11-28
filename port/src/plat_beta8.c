@@ -1398,9 +1398,6 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if(source==311&&target==29)return 4;
  if(source==30&&target==29)return 2;
  if((b25_is_goku_dbs(source)&&b25_is_goku_dbs(target))||(b25_is_vegeta_dbs(source)&&b25_is_vegeta_dbs(target))||(b25_is_gohan_dbs(source)&&b25_is_gohan_dbs(target)))return costume;
- if(source>=330&&target>=330)return costume;
- if(source>=295&&source<330&&target>=295&&target<330)return costume;
- if(source>=295||target>=295)return 0;
  if(source>=291&&source<=294)return 0;
  if(source==114&&target==114)return 1;
  if(source==284&&target==13)return 4;
