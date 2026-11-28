@@ -408,10 +408,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Otra pelea / otro rival: lo probado y el tiempo en la forma no valen. */
  if(s->target!=target){s->target=target;s->triedSlot=0;s->lastBaseSlot=0;s->reverts=0;s->formAge=0;s->formChara=current;}
  if(s->formChara!=current){s->formChara=current;s->formAge=0;}else if(s->formAge<1000000)s->formAge++;
- if(family>0&&tier>0){
-  int spent=48;
-  if(enemyHp-ownHp>=ownHpMax/3)spent=16;
-  if(s->formAge>=spent&&s->reverts<3){
+ if(family>0&&tier==1){
+  int spent=72;
+  if(enemyHp-ownHp>=ownHpMax/3)spent=24;
+  if(s->formAge>=spent&&s->reverts<1){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
     if((current>=291&&current<=299)||current==95||current==97||(current>=330&&current<=450))dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
