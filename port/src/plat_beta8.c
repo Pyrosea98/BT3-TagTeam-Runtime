@@ -374,8 +374,9 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (alias != NULL) {
         chara = alias->chara;
         costume = alias->id==186 ? costume : alias->costume;
+    } else {
+        costume = b8_costume_alias(chara, costume);
     }
-    costume = b8_costume_alias(chara, costume);
     load_map();
     transport = 0;
     for (i = 0; i < sCount; i++) {
@@ -546,7 +547,7 @@ if(Port_IsBeta25()){
  /* New normal Vegetto SSJ4 only; costume1 and logical223 retain GT art. */
  if(chara==59&&costume==0&&b8_mod_resource(6551,1))return (int)(0x43000000u+6551u);
  int custom=b8_custom_portrait(chara);if(custom>=0)return custom;
- int i,fallback=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}costume=b8_costume_alias(chara,costume);if(chara<0||chara>290||costume<0||costume>7)return -1;load_portraits();
+ int i,fallback=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}if(chara<0||chara>290||costume<0||costume>7)return -1;load_portraits();
  for(i=0;i<sPortraitCount;i++)if((int)sPortraits[i].chara==chara){if((int)sPortraits[i].costume==costume)return (int)(0x40000000u|sPortraits[i].transport);if(!sPortraits[i].costume)fallback=i;}
  return fallback>=0?(int)(0x40000000u|sPortraits[fallback].transport):-1;
 }
@@ -606,7 +607,7 @@ static void load_params(void) {
 int Port_Beta8SizeClass(int chara,int costume){
  if(Port_IsBeta25())return -1;
  b8_profile_route(&chara,&costume);
- int i,pass;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}costume=b8_costume_alias(chara,costume);load_map();load_params();
+ int i,pass;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}load_map();load_params();
  for(pass=0;pass<2;pass++)for(i=0;i<sCount;i++)if((int)sRows[i].chara==chara&&sRows[i].costume==(pass?0:costume)&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount)return (signed char)sParams[sRows[i].param*256+2];
  return -1;
 }
@@ -746,7 +747,7 @@ void *Port_Beta8LoadSmallPortrait(int chara,int costume){
    b8_game_bundle_free(b);fclose(fp);
   }
  }
- if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}costume=b8_costume_alias(chara,costume);
+ if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}
  if((chara<165&&chara!=79&&chara!=109)||chara>290||costume<0||costume>7)return NULL;
  for(i=0;i<2;i++){
   snprintf(path,sizeof(path),"%s/beta8/small-portraits/%03d-%d.bin",root_dir(),chara,i?0:costume);
@@ -1360,6 +1361,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if((source==31||source==32)&&costume==0&&target==33)return 255;
  if((source==309||source==310)&&costume==3&&(target==196||target==122))return 255;
  if((source==297||source==298)&&costume==0&&(target==128||target==96))return 255;
+ if((source==77&&costume==0)||(source==79&&(costume==0||costume==1)))return 255;
  if(source==284&&target==46)return 13;
  return Port_Beta8FormTarget(source,target);
 }
@@ -1476,6 +1478,10 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   for(j=0;j<4;j++)if(p[0x98+j]==196||p[0x98+j]==122){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
  }
  if(source==79&&(costume==0||costume==1)){
+  for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
+  p[0xac]=255;
+ }
+ if(source==77&&costume==0){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
   p[0xac]=255;
  }
@@ -1642,8 +1648,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
 static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  int c=logical,k=outfit,i;const B8Alias*a;
  if(logical>=330&&logical<=417)c=3;
- b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}
- k=b8_costume_alias(c,k);load_map();load_params();
+ b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
     have no exact BtlParam row. Combat borrows the donor's parameter block and
     patches it; selection must use the same fallback before graph traversal. */
@@ -1680,6 +1685,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
   if(costume==4)return target==314||target==315||target==199||target==329;
  }
  if(base==79&&(costume==0||costume==1))return 0;
+ if(base==77&&costume==0)return 0;
  if((base==71||base==80)&&(costume==0||costume==1))return 0;
  if((base==75||base==190||base==323||base==324)&&costume==0)return 0;
  if(base==31&&costume==0&&target==33)return 0;
