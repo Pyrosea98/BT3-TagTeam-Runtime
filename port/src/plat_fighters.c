@@ -2065,6 +2065,12 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (Port_IsFormExhausted(targetChara)) {
         return 0; /* Form collapsed from exhaustion and is on 10s cooldown */
     }
+    if ((currentChara == 79 || currentChara == 121) && (costume == 0 || costume == 1) && targetChara == 196) {
+        return 0; /* Turles Traje 1 y 2 sin Ozaru */
+    }
+    if (currentChara == 123 && costume == 0 && targetChara == 124) {
+        return 0; /* Slug Traje 1 sin Forma Gigante */
+    }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */
