@@ -1543,8 +1543,12 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(slot>=0)p[0xac]=(unsigned char)slot;
  }
  if(source==6){
-  if(p[0x98]==255){p[0x98]=4;p[0x9c]=0;p[0xa0]=1;p[0xa4]=1;}
-  if(p[0x99]==255){p[0x99]=5;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;}
+  if(costume==0||costume==2){
+   p[0x98]=4;p[0x9c]=0;p[0xa0]=1;p[0xa4]=1;
+   p[0x99]=5;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;
+  }else if(p[0x9a]==255){
+   p[0x9a]=5;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;
+  }
  }
  B8BardockPatchCostume(source,costume,p);
  /* Freezer Trajes 1..4 max 100%, Traje 5 max Mecha, Traje 6 max Forma Final */

@@ -158,6 +158,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
                 else if (cid == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
                 else if (cid == 252) targetDest = 195;               /* Zamasu Fusion Corrupta -> Zamasu Fusion */
+                else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
             }
             else if (is_golden) {
                 if (cid == 350) targetDest = (hpPct >= 45) ? 439 : 438; /* Golden Freezer -> 100% or Forma Final */
@@ -180,6 +181,10 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 169) targetDest = 7;   /* Ozaru Dorado -> Goku GT Base */
                 else if (cid == 174) targetDest = 81;  /* Fasha Ozaru -> Fasha */
                 else if (cid == 196) targetDest = 79;  /* Turles Ozaru -> Turles */
+                else if (cid == 326) targetDest = 323; /* Shorty Ozaru -> Shorty */
+                else if (cid == 327) targetDest = 324; /* Scarface Ozaru -> Scarface */
+                else if (cid == 328) targetDest = 190; /* Toma Ozaru -> Toma */
+                else if (cid == 318) targetDest = 29;  /* Vegeta Explorador Ozaru/SSJ4 -> Vegeta */
             }
             else if (is_ssj2 && hpPct < 20) {
                 /* Standard SSJ2 only collapses when battered to critical health (< 20% HP) */
