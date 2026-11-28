@@ -187,12 +187,12 @@ static void mod_menu_draw(){
  }else if(page==MM_TOURSETUP){
   const char *labels[2][9]={{"Players","Fighters per team","Tournament","CPU difficulty","P1 team","P2 team","P3 team","P4 team","Start team draft"},{"Jugadores","Luchadores por equipo","Torneo","Dificultad CPU","Equipo P1","Equipo P2","Equipo P3","Equipo P4","Elegir equipos"}};
   const char *types[2][5]={{"World Tournament","Big Tournament","Cell Games","Otherworld","Yamcha Games"},{"Torneo Mundial","Gran Torneo","Juegos de Cell","Otro Mundo","Juegos de Yamcha"}};
-  const char *levels[2][3]={{"Easy","Normal","Hard"},{"Fácil","Normal","Difícil"}};
+  const char *levels[2][4]={{"Easy","Normal","Hard","Very hard"},{"Fácil","Normal","Difícil","Muy difícil"}};
   for(int n=0;n<9;n++){char value[80]="";int v=n<8?sTourSetupView[n].load():0;float y=(119+26*n)*k;
    if(n==0)snprintf(value,sizeof(value),v?"%d":"COM",v);
    else if(n==1)snprintf(value,sizeof(value),"%d",v);
    else if(n==2)snprintf(value,sizeof(value),"%s",types[es][v>=0&&v<5?v:0]);
-   else if(n==3)snprintf(value,sizeof(value),"%s",levels[es][v>=0&&v<3?v:1]);
+   else if(n==3)snprintf(value,sizeof(value),"%s",levels[es][v>=0&&v<4?v:1]);
    else if(n<8)snprintf(value,sizeof(value),n-4<sTourSetupView[0].load()?"%d":"--",v+1);
    if(n==cursor)dl->AddLine(ImVec2(left,y+21*k),ImVec2(left+content,y+21*k),IM_COL32(255,218,77,240),1.7f*k);
    ImU32 color=n==cursor?IM_COL32(255,220,80,255):IM_COL32(255,255,255,255);

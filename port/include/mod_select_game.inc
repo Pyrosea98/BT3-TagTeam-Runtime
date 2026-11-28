@@ -228,8 +228,8 @@ static int ms_fill(MsView *v){int i,saved=v->slot;if(v->roster_count<1)return 0;
 
 static int ms_tour_init(MsView *v){
  struct TTTeam team;int i,t=Port_TagTourDraftTeam();
- if(!Port_TagTourActive()||t<0||!Port_TagTourTeam(t,&team)||team.count!=sMsTourSize)return 0;
- v->mode=4;v->phase=1;v->a=v->total=team.count;v->team_count=0;v->stage=t;
+ if(!Port_TagTourActive()||t<0||!Port_TagTourTeam(t,&team)||(!Port_Setting("tour_rivals",0)&&team.count!=sMsTourSize))return 0;
+ v->mode=4;v->phase=1;v->a=v->total=sMsTourSize;v->team_count=0;v->stage=t;
  v->slot=0;v->cursor=0;v->player_count=Port_TagTourConfig(0);
  for(i=0;i<MS_MAX;i++){memset(&v->pick[i],0,sizeof(v->pick[i]));v->pick[i].chara=-1;v->pick[i].pad=i<team.count?team.owner[i]:-1;}
  return 1;
@@ -397,7 +397,9 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    if(v.mode==4&&Port_TagTourConfig(2)==4){if(pressed&PAD_SQUARE){if(!ms_yamcha_draw(&v))v.error=1;goto ms_publish;}if((pressed&PAD_TRIANGLE)||click==-2){quitting=1;goto ms_end_frame;}}
    if((pressed&PAD_TRIANGLE)||click==-2){
     if(Port_ScenarioActive()){quitting=1;goto ms_end_frame;}
-    v.slot=v.total-1;v.pick[v.slot].chara=-1;v.phase=1;v.cursor=0;v.costume=0;
+    if(v.mode==4&&v.total<sMsTourSize){v.slot=v.total;v.total=v.a=sMsTourSize;}
+    else{v.slot=v.total-1;v.pick[v.slot].chara=-1;}
+    v.phase=1;v.cursor=0;v.costume=0;
    }else if((pressed&PAD_CROSS)||click==-1){if(ms_commit_draft(&v)){ret=1;quitting=1;goto ms_end_frame;}v.error=1;}
   }else if(v.phase==2){
    int delta=0;
@@ -430,6 +432,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      if(count>0&&Port_ModSelectCostumeOk(v.roster[v.cursor],c))v.costume=c;
     }
     if(pressed&PAD_TRIANGLE){if(v.slot>0){v.slot--;v.pick[v.slot].chara=-1;}else {if(v.mode==4||Port_ScenarioActive()){quitting=1;goto ms_end_frame;}v.phase=0;v.cursor=0;}}
+    else if(v.mode==4&&v.slot>=1&&(pressed&PAD_START)){v.total=v.slot;v.a=v.slot;ms_review(&v);}
     else if(pressed&PAD_SQUARE){if(ms_fill(&v))ms_review(&v);else v.error=1;}
     else if(pressed&PAD_CROSS){
      if(ms_taken(&v,v.roster[v.cursor])){v.error=2;goto ms_publish;}
@@ -483,7 +486,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  Port_ChrViewTournament(0);Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);
  Port_ModSelectTrace(ret?3:4,v.a,v.total-v.a);
  if(!ret)Port_ModSelectClear();
- return ret;
+ return ret?(v.mode==4?v.total:ret):0;
 }
 
 int Port_ModSelectRun(void){return ms_run(NULL,0);}

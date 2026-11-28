@@ -22,7 +22,7 @@ static int valid_fighter(const struct TTFighter *f){return f&&f->character>=0&&f
 void TT_Cancel(struct TTState *s){if(s)memset(s,0,sizeof(*s));}
 int TT_Begin(struct TTState *s,const struct TTConfig *c){
  int i,j,counts[4]={0};struct TTState n;
- if(!s||!c||c->players<0||c->players>4||c->team_size<1||c->team_size>5||c->type<0||c->type>4||c->difficulty<0||c->difficulty>2)return 0;
+ if(!s||!c||c->players<0||c->players>4||c->team_size<1||c->team_size>5||c->type<0||c->type>4||c->difficulty<0||c->difficulty>3)return 0;
  for(i=0;i<c->players;i++){if(c->player_team[i]<0||c->player_team[i]>3)return 0;if(++counts[c->player_team[i]]>c->team_size)return 0;}
  memset(&n,0,sizeof(n));n.active=1;n.config=*c;
  for(i=0;i<TT_TEAMS;i++){n.team[i].count=c->team_size;for(j=0;j<TT_MEMBERS;j++){n.team[i].owner[j]=-1;n.team[i].fighter[j].character=-1;}}
@@ -51,7 +51,7 @@ int TT_Begin(struct TTState *s,const struct TTConfig *c){
 int TT_DraftTeam(const struct TTState *s){return s&&s->active&&s->draft_pos<s->draft_count?s->draft[s->draft_pos]:-1;}
 int TT_DraftPos(const struct TTState *s){return s?s->draft_pos:0;}
 int TT_DraftCount(const struct TTState *s){return s?s->draft_count:0;}
-void TT_DraftFinish(struct TTState *s){if(s&&s->active)s->draft_pos=s->draft_count;}
+void TT_DraftFinish(struct TTState *s){if(s&&s->active){int i,j;s->draft_pos=s->draft_count;for(i=0;i<TT_TEAMS;i++)if(!s->team[i].human)for(j=0;j<TT_MEMBERS;j++)s->team[i].owner[j]=-1;}}
 /* Fighters a draft pass may take: the tournament size, or 1..5 with chosen rivals (tour_rivals). */
 static int draft_limit(const struct TTState *s){return Port_Setting("tour_rivals",0)?TT_MEMBERS:s->config.team_size;}
 int TT_DraftOwner(const struct TTState *s,int member){int t=TT_DraftTeam(s);if(t<0||member<0||member>=draft_limit(s))return -1;return s->team[t].owner[member]>=0?s->team[t].owner[member]:s->team[t].owner[0]>=0?s->team[t].owner[0]:0;}
@@ -63,6 +63,7 @@ int TT_CommitDraft(struct TTState *s){int t=TT_DraftTeam(s),i,n=0;if(t<0)return 
  while(n<draft_limit(s)&&valid_fighter(&s->team[t].fighter[n]))n++;
  if(Port_Setting("tour_rivals",0)){if(n<1)return 0;s->team[t].count=n;for(i=n;i<TT_MEMBERS;i++)s->team[t].fighter[i].character=-1;}
  else for(i=0;i<s->config.team_size;i++)if(!valid_fighter(&s->team[t].fighter[i]))return 0;
+ if(!s->team[t].human)for(i=0;i<TT_MEMBERS;i++)s->team[t].owner[i]=-1;
  s->draft_pos++;return 1;}
 static uint32_t random_next(uint32_t *seed){uint32_t x=*seed?*seed:1;x^=x<<13;x^=x>>17;x^=x<<5;return *seed=x;}
 static int pick_disc_costume(int chara,uint32_t *seed){

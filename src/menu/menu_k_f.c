@@ -1107,7 +1107,7 @@ void Bracket_SetupBattle(LBracket *b) {
     if(Port_TagTourActive()){
         struct TTTeam a,c;int humans=0,m;
         if(Port_TagTourTeam(b->entrant[b->match_[b->match].ent[0]].unk2-0x5400,&a)&&Port_TagTourTeam(b->entrant[b->match_[b->match].ent[1]].unk2-0x5400,&c))
-            for(m=0;m<5;m++)humans+=(a.owner[m]>=0)+(c.owner[m]>=0);
+            for(m=0;m<5;m++)humans+=(a.human&&a.owner[m]>=0)+(c.human&&c.owner[m]>=0);
         screenMode=humans>=2?1:0;
     }
 #endif
@@ -1125,11 +1125,15 @@ void Bracket_SetupBattle(LBracket *b) {
         int right=b->entrant[b->match_[b->match].ent[1]].unk2-0x5400;
         int swap=!(b->entrant[b->match_[b->match].ent[0]].flags&LTOUR_ENT_PLAYER);
         if(Port_TagTourMatch(left,right,swap)){
-            int side;for(side=0;side<2;side++){struct TTTeam team;int m,id=side==(swap?1:0)?left:right;
+            int side,cpuLv=b->cpu[LTOUR_PROG->level*LTOUR_ROUND_NUM+b->round].cpuLevel;
+            int tourDiff=Port_TagTourConfig(3);
+            if(tourDiff>=3){cpuLv=26+b->round;if(cpuLv>29)cpuLv=29;}
+            else if(tourDiff==2&&cpuLv<(20+b->round))cpuLv=20+b->round;
+            for(side=0;side<2;side++){struct TTTeam team;int m,id=side==(swap?1:0)?left:right;
                 Port_TagTourTeam(id,&team);
-                BattleSetup_SetSide(side,team.owner[0]>=0?0:2,side,team.count,1,1,0,0);
+                BattleSetup_SetSide(side,(team.human&&team.owner[0]>=0)?0:2,side,team.count,1,1,0,0);
                 for(m=0;m<team.count;m++)BattleSetup_SetMember(side,m,team.fighter[m].character,team.fighter[m].costume,0,
-                    b->cpu[LTOUR_PROG->level*LTOUR_ROUND_NUM+b->round].cpuLevel,m==0?health[side]:100.0f,(void*)team.fighter[m].items);
+                    cpuLv,m==0?health[side]:100.0f,(void*)team.fighter[m].items);
             }
         }
     }

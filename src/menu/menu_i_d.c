@@ -1148,12 +1148,15 @@ s32 EntrySel_Run(s32 section) {
         EntrySel_Init(section);
         Voice_PlayWithSubtitle(gEntrySel->subtitles,TOUR_VOICE_BASE,TOUR_PROG->t.tour==TOUR_WORLD?0x22:TOUR_PROG->t.tour==TOUR_BIG?0x7A:TOUR_PROG->t.tour==TOUR_CELL?0x4D:TOUR_PROG->t.tour==TOUR_OTHERWORLD?0x9F:0xCA);
         ok=Port_ModSelectTournamentRun(picks,n);
-        if(ok)for(i=0;i<n;i++){
-            TourEntrant *e=&TOUR_PROG->t.entrant[i];memset(e,0,sizeof(*e));
-            e->chara=picks[i].chara;e->costume=picks[i].costume;e->player=i;e->flags=TOUR_ENT_PLAYER|TOUR_ENT_ITEMS;
-            for(j=0;j<8;j++)e->item[j]=(u16)picks[i].items[j];
+        if(ok>0){
+            if(ok<=n)TOUR_PROG->t.entryNum=ok;
+            for(i=0;i<ok&&i<n;i++){
+                TourEntrant *e=&TOUR_PROG->t.entrant[i];memset(e,0,sizeof(*e));
+                e->chara=picks[i].chara;e->costume=picks[i].costume;e->player=i;e->flags=TOUR_ENT_PLAYER|TOUR_ENT_ITEMS;
+                for(j=0;j<8;j++)e->item[j]=(u16)picks[i].items[j];
+            }
         }
-        EntrySel_Term();Dma_ResetBuffers();return ok;
+        EntrySel_Term();Dma_ResetBuffers();return ok>0?1:0;
     }
 #endif
     EntrySel_Init(section);
@@ -1271,8 +1274,8 @@ s32 Tour_Main(void) {
             if(Port_TagTourActive()){
                 gProgress->flags&=~(PORT_TT_PROGRESS_RUNNING|PORT_TT_PROGRESS_GREETED);
                 memset(&TOUR_PROG->t,0,sizeof(TOUR_PROG->t));
-                TOUR_PROG->t.entry=1;TOUR_PROG->t.tour=Port_TagTourConfig(2);TOUR_PROG->t.level=Port_TagTourConfig(3);
-                TOUR_PROG->t.entryNum=Port_TagTourConfig(1);gProgress->mode=34;break;
+                TOUR_PROG->t.entry=1;TOUR_PROG->t.tour=Port_TagTourConfig(2);{int d=Port_TagTourConfig(3);TOUR_PROG->t.level=d>2?2:d<0?0:d;}
+                TOUR_PROG->t.entryNum=Port_Setting("tour_rivals",0)?5:Port_TagTourConfig(1);gProgress->mode=34;break;
             }
 #endif
             if (gMenuArc4 == NULL) {
@@ -1307,7 +1310,7 @@ s32 Tour_Main(void) {
                         if(!Port_TagTourDraftMember(k,e->chara,e->costume,(e->flags&TOUR_ENT_ITEMS)?e->item:NULL))break;
                     }
                     if(k!=TOUR_PROG->t.entryNum||!Port_TagTourCommit()){Port_ModMenuReturnFromTournament();Port_TagTourCancel();gProgress->mode=4;result=0;done=1;break;}
-                    if(Port_TagTourDraftTeam()>=0){TOUR_PROG->t.entryNum=Port_TagTourConfig(1);break;}
+                    if(Port_TagTourDraftTeam()>=0){TOUR_PROG->t.entryNum=Port_Setting("tour_rivals",0)?5:Port_TagTourConfig(1);break;}
                     memset(TOUR_PROG->t.entrant,0,sizeof(TOUR_PROG->t.entrant));
                     t=0;
                     if(!Port_Setting("tour_rivals",0)){
