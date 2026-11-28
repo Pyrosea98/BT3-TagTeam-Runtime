@@ -2148,6 +2148,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         }
         return 1;
     }
+    if ((currentChara >= 105 && currentChara <= 108) && costume == 3 && targetChara == 108) {
+        return 0; /* Cell Traje 4: todas sus formas menos Super Perfecto */
+    }
     if (!Port_Setting("goku_vegeta_form_limits", 0)) {
         return 1;
     }
