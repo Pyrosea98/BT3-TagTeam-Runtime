@@ -59,14 +59,14 @@ void Port_FusionClockCapture(void *actor,int partner,int kind){
  if(kind!=0xF1&&!(kind==0xF2&&(cur==447||cur==371)))return;
  r=&sFusionReceipts[who];if(r->state||partner<0||partner>=5)return;
  r->slot=pf_rd(c,0x994);if(r->slot<0||r->slot>=5||r->slot==partner)return;
- sec=Port_Setting("fusion_duration_seconds",100);if(sec<1)sec=1;if(sec>300)sec=300;
+ sec=Port_Setting("fusion_duration_seconds",200);if(sec<1)sec=1;if(sec>300)sec=300;
  pf_copy(r->leader,BtlMember_GetActive(c),0xA4);pf_copy(r->partner,BtlMember_Get(c,partner),0xA4);
  r->member=partner;r->kind=kind;r->remaining=r->total=sec*30*65536;r->state=1;
  fprintf(stderr,"bt3: fusion timer: actor%d dance committed, %d combat seconds\n",who,sec);
 }
 static int pf_rate(int chara){
  int tier=0,preset=Port_Setting("fusion_form_drain_preset",1);
- static const int penalties[3][6]={{0,5,10,15,20,25},{0,10,20,30,40,50},{0,20,35,50,60,70}};
+ static const int penalties[3][6]={{0,5,12,25,35,45},{0,10,22,42,58,68},{0,18,35,58,72,80}};
  if(!Port_Setting("fusion_time_by_form",1))return 65536;
  switch(chara){
  case 49:case 52:case 53:case 216:case 220:case 225:case 235:case 448:case 450:case 372:tier=1;break;

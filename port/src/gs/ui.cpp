@@ -2100,7 +2100,7 @@ static void mod_fusion_settings(){
 
         bool timed=Port_Setting("fusion_duration_enabled",1)!=0;
         if(ImGui::Checkbox(mod_l10n("Timed Fusion Dance"),&timed)){Port_SettingSave("fusion_duration_enabled",timed);Port_SettingsWrite();}
-        int seconds=Port_Setting("fusion_duration_seconds",100);
+        int seconds=Port_Setting("fusion_duration_seconds",200);
         if(ImGui::SliderInt(mod_l10n("Fusion time budget"),&seconds,1,300,"%d seconds")){Port_SettingSave("fusion_duration_seconds",seconds);Port_SettingsWrite();}
         ImGui::SetItemTooltip(mod_l10n("Applies to the next dance fusion. Preselected fused characters are permanent."));
         int cooldown=Port_Setting("fusion_dance_cooldown_seconds",10);
