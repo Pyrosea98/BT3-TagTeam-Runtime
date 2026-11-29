@@ -111,7 +111,7 @@ static void b8_profile_route(int *chara,int *costume){
  if(*chara==13){*chara=46;*costume=2;}
 }
 int Port_Beta8CostumeIdentity(int chara,int costume){if(costume==4){if(chara==13)return 182;}return chara;}
-void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
+void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;if((*chara>=105&&*chara<=108)&&*costume==3){*costume=0;return;}b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
 /* Costumes that exist in the UI but borrow an existing model. */
 static int b8_costume_alias(int chara, int costume) {
     if (chara == 29 && (costume == 4 || costume == 5)) {
