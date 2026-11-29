@@ -250,6 +250,8 @@ case 170:*family=62;*tier=0;break;case 306:*family=62;*tier=1;break;case 307:*fa
 case 190:*family=63;*tier=0;break;case 328:*family=63;*tier=1;break;
 case 323:*family=64;*tier=0;break;case 326:*family=64;*tier=1;break;
 case 324:*family=65;*tier=0;break;case 327:*family=65;*tier=1;break;
+case 22:*family=66;*tier=0;break;case 23:*family=66;*tier=1;break;case 24:*family=66;*tier=2;break;
+case 25:*family=67;*tier=0;break;case 26:*family=67;*tier=1;break;case 27:*family=67;*tier=2;break;
 case 97:*family=97;*tier=0;break;
 case 296:*family=97;*tier=1;break;case 297:*family=97;*tier=2;break;case 298:*family=97;*tier=3;break;case 299:*family=97;*tier=4;break;
 default:break;}}

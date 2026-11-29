@@ -64,6 +64,7 @@ void Port_FormExhaustionTick(void) {
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
+        int is_dai_san_dankai = (norm == 24 || norm == 27);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || norm == 198 ||
                                 (Port_IsBeta25() && cid == 232) ||
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
@@ -73,14 +74,14 @@ void Port_FormExhaustionTick(void) {
                          (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
-        /* 1. Passive Ki drain: Kaioken x20/Blue Kaioken (60 Ki/s) > SSJ3/Divine/Kaioken x3 (40 Ki/s) > SSJ2 (10 Ki/s) > SSJ1 (6.7 Ki/s) */
+        /* 1. Passive Ki drain: Kaioken x20/Blue Kaioken & Dai San Dankai (60 Ki/s) > SSJ3/Dai Ni Dankai/Divine/Kaioken x3 (40 Ki/s) > SSJ2 (10 Ki/s) > SSJ1 (6.7 Ki/s) */
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
-            int high_drain = (is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier || is_kaioken);
+            int high_drain = (is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier || is_kaioken || is_dai_san_dankai);
             if (high_drain || is_ssj2 || is_ssj1) {
                 sDrainFrame[i]++;
                 if (high_drain && (sDrainFrame[i] % 3) == 0 && ki > 0) {
-                    int step = is_kaioken_heavy ? 3 : (low_drain ? 1 : 2);
+                    int step = (is_kaioken_heavy || is_dai_san_dankai) ? 3 : (low_drain ? 1 : 2);
                     ki -= step;
                     if (ki < 0) ki = 0;
                     *(int*)((unsigned char*)g + 12) = ki;
@@ -168,12 +169,12 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 119 || cid == 173) targetDest = 118; /* Garlic Jr -> Garlic Jr Base */
                 else if (cid == 213) targetDest = 158;               /* Jiren Full Power -> Jiren Base */
                 else if (cid == 209) targetDest = 208;               /* Toppo Hakaishin -> Toppo Base */
-                else if (cid == 217) targetDest = (hpPct >= 40) ? 216 : 214; /* Broly Super FP -> SSJ o Base */
-                else if (cid == 205) targetDest = (hpPct >= 40) ? 235 : 204; /* Kale LSSJ -> Controlada o Base */
-                else if (cid == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
-                else if (cid == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
-                else if (cid == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
-                else if (cid == 252) targetDest = 195;               /* Zamasu Fusion Corrupta -> Zamasu Fusion */
+                else if (norm == 217) targetDest = (hpPct >= 40) ? 216 : 214; /* Broly Super FP -> SSJ o Base */
+                else if (norm == 205) targetDest = (hpPct >= 40) ? 235 : 204; /* Kale LSSJ -> Controlada o Base */
+                else if (norm == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
+                else if (norm == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
+                else if (norm == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
+                else if (norm == 252) targetDest = 195;               /* Zamasu Fusion Corrupta -> Zamasu Fusion */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
             }
             else if (is_golden) {
@@ -223,10 +224,10 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 15) targetDest = 14;
                 else if (cid == 23) targetDest = 22;
                 else if (cid == 26) targetDest = 25;
-                else if (cid == 181) targetDest = 34;
-                else if (cid == 187) targetDest = 186;
-                else if (cid == 203) targetDest = 202;
-                else if (cid == 216) targetDest = 214;
+                else if (norm == 181) targetDest = 34;
+                else if (norm == 187) targetDest = 186;
+                else if (norm == 203) targetDest = 202;
+                else if (norm == 216) targetDest = 214;
                 else if (cid == 309) targetDest = 29;
                 else if (cid == 314) targetDest = 73;
                 else if (cid == 419) targetDest = 418;
@@ -263,6 +264,9 @@ void Port_FormExhaustionTick(void) {
                     }
                     if (hpPct >= 20 && midSlot >= 0) foundSlot = midSlot;
                     else if (hpPct < 20 && baseSlot >= 0) { foundSlot = baseSlot; targetDest = baseDest; }
+                }
+                if (!Port_IsBeta25() && cid >= 330 && cid <= 417 && targetDest >= 165 && targetDest <= 252) {
+                    targetDest = targetDest - 165 + 330;
                 }
                 if (foundSlot < 0 && targetDest >= 0) {
                     for (s = 0; s < 4; s++) {
