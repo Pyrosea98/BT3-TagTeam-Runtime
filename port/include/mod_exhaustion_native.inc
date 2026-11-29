@@ -64,19 +64,35 @@ void Port_FormExhaustionTick(void) {
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
+        int is_kaioken_heavy = (cid == 397 || cid == 363 || norm == 198 ||
+                                (Port_IsBeta25() && cid == 232) ||
+                                (!Port_IsBeta25() && cid >= 330 && norm == 232));
+        int is_kaioken = (is_kaioken_heavy || norm == 231);
         int low_drain = (cid == 378 || cid == 380 || cid == 381 || cid == 382 || cid == 407 ||
                          norm == 213 || norm == 215 || norm == 216 || norm == 217 || norm == 242 ||
                          (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
-        /* 1. Passive Ki drain: 40 Ki/s = 2 Ki every 3 frames (half for Broly/Jiren/Piccolo Orange; none for Gohan Def/Piccolo Def) */
-        if ((is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        /* 1. Passive Ki drain: Kaioken x20/Blue Kaioken (60 Ki/s) > SSJ3/Divine/Kaioken x3 (40 Ki/s) > SSJ2 (10 Ki/s) > SSJ1 (6.7 Ki/s) */
+        if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
-            sDrainFrame[i]++;
-            if ((sDrainFrame[i] % 3) == 0 && ki > 0) {
-                ki -= (low_drain ? 1 : 2);
-                if (ki < 0) ki = 0;
-                *(int*)((unsigned char*)g + 12) = ki;
+            int high_drain = (is_ssj3 || is_hyper_divine || is_muscle_100 || is_golden || is_oozaru || is_extreme_tier || is_kaioken);
+            if (high_drain || is_ssj2 || is_ssj1) {
+                sDrainFrame[i]++;
+                if (high_drain && (sDrainFrame[i] % 3) == 0 && ki > 0) {
+                    int step = is_kaioken_heavy ? 3 : (low_drain ? 1 : 2);
+                    ki -= step;
+                    if (ki < 0) ki = 0;
+                    *(int*)((unsigned char*)g + 12) = ki;
+                } else if (!high_drain && is_ssj2 && (sDrainFrame[i] % 6) == 0 && ki > 0) {
+                    ki -= 1;
+                    if (ki < 0) ki = 0;
+                    *(int*)((unsigned char*)g + 12) = ki;
+                } else if (!high_drain && is_ssj1 && (sDrainFrame[i] % 9) == 0 && ki > 0) {
+                    ki -= 1;
+                    if (ki < 0) ki = 0;
+                    *(int*)((unsigned char*)g + 12) = ki;
+                }
             }
         }
 
@@ -186,14 +202,19 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 328) targetDest = 190; /* Toma Ozaru -> Toma */
                 else if (cid == 318) targetDest = 29;  /* Vegeta Explorador Ozaru/SSJ4 -> Vegeta */
             }
-            else if (is_ssj2 && hpPct < 20) {
-                /* Standard SSJ2 only collapses when battered to critical health (< 20% HP) */
+            else if (is_kaioken) {
+                if (cid == 397) targetDest = (hpPct >= 35) ? 396 : 408; /* Kaioken x20 -> Kaioken x3 o Base */
+                else if (cid == 396) targetDest = 408;                  /* Kaioken x3 -> Base */
+                else if (cid == 231) targetDest = 0;                    /* Goku Inicio Kaioken -> Base */
+            }
+            else if (is_ssj2 && hpPct < 30) {
+                /* Standard SSJ2 collapses when battered (< 30% HP) */
                 int toSsj1 = (cid == 5) ? 4 : (cid == 19) ? 18 : (cid == 36) ? 35 : (cid == 16) ? 15 : (cid == 182) ? 181 : -1;
                 int toBase = (cid == 5) ? 3 : (cid == 19) ? 17 : (cid == 36) ? 34 : (cid == 16) ? 14 : (cid == 182) ? 34 : -1;
                 targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
-            else if (is_ssj1 && hpPct < 20) {
-                /* Standard SSJ1 collapses to Base when battered to critical health (< 20% HP) */
+            else if (is_ssj1 && hpPct < 25) {
+                /* Standard SSJ1 collapses to Base when battered (< 25% HP) */
                 if (cid == 4) targetDest = 3;
                 else if (cid == 18) targetDest = 17;
                 else if (cid == 35) targetDest = 34;
@@ -206,9 +227,18 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 187) targetDest = 186;
                 else if (cid == 203) targetDest = 202;
                 else if (cid == 216) targetDest = 214;
+                else if (cid == 309) targetDest = 29;
+                else if (cid == 314) targetDest = 73;
+                else if (cid == 419) targetDest = 418;
+                else if (cid == 441) targetDest = 440;
+                else if (cid == 446) targetDest = 445;
+                else if (cid == 448) targetDest = 447;
+                else if (cid == 450) targetDest = 449;
+                else if (cid == 302) targetDest = 161;
+                else if (cid == 306) targetDest = 170;
             }
 
-            if (targetDest >= 0 || is_extreme_tier || (fam > 0 && tier >= 1 && hpPct < 20)) {
+            if (targetDest >= 0 || is_extreme_tier || (fam > 0 && tier >= 1 && hpPct < 25)) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
                 int mappedNeed = 1;
