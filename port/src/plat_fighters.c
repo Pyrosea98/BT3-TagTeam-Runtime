@@ -903,7 +903,7 @@ static const char *const kB25StockPowers[] = {
     "50.000B-10.000B-5T", "34.000M-36.000M-40.000M",
     "530.000-5.300M", "1.06M-10.600M", "2.1M-21.200M", "60M-84.000M", "120M-120.000M",
     "75M-5.5B-550M", "3.750M-44B", "7.500M-80B", "80.000M-10.000B",
-    "100M", "3.6M-3.4M", "180M-170M", "2.5B", "12.5B", "2B", "10B"
+    "8MM", "3.6M-3.4M", "180M-170M", "2.5B", "12.5B", "2B", "10B"
 };
 
 static long long chara_power_value(int chara, int costume) {
@@ -2074,6 +2074,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 267) {
         return 0; /* Bio Broly es independiente, no se transforma en Broly */
     }
+    if (currentChara == 444 && costume == 1 && (targetChara == 406 || targetChara == 407 || targetChara == 241 || targetChara == 242)) {
+        return 0; /* Piccolo (Super) Traje 2 sin Definitivo ni Orange */
+    }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */
@@ -2446,7 +2449,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                     {   80000,  60000, 100000, 4 }, {   80000,  60000, 100000, 4 }, {   80000,  60000, 100000, 4 },
                     {   80000,  60000, 100000, 5 }, {   80000,  60000, 100000, 5 },
                     {   80000,  60000, 100000, 5 }, {  150000,  80000, 100000, 6 }, {  150000,  80000, 100000, 6 }, {  350000, 100000, 100000, 6 },
-                    {   80000,  60000, 100000, 5 }, {   80000,  60000, 100000, 4 }, {   80000,  60000, 100000, 5 },
+                    {  180000,  80000, 100000, 6 }, {   80000,  60000, 100000, 4 }, {   80000,  60000, 100000, 5 },
                     {  350000, 100000, 100000, 6 }, {  450000, 100000, 100000, 7 }, {  250000, 100000, 100000, 6 }, {  450000, 100000, 100000, 7 }
                 };
                 for (c = 0; c < 33; c++) {
