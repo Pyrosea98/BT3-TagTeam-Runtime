@@ -1413,7 +1413,7 @@ int Port_Beta8HasFormPolicy(int source,int costume){
  if(source==285)return 1;
  if(source>=330&&source<=450)return 1;
  int i;if((source==159||source==160||source==13)&&costume==4)return 1;
- if(source==12||(source==20&&costume==2)||source==30||source==98||source==99||source==165||source==232||source==22||source==39||source==40||source==74||source==81||source==112||source==259||source==323||source==324||source==325||source==320||source==321||source==322||source==179||source==181||source==193||source==194||source==264||source==271||source==110||source==29||source==73||source==10||source==233||source==146||source==114||source==255||source==77||source==79||source==121||source==123||(source>=105&&source<=108))return 1;
+ if(source==12||(source==20&&costume==2)||source==30||source==98||source==99||source==165||source==232||source==22||source==39||source==40||source==74||source==81||source==112||source==259||source==323||source==324||source==325||source==320||source==321||source==322||source==179||source==181||source==193||source==194||source==264||source==271||source==110||source==29||source==73||source==10||source==233||source==146||source==114||source==255||source==77||source==79||source==121||source==123||source==267||(source>=105&&source<=108))return 1;
  for(i=0;i<B8_FORM_PARAM_COUNT;i++)if(sFormParams[i].id==source)return 1;return 0;
 }
 /* Reduced stock rule: reviewed normal form upgrades above SSJ2 cost one;
@@ -1522,7 +1522,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(source==73){p[0xa0]=2;p[0xa4]=3;}
  }
  if(source>=312&&source<=315){for(j=0;j<4;j++)p[0x9c+j]=(p[0x98+j]!=255&&j!=3)?1:0;p[0xac]=source==314?1:source==315?2:source==313?255:0;}
- if(source==259||source==325||source==320||source==321||source==322||source==179||source==181||source==194||source==264||source==271||(source==110&&costume==2)){
+ if(source==259||source==325||source==320||source==321||source==322||source==179||source==181||source==194||source==264||source==267||source==271||(source==110&&costume==2)){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}p[0xac]=255;
  }
  if((source==22&&p[0x9b]==155)||(source==112&&p[0x9b]==61)||(source==81&&p[0x9b]==73)){p[0x9b]=255;p[0x9f]=0;}
@@ -1705,6 +1705,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  }
  if((base==79||base==121)&&(costume==0||costume==1))return 0;
  if(base==123&&costume==0&&target==124)return 0;
+ if(base==267)return 0;
  if(base==77&&costume==0)return 0;
  if((base==71||base==80)&&(costume==0||costume==1))return 0;
  if((base==75||base==190||base==323||base==324)&&costume==0)return 0;
