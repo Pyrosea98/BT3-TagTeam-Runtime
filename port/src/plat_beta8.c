@@ -1166,8 +1166,31 @@ int Port_Beta8FormSlotTarget(int source, int slot, int target) { if(Port_IsBeta2
 
 /* The entry a fusion really produces. Gokhan is the Goku (Fin) costume 3 + Gohan recipe and Vegetto GT
    the GT base pair; every other result keeps its stock id. `scost`/`pcost` are the UI costume indexes. */
+int Port_Beta8FusionPartnerMatches(int source, int candidate) {
+    if (b25_is_goku_dbs(source)) return b25_is_vegeta_dbs(candidate);
+    if (b25_is_vegeta_dbs(source)) return b25_is_goku_dbs(candidate);
+    if (source == 367 || source == 368) return candidate == 369 || candidate == 370 || candidate == 400;
+    if (source == 369 || source == 370 || source == 400) return candidate == 367 || candidate == 368;
+    if (source == 359 || source == 355 || source == 357) return candidate == 351 || candidate == 352;
+    if (source == 351 || source == 352) return candidate == 359 || candidate == 355 || candidate == 357;
+    return 0;
+}
+
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) {
     if(Port_IsBeta25())return result;
+    if ((b25_is_goku_dbs(source) && b25_is_vegeta_dbs(partner)) ||
+        (b25_is_vegeta_dbs(source) && b25_is_goku_dbs(partner))) {
+        if (result == 51) return 447;
+        if (result == 110) return 449;
+    }
+    if (((source == 367 || source == 368) && (partner == 369 || partner == 370 || partner == 400)) ||
+        ((partner == 367 || partner == 368) && (source == 369 || source == 370 || source == 400))) {
+        if (result == 206 || result == 371) return 371;
+    }
+    if (((source == 359 || source == 355 || source == 357) && (partner == 351 || partner == 352)) ||
+        ((partner == 359 || partner == 355 || partner == 357) && (source == 351 || source == 352))) {
+        if (result == 195 || result == 360) return 360;
+    }
     if (((source==3 && partner==23)||(source==23 && partner==3)) && result==51) return 247;
     (void)scost;
     (void)pcost;
@@ -1657,6 +1680,21 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(costume==1&&(b25_is_goku_dbs(source)||b25_is_vegeta_dbs(source)||(source>=440&&source<=443))){
    int blk=b25_is_goku_dbs(source)?198:b25_is_vegeta_dbs(source)?201:246;
    for(j=0;j<4;j++)if(p[0x98+j]==blk){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
+  }
+  /* DBS Fusions (Mega Roster 330..450): Vegetto Super (447), Gogeta Super (449), Kefla (371), Zamasu Fusion (360) */
+  for(j=0;j<3;j++){p[0xB4+j]=255;p[0xAE + j]=0;p[0xB1+j]=0;p[0xB7+j]=255;for(k=0;k<4;k++)p[0xBA+4*j+k]=255;}
+  if(b25_is_goku_dbs(source)||b25_is_vegeta_dbs(source)){
+   int obj=b25_is_goku_dbs(source)?34:3,prt=b25_is_goku_dbs(source)?60:119;
+   p[0xB4]=51;p[0xAE]=4;p[0xB1]=0;p[0xB7]=(unsigned char)obj;p[0xBA]=(unsigned char)prt;
+   p[0xB5]=110;p[0xAF]=4;p[0xB2]=1;p[0xB8]=(unsigned char)obj;p[0xBE]=(unsigned char)prt;
+  }else if(source==367||source==368){
+   p[0xB4]=206;p[0xAE]=3;p[0xB1]=0;p[0xB7]=204;p[0xBA]=204;
+  }else if(source==369||source==370||source==400){
+   p[0xB4]=206;p[0xAE]=3;p[0xB1]=0;p[0xB7]=202;p[0xBA]=202;
+  }else if(source==359||source==355||source==357){
+   p[0xB4]=195;p[0xAE]=4;p[0xB1]=0;p[0xB7]=186;p[0xBA]=186;
+  }else if(source==351||source==352){
+   p[0xB4]=195;p[0xAE]=4;p[0xB1]=0;p[0xB7]=194;p[0xBA]=194;
   }
  }
  b8_reduce_reviewed_form_costs(source,costume,p);

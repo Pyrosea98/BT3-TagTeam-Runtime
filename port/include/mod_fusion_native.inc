@@ -52,8 +52,11 @@ int Port_FusionClockSeconds(int who){return who>=0&&who<12&&sFusionReceipts[who]
 int Port_FusionClockActive(int who){return who>=0&&who<12&&sFusionReceipts[who].state!=0;}
 int Port_FusionClockProgress(int who){PortFusionReceipt*r;if(who<0||who>=12)return 0;r=&sFusionReceipts[who];return r->state&&r->total>0?(int)((long long)r->remaining*1000/r->total):0;}
 void Port_FusionClockCapture(void *actor,int partner,int kind){
- BtlActJChr *c=(BtlActJChr*)actor;int who=c->player,sec;PortFusionReceipt *r;
- if(who<0||who>=12||kind!=0xF1||Port_NetActive()||BattleReplay_IsActive()||!Port_Setting("fusion_duration_enabled",1))return;
+ BtlActJChr *c=(BtlActJChr*)actor;int who=c->player,sec,cur;PortFusionReceipt *r;
+ if(who<0||who>=12||Port_NetActive()||BattleReplay_IsActive()||!Port_Setting("fusion_duration_enabled",1))return;
+ cur=BtlMember_GetActive(c)->chara;
+ /* Dance fusion (0xF1) always has a timer; DBS mortal Potaras (Vegetto Super 447, Kefla 371) also use the timer. */
+ if(kind!=0xF1&&!(kind==0xF2&&(cur==447||cur==371)))return;
  r=&sFusionReceipts[who];if(r->state||partner<0||partner>=5)return;
  r->slot=pf_rd(c,0x994);if(r->slot<0||r->slot>=5||r->slot==partner)return;
  sec=Port_Setting("fusion_duration_seconds",100);if(sec<1)sec=1;if(sec>300)sec=300;
@@ -66,10 +69,10 @@ static int pf_rate(int chara){
  static const int penalties[3][6]={{0,5,10,15,20,25},{0,10,20,30,40,50},{0,20,35,50,60,70}};
  if(!Port_Setting("fusion_time_by_form",1))return 65536;
  switch(chara){
- case 49:case 52:case 53:case 216:case 220:case 225:case 235:tier=1;break;
- case 166:case 249:case 218:case 221:case 226:case 238:tier=2;break;
- case 50:case 149:case 172:case 219:case 222:case 229:case 239:tier=3;break;
- case 54:case 59:case 223:case 230:case 241:tier=4;break;
+ case 49:case 52:case 53:case 216:case 220:case 225:case 235:case 448:case 450:case 372:tier=1;break;
+ case 166:case 249:case 218:case 221:case 226:case 238:case 331:case 431:tier=2;break;
+ case 50:case 149:case 172:case 219:case 222:case 229:case 239:case 432:tier=3;break;
+ case 54:case 59:case 223:case 230:case 241:case 342:case 433:case 430:case 384:tier=4;break;
  default:break;}
  {extern int Port_IsBeta25(void);if(Port_IsBeta25()&&chara!=49&&chara!=50&&chara!=52&&chara!=53&&chara!=54)tier=0;} /* other ids are the Beta 8 roster's */
 

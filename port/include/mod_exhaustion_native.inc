@@ -60,7 +60,7 @@ void Port_FormExhaustionTick(void) {
                          norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328);
         int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 166 || norm == 182 || norm == 189 ||
-                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 431 || cid == 442 || cid == 443 || cid == 406);
+                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 431 || cid == 442 || cid == 443 || cid == 406 || cid == 372 || cid == 417);
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
@@ -174,7 +174,8 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
                 else if (norm == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
                 else if (norm == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
-                else if (norm == 252) targetDest = 195;               /* Zamasu Fusion Corrupta -> Zamasu Fusion */
+                else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
+                else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
             }
             else if (is_golden) {

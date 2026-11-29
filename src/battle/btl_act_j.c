@@ -32,6 +32,7 @@ extern int Port_Beta8FormTarget(int source, int target);               /* port/s
 extern int Port_Beta8FormSlotTarget(int source, int slot, int target);
 extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara); /* ... with the free-slot SSJ4 link */
 extern int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
+extern int Port_Beta8FusionPartnerMatches(int source, int candidate);
 extern void Port_TeamFillFusion(void *chr); /* port/src/plat_fighters.c: the extra allies into the stock team list */
 extern int Port_ModelUsable(int chara, int costume, int variant); /* port/src/plat_fighters.c: can the loader bind it? */
 extern int Port_ModelFileOk(int id); /* port/src/plat_fighters.c: entry 3 and entry 0xC of a model file */
@@ -522,9 +523,6 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     if (chara == 0xFF) {
         return 0;
     }
-    if (!BattleSide_IsCharaUsable(chr->player, chara)) {
-        return 0;
-    }
     if (needBlast && !BtlMember_HasBlast(chr, cost)) {
         return 0;
     }
@@ -536,7 +534,32 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
             break;
         }
     }
+#ifdef PORT
     if (member < 0) {
+        s32 activeIdx = BtlMember_GetActiveIndex(chr);
+        s32 srcChara = BtlMember_GetActive(chr)->chara;
+        for (i = 0; i < 5; i++) {
+            BtlActJMember *tm = BtlMember_Get(chr, i);
+            if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara)) {
+                member = i;
+                break;
+            }
+        }
+    }
+#endif
+    if (member < 0) {
+        return 0;
+    }
+#ifdef PORT
+    {
+        s32 srcChara = BtlMember_GetActive(chr)->chara;
+        s32 srcCost = BtlMember_GetActive(chr)->costume;
+        s32 prtChara = BtlMember_Get(chr, member)->chara;
+        s32 prtCost = BtlMember_Get(chr, member)->costume;
+        chara = Port_Beta8FusionResult(srcChara, srcCost, prtChara, prtCost, chara);
+    }
+#endif
+    if (!BattleSide_IsCharaUsable(chr->player, chara)) {
         return 0;
     }
 #ifdef PORT
@@ -553,7 +576,9 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     {
         /* The same check for the two models a fusion needs: the fused character (the character loader) and the
            partner as the extra object BtlAct_Fusion loads (BtlLoad_StepObject: stock ids only, no bundle map). */
-        s32 res = BtlParam_GetUnkB4(chr, index);
+        s32 res = Port_Beta8FusionResult(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume,
+                                         BtlMember_Get(chr, member)->chara, BtlMember_Get(chr, member)->costume,
+                                         BtlParam_GetUnkB4(chr, index));
         s32 rcost = Port_FusionCostume(BtlMember_GetActive(chr)->chara, BtlMember_Get(chr, member)->chara, res);
         s32 rvar = BtlMember_GetActiveGauge(chr)->variant;
         s32 pchara = BtlMember_Get(chr, member)->chara;
@@ -747,6 +772,19 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
                 break;
             }
         }
+#ifdef PORT
+        if (partner < 0) {
+            s32 activeIdx = BtlMember_GetActiveIndex(chr);
+            s32 srcChara = BtlMember_GetActive(chr)->chara;
+            for (i = 0; i < 5; i++) {
+                BtlActJMember *tm = BtlMember_Get(chr, i);
+                if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara)) {
+                    partner = i;
+                    break;
+                }
+            }
+        }
+#endif
         if (partner < 0) {
             return 0;
         }
@@ -763,8 +801,9 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 #ifdef PORT
     /* Fin Vegeta also retains authored GT SSJ4 partners. Load that actual
        partner, rather than the Fin Goku representative shared by this slot. */
-    if (!Port_IsBeta25() && BtlMember_GetActive(chr)->chara == 202 && /* (Beta 8 ids) */
-        (BtlMember_Get(chr, partner)->chara == 10 || BtlMember_Get(chr, partner)->chara == 233))
+    if (!Port_IsBeta25() && ((BtlMember_GetActive(chr)->chara == 202 && /* (Beta 8 ids) */
+        (BtlMember_Get(chr, partner)->chara == 10 || BtlMember_Get(chr, partner)->chara == 233)) ||
+        BtlMember_Get(chr, partner)->chara >= 330))
         chr->form.unk24 = BtlMember_Get(chr, partner)->chara;
 #endif
     chr->form.chara = chara;
