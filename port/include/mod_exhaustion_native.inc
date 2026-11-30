@@ -49,23 +49,28 @@ void Port_FormExhaustionTick(void) {
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 222 || norm == 229 || norm == 237 ||
-                       cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432);
+                       cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 ||
+                       cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502);
         int is_hyper_divine = (norm == 83 || norm == 198 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
-                               norm == 246 || cid == 329 || cid == 407 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 358);
+                               norm == 246 || cid == 329 || cid == 407 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 358 ||
+                               cid == 456 || cid == 461 || cid == 496);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 33 || norm == 136 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 205 || norm == 209 || norm == 213 || norm == 217 ||
-                             norm == 238 || norm == 239 || norm == 252 || cid == 439);
+                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 505 || cid == 515 || cid == 518);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
-                         norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328);
+                         norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509);
         int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 166 || norm == 182 || norm == 189 ||
-                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 431 || cid == 442 || cid == 443 || cid == 406 || cid == 372 || cid == 417);
+                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 431 || cid == 442 || cid == 443 || cid == 406 || cid == 372 || cid == 417 ||
+                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508);
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
-                       norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450);
+                       norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
+                       cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
+                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517);
         int is_dai_san_dankai = (norm == 24 || norm == 27);
-        int is_kaioken_heavy = (cid == 397 || cid == 363 || norm == 198 ||
+        int is_kaioken_heavy = (cid == 397 || cid == 363 || norm == 198 || cid == 455 || cid == 464 ||
                                 (Port_IsBeta25() && cid == 232) ||
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
         int is_kaioken = (is_kaioken_heavy || norm == 231);
@@ -203,11 +208,14 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 327) targetDest = 324; /* Scarface Ozaru -> Scarface */
                 else if (cid == 328) targetDest = 190; /* Toma Ozaru -> Toma */
                 else if (cid == 318) targetDest = 29;  /* Vegeta Explorador Ozaru/SSJ4 -> Vegeta */
+                else if (cid == 509) targetDest = 506; /* Kakarotto Ozaru Dorado -> Base */
             }
             else if (is_kaioken) {
                 if (cid == 397) targetDest = (hpPct >= 35) ? 396 : 408; /* Kaioken x20 -> Kaioken x3 o Base */
                 else if (cid == 396) targetDest = 408;                  /* Kaioken x3 -> Base */
                 else if (cid == 231) targetDest = 0;                    /* Goku Inicio Kaioken -> Base */
+                else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
+                else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
             }
             else if (is_ssj2 && hpPct < 30) {
                 /* Standard SSJ2 collapses when battered (< 30% HP) */

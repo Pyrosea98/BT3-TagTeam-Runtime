@@ -37,14 +37,15 @@ static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
   if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);continue;}
   fclose(f);sMhPortrait[slot].tex=Ui_Texture(rgba,shape[0],shape[1]);sMhPortrait[slot].stock=k>=1;break;
  }
- if(!sMhPortrait[slot].tex&&cid>=330&&cid<=450){
+ if(!sMhPortrait[slot].tex&&cid>=330&&cid<=522){
   int pid=Port_Beta8PortraitFileId(cid,costume);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
    if(volume>=3&&volume<=7){
     const char*dir=volume==3?"pak3us3":volume==4?"pak3us4":volume==6?"p25_1":volume==7?"p25_2":"dlc";
-    snprintf(path,sizeof(path),"%s/%s/%05u.bin",Port_FileRoot(),dir,entry);
-    FILE*df=fopen(path,"rb");
+    FILE*df=nullptr;
+    if(volume==3){snprintf(path,sizeof(path),"%s/mods/pak3us3/%05u.bin",Port_FileRoot(),entry);df=fopen(path,"rb");}
+    if(!df){snprintf(path,sizeof(path),"%s/%s/%05u.bin",Port_FileRoot(),dir,entry);df=fopen(path,"rb");}
     if(df){
      fseek(df,0,SEEK_END);long n=ftell(df);rewind(df);
      if(n>0&&n<=16*1024*1024){

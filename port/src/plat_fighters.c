@@ -3,6 +3,7 @@
 #include "b8_selection_rules.h"
 #include "mod_power_units.h"
 #include "mod_power_display.h"
+#include "mod_multiverse.h"
 /*
  * Extra fighters (the experiment of more than two fighters): who they are, and whether a fight has them.
  *
@@ -887,6 +888,10 @@ if (chara >= 418 && chara <= 450) {
     if (chara == 288) return "Giant Gomah";
     if (chara == 289) return "Super Gomah (giant)";
     if (chara == 290) return "Rilld (Final Form)";
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) return mt->name;
+    }
     if (sNamesState == 0 && tries++ % 60 == 0) {
         names_read();
     }
@@ -907,6 +912,10 @@ static const char *const kB25StockPowers[] = {
 };
 
 static long long chara_power_value(int chara, int costume) {
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) return power_field_value(mt->power, chara, costume);
+    }
     if (chara >= 330 && chara <= 417) {
         const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
         if (f25 && f25[0]) return power_field_value(f25, chara, costume);
@@ -931,6 +940,13 @@ long long Port_CharaPowerValue(int chara, int costume) {
 }
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) {
+            snprintf(out, cap, "%s", mt->power);
+            return 1;
+        }
+    }
     if (chara >= 330 && chara <= 417) {
         const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
         if (f25 && f25[0]) {
@@ -2077,6 +2093,12 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 444 && costume == 1 && (targetChara == 406 || targetChara == 407 || targetChara == 241 || targetChara == 242)) {
         return 0; /* Piccolo (Super) Traje 2 sin Definitivo ni Orange */
     }
+    if (currentChara == 73 && costume == 1 && (targetChara == 314 || targetChara == 315 || targetChara == 199 || targetChara == 329)) {
+        return 0; /* Vegeta Fin Traje 2 sin SSJ3 ni superiores (Traje 5 conserva SSJ3) */
+    }
+    if (currentChara == 506 && costume == 0 && targetChara == 509) {
+        return 0; /* Kakarotto U.13 Traje 1 sin Ozaru Dorado */
+    }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */
@@ -2270,7 +2292,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     return 1;
 }
 
-static unsigned int sExtendedParamTbl[455 * 4];
+static unsigned int sExtendedParamTbl[540 * 4];
 
 static const struct {
     int hp;
@@ -2471,6 +2493,16 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                     sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kB25StockStats[c][2];
                     sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kB25StockStats[c][3];
                 }
+            }
+        }
+        {
+            int m;
+            for (m = 0; m < MT_COUNT; m++) {
+                int cid = MT_FIRST_ID + m;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kMultiverseChars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kMultiverseChars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kMultiverseChars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kMultiverseChars[m].blast;
             }
         }
     }

@@ -1,0 +1,237 @@
+#ifndef MOD_MULTIVERSE_H
+#define MOD_MULTIVERSE_H
+
+#define MT_FIRST_ID 451
+#define MT_LAST_ID  522
+#define MT_COUNT    (MT_LAST_ID - MT_FIRST_ID + 1) /* 72 */
+
+typedef struct {
+    int id;
+    int mtSlot;
+    int voiceDonor;
+    int costumes;
+    const char *name;
+    const char *power;
+    int hp, ki, unk8, blast;
+    int owner;
+} MultiverseCharInfo;
+
+static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
+    /* Goku U.18 */
+    { 451,   3,   3, 4, "Goku (U.18)",                     "150M",   100000,  80000, 100000, 6,  -1 },
+    { 452,   4,   3, 4, "Goku (U.18) Super Saiyajin",      "7.5MM",  150000,  80000, 100000, 6, 451 },
+    { 453,   5,   3, 4, "Goku (U.18) Super Saiyajin 2",    "15MM",   200000,  90000, 100000, 6, 451 },
+    { 454,   6,   3, 4, "Goku (U.18) Super Saiyajin 3",    "60MM",   300000, 100000, 100000, 7, 451 },
+    { 455,   0,   3, 4, "Goku (U.18) Kaioken x20",         "3MM",    120000, 100000, 100000, 7, 451 },
+    { 456,  66,   3, 4, "Goku (U.18) Control Total",       "250MM",  450000, 100000, 100000, 7, 451 },
+    /* Vegeta U.18 */
+    { 457,  34,  73, 4, "Vegeta (U.18)",                   "150M",   100000,  80000, 100000, 6,  -1 },
+    { 458,  35,  73, 4, "Vegeta (U.18) Super Saiyajin",    "7.5MM",  150000,  80000, 100000, 6, 457 },
+    { 459,  36,  73, 4, "Vegeta (U.18) Super Saiyajin 2",  "15MM",   200000,  90000, 100000, 6, 457 },
+    { 460,  79,  73, 4, "Vegeta (U.18) Super Saiyajin 3",  "60MM",   300000, 100000, 100000, 7, 457 },
+    { 461,  82,  73, 4, "Vegeta (U.18) Control Total",     "250MM",  450000, 100000, 100000, 7, 457 },
+    /* Piccolo U.16/18 */
+    { 462,  23,  23, 4, "Piccolo (U.16/18)",               "8MM",    180000,  80000, 100000, 6,  -1 },
+    /* Uub U.18 */
+    { 463,  64,  64, 4, "Uub (U.18)",                      "100M",   120000,  80000, 100000, 6,  -1 },
+    { 464,  65,  64, 4, "Uub (U.18) Kaioken Trascendental","100MM",  350000, 100000, 100000, 7, 463 },
+    /* Pan U.18 & U.16 */
+    { 465,  63,  63, 4, "Pan (U.18)",                      "15M",     80000,  60000, 100000, 5,  -1 },
+    { 466, 157,  63, 4, "Pan (U.18) Super Saiyajin",       "750M",   150000,  80000, 100000, 6, 465 },
+    { 467,  57,  63, 4, "Pan (U.16)",                      "15M",     80000,  60000, 100000, 5,  -1 },
+    { 468, 146,  63, 4, "Pan (U.16) Super Saiyajin",       "750M",   150000,  80000, 100000, 6, 467 },
+    /* Videl U.16/18 */
+    { 469, 117, 117, 4, "Videl (U.16/18)",                 "140",     40000,  40000, 100000, 3,  -1 },
+    /* Vegetto U.16 */
+    { 470,  51,  51, 4, "Vegetto (U.16)",                  "160M",   560000, 100000, 100000, 7,  -1 },
+    { 471,  52,  51, 4, "Vegetto (U.16) Super Saiyajin",   "8B",     720000, 100000, 100000, 7, 470 },
+    { 472,  53,  51, 4, "Vegetto (U.16) Super Saiyajin 2", "16B",    720000, 100000, 100000, 7, 470 },
+    { 473,  54,  51, 4, "Vegetto (U.16) Super Saiyajin 3", "64B",    720000, 100000, 100000, 7, 470 },
+    /* Gohan U.20 */
+    { 474,  17,  17, 4, "Gohan (U.20)",                    "100M",   100000,  80000, 100000, 6,  -1 },
+    { 475,  18,  17, 4, "Gohan (U.20) Super Saiyajin",     "5MM",    180000,  80000, 100000, 6, 474 },
+    { 476,  19,  17, 4, "Gohan (U.20) Super Saiyajin 2",   "10MM",   220000,  90000, 100000, 6, 474 },
+    { 477,  21,  17, 4, "Gohan (U.20) Definitivo",         "100MM",  350000, 100000, 100000, 7, 474 },
+    /* Son Bra U.16 + Majin Bra */
+    { 478,   7,  63, 4, "Son Bra (U.16)",                  "40MM",   280000, 100000, 100000, 6,  -1 },
+    { 479,   8,  63, 4, "Son Bra (U.16) Super Saiyajin",   "2B",     320000, 100000, 100000, 7, 478 },
+    { 480,   9,  63, 2, "Son Bra (U.16) Super Saiyajin 2", "4B",     360000, 100000, 100000, 7, 478 },
+    { 481,  10,  63, 4, "Majin Bra (U.16)",                "5B",     400000, 100000, 100000, 7, 478 },
+    /* Goten, Trunks & Gotenks U.16/18 */
+    { 482,   1,  46, 4, "Goten (U.16/18)",                 "2.4M",   100000,  80000, 100000, 5,  -1 },
+    { 483,   2,  46, 4, "Goten (U.16/18) Super Saiyajin",  "120M",   140000,  80000, 100000, 6, 482 },
+    { 484,  41,  44, 4, "Trunks (U.16/18)",                "2.4M",   100000,  80000, 100000, 5,  -1 },
+    { 485,  42,  44, 4, "Trunks (U.16/18) Super Saiyajin", "120M",   140000,  80000, 100000, 6, 484 },
+    { 486,  48,  48, 4, "Gotenks (U.16/18)",               "240M",   200000,  90000, 100000, 6,  -1 },
+    { 487,  49,  48, 4, "Gotenks (U.16/18) Super Saiyajin","12MM",   280000, 100000, 100000, 6, 486 },
+    { 488,  50,  48, 4, "Gotenks (U.16/18) Super Saiyajin 3","96MM", 360000, 100000, 100000, 7, 486 },
+    /* U.9 Humans */
+    { 489,  25,  12, 4, "Mestre Kuririn (U.9)",            "1.5M",    80000,  60000, 100000, 5,  -1 },
+    { 490,  26,  11, 4, "Android Yamcha (U.9)",            "3MM",    180000,  90000, 100000, 6,  -1 },
+    { 491,  27,  14, 4, "Tenshinhan (U.9)",                "135M",   100000,  80000, 100000, 5,  -1 },
+    /* Bardock U.3 */
+    { 492,  73,  71, 4, "Bardock (U.3)",                   "1.5M",    80000,  60000, 100000, 5,  -1 },
+    { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "75M",    120000,  80000, 100000, 6, 492 },
+    { 494,  86,  71, 4, "Bardock (U.3) Super Saiyajin 2",  "150M",   150000,  80000, 100000, 6, 492 },
+    /* Tapion U.3 */
+    { 495,  62, 151, 4, "Tapion (U.3)",                    "1.000M", 100000,  60000, 100000, 5,  -1 },
+    { 496, 124, 151, 4, "Tapion (U.3) Modo Hildegarn",     "85MM",   300000, 100000, 100000, 7, 495 },
+    /* Piccolo Daimaoh U.3 */
+    { 497, 155,  23, 4, "Piccolo Daimaoh (U.3)",           "200M",   140000,  80000, 100000, 6,  -1 },
+    { 498,  22,  23, 4, "Piccolo Daimaoh (Kamisama Abs.)", "600M",   180000,  80000, 100000, 6, 497 },
+    /* U.13 Saiyans */
+    { 499,  31,  29, 4, "Principe Vegeta (U.13)",          "70M",    140000,  80000, 100000, 5,  -1 },
+    { 500,  32,  29, 4, "Principe Vegeta (U.13) SSJ",      "3.5MM",  200000,  90000, 100000, 6, 499 },
+    { 501,  33,  29, 4, "Principe Vegeta (U.13) SSJ2",     "7MM",    250000, 100000, 100000, 6, 499 },
+    { 502,  38,  29, 4, "Principe Vegeta (U.13) SSJ3",     "28MM",   350000, 100000, 100000, 7, 499 },
+    { 503,  80,  75, 4, "Nappa (U.13)",                    "6M",     100000,  80000, 100000, 5,  -1 },
+    { 504,  77,  77, 4, "Raditz (U.13)",                   "5M",      90000,  70000, 100000, 5,  -1 },
+    { 505,  72,  77, 4, "Raditz (U.13) Potencial Liberado","5MM",    220000,  90000, 100000, 6, 504 },
+    { 506, 121,   3, 2, "Kakarotto (U.13)",                "50M",    140000,  80000, 100000, 5,  -1 },
+    { 507,  98,   3, 4, "Kakarotto (U.13) Super Saiyajin", "2.5MM",  200000,  90000, 100000, 6, 506 },
+    { 508,  99,   3, 4, "Kakarotto (U.13) Super Saiyajin 2","5MM",   250000, 100000, 100000, 6, 506 },
+    { 509, 122,   3, 4, "Kakarotto (U.13) Ozaru Dorado",   "25MM",   350000, 100000, 100000, 7, 506 },
+    /* Trunks U.12, Cell U.17, Kogu U.6, Broly U.20, Majin Buu U.20, Gast U.7 */
+    { 510,  39,  39, 4, "Trunks (U.12)",                   "80M",    150000,  80000, 100000, 5,  -1 },
+    { 511,  40,  39, 4, "Trunks (U.12) Super Saiyajin",    "4MM",    220000,  90000, 100000, 6, 510 },
+    { 512, 108, 108, 4, "Cell (U.17)",                     "100MM",  350000, 100000, 100000, 7,  -1 },
+    { 513, 109, 109, 4, "Cell Jr. (U.17)",                 "8MM",    180000,  80000, 100000, 6,  -1 },
+    { 514, 118, 118, 4, "Kogu (U.6)",                      "1.8MM",  130000,  80000, 100000, 5,  -1 },
+    { 515, 119, 118, 4, "Kogu (U.6) Full Power",           "2.7MM",  180000,  90000, 100000, 6, 514 },
+    { 516, 131, 131, 4, "Broly (U.20)",                    "150M",   150000,  80000, 100000, 6,  -1 },
+    { 517, 132, 131, 4, "Broly (U.20) Super Saiyajin",     "7.5MM",  220000,  90000, 100000, 6, 516 },
+    { 518, 133, 131, 4, "Broly (U.20) Legendario SSJ",     "30MM",   350000, 100000, 100000, 7, 516 },
+    { 519, 112, 112, 4, "Majin Buu (U.20)",                "12MM",   250000, 100000, 100000, 6,  -1 },
+    { 520,  59, 112, 4, "Majin Buu (U.20) Piccolo Abs.",   "14MM",   280000, 100000, 100000, 6, 519 },
+    { 521, 103, 112, 4, "Zen Buu (U.20)",                  "500MM",  450000, 100000, 100000, 7, 519 },
+    { 522, 147,  23, 4, "Gast Carcolh (U.7)",              "400MM",  360000, 100000, 100000, 7,  -1 },
+};
+
+static inline const MultiverseCharInfo *mt_find(int chara) {
+    if (chara < MT_FIRST_ID || chara > MT_LAST_ID) return NULL;
+    return &kMultiverseChars[chara - MT_FIRST_ID];
+}
+
+static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
+    const MultiverseCharInfo *info = mt_find(chara);
+    int s, sub, c;
+    if (info == NULL) return -1;
+    s = info->mtSlot;
+    if (chara == 480 && costume == 1) s = 10; /* Majin Bra costume 2 of Son Bra SSJ2 */
+    c = (costume >= 0 && costume < 4) ? costume : 0;
+    if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
+    if (kind < 0 || kind > 3) return -1;
+    sub = (kind == 0) ? (damaged ? 4 + c : c) : (kind == 1 ? 8 : 9);
+    return (int)(0x43000000u + (unsigned)(7000 + s * 12 + sub));
+}
+
+static inline int mt_form_target(int source, int target) {
+    if (target < 0 || target == 255 || mt_find(source) == NULL) return -1;
+    if (target == 254) return 455; /* raw token for Goku U18 KKx20 */
+    if (target == 253) return 456; /* raw token for Goku U18 Control Total */
+    if (target >= 1 && target <= MT_COUNT) return MT_FIRST_ID + target - 1; /* raw 1..72 -> 451..522 */
+    return target;
+}
+
+static inline void mt_set_slots(unsigned char *p, const unsigned char tgt[4], const unsigned char cost[4], const unsigned char down[4], const unsigned char stock[4], unsigned char r3) {
+    int j;
+    for (j = 0; j < 4; j++) {
+        p[0x98 + j] = tgt[j]; p[0x9c + j] = cost[j];
+        p[0xa0 + j] = down[j]; p[0xa4 + j] = stock[j];
+        p[0xa8 + j] = 255;
+    }
+    p[0xac] = r3;
+}
+
+/* Raw token = (id - 450), fits in 1..72 (< 255). */
+#define MT_R(id) ((unsigned char)((id) - 450))
+
+static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
+    int j, k;
+    if (mt_find(source) == NULL) return;
+    for (j = 0; j < 3; j++) { p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255; for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255; }
+    switch (source) {
+    /* Goku U.18: 451 -> 452,453,454,455 (+R3=456) */
+    case 451: { const unsigned char t[4]={MT_R(452),MT_R(453),MT_R(454),MT_R(455)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,3,2}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 452: { const unsigned char t[4]={MT_R(453),MT_R(454),MT_R(455),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 453: { const unsigned char t[4]={MT_R(454),MT_R(455),MT_R(456),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={2,2,3,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 454: { const unsigned char t[4]={MT_R(455),MT_R(456),MT_R(453),MT_R(451)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,3,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 455: { const unsigned char t[4]={MT_R(456),255,255,MT_R(451)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={3,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 456: { const unsigned char t[4]={255,255,MT_R(454),MT_R(451)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Vegeta U.18: 457 -> 458,459,460,461 */
+    case 457: { const unsigned char t[4]={MT_R(458),MT_R(459),MT_R(460),MT_R(461)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,3,3}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 458: { const unsigned char t[4]={MT_R(459),MT_R(460),MT_R(461),MT_R(457)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,3,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 459: { const unsigned char t[4]={MT_R(460),MT_R(461),MT_R(458),MT_R(457)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,3,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 460: { const unsigned char t[4]={MT_R(461),255,MT_R(459),MT_R(457)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={3,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 461: { const unsigned char t[4]={255,255,MT_R(460),MT_R(457)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Uub U.18 */
+    case 463: { const unsigned char t[4]={MT_R(464),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 464: { const unsigned char t[4]={255,255,255,MT_R(463)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Pan U.18 / U.16 */
+    case 465: { const unsigned char t[4]={MT_R(466),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 466: { const unsigned char t[4]={255,255,255,MT_R(465)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 467: { const unsigned char t[4]={MT_R(468),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 468: { const unsigned char t[4]={255,255,255,MT_R(467)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Vegetto U.16 */
+    case 470: { const unsigned char t[4]={MT_R(471),MT_R(472),MT_R(473),255},c[4]={1,1,1,0},d[4]={0,0,0,0},s[4]={1,2,3,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 471: { const unsigned char t[4]={MT_R(472),MT_R(473),255,MT_R(470)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 472: { const unsigned char t[4]={MT_R(473),255,MT_R(471),MT_R(470)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 473: { const unsigned char t[4]={255,255,MT_R(472),MT_R(470)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Gohan U.20 */
+    case 474: { const unsigned char t[4]={MT_R(475),MT_R(476),MT_R(477),255},c[4]={1,1,1,0},d[4]={0,0,0,0},s[4]={1,2,3,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 475: { const unsigned char t[4]={MT_R(476),MT_R(477),255,MT_R(474)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 476: { const unsigned char t[4]={MT_R(477),255,MT_R(475),MT_R(474)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 477: { const unsigned char t[4]={255,255,MT_R(476),MT_R(474)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Son Bra U.16 */
+    case 478: { const unsigned char t[4]={MT_R(479),MT_R(480),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 479: { const unsigned char t[4]={MT_R(480),255,255,MT_R(478)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 480: case 481: { const unsigned char t[4]={255,255,MT_R(479),MT_R(478)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Goten & Trunks -> Gotenks U.16/18 */
+    case 482: { const unsigned char t[4]={MT_R(483),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=0;p[0xB7]=MT_R(484);p[0xBA]=MT_R(485); break; }
+    case 483: { const unsigned char t[4]={255,255,255,MT_R(482)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=0;p[0xB7]=MT_R(484);p[0xBA]=MT_R(485); break; }
+    case 484: { const unsigned char t[4]={MT_R(485),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=0;p[0xB7]=MT_R(482);p[0xBA]=MT_R(483); break; }
+    case 485: { const unsigned char t[4]={255,255,255,MT_R(484)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=0;p[0xB7]=MT_R(482);p[0xBA]=MT_R(483); break; }
+    case 486: { const unsigned char t[4]={MT_R(487),MT_R(488),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 488: { const unsigned char t[4]={255,255,MT_R(487),MT_R(486)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Bardock U.3 */
+    case 492: { const unsigned char t[4]={MT_R(493),MT_R(494),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 494: { const unsigned char t[4]={255,255,MT_R(493),MT_R(492)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Tapion U.3 */
+    case 495: { const unsigned char t[4]={MT_R(496),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 496: { const unsigned char t[4]={255,255,255,MT_R(495)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Piccolo Daimaoh U.3 */
+    case 497: { const unsigned char t[4]={MT_R(498),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 498: { const unsigned char t[4]={255,255,255,MT_R(497)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Principe Vegeta U.13 */
+    case 499: { const unsigned char t[4]={MT_R(500),MT_R(501),MT_R(502),255},c[4]={1,1,1,0},d[4]={0,0,0,0},s[4]={1,2,3,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 500: { const unsigned char t[4]={MT_R(501),MT_R(502),255,MT_R(499)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 501: { const unsigned char t[4]={MT_R(502),255,MT_R(500),MT_R(499)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 502: { const unsigned char t[4]={255,255,MT_R(501),MT_R(499)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Raditz U.13 */
+    case 504: { const unsigned char t[4]={MT_R(505),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 505: { const unsigned char t[4]={255,255,255,MT_R(504)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Kakarotto U.13 */
+    case 506: { const unsigned char t[4]={MT_R(507),MT_R(508),costume==1?MT_R(509):255,255},c[4]={1,1,costume==1?1:0,0},d[4]={0,0,0,0},s[4]={1,2,costume==1?3:0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 507: { const unsigned char t[4]={MT_R(508),255,255,MT_R(506)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 508: case 509: { const unsigned char t[4]={255,255,MT_R(507),MT_R(506)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Trunks U.12 */
+    case 510: { const unsigned char t[4]={MT_R(511),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 511: { const unsigned char t[4]={255,255,255,MT_R(510)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Kogu U.6 */
+    case 514: { const unsigned char t[4]={MT_R(515),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 515: { const unsigned char t[4]={255,255,255,MT_R(514)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Broly U.20 */
+    case 516: { const unsigned char t[4]={MT_R(517),MT_R(518),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 517: { const unsigned char t[4]={MT_R(518),255,255,MT_R(516)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 518: { const unsigned char t[4]={255,255,MT_R(517),MT_R(516)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Majin Buu U.20 */
+    case 519: { const unsigned char t[4]={MT_R(520),MT_R(521),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 520: { const unsigned char t[4]={MT_R(521),255,255,MT_R(519)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 521: { const unsigned char t[4]={255,255,MT_R(520),MT_R(519)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); break; }
+    }
+}
+
+#endif /* MOD_MULTIVERSE_H */

@@ -306,6 +306,21 @@ static int ms_catalog(MsView *v,int random){int i;
    }
   }
  }
+ /* Dragon Ball Multiverse Tribute v1 independent roster block (451..522) */
+ if(!Port_IsBeta25()){
+  static const int mt_cells[]={451,457,462,463,465,467,469,470,474,478,482,484,486,489,490,491,492,495,497,499,503,504,506,510,512,513,514,516,519,522};
+  int k,j,have;
+  for(k=0;k<(int)(sizeof(mt_cells)/sizeof(mt_cells[0]));k++){
+   int cid=mt_cells[k];have=0;
+   for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   if(!have&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(cid,0)){
+    int at=v->roster_count++;v->roster[at]=cid;
+    memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
+    sMsCatalog[at].id=cid;
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,MS_FORMS);
+   }
+  }
+ }
  ms_sort_catalog(v);
  if(!v->roster_count)return 0;
  if(random&&v->roster_count<MS_ROSTER){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}

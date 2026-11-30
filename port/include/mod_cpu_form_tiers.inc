@@ -59,6 +59,32 @@ static void ct_tier(int chara,int *family,int *tier){
             default:return;
             }
         }
+        if(chara>=451&&chara<=522){
+            switch(chara){
+            case 451:*family=240;*tier=0;return;case 452:*family=240;*tier=1;return;case 453:*family=240;*tier=2;return;case 454:*family=240;*tier=3;return;case 455:*family=240;*tier=4;return;case 456:*family=240;*tier=5;return;
+            case 457:*family=241;*tier=0;return;case 458:*family=241;*tier=1;return;case 459:*family=241;*tier=2;return;case 460:*family=241;*tier=3;return;case 461:*family=241;*tier=4;return;
+            case 463:*family=242;*tier=0;return;case 464:*family=242;*tier=1;return;
+            case 465:*family=243;*tier=0;return;case 466:*family=243;*tier=1;return;
+            case 467:*family=244;*tier=0;return;case 468:*family=244;*tier=1;return;
+            case 470:*family=245;*tier=0;return;case 471:*family=245;*tier=1;return;case 472:*family=245;*tier=2;return;case 473:*family=245;*tier=3;return;
+            case 474:*family=246;*tier=0;return;case 475:*family=246;*tier=1;return;case 476:*family=246;*tier=2;return;case 477:*family=246;*tier=3;return;
+            case 478:*family=247;*tier=0;return;case 479:*family=247;*tier=1;return;case 480:*family=247;*tier=2;return;case 481:*family=247;*tier=2;return;
+            case 482:*family=248;*tier=0;return;case 483:*family=248;*tier=1;return;
+            case 484:*family=249;*tier=0;return;case 485:*family=249;*tier=1;return;
+            case 486:*family=250;*tier=0;return;case 487:*family=250;*tier=1;return;case 488:*family=250;*tier=2;return;
+            case 492:*family=251;*tier=0;return;case 493:*family=251;*tier=1;return;case 494:*family=251;*tier=2;return;
+            case 495:*family=252;*tier=0;return;case 496:*family=252;*tier=1;return;
+            case 497:*family=253;*tier=0;return;case 498:*family=253;*tier=1;return;
+            case 499:*family=254;*tier=0;return;case 500:*family=254;*tier=1;return;case 501:*family=254;*tier=2;return;case 502:*family=254;*tier=3;return;
+            case 504:*family=255;*tier=0;return;case 505:*family=255;*tier=1;return;
+            case 506:*family=256;*tier=0;return;case 507:*family=256;*tier=1;return;case 508:*family=256;*tier=2;return;case 509:*family=256;*tier=3;return;
+            case 510:*family=257;*tier=0;return;case 511:*family=257;*tier=1;return;
+            case 514:*family=258;*tier=0;return;case 515:*family=258;*tier=1;return;
+            case 516:*family=259;*tier=0;return;case 517:*family=259;*tier=1;return;case 518:*family=259;*tier=2;return;
+            case 519:*family=260;*tier=0;return;case 520:*family=260;*tier=1;return;case 521:*family=260;*tier=2;return;
+            default:return;
+            }
+        }
     }
     if(Port_Setting("cpu_dbs_form_tiers", 1)){
         if(chara == 39){ *family=21; *tier=0; return; }

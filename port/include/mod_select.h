@@ -4,10 +4,10 @@
 #define MS_MAX 16 /* story drafts; the selector UI limits itself to MS_UI_MAX */
 #define MS_UI_MAX 10
 #define MS_ROSTER 400
-#define MS_CHARACTERS 455
+#define MS_CHARACTERS 540
 #define MS_PAGE 35
 #define MS_COLS 7
-#define MS_FORMS 7
+#define MS_FORMS 10
 #define MS_POTARA_ROSTER_SET 0x4000 /* sidecar only: even Default can override inherited legacy values */
 #ifdef __cplusplus
 extern "C" {
