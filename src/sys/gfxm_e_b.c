@@ -152,11 +152,15 @@ void BtlObjMdl_InitAlphaSlots(void *res, ObjMdl *mdl, s32 row) {
             } else {
                 u8 *p = (u8 *)e->clut;
 
-                for (j = 15; j >= 0; j--) {
-                    p[0x60 + j * 4 + 3] = slot + row;
+                if (p != NULL && e->clutSize >= 0xA0) {
+                    for (j = 15; j >= 0; j--) {
+                        p[0x60 + j * 4 + 3] = slot + row;
+                    }
                 }
             }
-            mdl->model->alpha[slot] = alpha;
+            if (slot >= 0 && slot < 16) {
+                mdl->model->alpha[slot] = alpha;
+            }
         }
     }
 }
