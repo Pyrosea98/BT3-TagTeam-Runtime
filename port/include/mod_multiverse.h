@@ -194,10 +194,10 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 480: { const unsigned char t[4]={255,255,MT_R(479),MT_R(478)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     case 481: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Goten & Trunks -> Gotenks U.16/18 */
-    case 482: { const unsigned char t[4]={MT_R(483),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(484);p[0xBA]=MT_R(485); break; }
-    case 483: { const unsigned char t[4]={255,255,255,MT_R(482)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(484);p[0xBA]=MT_R(485); break; }
-    case 484: { const unsigned char t[4]={MT_R(485),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(482);p[0xBA]=MT_R(483); break; }
-    case 485: { const unsigned char t[4]={255,255,255,MT_R(484)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(482);p[0xBA]=MT_R(483); break; }
+    case 482: { const unsigned char t[4]={MT_R(483),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(484);p[0xBA]=MT_R(484);p[0xBB]=MT_R(485); break; }
+    case 483: { const unsigned char t[4]={255,255,255,MT_R(482)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(484);p[0xBA]=MT_R(484);p[0xBB]=MT_R(485); break; }
+    case 484: { const unsigned char t[4]={MT_R(485),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(482);p[0xBA]=MT_R(482);p[0xBB]=MT_R(483); break; }
+    case 485: { const unsigned char t[4]={255,255,255,MT_R(484)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[0xB4]=MT_R(486);p[0xAE]=3;p[0xB1]=1;p[0xB7]=MT_R(482);p[0xBA]=MT_R(482);p[0xBB]=MT_R(483); break; }
     case 486: { const unsigned char t[4]={MT_R(487),MT_R(488),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     case 488: { const unsigned char t[4]={255,255,MT_R(487),MT_R(486)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }

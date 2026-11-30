@@ -53,7 +53,7 @@ void Port_FormExhaustionTick(void) {
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502);
         int is_hyper_divine = (norm == 83 || norm == 198 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                                norm == 246 || cid == 329 || cid == 407 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 358 ||
-                               cid == 456 || cid == 461 || cid == 496);
+                               cid == 496);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 33 || norm == 136 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 205 || norm == 209 || norm == 213 || norm == 217 ||
                              norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 505 || cid == 515 || cid == 518);
@@ -76,6 +76,7 @@ void Port_FormExhaustionTick(void) {
         int is_kaioken = (is_kaioken_heavy || norm == 231);
         int low_drain = (cid == 378 || cid == 380 || cid == 381 || cid == 382 || cid == 407 ||
                          norm == 213 || norm == 215 || norm == 216 || norm == 217 || norm == 242 ||
+                         cid == 456 || cid == 461 || cid == 505 || cid == 518 ||
                          (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
@@ -141,6 +142,11 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 58 || cid == 229) {
                     /* Gogeta SSJ3 -> SSJ2 or SSJ1 */
                     targetDest = (hpPct >= 50) ? 59 : 53;
+                } else if (cid == 454) { targetDest = (hpPct >= 40) ? 453 : 451;
+                } else if (cid == 460) { targetDest = (hpPct >= 40) ? 459 : 457;
+                } else if (cid == 473) { targetDest = (hpPct >= 40) ? 472 : 471;
+                } else if (cid == 488) { targetDest = (hpPct >= 40) ? 487 : 486;
+                } else if (cid == 502) { targetDest = (hpPct >= 40) ? 501 : 499;
                 }
             }
             else if (is_hyper_divine) {
@@ -162,6 +168,9 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 234) {
                     /* Gogeta Ultra Ego Instint -> Gogeta Blue (219) o Base (110) */
                     targetDest = (hpPct >= 40) ? 219 : 110;
+                } else if (cid == 456) { targetDest = (hpPct >= 40) ? 454 : 451;
+                } else if (cid == 461) { targetDest = (hpPct >= 40) ? 460 : 457;
+                } else if (cid == 496) { targetDest = 495;
                 }
             }
             else if (is_muscle_100) {
@@ -183,6 +192,8 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
                 else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
+                else if (cid == 505) targetDest = 504;               /* Raditz Potencial Liberado -> Base */
+                else if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly LSSJ -> SSJ o Base */
             }
             else if (is_golden) {
                 if (cid == 350) targetDest = (hpPct >= 45) ? 439 : 438; /* Golden Freezer -> 100% or Forma Final */
