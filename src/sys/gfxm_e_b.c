@@ -172,6 +172,9 @@ void BtlObjMdl_BindFiles(ObjMdlObj *obj) {
     void *res = obj->res;
     s32 i;
 
+    if (mdl->file == NULL || mdl->texFile == NULL) {
+        return;
+    }
     mdl->model = mdl->file;
     mdl->meshes = (ObjMdlMesh *)((u8 *)mdl->file + mdl->file->meshOfs);
     if (!mdl->file->bound) {

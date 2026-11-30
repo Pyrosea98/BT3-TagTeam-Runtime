@@ -308,7 +308,7 @@ static int ms_catalog(MsView *v,int random){int i;
  }
  /* Dragon Ball Multiverse Tribute v1 independent roster block (451..522) */
  if(!Port_IsBeta25()){
-  static const int mt_cells[]={451,457,462,463,465,467,469,470,474,478,482,484,486,489,490,491,492,495,497,499,503,504,506,510,512,513,516,519,522};
+  static const int mt_cells[]={451,457,462,463,465,467,469,470,474,478,481,482,484,486,489,490,491,492,495,497,499,503,504,506,510,512,513,516,519,522};
   int k,j,have;
   for(k=0;k<(int)(sizeof(mt_cells)/sizeof(mt_cells[0]));k++){
    int cid=mt_cells[k];have=0;
