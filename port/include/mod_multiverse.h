@@ -97,7 +97,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 512, 108, 108, 4, "Cell (U.17)",                     "100MM",  350000, 100000, 100000, 7,  -1 },
     { 513, 109, 109, 4, "Cell Jr. (U.17)",                 "8MM",    180000,  80000, 100000, 6,  -1 },
     { 514, 118, 118, 4, "Kogu (U.6)",                      "1.8MM",  130000,  80000, 100000, 5,  -1 },
-    { 515, 119, 118, 4, "Kogu (U.6) Full Power",           "2.7MM",  180000,  90000, 100000, 6, 514 },
+    { 515, 119, 111, 4, "Kogu Full Power",                 "2.7MM",  180000,  90000, 100000, 6, 257 },
     { 516, 131, 131, 4, "Broly (U.20)",                    "150M",   150000,  80000, 100000, 6,  -1 },
     { 517, 132, 131, 4, "Broly (U.20) Super Saiyajin",     "7.5MM",  220000,  90000, 100000, 6, 516 },
     { 518, 133, 131, 4, "Broly (U.20) Legendario SSJ",     "30MM",   350000, 100000, 100000, 7, 516 },
@@ -126,6 +126,8 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
 }
 
 static inline int mt_form_target(int source, int target) {
+    if (source == 257 && target == 65) return 515; /* MT_R(515) = 65 */
+    if (source == 515 && target == 254) return 257;
     if (target < 0 || target == 255 || mt_find(source) == NULL) return -1;
     if (target == 254) return 455; /* raw token for Goku U18 KKx20 */
     if (target == 253) return 456; /* raw token for Goku U18 Control Total */
@@ -148,15 +150,20 @@ static inline void mt_set_slots(unsigned char *p, const unsigned char tgt[4], co
 
 static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     int j, k;
+    if (source == 257) {
+        const unsigned char t[4]={MT_R(515),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0};
+        mt_set_slots(p,t,c,d,s,0);
+        return;
+    }
     if (mt_find(source) == NULL) return;
     for (j = 0; j < 3; j++) { p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255; for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255; }
     switch (source) {
-    /* Goku U.18: 451 -> 452,453,454,455 (+R3=456) */
-    case 451: { const unsigned char t[4]={MT_R(452),MT_R(453),MT_R(454),MT_R(455)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,3,2}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 452: { const unsigned char t[4]={MT_R(453),MT_R(454),MT_R(455),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 453: { const unsigned char t[4]={MT_R(454),MT_R(455),MT_R(456),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={2,2,3,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 454: { const unsigned char t[4]={MT_R(455),MT_R(456),MT_R(453),MT_R(451)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,3,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 455: { const unsigned char t[4]={MT_R(456),255,255,MT_R(451)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={3,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Goku U.18: 451 -> 455 (KKx20) -> 452 (SSJ) -> 453 (SSJ2) -> 454 (SSJ3) (+R3=456 Control Total) */
+    case 451: { const unsigned char t[4]={MT_R(455),MT_R(452),MT_R(453),MT_R(454)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,1,2,3}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 455: { const unsigned char t[4]={MT_R(452),MT_R(453),MT_R(454),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,3,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 452: { const unsigned char t[4]={MT_R(453),MT_R(454),MT_R(456),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,3,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 453: { const unsigned char t[4]={MT_R(454),MT_R(456),MT_R(452),MT_R(451)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,3,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 454: { const unsigned char t[4]={MT_R(456),255,MT_R(453),MT_R(451)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={3,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     case 456: { const unsigned char t[4]={255,255,MT_R(454),MT_R(451)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Vegeta U.18: 457 -> 458,459,460,461 */
     case 457: { const unsigned char t[4]={MT_R(458),MT_R(459),MT_R(460),MT_R(461)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,3,3}; mt_set_slots(p,t,c,d,s,0); break; }
@@ -219,9 +226,8 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     /* Trunks U.12 */
     case 510: { const unsigned char t[4]={MT_R(511),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 511: { const unsigned char t[4]={255,255,255,MT_R(510)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    /* Kogu U.6 */
-    case 514: { const unsigned char t[4]={MT_R(515),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 515: { const unsigned char t[4]={255,255,255,MT_R(514)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* Kogu (257) -> Full Power (515) */
+    case 515: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Broly U.20 */
     case 516: { const unsigned char t[4]={MT_R(517),MT_R(518),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 517: { const unsigned char t[4]={MT_R(518),255,255,MT_R(516)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }

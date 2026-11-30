@@ -61,7 +61,7 @@ static void ct_tier(int chara,int *family,int *tier){
         }
         if(chara>=451&&chara<=522){
             switch(chara){
-            case 451:*family=240;*tier=0;return;case 452:*family=240;*tier=1;return;case 453:*family=240;*tier=2;return;case 454:*family=240;*tier=3;return;case 455:*family=240;*tier=4;return;case 456:*family=240;*tier=5;return;
+            case 451:*family=240;*tier=0;return;case 455:*family=240;*tier=1;return;case 452:*family=240;*tier=2;return;case 453:*family=240;*tier=3;return;case 454:*family=240;*tier=4;return;case 456:*family=240;*tier=5;return;
             case 457:*family=241;*tier=0;return;case 458:*family=241;*tier=1;return;case 459:*family=241;*tier=2;return;case 460:*family=241;*tier=3;return;case 461:*family=241;*tier=4;return;
             case 463:*family=242;*tier=0;return;case 464:*family=242;*tier=1;return;
             case 465:*family=243;*tier=0;return;case 466:*family=243;*tier=1;return;
@@ -79,7 +79,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 504:*family=255;*tier=0;return;case 505:*family=255;*tier=1;return;
             case 506:*family=256;*tier=0;return;case 507:*family=256;*tier=1;return;case 508:*family=256;*tier=2;return;case 509:*family=256;*tier=3;return;
             case 510:*family=257;*tier=0;return;case 511:*family=257;*tier=1;return;
-            case 514:*family=258;*tier=0;return;case 515:*family=258;*tier=1;return;
+            case 257:*family=258;*tier=0;return;case 515:*family=258;*tier=1;return;
             case 516:*family=259;*tier=0;return;case 517:*family=259;*tier=1;return;case 518:*family=259;*tier=2;return;
             case 519:*family=260;*tier=0;return;case 520:*family=260;*tier=1;return;case 521:*family=260;*tier=2;return;
             default:return;

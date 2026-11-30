@@ -898,8 +898,10 @@ int Port_Beta8FormList(int id, int *out, int max) {
         src = sRilldForms; n = (int)(sizeof(sRilldForms) / sizeof(sRilldForms[0]));
     } else if (id == 260) {
         src = sGomahForms; n = (int)(sizeof(sGomahForms) / sizeof(sGomahForms[0]));
+    } else if (id == 257) {
+        static const int f_kogu_257[]={257,515}; src=f_kogu_257; n=2;
     } else if (id >= MT_FIRST_ID && id <= MT_LAST_ID) {
-        static const int f_goku[]={451,452,453,454,455,456};
+        static const int f_goku[]={451,455,452,453,454,456};
         static const int f_veg[]={457,458,459,460,461};
         static const int f_pic[]={462};
         static const int f_uub[]={463,464};
@@ -939,7 +941,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 499: src=f_pveg; n=4; break; case 503: src=f_nap; n=1; break; case 504: src=f_rad; n=2; break;
         case 506: src=f_kak; n=4; break;  case 510: src=f_tr12; n=2; break;
         case 512: src=f_cell; n=1; break; case 513: src=f_cjr; n=1; break;
-        case 514: src=f_kogu; n=2; break; case 516: src=f_broly; n=3; break;
+        case 516: src=f_broly; n=3; break;
         case 519: src=f_buu; n=3; break;  case 522: src=f_gast; n=1; break;
         }
     } else if (id >= 330 && id <= 450 && Port_HasBeta25DLC()) {
@@ -1273,6 +1275,7 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
 
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if(Port_IsBeta25())return count; /* Beta 8 only */
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
+ if(chara==257&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==515){have=1;break;}if(!have)forms[n++]=515;}
  /* Beta 2.5 fighters live in their own separate blocks in the modern roster, never mixed into Beta 8 cells. */
  return n;
 }
@@ -1462,6 +1465,7 @@ int Port_Beta8FormSlotTargetForCostume(int source,int costume,int slot,int targe
  return Port_Beta8CostumeFormTarget(source,costume,target);
 }
 int Port_Beta8TransformCostume(int source,int costume,int target){
+ if((source==257&&target==515)||(source==515&&target==257))return 0;
  if(mt_find(source)!=NULL&&mt_find(target)!=NULL){
   if(source==480&&costume==1)return 0;
   return costume;

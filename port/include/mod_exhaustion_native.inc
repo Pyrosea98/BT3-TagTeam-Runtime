@@ -171,6 +171,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 27) targetDest = 26;                 /* Trunks Fighting Dai San Dankai -> SSJ1 */
                 else if (cid == 33) targetDest = 32;                 /* Super Vegeta -> Vegeta SSJ1 */
                 else if (cid == 136) targetDest = 135;               /* Bojack 100% -> Bojack Base */
+                else if (cid == 515) targetDest = 257;               /* Kogu FP -> Kogu (257) */
                 else if (cid == 119 || cid == 173) targetDest = 118; /* Garlic Jr -> Garlic Jr Base */
                 else if (cid == 213) targetDest = 158;               /* Jiren Full Power -> Jiren Base */
                 else if (cid == 209) targetDest = 208;               /* Toppo Hakaishin -> Toppo Base */
