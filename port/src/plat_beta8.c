@@ -439,10 +439,9 @@ int Port_AiDonorChara(int chara) {
     if (chara <= 160) return chara;
     mt = mt_find(chara);
     if (mt != NULL && mt->voiceDonor >= 0 && mt->voiceDonor <= 160) return mt->voiceDonor;
-    {
-        extern int MD_MultiverseDonor(int cid);
-        int md = MD_MultiverseDonor(chara);
-        if (md >= 0 && md <= 160) return md;
+    if (chara >= 418 && chara <= 450) {
+        int slot = b25_stock_slot(chara);
+        if (slot >= 0 && slot <= 160) return slot;
     }
     Port_Beta8PowerIdentity(&chara, &dummy);
     if (chara >= 0 && chara <= 160) return chara;
