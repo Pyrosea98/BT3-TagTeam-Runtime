@@ -4,12 +4,12 @@
    Supports both Beta 8 / 8.1 and Beta 2.5 (88 DLC characters). */
 #ifdef PORT
 
-static int sExhaustionCharaCooldown[456];
+static int sExhaustionCharaCooldown[540];
 static int sExhaustionCollapsedInThisKnockdown[12];
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
-    if (targetChara >= 0 && targetChara < 456) {
+    if (targetChara >= 0 && targetChara < 540) {
         return sExhaustionCharaCooldown[targetChara] > 0;
     }
     return 0;
@@ -17,7 +17,7 @@ int Port_IsFormExhausted(int targetChara) {
 
 void Port_FormExhaustionReset(void) {
     int i;
-    for (i = 0; i < 456; i++) sExhaustionCharaCooldown[i] = 0;
+    for (i = 0; i < 540; i++) sExhaustionCharaCooldown[i] = 0;
     for (i = 0; i < 12; i++) sExhaustionCollapsedInThisKnockdown[i] = 0;
 }
 
@@ -26,7 +26,7 @@ void Port_FormExhaustionTick(void) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
 
     int c;
-    for (c = 0; c < 456; c++) {
+    for (c = 0; c < 540; c++) {
         if (sExhaustionCharaCooldown[c] > 0) sExhaustionCharaCooldown[c]--;
     }
 
