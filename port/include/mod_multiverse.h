@@ -31,7 +31,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 460,  79,  73, 4, "Vegeta (U.18) Super Saiyajin 3",  "60MM",   300000, 100000, 100000, 7, 457 },
     { 461,  82,  73, 4, "Vegeta (U.18) Control Total",     "250MM",  450000, 100000, 100000, 7, 457 },
     /* Piccolo U.16/18 */
-    { 462,  23,  23, 4, "Piccolo (U.16/18)",               "8MM",    180000,  80000, 100000, 6,  -1 },
+    { 462,  23,  23, 3, "Piccolo (U.16/18)",               "8MM",    180000,  80000, 100000, 6,  -1 },
     /* Uub U.18 */
     { 463,  64,  64, 4, "Uub (U.18)",                      "100M",   120000,  80000, 100000, 6,  -1 },
     { 464,  65,  64, 4, "Uub (U.18) Kaioken Trascendental","100MM",  350000, 100000, 100000, 7, 463 },

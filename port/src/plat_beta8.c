@@ -428,6 +428,10 @@ static void load_voices(void){
  if(fgetc(fp)!=EOF){free(sVoices);sVoices=NULL;fclose(fp);return;}
  fclose(fp);sVoiceCount=h[2];fprintf(stderr,"bt3: beta8: %d verified ISO voice routes\n",sVoiceCount);
 }
+int Port_Beta8VoiceDonor(int chara){
+ const MultiverseCharInfo *mt = mt_find(chara);
+ return mt != NULL ? mt->voiceDonor : -1;
+}
 int Port_Beta8VoiceFileId(int chara,int language){
 if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
  if(chara>=330&&chara<=417)return Port_Beta25FileIdDirect(chara-330+165,0,0,6);
@@ -571,6 +575,7 @@ int Port_Beta8PortraitResolve(int chara,int costume,int legacy){int id=Port_Beta
 int Port_Beta8HasCharacter(int chara){
 if (Port_IsBeta25()) return Port_Beta25HasCharacter(chara);
  if(chara>=330&&chara<=450)return Port_HasBeta25DLC();
+ if(mt_find(chara)!=NULL)return 1;
  if(chara==301)return 1;
  int i;
  /* The separated entries (Yamu, Gokhan, Vegetto GT) and their split forms are aliases of stock
@@ -1191,6 +1196,7 @@ int Port_Beta8PatchFormParam(int chara, void *param) { if(Port_IsBeta25())return
 
 int Port_Beta8FormTarget(int source, int target) {
     if(Port_IsBeta25())return target;
+    { int mtT = mt_form_target(source, target); if (mtT >= 0) return mtT; }
     if((source==73||source==314||source==315)&&target==243)return 329;
     if(source==39||source==40||source==312||source==313){if(target==74)return 312;if(target==193)return 313;}
     if(source==73||source==176||source==199||source==314||source==315){if(target==165)return 314;if(target==232)return 315;}
@@ -1228,6 +1234,8 @@ int Port_Beta8FormSlotTarget(int source, int slot, int target) { if(Port_IsBeta2
 /* The entry a fusion really produces. Gokhan is the Goku (Fin) costume 3 + Gohan recipe and Vegetto GT
    the GT base pair; every other result keeps its stock id. `scost`/`pcost` are the UI costume indexes. */
 int Port_Beta8FusionPartnerMatches(int source, int candidate) {
+    if (source == 482 || source == 483) return candidate == 484 || candidate == 485;
+    if (source == 484 || source == 485) return candidate == 482 || candidate == 483;
     if (b25_is_goku_dbs(source)) return b25_is_vegeta_dbs(candidate);
     if (b25_is_vegeta_dbs(source)) return b25_is_goku_dbs(candidate);
     if (source == 367 || source == 368) return candidate == 369 || candidate == 370 || candidate == 400;
@@ -1239,6 +1247,10 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
 
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) {
     if(Port_IsBeta25())return result;
+    if (((source == 482 || source == 483) && (partner == 484 || partner == 485)) ||
+        ((source == 484 || source == 485) && (partner == 482 || partner == 483))) {
+        return 486;
+    }
     if ((b25_is_goku_dbs(source) && b25_is_vegeta_dbs(partner)) ||
         (b25_is_vegeta_dbs(source) && b25_is_goku_dbs(partner))) {
         if (result == 51) return 447;
@@ -1506,6 +1518,7 @@ int Port_Beta8HasFormPolicy(int source,int costume){
  if(source==329||source==176)return 1;
  if(source==285)return 1;
  if(source>=330&&source<=450)return 1;
+ if(mt_find(source)!=NULL)return 1;
  int i;if((source==159||source==160||source==13)&&costume==4)return 1;
  if(source==12||(source==20&&costume==2)||source==30||source==98||source==99||source==165||source==232||source==22||source==39||source==40||source==74||source==81||source==112||source==259||source==323||source==324||source==325||source==320||source==321||source==322||source==179||source==181||source==193||source==194||source==264||source==271||source==110||source==29||source==73||source==10||source==233||source==146||source==114||source==255||source==77||source==79||source==121||source==123||source==267||(source>=105&&source<=108))return 1;
  for(i=0;i<B8_FORM_PARAM_COUNT;i++)if(sFormParams[i].id==source)return 1;return 0;
@@ -1835,6 +1848,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
  if(base>=330&&base<=450&&target>=330&&target<=450&&Port_HasBeta25DLC())return 1;
+ if(mt_find(base)!=NULL&&mt_find(target)!=NULL)return 1;
  if(base==12&&target==316&&costume!=3)return 0;
  if(base==20&&target==232&&costume!=2)return 0;
  if(base==20&&target==165&&costume>=2)return 0;

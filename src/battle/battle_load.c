@@ -30,10 +30,12 @@
 #include "mod_achievements.h"
 #include <stdio.h>
 #include "plat_beta8.h" /* port/include: file ids for the Beta8 model volumes (the mod's added characters) */
+extern int Port_Beta8VoiceDonor(int chara);
 /* A voice bank exists only for the stock character ids; an added character uses the first stock voice. */
 static s32 Port_BattleVoiceFile(s32 chara){
  s32 language=(gSaveData->flags&SAVE_FLAG_VOICE)!=0;
  if(chara==301||(chara>=330&&chara<=450))return Port_Beta8VoiceFileId(chara,language);
+ { int donor = Port_Beta8VoiceDonor(chara); if (donor >= 0) chara = donor; }
  if(chara>160){
   s32 stock=Port_Beta8StockAlias(chara);
   if(stock>=0)chara=stock;
