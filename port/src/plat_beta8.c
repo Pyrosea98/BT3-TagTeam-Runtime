@@ -1347,7 +1347,7 @@ static const B8MemberStats sRound2Stats[]={
  {223,{450000,100000,100000,6}},
  {244,{80000,60000,100000,6}},
 };
-int Port_Beta8UsesMemberStats(int chara){ if(Port_IsBeta25())return 0; /* Beta 8 only */unsigned i;for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id==chara)return 1;return 0;}
+int Port_Beta8UsesMemberStats(int chara){ if(Port_IsBeta25())return 0; /* Beta 8 only */if(mt_find(chara)!=NULL)return 1;unsigned i;for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id==chara)return 1;return 0;}
 void Port_Beta8ApplyMemberStats(void *rows,int count){ if(Port_IsBeta25())return; /* Beta 8 only */
  unsigned i;if(!rows||count<0||count>4096)return;
  for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id<count)
