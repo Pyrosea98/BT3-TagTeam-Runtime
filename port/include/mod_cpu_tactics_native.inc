@@ -48,7 +48,7 @@ static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&Btl
 static int Port_CpuTransformOverride(BtlActJChr *c){
  int who=c->player,scope;
  if(who<0||who>=12||!ct_gate()||Port_TargetHuman(who)||ct_read(c,0x1278)!=1)return 0;
- scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",0);
+ scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",1);
  {int scenario=Port_ScenarioCpuScope(who);if(scenario>=0)scope=scenario;}
  return scope==1||scope==2;
 }
@@ -358,7 +358,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  int haveFamily=0,haveAny=0;
  long long ownPow,enemyPow,bestPow=0;
  if(who<0||who>=12||!ct_gate()||Port_TargetHuman(who)||ct_read(c,0x1278)!=1)return -1;
- scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",0);
+ scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",1);
  {int scenario=Port_ScenarioCpuScope(who);if(scenario>=0)scope=scenario;}
  if(!(sCpuPolicyLogged&(1u<<who))){sCpuPolicyLogged|=1u<<who;fprintf(stderr,"bt3: cpu policy: actor%d scope%d native_allowed%d effective_override%d mode%d mod%d\n",who,scope,ct_read(c,0x1300),Port_CpuTransformOverride(c),Battle_GetMode(),Port_ModesFight());}
  if(scope<1||scope>2)return -1;
@@ -368,7 +368,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  target=Port_CamTarget(who);if(target<0||target>=BtlChar_GetCount()||target==who||Port_Team(target)==Port_Team(who))return -1;
  enemy=BtlChar_Get(target);if(!enemy)return -1;eg=BtlMember_GetActiveGauge(enemy);em=BtlMember_GetActive(enemy);
  ct_tier(current,&family,&tier);
- preset=Port_Setting("cpu_tactics_preset",0);if(preset<0||preset>2)preset=0;
+ preset=Port_Setting("cpu_tactics_preset",1);if(preset<0||preset>2)preset=1;
  ownPow=Port_CharaPowerValue(m->chara,m->costume);
  enemyPow=Port_CharaPowerValue(em->chara,em->costume);
  {extern int Port_StoryActorPower(int,int);int a=Port_StoryActorPower(who,m->chara),b=Port_StoryActorPower(target,em->chara);if(a>0)ownPow=a;if(b>0)enemyPow=b;}
@@ -468,9 +468,9 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  return best;
 }
 static void Port_CpuTacticsQueued(BtlActJChr *c,int slot,int success){
- static const int cooldowns[]={240,150,90};int p=Port_Setting("cpu_tactics_preset",0),who=c->player,wait,chain;
+ static const int cooldowns[]={240,150,90};int p=Port_Setting("cpu_tactics_preset",1),who=c->player,wait,chain;
  if(who>=0&&who<12){chain=sCpuChain[who];sCpuChain[who]=0;}else chain=0;
- if(!success||who<0||who>=12)return;if(p<0||p>2)p=0;
+ if(!success||who<0||who>=12)return;if(p<0||p>2)p=1;
  if(Port_Setting("cpu_adaptive_learning",1)){
   BtlActJGauge *qg=BtlMember_GetActiveGauge(c);
   sCpuPatternNoteAction[who]=235;
@@ -527,9 +527,12 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  if(!isEmergency && score<1 && (long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
  start=(who+sCpuFusionChoice[who]++)%3;
  for(k=0;k<3;k++){slot=(start+k)%3;if(!BtlAct_CanFuse(c,slot,1,0,&member))continue;
-  partner=Port_FusionPartnerActor(who,member);if(partner<0||partner>=BtlChar_GetCount()||Port_TargetHuman(partner)||Port_FusionConsumedActor(partner))continue;
-  ally=BtlChar_Get(partner);if(!ally||BtlMember_GetActiveGauge(ally)->health<=0||BtlChar_IsFrozen(ally)||ChrCam_IsCutActive(ally))continue;
-  action=BtlAct_GetCurrent(ally);if(action!=7&&action!=11&&action!=15)continue;
+  partner=Port_FusionPartnerActor(who,member);
+  if(partner>=0){
+   if(partner>=BtlChar_GetCount()||Port_TargetHuman(partner)||Port_FusionConsumedActor(partner))continue;
+   ally=BtlChar_Get(partner);if(!ally||BtlMember_GetActiveGauge(ally)->health<=0||BtlChar_IsFrozen(ally)||ChrCam_IsCutActive(ally))continue;
+   action=BtlAct_GetCurrent(ally);if(action!=7&&action!=11&&action!=15)continue;
+  }
   if(BtlAct_QueueFusion(c,slot,member)){sCpuFusionEval[who]=sCpuTactics[who].age+240;fprintf(stderr,"bt3: cpu fusion: actor%d partner%d slot%d %s\n",who,partner,slot,isEmergency?"emergency fusion":"under pressure");return 1;}
  }return 0;
 }

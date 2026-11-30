@@ -1880,8 +1880,8 @@ void BtlMember_Init(BattleMember *m, s32 chara, s32 costume, s32 variant, s32 cp
     if (items != NULL) {
         m->items = *items;
     }
-    BtlMember_ApplyItems(m);
     m->chara = chara;
+    BtlMember_ApplyItems(m);
     m->costume = costume;
     m->variant = variant;
     m->cpuLevel = cpuLevel;

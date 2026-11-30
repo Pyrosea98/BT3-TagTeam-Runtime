@@ -1661,6 +1661,9 @@ u64 EftVram_AddTex(EftAeTex *tex, s32 tcc, s32 tfx) {
     u64 tex0;
 
 #ifdef PORT
+    if (tex == NULL || (u64)tex < 0x10000 || (u64)tex->image < 0x10000) {
+        return tex != NULL && (u64)tex >= 0x10000 ? tex->tex0 : 0;
+    }
     {
         s32 clutAt;
 
@@ -1699,6 +1702,9 @@ u64 EftVram_AddImage(EftAeTex *tex, s32 tcc, s32 tfx) {
     u64 tex0;
 
 #ifdef PORT
+    if (tex == NULL || (u64)tex < 0x10000 || (u64)tex->image < 0x10000) {
+        return tex != NULL && (u64)tex >= 0x10000 ? tex->tex0 : 0;
+    }
     {
         s32 clutAt;
 
@@ -1724,6 +1730,9 @@ u64 EftVram_AddClut(EftAeTex *tex) {
     u64 block;
 
 #ifdef PORT
+    if (tex == NULL || (u64)tex < 0x10000 || (u64)tex->image < 0x10000) {
+        return 0;
+    }
     {
         s32 clutAt;
 

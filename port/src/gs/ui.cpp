@@ -2152,7 +2152,7 @@ static void mod_training_settings(){
  ImGui::TextWrapped("%s",es?"Cada transformación tiene sus propios requisitos de personajes y reservas.":"Each transformation has its own fighter and stock requirements.");}
  const char *policies[]={mod_l10n("Native"),mod_l10n("More often"),mod_l10n("When outmatched")};
  const char *presets[]={mod_l10n("Standard margin"),mod_l10n("Aggressive"),mod_l10n("Always")};
- int allies=Port_Setting("cpu_transform_allies",0),enemies=Port_Setting("cpu_transform_enemies",0),preset=Port_Setting("cpu_tactics_preset",0);
+ int allies=Port_Setting("cpu_transform_allies",1),enemies=Port_Setting("cpu_transform_enemies",1),preset=Port_Setting("cpu_tactics_preset",1);
  ImGui::SeparatorText(mod_l10n("CPU transformation tactics"));
  if(ImGui::Combo(mod_l10n("Allied CPU transformations"),&allies,policies,3)){Port_SettingSave("cpu_transform_allies",allies);Port_SettingsWrite();}
  if(ImGui::Combo(mod_l10n("Enemy CPU transformations"),&enemies,policies,3)){Port_SettingSave("cpu_transform_enemies",enemies);Port_SettingsWrite();}

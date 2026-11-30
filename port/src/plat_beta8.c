@@ -432,6 +432,22 @@ int Port_Beta8VoiceDonor(int chara){
  const MultiverseCharInfo *mt = mt_find(chara);
  return mt != NULL ? mt->voiceDonor : -1;
 }
+int Port_AiDonorChara(int chara) {
+    int dummy = 0;
+    const MultiverseCharInfo *mt;
+    if (chara < 0) return 0;
+    if (chara <= 160) return chara;
+    mt = mt_find(chara);
+    if (mt != NULL && mt->voiceDonor >= 0 && mt->voiceDonor <= 160) return mt->voiceDonor;
+    {
+        extern int MD_MultiverseDonor(int cid);
+        int md = MD_MultiverseDonor(chara);
+        if (md >= 0 && md <= 160) return md;
+    }
+    Port_Beta8PowerIdentity(&chara, &dummy);
+    if (chara >= 0 && chara <= 160) return chara;
+    return 0;
+}
 int Port_Beta8VoiceFileId(int chara,int language){
 if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
  if(chara>=330&&chara<=417)return Port_Beta25FileIdDirect(chara-330+165,0,0,6);
@@ -632,6 +648,7 @@ int Port_Beta8SizeClass(int chara,int costume){
  return -1;
 }
 int Port_Beta8HasParam(int chara) { if(Port_IsBeta25())return 0; /* Beta 8 only */
+    if (mt_find(chara) != NULL) return 1;
     int i;
     int costume = 0;
     const B8Alias *a = b8_alias(chara);
