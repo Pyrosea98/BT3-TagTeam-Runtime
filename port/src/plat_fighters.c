@@ -65,7 +65,7 @@
 struct PortProgressStub { int unk0, baseFile; };
 extern struct PortProgressStub GAME_PTR gProgress;
 __attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
-#define CHARA_COUNT 455  /* stock roster, Beta 8 aliases and Beta 2.5 (330..450) */
+#define CHARA_COUNT 540  /* stock roster, Beta 8 aliases, Beta 2.5 (330..450) and Multiverse (451..522) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
