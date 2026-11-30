@@ -37,9 +37,9 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 464,  65,  64, 4, "Uub (U.18) Kaioken Trascendental","100MM",  350000, 100000, 100000, 7, 463 },
     /* Pan U.18 & U.16 */
     { 465,  63,  63, 4, "Pan (U.18)",                      "15M",     80000,  60000, 100000, 5,  -1 },
-    { 466, 157,  63, 4, "Pan (U.18) Super Saiyajin",       "750M",   150000,  80000, 100000, 6, 465 },
+    { 466, 157,  63, 2, "Pan (U.18) Super Saiyajin",       "750M",   150000,  80000, 100000, 6, 465 },
     { 467,  57,  63, 4, "Pan (U.16)",                      "15M",     80000,  60000, 100000, 5,  -1 },
-    { 468, 146,  63, 4, "Pan (U.16) Super Saiyajin",       "750M",   150000,  80000, 100000, 6, 467 },
+    { 468, 146,  63, 2, "Pan (U.16) Super Saiyajin",       "750M",   150000,  80000, 100000, 6, 467 },
     /* Videl U.16/18 */
     { 469, 117, 117, 4, "Videl (U.16/18)",                 "140",     40000,  40000, 100000, 3,  -1 },
     /* Vegetto U.16 */
@@ -75,7 +75,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 494,  86,  71, 4, "Bardock (U.3) Super Saiyajin 2",  "150M",   150000,  80000, 100000, 6, 492 },
     /* Tapion U.3 */
     { 495,  62, 151, 4, "Tapion (U.3)",                    "1.000M", 100000,  60000, 100000, 5,  -1 },
-    { 496, 124, 151, 4, "Tapion (U.3) Modo Hildegarn",     "85MM",   300000, 100000, 100000, 7, 495 },
+    { 496, 124, 151, 2, "Tapion (U.3) Modo Hildegarn",     "85MM",   300000, 100000, 100000, 7, 495 },
     /* Piccolo Daimaoh U.3 */
     { 497, 155,  23, 4, "Piccolo Daimaoh (U.3)",           "200M",   140000,  80000, 100000, 6,  -1 },
     { 498,  22,  23, 4, "Piccolo Daimaoh (Kamisama Abs.)", "600M",   180000,  80000, 100000, 6, 497 },
@@ -87,24 +87,24 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 503,  80,  75, 4, "Nappa (U.13)",                    "6M",     100000,  80000, 100000, 5,  -1 },
     { 504,  77,  77, 4, "Raditz (U.13)",                   "5M",      90000,  70000, 100000, 5,  -1 },
     { 505,  72,  77, 4, "Raditz (U.13) Potencial Liberado","5MM",    220000,  90000, 100000, 6, 504 },
-    { 506, 121,   3, 2, "Kakarotto (U.13)",                "50M",    140000,  80000, 100000, 5,  -1 },
+    { 506, 121,   3, 4, "Kakarotto (U.13)",                "50M",    140000,  80000, 100000, 5,  -1 },
     { 507,  98,   3, 4, "Kakarotto (U.13) Super Saiyajin", "2.5MM",  200000,  90000, 100000, 6, 506 },
     { 508,  99,   3, 4, "Kakarotto (U.13) Super Saiyajin 2","5MM",   250000, 100000, 100000, 6, 506 },
     { 509, 122,   3, 4, "Kakarotto (U.13) Ozaru Dorado",   "25MM",   350000, 100000, 100000, 7, 506 },
     /* Trunks U.12, Cell U.17, Kogu U.6, Broly U.20, Majin Buu U.20, Gast U.7 */
     { 510,  39,  39, 4, "Trunks (U.12)",                   "80M",    150000,  80000, 100000, 5,  -1 },
     { 511,  40,  39, 4, "Trunks (U.12) Super Saiyajin",    "4MM",    220000,  90000, 100000, 6, 510 },
-    { 512, 108, 108, 4, "Cell (U.17)",                     "100MM",  350000, 100000, 100000, 7,  -1 },
-    { 513, 109, 109, 4, "Cell Jr. (U.17)",                 "8MM",    180000,  80000, 100000, 6,  -1 },
-    { 514, 118, 118, 4, "Kogu (U.6)",                      "1.8MM",  130000,  80000, 100000, 5,  -1 },
-    { 515, 119, 111, 4, "Kogu Full Power",                 "2.7MM",  180000,  90000, 100000, 6, 257 },
+    { 512, 108, 108, 3, "Cell (U.17)",                     "100MM",  350000, 100000, 100000, 7,  -1 },
+    { 513, 109, 109, 2, "Cell Jr. (U.17)",                 "8MM",    180000,  80000, 100000, 6,  -1 },
+    { 514, 118, 118, 3, "Kogu (U.6)",                      "1.8MM",  130000,  80000, 100000, 5,  -1 },
+    { 515, 119, 111, 2, "Kogu Full Power",                 "2.7MM",  180000,  90000, 100000, 6, 257 },
     { 516, 131, 131, 4, "Broly (U.20)",                    "150M",   150000,  80000, 100000, 6,  -1 },
     { 517, 132, 131, 4, "Broly (U.20) Super Saiyajin",     "7.5MM",  220000,  90000, 100000, 6, 516 },
     { 518, 133, 131, 4, "Broly (U.20) Legendario SSJ",     "30MM",   350000, 100000, 100000, 7, 516 },
     { 519, 112, 112, 4, "Majin Buu (U.20)",                "12MM",   250000, 100000, 100000, 6,  -1 },
     { 520,  59, 112, 4, "Majin Buu (U.20) Piccolo Abs.",   "14MM",   280000, 100000, 100000, 6, 519 },
     { 521, 103, 112, 4, "Zen Buu (U.20)",                  "500MM",  450000, 100000, 100000, 7, 519 },
-    { 522, 147,  23, 4, "Gast Carcolh (U.7)",              "400MM",  360000, 100000, 100000, 7,  -1 },
+    { 522, 147,  23, 2, "Gast Carcolh (U.7)",              "400MM",  360000, 100000, 100000, 7,  -1 },
 };
 
 static inline const MultiverseCharInfo *mt_find(int chara) {
@@ -220,7 +220,7 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 504: { const unsigned char t[4]={MT_R(505),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 505: { const unsigned char t[4]={255,255,255,MT_R(504)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Kakarotto U.13 */
-    case 506: { const unsigned char t[4]={MT_R(507),MT_R(508),costume==1?MT_R(509):255,255},c[4]={1,1,costume==1?1:0,0},d[4]={0,0,0,0},s[4]={1,2,costume==1?3:0,0}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 506: { int ooz = (costume == 1 || costume == 3); const unsigned char t[4]={MT_R(507),MT_R(508),ooz?MT_R(509):255,255},c[4]={1,1,ooz?1:0,0},d[4]={0,0,0,0},s[4]={1,2,ooz?3:0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 507: { const unsigned char t[4]={MT_R(508),255,255,MT_R(506)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     case 508: case 509: { const unsigned char t[4]={255,255,MT_R(507),MT_R(506)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Trunks U.12 */
