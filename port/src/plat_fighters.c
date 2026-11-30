@@ -2096,8 +2096,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 73 && costume == 1 && (targetChara == 314 || targetChara == 315 || targetChara == 199 || targetChara == 329)) {
         return 0; /* Vegeta Fin Traje 2 sin SSJ3 ni superiores (Traje 5 conserva SSJ3) */
     }
-    if (currentChara == 506 && costume == 0 && targetChara == 509) {
-        return 0; /* Kakarotto U.13 Traje 1 sin Ozaru Dorado */
+    if ((currentChara >= 506 && currentChara <= 508) && costume != 4 && targetChara == 509) {
+        return 0; /* Kakarotto U.13 Trajes 1..4 sin Ozaru Dorado (solo Traje 5) */
     }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at

@@ -23,16 +23,22 @@ static int sCpuChain[12];
 static int ct_is_bonded(int fa, int fb) {
     if (!fa || !fb) return 0;
     if (fa == fb) return 1;
-    int aG = (fa==4||fa==8||fa==9||fa==11||fa==12||fa==13||fa==14||fa==16||fa==10);
-    int bG = (fb==4||fb==8||fb==9||fb==11||fb==12||fb==13||fb==14||fb==16||fb==10);
+    int aG = (fa==4||fa==8||fa==9||fa==11||fa==12||fa==13||fa==14||fa==16||fa==10||
+              fa==240||fa==243||fa==244||fa==246||fa==247||fa==248||fa==250||fa==251||fa==255);
+    int bG = (fb==4||fb==8||fb==9||fb==11||fb==12||fb==13||fb==14||fb==16||fb==10||
+              fb==240||fb==243||fb==244||fb==246||fb==247||fb==248||fb==250||fb==251||fb==255);
     if (aG && bG) return 1;
-    int aV = (fa==2||fa==3||fa==6||fa==7||fa==5||fa==17||fa==20);
-    int bV = (fb==2||fb==3||fb==6||fb==7||fb==5||fb==17||fb==20);
+    int aV = (fa==2||fa==3||fa==6||fa==7||fa==5||fa==17||fa==20||
+              fa==241||fa==245||fa==247||fa==249||fa==254||fa==256||fa==257);
+    int bV = (fb==2||fb==3||fb==6||fb==7||fb==5||fb==17||fb==20||
+              fb==241||fb==245||fb==247||fb==249||fb==254||fb==256||fb==257);
     if (aV && bV) return 1;
     if ((fa==15 && (fb==13||fb==14)) || (fb==15 && (fa==13||fa==14))) return 1;
+    if ((fa==253 && fb==246) || (fb==253 && fa==246)) return 1;
+    if ((fa==248 && fb==249) || (fb==248 && fa==249)) return 1;
     return 0;
 }
-static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15); }
+static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==241||f==245||f==254||f==256||f==259); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
 void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=0;}}
