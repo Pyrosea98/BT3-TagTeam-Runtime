@@ -1440,6 +1440,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   if(costume==1&&b25_is_vegeta_dbs(source)&&target==201)return 255;
   if(costume==1&&source>=440&&source<=443&&target==246)return 255;
   if(source==444&&costume==1&&(target==241||target==242||target==406||target==407))return 255;
+  if((source>=506&&source<=508)&&costume!=4&&target==509)return 255;
   /* Block Vegeta Super from transforming into Vegeta Mega Instinto (slot 72 -> 425 is separate) */
   if((source==423||source==346||source==424||source==348||source==349||source==366)&&target==72)return 255;
   /* Block Freezer from transforming into Black Freezer (slot 239 -> 404 is separate) */
@@ -1840,6 +1841,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(costume==1&&b25_is_vegeta_dbs(base)&&target==366)return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
  if(base==444&&costume==1&&(target==406||target==407))return 0;
+ if(base==506&&costume!=4&&target==509)return 0;
  if(base==29){
   if(costume==0||costume==1)return 0;
   if(costume==2)return target==30;
