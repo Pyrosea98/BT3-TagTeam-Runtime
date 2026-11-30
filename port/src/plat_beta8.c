@@ -915,7 +915,8 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int f_vid[]={469};
         static const int f_vegetto[]={470,471,472,473};
         static const int f_gohan[]={474,475,476,477};
-        static const int f_bra[]={478,479,480,481};
+        static const int f_bra[]={478,479,480};
+        static const int f_mbra[]={481};
         static const int f_goten[]={482,483};
         static const int f_trunks[]={484,485};
         static const int f_gotenks[]={486,487,488};
@@ -938,7 +939,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 462: src=f_pic; n=1; break;  case 463: src=f_uub; n=2; break;
         case 465: src=f_pan18; n=2; break;case 467: src=f_pan16; n=2; break;
         case 469: src=f_vid; n=1; break;  case 470: src=f_vegetto; n=4; break;
-        case 474: src=f_gohan; n=4; break;case 478: src=f_bra; n=4; break;
+        case 474: src=f_gohan; n=4; break;case 478: src=f_bra; n=3; break;case 481: src=f_mbra; n=1; break;
         case 482: src=f_goten; n=2; break;case 484: src=f_trunks; n=2; break;
         case 486: src=f_gotenks; n=3; break;
         case 489: src=f_kri; n=1; break;  case 490: src=f_yam; n=1; break; case 491: src=f_ten; n=1; break;

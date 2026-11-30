@@ -2503,6 +2503,12 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kMultiverseChars[m].ki;
                 sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kMultiverseChars[m].unk8;
                 sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kMultiverseChars[m].blast;
+                if (cid == 481) {
+                    sExtendedParamTbl[cid * 4 + 0] = sExtendedParamTbl[52 * 4 + 0];
+                    sExtendedParamTbl[cid * 4 + 1] = sExtendedParamTbl[52 * 4 + 1];
+                    sExtendedParamTbl[cid * 4 + 2] = sExtendedParamTbl[52 * 4 + 2];
+                    sExtendedParamTbl[cid * 4 + 3] = sExtendedParamTbl[52 * 4 + 3];
+                }
             }
         }
     }
