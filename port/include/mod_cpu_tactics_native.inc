@@ -524,7 +524,14 @@ static int Port_CpuTryFusion(BtlActJChr*c){
   int maxHp = ct_read(g,4);
   if(maxHp > 0 && (long long)g->health * 100 <= (long long)maxHp * 15) isEmergency = 1;
  }
- if(!isEmergency && score<1 && (long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
+ {
+  long long ownP=Port_CharaPowerValue(cid,BtlMember_GetActive(c)->costume);
+  long long enP=Port_CharaPowerValue(BtlMember_GetActive(enemy)->chara,BtlMember_GetActive(enemy)->costume);
+  int maxHp=ct_read(g,4);
+  int below75=(maxHp>0 && (long long)g->health*4 <= (long long)maxHp*3);
+  int outmatched=(PU_AtLeastPercent(enP,ownP,130) && (below75 || sCpuTactics[who].age>=180));
+  if(!isEmergency && score<1 && !outmatched && (long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
+ }
  start=(who+sCpuFusionChoice[who]++)%3;
  for(k=0;k<3;k++){slot=(start+k)%3;if(!BtlAct_CanFuse(c,slot,1,0,&member))continue;
   partner=Port_FusionPartnerActor(who,member);

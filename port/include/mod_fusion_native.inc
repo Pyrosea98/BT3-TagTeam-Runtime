@@ -59,7 +59,7 @@ void Port_FusionClockCapture(void *actor,int partner,int kind){
  if(kind!=0xF1&&!(kind==0xF2&&(cur==447||cur==371)))return;
  r=&sFusionReceipts[who];if(r->state||partner<0||partner>=5)return;
  r->slot=pf_rd(c,0x994);if(r->slot<0||r->slot>=5||r->slot==partner)return;
- sec=Port_Setting("fusion_duration_seconds",200);if(sec<1)sec=1;if(sec>300)sec=300;
+ sec=Port_Setting("fusion_duration_seconds",260);if(sec<1)sec=1;if(sec>400)sec=400;
  pf_copy(r->leader,BtlMember_GetActive(c),0xA4);pf_copy(r->partner,BtlMember_Get(c,partner),0xA4);
  r->member=partner;r->kind=kind;r->remaining=r->total=sec*30*65536;r->state=1;
  fprintf(stderr,"bt3: fusion timer: actor%d dance committed, %d combat seconds\n",who,sec);

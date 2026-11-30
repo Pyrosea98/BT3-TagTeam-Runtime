@@ -2444,6 +2444,117 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
     if (origTbl4 != NULL) {
         memcpy(sExtendedParamTbl, origTbl4, (size_t)count * 16);
     }
+    /* Alinear estados base, sin transformacion y formas vanilla (0..160) con la escala de Multiverse y Super */
+    if (!Port_IsBeta25()) {
+        static const struct { int cid, hp, ki, blast; } kVanillaBarUpgrades[] = {
+            {   0,  60000,  40000, 4 }, /* Goku (Early) */
+            {   2, 120000,  80000, 5 }, /* Goku (Med) SSJ */
+            {   3, 100000,  80000, 6 }, /* Goku (End) */
+            {   5, 200000,  90000, 6 }, /* Goku (End) SSJ2 */
+            {   6, 300000, 100000, 7 }, /* Goku (End) SSJ3 */
+            {   7, 100000,  80000, 6 }, /* Goku (GT) */
+            {  13,  60000,  40000, 4 }, /* Kid Gohan */
+            {  15, 140000,  80000, 6 }, /* Teen Gohan SSJ */
+            {  16, 200000,  90000, 6 }, /* Teen Gohan SSJ2 */
+            {  17, 100000,  80000, 6 }, /* Gohan Adult */
+            {  19, 200000,  90000, 6 }, /* Gohan Adult SSJ2 */
+            {  20, 120000,  80000, 5 }, /* Great Saiyaman */
+            {  22,  70000,  50000, 5 }, /* Piccolo (Early) */
+            {  23, 180000,  80000, 6 }, /* Piccolo (End) */
+            {  24,  80000,  60000, 5 }, /* Nail */
+            {  25,  80000,  60000, 5 }, /* Krillin */
+            {  26,  80000,  60000, 5 }, /* Yamcha */
+            {  27,  90000,  60000, 5 }, /* Tien */
+            {  28,  50000,  40000, 4 }, /* Chiaotzu */
+            {  29,  70000,  50000, 4 }, /* Vegeta (Scouter) */
+            {  30, 100000,  60000, 5 }, /* Vegeta (Scouter) Great Ape */
+            {  32, 140000,  80000, 6 }, /* Vegeta SSJ */
+            {  33, 180000,  90000, 6 }, /* Super Vegeta */
+            {  34, 100000,  80000, 6 }, /* Vegeta (End) */
+            {  36, 200000,  90000, 6 }, /* Vegeta (End) SSJ2 */
+            {  37, 220000, 100000, 6 }, /* Majin Vegeta */
+            {  39, 100000,  80000, 5 }, /* Trunks (Sword) */
+            {  40, 140000,  80000, 6 }, /* Trunks (Sword) SSJ */
+            {  41, 100000,  80000, 5 }, /* Trunks */
+            {  43, 180000, 100000, 6 }, /* Super Trunks */
+            {  44, 100000,  80000, 5 }, /* Kid Trunks */
+            {  45, 140000,  80000, 6 }, /* Kid Trunks SSJ */
+            {  46, 100000,  80000, 5 }, /* Goten */
+            {  47, 140000,  80000, 6 }, /* Goten SSJ */
+            {  48, 200000,  90000, 6 }, /* Gotenks */
+            {  49, 280000, 100000, 6 }, /* Gotenks SSJ */
+            {  50, 360000, 100000, 7 }, /* Gotenks SSJ3 */
+            {  56,  40000,  40000, 3 }, /* Videl */
+            {  61, 220000,  90000, 6 }, /* Paikuhan */
+            {  71,  70000,  50000, 4 }, /* King Vegeta */
+            {  72, 120000,  80000, 5 }, /* King Vegeta Great Ape */
+            {  73,  80000,  60000, 5 }, /* Bardock */
+            {  74, 120000,  80000, 5 }, /* Bardock Great Ape */
+            {  75,  70000,  50000, 4 }, /* Celipa */
+            {  77,  70000,  50000, 4 }, /* Raditz */
+            {  79,  50000,  40000, 3 }, /* Saibamen */
+            {  80,  80000,  60000, 4 }, /* Nappa */
+            {  82,  80000,  60000, 5 }, /* Zarbon */
+            {  84,  80000,  60000, 4 }, /* Dodoria */
+            {  85,  80000,  60000, 4 }, /* Cui */
+            {  86,  90000,  60000, 5 }, /* Ginyu */
+            {  87,  80000,  60000, 5 }, /* Recoome */
+            {  88,  80000,  60000, 5 }, /* Burter */
+            {  89,  80000,  60000, 5 }, /* Jeice */
+            {  90,  60000,  40000, 4 }, /* Guldo */
+            {  91, 120000,  80000, 5 }, /* Frieza 1st */
+            {  92, 140000,  80000, 5 }, /* Frieza 2nd */
+            {  93, 160000,  80000, 5 }, /* Frieza 3rd */
+            {  94, 200000,  90000, 6 }, /* Frieza Final */
+            {  95, 240000, 100000, 6 }, /* Frieza 100% */
+            {  96, 200000,  90000, 6 }, /* Mecha Frieza */
+            {  97, 180000,  80000, 6 }, /* King Cold */
+            { 100, 160000,  80000, 6 }, /* Android 16 */
+            { 101, 150000,  80000, 6 }, /* Android 17 */
+            { 102, 150000,  80000, 6 }, /* Android 18 */
+            { 103, 100000, 100000, 5 }, /* Android 19 */
+            { 104, 100000, 100000, 5 }, /* Android 20 */
+            { 105, 140000,  80000, 5 }, /* Cell 1st */
+            { 106, 180000,  80000, 6 }, /* Cell 2nd */
+            { 107, 240000,  90000, 6 }, /* Perfect Cell */
+            { 108, 320000, 100000, 7 }, /* Super Perfect Cell */
+            { 111, 220000,  90000, 6 }, /* Dabura */
+            { 117, 320000, 100000, 7 }, /* Kid Buu */
+            { 118,  80000,  60000, 5 }, /* Garlic Jr */
+            { 119, 120000,  80000, 7 }, /* Super Garlic Jr */
+            { 120, 100000,  60000, 5 }, /* Wheelo */
+            { 121,  80000,  60000, 5 }, /* Turles */
+            { 122, 120000,  80000, 6 }, /* Vegeta GT Base */
+            { 123, 120000,  80000, 5 }, /* Slug */
+            { 124, 160000,  80000, 6 }, /* Slug Giant */
+            { 125,  90000,  60000, 5 }, /* Sauza */
+            { 126, 120000,  80000, 5 }, /* Cooler */
+            { 127, 180000,  80000, 6 }, /* Cooler Final */
+            { 128, 200000,  90000, 6 }, /* Metal Cooler */
+            { 129, 140000,  80000, 6 }, /* Android 13 */
+            { 130, 200000,  90000, 6 }, /* Android 13 Fusion */
+            { 131, 120000,  80000, 5 }, /* Broly */
+            { 132, 180000,  80000, 6 }, /* Broly SSJ */
+            { 133, 280000, 100000, 7 }, /* Broly LSSJ */
+            { 134, 100000,  60000, 5 }, /* Zangya */
+            { 135, 160000,  80000, 6 }, /* Bojack */
+            { 136, 200000,  90000, 6 }, /* Bojack 100% */
+            { 155, 140000,  80000, 6 }, /* Demon King Piccolo */
+            { 159, 120000,  80000, 5 }, /* Future Gohan */
+            { 160, 160000,  80000, 6 }, /* Future Gohan SSJ */
+        };
+        int v;
+        for (v = 0; v < (int)(sizeof(kVanillaBarUpgrades) / sizeof(kVanillaBarUpgrades[0])); v++) {
+            int cid = kVanillaBarUpgrades[v].cid;
+            if ((int)sExtendedParamTbl[cid * 4 + 0] < kVanillaBarUpgrades[v].hp) {
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kVanillaBarUpgrades[v].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kVanillaBarUpgrades[v].ki;
+                if ((int)sExtendedParamTbl[cid * 4 + 3] < kVanillaBarUpgrades[v].blast) {
+                    sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kVanillaBarUpgrades[v].blast;
+                }
+            }
+        }
+    }
 
     if (Port_IsBeta25()) {
         b25_load_dlc_stats();
