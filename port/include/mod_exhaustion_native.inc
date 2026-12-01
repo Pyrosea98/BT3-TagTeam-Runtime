@@ -128,7 +128,7 @@ void Port_FormExhaustionTick(void) {
 
         /* Execute pending exhaustion collapse as soon as the fighter is free / recovered so knockdown get-up never drops it. */
         if (sExhaustionPendingSlot[i] > 0) {
-            if (cid != sExhaustionPendingChara[i] || ki >= 2000) {
+            if (cid != sExhaustionPendingChara[i]) {
                 sExhaustionPendingSlot[i] = 0;
                 sExhaustionPendingChara[i] = -1;
             } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
