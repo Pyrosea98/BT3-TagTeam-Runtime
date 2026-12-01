@@ -91,11 +91,11 @@ void Port_FormExhaustionTick(void) {
                     ki -= step;
                     if (ki < 0) ki = 0;
                     *(int*)((unsigned char*)g + 12) = ki;
-                } else if (!high_drain && is_ssj2 && (sDrainFrame[i] % 6) == 0 && ki > 0) {
+                } else if (!high_drain && is_ssj2 && (sDrainFrame[i] % 4) == 0 && ki > 0) {
                     ki -= 1;
                     if (ki < 0) ki = 0;
                     *(int*)((unsigned char*)g + 12) = ki;
-                } else if (!high_drain && is_ssj1 && (sDrainFrame[i] % 9) == 0 && ki > 0) {
+                } else if (!high_drain && is_ssj1 && (sDrainFrame[i] % 6) == 0 && ki > 0) {
                     ki -= 1;
                     if (ki < 0) ki = 0;
                     *(int*)((unsigned char*)g + 12) = ki;
@@ -229,13 +229,13 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
                 else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
             }
-            else if (is_ssj2 && hpPct < 30) {
-                /* Standard SSJ2 collapses when battered (< 30% HP) */
+            else if (is_ssj2 && hpPct < 40) {
+                /* Standard SSJ2 collapses when battered (< 40% HP) */
                 int toSsj1 = (cid == 5) ? 4 : (cid == 19) ? 18 : (cid == 36) ? 35 : (cid == 16) ? 15 : (cid == 182) ? 181 : -1;
                 int toBase = (cid == 5) ? 3 : (cid == 19) ? 17 : (cid == 36) ? 34 : (cid == 16) ? 14 : (cid == 182) ? 34 : -1;
                 targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
-            else if (is_ssj1 && hpPct < 25) {
+            else if (is_ssj1 && hpPct < 30) {
                 /* Standard SSJ1 collapses to Base when battered (< 25% HP) */
                 if (cid == 4) targetDest = 3;
                 else if (cid == 18) targetDest = 17;
@@ -260,7 +260,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 306) targetDest = 170;
             }
 
-            if (targetDest >= 0 || is_extreme_tier || (fam > 0 && tier >= 1 && hpPct < 25)) {
+            if (targetDest >= 0 || is_extreme_tier || (is_ssj2 && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
                 int mappedNeed = 1;
