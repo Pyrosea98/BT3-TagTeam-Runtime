@@ -179,7 +179,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = 1050; /* 35s cooldown before re-entering collapsed form */
+                        sExhaustionCharaCooldown[cid] = 1200; /* 40s cooldown before re-entering collapsed form */
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
