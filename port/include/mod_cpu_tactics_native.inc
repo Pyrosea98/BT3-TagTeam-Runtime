@@ -59,7 +59,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  /* Bounded combat age; keep remaining deadlines when rebasing after many hours. */
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
- if(sCpuTactics[i].age>=sCpuTactics[i].nextEval&&BtlChar_IsFree(c)){extern s32 BtlAct_TryTransform(BtlActJChr*,s32);BtlAct_TryTransform(c,-1);}
+ if(sCpuTactics[i].age>=sCpuTactics[i].nextEval&&BtlChar_IsFree(c)){int slot=Port_CpuTransformSlot(c);if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);}}
  }
  if(Port_Setting("cpu_fury_pride_fusion",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
