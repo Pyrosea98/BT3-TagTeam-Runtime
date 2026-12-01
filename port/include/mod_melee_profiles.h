@@ -55,7 +55,7 @@ static int MD_MultiverseDonor(int id){
   /* Multiverse (451..522) */
   case 452:case 453:case 455:case 458:case 459:case 462:case 475:case 476:case 487:
   case 490:case 500:case 501:case 505:case 507:case 508:case 511:case 513:case 514:case 515:
-  case 517:case 519:case 520:return 116;
+  case 517:case 519:case 520:return 294;
   case 454:case 460:case 478:case 502:case 509:case 518:return 218;
   case 464:case 477:case 488:case 496:case 512:return 57;
   case 456:case 461:case 521:case 522:return 219;
@@ -67,8 +67,8 @@ static int MD_MultiverseDonor(int id){
   case 473:return 59;
   /* Super / Mega Roster (330..450) */
   case 330:case 336:case 337:case 352:case 359:case 368:
-  case 435:case 436:case 437:case 441:case 442:case 444:case 446:return 116;
-  case 354:case 397:case 434:return 218;
+  case 435:case 436:case 441:case 442:case 444:case 446:return 294;
+  case 354:case 397:case 434:case 437:return 218;
   case 351:case 367:case 379:case 400:case 418:case 423:case 426:case 438:case 443:return 57;
   case 369:case 439:case 445:return 219;
   case 385:return 220;
