@@ -193,22 +193,8 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
       if(dx*dx+dy*dy+dz*dz <= 18.0f*18.0f) nearCount++;
      }
     }
-    int lowStat = (ki<=1000);
-    int dominant = 0;
-    {
-     int tgt=Port_CamTarget(i);
-     if(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt)){
-      BtlActJChr *en=BtlChar_Get(tgt);
-      BtlActJMember *mm=BtlMember_GetActive(c),*em=en?BtlMember_GetActive(en):0;
-      if(mm&&em){
-       extern long long Port_CharaPowerValue(int,int);
-       long long myP=Port_CharaPowerValue(mm->chara,mm->costume),enP=Port_CharaPowerValue(em->chara,em->costume);
-       if(myP>0&&enP>0&&myP>=enP*3)dominant=1;
-      }
-     }
-    }
-    if((!dominant&&nearCount>=2) || (lowStat && nearCount>=1)){
-     sCpuRetreatCooldown[i]=(nearCount>=2)?180:300;
+    if(nearCount>=2){
+     sCpuRetreatCooldown[i]=240;
      BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
     }
@@ -267,7 +253,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
    int myKi=ct_read(g,12);
-   if(myKi<4000||sCpuAssistCooldown[i]>0)continue;
+   if(myKi<12000||sCpuAssistCooldown[i]>0)continue;
    int myAct=BtlAct_GetCurrent(c);
    if(!(myAct==11||myAct==0||myAct==10||myAct==12||myAct==13)||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
 
@@ -327,7 +313,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
 
    if(bestAttacker>=0){
-    sCpuAssistCooldown[i]=300;
+    sCpuAssistCooldown[i]=450;
     *(int*)((unsigned char*)g+12)-=4000;
     if(bestDistSq<=15.0f*15.0f){
      BtlAct_SetQueue(c,0,40);
@@ -365,21 +351,19 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   if(myP<=0||enP<=0||myP<enP*2)continue;
   float *p1=(float*)BtlChar_GetPos(c),*p2=(float*)BtlChar_GetPos(en);if(!p1||!p2)continue;
   float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
-  if(d2>32.0f*32.0f)continue;
+  if(d2<=18.0f*18.0f||d2>36.0f*36.0f)continue;
   int ki=ct_read(g,12);
-  if(ki<8000)continue;
-  sCpuDominanceCooldown[i]=(myP>=enP*40)?45:(myP>=enP*10)?75:120;
-  if(d2<=16.0f*16.0f||ki<15000){
-   BtlAct_SetQueue(c,0,40);
-  }else{
+  if(ki<15000)continue;
+  sCpuDominanceCooldown[i]=(myP>=enP*40)?90:(myP>=enP*10)?120:180;
+  {
     int slot=-1;
     if(BtlAct_CanUseSkill(c,1))slot=1;
     else if(BtlAct_CanUseSkill(c,0))slot=0;
     if(slot>=0)BtlAct_SetQueue(c,0,BtlAct_GetSkillAction(c,slot));
     else BtlAct_SetQueue(c,0,40);
-   }
   }
- /* Anti-stall / standoff breaker: prevent CPUs from staring at each other or over-charging Ki indefinitely. */
+  }
+ /* Anti-stall / standoff breaker: only break true >5s passive/overcharge standoffs. */
  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)){sCpuStallTicks[i]=0;continue;}
   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)){sCpuStallTicks[i]=0;continue;}
@@ -387,9 +371,9 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   int passive=(act==0||act==10||act==11||act==12||act==13||act==0x37);
   if(!passive){sCpuStallTicks[i]=0;continue;}
   int ki=ct_read(g,12);
-  if(act==0x37&&ki<35000&&sCpuStallTicks[i]<120){sCpuStallTicks[i]++;continue;}
+  if(act==0x37&&ki<40000&&sCpuStallTicks[i]<150){sCpuStallTicks[i]++;continue;}
   sCpuStallTicks[i]++;
-  int limit=(act==0x37&&ki>=35000)?45:90;
+  int limit=(act==0x37&&ki>=40000)?60:150;
   if(sCpuStallTicks[i]>=limit&&BtlChar_IsFree(c)){
    int tgt=Port_CamTarget(i);
    if(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt)){
@@ -398,11 +382,11 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     if(en&&!BtlChar_IsDead(en)&&p1&&p2){
      float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
      sCpuStallTicks[i]=0;
-     if(d2<=18.0f*18.0f&&ki>=20000){
-      int slot=BtlAct_CanUseSkill(c,1)?1:(BtlAct_CanUseSkill(c,0)?0:-1);
+     if(d2<=18.0f*18.0f){
+      int slot=(ki>=20000)?(BtlAct_CanUseSkill(c,1)?1:(BtlAct_CanUseSkill(c,0)?0:-1)):-1;
       BtlAct_SetQueue(c,0,(slot>=0)?BtlAct_GetSkillAction(c,slot):39);
      }else{
-      BtlAct_SetQueue(c,0,(ki>=8000)?40:39);
+      BtlAct_SetQueue(c,0,(ki>=12000)?40:39);
      }
     }
    }
