@@ -97,7 +97,7 @@ void Port_FormExhaustionTick(void) {
         int is_blue_divine = (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                               norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
                               cid == 365 || cid == 366 || cid == 377 || cid == 384 || cid == 401 || cid == 407 ||
-                              cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 496);
+                              cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433);
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242);
@@ -119,7 +119,7 @@ void Port_FormExhaustionTick(void) {
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517);
         int is_dai_san_dankai = (norm == 24 || norm == 27);
-        int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 ||
+        int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 (Port_IsBeta25() && cid == 232) ||
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
         int is_kaioken = (is_kaioken_heavy || cid == 396 || norm == 231);

@@ -1362,6 +1362,51 @@ static const B8MemberStats sRound2Stats[]={
  {222,{450000,100000,100000,6}},
  {223,{450000,100000,100000,6}},
  {244,{80000,60000,100000,6}},
+ {166,{500000,100000,100000,7}}, /* Vegetto SSJ2 */
+ {169,{420000,100000,100000,7}}, /* Gran Mono Ozaru Dorado */
+ {171,{240000,90000,100000,6}},  /* Kibitoshin */
+ {172,{500000,100000,100000,7}}, /* Gogeta SSJ3 */
+ {194,{600000,100000,100000,7}}, /* Xicor */
+ {199,{420000,100000,100000,7}}, /* Bardock SSJ4 */
+ {200,{420000,100000,100000,7}}, /* Goku Fin SSJ4 */
+ {201,{550000,100000,100000,7}}, /* Super 17 Full Power */
+ {202,{420000,100000,100000,7}}, /* Vegeta Fin SSJ4 */
+ {217,{550000,100000,100000,7}}, /* Broly SSJ4 */
+ {227,{380000,100000,100000,7}}, /* Majuub */
+ {233,{500000,100000,100000,7}}, /* Goku GT SSJ4 Full Power */
+ {237,{300000,100000,100000,7}}, /* Vegeta Fin SSJ3 */
+ {247,{280000,100000,100000,6}}, /* Gokoro */
+ {248,{350000,100000,100000,7}}, /* Broly SSJ3 */
+ {249,{420000,100000,100000,7}}, /* Gogeta SSJ2 */
+ {250,{420000,100000,100000,7}}, /* Gohan SSJ4 */
+ {291,{320000,100000,100000,7}}, /* Super Buu Multiverse */
+ {292,{360000,100000,100000,7}}, /* Buu Vegeta Absorbed */
+ {293,{400000,100000,100000,7}}, /* Buu Goku Absorbed */
+ {294,{500000,100000,100000,7}}, /* Buu Full Power */
+ {295,{220000,90000,100000,6}},  /* Mecha Freezer mejorada */
+ {296,{180000,80000,100000,6}},  /* King Cold 2a */
+ {297,{220000,90000,100000,6}},  /* King Cold 3a */
+ {298,{280000,100000,100000,7}}, /* King Cold Final */
+ {299,{320000,100000,100000,7}}, /* King Cold Gigante */
+ {302,{160000,80000,100000,6}},  /* Goku Daima SSJ */
+ {303,{200000,90000,100000,6}},  /* Goku Daima SSJ2 */
+ {304,{280000,100000,100000,7}}, /* Goku Daima SSJ3 */
+ {305,{380000,100000,100000,7}}, /* Goku Daima SSJ4 */
+ {306,{160000,80000,100000,6}},  /* Vegeta Daima SSJ */
+ {307,{200000,90000,100000,6}},  /* Vegeta Daima SSJ2 */
+ {308,{280000,100000,100000,7}}, /* Vegeta Daima SSJ3 */
+ {309,{140000,80000,100000,5}},  /* Vegeta Explorador SSJ */
+ {310,{260000,100000,100000,6}}, /* Vegeta Explorador SSJ3 */
+ {312,{200000,90000,100000,6}},  /* Trunks Espada SSJ2 */
+ {313,{280000,100000,100000,7}}, /* Trunks Espada SSJ3 */
+ {314,{140000,80000,100000,5}},  /* Bardock SSJ */
+ {315,{260000,100000,100000,6}}, /* Bardock SSJ3 */
+ {316,{140000,80000,100000,5}},  /* Vegeta Inicio SSJ */
+ {317,{260000,90000,100000,6}},  /* Hildegarn 1a forma */
+ {318,{340000,100000,100000,7}}, /* Vegeta Explorador Gran Mono Dorado */
+ {321,{260000,90000,100000,6}},  /* Androide 17 GT Tierra */
+ {322,{280000,100000,100000,6}}, /* Androide 17 GT Infierno */
+ {329,{400000,100000,100000,7}}, /* Bardock Super Saiyajin Dios */
 };
 int Port_Beta8UsesMemberStats(int chara){ if(Port_IsBeta25())return 0; /* Beta 8 only */if(mt_find(chara)!=NULL)return 1;unsigned i;for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id==chara)return 1;return 0;}
 void Port_Beta8ApplyMemberStats(void *rows,int count){ if(Port_IsBeta25())return; /* Beta 8 only */

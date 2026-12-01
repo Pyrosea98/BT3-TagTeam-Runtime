@@ -2448,17 +2448,26 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
     if (!Port_IsBeta25()) {
         static const struct { int cid, hp, ki, blast; } kVanillaBarUpgrades[] = {
             {   0,  60000,  40000, 4 }, /* Goku (Early) */
+            {   1, 100000,  70000, 5 }, /* Goku (Med) */
             {   2, 120000,  80000, 5 }, /* Goku (Med) SSJ */
             {   3, 120000,  80000, 6 }, /* Goku (End) */
+            {   4, 180000,  80000, 6 }, /* Goku (End) SSJ */
             {   5, 220000,  90000, 6 }, /* Goku (End) SSJ2 */
             {   6, 300000, 100000, 7 }, /* Goku (End) SSJ3 */
             {   7, 120000,  80000, 6 }, /* Goku (GT) */
+            {   8, 180000,  80000, 6 }, /* Goku (GT) SSJ */
+            {   9, 300000, 100000, 7 }, /* Goku (GT) SSJ3 */
+            {  10, 450000, 100000, 7 }, /* Goku (GT) SSJ4 */
+            {  12, 100000,  70000, 5 }, /* Vegeta (Inicio) */
             {  13,  60000,  40000, 4 }, /* Kid Gohan */
+            {  14, 100000,  70000, 5 }, /* Teen Gohan */
             {  15, 140000,  80000, 6 }, /* Teen Gohan SSJ */
             {  16, 200000,  90000, 6 }, /* Teen Gohan SSJ2 */
             {  17, 100000,  80000, 6 }, /* Gohan Adult */
+            {  18, 160000,  80000, 6 }, /* Gohan Adult SSJ */
             {  19, 200000,  90000, 6 }, /* Gohan Adult SSJ2 */
             {  20, 120000,  80000, 5 }, /* Great Saiyaman */
+            {  21, 350000, 100000, 7 }, /* Ultimate Gohan */
             {  22,  70000,  50000, 5 }, /* Piccolo (Early) */
             {  23, 180000,  80000, 6 }, /* Piccolo (End) */
             {  24,  80000,  60000, 5 }, /* Nail */
@@ -2468,14 +2477,18 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             {  28,  50000,  40000, 4 }, /* Chiaotzu */
             {  29,  70000,  50000, 4 }, /* Vegeta (Scouter) */
             {  30, 100000,  60000, 5 }, /* Vegeta (Scouter) Great Ape */
+            {  31, 100000,  70000, 5 }, /* Vegeta */
             {  32, 140000,  80000, 6 }, /* Vegeta SSJ */
             {  33, 180000,  90000, 6 }, /* Super Vegeta */
             {  34, 120000,  80000, 6 }, /* Vegeta (End) */
+            {  35, 180000,  80000, 6 }, /* Vegeta (End) SSJ */
             {  36, 220000,  90000, 6 }, /* Vegeta (End) SSJ2 */
             {  37, 220000, 100000, 6 }, /* Majin Vegeta */
+            {  38, 450000, 100000, 7 }, /* Vegeta (GT) SSJ4 */
             {  39, 100000,  80000, 5 }, /* Trunks (Sword) */
             {  40, 140000,  80000, 6 }, /* Trunks (Sword) SSJ */
             {  41, 100000,  80000, 5 }, /* Trunks */
+            {  42, 160000,  80000, 6 }, /* Trunks Dai Ni Dankai */
             {  43, 180000, 100000, 6 }, /* Super Trunks */
             {  44, 100000,  80000, 5 }, /* Kid Trunks */
             {  45, 140000,  80000, 6 }, /* Kid Trunks SSJ */
@@ -2489,15 +2502,26 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             {  53, 320000, 100000, 7 }, /* Super Gogeta */
             {  54, 550000, 100000, 7 }, /* Gogeta SSJ4 */
             {  56,  40000,  40000, 3 }, /* Videl */
+            {  57, 650000, 100000, 7 }, /* Goku SSJ Dios */
+            {  58, 200000,  90000, 6 }, /* Supremo Kaiosama */
+            {  59, 650000, 100000, 7 }, /* Vegetto SSJ4 */
+            {  60,1000000, 100000, 7 }, /* Beerus */
             {  61, 220000,  90000, 6 }, /* Paikuhan */
+            {  62, 140000,  60000, 5 }, /* Tapion */
+            {  63, 100000,  60000, 5 }, /* Pan */
+            {  64, 240000,  90000, 6 }, /* Uub */
+            {  66,  50000,  40000, 4 }, /* Maestro Roshi */
+            {  68,  50000,  40000, 4 }, /* Abuelo Gohan */
             {  71,  70000,  50000, 4 }, /* King Vegeta */
-            {  72, 120000,  80000, 5 }, /* King Vegeta Great Ape */
+            {  72, 120000,  80000, 5 }, /* Gohan (GT) / King Vegeta GA */
             {  73,  80000,  60000, 5 }, /* Bardock */
-            {  74, 120000,  80000, 5 }, /* Bardock Great Ape */
+            {  74, 120000,  80000, 5 }, /* Trunks (GT) / Bardock GA */
             {  75,  70000,  50000, 4 }, /* Celipa */
+            {  76, 420000, 100000, 7 }, /* Eis Shenron */
             {  77,  70000,  50000, 4 }, /* Raditz */
             {  79,  50000,  40000, 3 }, /* Saibamen */
             {  80,  80000,  60000, 4 }, /* Nappa */
+            {  81, 110000,  70000, 5 }, /* Goten (GT) */
             {  82,  80000,  60000, 5 }, /* Zarbon */
             {  84,  80000,  60000, 4 }, /* Dodoria */
             {  85,  80000,  60000, 4 }, /* Cui */
@@ -2522,7 +2546,14 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             { 106, 180000,  80000, 6 }, /* Cell 2nd */
             { 107, 240000,  90000, 6 }, /* Perfect Cell */
             { 108, 320000, 100000, 7 }, /* Super Perfect Cell */
+            { 109, 160000,  80000, 6 }, /* Cell Jr. */
+            { 110, 280000, 100000, 6 }, /* Gogeta */
             { 111, 220000,  90000, 6 }, /* Dabura */
+            { 112, 260000,  90000, 6 }, /* Majin Buu */
+            { 113, 240000,  90000, 6 }, /* Majin Buu (Evil) */
+            { 114, 280000, 100000, 7 }, /* Super Buu */
+            { 115, 340000, 100000, 7 }, /* Buu Gotenks */
+            { 116, 380000, 100000, 7 }, /* Buu Gohan */
             { 117, 320000, 100000, 7 }, /* Kid Buu */
             { 118,  80000,  60000, 5 }, /* Garlic Jr */
             { 119, 120000,  80000, 7 }, /* Super Garlic Jr */
@@ -2543,6 +2574,19 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             { 134, 100000,  60000, 5 }, /* Zangya */
             { 135, 160000,  80000, 6 }, /* Bojack */
             { 136, 200000,  90000, 6 }, /* Bojack 100% */
+            { 137, 260000,  90000, 6 }, /* Janemba */
+            { 138, 340000, 100000, 7 }, /* Super Janemba */
+            { 139, 380000, 100000, 7 }, /* Hildegarn */
+            { 140, 260000,  90000, 6 }, /* Baby Vegeta */
+            { 141, 300000, 100000, 6 }, /* Super Baby 1 */
+            { 142, 350000, 100000, 7 }, /* Super Baby 2 */
+            { 143, 420000, 100000, 7 }, /* Gran Mono Baby */
+            { 144, 450000, 100000, 7 }, /* Super 17 */
+            { 145, 450000, 100000, 7 }, /* Neo Shenron */
+            { 146, 450000, 100000, 7 }, /* Syn Shenron */
+            { 147, 550000, 100000, 7 }, /* Omega Shenron */
+            { 149, 550000, 100000, 7 }, /* Vegetto SSJ3 */
+            { 153, 300000, 100000, 7 }, /* Hatchiyack */
             { 155, 140000,  80000, 6 }, /* Demon King Piccolo */
             { 159, 120000,  80000, 5 }, /* Future Gohan */
             { 160, 160000,  80000, 6 }, /* Future Gohan SSJ */
@@ -2577,7 +2621,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
         }
     } else {
-        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 320);
+        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 330);
         if (Port_HasBeta25DLC()) {
             int c;
             b25_load_dlc_stats();

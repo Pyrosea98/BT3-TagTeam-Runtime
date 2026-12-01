@@ -851,7 +851,15 @@ typedef struct BobjLayerBuf {
 
 /* Layer 1 becomes layer 0: copies its decoded motion, id and length, and restarts at frame 0. */
 void BtlObjAnim_PromoteLayer(BobjObj *obj) {
-    BobjAnimPlayer *ap = &obj->anim;
+    BobjAnimPlayer *ap;
+
+    if (obj == NULL) {
+        return;
+    }
+    ap = &obj->anim;
+    if (ap->layer[0].data == NULL || ap->layer[1].data == NULL) {
+        return;
+    }
 
     *(BobjLayerBuf *)ap->layer[0].data = *(BobjLayerBuf *)ap->layer[1].data;
     ap->layer[0].id = ap->layer[1].id;
