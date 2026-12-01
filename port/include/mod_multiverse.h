@@ -159,16 +159,16 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     switch (source) {
     /* Goku U.18: 451 -> 455 (KKx20) -> 452 (SSJ) -> 453 (SSJ2) -> 454 (SSJ3) (+R3=456 Control Total) */
     case 451: { const unsigned char t[4]={MT_R(455),MT_R(452),MT_R(453),MT_R(454)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,1,2,3}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 455: { const unsigned char t[4]={MT_R(452),MT_R(453),MT_R(454),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,3,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 452: { const unsigned char t[4]={MT_R(453),MT_R(454),MT_R(456),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 453: { const unsigned char t[4]={MT_R(454),MT_R(456),MT_R(452),MT_R(451)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,2,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 454: { const unsigned char t[4]={MT_R(456),255,MT_R(453),MT_R(451)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 455: { const unsigned char t[4]={MT_R(452),MT_R(453),MT_R(454),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,3,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 452: { const unsigned char t[4]={MT_R(453),MT_R(454),MT_R(456),MT_R(451)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 453: { const unsigned char t[4]={MT_R(454),MT_R(456),MT_R(452),MT_R(451)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,2,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 454: { const unsigned char t[4]={MT_R(456),255,MT_R(453),MT_R(451)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 456: { const unsigned char t[4]={255,255,MT_R(454),MT_R(451)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Vegeta U.18: 457 -> 458,459,460,461 */
     case 457: { const unsigned char t[4]={MT_R(458),MT_R(459),MT_R(460),MT_R(461)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,3,2}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 458: { const unsigned char t[4]={MT_R(459),MT_R(460),MT_R(461),MT_R(457)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 459: { const unsigned char t[4]={MT_R(460),MT_R(461),MT_R(458),MT_R(457)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,2,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 460: { const unsigned char t[4]={MT_R(461),255,MT_R(459),MT_R(457)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 458: { const unsigned char t[4]={MT_R(459),MT_R(460),MT_R(461),MT_R(457)},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 459: { const unsigned char t[4]={MT_R(460),MT_R(461),MT_R(458),MT_R(457)},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,2,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 460: { const unsigned char t[4]={MT_R(461),255,MT_R(459),MT_R(457)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 461: { const unsigned char t[4]={255,255,MT_R(460),MT_R(457)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Uub U.18 */
     case 463: { const unsigned char t[4]={MT_R(464),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
@@ -180,17 +180,17 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 468: { const unsigned char t[4]={255,255,255,MT_R(467)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Vegetto U.16 */
     case 470: { const unsigned char t[4]={MT_R(471),MT_R(472),MT_R(473),255},c[4]={1,1,1,0},d[4]={0,0,0,0},s[4]={1,2,3,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 471: { const unsigned char t[4]={MT_R(472),MT_R(473),255,MT_R(470)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 472: { const unsigned char t[4]={MT_R(473),255,MT_R(471),MT_R(470)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 471: { const unsigned char t[4]={MT_R(472),MT_R(473),255,MT_R(470)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 472: { const unsigned char t[4]={MT_R(473),255,MT_R(471),MT_R(470)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 473: { const unsigned char t[4]={255,255,MT_R(472),MT_R(470)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Gohan U.20 */
     case 474: { const unsigned char t[4]={MT_R(475),MT_R(476),MT_R(477),255},c[4]={1,1,1,0},d[4]={0,0,0,0},s[4]={1,2,3,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 475: { const unsigned char t[4]={MT_R(476),MT_R(477),255,MT_R(474)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 476: { const unsigned char t[4]={MT_R(477),255,MT_R(475),MT_R(474)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 475: { const unsigned char t[4]={MT_R(476),MT_R(477),255,MT_R(474)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 476: { const unsigned char t[4]={MT_R(477),255,MT_R(475),MT_R(474)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 477: { const unsigned char t[4]={255,255,MT_R(476),MT_R(474)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Son Bra U.16 */
     case 478: { const unsigned char t[4]={MT_R(479),MT_R(480),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 479: { const unsigned char t[4]={MT_R(480),255,255,MT_R(478)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 479: { const unsigned char t[4]={MT_R(480),255,255,MT_R(478)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 480: { const unsigned char t[4]={255,255,MT_R(479),MT_R(478)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     case 481: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Goten & Trunks -> Gotenks U.16/18 (Base, SSJ, SSJ3) */
@@ -199,11 +199,11 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 484: { const unsigned char t[4]={MT_R(485),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(482);p[0xBA+4*j]=MT_R(482);p[0xBA+4*j+1]=MT_R(483);}} break; }
     case 485: { const unsigned char t[4]={255,255,255,MT_R(484)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(482);p[0xBA+4*j]=MT_R(482);p[0xBA+4*j+1]=MT_R(483);}} break; }
     case 486: { const unsigned char t[4]={MT_R(487),MT_R(488),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 488: { const unsigned char t[4]={255,255,MT_R(487),MT_R(486)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Bardock U.3 */
     case 492: { const unsigned char t[4]={MT_R(493),MT_R(494),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 494: { const unsigned char t[4]={255,255,MT_R(493),MT_R(492)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Tapion U.3 */
     case 495: { const unsigned char t[4]={MT_R(496),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
@@ -213,16 +213,16 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 498: { const unsigned char t[4]={255,255,255,MT_R(497)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Principe Vegeta U.13 */
     case 499: { const unsigned char t[4]={MT_R(500),MT_R(501),MT_R(502),255},c[4]={1,1,1,0},d[4]={0,0,0,0},s[4]={1,2,3,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 500: { const unsigned char t[4]={MT_R(501),MT_R(502),255,MT_R(499)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 501: { const unsigned char t[4]={MT_R(502),255,MT_R(500),MT_R(499)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 500: { const unsigned char t[4]={MT_R(501),MT_R(502),255,MT_R(499)},c[4]={1,1,0,0},d[4]={0,0,0,1},s[4]={1,2,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 501: { const unsigned char t[4]={MT_R(502),255,MT_R(500),MT_R(499)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 502: { const unsigned char t[4]={255,255,MT_R(501),MT_R(499)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Raditz U.13 */
     case 504: { const unsigned char t[4]={MT_R(505),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 505: { const unsigned char t[4]={255,255,255,MT_R(504)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Kakarotto U.13: trajes 1..4 tope SSJ2; traje 5 (costume==4) usa modelo traje 1 y habilita Ozaru Dorado (509) */
     case 506: { int ooz = (costume == 4); const unsigned char t[4]={MT_R(507),MT_R(508),ooz?MT_R(509):255,255},c[4]={1,1,ooz?1:0,0},d[4]={0,0,0,0},s[4]={1,2,ooz?3:0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 507: { int ooz = (costume == 4); const unsigned char t[4]={MT_R(508),ooz?MT_R(509):255,255,MT_R(506)},c[4]={1,ooz?1:0,0,0},d[4]={0,0,0,1},s[4]={1,ooz?2:0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
-    case 508: { int ooz = (costume == 4); const unsigned char t[4]={ooz?MT_R(509):255,255,MT_R(507),MT_R(506)},c[4]={ooz?1:0,0,0,0},d[4]={0,0,1,1},s[4]={ooz?2:0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 507: { int ooz = (costume == 4); const unsigned char t[4]={MT_R(508),ooz?MT_R(509):255,255,MT_R(506)},c[4]={1,ooz?1:0,0,0},d[4]={0,0,0,1},s[4]={1,ooz?2:0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
+    case 508: { int ooz = (costume == 4); const unsigned char t[4]={ooz?MT_R(509):255,255,MT_R(507),MT_R(506)},c[4]={ooz?1:0,0,0,0},d[4]={0,0,1,1},s[4]={ooz?2:0,0,1,1}; mt_set_slots(p,t,c,d,s,ooz?0:255); break; }
     case 509: { const unsigned char t[4]={255,255,MT_R(508),MT_R(506)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Trunks U.12 */
     case 510: { const unsigned char t[4]={MT_R(511),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
@@ -231,11 +231,11 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 515: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Broly U.20 */
     case 516: { const unsigned char t[4]={MT_R(517),MT_R(518),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 517: { const unsigned char t[4]={MT_R(518),255,255,MT_R(516)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 517: { const unsigned char t[4]={MT_R(518),255,255,MT_R(516)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 518: { const unsigned char t[4]={255,255,MT_R(517),MT_R(516)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Majin Buu U.20 */
     case 519: { const unsigned char t[4]={MT_R(520),MT_R(521),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 520: { const unsigned char t[4]={MT_R(521),255,255,MT_R(519)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 520: { const unsigned char t[4]={MT_R(521),255,255,MT_R(519)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 521: { const unsigned char t[4]={255,255,MT_R(520),MT_R(519)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); break; }
     }

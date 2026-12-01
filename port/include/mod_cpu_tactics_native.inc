@@ -523,7 +523,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  }
  if(!jump&&!swarmed&&!battered&&scope==2&&ownHp>=enemyHp)return -1;
  if(s->age<s->nextTransform)return -1;
- if(Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
+ if(!wasExhausted&&Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
   float *p1=(float*)BtlChar_GetPos(c), *p2=enemy?(float*)BtlChar_GetPos(enemy):0;
   if(p1 && p2){
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];

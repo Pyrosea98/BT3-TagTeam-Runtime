@@ -190,7 +190,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = 750; /* ~25s active combat (~40s real-time with cutscenes) */
+                        sExhaustionCharaCooldown[cid] = 450; /* ~15s active combat (~25-30s real-time with cutscenes) */
                         sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
