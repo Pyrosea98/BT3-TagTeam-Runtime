@@ -59,6 +59,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  /* Bounded combat age; keep remaining deadlines when rebasing after many hours. */
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
+ if(sCpuTactics[i].age>=sCpuTactics[i].nextEval&&BtlChar_IsFree(c)){extern s32 BtlAct_TryTransform(BtlActJChr*,s32);BtlAct_TryTransform(c,-1);}
  }
  if(Port_Setting("cpu_fury_pride_fusion",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
@@ -529,8 +530,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(cost<=0&&!inFamily)continue;
   if(!BtlAct_CanTransform(c,k,1,1)){
    if(jump&&maxEnemyPow>=ownPow*5&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
-    void *am=BtlMember_GetActive(c);
-    if(am){*(int*)((unsigned char*)am+0x54)+=100000;sCpuDesperationStockCd[who]=s->age+240;}
+    int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
+    if(needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+240;}
    }
    if(!BtlAct_CanTransform(c,k,1,1))continue;
   }
@@ -625,8 +626,9 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  for(k=0;k<3;k++){slot=(start+k)%3;
   if(!BtlAct_CanFuse(c,slot,1,0,&member)){
    if(severeOutmatch&&sCpuTactics[who].age>=90&&sCpuTactics[who].age>=sCpuDesperationStockCd[who]&&BtlAct_CanFuse(c,slot,0,0,&member)){
-    void *am=BtlMember_GetActive(c);
-    if(am){*(int*)((unsigned char*)am+0x54)+=100000;sCpuDesperationStockCd[who]=sCpuTactics[who].age+240;}
+    int curBlast=ct_read(g,20),maxBlast=ct_read(g,24),add=curBlast+300000;
+    if(add>maxBlast)add=maxBlast;
+    if(add>curBlast){*(int*)((unsigned char*)g+20)=add;sCpuDesperationStockCd[who]=sCpuTactics[who].age+240;}
    }
    if(!BtlAct_CanFuse(c,slot,1,0,&member))continue;
   }
