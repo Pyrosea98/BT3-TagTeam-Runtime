@@ -1,4 +1,6 @@
-/* Local power-gap reaction: 5x physical armor, 50x all-contact armor. */
+/* Local power-gap reaction:
+   1 = 2.5x (light physical armor), 2 = 5x (all physical armor),
+   3 = 15x (physical + grab/clash armor), 4 = 40x (all-contact armor). */
 #ifndef MOD_POWER_ARMOR_H
 #define MOD_POWER_ARMOR_H
 static int PA_Physical(int kind,int action,int reaction){
@@ -14,6 +16,10 @@ static int PA_Outclassed(long long attacker,long long defender){
 }
 static int PA_Tier(long long attacker,long long defender){
  if(attacker<=0||defender<=0)return 0;
- return attacker<=defender/50?2:PA_Outclassed(attacker,defender)?1:0;
+ if(attacker<=defender/40)return 4;
+ if(attacker<=defender/15)return 3;
+ if(PA_Outclassed(attacker,defender))return 2;
+ if((attacker<=defender/5*2+(defender%5)*2/5))return 1;
+ return 0;
 }
 #endif

@@ -248,7 +248,7 @@ void BtlHit_ApplyGuard(HitChr *atk, HitChr *def, u32 result) {
         break;
     }
 #ifdef PORT
-    if(Port_PowerArmorTier(atk->player,def->player)>=2){def->react.reaction=2;def->react.unk38=3;return;}
+    if(Port_PowerArmorTier(atk->player,def->player)>=3){def->react.reaction=2;def->react.unk38=3;return;}
 #endif
     scale = 1.0f;
     switch (result) {
@@ -388,7 +388,7 @@ long long Port_CombatPowerGap(int by, int at) {
         return 0;
     attackPower = Port_CharaPowerValue(a->chara, a->costume);
     defensePower = Port_CharaPowerValue(d->chara, d->costume);
-    return PA_Tier(attackPower, defensePower) == 2 ? defensePower / attackPower : 0;
+    return PA_Tier(attackPower, defensePower) >= 4 ? defensePower / attackPower : 0;
 }
 
 #endif
@@ -424,7 +424,7 @@ s32 BtlHit_CheckGrab(HitChr *a, HitChr *b) {
     BtlChar_ClearFlag(a, 0x4C);
     BtlChar_ClearFlag(a, 0x4D);
 #ifdef PORT
-    if(Port_PowerArmorTier(a->player,b->player)>=2)return 0;
+    if(Port_PowerArmorTier(a->player,b->player)>=3)return 0;
 #endif
     n = BtlMember_GetActive(b)->costume;
     n = BtlHit_FormIndex(n, BtlMember_GetActiveGauge(b));
@@ -1302,7 +1302,7 @@ static void port_blood_arm(HitChr *atk, s32 react, s32 kind) {
     }
     /* Poder: el que pega tiene que estar a la altura. PA_Tier 1 = el rival nos saca 5x (los fisicos no
        lo mueven), 2 = 50x. En los dos casos, nada de sangre. */
-    if (Port_PowerArmorTier(atk->player, atk->status.target) != 0) {
+    if (Port_PowerArmorTier(atk->player, atk->status.target) >= 2) {
         return;
     }
     /* Hay personajes que no sangran (familia Buu, Baby parasito, robots, gelatinas): ni sangre ni desgaste. */
@@ -1475,7 +1475,8 @@ void BtlHit_ApplyHit(HitChr *atk) {
 #endif
 #ifdef PORT
     {int tier=Port_PowerArmorTier(atk->player,def->player);
-     if(tier>=2||(tier==1&&PA_Physical(kind,BtlAct_GetCurrent(atk),react))){react=2;launch=0;drain=0;def->react.back=back;}
+     int phys=PA_Physical(kind,BtlAct_GetCurrent(atk),react);
+     if(tier>=4||(tier>=2&&phys)||(tier==1&&!launch&&phys)){react=2;launch=0;drain=0;def->react.back=back;}
     }
 #endif
     def->react.reaction = react;
