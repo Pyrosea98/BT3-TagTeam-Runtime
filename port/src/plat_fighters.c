@@ -2449,10 +2449,10 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
         static const struct { int cid, hp, ki, blast; } kVanillaBarUpgrades[] = {
             {   0,  60000,  40000, 4 }, /* Goku (Early) */
             {   2, 120000,  80000, 5 }, /* Goku (Med) SSJ */
-            {   3, 100000,  80000, 6 }, /* Goku (End) */
-            {   5, 200000,  90000, 6 }, /* Goku (End) SSJ2 */
+            {   3, 120000,  80000, 6 }, /* Goku (End) */
+            {   5, 220000,  90000, 6 }, /* Goku (End) SSJ2 */
             {   6, 300000, 100000, 7 }, /* Goku (End) SSJ3 */
-            {   7, 100000,  80000, 6 }, /* Goku (GT) */
+            {   7, 120000,  80000, 6 }, /* Goku (GT) */
             {  13,  60000,  40000, 4 }, /* Kid Gohan */
             {  15, 140000,  80000, 6 }, /* Teen Gohan SSJ */
             {  16, 200000,  90000, 6 }, /* Teen Gohan SSJ2 */
@@ -2470,8 +2470,8 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             {  30, 100000,  60000, 5 }, /* Vegeta (Scouter) Great Ape */
             {  32, 140000,  80000, 6 }, /* Vegeta SSJ */
             {  33, 180000,  90000, 6 }, /* Super Vegeta */
-            {  34, 100000,  80000, 6 }, /* Vegeta (End) */
-            {  36, 200000,  90000, 6 }, /* Vegeta (End) SSJ2 */
+            {  34, 120000,  80000, 6 }, /* Vegeta (End) */
+            {  36, 220000,  90000, 6 }, /* Vegeta (End) SSJ2 */
             {  37, 220000, 100000, 6 }, /* Majin Vegeta */
             {  39, 100000,  80000, 5 }, /* Trunks (Sword) */
             {  40, 140000,  80000, 6 }, /* Trunks (Sword) SSJ */
@@ -2481,9 +2481,13 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             {  45, 140000,  80000, 6 }, /* Kid Trunks SSJ */
             {  46, 100000,  80000, 5 }, /* Goten */
             {  47, 140000,  80000, 6 }, /* Goten SSJ */
-            {  48, 200000,  90000, 6 }, /* Gotenks */
+            {  48, 220000,  90000, 6 }, /* Gotenks */
             {  49, 280000, 100000, 6 }, /* Gotenks SSJ */
             {  50, 360000, 100000, 7 }, /* Gotenks SSJ3 */
+            {  51, 350000, 100000, 7 }, /* Vegetto */
+            {  52, 450000, 100000, 7 }, /* Super Vegetto */
+            {  53, 320000, 100000, 7 }, /* Super Gogeta */
+            {  54, 550000, 100000, 7 }, /* Gogeta SSJ4 */
             {  56,  40000,  40000, 3 }, /* Videl */
             {  61, 220000,  90000, 6 }, /* Paikuhan */
             {  71,  70000,  50000, 4 }, /* King Vegeta */
@@ -2614,12 +2618,6 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kMultiverseChars[m].ki;
                 sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kMultiverseChars[m].unk8;
                 sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kMultiverseChars[m].blast;
-                if (cid == 481) {
-                    sExtendedParamTbl[cid * 4 + 0] = sExtendedParamTbl[52 * 4 + 0];
-                    sExtendedParamTbl[cid * 4 + 1] = sExtendedParamTbl[52 * 4 + 1];
-                    sExtendedParamTbl[cid * 4 + 2] = sExtendedParamTbl[52 * 4 + 2];
-                    sExtendedParamTbl[cid * 4 + 3] = sExtendedParamTbl[52 * 4 + 3];
-                }
             }
         }
     }
