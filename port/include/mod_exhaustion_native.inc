@@ -69,7 +69,12 @@ void Port_FormExhaustionTick(void) {
 
     int c;
     for (c = 0; c < 540; c++) {
-        if (sExhaustionCharaCooldown[c] > 0) sExhaustionCharaCooldown[c]--;
+        if (sExhaustionCharaCooldown[c] > 0) {
+            sExhaustionCharaCooldown[c]--;
+            if (sExhaustionCharaCooldown[c] == 0) {
+                fprintf(stderr, "bt3: form exhaustion: cooldown expired for chara %d\n", c);
+            }
+        }
     }
 
     int i, count = BtlChar_GetCount();

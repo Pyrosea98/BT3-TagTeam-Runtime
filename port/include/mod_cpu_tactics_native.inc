@@ -536,7 +536,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Otra pelea / otro rival: lo probado y el tiempo en la forma no valen. */
  if(s->target!=target){s->target=target;s->triedSlot=0;s->lastBaseSlot=0;s->reverts=0;s->formAge=0;s->formChara=current;}
  if(s->formChara!=current){s->formChara=current;s->formAge=0;}else if(s->formAge<1000000)s->formAge++;
- if(family>0&&tier==1){
+ if(family>0&&tier==1&&!wasExhausted){
   int spent=72;
   if(enemyHp-ownHp>=ownHpMax/3)spent=24;
   if(s->formAge>=spent&&s->reverts<1){

@@ -700,9 +700,13 @@ void EftVolley_Aim(s32 objId, EftHTask *task, Vec4 *target, s32 bySlot) {
 /* Gives every emitter of the set its flags of the frame (or the reset flags) and spawns with them. Emitters of
    a later phase are skipped, and so are the phase 5 ones of techniques 0x26E / 0x26F. */
 void EftVolley_UpdateParts(s32 objId, EftHTask *task, EftSet *set, s32 reset) {
-    EftVolleyWork *w = task->data;
+    EftVolleyWork *w = task ? task->data : NULL;
     s32 type;
     s32 i;
+
+    if (w == NULL || set == NULL || set->head == NULL) {
+        return;
+    }
 
     for (type = 0; type < EFT_SET_KIND_COUNT; type++) {
         if (set->head->mask & (1U << type)) {
