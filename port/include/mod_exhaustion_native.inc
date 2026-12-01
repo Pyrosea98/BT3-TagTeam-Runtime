@@ -84,25 +84,31 @@ void Port_FormExhaustionTick(void) {
         int is_hyper_divine = is_blue_divine;
         int is_experienced_ssj2 = (cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
-        int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || cid == 52 || cid == 53 ||
+        int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
                                    cid == 419 || cid == 346 || cid == 441 || cid == 448 || cid == 450 ||
                                    cid == 452 || cid == 458 || cid == 475 || cid == 487);
+        int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 || cid == 488 ||
+                                   norm == 149 || norm == 222 || norm == 229);
+        int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364);
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
-        /* 1. Graduated passive Ki drain:
-              Kaioken heavy & Dai San Dankai (80/s) > Kaioken base, 100%, Golden, Oozaru (60/s) >
-              SSJ3, Dai Ni Dankai, Cell SP (40/s) > Blue/UI/Divine (30/s) > SSJ God & SSJ2 (20/s) >
-              Definitivo/Control Total/LSSJ/Unique/Experienced SSJ2 (15/s) > SSJ1 (10/s) > Mastered SSJ1 (7.5/s). */
+        /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
+              Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
+              SSJ3, Dai Ni Dankai, Cell SP (150/s, experienced 120/s) > Blue/UI/Divine (120/s) > SSJ God & SSJ2 (90/s) >
+              Definitivo/Control Total/LSSJ/Unique/Experienced SSJ2 (60/s) > SSJ1 (45/s) > Mastered SSJ1 (30/s). */
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             int step = 0, period = 1;
-            if (is_kaioken_heavy || is_dai_san_dankai) { step = 4; period = 3; }
-            else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 3; period = 3; }
-            else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = 2; period = 3; }
-            else if (is_blue_divine) { step = 1; period = 2; }
-            else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 1; period = 3; }
-            else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 1; period = 4; }
-            else if (is_ssj1) { step = 1; period = is_experienced_ssj1 ? 8 : 6; }
+            if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : 10; period = 1; }
+            else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
+            else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
+            else if (is_blue_divine) { step = 4; period = 1; }
+            else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 3; period = 1; }
+            else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 2; period = 1; }
+            else if (is_ssj1) {
+                if (is_experienced_ssj1) { step = 1; period = 1; }
+                else { step = 3; period = 2; }
+            }
 
             if (step > 0 && ki > 0) {
                 sDrainFrame[i]++;
@@ -121,8 +127,8 @@ void Port_FormExhaustionTick(void) {
             continue;
         }
 
-        /* If fighter hits the ground with ZERO Ki and has not yet collapsed during this knockdown */
-        if (ki == 0 && !sExhaustionCollapsedInThisKnockdown[i] && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        /* If fighter hits the ground exhausted (< 5% of 1 Ki bar) and has not yet collapsed during this knockdown */
+        if (ki < 500 && !sExhaustionCollapsedInThisKnockdown[i] && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
             int targetDest = -1;
 
