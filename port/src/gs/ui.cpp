@@ -2100,10 +2100,10 @@ static void mod_fusion_settings(){
 
         bool timed=Port_Setting("fusion_duration_enabled",1)!=0;
         if(ImGui::Checkbox(mod_l10n("Timed Fusion Dance"),&timed)){Port_SettingSave("fusion_duration_enabled",timed);Port_SettingsWrite();}
-        int seconds=Port_Setting("fusion_duration_seconds",260);
+        int seconds=Port_Setting("fusion_duration_seconds",180);
         if(ImGui::SliderInt(mod_l10n("Fusion time budget"),&seconds,1,400,"%d seconds")){Port_SettingSave("fusion_duration_seconds",seconds);Port_SettingsWrite();}
         ImGui::SetItemTooltip(mod_l10n("Applies to the next dance fusion. Preselected fused characters are permanent."));
-        int cooldown=Port_Setting("fusion_dance_cooldown_seconds",10);
+        int cooldown=Port_Setting("fusion_dance_cooldown_seconds",40);
         if(ImGui::SliderInt(mod_l10n("Dance fusion cooldown"),&cooldown,0,300,"%d seconds")){Port_SettingSave("fusion_dance_cooldown_seconds",cooldown);Port_SettingsWrite();}
         ImGui::SetItemTooltip("%s",mod_l10n("After separation, both partners must wait before another Fusion Dance. Counts combat time; 0 disables the cooldown. Potara is unaffected."));
         bool byForm=Port_Setting("fusion_time_by_form",1)!=0;
