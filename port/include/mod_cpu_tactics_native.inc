@@ -174,19 +174,23 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int maxHp=ct_read(g,4);
    int ki=ct_read(g,12);
    if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
-   else if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && maxHp>0 && ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
-    int tgt=Port_CamTarget(i);
-    if(tgt>=0 && tgt<BtlChar_GetCount() && Port_IsEnemy(i,tgt)){
-     BtlActJChr *en=BtlChar_Get(tgt);
-     float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
-     if(p1 && p2){
+   else if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && maxHp>0 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+    float *p1=(float*)BtlChar_GetPos(c);
+    int nearCount=0, j;
+    if(p1){
+     for(j=0;j<BtlChar_GetCount()&&j<12;j++){
+      if(!Port_IsEnemy(i,j))continue;
+      BtlActJChr *en=BtlChar_Get(j);if(!en||BtlChar_IsDead(en))continue;
+      float *p2=(float*)BtlChar_GetPos(en);if(!p2)continue;
       float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
-      if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f){
-       sCpuRetreatCooldown[i]=300;
-       BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
-       fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing\n", i);
-      }
+      if(dx*dx+dy*dy+dz*dz <= 18.0f*18.0f) nearCount++;
      }
+    }
+    int lowStat = ((long long)g->health*100<=(long long)maxHp*30 || ki<=2000);
+    if((nearCount>=2) || (lowStat && nearCount>=1)){
+     sCpuRetreatCooldown[i]=(nearCount>=2)?180:300;
+     BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
+     fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
     }
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
@@ -389,17 +393,48 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    sCpuChain[who]=1;fprintf(stderr,"bt3: cpu scenario progression: actor%d %d->%d slot%d native admitted\n",who,current,dest,k);return k;
   }
  }
- /* Only bother when the opponent is at least roughly as strong (within 10% below us). */
- if(!PU_AtLeastPercent(enemyPow,ownPow,90))return -1;
- /* Far stronger opponent: transform at once, before any damage. Waiting to fall behind on health would let a
-    fighter that dies to one hit never transform at all. */
- jump=PU_AtLeastPercent(enemyPow,ownPow,150);
- if(!jump){
+ /* Scan all living enemies & allies so 1vN swarming / multi-enemy threat is factored in. */
+ int enemiesAlive=0,alliesAlive=0,nearbyEnemies=0;
+ long long maxEnemyPow=enemyPow,sumEnemyPow=0;
+ float *myPos=(float*)BtlChar_GetPos(c);
+ {
+  int j,cnt=BtlChar_GetCount();
+  for(j=0;j<cnt&&j<12;j++){
+   BtlActJChr *other=BtlChar_Get(j);if(!other)continue;
+   BtlActJGauge *og=BtlMember_GetActiveGauge(other);if(!og||og->health<=0)continue;
+   if(Port_Team(j)==Port_Team(who)){alliesAlive++;continue;}
+   enemiesAlive++;
+   BtlActJMember *om=BtlMember_GetActive(other);
+   long long ep=om?Port_CharaPowerValue(om->chara,om->costume):0;
+   {extern int Port_StoryActorPower(int,int);int sp=om?Port_StoryActorPower(j,om->chara):0;if(sp>0)ep=sp;}
+   if(ep<=0)ep=ct_read(og,4);
+   if(ep>maxEnemyPow)maxEnemyPow=ep;
+   sumEnemyPow+=ep;
+   if(myPos){
+    float *epos=(float*)BtlChar_GetPos(other);
+    if(epos){
+     float dx=myPos[0]-epos[0],dy=myPos[1]-epos[1],dz=myPos[2]-epos[2];
+     if(dx*dx+dy*dy+dz*dz<=35.0f*35.0f)nearbyEnemies++;
+    }
+   }
+  }
+ }
+ int ownHpPct=(ownHpMax>0)?(int)((long long)ownHp*100/ownHpMax):100;
+ int outnumbered=(enemiesAlive>alliesAlive);
+ int swarmed=(nearbyEnemies>=2&&ownHpPct<=85)||(nearbyEnemies>=3&&ownHpPct<=95);
+ int battered=(ownHpPct<=55);
+ long long threatPow=(outnumbered&&sumEnemyPow>maxEnemyPow)?sumEnemyPow:maxEnemyPow;
+ /* Transform if: a rival is near/above our power (>=85%), combined enemies overwhelm us,
+    we are actively swarmed (1vN harassment), or our HP is getting low (<=55%). */
+ if(!PU_AtLeastPercent(threatPow,ownPow,85)&&!swarmed&&!battered)return -1;
+ /* Far stronger opponent (or heavy swarm at <=50% HP): jump straight to strongest form. */
+ jump=PU_AtLeastPercent(maxEnemyPow,ownPow,150)||(swarmed&&ownHpPct<=50)||(outnumbered&&PU_AtLeastPercent(sumEnemyPow,ownPow,200)&&ownHpPct<=70);
+ if(!jump&&!swarmed&&!battered){
   /* Otherwise only once the opponent actually leads on current health. */
   need=ct_deficit(ownHpMax,preset);
   if(enemyHp-ownHp<need)return -1;
  }
- if(!jump&&scope==2&&ownHp>=enemyHp)return -1;
+ if(!jump&&!swarmed&&!battered&&scope==2&&ownHp>=enemyHp)return -1;
  if(s->age<s->nextTransform)return -1;
  if(Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
   float *p1=(float*)BtlChar_GetPos(c), *p2=enemy?(float*)BtlChar_GetPos(enemy):0;

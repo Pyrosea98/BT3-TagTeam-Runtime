@@ -1474,7 +1474,8 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
 #endif
 #ifdef PORT
-    {int tier=Port_PowerArmorTier(atk->player,def->player);
+    if (af & 4) {
+     int tier=Port_PowerArmorTier(atk->player,def->player);
      int phys=PA_Physical(kind,BtlAct_GetCurrent(atk),react);
      if(tier>=4||(tier>=2&&phys)||(tier==1&&!launch&&phys)){react=2;launch=0;drain=0;def->react.back=back;}
     }
