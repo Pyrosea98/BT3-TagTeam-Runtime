@@ -51,6 +51,12 @@ void Port_FusionClockReset(void){extern void Port_FusionConsentReset(void);int i
 int Port_FusionClockSeconds(int who){return who>=0&&who<12&&sFusionReceipts[who].state?((sFusionReceipts[who].remaining+65535)/65536+29)/30:0;}
 int Port_FusionClockActive(int who){return who>=0&&who<12&&sFusionReceipts[who].state!=0;}
 int Port_FusionClockProgress(int who){PortFusionReceipt*r;if(who<0||who>=12)return 0;r=&sFusionReceipts[who];return r->state&&r->total>0?(int)((long long)r->remaining*1000/r->total):0;}
+void Port_FusionDrainSeconds(int who,int sec){
+ if(who<0||who>=12||sec<=0||!sFusionReceipts[who].state||sFusionReceipts[who].state!=1)return;
+ long long cut=(long long)sec*30*65536;
+ if(sFusionReceipts[who].remaining>cut)sFusionReceipts[who].remaining-=(int)cut;
+ else sFusionReceipts[who].remaining=0;
+}
 void Port_FusionClockCapture(void *actor,int partner,int kind){
  BtlActJChr *c=(BtlActJChr*)actor;int who=c->player,sec,cur;PortFusionReceipt *r;
  if(who<0||who>=12||Port_NetActive()||BattleReplay_IsActive()||!Port_Setting("fusion_duration_enabled",1))return;

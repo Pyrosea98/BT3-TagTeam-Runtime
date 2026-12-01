@@ -11,6 +11,7 @@ static int sExhaustionPendingChara[12];
 static int sFormStamina[12];
 static int sFormStaminaChara[12];
 static int sRecentShock[12];
+static int sWasTechnique[12];
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
@@ -30,6 +31,7 @@ void Port_FormExhaustionReset(void) {
         sFormStamina[i] = 100000;
         sFormStaminaChara[i] = -1;
         sRecentShock[i] = 0;
+        sWasTechnique[i] = 0;
     }
 }
 
@@ -186,16 +188,61 @@ void Port_FormExhaustionTick(void) {
             }
         }
 
-        /* 2. Down/Knockdown detection: actions 205..222 (GroundBounce, KnockBack, Fall, DownHandler, LieDown) */
+        /* Technique/Ultimate execution drain: firing big attacks burns form stamina & fusion clock. */
+        int isTech = BtlAct_IsTechniqueId(act) ? 1 : 0;
+        int justFinishedTech = (sWasTechnique[i] && !isTech) ? 1 : 0;
+        if (isTech && !sWasTechnique[i]) {
+            int techCost = 0, fusionCut = 0;
+            if (is_kaioken_heavy || is_dai_san_dankai) { techCost = 24000; fusionCut = 20; }
+            else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { techCost = 18000; fusionCut = 18; }
+            else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { techCost = 15000; fusionCut = 18; }
+            else if (is_blue_divine) { techCost = 12000; fusionCut = 15; }
+            else if (is_ssj_god || is_ssj2) { techCost = 8000; fusionCut = 10; }
+            else if (is_unique_control || is_ssj1 || is_extreme_tier) { techCost = 5000; fusionCut = 5; }
+            if (techCost > 0) {
+                sFormStamina[i] -= techCost;
+                if (sFormStamina[i] < 0) sFormStamina[i] = 0;
+            }
+            if (fusionCut > 0) {
+                extern int Port_FusionClockActive(int);
+                extern void Port_FusionDrainSeconds(int, int);
+                if (Port_FusionClockActive(i)) Port_FusionDrainSeconds(i, fusionCut);
+            }
+        }
+        sWasTechnique[i] = isTech;
+
+        /* 2. Down/Knockdown detection or post-Ultimate instability check */
         int is_knockdown = (act >= 205 && act <= 222);
         if (!is_knockdown) {
             sExhaustionCollapsedInThisKnockdown[i] = 0;
+        }
+        if (!is_knockdown && !(justFinishedTech && sFormStamina[i] < 25000)) {
             continue;
         }
 
-        /* If fighter hits the ground exhausted (< 5% Ki or 0 Form Stamina) and has not yet collapsed during this knockdown */
-        if ((ki < 500 || sFormStamina[i] <= 0) && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        /* Weighted RNG collapse when exhausted or unstable (< 35% Form Stamina or < 15% Ki) */
+        int unstable = (ki < 1500 || sFormStamina[i] < 35000);
+        if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
+            int guaranteed = (sFormStamina[i] <= 0 || (is_knockdown && ki < 500));
+            int rollPass = guaranteed;
+            if (!rollPass) {
+                int prob = (sFormStamina[i] < 35000) ? ((35000 - sFormStamina[i]) / 500) : 0;
+                if (ki < 500) prob += 35;
+                else if (ki < 1500) prob += 20;
+                if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_san_dankai || is_dai_ni_dankai) prob += 15;
+                else if (is_blue_divine) prob += 5;
+                else if (is_experienced_ssj1 || is_experienced_ssj2 || is_unique_control) prob -= 10;
+                prob += sRecentShock[i] / 2;
+                if (hpPct >= 60 || Port_CpuPrideActive(i)) prob -= 20;
+                if (prob < 5) prob = 5;
+                if (prob > 95) prob = 95;
+                rollPass = ((rand() % 100) < prob);
+            }
+            if (!rollPass) {
+                if (is_knockdown) sExhaustionCollapsedInThisKnockdown[i] = 1;
+                continue;
+            }
             if (sRecentShock[i] >= 40) hpPct = 15; /* massive damage/ultimate shock forces full collapse */
             else if (sRecentShock[i] >= 25 && hpPct >= 55) hpPct = 40; /* heavy shock forces 2-step drop */
             int targetDest = -1;
