@@ -59,19 +59,20 @@ void Port_FormExhaustionTick(void) {
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242);
-        int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 33 || norm == 136 || norm == 119 ||
+        int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
                              norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515);
+        int is_dai_ni_dankai = (norm == 33);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
                          norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509);
         int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
-        int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 166 || norm == 182 || norm == 189 ||
+        int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 372 || cid == 417 ||
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508);
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
-                       norm == 187 || norm == 203 || norm == 216 || cid == 309 || cid == 314 || cid == 330 || cid == 346 ||
+                       norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 314 || cid == 330 || cid == 346 ||
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517);
@@ -83,22 +84,25 @@ void Port_FormExhaustionTick(void) {
         int is_hyper_divine = is_blue_divine;
         int is_experienced_ssj2 = (cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
+        int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || cid == 52 || cid == 53 ||
+                                   cid == 419 || cid == 346 || cid == 441 || cid == 448 || cid == 450 ||
+                                   cid == 452 || cid == 458 || cid == 475 || cid == 487);
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain:
               Kaioken heavy & Dai San Dankai (80/s) > Kaioken base, 100%, Golden, Oozaru (60/s) >
-              SSJ3, Cell SP (40/s) > Blue/UI/Divine (30/s) > SSJ God & SSJ2 (20/s) >
-              Definitivo/Control Total/LSSJ/Unique/Experienced SSJ2 (15/s) > SSJ1 (10/s). */
+              SSJ3, Dai Ni Dankai, Cell SP (40/s) > Blue/UI/Divine (30/s) > SSJ God & SSJ2 (20/s) >
+              Definitivo/Control Total/LSSJ/Unique/Experienced SSJ2 (15/s) > SSJ1 (10/s) > Mastered SSJ1 (7.5/s). */
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             int step = 0, period = 1;
             if (is_kaioken_heavy || is_dai_san_dankai) { step = 4; period = 3; }
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 3; period = 3; }
-            else if (is_ssj3 || is_cell_sp) { step = 2; period = 3; }
+            else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = 2; period = 3; }
             else if (is_blue_divine) { step = 1; period = 2; }
             else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 1; period = 3; }
             else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 1; period = 4; }
-            else if (is_ssj1) { step = 1; period = 6; }
+            else if (is_ssj1) { step = 1; period = is_experienced_ssj1 ? 8 : 6; }
 
             if (step > 0 && ki > 0) {
                 sDrainFrame[i]++;
@@ -267,7 +271,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 306) targetDest = 170;
             }
 
-            if (targetDest >= 0 || is_extreme_tier || is_unique_control || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
+            if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
                 int mappedNeed = 1;
