@@ -473,6 +473,12 @@ s32 BtlMember_Damage(BtlMemberChr *chr, s32 amount, s32 flags) {
     if (!BtlChar_TestFlag(chr, 3) && !(flags & BTL_DMG_ANY_STATE)) {
         return 0;
     }
+#ifdef PORT
+    if (amount > 0) {
+        extern void Port_ExhaustionOnDamage(int, int, int);
+        Port_ExhaustionOnDamage(chr->side, amount, g->healthMax);
+    }
+#endif
     if (!(flags & BTL_DMG_EXACT) && amount >= 10) {
         s32 r = amount % 10;
 

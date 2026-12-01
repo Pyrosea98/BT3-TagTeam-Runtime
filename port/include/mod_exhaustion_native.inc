@@ -8,6 +8,9 @@ static int sExhaustionCharaCooldown[540];
 static int sExhaustionCollapsedInThisKnockdown[12];
 static int sExhaustionPendingSlot[12];
 static int sExhaustionPendingChara[12];
+static int sFormStamina[12];
+static int sFormStaminaChara[12];
+static int sRecentShock[12];
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
@@ -24,6 +27,31 @@ void Port_FormExhaustionReset(void) {
         sExhaustionCollapsedInThisKnockdown[i] = 0;
         sExhaustionPendingSlot[i] = 0;
         sExhaustionPendingChara[i] = -1;
+        sFormStamina[i] = 100000;
+        sFormStaminaChara[i] = -1;
+        sRecentShock[i] = 0;
+    }
+}
+
+void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
+    if (actor < 0 || actor >= 12 || amount <= 0 || maxHp <= 0) return;
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    int pct = (int)((long long)amount * 100 / maxHp);
+    if (pct < 3) return;
+    sRecentShock[actor] += pct;
+    if (sRecentShock[actor] > 100) sRecentShock[actor] = 100;
+    if (pct >= 5) {
+        int drain = pct * 1200;
+        sFormStamina[actor] -= drain;
+        if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
+        BtlActJChr *chr = BtlChar_Get(actor);
+        BtlActJGauge *g = chr ? BtlMember_GetActiveGauge(chr) : NULL;
+        if (g) {
+            int ki = ct_read(g, 12) - pct * 120;
+            if (ki < 0) ki = 0;
+            *(int*)((unsigned char*)g + 12) = ki;
+        }
     }
 }
 
@@ -46,6 +74,12 @@ void Port_FormExhaustionTick(void) {
         if (!m) continue;
 
         int cid = m->chara;
+        if (sFormStaminaChara[i] != cid) {
+            sFormStaminaChara[i] = cid;
+            sFormStamina[i] = 100000;
+            sRecentShock[i] = 0;
+        }
+        if (sRecentShock[i] > 0 && (BtlChar_FrameMod(3) == 0)) sRecentShock[i]--;
         int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
         int fam = 0, tier = -1;
         ct_tier(cid, &fam, &tier);
@@ -116,12 +150,18 @@ void Port_FormExhaustionTick(void) {
                 else { step = 3; period = 2; }
             }
 
-            if (step > 0 && ki > 0) {
+            if (step > 0) {
                 sDrainFrame[i]++;
                 if ((sDrainFrame[i] % period) == 0) {
-                    ki -= step;
-                    if (ki < 0) ki = 0;
-                    *(int*)((unsigned char*)g + 12) = ki;
+                    if (ki > 0) {
+                        ki -= step;
+                        if (ki < 0) ki = 0;
+                        *(int*)((unsigned char*)g + 12) = ki;
+                    }
+                    if (sFormStamina[i] > 0) {
+                        sFormStamina[i] -= step * 10;
+                        if (sFormStamina[i] < 0) sFormStamina[i] = 0;
+                    }
                 }
             }
         }
@@ -137,7 +177,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = 900; /* 30s cooldown */
+                        sExhaustionCharaCooldown[cid] = 1050; /* 35s cooldown before re-entering collapsed form */
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
@@ -153,9 +193,11 @@ void Port_FormExhaustionTick(void) {
             continue;
         }
 
-        /* If fighter hits the ground exhausted (< 5% of 1 Ki bar) and has not yet collapsed during this knockdown */
-        if (ki < 500 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        /* If fighter hits the ground exhausted (< 5% Ki or 0 Form Stamina) and has not yet collapsed during this knockdown */
+        if ((ki < 500 || sFormStamina[i] <= 0) && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
+            if (sRecentShock[i] >= 40) hpPct = 15; /* massive damage/ultimate shock forces full collapse */
+            else if (sRecentShock[i] >= 25 && hpPct >= 55) hpPct = 40; /* heavy shock forces 2-step drop */
             int targetDest = -1;
 
             if (is_ssj3) {

@@ -297,6 +297,9 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
     if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
         return 0;
     }
+    if (needAllowed && Port_IsFormExhausted(chara)) {
+        return 0;
+    }
 #endif
     cost = BtlParam_GetSlotCost(chr, index);
     kind = BtlParam_GetSlotA4(chr, index);
