@@ -12,6 +12,11 @@ static int sFormStamina[12];
 static int sFormStaminaChara[12];
 static int sRecentShock[12];
 static int sWasTechnique[12];
+static int sExhaustedActor[12];
+
+int Port_WasActorExhausted(int actor) {
+    return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
+}
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
@@ -32,6 +37,7 @@ void Port_FormExhaustionReset(void) {
         sFormStaminaChara[i] = -1;
         sRecentShock[i] = 0;
         sWasTechnique[i] = 0;
+        sExhaustedActor[i] = 0;
     }
 }
 
@@ -180,6 +186,7 @@ void Port_FormExhaustionTick(void) {
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
                         sExhaustionCharaCooldown[cid] = 1200; /* 40s cooldown before re-entering collapsed form */
+                        sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
@@ -360,6 +367,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 231) targetDest = 0;                    /* Goku Inicio Kaioken -> Base */
                 else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
                 else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
+                else if (cid == 496) targetDest = 495;                  /* Tapion Modo Hildegarn -> Base */
             }
             else if (is_ssj2 && hpPct < 40) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */

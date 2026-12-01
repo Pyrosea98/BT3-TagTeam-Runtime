@@ -509,12 +509,14 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  int swarmed=(nearbyEnemies>=2&&ownHpPct<=85)||(nearbyEnemies>=3&&ownHpPct<=95);
  int battered=(ownHpPct<=55)||(hpDropPct5s>=18);
  long long threatPow=(outnumbered&&sumEnemyPow>maxEnemyPow)?sumEnemyPow:maxEnemyPow;
+ extern int Port_WasActorExhausted(int);
+ int wasExhausted=Port_WasActorExhausted(who);
  /* Transform if: a rival is near/above our power (>=85%), combined enemies overwhelm us,
-    we are actively swarmed (1vN harassment), or our HP/DPS pressure is high. */
- if(!PU_AtLeastPercent(threatPow,ownPow,85)&&!swarmed&&!battered)return -1;
+    we are actively swarmed (1vN harassment), our HP/DPS pressure is high, or we previously collapsed and cooled down. */
+ if(!PU_AtLeastPercent(threatPow,ownPow,85)&&!swarmed&&!battered&&!wasExhausted)return -1;
  /* Far stronger opponent (or heavy swarm / massive burst DPS): jump straight to strongest form. */
  jump=PU_AtLeastPercent(maxEnemyPow,ownPow,150)||(swarmed&&ownHpPct<=50)||(hpDropPct5s>=30)||(outnumbered&&PU_AtLeastPercent(sumEnemyPow,ownPow,200)&&ownHpPct<=70);
- if(!jump&&!swarmed&&!battered){
+ if(!jump&&!swarmed&&!battered&&!wasExhausted){
   /* Otherwise only once the opponent actually leads on current health. */
   need=ct_deficit(ownHpMax,preset);
   if(enemyHp-ownHp<need)return -1;
@@ -559,7 +561,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(dest<0||dest>=540||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_IsFormExhausted(dest))continue;
-  if(Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
+  if(!Port_Setting("form_exhaustion_enabled",1) && Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
      family && family==df && dt==tier-1 && BtlAct_CanTransform(c,k,1,1)){
    sBt4FatigueTicks[who]=0;
    fprintf(stderr, "bt3: cpu bt4: actor%d tired, one form down\n", who);
@@ -569,7 +571,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   inFamily=(family&&family==df&&dt>tier);
   if(cost<=0&&!inFamily)continue;
   if(!BtlAct_CanTransform(c,k,1,1)){
-   if(jump&&maxEnemyPow>=ownPow*5&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
+   if(((jump&&maxEnemyPow>=ownPow*5)||wasExhausted)&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
     int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
     if(needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+240;}
    }

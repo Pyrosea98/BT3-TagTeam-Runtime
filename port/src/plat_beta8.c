@@ -1266,6 +1266,8 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
     if(Port_IsBeta25())return result;
     if (((source == 482 || source == 483) && (partner == 484 || partner == 485)) ||
         ((source == 484 || source == 485) && (partner == 482 || partner == 483))) {
+        if (result == 487 || result == 49) return 487;
+        if (result == 488 || result == 50) return 488;
         return 486;
     }
     if ((b25_is_goku_dbs(source) && b25_is_vegeta_dbs(partner)) ||
