@@ -190,7 +190,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = 1200; /* 40s cooldown before re-entering collapsed form */
+                        sExhaustionCharaCooldown[cid] = 750; /* ~25s active combat (~40s real-time with cutscenes) */
                         sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
@@ -373,6 +373,15 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
                 else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
                 else if (cid == 496) targetDest = 495;                  /* Tapion Modo Hildegarn -> Base */
+            }
+            else if (is_unique_control) {
+                if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly U.20 LSSJ -> SSJ o Base */
+                else if (cid == 505) targetDest = 504;                  /* Raditz Potencial Liberado -> Base */
+                else if (cid == 456) targetDest = (hpPct >= 40) ? 454 : 451; /* Goku U.18 Control Total -> SSJ3 o Base */
+                else if (cid == 461) targetDest = (hpPct >= 40) ? 460 : 457; /* Vegeta U.18 Control Total -> SSJ3 o Base */
+                else if (cid == 443) targetDest = (hpPct >= 40) ? 442 : 440; /* Gohan Super Definitivo -> SSJ2 o Base */
+                else if (cid == 406) targetDest = 405;                  /* Gohan Bestia -> Definitivo */
+                else if (cid == 354) targetDest = 351;                  /* Goku Black Rose -> Base */
             }
             else if (is_ssj2 && hpPct < 40) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */
