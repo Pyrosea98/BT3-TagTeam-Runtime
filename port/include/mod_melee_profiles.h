@@ -86,11 +86,41 @@ static int MD_MultiverseDonor(int id){
   default:return -1;
  }
 }
+static float md_powf_ll(long long power){
+ union{unsigned bits;float value;}n;unsigned long long v;unsigned mantissa;int exponent=0;
+ if(power<=0)return 0.f;v=(unsigned long long)power;
+ while(v>1){v>>=1;exponent++;}
+ mantissa=exponent>23?(unsigned)((unsigned long long)power>>(exponent-23)):(unsigned)power<<(23-exponent);
+ n.bits=((unsigned)(127+exponent)<<23)|(mantissa&0x7fffffu);return n.value;
+}
+static float md_scale_factor(int id,unsigned int costume){
+ extern long long Port_CharaPowerValue(int,int);
+ extern float powf(float,float);
+ long long pw=Port_CharaPowerValue(id,(int)costume);
+ if(pw<=0)return -1.f;
+ float pM=md_powf_ll(pw)/1000000.f;
+ if(pM<0.001f)pM=0.001f;
+ return powf(pM,0.42f);
+}
 static int MD_ProfileIndex(int id,unsigned int costume){int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),mid,key;if(id>=330&&id<=417){int orig=id-330+165,k=orig*8+(int)costume,l=0,h=hi,m;while(l<h){m=l+(h-l)/2;if(sMdKeys[m]<k)l=m+1;else h=m;}if(l<hi&&sMdKeys[l]==k)return l;}{int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}if(id<0||id>=295||costume>7)return -1;key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?lo:-1;}
-static int MD_Offense(int id,unsigned int costume,int value){int row=MD_ProfileIndex(id,costume);if(row<0||value<=0)return value;if(sMdPeaks[row]==2147483647)return 2147483647;return MD_MulDiv(value,sMdPeaks[row],sMdOldPeaks[row]);}
-static float MD_Defence(int id,unsigned int costume,float original){int row=MD_ProfileIndex(id,costume);return row<0?original:sMdDefence[row];}
+static int MD_Offense(int id,unsigned int costume,int value){
+ if(value<=0)return value;
+ if(id>=330){
+  float f=md_scale_factor(id,costume);
+  if(f>0.f){double scaled=(double)value*(double)f*1.4;return scaled>=2147483647.0?2147483647:scaled<1.0?1:(int)scaled;}
+ }
+ int row=MD_ProfileIndex(id,costume);if(row<0)return value;if(sMdPeaks[row]==2147483647)return 2147483647;return MD_MulDiv(value,sMdPeaks[row],sMdOldPeaks[row]);
+}
+static float MD_Defence(int id,unsigned int costume,float original){
+ if(id>=330){
+  float f=md_scale_factor(id,costume);
+  if(f>0.f){float d=0.08f/f;return d<1e-6f?1e-6f:d>1.0f?1.0f:d;}
+ }
+ int row=MD_ProfileIndex(id,costume);return row<0?original:sMdDefence[row];
+}
 static unsigned int MD_Profile(int id,unsigned int costume,int attack,unsigned int original){
  int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),key,mid;
+ {int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}
  if(id<0||id>=295||costume>7||attack<0||attack>=163||!original)return original;
  key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}
  return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?sMdProfiles[lo][attack]:original;
