@@ -1239,6 +1239,11 @@ void Ref_Vec3_Div(RefVec4f *out, const RefVec4f *v, float d) {
 
 /* 0x121FA8 Vec4_Copy: lq t0, 0(a1) / sq t0, 0(a0). A bit copy through an integer register. */
 void Ref_Vec4_Copy(RefVec4f *dst, const RefVec4f *src) {
+#ifdef PORT
+    if (dst == NULL || src == NULL || (uintptr_t)dst < 0x10000 || (uintptr_t)src < 0x10000) {
+        return;
+    }
+#endif
     RefVec4f t = *src;
 
     *dst = t;
@@ -1250,6 +1255,11 @@ void Ref_Vec4_Copy(RefVec4f *dst, const RefVec4f *src) {
  * x, y, z copied; dst.w is read and written back unchanged.
  */
 void Ref_Vec3_Copy(RefVec4f *dst, const RefVec4f *src) {
+#ifdef PORT
+    if (dst == NULL || src == NULL || (uintptr_t)dst < 0x10000 || (uintptr_t)src < 0x10000) {
+        return;
+    }
+#endif
     RefVec4f s = *src;
 
     dst->x = s.x;
