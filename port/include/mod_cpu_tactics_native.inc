@@ -623,7 +623,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
   if(!isEmergency && score<1 && !outmatched && (long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
  }
  start=(who+sCpuFusionChoice[who]++)%3;
- for(k=0;k<3;k++){slot=(start+k)%3;
+ for(k=0;k<3;k++){slot=severeOutmatch?(2-k):((start+k)%3);
   if(!BtlAct_CanFuse(c,slot,1,0,&member)){
    if(severeOutmatch&&sCpuTactics[who].age>=90&&sCpuTactics[who].age>=sCpuDesperationStockCd[who]&&BtlAct_CanFuse(c,slot,0,0,&member)){
     int curBlast=ct_read(g,20),maxBlast=ct_read(g,24),add=curBlast+300000;

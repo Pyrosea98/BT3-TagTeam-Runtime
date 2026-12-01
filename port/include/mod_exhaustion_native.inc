@@ -6,6 +6,8 @@
 
 static int sExhaustionCharaCooldown[540];
 static int sExhaustionCollapsedInThisKnockdown[12];
+static int sExhaustionPendingSlot[12];
+static int sExhaustionPendingChara[12];
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
@@ -18,7 +20,11 @@ int Port_IsFormExhausted(int targetChara) {
 void Port_FormExhaustionReset(void) {
     int i;
     for (i = 0; i < 540; i++) sExhaustionCharaCooldown[i] = 0;
-    for (i = 0; i < 12; i++) sExhaustionCollapsedInThisKnockdown[i] = 0;
+    for (i = 0; i < 12; i++) {
+        sExhaustionCollapsedInThisKnockdown[i] = 0;
+        sExhaustionPendingSlot[i] = 0;
+        sExhaustionPendingChara[i] = -1;
+    }
 }
 
 void Port_FormExhaustionTick(void) {
@@ -120,6 +126,26 @@ void Port_FormExhaustionTick(void) {
             }
         }
 
+        /* Execute pending exhaustion collapse as soon as the fighter is free / recovered so knockdown get-up never drops it. */
+        if (sExhaustionPendingSlot[i] > 0) {
+            if (cid != sExhaustionPendingChara[i] || ki >= 2000) {
+                sExhaustionPendingSlot[i] = 0;
+                sExhaustionPendingChara[i] = -1;
+            } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
+                extern int Port_FormPresentationOwner(void);
+                if (Port_FormPresentationOwner() < 0) {
+                    int pSlot = sExhaustionPendingSlot[i] - 1;
+                    if (BtlAct_QueueTransform(chr, pSlot)) {
+                        BtlAct_Request(chr, BtlAct_GetQueued(chr));
+                        sExhaustionCharaCooldown[cid] = 900; /* 30s cooldown */
+                        sExhaustionPendingSlot[i] = 0;
+                        sExhaustionPendingChara[i] = -1;
+                        fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
+                    }
+                }
+            }
+        }
+
         /* 2. Down/Knockdown detection: actions 205..222 (GroundBounce, KnockBack, Fall, DownHandler, LieDown) */
         int is_knockdown = (act >= 205 && act <= 222);
         if (!is_knockdown) {
@@ -128,7 +154,7 @@ void Port_FormExhaustionTick(void) {
         }
 
         /* If fighter hits the ground exhausted (< 5% of 1 Ki bar) and has not yet collapsed during this knockdown */
-        if (ki < 500 && !sExhaustionCollapsedInThisKnockdown[i] && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        if (ki < 500 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
             int targetDest = -1;
 
@@ -352,10 +378,11 @@ void Port_FormExhaustionTick(void) {
                     }
                 }
 
-                if (foundSlot >= 0 && BtlAct_QueueTransform(chr, foundSlot)) {
+                if (foundSlot >= 0) {
                     sExhaustionCollapsedInThisKnockdown[i] = 1;
-                    sExhaustionCharaCooldown[cid] = 600; /* 10s cooldown */
-                    fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) collapsed from Ki fatigue to slot %d (chara %d) [HP: %d%%]\n",
+                    sExhaustionPendingSlot[i] = foundSlot + 1;
+                    sExhaustionPendingChara[i] = cid;
+                    fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) queued collapse to slot %d (chara %d) [HP: %d%%]\n",
                             i, cid, foundSlot, targetDest, hpPct);
                 }
             }
