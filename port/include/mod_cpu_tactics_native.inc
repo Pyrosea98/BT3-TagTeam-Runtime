@@ -19,6 +19,7 @@ static int sCpuAntiPatternCount[12],sCpuAntiPatternTicks[12];
 static int sEnemyLastAction[12],sEnemyActionRepeat[12],sCpuAnticipateCooldown[12];
 static int sCpuDominanceCooldown[12];
 static int sCpuDesperationStockCd[12];
+static int sCpuStallTicks[12];
 /* Set when the planner jumps toward the top form because the opponent is far stronger: the next form is then
    re-evaluated as soon as the change settles instead of waiting out the ordinary cooldown. */
 static int sCpuChain[12];
@@ -43,7 +44,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==241||f==245||f==254||f==256||f==259); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=0;}}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=0;}}
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}/* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -368,11 +369,33 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   if(d2<=16.0f*16.0f||ki<15000){
    BtlAct_SetQueue(c,0,40);
   }else{
-   int slot=-1;
-   if(BtlAct_CanUseSkill(c,1))slot=1;
-   else if(BtlAct_CanUseSkill(c,0))slot=0;
-   if(slot>=0)BtlAct_SetQueue(c,0,BtlAct_GetSkillAction(c,slot));
-   else BtlAct_SetQueue(c,0,40);
+    int slot=-1;
+    if(BtlAct_CanUseSkill(c,1))slot=1;
+    else if(BtlAct_CanUseSkill(c,0))slot=0;
+    if(slot>=0)BtlAct_SetQueue(c,0,BtlAct_GetSkillAction(c,slot));
+    else BtlAct_SetQueue(c,0,40);
+   }
+  }
+ /* Anti-stall / standoff breaker: prevent CPUs from staring at each other or over-charging Ki indefinitely. */
+ for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+  BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)){sCpuStallTicks[i]=0;continue;}
+  BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)){sCpuStallTicks[i]=0;continue;}
+  int act=BtlAct_GetCurrent(c);
+  int passive=(act==0||act==10||act==11||act==12||act==13||act==0x37);
+  if(!passive){sCpuStallTicks[i]=0;continue;}
+  int ki=ct_read(g,12);
+  if(act==0x37&&ki<20000&&sCpuStallTicks[i]<120){sCpuStallTicks[i]++;continue;}
+  sCpuStallTicks[i]++;
+  int limit=(act==0x37&&ki>=25000)?45:90;
+  if(sCpuStallTicks[i]>=limit&&BtlChar_IsFree(c)){
+   int tgt=Port_CamTarget(i);
+   if(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt)){
+    BtlActJChr *en=BtlChar_Get(tgt);
+    if(en&&!BtlChar_IsDead(en)){
+     sCpuStallTicks[i]=0;
+     BtlAct_SetQueue(c,0,(ki>=8000)?40:39);
+    }
+   }
   }
  }
 }
