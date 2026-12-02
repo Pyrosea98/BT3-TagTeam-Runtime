@@ -16,18 +16,25 @@ static int sExhaustedActor[12];
 static int sBigHitTrigger[12];
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
+static FILE *sBattleLogFp = NULL;
 
 static void battle_log(const char *fmt, ...) {
-    FILE *fp = fopen("bt3_battle_events.log", sBattleLogStarted ? "a" : "w");
-    if (!fp) return;
-    sBattleLogStarted = 1;
-    fprintf(fp, "[f=%d] ", sBattleLogFrame);
+    if (!sBattleLogStarted) {
+        if (sBattleLogFp) { fclose(sBattleLogFp); sBattleLogFp = NULL; }
+        sBattleLogFp = fopen("bt3_battle_events.log", "w");
+        if (sBattleLogFp) setvbuf(sBattleLogFp, NULL, _IOFBF, 8192);
+        sBattleLogStarted = 1;
+    }
+    if (!sBattleLogFp) return;
+    fprintf(sBattleLogFp, "[f=%d] ", sBattleLogFrame);
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(fp, fmt, ap);
+    vfprintf(sBattleLogFp, fmt, ap);
     va_end(ap);
-    fputc('\n', fp);
-    fclose(fp);
+    fputc('\n', sBattleLogFp);
+    if ((sBattleLogFrame % 60) == 0 || fmt[0] == 'S' || fmt[0] == 'C' || fmt[0] == 'T') {
+        fflush(sBattleLogFp);
+    }
 }
 
 int Port_WasActorExhausted(int actor) {
