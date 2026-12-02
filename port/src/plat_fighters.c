@@ -935,7 +935,13 @@ static const char *costume_power_override(int chara, int costume) {
         if (chara == 39)  return "30M";
         if (chara == 40)  return "1.5MM";
         if (chara == 312) return "3MM";
-    } else if (costume == 3) {
+    } else if (costume == 3 || costume == 4) {
+        if (chara == 39)  return "80M";
+        if (chara == 40)  return "4MM";
+        if (chara == 312) return "8MM";
+        if (chara == 313) return "32MM";
+    }
+    if (costume == 3) {
         if (chara == 73)  return "70M";
         if (chara == 314) return "3.5MM";
         if (chara == 315) return "28MM";
@@ -943,10 +949,6 @@ static const char *costume_power_override(int chara, int costume) {
         if (chara == 160) return "4.25MM";
         if (chara == 163) return "8.5MM";
         if (chara == 281) return "34MM";
-        if (chara == 39)  return "80M";
-        if (chara == 40)  return "4MM";
-        if (chara == 312) return "8MM";
-        if (chara == 313) return "32MM";
     } else if (costume == 4) {
         if (chara == 73)  return "70M";
         if (chara == 314) return "3.5MM";
@@ -974,7 +976,13 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 39)  return 130000;
         if (chara == 40)  return 220000;
         if (chara == 312) return 240000;
-    } else if (costume == 3) {
+    } else if (costume == 3 || costume == 4) {
+        if (chara == 39)  return 150000;
+        if (chara == 40)  return 255000;
+        if (chara == 312) return 275000;
+        if (chara == 313) return 310000;
+    }
+    if (costume == 3) {
         if (chara == 73)  return 140000;
         if (chara == 314) return 245000;
         if (chara == 315) return 320000;
@@ -983,10 +991,6 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 160) return 255000;
         if (chara == 163) return 275000;
         if (chara == 281) return 310000;
-        if (chara == 39)  return 150000;
-        if (chara == 40)  return 255000;
-        if (chara == 312) return 275000;
-        if (chara == 313) return 310000;
     } else if (costume == 4) {
         if (chara == 73)  return 140000;
         if (chara == 314) return 245000;
