@@ -13,6 +13,22 @@ static int sFormStaminaChara[12];
 static int sRecentShock[12];
 static int sWasTechnique[12];
 static int sExhaustedActor[12];
+static int sBigHitTrigger[12];
+static int sBattleLogStarted = 0;
+static int sBattleLogFrame = 0;
+
+static void battle_log(const char *fmt, ...) {
+    FILE *fp = fopen("bt3_battle_events.log", sBattleLogStarted ? "a" : "w");
+    if (!fp) return;
+    sBattleLogStarted = 1;
+    fprintf(fp, "[f=%d] ", sBattleLogFrame);
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(fp, fmt, ap);
+    va_end(ap);
+    fputc('\n', fp);
+    fclose(fp);
+}
 
 int Port_WasActorExhausted(int actor) {
     return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
@@ -38,33 +54,73 @@ void Port_FormExhaustionReset(void) {
         sRecentShock[i] = 0;
         sWasTechnique[i] = 0;
         sExhaustedActor[i] = 0;
+        sBigHitTrigger[i] = 0;
     }
+    sBattleLogStarted = 0;
+    sBattleLogFrame = 0;
 }
 
 void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
     if (actor < 0 || actor >= 12 || amount <= 0 || maxHp <= 0) return;
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    sBattleLogFrame++;
+    if (sBattleLogFrame == 1) {
+        int a, cnt = BtlChar_GetCount();
+        extern long long Port_CharaPowerValue(int, int);
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg) {
+                battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
+                           a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
+                           Port_CharaPowerValue(bm->chara, bm->costume));
+            }
+        }
+    }
     int pct = (int)((long long)amount * 100 / maxHp);
     if (pct < 3) return;
     sRecentShock[actor] += pct;
     if (sRecentShock[actor] > 100) sRecentShock[actor] = 100;
+    if (pct >= 18) {
+        if (pct > sBigHitTrigger[actor]) sBigHitTrigger[actor] = pct;
+    }
     if (pct >= 5) {
-        int drain = pct * 1200;
+        int drain = pct * 550;
+        if (drain > 45000) drain = 45000;
         sFormStamina[actor] -= drain;
         if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
         BtlActJChr *chr = BtlChar_Get(actor);
         BtlActJGauge *g = chr ? BtlMember_GetActiveGauge(chr) : NULL;
+        BtlActJMember *m = chr ? BtlMember_GetActive(chr) : NULL;
         if (g) {
-            int ki = ct_read(g, 12) - pct * 120;
+            int ki = ct_read(g, 12) - pct * 80;
             if (ki < 0) ki = 0;
             *(int*)((unsigned char*)g + 12) = ki;
         }
+        battle_log("HIT actor=%d chara=%d dmg=%d (%d%%) stamina=%d shock=%d",
+                   actor, m ? (int)m->chara : -1, amount, pct, sFormStamina[actor], sRecentShock[actor]);
     }
 }
 
 void Port_FormExhaustionTick(void) {
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    sBattleLogFrame++;
+    if (sBattleLogFrame == 1) {
+        int a, cnt = BtlChar_GetCount();
+        extern long long Port_CharaPowerValue(int, int);
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg) {
+                battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
+                           a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
+                           Port_CharaPowerValue(bm->chara, bm->costume));
+            }
+        }
+    }
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
 
     int c;
@@ -196,6 +252,7 @@ void Port_FormExhaustionTick(void) {
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
+                        battle_log("COLLAPSE actor=%d from=%d toSlot=%d", i, cid, pSlot);
                     }
                 }
             }
@@ -224,34 +281,42 @@ void Port_FormExhaustionTick(void) {
         }
         sWasTechnique[i] = isTech;
 
-        /* 2. Down/Knockdown detection or post-Ultimate instability check */
+        /* 2. Down/Knockdown, post-Ultimate, or heavy-hit/Ultimate RNG instability check */
         int is_knockdown = (act >= 205 && act <= 222);
+        int bigHit = sBigHitTrigger[i];
         if (!is_knockdown) {
             sExhaustionCollapsedInThisKnockdown[i] = 0;
         }
-        if (!is_knockdown && !(justFinishedTech && sFormStamina[i] < 25000)) {
+        if (!is_knockdown && bigHit < 18 && !(justFinishedTech && sFormStamina[i] < 25000)) {
             continue;
         }
 
-        /* Weighted RNG collapse when exhausted or unstable (< 35% Form Stamina or < 15% Ki) */
-        int unstable = (ki < 1500 || sFormStamina[i] < 35000);
+        /* Weighted RNG collapse driven by form stamina, Ki, and heavy-hit/Ultimate damage */
+        int unstable = (ki < 1500 || sFormStamina[i] < 45000 || bigHit >= 18);
         if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
-            int guaranteed = (sFormStamina[i] <= 0 || (is_knockdown && ki < 500));
+            int guaranteed = (sFormStamina[i] <= 0 && ki < 500);
             int rollPass = guaranteed;
+            int prob = 100;
+            int rollVal = 0;
             if (!rollPass) {
-                int prob = (sFormStamina[i] < 35000) ? ((35000 - sFormStamina[i]) / 500) : 0;
-                if (ki < 500) prob += 35;
-                else if (ki < 1500) prob += 20;
-                if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_san_dankai || is_dai_ni_dankai) prob += 15;
+                prob = (sFormStamina[i] < 50000) ? ((50000 - sFormStamina[i]) / 850) : 0;
+                if (ki < 500) prob += 25;
+                else if (ki < 1500) prob += 12;
+                if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_san_dankai || is_dai_ni_dankai) prob += 10;
                 else if (is_blue_divine) prob += 5;
                 else if (is_experienced_ssj1 || is_experienced_ssj2 || is_unique_control) prob -= 10;
                 prob += sRecentShock[i] / 2;
-                if (hpPct >= 60 || Port_CpuPrideActive(i)) prob -= 20;
-                if (prob < 5) prob = 5;
-                if (prob > 95) prob = 95;
-                rollPass = ((rand() % 100) < prob);
+                if (bigHit >= 18) prob += (bigHit / 3);
+                if (hpPct >= 60 || Port_CpuPrideActive(i)) prob -= 15;
+                if (prob < 8) prob = 8;
+                if (prob > 85) prob = 85;
+                rollVal = rand() % 100;
+                rollPass = (rollVal < prob);
             }
+            battle_log("ROLL actor=%d chara=%d bigHit=%d stamina=%d ki=%d shock=%d prob=%d%% roll=%d -> %s",
+                       i, cid, bigHit, sFormStamina[i], ki, sRecentShock[i], prob, rollVal, rollPass ? "COLLAPSE" : "RESISTED");
+            sBigHitTrigger[i] = 0;
             if (!rollPass) {
                 if (is_knockdown) sExhaustionCollapsedInThisKnockdown[i] = 1;
                 continue;
