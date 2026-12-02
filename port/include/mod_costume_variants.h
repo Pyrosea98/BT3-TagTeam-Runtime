@@ -38,7 +38,7 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 370, 1, 20, NULL, 0 },
     { 371, 1, 21, NULL, 0 },
     { 372, 1, 22, NULL, 0 },
-    /* Goten U.16/18 (482, 483) & Trunks U.16/18 (484, 485): costume 4 */
+    /* Goten U.16/18 (482, 483) & Trunks U.16/18 (484, 485): costume 4 = Goten/Trunks (Superhero) */
     { 482, 4, 23, NULL, 0 },
     { 483, 4, 24, NULL, 0 },
     { 484, 4, 25, NULL, 0 },
