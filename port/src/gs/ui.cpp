@@ -2986,6 +2986,9 @@ static bool frame_build(void) {
         ImGui_ImplSDLGPU3_NewFrame();
     }
     ImGui_ImplSDL3_NewFrame();
+    if (ImGui::GetIO().DisplaySize.x <= 0.0f || ImGui::GetIO().DisplaySize.y <= 0.0f) {
+        return false;
+    }
     fonts_apply(); // (a face chosen for the fight panels, between two frames)
     ImGui::NewFrame();
     /* La sangre del port se dibuja antes de cualquier salida temprana (creditos, sub-menus, ...): solo dibuja, el
