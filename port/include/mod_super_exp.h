@@ -97,11 +97,13 @@ static inline int sx_resolve(int source, int target) {
 static inline void sx_set_slots(unsigned char *p, const unsigned char t[4], const unsigned char c[4],
                                 const unsigned char d[4], const unsigned char s[4], unsigned char def) {
     int j;
+    (void)c;
     for (j = 0; j < 4; j++) {
         p[0x98 + j] = t[j];
         p[0x9C + j] = s[j];
-        p[0xA0 + j] = c[j];
-        p[0xA4 + j] = d[j];
+        p[0xA0 + j] = d[j];
+        p[0xA4 + j] = (t[j] == 255) ? 0 : (d[j] ? 1 : 2);
+        p[0xA8 + j] = 255;
     }
     p[0xAC] = def;
 }
