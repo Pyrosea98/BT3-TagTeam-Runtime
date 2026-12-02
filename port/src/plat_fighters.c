@@ -924,6 +924,7 @@ static const char *costume_power_override(int chara, int costume) {
     if (chara == 528 && costume == 1) return "12.000B";
     /* Future Gohan (159, 160, 163, 281): Traje 3 (c2) & Traje 4 (c3) */
     if (costume == 2) {
+        if (chara == 112) return "100MM";
         if (chara == 159) return "10M";
         if (chara == 160) return "500M";
         if (chara == 163) return "1MM";
@@ -949,6 +950,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 66  && costume == 1) return 60000;
     if (chara == 191 && costume == 1) return 80000;
     if (costume == 2) {
+        if (chara == 112) return 440000;
         if (chara == 159) return 115000;
         if (chara == 160) return 185000;
         if (chara == 163) return 205000;
@@ -956,6 +958,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 40)  return 220000;
         if (chara == 312) return 240000;
     } else if (costume == 3) {
+        if (chara == 112) return 310000;
         if (chara == 159) return 150000;
         if (chara == 160) return 255000;
         if (chara == 163) return 275000;
@@ -2186,6 +2189,12 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
     if (currentChara >= 535 && currentChara <= 538 && costume == 0 && targetChara == 539) {
         return 0; /* Frost Traje 1 sin 100% (solo Traje 2) */
+    }
+    if (currentChara == 112 && costume != 3 && targetChara == 555) {
+        return 0; /* Majin Buu Trajes 1..3 sin Skinny Majin Buu */
+    }
+    if (currentChara == 112 && costume == 3 && targetChara != 555) {
+        return 0; /* Majin Buu Traje 4 solo transforma a Skinny Majin Buu */
     }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at

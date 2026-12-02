@@ -43,6 +43,8 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 483, 4, 24, NULL, 0 },
     { 484, 4, 25, NULL, 0 },
     { 485, 4, 26, NULL, 0 },
+    /* Majin Buu (112): costume 3 = Majin Buu (Super ISO) */
+    { 112, 3, 27, "25MM", 310000 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {

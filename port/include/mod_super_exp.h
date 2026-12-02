@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #define SX_FIRST_ID 523
-#define SX_LAST_ID  554
-#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 32 */
+#define SX_LAST_ID  555
+#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 33 */
 #define SX_R(id)    ((unsigned char)(129 + ((id) - SX_FIRST_ID)))
 
 typedef struct {
@@ -58,6 +58,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 552,  56, 2, "Caulifla Super Saiyajin 2",         "11.5MM", 260000,  95000, 100000, 6, 367 },
     { 553,  56, 2, "Kale Super Saiyajin 2",             "15MM",   300000, 100000, 100000, 7, 369 },
     { 554,  56, 2, "Kefla Super Saiyajin 2",            "10T",    850000, 100000, 100000, 7, 371 },
+    { 555, 112, 1, "Skinny Majin Buu",                  "50MM",   365000, 100000, 100000, 7, 112 },
 };
 
 static inline const SuperExpCharInfo *sx_find(int chara) {
@@ -82,12 +83,14 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
 static inline int sx_has_new_form(int source) {
     return source == 445 || source == 446 || source == 351 || source == 352 ||
            source == 367 || source == 368 || source == 369 || source == 370 ||
-           source == 400 || source == 371 || source == 372;
+           source == 400 || source == 371 || source == 372 || source == 112;
 }
 
 static inline int sx_resolve(int source, int target) {
     if (target < 0 || target == 255) return -1;
     if (sx_find(source) == NULL && !sx_has_new_form(source)) return -1;
+    if (source == 112 && target == SX_R(555)) return 555;
+    if (source == 555 && target == 112) return 112;
     if (target >= 129 && target < 129 + SX_COUNT) {
         if (sx_find(source) == NULL && target < 155) return -1;
         return SX_FIRST_ID + (target - 129);
@@ -180,6 +183,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 552: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 553: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 554: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 555: { const unsigned char t[4]={255,255,255,112},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     }
 }
