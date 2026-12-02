@@ -163,6 +163,7 @@ void BtlMember_LoadParams(BtlMemberChr *chr, s32 member, s32 init, f32 healthPct
         g->healthMax = BtlUtil_Max(g->healthMax, 10000);
 #ifdef PORT
         {extern int Port_ScenarioHealthMax(int,int);g->healthMax=Port_ScenarioHealthMax(chr->side,g->healthMax);}
+        {extern int Port_CostumeHealthMax(int,int,int);g->healthMax=Port_CostumeHealthMax(m->chara,m->costume,g->healthMax);}
         {
             extern int Port_PotaraHealthBars(int), Port_ModesFight(void), Port_ScenarioActive(void);
             if (Port_ModesFight() && !Port_ScenarioActive()) {

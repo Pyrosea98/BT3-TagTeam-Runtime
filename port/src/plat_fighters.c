@@ -917,17 +917,66 @@ static const char *const kB25StockPowers[] = {
     "8MM", "400M", "20.000M", "2.5B", "12.5B", "2B", "10B"
 };
 
+static const char *costume_power_override(int chara, int costume) {
+    const CostumeVariantEntry *cv = cv_find(chara, costume);
+    if (cv != NULL && cv->powerOverride) return cv->powerOverride;
+    if (chara == 443 && costume == 2) return "400B";
+    if (chara == 528 && costume == 1) return "12.000B";
+    /* Future Gohan (159, 160, 163, 281): Traje 3 (c2) & Traje 4 (c3) */
+    if (costume == 2) {
+        if (chara == 159) return "10M";
+        if (chara == 160) return "500M";
+        if (chara == 163) return "1MM";
+        if (chara == 39)  return "30M";
+        if (chara == 40)  return "1.5MM";
+        if (chara == 312) return "3MM";
+    } else if (costume == 3) {
+        if (chara == 159) return "85M";
+        if (chara == 160) return "4.25MM";
+        if (chara == 163) return "8.5MM";
+        if (chara == 281) return "34MM";
+        if (chara == 39)  return "80M";
+        if (chara == 40)  return "4MM";
+        if (chara == 312) return "8MM";
+        if (chara == 313) return "32MM";
+    }
+    return NULL;
+}
+
+int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
+    if (chara == 443 && costume == 2) return 650000;
+    if (chara == 528 && costume == 1) return 550000;
+    if (chara == 66  && costume == 1) return 60000;
+    if (chara == 191 && costume == 1) return 80000;
+    if (costume == 2) {
+        if (chara == 159) return 115000;
+        if (chara == 160) return 185000;
+        if (chara == 163) return 205000;
+        if (chara == 39)  return 130000;
+        if (chara == 40)  return 220000;
+        if (chara == 312) return 240000;
+    } else if (costume == 3) {
+        if (chara == 159) return 150000;
+        if (chara == 160) return 255000;
+        if (chara == 163) return 275000;
+        if (chara == 281) return 310000;
+        if (chara == 39)  return 150000;
+        if (chara == 40)  return 255000;
+        if (chara == 312) return 275000;
+        if (chara == 313) return 310000;
+    }
+    return baseHp;
+}
+
 static long long chara_power_value(int chara, int costume) {
     {
         const MultiverseCharInfo *mt = mt_find(chara);
         if (mt != NULL) return power_field_value(mt->power, chara, costume);
     }
     {
-        const CostumeVariantEntry *cv = cv_find(chara, costume);
-        if (cv != NULL && cv->powerOverride) return power_field_value(cv->powerOverride, chara, costume);
+        const char *ov = costume_power_override(chara, costume);
+        if (ov != NULL) return power_field_value(ov, chara, costume);
     }
-    if (chara == 443 && costume == 2) return power_field_value("400B", chara, costume);
-    if (chara == 528 && costume == 1) return power_field_value("12.000B", chara, costume);
     {
         const SuperExpCharInfo *sx = sx_find(chara);
         if (sx != NULL) return power_field_value(sx->power, chara, costume);
@@ -964,19 +1013,11 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
         }
     }
     {
-        const CostumeVariantEntry *cv = cv_find(chara, costume);
-        if (cv != NULL && cv->powerOverride) {
-            snprintf(out, cap, "%s", cv->powerOverride);
+        const char *ov = costume_power_override(chara, costume);
+        if (ov != NULL) {
+            snprintf(out, cap, "%s", ov);
             return 1;
         }
-    }
-    if (chara == 443 && costume == 2) {
-        snprintf(out, cap, "400B");
-        return 1;
-    }
-    if (chara == 528 && costume == 1) {
-        snprintf(out, cap, "12.000B");
-        return 1;
     }
     {
         const SuperExpCharInfo *sx = sx_find(chara);

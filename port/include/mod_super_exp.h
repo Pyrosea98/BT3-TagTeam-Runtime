@@ -79,9 +79,17 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     return 0x43000000 | (base + k);
 }
 
+static inline int sx_has_new_form(int source) {
+    return source == 445 || source == 446 || source == 351 || source == 352 ||
+           source == 367 || source == 368 || source == 369 || source == 370 ||
+           source == 400 || source == 371 || source == 372;
+}
+
 static inline int sx_resolve(int source, int target) {
     if (target < 0 || target == 255) return -1;
+    if (sx_find(source) == NULL && !sx_has_new_form(source)) return -1;
     if (target >= 129 && target < 129 + SX_COUNT) {
+        if (sx_find(source) == NULL && target < 155) return -1;
         return SX_FIRST_ID + (target - 129);
     }
     if (sx_find(source) != NULL) {
