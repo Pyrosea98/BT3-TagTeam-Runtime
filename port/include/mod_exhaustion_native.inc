@@ -109,7 +109,7 @@ void Port_FormExhaustionTick(void) {
                               norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
                               cid == 365 || cid == 366 || cid == 377 || cid == 384 || cid == 401 || cid == 407 ||
                               cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433);
-        int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 505 ||
+        int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
@@ -291,6 +291,10 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 473) { targetDest = (hpPct >= 40) ? 472 : 471;
                 } else if (cid == 488) { targetDest = (hpPct >= 40) ? 487 : 486;
                 } else if (cid == 502) { targetDest = (hpPct >= 40) ? 501 : 499;
+                } else if (cid == 281) { targetDest = (hpPct >= 40) ? 163 : 159;
+                } else if (cid == 310) { targetDest = (hpPct >= 40) ? 309 : 29;
+                } else if (cid == 313) { targetDest = (hpPct >= 40) ? 312 : 39;
+                } else if (cid == 315) { targetDest = (hpPct >= 40) ? 314 : 73;
                 }
             }
             else if (is_hyper_divine) {
@@ -314,6 +318,7 @@ void Port_FormExhaustionTick(void) {
                     targetDest = (hpPct >= 40) ? 219 : 110;
                 } else if (cid == 456) { targetDest = (hpPct >= 40) ? 454 : 451;
                 } else if (cid == 461) { targetDest = (hpPct >= 40) ? 460 : 457;
+                } else if (cid == 329) { targetDest = (hpPct >= 40) ? 315 : 73;
                 } else if (cid == 496) { targetDest = 495;
                 }
             }
@@ -380,14 +385,29 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 456) targetDest = (hpPct >= 40) ? 454 : 451; /* Goku U.18 Control Total -> SSJ3 o Base */
                 else if (cid == 461) targetDest = (hpPct >= 40) ? 460 : 457; /* Vegeta U.18 Control Total -> SSJ3 o Base */
                 else if (cid == 443) targetDest = (hpPct >= 40) ? 442 : 440; /* Gohan Super Definitivo -> SSJ2 o Base */
+                else if (cid == 477) targetDest = (hpPct >= 40) ? 476 : 474; /* Gohan U.20 Definitivo -> SSJ2 o Base */
                 else if (cid == 406) targetDest = 405;                  /* Gohan Bestia -> Definitivo */
                 else if (cid == 354) targetDest = 351;                  /* Goku Black Rose -> Base */
             }
             else if (is_ssj2 && hpPct < 40) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */
-                int toSsj1 = (cid == 5) ? 4 : (cid == 19) ? 18 : (cid == 36) ? 35 : (cid == 16) ? 15 : (cid == 182) ? 181 : -1;
-                int toBase = (cid == 5) ? 3 : (cid == 19) ? 17 : (cid == 36) ? 34 : (cid == 16) ? 14 : (cid == 182) ? 34 : -1;
-                targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
+                int toSsj1 = -1, toBase = -1;
+                if (cid == 5) { toSsj1 = 4; toBase = 3; }
+                else if (cid == 19) { toSsj1 = 18; toBase = 17; }
+                else if (cid == 36) { toSsj1 = 35; toBase = 34; }
+                else if (cid == 16) { toSsj1 = 15; toBase = 14; }
+                else if (cid == 163) { toSsj1 = 160; toBase = 159; }
+                else if (cid == 182) { toSsj1 = 181; toBase = 34; }
+                else if (cid == 312) { toSsj1 = 40; toBase = 39; }
+                else if (cid == 453) { toSsj1 = 452; toBase = 451; }
+                else if (cid == 459) { toSsj1 = 458; toBase = 457; }
+                else if (cid == 472) { toSsj1 = 471; toBase = 470; }
+                else if (cid == 476) { toSsj1 = 475; toBase = 474; }
+                else if (cid == 480) { toSsj1 = 479; toBase = 478; }
+                else if (cid == 494) { toSsj1 = 493; toBase = 492; }
+                else if (cid == 501) { toSsj1 = 500; toBase = 499; }
+                else if (cid == 508) { toSsj1 = 507; toBase = 506; }
+                if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
             else if (is_ssj1 && hpPct < 30) {
                 /* Standard SSJ1 collapses to Base when battered (< 25% HP) */
@@ -412,6 +432,21 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 450) targetDest = 449;
                 else if (cid == 302) targetDest = 161;
                 else if (cid == 306) targetDest = 170;
+                else if (cid == 452) targetDest = 451;
+                else if (cid == 458) targetDest = 457;
+                else if (cid == 466) targetDest = 465;
+                else if (cid == 468) targetDest = 467;
+                else if (cid == 471) targetDest = 470;
+                else if (cid == 475) targetDest = 474;
+                else if (cid == 479) targetDest = 478;
+                else if (cid == 483) targetDest = 482;
+                else if (cid == 485) targetDest = 484;
+                else if (cid == 487) targetDest = 486;
+                else if (cid == 493) targetDest = 492;
+                else if (cid == 500) targetDest = 499;
+                else if (cid == 507) targetDest = 506;
+                else if (cid == 511) targetDest = 510;
+                else if (cid == 517) targetDest = 516;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
