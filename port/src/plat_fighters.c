@@ -924,8 +924,10 @@ static const char *costume_power_override(int chara, int costume) {
     if (chara == 528 && costume == 1) return "12.000B";
     if (chara == 445) return "110M";
     if (chara == 446) return "5.5MM";
-    /* Future Gohan (159, 160, 163, 281): Traje 3 (c2) & Traje 4 (c3) */
+    /* Bardock (73, 314, 315, 199, 329): Traje 3 (c2), Traje 4 (c3), Traje 5 (c4) */
     if (costume == 2) {
+        if (chara == 73)  return "50.000";
+        if (chara == 314) return "2.5M";
         if (chara == 112) return "100MM";
         if (chara == 159) return "10M";
         if (chara == 160) return "500M";
@@ -934,6 +936,9 @@ static const char *costume_power_override(int chara, int costume) {
         if (chara == 40)  return "1.5MM";
         if (chara == 312) return "3MM";
     } else if (costume == 3) {
+        if (chara == 73)  return "70M";
+        if (chara == 314) return "3.5MM";
+        if (chara == 315) return "28MM";
         if (chara == 159) return "85M";
         if (chara == 160) return "4.25MM";
         if (chara == 163) return "8.5MM";
@@ -942,6 +947,12 @@ static const char *costume_power_override(int chara, int costume) {
         if (chara == 40)  return "4MM";
         if (chara == 312) return "8MM";
         if (chara == 313) return "32MM";
+    } else if (costume == 4) {
+        if (chara == 73)  return "70M";
+        if (chara == 314) return "3.5MM";
+        if (chara == 315) return "28MM";
+        if (chara == 199) return "280MM";
+        if (chara == 329) return "560MM";
     }
     return NULL;
 }
@@ -954,6 +965,8 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 445) return 150000;
     if (chara == 446) return 260000;
     if (costume == 2) {
+        if (chara == 73)  return 60000;
+        if (chara == 314) return 100000;
         if (chara == 112) return 440000;
         if (chara == 159) return 115000;
         if (chara == 160) return 185000;
@@ -962,6 +975,9 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 40)  return 220000;
         if (chara == 312) return 240000;
     } else if (costume == 3) {
+        if (chara == 73)  return 140000;
+        if (chara == 314) return 245000;
+        if (chara == 315) return 320000;
         if (chara == 112) return 310000;
         if (chara == 159) return 150000;
         if (chara == 160) return 255000;
@@ -971,6 +987,12 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 40)  return 255000;
         if (chara == 312) return 275000;
         if (chara == 313) return 310000;
+    } else if (costume == 4) {
+        if (chara == 73)  return 140000;
+        if (chara == 314) return 245000;
+        if (chara == 315) return 320000;
+        if (chara == 199) return 570000;
+        if (chara == 329) return 710000;
     }
     return baseHp;
 }

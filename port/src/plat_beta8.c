@@ -1515,7 +1515,6 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if((source==445||source==446||source==549||source==556)&&costume>=4&&(target==SX_R(550)||target==550))return 255;
  if((source==445||source==446)&&(target==354||target==358||target==189||target==193))return 255;
  { int sxT = sx_resolve(source, target); if (sxT >= 0) return sxT; }
- if (source == 73 && costume == 4 && target == 199) return 314;
  if (source == 73 && costume == 1 && (target == 199 || target == 314 || target == 315)) return 255;
  if(source>=330&&source<=450){
   int k;
@@ -1899,7 +1898,13 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   }
  }
  if(source==73&&costume==1){for(j=0;j<4;j++)if(p[0x98+j]==314||p[0x98+j]==199){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}}
- if(source==73&&costume==4){p[0x9a]=199;p[0x9e]=1;p[0xa2]=0;p[0xa6]=3;}
+ if(source==73&&costume==4){
+  p[0x98]=165;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;
+  p[0x99]=232;p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;
+  p[0x9a]=199;p[0x9e]=1;p[0xa2]=0;p[0xa6]=2;
+  p[0x9b]=243;p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;
+  p[0xac]=0;
+ }
  /* Trunks DBS (445,446) -> SSJ2 (549) -> SSJ2 FP (556) -> SSJ Rage (550, costumes 0..3) */
  if(source==445){
   p[0x98]=40;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;
@@ -1978,8 +1983,9 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  }
  if(base==73){
   if(costume==0||costume==1)return 0;
-  if(costume==2||costume==4)return target==314;
+  if(costume==2)return target==314;
   if(costume==3)return target==314||target==315;
+  if(costume==4)return target==314||target==315||target==199||target==329;
  }
  if((base==79||base==121)&&(costume==0||costume==1))return 0;
  if(base==123&&costume==0&&target==124)return 0;
