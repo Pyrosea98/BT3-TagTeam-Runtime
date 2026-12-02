@@ -37,7 +37,7 @@ static SDL_GPUTexture *ms_art(int cid,bool stage=false){
  for(int i=0;i<512;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
  if(sMsArt[slot].tex)Ui_TextureFree(sMsArt[slot].tex);sMsArt[slot]={key,++sMsArtStamp,nullptr};
  snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);FILE*f=fopen(path,"rb");
- if(!f&&!stage&&cid>=330&&cid<=522){
+ if(!f&&!stage&&cid>=330&&cid<1024){
   int pid=Port_Beta8PortraitFileId(cid,0);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;

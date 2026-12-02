@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define RP_MAX_CHARA 540
+#define RP_MAX_CHARA 1024
 static uint16_t rp_items[RP_MAX_CHARA][3][8];static int rp_loaded;
 static uint32_t rp_hash(const void*p,size_t n){const unsigned char*b=p;uint32_t h=2166136261u;for(size_t i=0;i<n;i++)h=(h^b[i])*16777619u;return h;}
 static int rp_path(char*p,size_t n,const char*s){const char*root=getenv("BT3_SAVES");if(!root||!*root)root="saves";int k=snprintf(p,n,"%s/roster-presets-v1%s",root,s);return k>0&&(size_t)k<n;}

@@ -37,7 +37,7 @@ static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
   if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);continue;}
   fclose(f);sMhPortrait[slot].tex=Ui_Texture(rgba,shape[0],shape[1]);sMhPortrait[slot].stock=k>=1;break;
  }
- if(!sMhPortrait[slot].tex&&cid>=330&&cid<=522){
+ if(!sMhPortrait[slot].tex&&cid>=330&&cid<1024){
   int pid=Port_Beta8PortraitFileId(cid,costume);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;

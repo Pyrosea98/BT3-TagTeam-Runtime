@@ -543,7 +543,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
     dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-    if(dest<0||dest>=540||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+    if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_IsFormExhausted(dest))continue;
     if(df!=family||dt!=0)continue;                          /* solo la base de esta familia */
@@ -558,7 +558,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
   dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-  if(dest<0||dest>=540||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
+  if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_IsFormExhausted(dest))continue;
   if(!Port_Setting("form_exhaustion_enabled",1) && Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&

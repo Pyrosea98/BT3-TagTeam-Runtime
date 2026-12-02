@@ -4,6 +4,8 @@
 #include "mod_power_units.h"
 #include "mod_power_display.h"
 #include "mod_multiverse.h"
+#include "mod_super_exp.h"
+#include "mod_costume_variants.h"
 /*
  * Extra fighters (the experiment of more than two fighters): who they are, and whether a fight has them.
  *
@@ -65,7 +67,7 @@
 struct PortProgressStub { int unk0, baseFile; };
 extern struct PortProgressStub GAME_PTR gProgress;
 __attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
-#define CHARA_COUNT 540  /* stock roster, Beta 8 aliases, Beta 2.5 (330..450) and Multiverse (451..522) */
+#define CHARA_COUNT 1024  /* stock roster, Beta 8 aliases, Beta 2.5 (330..450), Multiverse (451..522), Super Expansion (523+) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
@@ -892,6 +894,10 @@ if (chara >= 418 && chara <= 450) {
         const MultiverseCharInfo *mt = mt_find(chara);
         if (mt != NULL) return mt->name;
     }
+    {
+        const SuperExpCharInfo *sx = sx_find(chara);
+        if (sx != NULL) return sx->name;
+    }
     if (sNamesState == 0 && tries++ % 60 == 0) {
         names_read();
     }
@@ -915,6 +921,16 @@ static long long chara_power_value(int chara, int costume) {
     {
         const MultiverseCharInfo *mt = mt_find(chara);
         if (mt != NULL) return power_field_value(mt->power, chara, costume);
+    }
+    {
+        const CostumeVariantEntry *cv = cv_find(chara, costume);
+        if (cv != NULL && cv->powerOverride) return power_field_value(cv->powerOverride, chara, costume);
+    }
+    if (chara == 443 && costume == 2) return power_field_value("400B", chara, costume);
+    if (chara == 528 && costume == 1) return power_field_value("12.000B", chara, costume);
+    {
+        const SuperExpCharInfo *sx = sx_find(chara);
+        if (sx != NULL) return power_field_value(sx->power, chara, costume);
     }
     if (chara >= 330 && chara <= 417) {
         const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
@@ -944,6 +960,28 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
         const MultiverseCharInfo *mt = mt_find(chara);
         if (mt != NULL) {
             snprintf(out, cap, "%s", mt->power);
+            return 1;
+        }
+    }
+    {
+        const CostumeVariantEntry *cv = cv_find(chara, costume);
+        if (cv != NULL && cv->powerOverride) {
+            snprintf(out, cap, "%s", cv->powerOverride);
+            return 1;
+        }
+    }
+    if (chara == 443 && costume == 2) {
+        snprintf(out, cap, "400B");
+        return 1;
+    }
+    if (chara == 528 && costume == 1) {
+        snprintf(out, cap, "12.000B");
+        return 1;
+    }
+    {
+        const SuperExpCharInfo *sx = sx_find(chara);
+        if (sx != NULL) {
+            snprintf(out, cap, "%s", sx->power);
             return 1;
         }
     }
@@ -2292,7 +2330,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     return 1;
 }
 
-static unsigned int sExtendedParamTbl[540 * 4];
+static unsigned int sExtendedParamTbl[1024 * 4];
 
 static const struct {
     int hp;
@@ -2662,6 +2700,13 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kMultiverseChars[m].ki;
                 sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kMultiverseChars[m].unk8;
                 sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kMultiverseChars[m].blast;
+            }
+            for (m = 0; m < SX_COUNT; m++) {
+                int cid = SX_FIRST_ID + m;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kSuperExpChars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kSuperExpChars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kSuperExpChars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kSuperExpChars[m].blast;
             }
         }
     }

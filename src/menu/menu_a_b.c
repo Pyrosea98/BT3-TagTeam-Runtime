@@ -16,7 +16,7 @@ MTexRes *Port_MenuChip(s32 chara, s32 costume) {
     void *raw;
     MTexRes *res;
 
-    if (chara < 0xA1 || chara >= 540) {
+    if (chara < 0xA1 || chara >= 1024) {
         return NULL;
     }
     for (i = 0; i < sMenuChipCount; i++) {

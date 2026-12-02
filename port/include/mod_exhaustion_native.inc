@@ -4,7 +4,7 @@
    Supports both Beta 8 / 8.1 and Beta 2.5 (88 DLC characters). */
 #ifdef PORT
 
-static int sExhaustionCharaCooldown[540];
+static int sExhaustionCharaCooldown[1024];
 static int sExhaustionCollapsedInThisKnockdown[12];
 static int sExhaustionPendingSlot[12];
 static int sExhaustionPendingChara[12];
@@ -20,7 +20,7 @@ int Port_WasActorExhausted(int actor) {
 
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
-    if (targetChara >= 0 && targetChara < 540) {
+    if (targetChara >= 0 && targetChara < 1024) {
         return sExhaustionCharaCooldown[targetChara] > 0;
     }
     return 0;
@@ -28,7 +28,7 @@ int Port_IsFormExhausted(int targetChara) {
 
 void Port_FormExhaustionReset(void) {
     int i;
-    for (i = 0; i < 540; i++) sExhaustionCharaCooldown[i] = 0;
+    for (i = 0; i < 1024; i++) sExhaustionCharaCooldown[i] = 0;
     for (i = 0; i < 12; i++) {
         sExhaustionCollapsedInThisKnockdown[i] = 0;
         sExhaustionPendingSlot[i] = 0;
@@ -68,7 +68,7 @@ void Port_FormExhaustionTick(void) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
 
     int c;
-    for (c = 0; c < 540; c++) {
+    for (c = 0; c < 1024; c++) {
         if (sExhaustionCharaCooldown[c] > 0) {
             sExhaustionCharaCooldown[c]--;
             if (sExhaustionCharaCooldown[c] == 0) {
@@ -108,13 +108,13 @@ void Port_FormExhaustionTick(void) {
         int is_blue_divine = (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                               norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
                               cid == 365 || cid == 366 || cid == 377 || cid == 384 || cid == 401 || cid == 407 ||
-                              cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433);
+                              cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 534);
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
-                                 cid == 381 || cid == 382 || norm == 242);
+                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
-                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515);
+                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
         int is_dai_ni_dankai = (norm == 33);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
@@ -122,13 +122,14 @@ void Port_FormExhaustionTick(void) {
         int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 372 || cid == 417 ||
-                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508);
+                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
+                       cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554);
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 314 || cid == 330 || cid == 346 ||
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
-                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517);
+                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530);
         int is_dai_san_dankai = (norm == 24 || norm == 27);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 (Port_IsBeta25() && cid == 232) ||

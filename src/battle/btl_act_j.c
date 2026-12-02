@@ -583,6 +583,7 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
                                          BtlMember_Get(chr, member)->chara, BtlMember_Get(chr, member)->costume,
                                          BtlParam_GetUnkB4(chr, index));
         s32 rcost = Port_FusionCostume(BtlMember_GetActive(chr)->chara, BtlMember_Get(chr, member)->chara, res);
+        if (res == 371 && (BtlMember_GetActive(chr)->costume == 1 || BtlMember_Get(chr, member)->costume == 1)) rcost = 1;
         s32 rvar = BtlMember_GetActiveGauge(chr)->variant;
         s32 pchara = BtlMember_Get(chr, member)->chara;
         s32 pcost = BtlMember_Get(chr, member)->costume;
@@ -813,6 +814,9 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 #ifdef PORT
     chr->form.costume = Port_FusionCostume(BtlMember_GetActive(chr)->chara,
                                            BtlMember_Get(chr, partner)->chara, chara);
+    if (chara == 371 && (BtlMember_GetActive(chr)->costume == 1 || BtlMember_Get(chr, partner)->costume == 1)) {
+        chr->form.costume = 1;
+    }
     /* Gokhan and Vegetto GT are their own select entries: the recipe names and loads them instead of
        the shared Vegetto cell (the costume above still uses the stock result id). */
     chara = Port_Beta8FusionResult(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume,

@@ -83,6 +83,14 @@ static int MD_MultiverseDonor(int id){
   case 394:case 401:case 403:case 405:case 406:case 413:case 428:return 241;
   case 343:case 384:case 387:case 395:case 398:case 399:case 404:case 414:
   case 416:case 429:case 430:return 164;
+  /* Super Expansion (523..554) */
+  case 526:case 528:case 529:case 535:case 536:return 294;
+  case 524:case 525:case 546:return 218;
+  case 530:case 531:case 533:case 537:case 538:return 57;
+  case 539:case 540:case 541:return 219;
+  case 542:case 543:case 545:case 549:case 551:case 552:case 553:return 52;
+  case 523:case 527:case 547:case 548:return 172;
+  case 532:case 534:case 544:case 550:case 554:return 59;
   default:return -1;
  }
 }

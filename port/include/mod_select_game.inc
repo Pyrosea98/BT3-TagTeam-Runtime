@@ -293,7 +293,7 @@ static int ms_catalog(MsView *v,int random){int i;
  {static const int ids[]={265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,MS_FORMS);}}}
  /* Separate Beta 2.5 Latino roster blocks (never mixed into Beta 8 cells) */
  if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
-  static const int b25_cells[]={356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,364,422,423,425,429,435,404,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,385,415,395,389,394};
+  static const int b25_cells[]={356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,364,422,423,425,429,435,404,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546};
   int k,j,have;
   for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
    int cid=b25_cells[k];have=0;

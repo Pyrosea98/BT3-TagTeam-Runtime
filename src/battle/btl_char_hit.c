@@ -364,7 +364,11 @@ int Port_PowerArmorTier(int by,int at){
  ap=Port_CharaPowerValue(a->chara,a->costume);dp=Port_CharaPowerValue(d->chara,d->costume);
  eraA=Port_StoryActorPower(by,a->chara);eraD=Port_StoryActorPower(at,d->chara);if(eraA>0)ap=eraA;if(eraD>0)dp=eraD;
  {extern int Port_BattleScaleMode(void);int mode=Port_BattleScaleMode();if(mode<2)return 0;}
- return PA_Tier(ap,dp);
+ {
+  int t = PA_Tier(ap, dp);
+  if ((d->chara == 540 || d->chara == 541) && t < 4 && ap <= dp * 2) t++;
+  return t;
+ }
 }
 /* Sequences can suppress flinch handling, but still have an identifiable damage owner. */
 long long Port_CombatPowerGap(int by, int at) {
