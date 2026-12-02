@@ -321,6 +321,7 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 461) { targetDest = (hpPct >= 40) ? 460 : 457;
                 } else if (cid == 329) { targetDest = (hpPct >= 40) ? 315 : 73;
                 } else if (cid == 496) { targetDest = 495;
+                } else if (cid == 534) { targetDest = 533; /* Copy Vegeta SSB -> Base */
                 }
             }
             else if (is_muscle_100) {
@@ -342,6 +343,7 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
                 else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
+                else if (cid == 539) targetDest = 538;               /* Frost U.6 100% -> Forma Final */
                 else if (cid == 505) targetDest = 504;               /* Raditz Potencial Liberado -> Base */
                 else if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly LSSJ -> SSJ o Base */
             }
@@ -389,6 +391,8 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 477) targetDest = (hpPct >= 40) ? 476 : 474; /* Gohan U.20 Definitivo -> SSJ2 o Base */
                 else if (cid == 406) targetDest = 405;                  /* Gohan Bestia -> Definitivo */
                 else if (cid == 354) targetDest = 351;                  /* Goku Black Rose -> Base */
+                else if (cid == 532) targetDest = (hpPct >= 40) ? 531 : 529; /* Gohan FnF PU -> SSJ2 o Base */
+                else if (cid == 550) targetDest = (hpPct >= 40) ? 549 : 445; /* Trunks DBS Rage -> SSJ2 o Base */
             }
             else if (is_ssj2 && hpPct < 40) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */
@@ -408,6 +412,12 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 494) { toSsj1 = 493; toBase = 492; }
                 else if (cid == 501) { toSsj1 = 500; toBase = 499; }
                 else if (cid == 508) { toSsj1 = 507; toBase = 506; }
+                else if (cid == 531) { toSsj1 = 530; toBase = 529; }
+                else if (cid == 549) { toSsj1 = 446; toBase = 445; }
+                else if (cid == 551) { toSsj1 = 352; toBase = 351; }
+                else if (cid == 552) { toSsj1 = 368; toBase = 367; }
+                else if (cid == 553) { toSsj1 = 370; toBase = 369; }
+                else if (cid == 554) { toSsj1 = 372; toBase = 371; }
                 if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
             else if (is_ssj1 && hpPct < 30) {
@@ -448,6 +458,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 507) targetDest = 506;
                 else if (cid == 511) targetDest = 510;
                 else if (cid == 517) targetDest = 516;
+                else if (cid == 530) targetDest = 529;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
