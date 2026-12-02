@@ -922,6 +922,8 @@ static const char *costume_power_override(int chara, int costume) {
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
     if (chara == 443 && costume == 2) return "400B";
     if (chara == 528 && costume == 1) return "12.000B";
+    if (chara == 445) return "110M";
+    if (chara == 446) return "5.5MM";
     /* Future Gohan (159, 160, 163, 281): Traje 3 (c2) & Traje 4 (c3) */
     if (costume == 2) {
         if (chara == 112) return "100MM";
@@ -949,6 +951,8 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 528 && costume == 1) return 550000;
     if (chara == 66  && costume == 1) return 60000;
     if (chara == 191 && costume == 1) return 80000;
+    if (chara == 445) return 150000;
+    if (chara == 446) return 260000;
     if (costume == 2) {
         if (chara == 112) return 440000;
         if (chara == 159) return 115000;
@@ -2195,6 +2199,12 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
     if (currentChara == 112 && costume == 3 && targetChara != 555) {
         return 0; /* Majin Buu Traje 4 solo transforma a Skinny Majin Buu */
+    }
+    if ((currentChara == 445 || currentChara == 446 || currentChara == 549 || currentChara == 556) && costume >= 4 && targetChara == 550) {
+        return 0; /* Trunks (DBS) Trajes 5..7 sin SSJ Rage */
+    }
+    if ((currentChara == 445 || currentChara == 446) && (targetChara == 354 || targetChara == 358)) {
+        return 0;
     }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at

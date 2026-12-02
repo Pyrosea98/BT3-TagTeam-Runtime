@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #define SX_FIRST_ID 523
-#define SX_LAST_ID  555
-#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 33 */
+#define SX_LAST_ID  556
+#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 34 */
 #define SX_R(id)    ((unsigned char)(129 + ((id) - SX_FIRST_ID)))
 
 typedef struct {
@@ -51,14 +51,15 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     /* 547..548: Gammas (after Cell Max) */
     { 547, 101, 1, "Gamma 1",                           "400B",   650000, 100000, 100000, 7,  -1 },
     { 548, 101, 1, "Gamma 2",                           "400B",   650000, 100000, 100000, 7,  -1 },
-    /* 549..554: New SSJ2 / SSJ Rage forms for existing characters */
-    { 549,  39, 4, "Trunks (DBS) Super Saiyajin 2",     "40MM",   320000, 100000, 100000, 7, 445 },
-    { 550,  41, 4, "Trunks (DBS) Super Saiyajin Rage",  "300MM",  420000, 100000, 100000, 7, 445 },
-    { 551,  44, 2, "Cabba Super Saiyajin 2",            "10MM",   260000,  95000, 100000, 6, 351 },
-    { 552,  56, 2, "Caulifla Super Saiyajin 2",         "11.5MM", 260000,  95000, 100000, 6, 367 },
-    { 553,  56, 2, "Kale Super Saiyajin 2",             "15MM",   300000, 100000, 100000, 7, 369 },
-    { 554,  56, 2, "Kefla Super Saiyajin 2",            "10T",    850000, 100000, 100000, 7, 371 },
-    { 555, 112, 1, "Skinny Majin Buu",                  "50MM",   365000, 100000, 100000, 7, 112 },
+    /* 549..556: New SSJ2 / SSJ Rage / Skinny Buu forms */
+    { 549,  39, 7, "Trunks (DBS) Super Saiyajin 2",              "11MM",   280000, 100000, 100000, 7, 445 },
+    { 550,  41, 7, "Trunks (DBS) Super Saiyajin Rage",           "300MM",  585000, 100000, 100000, 7, 445 },
+    { 551,  44, 2, "Cabba Super Saiyajin 2",                     "10MM",   260000,  95000, 100000, 6, 351 },
+    { 552,  56, 2, "Caulifla Super Saiyajin 2",                  "11.5MM", 260000,  95000, 100000, 6, 367 },
+    { 553,  56, 2, "Kale Super Saiyajin 2",                      "15MM",   300000, 100000, 100000, 7, 369 },
+    { 554,  56, 2, "Kefla Super Saiyajin 2",                     "10T",    850000, 100000, 100000, 7, 371 },
+    { 555, 112, 1, "Skinny Majin Buu",                           "50MM",   365000, 100000, 100000, 7, 112 },
+    { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
 };
 
 static inline const SuperExpCharInfo *sx_find(int chara) {
@@ -71,6 +72,9 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     int c, k, base;
     if (info == NULL) return -1;
     c = (costume >= 0 && costume < info->costumes) ? costume : 0;
+    if ((chara == 549 || chara == 550 || chara == 556) && c >= 4 && c <= 6) {
+        c = (c == 4) ? 0 : (c == 5) ? 2 : 3;
+    }
     if (kind == 4) k = 10;
     else if (kind == 0) k = damaged ? (4 + c) : c;
     else if (kind == 1) k = 8;
@@ -96,7 +100,11 @@ static inline int sx_resolve(int source, int target) {
         return SX_FIRST_ID + (target - 129);
     }
     if (sx_find(source) != NULL) {
-        if (source == 549 || source == 550) return target; /* Trunks DBS forms back to 445/446 */
+        if (source == 549 || source == 550 || source == 556) {
+            if (target == 39) return 445;
+            if (target == 40) return 446;
+            return target; /* Trunks DBS forms back to 445/446 */
+        }
         if (source == 551) return target; /* Cabba SSJ2 -> 351/352 */
         if (source == 552) return target; /* Caulifla SSJ2 -> 367/368 */
         if (source == 553) return target; /* Kale SSJ2 -> 369/400/370 */
@@ -176,9 +184,33 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         sx_set_slots(p,t,c,d,s,fp?0:255); break;
     }
     case 539: { const unsigned char t[4]={255,255,SX_R(538),SX_R(535)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    /* New SSJ2 / Rage forms */
-    case 549: { const unsigned char t[4]={SX_R(550),255,254,254},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
-    case 550: { const unsigned char t[4]={255,255,SX_R(549),254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    /* Trunks DBS forms: 549 (SSJ2) -> 556 (SSJ2 FP) -> 550 (Rage on costumes 0..3) */
+    case 549: {
+        int rage = (costume < 4);
+        const unsigned char t[4] = { SX_R(556), rage ? SX_R(550) : 255, 40, 39 };
+        const unsigned char c[4] = { 1, rage ? 1 : 0, 0, 0 };
+        const unsigned char d[4] = { 0, 0, 1, 1 };
+        const unsigned char s[4] = { 1, rage ? 2 : 0, 0, 0 };
+        sx_set_slots(p, t, c, d, s, 0);
+        break;
+    }
+    case 556: {
+        int rage = (costume < 4);
+        const unsigned char t[4] = { rage ? SX_R(550) : 255, 255, SX_R(549), 39 };
+        const unsigned char c[4] = { rage ? 1 : 0, 0, 0, 0 };
+        const unsigned char d[4] = { 0, 0, 1, 1 };
+        const unsigned char s[4] = { rage ? 2 : 0, 0, 0, 0 };
+        sx_set_slots(p, t, c, d, s, rage ? 0 : 255);
+        break;
+    }
+    case 550: {
+        const unsigned char t[4] = { 255, 255, SX_R(556), 39 };
+        const unsigned char c[4] = { 0, 0, 0, 0 };
+        const unsigned char d[4] = { 0, 0, 1, 1 };
+        const unsigned char s[4] = { 0, 0, 0, 0 };
+        sx_set_slots(p, t, c, d, s, 255);
+        break;
+    }
     case 551: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 552: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 553: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }

@@ -10,15 +10,15 @@ typedef struct {
 } CostumeVariantEntry;
 
 static const CostumeVariantEntry kCostumeVariants[] = {
-    /* Trunks (DBS) 445 & 446: costumes 1..4 from Future Trunks (39, 40) */
-    { 445, 1,  0, "400M", 180000 },
-    { 445, 2,  1, "400M", 180000 },
-    { 445, 3,  2, "400M", 180000 },
-    { 445, 4,  3, "400M", 180000 },
-    { 446, 1,  4, NULL, 0 },
-    { 446, 2,  5, NULL, 0 },
-    { 446, 3,  6, NULL, 0 },
-    { 446, 4,  7, NULL, 0 },
+    /* Trunks (DBS) 445 & 446: costumes 0..3 (and 4..6 mapped to 0,2,3) from Super ISO Future Trunks (39, 40) */
+    { 445, 0,  0, "110M",  150000 },
+    { 445, 1,  1, "110M",  150000 },
+    { 445, 2,  2, "110M",  150000 },
+    { 445, 3,  3, "110M",  150000 },
+    { 446, 0,  4, "5.5MM", 260000 },
+    { 446, 1,  5, "5.5MM", 260000 },
+    { 446, 2,  6, "5.5MM", 260000 },
+    { 446, 3,  7, "5.5MM", 260000 },
     /* Piccolo (Super) 444: costumes 2 & 3 from Piccolo (23) */
     { 444, 2,  8, NULL, 0 },
     { 444, 3,  9, NULL, 0 },
@@ -49,6 +49,9 @@ static const CostumeVariantEntry kCostumeVariants[] = {
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
     unsigned i;
+    if ((chara == 445 || chara == 446) && costume >= 4 && costume <= 6) {
+        costume = (costume == 4) ? 0 : (costume == 5) ? 2 : 3;
+    }
     for (i = 0; i < sizeof(kCostumeVariants) / sizeof(kCostumeVariants[0]); i++) {
         if (kCostumeVariants[i].chara == chara && kCostumeVariants[i].costume == costume) {
             return &kCostumeVariants[i];

@@ -412,7 +412,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66 || chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66 || chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
 
 /* Source-verified added-character banks. They use the ISO's separate 46-entry
    rows, not the stock +character voice IDs (which overlap other resources). */
@@ -1002,7 +1002,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363 };
         static const int b25_goku_ui[]    = { 422, 377, 401 };
         static const int b25_vegeta_dbs[] = { 423, 346, 424, 348, 349, 366 };
-        static const int b25_trunks_dbs[] = { 445, 446, 549, 550, 354, 358 };
+        static const int b25_trunks_dbs[] = { 445, 446, 549, 556, 550 };
         static const int b25_frieza_dbs[] = { 435, 436, 437, 438, 439, 350 };
         static const int b25_black[]      = { 426, 355, 357 };
         static const int b25_zamasu[]     = { 359, 360, 417 };
@@ -1030,7 +1030,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 418: src = b25_goku_dbs;   n = 7; break;
         case 422: src = b25_goku_ui;    n = 3; break;
         case 423: src = b25_vegeta_dbs; n = 6; break;
-        case 445: src = b25_trunks_dbs; n = 6; break;
+        case 445: src = b25_trunks_dbs; n = 5; break;
         case 435: src = b25_frieza_dbs; n = 6; break;
         case 426: src = b25_black;      n = 3; break;
         case 359: src = b25_zamasu;     n = 3; break;
@@ -1512,6 +1512,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source>=535&&source<=538&&costume==0&&(target==SX_R(539)||target==539))return 255;
  if(source==112&&costume!=3&&(target==SX_R(555)||target==555))return 255;
  if(source==112&&costume==3&&target!=SX_R(555)&&target!=555)return 255;
+ if((source==445||source==446||source==549||source==556)&&costume>=4&&(target==SX_R(550)||target==550))return 255;
+ if((source==445||source==446)&&(target==354||target==358||target==189||target==193))return 255;
  { int sxT = sx_resolve(source, target); if (sxT >= 0) return sxT; }
  if (source == 73 && costume == 4 && target == 199) return 314;
  if (source == 73 && costume == 1 && (target == 199 || target == 314 || target == 315)) return 255;
@@ -1898,9 +1900,21 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  }
  if(source==73&&costume==1){for(j=0;j<4;j++)if(p[0x98+j]==314||p[0x98+j]==199){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}}
  if(source==73&&costume==4){p[0x9a]=199;p[0x9e]=1;p[0xa2]=0;p[0xa6]=3;}
- /* Trunks DBS (445,446) -> SSJ2 (549) -> SSJ Rage (550), Cabba/Caulifla/Kale/Kefla -> SSJ2 (551..554) */
- if(source==445){p[0x9a]=SX_R(549);p[0x9e]=1;p[0xa2]=0;p[0xa6]=2;p[0x9b]=SX_R(550);p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;}
- if(source==446){p[0x99]=SX_R(549);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0x9a]=SX_R(550);p[0x9e]=1;p[0xa2]=0;p[0xa6]=2;}
+ /* Trunks DBS (445,446) -> SSJ2 (549) -> SSJ2 FP (556) -> SSJ Rage (550, costumes 0..3) */
+ if(source==445){
+  p[0x98]=40;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;
+  p[0x99]=SX_R(549);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;
+  p[0x9a]=SX_R(556);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;
+  if(costume<4){p[0x9b]=SX_R(550);p[0x9f]=2;p[0xa3]=0;p[0xa7]=2;}else{p[0x9b]=255;p[0x9f]=0;p[0xa3]=0;p[0xa7]=0;}
+  p[0xac]=0;
+ }
+ if(source==446){
+  p[0x98]=SX_R(549);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;
+  p[0x99]=SX_R(556);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;
+  if(costume<4){p[0x9a]=SX_R(550);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}else{p[0x9a]=255;p[0x9e]=0;p[0xa2]=0;p[0xa6]=0;}
+  p[0x9b]=39;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;
+  p[0xac]=0;
+ }
  if(source==352&&costume==1){p[0x98]=SX_R(551);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==368&&costume==1){p[0x98]=SX_R(552);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if((source==400||source==370)&&costume==1){p[0x98]=SX_R(553);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
@@ -1951,6 +1965,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==112&&costume!=3&&target==555)return 0;
  if(base==112&&costume==3)return target==555;
  if(base==555)return target==112;
+ if((base==445||base==446||base==549||base==556)&&costume>=4&&target==550)return 0;
+ if((base==445||base==446)&&(target==354||target==358))return 0;
  if(base==444&&costume==1&&(target==406||target==407))return 0;
  if(base==506&&costume!=4&&target==509)return 0;
  if(base==29){
@@ -2050,7 +2066,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
  return extended;
 }
 
-int Port_Beta8CostumeSelectable(int c,int slot){{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<5)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==323||c==324)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
+int Port_Beta8CostumeSelectable(int c,int slot){{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==323||c==324)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
 
 /* Separate R3-only fifth choice: native directional0..3 remain Left/Up/Right/Down. */

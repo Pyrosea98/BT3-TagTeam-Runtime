@@ -111,7 +111,7 @@ void Port_FormExhaustionTick(void) {
                               cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 534);
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
-                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555);
+                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555 || cid == 556);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
                              norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
@@ -392,7 +392,8 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 406) targetDest = 405;                  /* Gohan Bestia -> Definitivo */
                 else if (cid == 354) targetDest = 351;                  /* Goku Black Rose -> Base */
                 else if (cid == 532) targetDest = (hpPct >= 40) ? 531 : 529; /* Gohan FnF PU -> SSJ2 o Base */
-                else if (cid == 550) targetDest = (hpPct >= 40) ? 549 : 445; /* Trunks DBS Rage -> SSJ2 o Base */
+                else if (cid == 550) targetDest = (hpPct >= 40) ? 556 : 445; /* Trunks DBS Rage -> SSJ2 FP o Base */
+                else if (cid == 556) targetDest = (hpPct >= 40) ? 549 : 445; /* Trunks DBS SSJ2 FP -> SSJ2 o Base */
                 else if (cid == 555) targetDest = 112; /* Skinny Majin Buu -> Majin Buu */
             }
             else if (is_ssj2 && hpPct < 40) {

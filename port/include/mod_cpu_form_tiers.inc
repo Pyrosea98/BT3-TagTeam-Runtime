@@ -20,7 +20,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 444:*family=215;*tier=0;return;case 406:*family=215;*tier=1;return;case 407:*family=215;*tier=2;return;
             /* Trunks DBS */
             case 445:*family=208;*tier=0;return;case 446:*family=208;*tier=1;return;
-            case 549:*family=208;*tier=2;return;case 550:*family=208;*tier=3;return;
+            case 549:*family=208;*tier=2;return;case 556:*family=208;*tier=3;return;case 550:*family=208;*tier=4;return;
             /* Vegetto & Gogeta Base/SSJ */
             case 447:*family=204;*tier=0;return;case 448:*family=204;*tier=1;return;
             case 449:*family=205;*tier=0;return;case 450:*family=205;*tier=1;return;
@@ -86,12 +86,13 @@ static void ct_tier(int chara,int *family,int *tier){
             default:return;
             }
         }
-        if(chara>=523&&chara<=555){
+        if(chara>=523&&chara<=556){
             switch(chara){
             case 529:*family=261;*tier=0;return;case 530:*family=261;*tier=1;return;case 531:*family=261;*tier=2;return;case 532:*family=261;*tier=3;return;
             case 533:*family=262;*tier=0;return;case 534:*family=262;*tier=1;return;
             case 535:*family=263;*tier=0;return;case 536:*family=263;*tier=1;return;case 537:*family=263;*tier=2;return;case 538:*family=263;*tier=3;return;case 539:*family=263;*tier=4;return;
             case 555:*family=43;*tier=1;return;
+            case 556:*family=208;*tier=3;return;
             default:return;
             }
         }
