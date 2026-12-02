@@ -73,6 +73,9 @@ static void ct_tier(int chara,int *family,int *tier){
             case 482:*family=248;*tier=0;return;case 483:*family=248;*tier=1;return;
             case 484:*family=249;*tier=0;return;case 485:*family=249;*tier=1;return;
             case 486:*family=250;*tier=0;return;case 487:*family=250;*tier=1;return;case 488:*family=250;*tier=2;return;
+            case 489:*family=264;*tier=0;return;
+            case 490:*family=265;*tier=0;return;
+            case 491:*family=266;*tier=0;return;
             case 492:*family=251;*tier=0;return;case 493:*family=251;*tier=1;return;case 494:*family=251;*tier=2;return;
             case 495:*family=252;*tier=0;return;case 496:*family=252;*tier=1;return;
             case 497:*family=253;*tier=0;return;case 498:*family=253;*tier=1;return;
@@ -86,13 +89,30 @@ static void ct_tier(int chara,int *family,int *tier){
             default:return;
             }
         }
-        if(chara>=523&&chara<=556){
+        if(chara>=523&&chara<=580){
             switch(chara){
             case 529:*family=261;*tier=0;return;case 530:*family=261;*tier=1;return;case 531:*family=261;*tier=2;return;case 532:*family=261;*tier=3;return;
             case 533:*family=262;*tier=0;return;case 534:*family=262;*tier=1;return;
             case 535:*family=263;*tier=0;return;case 536:*family=263;*tier=1;return;case 537:*family=263;*tier=2;return;case 538:*family=263;*tier=3;return;case 539:*family=263;*tier=4;return;
             case 555:*family=43;*tier=1;return;
             case 556:*family=208;*tier=3;return;
+            case 557:*family=264;*tier=1;return;
+            case 558:*family=265;*tier=1;return;
+            case 559:*family=266;*tier=1;return;
+            case 560:*family=8;*tier=1;return;
+            case 561:*family=32;*tier=4;return;
+            case 562:*family=248;*tier=2;return;
+            case 563:*family=249;*tier=2;return;
+            case 564:*family=14;*tier=3;return;
+            case 565:*family=24;*tier=2;return;
+            case 566:*family=23;*tier=2;return;
+            case 567:*family=25;*tier=2;return;
+            case 568:*family=37;*tier=1;return;
+            case 569:*family=36;*tier=1;return;
+            case 570:*family=52;*tier=1;return;
+            case 571:*family=267;*tier=0;return;case 572:*family=267;*tier=1;return;
+            case 573:*family=56;*tier=3;return;case 574:*family=56;*tier=4;return;case 575:*family=56;*tier=5;return;
+            case 576:*family=268;*tier=0;return;case 577:*family=268;*tier=1;return;
             default:return;
             }
         }

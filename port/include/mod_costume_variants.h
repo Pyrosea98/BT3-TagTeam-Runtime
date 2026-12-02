@@ -45,6 +45,43 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 485, 4, 26, NULL, 0 },
     /* Majin Buu (112): costume 3 = Majin Buu (Super ISO) */
     { 112, 3, 27, "25MM", 310000 },
+    /* What If v2 ISO variants (idx 28..60) */
+    { 489, 5, 28, NULL, 0 },
+    { 490, 4, 29, NULL, 0 },
+    { 491, 5, 30, NULL, 0 },
+    { 159, 4, 31, "85M",    150000 },
+    { 159, 5, 32, "85M",    150000 },
+    { 159, 6, 33, "85M",    150000 },
+    { 160, 4, 34, "4.25MM", 255000 },
+    { 163, 4, 35, "8.5MM",  275000 },
+    { 281, 4, 36, "34MM",   310000 },
+    { 482, 5, 37, "45M",    135000 },
+    { 482, 6, 38, "45M",    135000 },
+    { 483, 5, 39, "2.25MM", 230000 },
+    { 484, 5, 40, "45M",    135000 },
+    { 485, 5, 41, "2.25MM", 230000 },
+    {  17, 3, 42, "100M",   150000 },
+    {  18, 3, 43, "5MM",    260000 },
+    {  19, 3, 44, "10MM",   280000 },
+    {  46, 2, 45, "20M",    120000 },
+    {  47, 2, 46, "1MM",    205000 },
+    {  44, 3, 47, "20M",    120000 },
+    {  45, 3, 48, "1MM",    205000 },
+    {  77, 2, 49, "3M",     100000 },
+    {  77, 3, 50, "3M",     100000 },
+    {  77, 4, 51, "3M",     100000 },
+    {  77, 5, 52, "3M",     100000 },
+    {  80, 4, 53, "4M",     105000 },
+    {  80, 5, 54, "4M",     105000 },
+    {  80, 6, 55, "4M",     105000 },
+    {  80, 7, 56, "4M",     105000 },
+    { 121, 4, 57, "3M",     100000 },
+    { 131, 3, 58, "150M",   160000 },
+    { 132, 3, 59, "7.5MM",  270000 },
+    { 133, 3, 60, "75MM",   405000 },
+    { 131, 4, 58, "1MM",    205000 },
+    { 132, 4, 59, "50MM",   365000 },
+    { 133, 4, 60, "500MM",  685000 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
@@ -52,12 +89,52 @@ static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
     if ((chara == 445 || chara == 446) && costume >= 4 && costume <= 6) {
         costume = (costume == 4) ? 0 : (costume == 5) ? 2 : 3;
     }
+    if ((chara == 160 || chara == 163 || chara == 281) && costume >= 4 && costume <= 6) {
+        costume = 4;
+    }
+    if ((chara == 483 || chara == 484 || chara == 485) && costume == 6) {
+        costume = 5;
+    }
     for (i = 0; i < sizeof(kCostumeVariants) / sizeof(kCostumeVariants[0]); i++) {
         if (kCostumeVariants[i].chara == chara && kCostumeVariants[i].costume == costume) {
             return &kCostumeVariants[i];
         }
     }
     return NULL;
+}
+
+static inline const char *cv_power_override(int chara, int costume) {
+    const CostumeVariantEntry *v = cv_find(chara, costume);
+    if (v && v->powerOverride) return v->powerOverride;
+    if (chara == 486 && costume == 2) return "9MM";
+    if (chara == 487 && costume == 2) return "450MM";
+    if (chara == 488 && costume == 2) return "3.6B";
+    if (chara == 48  && costume == 2) return "2MM";
+    if (chara == 49  && costume == 2) return "100MM";
+    if (chara == 50  && costume == 2) return "800MM";
+    if (chara == 567 && costume == 2) return "200MM";
+    if (chara == 571 && costume >= 2) return "7M";
+    if (chara == 572 && costume >= 2) return "350M";
+    if (chara == 573 && costume == 4) return "1B";
+    if (chara == 574 && costume == 4) return "20B";
+    return NULL;
+}
+
+static inline int cv_hp_override(int chara, int costume) {
+    const CostumeVariantEntry *v = cv_find(chara, costume);
+    if (v && v->hpOverride > 0) return v->hpOverride;
+    if (chara == 486 && costume == 2) return 275000;
+    if (chara == 487 && costume == 2) return 665000;
+    if (chara == 488 && costume == 2) return 830000;
+    if (chara == 48  && costume == 2) return 225000;
+    if (chara == 49  && costume == 2) return 440000;
+    if (chara == 50  && costume == 2) return 740000;
+    if (chara == 567 && costume == 2) return 525000;
+    if (chara == 571 && costume >= 2) return 110000;
+    if (chara == 572 && costume >= 2) return 175000;
+    if (chara == 573 && costume == 4) return 750000;
+    if (chara == 574 && costume == 4) return 920000;
+    return 0;
 }
 
 static inline int cv_file_id(int chara, int costume, int damaged, int kind) {

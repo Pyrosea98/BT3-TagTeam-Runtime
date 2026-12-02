@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #define SX_FIRST_ID 523
-#define SX_LAST_ID  556
-#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 34 */
+#define SX_LAST_ID  580
+#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 58 */
 #define SX_R(id)    ((unsigned char)(129 + ((id) - SX_FIRST_ID)))
 
 typedef struct {
@@ -60,6 +60,31 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 554,  56, 2, "Kefla Super Saiyajin 2",                     "10T",    850000, 100000, 100000, 7, 371 },
     { 555, 112, 1, "Skinny Majin Buu",                           "50MM",   365000, 100000, 100000, 7, 112 },
     { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
+    /* 557..580: What If v2 ISO expansion */
+    { 557,  12, 6, "Mestre Kuririn (U.9) Kaioken x20",           "30M",    125000,  75000, 100000, 5, 489 },
+    { 558,  11, 5, "Android Yamcha (U.9) Kaioken x20",           "60MM",   380000, 100000, 100000, 7, 490 },
+    { 559,  14, 6, "Tenshinhan (U.9) Kaioken x20",               "2.7MM",  235000,  90000, 100000, 6, 491 },
+    { 560,   3, 6, "Goku (Fin) Kaioken x20",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
+    { 561,  21, 7, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
+    { 562,  46, 7, "Goten (U.16/18) Super Saiyajin 2",           "4.5MM",  255000,  95000, 100000, 6, 482 },
+    { 563,  44, 7, "Trunks (U.16/18) Super Saiyajin 2",          "4.5MM",  255000,  95000, 100000, 6, 484 },
+    { 564,  19, 4, "Gohan (Adulto) Super Saiyajin 3",            "40MM",   350000, 100000, 100000, 7,  17 },
+    { 565,  47, 4, "Goten (Nino) Super Saiyajin 2",              "2MM",    225000,  90000, 100000, 6,  46 },
+    { 566,  45, 4, "Trunks (Nino) Super Saiyajin 2",             "2MM",    225000,  90000, 100000, 6,  44 },
+    { 567,  49, 3, "Gotenks (Nino) Super Saiyajin 2",            "13MM",   285000, 100000, 100000, 7,  48 },
+    { 568,  77, 6, "Raditz Super Saiyajin",                      "150M",   160000,  80000, 100000, 6,  77 },
+    { 569,  80, 8, "Nappa Super Saiyajin",                       "200M",   165000,  80000, 100000, 6,  80 },
+    { 570, 121, 5, "Turles Super Saiyajin",                      "150M",   160000,  80000, 100000, 6, 121 },
+    { 571,  79, 4, "Paragus",                                    "4.2K",    45000,  45000, 100000, 3,  -1 },
+    { 572,  79, 4, "Paragus Super Saiyajin",                     "350M",   175000,  85000, 100000, 6, 571 },
+    { 573, 133, 5, "Broly Super Saiyajin Legendario 2",          "150MM",  490000, 100000, 100000, 7, 131 },
+    { 574, 133, 5, "Broly Super Saiyajin Legendario 3",          "300MM",  585000, 100000, 100000, 7, 131 },
+    { 575, 133, 5, "Broly Super Saiyajin Legendario 4",          "100B",  1000000, 100000, 100000, 7, 131 },
+    { 576, 153, 1, "Hildegarn (Primera Forma)",                  "42MM",   350000, 100000, 100000, 7,  -1 },
+    { 577, 139, 1, "Hildegarn (Forma Final)",                    "85MM",   420000, 100000, 100000, 7, 576 },
+    { 578, 109, 1, "Abo",                                        "1.2M",    90000,  65000, 100000, 5,  -1 },
+    { 579, 109, 1, "Kado",                                       "1.2M",    90000,  65000, 100000, 5,  -1 },
+    { 580,  48, 1, "Abokado",                                    "3.5MM",  245000,  95000, 100000, 6,  -1 },
 };
 
 static inline const SuperExpCharInfo *sx_find(int chara) {
@@ -75,19 +100,30 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     if ((chara == 549 || chara == 550 || chara == 556) && c >= 4 && c <= 6) {
         c = (c == 4) ? 0 : (c == 5) ? 2 : 3;
     }
+    if (chara >= 557 && c >= 4) {
+        c = 0;
+    }
     if (kind == 4) k = 10;
     else if (kind == 0) k = damaged ? (4 + c) : c;
     else if (kind == 1) k = 8;
     else if (kind == 2) k = 9;
     else return -1;
-    base = 9000 + (chara - SX_FIRST_ID) * 12;
+    base = (chara >= 557) ? (12000 + (chara - 557) * 12) : (9000 + (chara - SX_FIRST_ID) * 12);
     return 0x43000000 | (base + k);
 }
 
 static inline int sx_has_new_form(int source) {
     return source == 445 || source == 446 || source == 351 || source == 352 ||
            source == 367 || source == 368 || source == 369 || source == 370 ||
-           source == 400 || source == 371 || source == 372 || source == 112;
+           source == 400 || source == 371 || source == 372 || source == 112 ||
+           source == 489 || source == 490 || source == 491 || source == 3 ||
+           source == 159 || source == 160 || source == 163 || source == 281 ||
+           source == 482 || source == 483 || source == 484 || source == 485 ||
+           source == 17  || source == 18  || source == 19  || source == 21  ||
+           source == 46  || source == 47  || source == 44  || source == 45  ||
+           source == 48  || source == 49  || source == 50  ||
+           source == 77  || source == 80  || source == 121 ||
+           source == 131 || source == 132 || source == 133;
 }
 
 static inline int sx_resolve(int source, int target) {
@@ -109,6 +145,26 @@ static inline int sx_resolve(int source, int target) {
         if (source == 552) return target; /* Caulifla SSJ2 -> 367/368 */
         if (source == 553) return target; /* Kale SSJ2 -> 369/400/370 */
         if (source == 554) return target; /* Kefla SSJ2 -> 371/372 */
+        if (source == 557 && target == 254) return 489;
+        if (source == 558 && target == 254) return 490;
+        if (source == 559 && target == 254) return 491;
+        if (source == 560) return target; /* Goku Fin KKx20 -> 3,4,5,6 */
+        if (source == 561) return (target == 254) ? 281 : target;
+        if (source == 562) {
+            if (target == 254) return 482; if (target == 253) return 483;
+            if (target == 250) return 486; if (target == 251) return 487; if (target == 252) return 488;
+            return target;
+        }
+        if (source == 563) {
+            if (target == 254) return 484; if (target == 253) return 485;
+            if (target == 250) return 486; if (target == 251) return 487; if (target == 252) return 488;
+            return target;
+        }
+        if (source == 564 || source == 565 || source == 566 || source == 567 ||
+            source == 568 || source == 569 || source == 570 ||
+            source == 573 || source == 574 || source == 575) {
+            return target;
+        }
     }
     return -1;
 }
@@ -216,6 +272,68 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 553: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 554: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 555: { const unsigned char t[4]={255,255,255,112},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
+    /* What If v2 forms 557..580 */
+    case 557: case 558: case 559: {
+        const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1};
+        sx_set_slots(p,t,c,d,s,255); break;
+    }
+    case 560: {
+        const unsigned char t[4]={4,5,6,3},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,3,1};
+        sx_set_slots(p,t,c,d,s,0); break;
+    }
+    case 561: {
+        const unsigned char t[4]={255,255,254,159},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
+        sx_set_slots(p,t,c,d,s,255); break;
+    }
+    case 562: {
+        const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
+        sx_set_slots(p,t,c,d,s,255);
+        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=254;p[0xBA+4*j]=254;p[0xBA+4*j+1]=253;}}
+        break;
+    }
+    case 563: {
+        const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
+        sx_set_slots(p,t,c,d,s,255);
+        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=254;p[0xBA+4*j]=254;p[0xBA+4*j+1]=253;}}
+        break;
+    }
+    case 564: { const unsigned char t[4]={255,255,19,17},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 565: {
+        const unsigned char t[4]={255,255,47,46},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
+        sx_set_slots(p,t,c,d,s,255);
+        {int j;const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=44;p[0xBA+4*j]=44;p[0xBA+4*j+1]=45;}}
+        break;
+    }
+    case 566: {
+        const unsigned char t[4]={255,255,45,44},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
+        sx_set_slots(p,t,c,d,s,255);
+        {int j;const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=46;p[0xBA+4*j]=46;p[0xBA+4*j+1]=47;}}
+        break;
+    }
+    case 567: { const unsigned char t[4]={50,255,49,48},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 568: { const unsigned char t[4]={255,255,255,77},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 569: { const unsigned char t[4]={255,255,255,80},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 570: { const unsigned char t[4]={255,255,255,121},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 571: { int ssj=(costume>=2); const unsigned char t[4]={ssj?SX_R(572):255,255,255,255},c[4]={ssj?1:0,0,0,0},d[4]={0,0,0,0},s[4]={ssj?1:0,0,0,0}; sx_set_slots(p,t,c,d,s,ssj?0:255); break; }
+    case 572: { const unsigned char t[4]={255,255,255,SX_R(571)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 573: { const unsigned char t[4]={SX_R(574),255,133,131},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 574: { int ssj4=(costume>=4); const unsigned char t[4]={ssj4?SX_R(575):255,255,SX_R(573),131},c[4]={ssj4?1:0,0,0,0},d[4]={0,0,1,1},s[4]={ssj4?2:0,0,1,1}; sx_set_slots(p,t,c,d,s,ssj4?0:255); break; }
+    case 575: { const unsigned char t[4]={255,255,SX_R(574),131},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 576: { const unsigned char t[4]={SX_R(577),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 577: { const unsigned char t[4]={255,255,255,SX_R(576)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 578: {
+        const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0};
+        sx_set_slots(p,t,c,d,s,255);
+        p[0xB4]=SX_R(580);p[0xAE]=3;p[0xB1]=1;p[0xB7]=SX_R(579);p[0xBA]=SX_R(579);
+        break;
+    }
+    case 579: {
+        const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0};
+        sx_set_slots(p,t,c,d,s,255);
+        p[0xB4]=SX_R(580);p[0xAE]=3;p[0xB1]=1;p[0xB7]=SX_R(578);p[0xBA]=SX_R(578);
+        break;
+    }
+    case 580: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     }
 }

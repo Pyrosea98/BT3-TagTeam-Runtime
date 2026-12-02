@@ -58,17 +58,17 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 480,   9,  63, 2, "Son Bra (U.16) Super Saiyajin 2", "4B",     550000, 100000, 100000, 7, 478 },
     { 481,  10,  63, 3, "Majin Bra (U.16)",                "5B",     720000, 100000, 100000, 7,  -1 },
     /* Goten, Trunks & Gotenks U.16/18 */
-    { 482,   1,  46, 5, "Goten (U.16/18)",                 "2.4M",   110000,  80000, 100000, 5,  -1 },
-    { 483,   2,  46, 5, "Goten (U.16/18) Super Saiyajin",  "120M",   160000,  80000, 100000, 6, 482 },
-    { 484,  41,  44, 5, "Trunks (U.16/18)",                "2.4M",   110000,  80000, 100000, 5,  -1 },
-    { 485,  42,  44, 5, "Trunks (U.16/18) Super Saiyajin", "120M",   160000,  80000, 100000, 6, 484 },
-    { 486,  48,  48, 2, "Gotenks (U.16/18)",               "240M",   220000,  90000, 100000, 6,  -1 },
-    { 487,  49,  48, 2, "Gotenks (U.16/18) Super Saiyajin","12MM",   280000, 100000, 100000, 6, 486 },
-    { 488,  50,  48, 2, "Gotenks (U.16/18) Super Saiyajin 3","96MM", 360000, 100000, 100000, 7, 486 },
+    { 482,   1,  46, 7, "Goten (U.16/18)",                 "2.4M",   110000,  80000, 100000, 5,  -1 },
+    { 483,   2,  46, 7, "Goten (U.16/18) Super Saiyajin",  "120M",   160000,  80000, 100000, 6, 482 },
+    { 484,  41,  44, 7, "Trunks (U.16/18)",                "2.4M",   110000,  80000, 100000, 5,  -1 },
+    { 485,  42,  44, 7, "Trunks (U.16/18) Super Saiyajin", "120M",   160000,  80000, 100000, 6, 484 },
+    { 486,  48,  48, 3, "Gotenks (U.16/18)",               "240M",   220000,  90000, 100000, 6,  -1 },
+    { 487,  49,  48, 3, "Gotenks (U.16/18) Super Saiyajin","12MM",   280000, 100000, 100000, 6, 486 },
+    { 488,  50,  48, 3, "Gotenks (U.16/18) Super Saiyajin 3","96MM", 360000, 100000, 100000, 7, 486 },
     /* U.9 Humans */
-    { 489,  25,  12, 5, "Mestre Kuririn (U.9)",            "1.5M",   100000,  60000, 100000, 5,  -1 },
-    { 490,  26,  11, 4, "Android Yamcha (U.9)",            "3MM",    180000,  90000, 100000, 6,  -1 },
-    { 491,  27,  14, 5, "Tenshinhan (U.9)",                "135M",   140000,  80000, 100000, 5,  -1 },
+    { 489,  25,  12, 6, "Mestre Kuririn (U.9)",            "1.5M",   100000,  60000, 100000, 5,  -1 },
+    { 490,  26,  11, 5, "Android Yamcha (U.9)",            "3MM",    180000,  90000, 100000, 6,  -1 },
+    { 491,  27,  14, 6, "Tenshinhan (U.9)",                "135M",   140000,  80000, 100000, 5,  -1 },
     /* Bardock U.3 */
     { 492,  73,  71, 4, "Bardock (U.3)",                   "15M",    120000,  70000, 100000, 5,  -1 },
     { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "750M",   180000,  85000, 100000, 6, 492 },
@@ -118,6 +118,7 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
     if (info == NULL) return -1;
     s = info->mtSlot;
     c = (costume >= 0 && costume < 4) ? costume : 0;
+    if (chara >= 486 && chara <= 488 && costume == 2) c = 0;
     if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
     if (kind < 0 || kind > 3) return -1;
     sub = (kind == 0) ? (damaged ? 4 + c : c) : (kind == 1 ? 8 : 9);
@@ -130,6 +131,7 @@ static inline int mt_form_target(int source, int target) {
     if (target < 0 || target == 255 || mt_find(source) == NULL) return -1;
     if (target == 254) return 455; /* raw token for Goku U18 KKx20 */
     if (target == 253) return 456; /* raw token for Goku U18 Control Total */
+    if (target >= 163 && target <= 186) return 557 + (target - 163); /* What If SX_R(557..580) */
     if (target >= 1 && target <= MT_COUNT) return MT_FIRST_ID + target - 1; /* raw 1..72 -> 451..522 */
     return target;
 }
@@ -193,14 +195,18 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 479: { const unsigned char t[4]={MT_R(480),255,255,MT_R(478)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 480: { const unsigned char t[4]={255,255,MT_R(479),MT_R(478)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     case 481: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); break; }
-    /* Goten & Trunks -> Gotenks U.16/18 (Base, SSJ, SSJ3) */
-    case 482: { const unsigned char t[4]={MT_R(483),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(484);p[0xBA+4*j]=MT_R(484);p[0xBA+4*j+1]=MT_R(485);}} break; }
-    case 483: { const unsigned char t[4]={255,255,255,MT_R(482)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(484);p[0xBA+4*j]=MT_R(484);p[0xBA+4*j+1]=MT_R(485);}} break; }
-    case 484: { const unsigned char t[4]={MT_R(485),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(482);p[0xBA+4*j]=MT_R(482);p[0xBA+4*j+1]=MT_R(483);}} break; }
-    case 485: { const unsigned char t[4]={255,255,255,MT_R(484)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(482);p[0xBA+4*j]=MT_R(482);p[0xBA+4*j+1]=MT_R(483);}} break; }
+    /* Goten & Trunks -> Gotenks U.16/18 (Base, SSJ, SSJ3; costume>=5 añade SSJ2) */
+    case 482: { int s2=(costume>=5); const unsigned char t[4]={MT_R(483),s2?168:255,255,255},c[4]={1,s2?1:0,0,0},d[4]={0,0,0,0},s[4]={1,s2?2:0,0,0}; mt_set_slots(p,t,c,d,s,0); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(484);p[0xBA+4*j]=MT_R(484);p[0xBA+4*j+1]=MT_R(485);}} break; }
+    case 483: { int s2=(costume>=5); const unsigned char t[4]={s2?168:255,255,255,MT_R(482)},c[4]={s2?1:0,0,0,0},d[4]={0,0,0,1},s[4]={s2?1:0,0,0,1}; mt_set_slots(p,t,c,d,s,s2?0:255); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(484);p[0xBA+4*j]=MT_R(484);p[0xBA+4*j+1]=MT_R(485);}} break; }
+    case 484: { int s2=(costume>=5); const unsigned char t[4]={MT_R(485),s2?169:255,255,255},c[4]={1,s2?1:0,0,0},d[4]={0,0,0,0},s[4]={1,s2?2:0,0,0}; mt_set_slots(p,t,c,d,s,0); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(482);p[0xBA+4*j]=MT_R(482);p[0xBA+4*j+1]=MT_R(483);}} break; }
+    case 485: { int s2=(costume>=5); const unsigned char t[4]={s2?169:255,255,255,MT_R(484)},c[4]={s2?1:0,0,0,0},d[4]={0,0,0,1},s[4]={s2?1:0,0,0,1}; mt_set_slots(p,t,c,d,s,s2?0:255); {const unsigned char f[3]={MT_R(486),MT_R(487),MT_R(488)},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=MT_R(482);p[0xBA+4*j]=MT_R(482);p[0xBA+4*j+1]=MT_R(483);}} break; }
     case 486: { const unsigned char t[4]={MT_R(487),MT_R(488),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 488: { const unsigned char t[4]={255,255,MT_R(487),MT_R(486)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    /* U.9 Humans + Kaioken x20 (557=163, 558=164, 559=165) */
+    case 489: { if (costume == 5) { const unsigned char t[4]={163,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 490: { if (costume == 4) { const unsigned char t[4]={164,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 491: { if (costume == 5) { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
     /* Bardock U.3 */
     case 492: { const unsigned char t[4]={MT_R(493),MT_R(494),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }

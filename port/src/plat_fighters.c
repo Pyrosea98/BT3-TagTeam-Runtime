@@ -956,10 +956,18 @@ static const char *costume_power_override(int chara, int costume) {
         if (chara == 199) return "280MM";
         if (chara == 329) return "560MM";
     }
+    {
+        const char *cvp = cv_power_override(chara, costume);
+        if (cvp != NULL) return cvp;
+    }
     return NULL;
 }
 
 int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
+    {
+        int cvhp = cv_hp_override(chara, costume);
+        if (cvhp > 0) return cvhp;
+    }
     if (chara == 443 && costume == 2) return 650000;
     if (chara == 528 && costume == 1) return 550000;
     if (chara == 66  && costume == 1) return 60000;
@@ -2232,6 +2240,25 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if ((currentChara == 445 || currentChara == 446) && (targetChara == 354 || targetChara == 358)) {
         return 0;
     }
+    /* What If v2 form restrictions by costume */
+    if (currentChara == 489 && targetChara == 557 && costume != 5) return 0;
+    if (currentChara == 490 && targetChara == 558 && costume != 4) return 0;
+    if (currentChara == 491 && targetChara == 559 && costume != 5) return 0;
+    if ((currentChara >= 3 && currentChara <= 6) && targetChara == 560 && costume != 5) return 0;
+    if ((currentChara == 159 || currentChara == 160 || currentChara == 163 || currentChara == 281) && targetChara == 561 && costume < 4) return 0;
+    if ((currentChara == 482 || currentChara == 483) && targetChara == 562 && costume < 5) return 0;
+    if ((currentChara == 484 || currentChara == 485) && targetChara == 563 && costume < 5) return 0;
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && targetChara == 564 && costume != 3) return 0;
+    if (currentChara == 17 && targetChara == 21 && costume == 3) return 0;
+    if ((currentChara == 46 || currentChara == 47) && targetChara == 565 && costume != 2) return 0;
+    if ((currentChara == 44 || currentChara == 45) && targetChara == 566 && costume != 3) return 0;
+    if ((currentChara == 48 || currentChara == 49 || currentChara == 50) && targetChara == 567 && costume != 0 && costume != 2) return 0;
+    if (currentChara == 77 && targetChara == 568 && costume < 2) return 0;
+    if (currentChara == 80 && targetChara == 569 && costume < 4) return 0;
+    if (currentChara == 121 && targetChara == 570 && costume != 4) return 0;
+    if (currentChara == 571 && targetChara == 572 && costume < 2) return 0;
+    if ((currentChara == 131 || currentChara == 132 || currentChara == 133) && (targetChara == 573 || targetChara == 574) && costume < 3) return 0;
+    if ((currentChara == 131 || currentChara == 132 || currentChara == 133 || currentChara == 573 || currentChara == 574) && targetChara == 575 && costume != 4) return 0;
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */

@@ -175,10 +175,11 @@ void Port_FormExhaustionTick(void) {
                               cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 534);
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
-                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555 || cid == 556);
+                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555 || cid == 556 ||
+                                 cid == 561 || cid == 573 || cid == 574 || cid == 575);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
-                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
+                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539 || cid == 577);
         int is_dai_ni_dankai = (norm == 33);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
@@ -187,15 +188,18 @@ void Port_FormExhaustionTick(void) {
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 372 || cid == 417 ||
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
-                       cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554);
+                       cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
+                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567);
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 314 || cid == 330 || cid == 346 ||
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
-                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530);
+                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 ||
+                       cid == 568 || cid == 569 || cid == 570 || cid == 572);
         int is_dai_san_dankai = (norm == 24 || norm == 27);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
+                                cid == 557 || cid == 558 || cid == 559 || cid == 560 ||
                                 (Port_IsBeta25() && cid == 232) ||
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
         int is_kaioken = (is_kaioken_heavy || cid == 396 || norm == 231);
@@ -468,6 +472,10 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 550) targetDest = (hpPct >= 40) ? 556 : 445; /* Trunks DBS Rage -> SSJ2 FP o Base */
                 else if (cid == 556) targetDest = (hpPct >= 40) ? 549 : 445; /* Trunks DBS SSJ2 FP -> SSJ2 o Base */
                 else if (cid == 555) targetDest = 112; /* Skinny Majin Buu -> Majin Buu */
+                else if (cid == 561) targetDest = (hpPct >= 40) ? 281 : 159; /* Future Gohan Definitivo -> SSJ3 o Base */
+                else if (cid == 573) targetDest = (hpPct >= 40) ? 133 : 131; /* Broly LSSJ2 -> LSSJ o Base */
+                else if (cid == 574) targetDest = (hpPct >= 40) ? 573 : 131; /* Broly LSSJ3 -> LSSJ2 o Base */
+                else if (cid == 575) targetDest = (hpPct >= 40) ? 574 : 131; /* Broly LSSJ4 -> LSSJ3 o Base */
             }
             else if (is_ssj2 && hpPct < 40) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */
@@ -483,6 +491,11 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 459) { toSsj1 = 458; toBase = 457; }
                 else if (cid == 472) { toSsj1 = 471; toBase = 470; }
                 else if (cid == 476) { toSsj1 = 475; toBase = 474; }
+                else if (cid == 562) { toSsj1 = 483; toBase = 482; }
+                else if (cid == 563) { toSsj1 = 485; toBase = 484; }
+                else if (cid == 565) { toSsj1 = 47;  toBase = 46;  }
+                else if (cid == 566) { toSsj1 = 45;  toBase = 44;  }
+                else if (cid == 567) { toSsj1 = 49;  toBase = 48;  }
                 else if (cid == 480) { toSsj1 = 479; toBase = 478; }
                 else if (cid == 494) { toSsj1 = 493; toBase = 492; }
                 else if (cid == 501) { toSsj1 = 500; toBase = 499; }
@@ -534,6 +547,11 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 511) targetDest = 510;
                 else if (cid == 517) targetDest = 516;
                 else if (cid == 530) targetDest = 529;
+                else if (cid == 568) targetDest = 77;
+                else if (cid == 569) targetDest = 80;
+                else if (cid == 570) targetDest = 121;
+                else if (cid == 572) targetDest = 571;
+                else if (cid == 577) targetDest = 576;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
