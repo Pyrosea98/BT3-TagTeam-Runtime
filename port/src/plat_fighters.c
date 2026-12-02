@@ -2137,6 +2137,15 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if ((currentChara >= 506 && currentChara <= 508) && costume != 4 && targetChara == 509) {
         return 0; /* Kakarotto U.13 Trajes 1..4 sin Ozaru Dorado (solo Traje 5) */
     }
+    if (currentChara >= 529 && currentChara <= 531 && costume == 0 && (targetChara == 531 || targetChara == 532)) {
+        return 0; /* Gohan (FnF) Traje 1 solo hasta SSJ */
+    }
+    if (currentChara >= 529 && currentChara <= 531 && costume == 1 && targetChara == 532) {
+        return 0; /* Gohan (FnF) Traje 2 solo hasta SSJ2 */
+    }
+    if (currentChara >= 535 && currentChara <= 538 && costume == 0 && targetChara == 539) {
+        return 0; /* Frost Traje 1 sin 100% (solo Traje 2) */
+    }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */

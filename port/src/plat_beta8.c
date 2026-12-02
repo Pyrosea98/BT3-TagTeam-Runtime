@@ -1506,6 +1506,9 @@ void Port_Beta8TraceTexture(unsigned epoch,unsigned long long tex0,unsigned gen,
 
 int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  { int mtT = mt_form_target(source, target); if (mtT >= 0) return mtT; }
+ if(source>=529&&source<=531&&costume==0&&(target==SX_R(531)||target==SX_R(532)||target==531||target==532))return 255;
+ if(source>=529&&source<=531&&costume==1&&(target==SX_R(532)||target==532))return 255;
+ if(source>=535&&source<=538&&costume==0&&(target==SX_R(539)||target==539))return 255;
  { int sxT = sx_resolve(source, target); if (sxT >= 0) return sxT; }
  if (source == 73 && costume == 4 && target == 199) return 314;
  if (source == 73 && costume == 1 && (target == 199 || target == 314 || target == 315)) return 255;
@@ -1936,6 +1939,9 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((base==367||base==368)&&costume!=1&&target==552)return 0;
  if((base==369||base==370||base==400)&&costume!=1&&target==553)return 0;
  if((base==371||base==372)&&costume!=1&&target==554)return 0;
+ if(base>=529&&base<=532&&costume==0&&(target==531||target==532))return 0;
+ if(base>=529&&base<=532&&costume==1&&target==532)return 0;
+ if(base>=535&&base<=539&&costume==0&&target==539)return 0;
  if(base==444&&costume==1&&(target==406||target==407))return 0;
  if(base==506&&costume!=4&&target==509)return 0;
  if(base==29){
