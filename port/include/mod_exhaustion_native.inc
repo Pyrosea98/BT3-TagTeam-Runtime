@@ -129,6 +129,7 @@ void Port_FormExhaustionTick(void) {
             sExhaustionCharaCooldown[c]--;
             if (sExhaustionCharaCooldown[c] == 0) {
                 fprintf(stderr, "bt3: form exhaustion: cooldown expired for chara %d\n", c);
+                battle_log("COOLDOWN-END chara=%d", c);
             }
         }
     }

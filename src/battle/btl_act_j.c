@@ -32,6 +32,7 @@ extern int Port_Beta8FormTarget(int source, int target);               /* port/s
 extern int Port_Beta8FormSlotTarget(int source, int slot, int target);
 extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara); /* ... with the free-slot SSJ4 link */
 extern int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
+static void battle_log(const char *fmt, ...);
 extern int Port_Beta8FusionPartnerMatches(int source, int candidate);
 extern void Port_TeamFillFusion(void *chr); /* port/src/plat_fighters.c: the extra allies into the stock team list */
 extern int Port_ModelUsable(int chara, int costume, int variant); /* port/src/plat_fighters.c: can the loader bind it? */
@@ -420,6 +421,20 @@ s32 BtlAct_CheckTransformInput(BtlActJChr *chr) {
     if (BtlAct_CanTransform(chr, index, 1, !BtlChar_TestFlag(chr, 0x10F))) {
         return BtlAct_QueueTransform(chr, index);
     }
+#ifdef PORT
+    {
+        s32 curC = BtlMember_GetActive(chr)->chara;
+        s32 tgtC = Port_Beta8FormSlotTargetForCostume(curC, BtlMember_GetActive(chr)->costume, (int)index, BtlParam_GetSlotId(chr, index));
+        extern int Port_IsFormExhausted(int);
+        extern int Port_IsFormAllowed(int, int, int);
+        battle_log("TRANSFORM-DENIED actor=%d from=%d slot=%d target=%d allowed=%d exhausted=%d blast=%d cost=%d",
+                   chr->player, curC, index, tgtC,
+                   Port_IsFormAllowed(curC, BtlMember_GetActive(chr)->costume, tgtC),
+                   Port_IsFormExhausted(tgtC),
+                   BtlMember_GetActiveGauge(chr) ? ct_read(BtlMember_GetActiveGauge(chr), 20) : -1,
+                   BtlParam_GetSlotCost(chr, index));
+    }
+#endif
     return 0;
 }
 
@@ -447,6 +462,8 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
     chr->form.index = index;
     chr->form.chara = chara;
 #ifdef PORT
+    battle_log("TRANSFORM-OK actor=%d from=%d to=%d slot=%d cost=%d",
+               chr->player, BtlMember_GetActive(chr)->chara, chara, index, cost);
     chr->form.costume = Port_Beta8TransformCostume(BtlMember_GetActive(chr)->chara,BtlMember_GetActive(chr)->costume,chara);
 #else
     chr->form.costume = BtlMember_GetActive(chr)->costume;
