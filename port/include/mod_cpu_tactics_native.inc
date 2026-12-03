@@ -282,7 +282,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     BtlActJChr *ally=BtlChar_Get(a);if(!ally||BtlChar_IsDead(ally))continue;
     BtlActJGauge *ag=BtlMember_GetActiveGauge(ally);if(!ag||ag->health<=0)continue;
     int aAct=BtlAct_GetCurrent(ally);
-    int inTrouble=(aAct>=193&&aAct<=235)||(aAct>=180&&aAct<=191)||(aAct>=280&&aAct<=350)||BtlAct_IsTechniqueId(aAct);
+    int inTrouble=(aAct>=193&&aAct<=235)||BtlAct_IsTechniqueId(aAct);
     if(!inTrouble)continue;
 
     int e,attacker=-1;
@@ -329,8 +329,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
 
    if(bestAttacker>=0){
-    sCpuAssistCooldown[i]=420;
-    *(int*)((unsigned char*)g+12)-=4000;
+    sCpuAssistCooldown[i]=600;
     if(bestDistSq<=15.0f*15.0f){
      BtlAct_SetQueue(c,0,40);
      fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) rushing to intercept enemy%d attacking ally%d\n",i,myTeam,bestAttacker,bestAlly);
@@ -589,7 +588,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(cost<=0&&!inFamily)continue;
   if(!BtlAct_CanTransform(c,k,1,1)){
    if((jump||wasExhausted)&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
-    int needBlast=BtlParam_GetSlotCost(c,k)*100000,curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
+    int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
     if(needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+240;}
    }
    if(!BtlAct_CanTransform(c,k,1,1))continue;
