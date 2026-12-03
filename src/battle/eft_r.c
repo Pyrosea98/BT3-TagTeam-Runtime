@@ -1124,6 +1124,9 @@ void EftKiBlast_SpawnParts(s32 objId, EftRTask *task, EftRSet *set, s32 reset) {
     s32 part;
     s32 sub;
 
+    if (set == NULL || set->mask == NULL) {
+        return;
+    }
     for (part = 0; part < 0x13; part++) {
         if (*set->mask & (1 << part)) {
             EftRPartDef *def = set->part[part].def;
@@ -1151,6 +1154,9 @@ void EftKiBlast_EndTrail(s32 objId, EftRTask *task, EftRSet *set) {
     EftKiBlast *w = task->work;
     s32 i;
 
+    if (set == NULL || set->mask == NULL) {
+        return;
+    }
     if (*set->mask & 0x20000) {
         EftRPart *part = &set->part[17];
         EftRPartDef *def = part->def;

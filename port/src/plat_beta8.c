@@ -916,8 +916,8 @@ int Port_Beta8FormList(int id, int *out, int max) {
     static const int sKidGotenForms[] = {46,47,565};
     static const int sKidTrunksForms[] = {44,45,566};
     static const int sKidGotenksForms[] = {48,49,567,50};
-    static const int sRaditzForms[] = {77,78,568};
-    static const int sNappaForms[] = {80,81,569};
+    static const int sRaditzForms[] = {77,188,568};
+    static const int sNappaForms[] = {80,175,569};
     static const int sTurlesForms[] = {121,196,570};
     static const int sBrolyForms[] = {131,132,133,573,574,575};
     const int *src = NULL;
@@ -1647,8 +1647,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if((source==46||source==47||source==565)&&costume==2&&(target==48||target==49||target==50||target==567))return 2;
  if((source==44||source==45||source==566)&&costume==3&&(target==48||target==49||target==50||target==567))return 2;
  if((source==578||source==579)&&target==580)return 0;
- if(source==77&&target==78)return 0;
- if(source==80&&target==81)return 0;
+ if(source==77&&target==188)return 0;
+ if(source==80&&target==175)return 0;
  if(sx_find(source)!=NULL||sx_find(target)!=NULL)return costume;
  if((source==328&&target==190)||(source==190&&target==328))return costume;
  if((source==326&&target==323)||(source==323&&target==326))return costume;
@@ -1997,10 +1997,10 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==49&&(costume==0||costume==2)){p[0x98]=SX_R(567);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=50;p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if(source==50&&(costume==0||costume==2)){p[0x9a]=SX_R(567);p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;}
  if(source==77&&costume<=1){for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=255;}
- if(source==77&&(costume==2||costume==3)){p[0x98]=78;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
+ if(source==77&&(costume==2||costume==3)){p[0x98]=188;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==77&&costume==4){p[0x98]=SX_R(568);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==80&&costume<=2){for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=255;}
- if(source==80&&(costume==3||costume==4)){p[0x98]=81;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
+ if(source==80&&(costume==3||costume==4)){p[0x98]=175;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==80&&costume==5){p[0x98]=SX_R(569);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==121&&costume==4){p[0x98]=SX_R(570);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==131&&costume>=3){p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
@@ -2076,12 +2076,12 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((base==48||base==49||base==50)&&target==567)return (costume==0||costume==2);
  if(base==77){
   if(costume<2)return 0;
-  if(costume<=3)return target==78;
+  if(costume<=3)return target==188;
   return target==568;
  }
  if(base==80){
   if(costume<=2)return 0;
-  if(costume<=4)return target==81;
+  if(costume<=4)return target==175;
   return target==569;
  }
  if(base==121&&target==570)return costume==4;

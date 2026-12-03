@@ -2256,12 +2256,12 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 77) {
         if (costume < 2) return 0;
         if (costume <= 3 && targetChara == 568) return 0;
-        if (costume >= 4 && targetChara == 78) return 0;
+        if (costume >= 4 && targetChara == 188) return 0;
     }
     if (currentChara == 80) {
         if (costume <= 2) return 0;
         if (costume <= 4 && targetChara == 569) return 0;
-        if (costume >= 5 && targetChara == 81) return 0;
+        if (costume >= 5 && targetChara == 175) return 0;
     }
     if (currentChara == 121 && targetChara == 570 && costume != 4) return 0;
     if (currentChara == 571 && targetChara == 572 && costume < 2) return 0;
