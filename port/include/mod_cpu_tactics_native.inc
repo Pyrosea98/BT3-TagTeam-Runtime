@@ -198,18 +198,14 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
      }
     }
     if(nearCount>=2){
-     extern s32 BtlAiMgr_GetLevel(s32);
-     int lvl=BtlAiMgr_GetLevel(i<2?i:1);
-     sCpuRetreatCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?140:240;
+     sCpuRetreatCooldown[i]=240;
      BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
     }
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
-   else if(act>=193 && act<=235 && ki>=10000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
-    extern s32 BtlAiMgr_GetLevel(s32);
-    int lvl=BtlAiMgr_GetLevel(i<2?i:1);
-    sCpuComboRescueCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?120:240;
+   else if(act>=193 && act<=235 && ki>=15000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+    sCpuComboRescueCooldown[i]=240;
     *(int*)((unsigned char*)g+12)-=5000;
     BtlAct_Request(c, 36); /* 0x24: BtlAct_VanishBehindHandler */
     fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);
@@ -270,7 +266,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
    int myKi=ct_read(g,12);
-   if(myKi<12000||sCpuAssistCooldown[i]>0)continue;
+   if(myKi<18000||sCpuAssistCooldown[i]>0)continue;
    int myAct=BtlAct_GetCurrent(c);
    if(!(myAct==11||myAct==0||myAct==10||myAct==12||myAct==13)||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
 
@@ -330,11 +326,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
 
    if(bestAttacker>=0){
-    {
-     extern s32 BtlAiMgr_GetLevel(s32);
-     int lvl=BtlAiMgr_GetLevel(i<2?i:1);
-     sCpuAssistCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?240:450;
-    }
+    sCpuAssistCooldown[i]=420;
     *(int*)((unsigned char*)g+12)-=4000;
     if(bestDistSq<=15.0f*15.0f){
      BtlAct_SetQueue(c,0,40);
@@ -392,9 +384,9 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   int passive=(act==0||act==10||act==11||act==12||act==13||act==0x37);
   if(!passive){sCpuStallTicks[i]=0;continue;}
   int ki=ct_read(g,12);
-  if(act==0x37&&ki<40000&&sCpuStallTicks[i]<75){sCpuStallTicks[i]++;continue;}
+  if(act==0x37&&ki<40000&&sCpuStallTicks[i]<180){sCpuStallTicks[i]++;continue;}
   sCpuStallTicks[i]++;
-  int limit=(act==0x37&&ki>=40000)?45:75;
+  int limit=(act==0x37)?((ki>=40000)?60:180):150;
   if(sCpuStallTicks[i]>=limit&&BtlChar_IsFree(c)){
    int tgt=Port_CamTarget(i);
    if(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt)){
