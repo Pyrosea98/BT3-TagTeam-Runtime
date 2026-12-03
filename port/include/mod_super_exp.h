@@ -73,7 +73,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 566,  45, 4, "Trunks (Nino) Super Saiyajin 2",             "2MM",    225000,  90000, 100000, 6,  44 },
     { 567,  49, 3, "Gotenks (Nino) Super Saiyajin 2",            "13MM",   285000, 100000, 100000, 7,  48 },
     { 568,  77, 5, "Raditz Super Saiyajin",                      "150M",   160000,  80000, 100000, 6,  77 },
-    { 569,  80, 7, "Nappa Super Saiyajin",                       "200M",   165000,  80000, 100000, 6,  80 },
+    { 569,  80, 6, "Nappa Super Saiyajin",                       "200M",   165000,  80000, 100000, 6,  80 },
     { 570, 121, 5, "Turles Super Saiyajin",                      "150M",   160000,  80000, 100000, 6, 121 },
     { 571,  79, 4, "Paragus",                                    "4.2K",    45000,  45000, 100000, 3,  -1 },
     { 572,  79, 4, "Paragus Super Saiyajin",                     "350M",   175000,  85000, 100000, 6, 571 },

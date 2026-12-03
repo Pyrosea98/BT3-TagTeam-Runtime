@@ -337,7 +337,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 77 && costume == 4) costume = 0;
-    if (chara == 80 && costume == 6) costume = 0;
+    if (chara == 80 && costume == 5) costume = 0;
     if ((chara == 159 || chara == 160 || chara == 163 || chara == 281) && costume == 4) costume = 3;
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
@@ -426,7 +426,7 @@ if (chara == 46 || chara == 47) { if (costume && (*costume < 0 || *costume >= 3)
 if (chara == 44 || chara == 45) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara >= 48 && chara <= 50) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 77) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
-if (chara == 80) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
+if (chara == 80) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
 if (chara == 121) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 131 && chara <= 133) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
@@ -1647,6 +1647,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if((source==46||source==47||source==565)&&costume==2&&(target==48||target==49||target==50||target==567))return 2;
  if((source==44||source==45||source==566)&&costume==3&&(target==48||target==49||target==50||target==567))return 2;
  if((source==578||source==579)&&target==580)return 0;
+ if(source==77&&target==78)return 0;
+ if(source==80&&target==81)return 0;
  if(sx_find(source)!=NULL||sx_find(target)!=NULL)return costume;
  if((source==328&&target==190)||(source==190&&target==328))return costume;
  if((source==326&&target==323)||(source==323&&target==326))return costume;
@@ -1994,10 +1996,12 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==48&&(costume==0||costume==2)){p[0x9a]=50;p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;p[0x99]=SX_R(567);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;}
  if(source==49&&(costume==0||costume==2)){p[0x98]=SX_R(567);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=50;p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if(source==50&&(costume==0||costume==2)){p[0x9a]=SX_R(567);p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;}
+ if(source==77&&costume<=1){for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=255;}
  if(source==77&&(costume==2||costume==3)){p[0x98]=78;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==77&&costume==4){p[0x98]=SX_R(568);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
- if(source==80&&costume>=2&&costume<=5){p[0x98]=81;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
- if(source==80&&costume==6){p[0x98]=SX_R(569);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
+ if(source==80&&costume<=2){for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=255;}
+ if(source==80&&(costume==3||costume==4)){p[0x98]=81;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
+ if(source==80&&costume==5){p[0x98]=SX_R(569);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==121&&costume==4){p[0x98]=SX_R(570);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==131&&costume>=3){p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
  if(source==133&&costume>=3){p[0x98]=SX_R(573);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(574);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
@@ -2017,7 +2021,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  else if(sx_find(logical)!=NULL){c=sx_find(logical)->voiceDonor;if(k>=4)k=0;}
  if((logical==159||logical==160||logical==163||logical==281)&&k>=4)k=3;
  if(logical==77&&k>=4)k=0;
- if(logical==80&&k>=6)k=0;
+ if(logical==80&&k>=4)k=0;
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
     have no exact BtlParam row. Combat borrows the donor's parameter block and
@@ -2076,8 +2080,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
   return target==568;
  }
  if(base==80){
-  if(costume<2)return 0;
-  if(costume<=5)return target==81;
+  if(costume<=2)return 0;
+  if(costume<=4)return target==81;
   return target==569;
  }
  if(base==121&&target==570)return costume==4;
@@ -2198,7 +2202,7 @@ if(c==565)return slot==2;
 if(c==566)return slot==3;
 if(c==567)return slot==0||slot==2;
 if(c==568)return slot==4;
-if(c==569)return slot==6;
+if(c==569)return slot==5;
 if(c==570)return slot==4;
 if(c==572)return slot>=2&&slot<4;
 if(c==573||c==574)return slot==3||slot==4;
@@ -2211,7 +2215,7 @@ if((c==46||c==47)&&slot>=0&&slot<3)return 1;
 if((c==44||c==45)&&slot>=0&&slot<4)return 1;
 if((c>=48&&c<=50)&&slot>=0&&slot<3)return 1;
 if(c==77&&slot>=0&&slot<5)return 1;
-if(c==80&&slot>=0&&slot<7)return 1;
+if(c==80&&slot>=0&&slot<6)return 1;
 if(c==121&&slot>=0&&slot<5)return 1;
 if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==323||c==324)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}

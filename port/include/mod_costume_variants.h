@@ -72,9 +72,9 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     {  77, 2, 49, NULL,   0 },
     {  77, 3, 50, NULL,   0 },
     {  77, 4, -1, "3M",   100000 },
-    {  80, 4, 53, NULL,   0 },
-    {  80, 5, 54, NULL,   0 },
-    {  80, 6, -1, "4M",   105000 },
+    {  80, 3, 53, NULL,   0 },
+    {  80, 4, 54, NULL,   0 },
+    {  80, 5, -1, "4M",   105000 },
     { 121, 4, 57, "3M",   100000 },
     { 131, 3, 58, "150M", 160000 },
     { 132, 3, 59, "7.5MM",270000 },
@@ -116,10 +116,10 @@ static inline const char *cv_power_override(int chara, int costume) {
     if (chara == 486 && costume == 2) return "9MM";
     if (chara == 487 && costume == 2) return "450MM";
     if (chara == 488 && costume == 2) return "3.6B";
-    if (chara == 48  && costume == 2) return "2MM";
-    if (chara == 49  && costume == 2) return "100MM";
-    if (chara == 50  && costume == 2) return "800MM";
-    if (chara == 567 && costume == 2) return "200MM";
+    if (chara == 48  && costume == 2) return "4MM";
+    if (chara == 49  && costume == 2) return "200MM";
+    if (chara == 50  && costume == 2) return "1.6B";
+    if (chara == 567 && costume == 2) return "400MM";
     if (chara == 571 && costume >= 2) return "7M";
     if (chara == 572 && costume >= 2) return "350M";
     if (chara == 573 && costume == 4) return "1B";
@@ -133,10 +133,10 @@ static inline int cv_hp_override(int chara, int costume) {
     if (chara == 486 && costume == 2) return 275000;
     if (chara == 487 && costume == 2) return 665000;
     if (chara == 488 && costume == 2) return 830000;
-    if (chara == 48  && costume == 2) return 225000;
-    if (chara == 49  && costume == 2) return 440000;
-    if (chara == 50  && costume == 2) return 740000;
-    if (chara == 567 && costume == 2) return 525000;
+    if (chara == 48  && costume == 2) return 250000;
+    if (chara == 49  && costume == 2) return 525000;
+    if (chara == 50  && costume == 2) return 780000;
+    if (chara == 567 && costume == 2) return 640000;
     if (chara == 571 && costume >= 2) return 110000;
     if (chara == 572 && costume >= 2) return 175000;
     if (chara == 573 && costume == 4) return 750000;
