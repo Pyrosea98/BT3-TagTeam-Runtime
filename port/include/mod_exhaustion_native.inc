@@ -564,6 +564,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 572) targetDest = 571;
                 else if (cid == 585) targetDest = 71;
                 else if (cid == 587) targetDest = 586;
+                else if (cid == 588) targetDest = 128;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {

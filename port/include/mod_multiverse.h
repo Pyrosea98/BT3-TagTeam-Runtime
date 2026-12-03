@@ -131,7 +131,7 @@ static inline int mt_form_target(int source, int target) {
     if (target < 0 || target == 255 || mt_find(source) == NULL) return -1;
     if (target == 254) return 455; /* raw token for Goku U18 KKx20 */
     if (target == 253) return 456; /* raw token for Goku U18 Control Total */
-    if (target >= 163 && target <= 193) return 557 + (target - 163); /* What If SX_R(557..587) */
+    if (target >= 163 && target <= 194) return 557 + (target - 163); /* What If SX_R(557..588) */
     if (target >= 1 && target <= MT_COUNT) return MT_FIRST_ID + target - 1; /* raw 1..72 -> 451..522 */
     return target;
 }

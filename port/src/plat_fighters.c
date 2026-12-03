@@ -2280,6 +2280,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (costume != 4 && targetChara == 585) return 0;
     }
     if (currentChara == 586 && targetChara == 587 && costume != 1) return 0;
+    if (currentChara == 128 && targetChara == 588 && costume != 2) return 0;
+    if (currentChara == 128 && costume == 2 && targetChara != 588) return 0;
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */

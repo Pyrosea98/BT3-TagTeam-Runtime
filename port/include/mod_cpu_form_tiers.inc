@@ -89,7 +89,7 @@ static void ct_tier(int chara,int *family,int *tier){
             default:return;
             }
         }
-        if(chara>=523&&chara<=587){
+        if(chara>=523&&chara<=588){
             switch(chara){
             case 529:*family=261;*tier=0;return;case 530:*family=261;*tier=1;return;case 531:*family=261;*tier=2;return;case 532:*family=261;*tier=3;return;
             case 533:*family=262;*tier=0;return;case 534:*family=262;*tier=1;return;
@@ -120,6 +120,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 584:*family=275;*tier=1;return;
             case 585:*family=38;*tier=1;return;
             case 586:*family=276;*tier=0;return;case 587:*family=276;*tier=1;return;
+            case 588:*family=277;*tier=1;return;
             default:return;
             }
         }
@@ -208,6 +209,7 @@ case 91:*family=41;*tier=0;break;
 case 92:*family=41;*tier=1;break;
 case 93:*family=41;*tier=2;break;
 case 94:*family=41;*tier=3;break;
+case 128:*family=277;*tier=0;break;
 case 95:*family=41;*tier=4;break;
 case 98:*family=37;*tier=0;break;
 case 99:*family=37;*tier=0;break;
