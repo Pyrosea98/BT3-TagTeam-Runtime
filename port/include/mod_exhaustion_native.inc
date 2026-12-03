@@ -207,11 +207,15 @@ void Port_FormExhaustionTick(void) {
         int is_experienced_ssj2 = (cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
-                                   cid == 419 || cid == 346 || cid == 441 || cid == 448 || cid == 450 ||
-                                   cid == 452 || cid == 458 || cid == 475 || cid == 487);
-        int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 || cid == 488 ||
+                                   cid == 419 || cid == 346 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
+                                   cid == 452 || cid == 458 || cid == 475 || cid == 530 ||
+                                   ((cid == 483 || cid == 485) && m->costume >= 5) ||
+                                   (cid == 487 && m->costume == 2));
+        int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 ||
+                                   (cid == 488 && m->costume == 2) ||
                                    norm == 149 || norm == 222 || norm == 229);
-        int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364);
+        int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
+                                      cid == 557 || cid == 558 || cid == 559);
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
@@ -481,8 +485,9 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 573) targetDest = (hpPct >= 40) ? 133 : 131; /* Broly LSSJ2 -> LSSJ o Base */
                 else if (cid == 574) targetDest = (hpPct >= 40) ? 573 : 131; /* Broly LSSJ3 -> LSSJ2 o Base */
                 else if (cid == 575) targetDest = (hpPct >= 40) ? 574 : 131; /* Broly LSSJ4 -> LSSJ3 o Base */
+                else if (cid == 577) targetDest = 576; /* Hildegarn Forma Final -> Primera Forma */
             }
-            else if (is_ssj2 && hpPct < 40) {
+            else if (is_ssj2 && (hpPct < 45 || guaranteed || bigHit >= 18)) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */
                 int toSsj1 = -1, toBase = -1;
                 if (cid == 5) { toSsj1 = 4; toBase = 3; }
@@ -513,7 +518,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 554) { toSsj1 = 372; toBase = 371; }
                 if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
-            else if (is_ssj1 && hpPct < 30) {
+            else if (is_ssj1 && (hpPct < 35 || guaranteed || bigHit >= 18)) {
                 /* Standard SSJ1 collapses to Base when battered (< 25% HP) */
                 if (cid == 4) targetDest = 3;
                 else if (cid == 18) targetDest = 17;
@@ -556,7 +561,6 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 569) targetDest = 80;
                 else if (cid == 570) targetDest = 121;
                 else if (cid == 572) targetDest = 571;
-                else if (cid == 577) targetDest = 576;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
