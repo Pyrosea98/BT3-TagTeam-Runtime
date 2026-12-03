@@ -196,10 +196,11 @@ void Port_FormExhaustionTick(void) {
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 ||
-                       cid == 568 || cid == 569 || cid == 570 || cid == 572);
+                       cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587);
         int is_dai_san_dankai = (norm == 24 || norm == 27);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 cid == 557 || cid == 558 || cid == 559 || cid == 560 ||
+                                cid == 581 || cid == 582 || cid == 583 || cid == 584 ||
                                 (Port_IsBeta25() && cid == 232) ||
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
         int is_kaioken = (is_kaioken_heavy || cid == 396 || norm == 231);
@@ -561,6 +562,8 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 569) targetDest = 80;
                 else if (cid == 570) targetDest = 121;
                 else if (cid == 572) targetDest = 571;
+                else if (cid == 585) targetDest = 71;
+                else if (cid == 587) targetDest = 586;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {

@@ -2271,6 +2271,15 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 571 && targetChara == 572 && costume < 2) return 0;
     if ((currentChara == 131 || currentChara == 132 || currentChara == 133) && (targetChara == 573 || targetChara == 574) && costume < 3) return 0;
     if ((currentChara == 131 || currentChara == 132 || currentChara == 133 || currentChara == 573 || currentChara == 574) && targetChara == 575 && costume != 4) return 0;
+    if (currentChara == 25 && targetChara == 581 && costume != 3) return 0;
+    if (currentChara == 27 && targetChara == 582 && costume != 3) return 0;
+    if (currentChara == 26 && targetChara == 583 && costume != 2) return 0;
+    if (currentChara == 28 && targetChara == 584 && costume != 3) return 0;
+    if (currentChara == 71) {
+        if (costume == 4 && targetChara != 585) return 0;
+        if (costume != 4 && targetChara == 585) return 0;
+    }
+    if (currentChara == 586 && targetChara == 587 && costume != 1) return 0;
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
            Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */
