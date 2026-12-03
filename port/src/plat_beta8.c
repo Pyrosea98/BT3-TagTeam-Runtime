@@ -1347,8 +1347,8 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
 
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) {
     if(Port_IsBeta25())return result;
-    if (((source == 482 || source == 483) && (partner == 484 || partner == 485)) ||
-        ((source == 484 || source == 485) && (partner == 482 || partner == 483))) {
+    if (((source == 482 || source == 483 || source == 562) && (partner == 484 || partner == 485 || partner == 563)) ||
+        ((source == 484 || source == 485 || source == 563) && (partner == 482 || partner == 483 || partner == 562))) {
         if (result == 487 || result == 49) return 487;
         if (result == 488 || result == 50) return 488;
         return 486;
