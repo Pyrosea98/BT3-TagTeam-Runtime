@@ -1664,6 +1664,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source==123&&costume==0&&target==124)return 255;
  if(source==284&&target==46)return 13;
  if(source==107&&costume==3&&target==108)return 255;
+ if((source>=3&&source<=6)&&costume!=4&&target==200)return 255;
  return Port_Beta8FormTarget(source,target);
 }
 int Port_Beta8FormSlotTargetForCostume(int source,int costume,int slot,int target){
@@ -1701,6 +1702,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if(source==11&&target==180&&costume==3)return 0;
  if(target==202&&costume==3)return 2;
  if(source==202&&target==34&&costume==2)return 3;
+ if((source>=3&&source<=6)&&costume==4&&target==200)return 3;
+ if(source==200&&costume==3&&(target>=3&&target<=6))return 4;
  if((source==39||source==40||source==312||source==313)&&(target==39||target==40||target==312||target==313))return costume;
  if((source==73||source==314||source==315||source==199||source==329)&&(target==73||target==314||target==315||target==199||target==329))return costume;
  if((source==159||source==160||source==163||source==281)&&(target==159||target==160||target==163||target==281))return costume;
@@ -2022,6 +2025,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==112&&costume==3){p[0x98]=SX_R(555);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  /* What If v2 form slots for existing fighters */
  if(source==3&&costume==5){p[0x9b]=SX_R(560);p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;}
+ if((source>=3&&source<=6)&&costume==4){p[0x9b]=200;p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;}
  if(source==159&&costume>=4){p[0x9b]=SX_R(561);p[0x9f]=2;p[0xa3]=0;p[0xa7]=2;}
  if(source==281&&costume>=4){p[0x98]=SX_R(561);p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==17&&costume==3){p[0x9a]=SX_R(564);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
@@ -2112,6 +2116,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==490){if(target==558)return costume>=4;}
  if(base==491){if(target==559)return costume>=5;}
  if((base>=3&&base<=6)&&target==560)return costume==5;
+ if((base>=3&&base<=6)&&target==200)return costume==4;
  if((base==159||base==160||base==163||base==281)&&costume<=1&&(target==160))return 1;
  if((base==159||base==160||base==163||base==281)&&costume==2&&(target==160||target==163))return 1;
  if((base==159||base==160||base==163||base==281)&&costume==3&&(target==160||target==163||target==281))return 1;
