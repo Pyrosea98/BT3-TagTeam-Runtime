@@ -226,7 +226,7 @@ void BtlChange_SetLoaded(void) {
 s32 BtlChange_IsLoadedFor(s32 player) {
     BtlChangeQueue *q = &gBtlChars->change;
 
-    if (q->cur == NULL) {
+    if (q->cur == NULL || q->state == BTL_CHANGE_DONE) {
         return 0;
     }
     if (q->cur->player != player) {
@@ -264,7 +264,7 @@ s32 BtlChange_GetPlayer(void) {
 void BtlChange_SetReady(s32 player) {
     BtlChangeQueue *q = &gBtlChars->change;
 
-    if (q->cur != NULL && q->cur->player == player) {
+    if (q->cur != NULL && q->cur->player == player && q->state != BTL_CHANGE_DONE) {
         q->state = BTL_CHANGE_READY;
     }
 }
