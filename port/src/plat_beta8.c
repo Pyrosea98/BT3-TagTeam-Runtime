@@ -336,6 +336,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
+    if (chara == 60 && costume == 2) costume = 0;
     if (chara == 77 && costume == 4) costume = 0;
     if (chara == 80 && costume == 5) costume = 0;
     if ((chara == 159 || chara == 160 || chara == 163 || chara == 281) && costume == 4) costume = 3;
@@ -427,6 +428,7 @@ if (chara == 44 || chara == 45) { if (costume && (*costume < 0 || *costume >= 4)
 if (chara >= 48 && chara <= 50) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 77) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 80) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
+if (chara == 60) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 121) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 131 && chara <= 133) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
@@ -2027,6 +2029,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if((logical==159||logical==160||logical==163||logical==281)&&k>=4)k=3;
  if(logical==77&&k>=4)k=0;
  if(logical==80&&k>=4)k=0;
+ if(logical==60&&k>=2)k=0;
  if(logical>=131&&logical<=133&&k>=3)k=0;
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
@@ -2223,6 +2226,7 @@ if((c==44||c==45)&&slot>=0&&slot<4)return 1;
 if((c>=48&&c<=50)&&slot>=0&&slot<3)return 1;
 if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
+if(c==60&&slot>=0&&slot<3)return 1;
 if(c==121&&slot>=0&&slot<5)return 1;
 if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==323||c==324)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
