@@ -207,8 +207,8 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     }
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
-   else if(act>=193 && act<=235 && ki>=20000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
-    sCpuComboRescueCooldown[i]=480;
+   else if(act>=193 && act<=235 && ki>=25000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+    sCpuComboRescueCooldown[i]=600;
     *(int*)((unsigned char*)g+12)-=5000;
     BtlAct_Request(c, 36); /* 0x24: BtlAct_VanishBehindHandler */
     fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);
@@ -269,7 +269,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
    int myKi=ct_read(g,12);
-   if(myKi<18000||sCpuAssistCooldown[i]>0)continue;
+   if(myKi<25000||sCpuAssistCooldown[i]>0)continue;
    int myAct=BtlAct_GetCurrent(c);
    if(!(myAct==11||myAct==0||myAct==10||myAct==12||myAct==13)||ct_read(c,0x94c)!=-1||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
 
@@ -328,23 +328,15 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     }
    }
 
-   if(bestAttacker>=0){
-    sCpuAssistCooldown[i]=600;
-    if(bestDistSq<=15.0f*15.0f){
-     BtlAct_SetQueue(c,0,40);
-     fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) rushing to intercept enemy%d attacking ally%d\n",i,myTeam,bestAttacker,bestAlly);
-    } else {
-     int slot=-1;
-     if(BtlAct_CanUseSkill(c,0))slot=0;
-     else if(BtlAct_CanUseSkill(c,1))slot=1;
-     if(slot>=0){
-      int bAct=BtlAct_GetSkillAction(c,slot);
-      BtlAct_SetQueue(c,0,bAct);
-      fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) firing skill%d to intercept enemy%d attacking ally%d\n",i,myTeam,bAct,bestAttacker,bestAlly);
-     } else {
-      BtlAct_SetQueue(c,0,39);
-      fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) firing ki blast to intercept enemy%d attacking ally%d\n",i,myTeam,bestAttacker,bestAlly);
-     }
+   if(bestAttacker>=0 && bestDistSq<=40.0f*40.0f){
+    int slot=-1;
+    if(BtlAct_CanUseSkill(c,0))slot=0;
+    else if(BtlAct_CanUseSkill(c,1))slot=1;
+    if(slot>=0){
+     int bAct=BtlAct_GetSkillAction(c,slot);
+     sCpuAssistCooldown[i]=600;
+     BtlAct_SetQueue(c,0,bAct);
+     fprintf(stderr,"bt3: cpu team assist: actor%d (team %d) firing skill%d to intercept enemy%d attacking ally%d\n",i,myTeam,bAct,bestAttacker,bestAlly);
     }
    }
   }
