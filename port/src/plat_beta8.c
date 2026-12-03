@@ -1288,6 +1288,7 @@ int Port_Beta8PatchFormParam(int chara, void *param) { if(Port_IsBeta25())return
 int Port_Beta8FormTarget(int source, int target) {
     if(Port_IsBeta25())return target;
     { int mtT = mt_form_target(source, target); if (mtT >= 0) return mtT; }
+    { int sxT = sx_resolve(source, target); if (sxT >= 0) return sxT; }
     if((source==73||source==314||source==315)&&target==243)return 329;
     if(source==39||source==40||source==312||source==313){if(target==74)return 312;if(target==193)return 313;}
     if(source==73||source==176||source==199||source==314||source==315){if(target==165)return 314;if(target==232)return 315;}
@@ -1987,8 +1988,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==48&&(costume==0||costume==2)){p[0x9a]=50;p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;p[0x99]=SX_R(567);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;}
  if(source==49&&(costume==0||costume==2)){p[0x98]=SX_R(567);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=50;p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if(source==50&&(costume==0||costume==2)){p[0x9a]=SX_R(567);p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;}
- if(source==77&&costume>=2){p[0x98]=SX_R(568);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
- if(source==80&&costume>=4){p[0x98]=SX_R(569);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+ if(source==77&&costume>=2){p[0x99]=SX_R(568);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
+ if(source==80&&costume>=4){p[0x99]=SX_R(569);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if(source==121&&costume==4){p[0x98]=SX_R(570);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==131&&costume>=3){p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
  if(source==133&&costume>=3){p[0x98]=SX_R(573);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(574);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
@@ -2004,8 +2005,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
 static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  int c=logical,k=outfit,i;const B8Alias*a;
  if(logical>=330&&logical<=417)c=3;
- else if(mt_find(logical)!=NULL)c=mt_find(logical)->voiceDonor;
- else if(sx_find(logical)!=NULL)c=sx_find(logical)->voiceDonor;
+ else if(mt_find(logical)!=NULL){c=mt_find(logical)->voiceDonor;if(k>=4)k=0;}
+ else if(sx_find(logical)!=NULL){c=sx_find(logical)->voiceDonor;if(k>=4)k=0;}
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
     have no exact BtlParam row. Combat borrows the donor's parameter block and
@@ -2014,12 +2015,12 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
   c=logical==213?134:145;
   for(i=0;i<sCount;i++)if((int)sRows[i].chara==c&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount){
    extern void Port_PatchSkillText(int,int,void*,void*);
-   memcpy(out,sParams+sRows[i].param*256,256);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
+   memcpy(out,sParams+sRows[i].param*256,256);Port_Beta8PatchCostumeFormParam(logical,outfit,out);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
   }
  }
  for(i=0;i<sCount;i++)if((int)sRows[i].chara==c&&(int)sRows[i].costume==k&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount){
   extern void Port_PatchSkillText(int,int,void*,void*);
-  memcpy(out,sParams+sRows[i].param*256,256);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
+  memcpy(out,sParams+sRows[i].param*256,256);Port_Beta8PatchCostumeFormParam(logical,outfit,out);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
  }
  return 0;
 }
