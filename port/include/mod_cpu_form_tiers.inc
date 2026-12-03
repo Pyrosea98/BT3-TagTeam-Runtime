@@ -113,6 +113,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 571:*family=267;*tier=0;return;case 572:*family=267;*tier=1;return;
             case 573:*family=56;*tier=3;return;case 574:*family=56;*tier=4;return;case 575:*family=56;*tier=5;return;
             case 576:*family=268;*tier=0;return;case 577:*family=268;*tier=1;return;
+            case 578:*family=269;*tier=0;return;case 579:*family=270;*tier=0;return;case 580:*family=271;*tier=0;return;
             default:return;
             }
         }

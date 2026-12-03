@@ -167,7 +167,7 @@ void Port_FormExhaustionTick(void) {
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 222 || norm == 229 || norm == 237 ||
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 ||
-                       cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502);
+                       cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
         int is_blue_divine = (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                               norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
@@ -373,6 +373,7 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 310) { targetDest = (hpPct >= 40) ? 309 : 29;
                 } else if (cid == 313) { targetDest = (hpPct >= 40) ? 312 : 39;
                 } else if (cid == 315) { targetDest = (hpPct >= 40) ? 314 : 73;
+                } else if (cid == 564) { targetDest = (hpPct >= 40) ? 19 : 17;
                 }
             }
             else if (is_hyper_divine) {
