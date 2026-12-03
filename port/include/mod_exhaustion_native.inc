@@ -339,8 +339,12 @@ void Port_FormExhaustionTick(void) {
 
             if (is_ssj3) {
                 if (cid == 50) {
-                    /* Gotenks SSJ3: stock has no SSJ2 -> SSJ1 or Base */
-                    targetDest = (hpPct >= 35) ? 49 : 48;
+                    int cost = BtlMember_GetActive(chr)->costume;
+                    if (cost == 0 || cost == 2) {
+                        targetDest = (hpPct >= 50) ? 567 : (hpPct >= 25) ? 49 : 48;
+                    } else {
+                        targetDest = (hpPct >= 35) ? 49 : 48;
+                    }
                 } else if (cid == 6) {
                     /* Goku (Fin) SSJ3: Combined formula */
                     if (hpPct >= 50) targetDest = 5; /* SSJ2 (100%) */
