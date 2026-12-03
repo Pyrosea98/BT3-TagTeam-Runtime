@@ -2005,7 +2005,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==80&&(costume==3||costume==4)){p[0x98]=175;p[0x9c]=1;p[0xa0]=0;p[0xa4]=3;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==80&&costume==5){p[0x98]=SX_R(569);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==121&&costume==4){p[0x98]=SX_R(570);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
- if(source==131&&costume>=3){p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
+ if(source==131&&costume>=3){p[0x98]=132;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=133;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;p[0xac]=0;}
+ if(source==132&&costume>=3){p[0x98]=133;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(573);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9b]=131;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
  if(source==133&&costume>=3){p[0x98]=SX_R(573);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(574);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if((source==46||source==47)&&costume==2){const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=44;p[0xBA+4*j]=44;p[0xBA+4*j+1]=45;p[0xBA+4*j+2]=SX_R(566);}}
  if((source==44||source==45)&&costume==3){const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=46;p[0xBA+4*j]=46;p[0xBA+4*j+1]=47;p[0xBA+4*j+2]=SX_R(565);}}
@@ -2024,6 +2025,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if((logical==159||logical==160||logical==163||logical==281)&&k>=4)k=3;
  if(logical==77&&k>=4)k=0;
  if(logical==80&&k>=4)k=0;
+ if(logical>=131&&logical<=133&&k>=3)k=0;
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
     have no exact BtlParam row. Combat borrows the donor's parameter block and
@@ -2089,6 +2091,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==121&&target==570)return costume==4;
  if(base==121&&target==196&&costume==4)return 0;
  if(base==571&&target==572)return costume>=2;
+ if((base==131||base==132||base==133)&&(target==131||target==132||target==133))return 1;
  if((base==131||base==132||base==133)&&(target==573||target==574))return costume>=3;
  if((base==131||base==132||base==133||base==573||base==574)&&target==575)return costume==4;
  if(base==576&&target==577)return 1;
