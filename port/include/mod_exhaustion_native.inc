@@ -217,12 +217,16 @@ void Port_FormExhaustionTick(void) {
                                    norm == 149 || norm == 222 || norm == 229);
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
                                       cid == 557 || cid == 558 || cid == 559);
+        int is_full_control = (norm == 21 || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
+                               cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
+                               cid == 348 || cid == 431 || cid == 127 || cid == 588 ||
+                               (cid >= 3 && cid <= 5 && m->costume == 2));
         int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
               SSJ3, Dai Ni Dankai, Cell SP (150/s, experienced 120/s) > Blue/UI/Divine (120/s) > SSJ God & SSJ2 (90/s) >
-              Definitivo/Control Total/LSSJ/Unique/Experienced SSJ2 (60/s) > SSJ1 (45/s) > Mastered SSJ1 (30/s). */
+              Control Total/LSSJ/Unique/Experienced SSJ2 (60/s) > SSJ1 (45/s) > Mastered SSJ1 (30/s) > Full Control (15/s). */
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[12];
             int step = 0, period = 1;
@@ -230,6 +234,7 @@ void Port_FormExhaustionTick(void) {
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = 4; period = 1; }
+            else if (is_full_control) { step = 1; period = 2; }
             else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 3; period = 1; }
             else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 2; period = 1; }
             else if (is_ssj1) {
@@ -264,7 +269,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = 900; /* ~30s active combat so collapsed fighter stays down */
+                        sExhaustionCharaCooldown[cid] = (is_full_control || is_experienced_ssj1 || is_experienced_ssj2) ? 450 : 900; /* 15s mastered / 30s standard */
                         sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
@@ -284,6 +289,7 @@ void Port_FormExhaustionTick(void) {
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { techCost = 18000; fusionCut = 18; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { techCost = 15000; fusionCut = 18; }
             else if (is_blue_divine) { techCost = 12000; fusionCut = 15; }
+            else if (is_full_control) { techCost = 3000; fusionCut = 4; }
             else if (is_ssj_god || is_ssj2) { techCost = 8000; fusionCut = 10; }
             else if (is_unique_control || is_ssj1 || is_extreme_tier) { techCost = 5000; fusionCut = 5; }
             if (techCost > 0) {
@@ -312,6 +318,10 @@ void Port_FormExhaustionTick(void) {
         int unstable = (ki < 1500 || sFormStamina[i] < 45000 || bigHit >= 18);
         if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
+            if (is_full_control && hpPct >= 55 && sFormStamina[i] > 0 && bigHit < 25) {
+                sBigHitTrigger[i] = 0;
+                continue;
+            }
             int guaranteed = (sFormStamina[i] <= 0 && ki < 500);
             int rollPass = guaranteed;
             int prob = 100;
@@ -322,6 +332,7 @@ void Port_FormExhaustionTick(void) {
                 else if (ki < 1500) prob += 12;
                 if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_san_dankai || is_dai_ni_dankai) prob += 10;
                 else if (is_blue_divine) prob += 5;
+                else if (is_full_control) prob -= 18;
                 else if (is_experienced_ssj1 || is_experienced_ssj2 || is_unique_control) prob -= 10;
                 prob += sRecentShock[i] / 2;
                 if (bigHit >= 18) prob += (bigHit / 3);

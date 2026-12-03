@@ -62,7 +62,12 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  /* Bounded combat age; keep remaining deadlines when rebasing after many hours. */
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
- if(sCpuTactics[i].age>=sCpuTactics[i].nextEval&&BtlChar_IsFree(c)){int slot=Port_CpuTransformSlot(c);if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);if(result){extern int Port_WasActorExhausted(int);extern int BtlAct_GetQueued(BtlActJChr*);if(Port_WasActorExhausted(i))BtlAct_Request(c,BtlAct_GetQueued(c));}}}
+ {extern int Port_WasActorExhausted(int);int ex=Port_WasActorExhausted(i);
+  if((sCpuTactics[i].age>=sCpuTactics[i].nextEval||(ex&&sCpuTactics[i].age>=sCpuTactics[i].nextTransform))&&BtlChar_IsFree(c)){
+   if(ex)sCpuTactics[i].nextEval=sCpuTactics[i].age;
+   int slot=Port_CpuTransformSlot(c);
+   if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);if(result&&ex){extern int BtlAct_GetQueued(BtlActJChr*);BtlAct_Request(c,BtlAct_GetQueued(c));}}
+  }}
  }
  if(Port_Setting("cpu_fury_pride_fusion",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
@@ -538,8 +543,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f) return -1;
   }
  }
- action=BtlAct_GetCurrent(c);if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15&&!(wasExhausted&&action==0x37))||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
- for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)return -1;
+ action=BtlAct_GetCurrent(c);if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15&&!(wasExhausted&&(action==0x37||action==27||action==40)))||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
+ if(!wasExhausted){for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)return -1;}
  if(ct_read(c,0xd98)||ct_read(c,0xdac)||ct_read(c,0xdb8))return -1;
  /* Otra pelea / otro rival: lo probado y el tiempo en la forma no valen. */
  if(s->target!=target){s->target=target;s->triedSlot=0;s->lastBaseSlot=0;s->reverts=0;s->formAge=0;s->formChara=current;}
@@ -583,7 +588,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
     if(needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+240;}
    }
-   if(!BtlAct_CanTransform(c,k,1,1))continue;
+   if(!BtlAct_CanTransform(c,k,1,1)){
+    if(wasExhausted&&inFamily&&(s->age%120)==0)fprintf(stderr,"bt3: cpu retransform blocked: actor%d %d->%d (slot%d cost%d blast%d/%d can0=%d)\n",who,current,dest,k,BtlParam_GetSlotCost(c,k),ct_read(g,20),ct_read(g,24),BtlAct_CanTransform(c,k,0,1));
+    continue;
+   }
   }
   if(tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
   pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
