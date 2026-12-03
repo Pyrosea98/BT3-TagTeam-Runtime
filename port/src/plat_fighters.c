@@ -921,6 +921,7 @@ static const char *costume_power_override(int chara, int costume) {
     const CostumeVariantEntry *cv = cv_find(chara, costume);
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
     if (chara == 443 && costume == 2) return "400B";
+    if ((chara == 60 || chara == 423) && costume == 1) return "60B";
     if (chara == 528 && costume == 1) return "12.000B";
     if (chara == 445) return "110M";
     if (chara == 446) return "5.5MM";
@@ -969,6 +970,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (cvhp > 0) return cvhp;
     }
     if (chara == 443 && costume == 2) return 650000;
+    if ((chara == 60 || chara == 423) && costume == 1) return 650000;
     if (chara == 528 && costume == 1) return 550000;
     if (chara == 66  && costume == 1) return 60000;
     if (chara == 191 && costume == 1) return 80000;

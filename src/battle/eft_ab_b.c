@@ -70,6 +70,9 @@ void EftTransform_SpawnParts(s32 objId, EftAbTask *task, EftAbSet *set) {
     s32 part;
     s32 sub;
 
+    if (set == NULL || set->mask == NULL) {
+        return;
+    }
     for (part = 0; part < 0x13; part++) {
         if (*set->mask & (1 << part)) {
             EftAbPartDef *def = set->part[part].def;

@@ -480,6 +480,7 @@ int Port_AiDonorChara(int chara) {
 }
 int Port_Beta8VoiceFileId(int chara,int language){
 if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
+ if(chara==449||chara==450||chara==431||chara==432||chara==433||chara==384)return -1;
  if(chara>=330&&chara<=417)return Port_Beta25FileIdDirect(chara-330+165,0,0,6);
  if(chara>=418&&chara<=450){
   int slot=b25_stock_slot(chara);
@@ -872,6 +873,7 @@ void Port_Beta8FreeChipBundle(void *data){b8_game_bundle_free(data);}
    and the stock member-face file, which only exist for ids 0..160. */
 int Port_Beta8StockAlias(int chara) {
     if(Port_IsBeta25())return -1;
+    if(chara==449||chara==450||chara==431||chara==432||chara==433||chara==384)return 53;
     if(chara>=418&&chara<=450)return b25_stock_slot(chara);
     { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) return mt->voiceDonor; }
     { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) return sx->voiceDonor; }
