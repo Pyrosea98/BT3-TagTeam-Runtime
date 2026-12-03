@@ -35,7 +35,7 @@ static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].
 static void ms_refresh_forms(MsView*v,int source,int outfit,int keep){
  int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,count=0;
  if(!n){n=sMsCatalog[v->cursor].formCount;if(n>MS_FORMS)n=MS_FORMS;for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
- for(i=0;i<n;i++)if(Port_Beta8FormAllowed(source,outfit,all[i])&&Port_ModSelectCostumeOk(all[i],0))v->forms[count++]=all[i];
+ for(i=0;i<n;i++){int tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);if(Port_Beta8FormAllowed(source,outfit,all[i])&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
  v->form_count=count;v->form_cursor=0;for(i=0;i<count;i++)if(v->forms[i]==keep)v->form_cursor=i;
 }
 static int ms_view_chara(const MsView *v){return v->phase==0?-1:v->phase==3?v->pick[0].chara:v->phase==2?v->forms[v->form_cursor]:v->roster[v->cursor];}
@@ -458,7 +458,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      for(i=0;i<v.form_count;i++)v.forms[i]=sMsCatalog[v.cursor].form[i];
      }
      /* Never offer a form whose model is missing. */
-     {int n=0,f;for(f=0;f<v.form_count;f++)if(Port_Beta8FormAllowed(v.roster[v.cursor],v.costume,v.forms[f])&&Port_ModSelectCostumeOk(v.forms[f],0))v.forms[n++]=v.forms[f];v.form_count=n;}
+     {int n=0,f;for(f=0;f<v.form_count;f++){int tc=v.forms[f]==v.roster[v.cursor]?v.costume:Port_Beta8TransformCostume(v.roster[v.cursor],v.costume,v.forms[f]);if(Port_Beta8FormAllowed(v.roster[v.cursor],v.costume,v.forms[f])&&Port_ModSelectCostumeOk(v.forms[f],tc))v.forms[n++]=v.forms[f];}v.form_count=n;}
      if(v.form_count>0){
       MsLastPick *last=ms_last_pick(&v,v.slot);
       v.form_cursor=0;v.phase=2;

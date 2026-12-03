@@ -2057,6 +2057,9 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==490){if(target==558)return costume>=4;}
  if(base==491){if(target==559)return costume>=5;}
  if((base>=3&&base<=6)&&target==560)return costume==5;
+ if((base==159||base==160||base==163||base==281)&&costume<=1&&(target==160))return 1;
+ if((base==159||base==160||base==163||base==281)&&costume==2&&(target==160||target==163))return 1;
+ if((base==159||base==160||base==163||base==281)&&costume==3&&(target==160||target==163||target==281))return 1;
  if((base==159||base==160||base==163||base==281)&&costume==4&&(target==160||target==163||target==281||target==561))return 1;
  if((base==159||base==160||base==163||base==281)&&target==561)return costume==4;
  if((base==482||base==483)&&target==562)return costume>=5;
