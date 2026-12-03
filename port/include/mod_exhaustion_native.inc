@@ -221,7 +221,10 @@ void Port_FormExhaustionTick(void) {
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 431 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
-        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
+        int is_biological_form = ((cid >= 92 && cid <= 94) || (cid >= 436 && cid <= 438) ||
+                                  (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
+                                  cid == 127 || cid == 588 || cid == 106 || cid == 107);
+        int is_extreme_tier = (!is_biological_form && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
@@ -234,6 +237,7 @@ void Port_FormExhaustionTick(void) {
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = 4; period = 1; }
+            else if (is_biological_form) { step = 0; period = 1; }
             else if (is_full_control) { step = 1; period = 2; }
             else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 3; period = 1; }
             else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 2; period = 1; }
@@ -315,7 +319,7 @@ void Port_FormExhaustionTick(void) {
         }
 
         /* Weighted RNG collapse driven by form stamina, Ki, and heavy-hit/Ultimate damage */
-        int unstable = (ki < 1500 || sFormStamina[i] < 45000 || bigHit >= 18);
+        int unstable = (!is_biological_form && (ki < 1500 || sFormStamina[i] < 45000 || bigHit >= 18));
         if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
             if (is_full_control && hpPct >= 55 && sFormStamina[i] > 0 && bigHit < 25) {

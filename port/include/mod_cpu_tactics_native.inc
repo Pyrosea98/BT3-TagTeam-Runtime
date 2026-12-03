@@ -543,9 +543,14 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f) return -1;
   }
  }
- action=BtlAct_GetCurrent(c);if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15&&!(wasExhausted&&(action==0x37||action==27||action==40)))||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
- if(!wasExhausted){for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)return -1;}
- if(ct_read(c,0xd98)||ct_read(c,0xdac)||ct_read(c,0xdb8))return -1;
+ action=BtlAct_GetCurrent(c);
+ if(!wasExhausted){
+  if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
+  for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)return -1;
+  if(ct_read(c,0xd98)||ct_read(c,0xdac)||ct_read(c,0xdb8))return -1;
+ } else if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||!BtlChar_IsFree(c)) {
+  return -1;
+ }
  /* Otra pelea / otro rival: lo probado y el tiempo en la forma no valen. */
  if(s->target!=target){s->target=target;s->triedSlot=0;s->lastBaseSlot=0;s->reverts=0;s->formAge=0;s->formChara=current;}
  if(s->formChara!=current){s->formChara=current;s->formAge=0;}else if(s->formAge<1000000)s->formAge++;
