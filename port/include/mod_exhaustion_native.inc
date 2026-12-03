@@ -206,6 +206,7 @@ void Port_FormExhaustionTick(void) {
         int is_kaioken = (is_kaioken_heavy || cid == 396 || norm == 231);
         int is_hyper_divine = is_blue_divine;
         int is_experienced_ssj2 = (cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
+                                   ((cid == 562 || cid == 563) && m->costume >= 5) ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
                                    cid == 419 || cid == 346 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||

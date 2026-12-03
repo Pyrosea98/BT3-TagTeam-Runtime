@@ -92,6 +92,7 @@ extern s32 BtlMember_HasAbility(BtlActJChr *chr, s32 ability);
 extern void BtlAct_SetQueue(BtlActJChr *chr, u32 slot, s32 id);
 extern s32 BtlAct_GetCurrent(BtlActJChr *chr);
 extern s32 BtlAct_GetQueued(BtlActJChr *chr);
+extern void BtlAct_Request(BtlActJChr *chr, s32 id);
 extern s32 BtlAct_IsTechniqueId(s32 id);
 extern f32 BtlAct_GetHeightRatio(BtlActJChr *chr);
 extern void BtlAct_PrepareSwitch(BtlActJChr *chr);
@@ -363,7 +364,7 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
 s32 Port_CpuCheckFusionInput(BtlActJChr *chr) { return Port_CpuTryFusion(chr); }
 s32 Port_CpuCheckTransformInput(BtlActJChr *chr) {
     int slot=Port_CpuTransformSlot(chr);
-    if(slot>=0){int result=BtlAct_QueueTransform(chr,slot);Port_CpuTacticsQueued(chr,slot,result);return result;}
+    if(slot>=0){int result=BtlAct_QueueTransform(chr,slot);Port_CpuTacticsQueued(chr,slot,result);if(result){extern int Port_WasActorExhausted(int);if(Port_WasActorExhausted(chr->player))BtlAct_Request(chr,BtlAct_GetQueued(chr));}return result;}
     return 0;
 }
 #endif
@@ -411,7 +412,7 @@ s32 BtlAct_CheckTransformInput(BtlActJChr *chr) {
     if (index < 0) {
 #ifdef PORT
         int slot=Port_CpuTransformSlot(chr);
-        if(slot>=0){int result=BtlAct_QueueTransform(chr,slot);Port_CpuTacticsQueued(chr,slot,result);return result;}
+        if(slot>=0){int result=BtlAct_QueueTransform(chr,slot);Port_CpuTacticsQueued(chr,slot,result);if(result){extern int Port_WasActorExhausted(int);if(Port_WasActorExhausted(chr->player))BtlAct_Request(chr,BtlAct_GetQueued(chr));}return result;}
 #endif
         return 0;
     }
