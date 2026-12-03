@@ -133,7 +133,11 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
         int slot = -1;
         if(BtlAct_CanUseSkill(c,0)) slot = 0;
         else if(BtlAct_CanUseSkill(c,1)) slot = 1;
-        sBt4BlastCooldown[i]=1800;
+        {
+         extern s32 BtlAiMgr_GetLevel(s32);
+         int lvl=BtlAiMgr_GetLevel(i<2?i:1);
+         sBt4BlastCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?900:1800;
+        }
         *(int*)((unsigned char*)g+12)-=5000;
         if(slot >= 0){
          int bAct = BtlAct_GetSkillAction(c, slot);
@@ -194,14 +198,18 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
      }
     }
     if(nearCount>=2){
-     sCpuRetreatCooldown[i]=240;
+     extern s32 BtlAiMgr_GetLevel(s32);
+     int lvl=BtlAiMgr_GetLevel(i<2?i:1);
+     sCpuRetreatCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?140:240;
      BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
     }
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
    else if(act>=193 && act<=235 && ki>=10000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
-    sCpuComboRescueCooldown[i]=240;
+    extern s32 BtlAiMgr_GetLevel(s32);
+    int lvl=BtlAiMgr_GetLevel(i<2?i:1);
+    sCpuComboRescueCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?120:240;
     *(int*)((unsigned char*)g+12)-=5000;
     BtlAct_Request(c, 36); /* 0x24: BtlAct_VanishBehindHandler */
     fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);
@@ -233,12 +241,18 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    if(sCpuAnticipateCooldown[i]>0) sCpuAnticipateCooldown[i]--;
    if(eAct == sEnemyLastAction[i] && (BtlAct_IsTechniqueId(eAct) || eAct==40 || eAct==41)){
     sEnemyActionRepeat[i]++;
-    if(sEnemyActionRepeat[i] >= 3 && sCpuAnticipateCooldown[i] == 0){
-     int act=BtlAct_GetCurrent(c);
-     if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
-      sCpuAnticipateCooldown[i] = 180;
-      BtlAct_SetQueue(c, 0, 33); /* 0x21: BtlAct_VanishStepHandler (vanish step left) */
-      fprintf(stderr, "bt3: cpu adaptive: actor%d anticipated habit of actor%d (action%d repeat=%d)\n", i, tgt, eAct, sEnemyActionRepeat[i]);
+    {
+     extern s32 BtlAiMgr_GetLevel(s32);
+     int lvl=BtlAiMgr_GetLevel(i<2?i:1);
+     int extreme=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1));
+     int repNeed=extreme?2:3;
+     if(sEnemyActionRepeat[i] >= repNeed && sCpuAnticipateCooldown[i] == 0){
+      int act=BtlAct_GetCurrent(c);
+      if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+       sCpuAnticipateCooldown[i] = extreme ? 90 : 180;
+       BtlAct_SetQueue(c, 0, 33); /* 0x21: BtlAct_VanishStepHandler (vanish step left) */
+       fprintf(stderr, "bt3: cpu adaptive: actor%d anticipated habit of actor%d (action%d repeat=%d)\n", i, tgt, eAct, sEnemyActionRepeat[i]);
+      }
      }
     }
    } else {
@@ -313,7 +327,11 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
 
    if(bestAttacker>=0){
-    sCpuAssistCooldown[i]=450;
+    {
+     extern s32 BtlAiMgr_GetLevel(s32);
+     int lvl=BtlAiMgr_GetLevel(i<2?i:1);
+     sCpuAssistCooldown[i]=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1))?240:450;
+    }
     *(int*)((unsigned char*)g+12)-=4000;
     if(bestDistSq<=15.0f*15.0f){
      BtlAct_SetQueue(c,0,40);

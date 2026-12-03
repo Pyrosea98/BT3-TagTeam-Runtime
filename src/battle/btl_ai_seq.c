@@ -1597,7 +1597,8 @@ s32 BtlAi_ScaleByLevel(s32 level, s32 lo, s32 hi) {
     if (level >= 24 && lo >= 0 && hi > lo && hi <= 100) {
         extern int Port_Setting(const char *, int);
         if (Port_Setting("cpu_bt4_extreme", 1)) {
-            s32 val = lo + (s32)((f32)(hi - lo) / 29.0f * (f32)level + 0.01f) + (level - 23) * 2;
+            s32 mult = (level >= 27) ? 3 : 2;
+            s32 val = lo + (s32)((f32)(hi - lo) / 29.0f * (f32)level + 0.01f) + (level - 23) * mult;
             return val > 98 ? 98 : val;
         }
     }

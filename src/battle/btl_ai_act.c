@@ -330,8 +330,8 @@ f32 BtlAiAtk_RollCharge(AiActSide *s, s8 base, s8 range) {
     if (s->cpuLevel >= 24) {
         extern int Port_Setting(const char *, int);
         if (Port_Setting("cpu_bt4_extreme", 1)) {
-            thr += 15;
-            if (thr > 95) thr = 95;
+            thr += (s->cpuLevel >= 27) ? 25 : 15;
+            if (thr > 98) thr = 98;
         }
     }
 #endif

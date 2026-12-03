@@ -2210,6 +2210,14 @@ void AiThink_TickCooldown(AiThWork *ai) {
     AiThPlan *plan = &ai->plan;
 
     if (plan->cooldown > 0) {
+#ifdef PORT
+        extern int Port_Setting(const char *, int);
+        if (ai->level >= 24 && Port_Setting("cpu_bt4_extreme", 1)) {
+            s32 step = (ai->level >= 27) ? 3 : 2;
+            plan->cooldown = (plan->cooldown > step) ? (plan->cooldown - step) : 0;
+            return;
+        }
+#endif
         plan->cooldown--;
     }
 }
