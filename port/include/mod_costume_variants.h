@@ -49,17 +49,19 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 489, 5, 28, NULL, 0 },
     { 490, 4, 29, NULL, 0 },
     { 491, 5, 30, NULL, 0 },
-    { 159, 4, 31, "85M",    150000 },
-    { 159, 5, 32, "85M",    150000 },
-    { 159, 6, 33, "85M",    150000 },
-    { 160, 4, 34, "4.25MM", 255000 },
-    { 163, 4, 35, "8.5MM",  275000 },
-    { 281, 4, 36, "34MM",   310000 },
+    { 159, 4, -1, "85M",    150000 },
+    { 160, 4, -1, "4.25MM", 255000 },
+    { 163, 4, -1, "8.5MM",  275000 },
+    { 281, 4, -1, "34MM",   310000 },
     { 482, 5, 37, "45M",    135000 },
     { 482, 6, 38, "45M",    135000 },
     { 483, 5, 39, "2.25MM", 230000 },
     { 484, 5, 40, "45M",    135000 },
+    { 484, 6, 68, "45M",    135000 },
     { 485, 5, 41, "2.25MM", 230000 },
+    { 485, 6, 69, "2.25MM", 230000 },
+    { 563, 5, 70, "4.5MM",  255000 },
+    { 563, 6, 71, "4.5MM",  255000 },
     {  17, 3, 42, "100M",   150000 },
     {  18, 3, 43, "5MM",    260000 },
     {  19, 3, 44, "10MM",   280000 },
@@ -69,12 +71,10 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     {  45, 3, 48, "1MM",    205000 },
     {  77, 2, 49, NULL,   0 },
     {  77, 3, 50, NULL,   0 },
-    {  77, 4, 51, "3M",   100000 },
-    {  77, 5, 52, "3M",   100000 },
+    {  77, 4, -1, "3M",   100000 },
     {  80, 4, 53, NULL,   0 },
     {  80, 5, 54, NULL,   0 },
-    {  80, 6, 55, "4M",   105000 },
-    {  80, 7, 56, "4M",   105000 },
+    {  80, 6, -1, "4M",   105000 },
     { 121, 4, 57, "3M",   100000 },
     { 131, 3, 58, "150M", 160000 },
     { 132, 3, 59, "7.5MM",270000 },
@@ -99,7 +99,7 @@ static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
     if ((chara == 160 || chara == 163 || chara == 281) && costume >= 4 && costume <= 6) {
         costume = 4;
     }
-    if ((chara == 483 || chara == 484 || chara == 485) && costume == 6) {
+    if ((chara == 483) && costume == 6) {
         costume = 5;
     }
     for (i = 0; i < sizeof(kCostumeVariants) / sizeof(kCostumeVariants[0]); i++) {
@@ -147,7 +147,7 @@ static inline int cv_hp_override(int chara, int costume) {
 static inline int cv_file_id(int chara, int costume, int damaged, int kind) {
     const CostumeVariantEntry *v = cv_find(chara, costume);
     int base;
-    if (v == NULL) return -1;
+    if (v == NULL || v->variantIdx < 0) return -1;
     base = 11000 + v->variantIdx * 4;
     if (kind == 0) return 0x43000000 | (base + (damaged ? 1 : 0));
     if (kind == 4) return 0x43000000 | (base + 2);

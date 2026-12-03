@@ -61,19 +61,19 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 555, 112, 1, "Skinny Majin Buu",                           "50MM",   365000, 100000, 100000, 7, 112 },
     { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
     /* 557..580: What If v2 ISO expansion */
-    { 557,  12, 6, "Mestre Kuririn (U.9) Kaioken x20",           "30M",    125000,  75000, 100000, 5, 489 },
-    { 558,  11, 5, "Android Yamcha (U.9) Kaioken x20",           "60MM",   380000, 100000, 100000, 7, 490 },
-    { 559,  14, 6, "Tenshinhan (U.9) Kaioken x20",               "2.7MM",  235000,  90000, 100000, 6, 491 },
+    { 557,  12, 8, "Mestre Kuririn (U.9) Kaioken x20",           "30M",    125000,  75000, 100000, 5, 489 },
+    { 558,  11, 8, "Android Yamcha (U.9) Kaioken x20",           "60MM",   380000, 100000, 100000, 7, 490 },
+    { 559,  14, 8, "Tenshinhan (U.9) Kaioken x20",               "2.7MM",  235000,  90000, 100000, 6, 491 },
     { 560,   3, 6, "Goku (Fin) Kaioken x20",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
-    { 561,  21, 7, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
+    { 561,  21, 5, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
     { 562,  46, 7, "Goten (U.16/18) Super Saiyajin 2",           "4.5MM",  255000,  95000, 100000, 6, 482 },
     { 563,  44, 7, "Trunks (U.16/18) Super Saiyajin 2",          "4.5MM",  255000,  95000, 100000, 6, 484 },
     { 564,  19, 4, "Gohan (Adulto) Super Saiyajin 3",            "40MM",   350000, 100000, 100000, 7,  17 },
-    { 565,  47, 4, "Goten (Nino) Super Saiyajin 2",              "2MM",    225000,  90000, 100000, 6,  46 },
+    { 565,  47, 3, "Goten (Nino) Super Saiyajin 2",              "2MM",    225000,  90000, 100000, 6,  46 },
     { 566,  45, 4, "Trunks (Nino) Super Saiyajin 2",             "2MM",    225000,  90000, 100000, 6,  44 },
     { 567,  49, 3, "Gotenks (Nino) Super Saiyajin 2",            "13MM",   285000, 100000, 100000, 7,  48 },
-    { 568,  77, 6, "Raditz Super Saiyajin",                      "150M",   160000,  80000, 100000, 6,  77 },
-    { 569,  80, 8, "Nappa Super Saiyajin",                       "200M",   165000,  80000, 100000, 6,  80 },
+    { 568,  77, 5, "Raditz Super Saiyajin",                      "150M",   160000,  80000, 100000, 6,  77 },
+    { 569,  80, 7, "Nappa Super Saiyajin",                       "200M",   165000,  80000, 100000, 6,  80 },
     { 570, 121, 5, "Turles Super Saiyajin",                      "150M",   160000,  80000, 100000, 6, 121 },
     { 571,  79, 4, "Paragus",                                    "4.2K",    45000,  45000, 100000, 3,  -1 },
     { 572,  79, 4, "Paragus Super Saiyajin",                     "350M",   175000,  85000, 100000, 6, 571 },
@@ -301,13 +301,13 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 565: {
         const unsigned char t[4]={255,255,47,46},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
         sx_set_slots(p,t,c,d,s,255);
-        {int j;const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=44;p[0xBA+4*j]=44;p[0xBA+4*j+1]=45;}}
+        {int j;const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=44;p[0xBA+4*j]=44;p[0xBA+4*j+1]=45;p[0xBA+4*j+2]=SX_R(566);}}
         break;
     }
     case 566: {
         const unsigned char t[4]={255,255,45,44},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
         sx_set_slots(p,t,c,d,s,255);
-        {int j;const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=46;p[0xBA+4*j]=46;p[0xBA+4*j+1]=47;}}
+        {int j;const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=46;p[0xBA+4*j]=46;p[0xBA+4*j+1]=47;p[0xBA+4*j+2]=SX_R(565);}}
         break;
     }
     case 567: { const unsigned char t[4]={50,255,49,48},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
