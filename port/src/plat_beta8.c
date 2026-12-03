@@ -1340,6 +1340,8 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
     if (source == 369 || source == 370 || source == 400) return candidate == 367 || candidate == 368;
     if (source == 359 || source == 355 || source == 357) return candidate == 351 || candidate == 352;
     if (source == 351 || source == 352) return candidate == 359 || candidate == 355 || candidate == 357;
+    if (source == 578) return candidate == 579;
+    if (source == 579) return candidate == 578;
     return 0;
 }
 
