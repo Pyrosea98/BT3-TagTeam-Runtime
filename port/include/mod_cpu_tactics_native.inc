@@ -62,7 +62,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  /* Bounded combat age; keep remaining deadlines when rebasing after many hours. */
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
- if(sCpuTactics[i].age>=sCpuTactics[i].nextEval&&BtlChar_IsFree(c)){int slot=Port_CpuTransformSlot(c);if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);}}
+ if(sCpuTactics[i].age>=sCpuTactics[i].nextEval&&BtlChar_IsFree(c)){int slot=Port_CpuTransformSlot(c);if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);if(result){extern int Port_WasActorExhausted(int);extern int BtlAct_GetQueued(BtlActJChr*);if(Port_WasActorExhausted(i))BtlAct_Request(c,BtlAct_GetQueued(c));}}}
  }
  if(Port_Setting("cpu_fury_pride_fusion",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
@@ -185,27 +185,30 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int maxHp=ct_read(g,4);
    int ki=ct_read(g,12);
    if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
-   else if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && maxHp>0 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+   else if((act==11||act==0||act==10||act==12||act==13) && ct_read(c,0x94c)==-1 && BtlChar_IsFree(c) && maxHp>0 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     float *p1=(float*)BtlChar_GetPos(c);
-    int nearCount=0, j;
+    int nearCount=0, nearAllies=0, j;
     if(p1){
      for(j=0;j<BtlChar_GetCount()&&j<12;j++){
-      if(!Port_IsEnemy(i,j))continue;
-      BtlActJChr *en=BtlChar_Get(j);if(!en||BtlChar_IsDead(en))continue;
-      float *p2=(float*)BtlChar_GetPos(en);if(!p2)continue;
+      if(j==i)continue;
+      BtlActJChr *other=BtlChar_Get(j);if(!other||BtlChar_IsDead(other))continue;
+      float *p2=(float*)BtlChar_GetPos(other);if(!p2)continue;
       float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
-      if(dx*dx+dy*dy+dz*dz <= 18.0f*18.0f) nearCount++;
+      if(dx*dx+dy*dy+dz*dz <= 18.0f*18.0f){
+       if(Port_IsEnemy(i,j)) nearCount++;
+       else nearAllies++;
+      }
      }
     }
-    if(nearCount>=2){
-     sCpuRetreatCooldown[i]=240;
+    if(nearCount>=2 && (nearAllies==0 || g->health < maxHp/2)){
+     sCpuRetreatCooldown[i]=480;
      BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
     }
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
-   else if(act>=193 && act<=235 && ki>=15000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
-    sCpuComboRescueCooldown[i]=240;
+   else if(act>=193 && act<=235 && ki>=20000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+    sCpuComboRescueCooldown[i]=480;
     *(int*)((unsigned char*)g+12)-=5000;
     BtlAct_Request(c, 36); /* 0x24: BtlAct_VanishBehindHandler */
     fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);
@@ -268,7 +271,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int myKi=ct_read(g,12);
    if(myKi<18000||sCpuAssistCooldown[i]>0)continue;
    int myAct=BtlAct_GetCurrent(c);
-   if(!(myAct==11||myAct==0||myAct==10||myAct==12||myAct==13)||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
+   if(!(myAct==11||myAct==0||myAct==10||myAct==12||myAct==13)||ct_read(c,0x94c)!=-1||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
 
    int myTeam=Port_Team(i);
    int bestAlly=-1,bestAttacker=-1;
@@ -354,7 +357,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
   if(sCpuDominanceCooldown[i]>0)continue;
   int act=BtlAct_GetCurrent(c);
-  if(!(act==11||act==0||act==10||act==12||act==13)||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
+  if(!(act==11||act==0||act==10||act==12||act==13)||ct_read(c,0x94c)!=-1||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
   int tgt=Port_CamTarget(i);
   if(tgt<0||tgt>=BtlChar_GetCount()||!Port_IsEnemy(i,tgt))continue;
   BtlActJChr *en=BtlChar_Get(tgt);if(!en||BtlChar_IsDead(en))continue;
@@ -384,10 +387,10 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   int passive=(act==0||act==10||act==11||act==12||act==13||act==0x37);
   if(!passive){sCpuStallTicks[i]=0;continue;}
   int ki=ct_read(g,12);
-  if(act==0x37&&ki<40000&&sCpuStallTicks[i]<180){sCpuStallTicks[i]++;continue;}
+  if(act==0x37&&ki<45000){sCpuStallTicks[i]=0;continue;}
   sCpuStallTicks[i]++;
-  int limit=(act==0x37)?((ki>=40000)?60:180):150;
-  if(sCpuStallTicks[i]>=limit&&BtlChar_IsFree(c)){
+  int limit=(act==0x37)?60:240;
+  if(sCpuStallTicks[i]>=limit&&ct_read(c,0x94c)==-1&&BtlChar_IsFree(c)){
    int tgt=Port_CamTarget(i);
    if(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt)){
     BtlActJChr *en=BtlChar_Get(tgt);
@@ -412,7 +415,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)||sCpuClashCooldown[i]>0)continue;
   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0||ct_read(g,12)<40000)continue;
   int act=BtlAct_GetCurrent(c);
-  if(!(act==0||act==10||act==11||act==12||act==13)||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
+  if(!(act==0||act==10||act==11||act==12||act==13)||ct_read(c,0x94c)!=-1||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
   int tgt=Port_CamTarget(i);
   if(tgt<0||tgt>=BtlChar_GetCount()||!Port_IsEnemy(i,tgt))continue;
   BtlActJChr *en=BtlChar_Get(tgt);if(!en||BtlChar_IsDead(en))continue;
@@ -544,7 +547,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(dx*dx+dy*dy+dz*dz <= 15.0f*15.0f) return -1;
   }
  }
- action=BtlAct_GetCurrent(c);if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
+ action=BtlAct_GetCurrent(c);if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15&&!(wasExhausted&&action==0x37))||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
  for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)return -1;
  if(ct_read(c,0xd98)||ct_read(c,0xdac)||ct_read(c,0xdb8))return -1;
  /* Otra pelea / otro rival: lo probado y el tiempo en la forma no valen. */
