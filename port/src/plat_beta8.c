@@ -1988,8 +1988,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==48&&(costume==0||costume==2)){p[0x9a]=50;p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;p[0x99]=SX_R(567);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;}
  if(source==49&&(costume==0||costume==2)){p[0x98]=SX_R(567);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=50;p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if(source==50&&(costume==0||costume==2)){p[0x9a]=SX_R(567);p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;}
- if(source==77&&costume>=2){p[0x99]=SX_R(568);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
- if(source==80&&costume>=4){p[0x99]=SX_R(569);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
+ if(source==77&&costume>=4){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=SX_R(568);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
+ if(source==80&&costume>=6){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=SX_R(569);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
  if(source==121&&costume==4){p[0x98]=SX_R(570);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==131&&costume>=3){p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
  if(source==133&&costume>=3){p[0x98]=SX_R(573);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(574);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
@@ -2042,24 +2042,34 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==555)return target==112;
  if((base==445||base==446||base==549||base==556)&&costume>=4&&target==550)return 0;
  if((base==445||base==446)&&(target==354||target==358))return 0;
- if(base==489&&target==557&&costume!=5)return 0;
- if(base==490&&target==558&&costume!=4)return 0;
- if(base==491&&target==559&&costume!=5)return 0;
- if((base>=3&&base<=6)&&target==560&&costume!=5)return 0;
- if((base==159||base==160||base==163||base==281)&&target==561&&costume<4)return 0;
- if((base==482||base==483)&&target==562&&costume<5)return 0;
- if((base==484||base==485)&&target==563&&costume<5)return 0;
- if((base==17||base==18||base==19)&&target==564&&costume!=3)return 0;
+ if(base==489){if(target==557)return costume>=5;}
+ if(base==490){if(target==558)return costume>=4;}
+ if(base==491){if(target==559)return costume>=5;}
+ if((base>=3&&base<=6)&&target==560)return costume==5;
+ if((base==159||base==160||base==163||base==281)&&target==561)return costume>=4;
+ if((base==482||base==483)&&target==562)return costume>=5;
+ if((base==484||base==485)&&target==563)return costume>=5;
+ if((base==17||base==18||base==19)&&target==564)return costume==3;
  if(base==17&&target==21&&costume==3)return 0;
- if((base==46||base==47)&&target==565&&costume!=2)return 0;
- if((base==44||base==45)&&target==566&&costume!=3)return 0;
- if((base==48||base==49||base==50)&&target==567&&costume!=0&&costume!=2)return 0;
- if(base==77&&target==568&&costume<2)return 0;
- if(base==80&&target==569&&costume<4)return 0;
- if(base==121&&target==570&&costume!=4)return 0;
- if(base==571&&target==572&&costume<2)return 0;
- if((base==131||base==132||base==133)&&(target==573||target==574)&&costume<3)return 0;
- if((base==131||base==132||base==133||base==573||base==574)&&target==575&&costume!=4)return 0;
+ if((base==46||base==47)&&target==565)return costume==2;
+ if((base==44||base==45)&&target==566)return costume==3;
+ if((base==48||base==49||base==50)&&target==567)return (costume==0||costume==2);
+ if(base==77){
+  if(costume<2)return 0;
+  if(costume<=3)return target==78;
+  return target==568;
+ }
+ if(base==80){
+  if(costume<2)return 0;
+  if(costume<=5)return target==81;
+  return target==569;
+ }
+ if(base==121&&target==570)return costume==4;
+ if(base==121&&target==196&&costume==4)return 0;
+ if(base==571&&target==572)return costume>=2;
+ if((base==131||base==132||base==133)&&(target==573||target==574))return costume>=3;
+ if((base==131||base==132||base==133||base==573||base==574)&&target==575)return costume==4;
+ if(base==576&&target==577)return 1;
  if(base==444&&costume==1&&(target==406||target==407))return 0;
  if(base==506&&costume!=4&&target==509)return 0;
  if(base==29){

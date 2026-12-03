@@ -66,9 +66,9 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 487,  49,  48, 3, "Gotenks (U.16/18) Super Saiyajin","12MM",   280000, 100000, 100000, 6, 486 },
     { 488,  50,  48, 3, "Gotenks (U.16/18) Super Saiyajin 3","96MM", 360000, 100000, 100000, 7, 486 },
     /* U.9 Humans */
-    { 489,  25,  12, 6, "Mestre Kuririn (U.9)",            "1.5M",   100000,  60000, 100000, 5,  -1 },
-    { 490,  26,  11, 5, "Android Yamcha (U.9)",            "3MM",    180000,  90000, 100000, 6,  -1 },
-    { 491,  27,  14, 6, "Tenshinhan (U.9)",                "135M",   140000,  80000, 100000, 5,  -1 },
+    { 489,  25,  12, 8, "Mestre Kuririn (U.9)",            "1.5M",   100000,  60000, 100000, 5,  -1 },
+    { 490,  26,  11, 8, "Android Yamcha (U.9)",            "3MM",    180000,  90000, 100000, 6,  -1 },
+    { 491,  27,  14, 8, "Tenshinhan (U.9)",                "135M",   140000,  80000, 100000, 5,  -1 },
     /* Bardock U.3 */
     { 492,  73,  71, 4, "Bardock (U.3)",                   "15M",    120000,  70000, 100000, 5,  -1 },
     { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "750M",   180000,  85000, 100000, 6, 492 },
@@ -204,9 +204,9 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 488: { const unsigned char t[4]={255,255,MT_R(487),MT_R(486)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* U.9 Humans + Kaioken x20 (557=163, 558=164, 559=165) */
-    case 489: { if (costume == 5) { const unsigned char t[4]={163,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
-    case 490: { if (costume == 4) { const unsigned char t[4]={164,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
-    case 491: { if (costume == 5) { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 489: { if (costume >= 5) { const unsigned char t[4]={163,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 490: { if (costume >= 4) { const unsigned char t[4]={164,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 491: { if (costume >= 5) { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
     /* Bardock U.3 */
     case 492: { const unsigned char t[4]={MT_R(493),MT_R(494),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
