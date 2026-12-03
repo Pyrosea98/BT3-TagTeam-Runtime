@@ -239,25 +239,28 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
    int eAct=BtlAct_GetCurrent(en);
    if(sCpuAnticipateCooldown[i]>0) sCpuAnticipateCooldown[i]--;
-   if(eAct == sEnemyLastAction[i] && (BtlAct_IsTechniqueId(eAct) || eAct==40 || eAct==41)){
-    sEnemyActionRepeat[i]++;
-    {
+   if(eAct != sEnemyLastAction[i]){
+    if(BtlAct_IsTechniqueId(eAct)){
+     sEnemyActionRepeat[i] = (sEnemyActionRepeat[i] > 0 && sEnemyLastAction[i] == eAct) ? (sEnemyActionRepeat[i] + 1) : (sEnemyActionRepeat[i] + 1);
+    } else if(eAct != 11 && eAct != 0 && eAct != 10 && eAct != 12 && eAct != 13 && eAct != 40 && eAct != 41){
+     sEnemyActionRepeat[i] = 0;
+    }
+    sEnemyLastAction[i] = eAct;
+    if(BtlAct_IsTechniqueId(eAct) && sCpuAnticipateCooldown[i] == 0){
      extern s32 BtlAiMgr_GetLevel(s32);
      int lvl=BtlAiMgr_GetLevel(i<2?i:1);
      int extreme=(lvl>=24&&Port_Setting("cpu_bt4_extreme",1));
      int repNeed=extreme?2:3;
-     if(sEnemyActionRepeat[i] >= repNeed && sCpuAnticipateCooldown[i] == 0){
+     if(sEnemyActionRepeat[i] >= repNeed){
       int act=BtlAct_GetCurrent(c);
       if((act==11||act==0||act==10||act==12||act==13) && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
        sCpuAnticipateCooldown[i] = extreme ? 90 : 180;
+       sEnemyActionRepeat[i] = 0;
        BtlAct_SetQueue(c, 0, 33); /* 0x21: BtlAct_VanishStepHandler (vanish step left) */
-       fprintf(stderr, "bt3: cpu adaptive: actor%d anticipated habit of actor%d (action%d repeat=%d)\n", i, tgt, eAct, sEnemyActionRepeat[i]);
+       fprintf(stderr, "bt3: cpu adaptive: actor%d anticipated habit of actor%d (action%d repeat=%d)\n", i, tgt, eAct, repNeed);
       }
      }
     }
-   } else {
-    sEnemyLastAction[i] = eAct;
-    sEnemyActionRepeat[i] = 1;
    }
   }
  }
