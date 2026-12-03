@@ -2183,7 +2183,24 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
  return extended;
 }
 
-int Port_Beta8CostumeSelectable(int c,int slot){{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
+int Port_Beta8CostumeSelectable(int c,int slot){
+if(c==557)return slot>=5&&slot<8;
+if(c==558)return slot>=4&&slot<8;
+if(c==559)return slot>=5&&slot<8;
+if(c==560)return slot==5;
+if(c==561)return slot==4;
+if(c==562||c==563)return slot==5||slot==6;
+if(c==564)return slot==3;
+if(c==565)return slot==2;
+if(c==566)return slot==3;
+if(c==567)return slot==0||slot==2;
+if(c==568)return slot==4;
+if(c==569)return slot==6;
+if(c==570)return slot==4;
+if(c==572)return slot>=2&&slot<4;
+if(c==573||c==574)return slot==3||slot==4;
+if(c==575)return slot==4;
+{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
 if((c==159||c==160||c==163||c==281)&&slot>=0&&slot<5)return 1;
 if((c>=3&&c<=6)&&slot>=0&&slot<6)return B8CostumeSelectable(c,slot);
 if((c>=17&&c<=19||c==21)&&slot>=0&&slot<4)return 1;

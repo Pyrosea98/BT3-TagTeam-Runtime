@@ -1011,12 +1011,12 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
 
 static long long chara_power_value(int chara, int costume) {
     {
-        const MultiverseCharInfo *mt = mt_find(chara);
-        if (mt != NULL) return power_field_value(mt->power, chara, costume);
-    }
-    {
         const char *ov = costume_power_override(chara, costume);
         if (ov != NULL) return power_field_value(ov, chara, costume);
+    }
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) return power_field_value(mt->power, chara, costume);
     }
     {
         const SuperExpCharInfo *sx = sx_find(chara);
@@ -1047,16 +1047,16 @@ long long Port_CharaPowerValue(int chara, int costume) {
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
     {
-        const MultiverseCharInfo *mt = mt_find(chara);
-        if (mt != NULL) {
-            snprintf(out, cap, "%s", mt->power);
+        const char *ov = costume_power_override(chara, costume);
+        if (ov != NULL) {
+            snprintf(out, cap, "%s", ov);
             return 1;
         }
     }
     {
-        const char *ov = costume_power_override(chara, costume);
-        if (ov != NULL) {
-            snprintf(out, cap, "%s", ov);
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) {
+            snprintf(out, cap, "%s", mt->power);
             return 1;
         }
     }
