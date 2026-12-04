@@ -585,6 +585,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    fprintf(stderr, "bt3: cpu bt4: actor%d tired, one form down\n", who);
    return k;
   }
+  if(BtlParam_GetSlotA0(c,k)==1)continue;
   if(family&&family==df&&dt<=tier)continue;
   inFamily=(family&&family==df&&dt>tier);
   if(cost<=0&&!inFamily)continue;

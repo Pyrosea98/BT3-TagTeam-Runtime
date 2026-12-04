@@ -191,7 +191,7 @@ static inline void sx_set_slots(unsigned char *p, const unsigned char t[4], cons
     (void)c;
     for (j = 0; j < 4; j++) {
         p[0x98 + j] = t[j];
-        p[0x9C + j] = s[j];
+        p[0x9C + j] = (d[j] || !c[j]) ? 0 : s[j];
         p[0xA0 + j] = d[j];
         p[0xA4 + j] = (t[j] == 255) ? 0 : (d[j] ? 1 : 2);
         p[0xA8 + j] = 255;
