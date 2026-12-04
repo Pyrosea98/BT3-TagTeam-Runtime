@@ -1702,8 +1702,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if(source==11&&target==180&&costume==3)return 0;
  if(target==202&&costume==3)return 2;
  if(source==202&&target==34&&costume==2)return 3;
- if((source>=3&&source<=6)&&costume==4&&target==200)return 3;
- if(source==200&&costume==3&&(target>=3&&target<=6))return 4;
+ if((source>=3&&source<=6)&&costume==4&&target==200)return 4;
+ if(source==200&&costume==4&&(target>=3&&target<=6))return 4;
  if((source==39||source==40||source==312||source==313)&&(target==39||target==40||target==312||target==313))return costume;
  if((source==73||source==314||source==315||source==199||source==329)&&(target==73||target==314||target==315||target==199||target==329))return costume;
  if((source==159||source==160||source==163||source==281)&&(target==159||target==160||target==163||target==281))return costume;
