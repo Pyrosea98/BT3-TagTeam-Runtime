@@ -1636,6 +1636,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   if((source>=506&&source<=508)&&costume!=4&&target==509)return 255;
   /* Block Vegeta Super from transforming into Vegeta Mega Instinto (slot 72 -> 425 is separate) */
   if((source==423||source==346||source==424||source==348||source==349||source==366)&&target==72)return 255;
+  /* Block Goku Super from transforming into UI/MUI (slots 83/212/236 -> 422/377/401 are separate) */
+  if(b25_is_goku_dbs(source)&&(target==83||target==212||target==236||target==422||target==377||target==401))return 255;
   /* Block Freezer from transforming into Black Freezer (slot 239 -> 404 is separate) */
   if(source>=435&&source<=439&&target==239)return 255;
   if(target>=165&&target<=252)return target-165+330;
@@ -1996,6 +1998,10 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(source==423||source==346||source==424||source==348||source==349||source==366){
    for(j=0;j<4;j++)if(p[0x98+j]==72){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
   }
+  /* Also ensure Goku Super chain never keeps UI/MUI slots (83=422, 212=377, 236=401) in BtlParam */
+  if(b25_is_goku_dbs(source)){
+   for(j=0;j<4;j++)if(p[0x98+j]==83||p[0x98+j]==212||p[0x98+j]==236){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
+  }
   /* Color 2 of Goku Super, Vegeta Super & Gohan DBS stops before top form */
   if(costume==1&&(b25_is_goku_dbs(source)||b25_is_vegeta_dbs(source)||(source>=440&&source<=443))){
    int blk=b25_is_goku_dbs(source)?198:b25_is_vegeta_dbs(source)?201:246;
@@ -2135,6 +2141,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
  if(costume==1&&b25_is_goku_dbs(base)&&target==363)return 0;
+ if(b25_is_goku_dbs(base)&&(target==422||target==377||target==401))return 0;
  if(costume==1&&b25_is_vegeta_dbs(base)&&target==366)return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
  if((base==351||base==352)&&costume!=1&&target==551)return 0;
