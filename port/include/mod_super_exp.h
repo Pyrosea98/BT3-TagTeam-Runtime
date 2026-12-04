@@ -95,7 +95,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 587,  34, 2, "Tarble Super Saiyajin",                      "500M",   190000,  85000, 100000, 6, 586 },
     { 588, 128, 3, "Metal Cooler (5ta Forma)",                   "2.1MM",  230000,  90000, 100000, 6, 128 },
     /* 589..595: Vegeta Dai San Dankai & Team Bardock What-If */
-    { 589,  31, 3, "Vegeta (Cell) Dai San Dankai",               "15.517MM", 290000, 100000, 100000, 7,  31 },
+    { 589,  31, 3, "Vegeta (Cell) Dai San Dankai",               "15.5MM",   290000, 100000, 100000, 7,  31 },
     { 590,  75, 3, "Fasha Super Saiyajin",                       "150M",     160000,  80000, 100000, 6,  75 },
     { 591,  71, 3, "Toma Super Saiyajin",                        "175M",     160000,  80000, 100000, 6, 190 },
     { 592, 174, 3, "Pumbukin Ozaru",                             "8K",        60000, 100000, 100000, 5, 323 },
