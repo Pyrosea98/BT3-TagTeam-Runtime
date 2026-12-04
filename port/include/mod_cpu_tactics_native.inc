@@ -601,8 +601,15 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    }
    if(!wasExhausted&&tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
-   if(jump||wasExhausted){
+   if(jump||(wasExhausted&&battered)){
     if(best<0||pw>bestPow||(pw==bestPow&&(dt>bestTier||(dt==bestTier&&cost>bestCost)))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+   }else if(wasExhausted&&inFamily){
+    /* Measure rival power: pick the lowest tier in family that matches threatPow, or highest if none reaches it. */
+    int enough=(pw>=threatPow);
+    int curEnough=(best>=0&&bestPow>=threatPow);
+    if(best<0){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    else if(enough&&(!curEnough||dt<bestTier||(dt==bestTier&&pw<bestPow))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    else if(!enough&&!curEnough&&(pw>bestPow||(pw==bestPow&&dt>bestTier))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
    }else if(inFamily){
     if(!haveFamily){haveFamily=1;best=k;bestTier=dt;bestDest=dest;}
     else if(dt<bestTier){best=k;bestTier=dt;bestDest=dest;}

@@ -240,11 +240,13 @@ void Port_FormExhaustionTick(void) {
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = 4; period = 1; }
             else if (is_biological_form) { step = 0; period = 1; }
-            else if (is_full_control) { step = 1; period = 2; }
-            else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 3; period = 1; }
-            else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 2; period = 1; }
+            else if (is_full_control) { step = 1; period = 4; }
+            else if (is_ssj_god) { step = 2; period = 1; }
+            else if (is_ssj2 && !is_experienced_ssj2) { step = 3; period = 1; }
+            else if (is_experienced_ssj2) { step = 1; period = 2; }
+            else if (is_unique_control || is_extreme_tier) { step = 2; period = 1; }
             else if (is_ssj1) {
-                if (is_experienced_ssj1) { step = 1; period = 1; }
+                if (is_experienced_ssj1) { step = 1; period = 3; }
                 else { step = 3; period = 2; }
             }
 
@@ -316,15 +318,19 @@ void Port_FormExhaustionTick(void) {
         if (!is_knockdown) {
             sExhaustionCollapsedInThisKnockdown[i] = 0;
         }
-        if (!is_knockdown && bigHit < 18 && !(justFinishedTech && sFormStamina[i] < 25000)) {
+        int bigHitThreshold = (is_full_control) ? 35 : (is_experienced_ssj1 || is_experienced_ssj2) ? 30 : 25;
+        if (!is_knockdown && bigHit < bigHitThreshold && !(justFinishedTech && sFormStamina[i] < 25000)) {
             continue;
         }
 
-        /* Weighted RNG collapse driven by form stamina, Ki, and heavy-hit/Ultimate damage */
-        int unstable = (!is_biological_form && (ki < 1500 || sFormStamina[i] < 45000 || bigHit >= 18));
+        /* Weighted RNG collapse driven by form stamina, Ki, and genuine heavy-hit/Ultimate shock (never on a fresh form) */
+        int staminaThreshold = (is_experienced_ssj1 || is_experienced_ssj2) ? 35000 : (is_full_control) ? 30000 : 50000;
+        int kiThreshold = (is_experienced_ssj1 || is_experienced_ssj2 || is_full_control) ? 1000 : 1500;
+        int catastrophic = (bigHit >= bigHitThreshold || sRecentShock[i] >= 45);
+        int unstable = (!is_biological_form && (ki < kiThreshold || sFormStamina[i] < staminaThreshold || catastrophic));
         if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
-            if (is_full_control && hpPct >= 55 && sFormStamina[i] > 0 && bigHit < 25) {
+            if (is_full_control && hpPct >= 55 && sFormStamina[i] > 15000 && bigHit < 35) {
                 sBigHitTrigger[i] = 0;
                 continue;
             }
@@ -333,18 +339,24 @@ void Port_FormExhaustionTick(void) {
             int prob = 100;
             int rollVal = 0;
             if (!rollPass) {
-                prob = (sFormStamina[i] < 50000) ? ((50000 - sFormStamina[i]) / 850) : 0;
+                prob = (sFormStamina[i] < 50000) ? ((50000 - sFormStamina[i]) / 750) : 0;
                 if (ki < 500) prob += 25;
                 else if (ki < 1500) prob += 12;
-                if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_san_dankai || is_dai_ni_dankai) prob += 10;
-                else if (is_blue_divine) prob += 5;
+                if (is_kaioken_heavy || is_dai_san_dankai) prob += 12;
+                else if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_ni_dankai) prob += 8;
+                else if (is_blue_divine) prob += 4;
                 else if (is_full_control) prob -= 18;
-                else if (is_experienced_ssj1 || is_experienced_ssj2 || is_unique_control) prob -= 10;
-                prob += sRecentShock[i] / 2;
-                if (bigHit >= 18) prob += (bigHit / 3);
+                else if (is_experienced_ssj1 || is_experienced_ssj2 || is_unique_control) prob -= 12;
+                prob += sRecentShock[i] / 3;
+                if (bigHit >= 25) prob += ((bigHit - 15) / 2);
                 if (hpPct >= 60 || Port_CpuPrideActive(i)) prob -= 15;
-                if (prob < 8) prob = 8;
-                if (prob > 85) prob = 85;
+                if (prob <= 0) {
+                    sBigHitTrigger[i] = 0;
+                    if (is_knockdown) sExhaustionCollapsedInThisKnockdown[i] = 1;
+                    continue;
+                }
+                if (prob < 5) prob = 5;
+                if (prob > 90) prob = 90;
                 rollVal = rand() % 100;
                 rollPass = (rollVal < prob);
             }
