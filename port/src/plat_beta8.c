@@ -925,7 +925,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     static const int sKidGohanForms[] = { 13, 284 };
     static const int sRilldForms[] = { 269, 286, 290 };
     static const int sGomahForms[] = { 260, 287, 289 };
-    static const int sGokuFinForms[] = {3,560,4,5,6};
+    static const int sGokuFinForms[] = {3,560,4,5,6,200};
     static const int sAdultGohanForms[] = {17,18,19,21,564};
     static const int sKidGotenForms[] = {46,47,565};
     static const int sKidTrunksForms[] = {44,45,566};
