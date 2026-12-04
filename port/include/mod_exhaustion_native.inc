@@ -177,9 +177,9 @@ void Port_FormExhaustionTick(void) {
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555 || cid == 556 ||
                                  cid == 561 || cid == 573 || cid == 574 || cid == 575);
-        int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
+        int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
-                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539 || cid == 577);
+                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
         int is_dai_ni_dankai = (norm == 33);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
@@ -224,7 +224,8 @@ void Port_FormExhaustionTick(void) {
                                (cid >= 3 && cid <= 5 && m->costume == 2));
         int is_biological_form = ((cid >= 92 && cid <= 94) || (cid >= 436 && cid <= 438) ||
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
-                                  cid == 127 || cid == 588 || cid == 106 || cid == 107);
+                                  cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
+                                  cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136);
         int is_extreme_tier = (!is_biological_form && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
