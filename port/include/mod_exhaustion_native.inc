@@ -484,6 +484,14 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
                 else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
                 else if (cid == 496) targetDest = 495;                  /* Tapion Modo Hildegarn -> Base */
+                else if (cid == 557) targetDest = 489;                  /* Krilin U9 KKx20 -> Base */
+                else if (cid == 558) targetDest = 490;                  /* Yamcha U9 KKx20 -> Base */
+                else if (cid == 559) targetDest = 491;                  /* Ten U9 KKx20 -> Base */
+                else if (cid == 560) targetDest = 3;                    /* Goku Fin KKx20 -> Base */
+                else if (cid == 581) targetDest = 25;                   /* Krilin New Hope KKx10 -> Base */
+                else if (cid == 582) targetDest = 27;                   /* Ten New Hope KKx10 -> Base */
+                else if (cid == 583) targetDest = 26;                   /* Yamcha New Hope KKx10 -> Base */
+                else if (cid == 584) targetDest = 28;                   /* Chaoz New Hope KKx10 -> Base */
             }
             else if (is_unique_control) {
                 if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly U.20 LSSJ -> SSJ o Base */
