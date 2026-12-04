@@ -2197,7 +2197,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
    int cost=j<4?p[0x9c+j]:Port_Beta8ExtraFormField(c,outfit,j,1),t,co;
    if(raw<0||raw==255||cost==255)continue;
    t=Port_Beta8CostumeFormTarget(c,outfit,raw);if(t==target)return 1;
-   if(t<0||t>=330)continue;co=Port_Beta8TransformCostume(c,outfit,t);
+   if(t<0||(t>=330&&mt_find(t)==NULL&&sx_find(t)==NULL))continue;co=Port_Beta8TransformCostume(c,outfit,t);
    for(k=0;k<n;k++)if(ids[k]==t&&outfits[k]==co)break;
    if(k==n&&n<80){ids[n]=t;outfits[n++]=co;}
   }

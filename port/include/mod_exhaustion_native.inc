@@ -275,7 +275,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = (is_full_control || is_experienced_ssj1 || is_experienced_ssj2) ? 450 : 900; /* 15s mastered / 30s standard */
+                        sExhaustionCharaCooldown[cid] = (is_full_control || is_experienced_ssj1 || is_experienced_ssj2 || is_experienced_ssj3 || is_experienced_kaioken) ? 450 : 900; /* 15s mastered / 30s standard */
                         sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;

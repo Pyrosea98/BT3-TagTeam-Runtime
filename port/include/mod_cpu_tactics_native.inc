@@ -589,32 +589,32 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(family&&family==df&&dt<=tier)continue;
   inFamily=(family&&family==df&&dt>tier);
   if(cost<=0&&!inFamily)continue;
-  if(!BtlAct_CanTransform(c,k,1,1)){
-   if((jump||wasExhausted)&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
-    int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
-    if(needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+240;}
-   }
    if(!BtlAct_CanTransform(c,k,1,1)){
-    if(wasExhausted&&inFamily&&(s->age%120)==0)fprintf(stderr,"bt3: cpu retransform blocked: actor%d %d->%d (slot%d cost%d blast%d/%d can0=%d)\n",who,current,dest,k,BtlParam_GetSlotCost(c,k),ct_read(g,20),ct_read(g,24),BtlAct_CanTransform(c,k,0,1));
-    continue;
+    if((jump||wasExhausted)&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
+     int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
+     if(needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+(wasExhausted?30:240);}
+    }
+    if(!BtlAct_CanTransform(c,k,1,1)){
+     if(wasExhausted&&inFamily&&(s->age%120)==0)fprintf(stderr,"bt3: cpu retransform blocked: actor%d %d->%d (slot%d cost%d blast%d/%d can0=%d)\n",who,current,dest,k,BtlParam_GetSlotCost(c,k),ct_read(g,20),ct_read(g,24),BtlAct_CanTransform(c,k,0,1));
+     continue;
+    }
+   }
+   if(!wasExhausted&&tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
+   pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
+   if(jump||wasExhausted){
+    if(best<0||pw>bestPow||(pw==bestPow&&(dt>bestTier||(dt==bestTier&&cost>bestCost)))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+   }else if(inFamily){
+    if(!haveFamily){haveFamily=1;best=k;bestTier=dt;bestDest=dest;}
+    else if(dt<bestTier){best=k;bestTier=dt;bestDest=dest;}
+   }else if(!haveFamily){
+    if(!haveAny){haveAny=1;best=k;bestCost=cost;bestDest=dest;}
+    else if(cost<bestCost){best=k;bestCost=cost;bestDest=dest;}
    }
   }
-  if(tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
-  pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
-  if(jump){
-   if(best<0||pw>bestPow||(pw==bestPow&&cost>bestCost)){best=k;bestPow=pw;bestCost=cost;bestDest=dest;}
-  }else if(inFamily){
-   if(!haveFamily){haveFamily=1;best=k;bestTier=dt;bestDest=dest;}
-   else if(dt<bestTier){best=k;bestTier=dt;bestDest=dest;}
-  }else if(!haveFamily){
-   if(!haveAny){haveAny=1;best=k;bestCost=cost;bestDest=dest;}
-   else if(cost<bestCost){best=k;bestCost=cost;bestDest=dest;}
-  }
- }
- if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
- if(best>=0){
-  if(tier==0)s->lastBaseSlot=best;
-  sCpuChain[who]=jump;
+  if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
+  if(best>=0){
+   if(tier==0)s->lastBaseSlot=best;
+   sCpuChain[who]=(jump||wasExhausted)?1:0;
   fprintf(stderr,"bt3: cpu transform: actor%d slot%d destino%d power %lld vs %lld, health %d vs %d, jump%d rama%d paso%d actual%d\n",who,best,bestDest,ownPow,enemyPow,ownHp,enemyHp,jump,family,tier,current);
  }
  return best;
