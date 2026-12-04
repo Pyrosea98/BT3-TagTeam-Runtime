@@ -1371,8 +1371,8 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
     if (source == 44 || source == 45 || source == 566) return candidate == 46 || candidate == 47 || candidate == 565;
     if (b25_is_goku_dbs(source)) return b25_is_vegeta_dbs(candidate);
     if (b25_is_vegeta_dbs(source)) return b25_is_goku_dbs(candidate);
-    if (source == 367 || source == 368) return candidate == 369 || candidate == 370 || candidate == 400;
-    if (source == 369 || source == 370 || source == 400) return candidate == 367 || candidate == 368;
+    if (source == 367 || source == 368 || source == 552) return candidate == 369 || candidate == 370 || candidate == 400 || candidate == 553;
+    if (source == 369 || source == 370 || source == 400 || source == 553) return candidate == 367 || candidate == 368 || candidate == 552;
     if (source == 359 || source == 355 || source == 357) return candidate == 351 || candidate == 352;
     if (source == 351 || source == 352) return candidate == 359 || candidate == 355 || candidate == 357;
     if (source == 578) return candidate == 579;
@@ -1393,8 +1393,8 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
         if (result == 51) return 447;
         if (result == 110) return 449;
     }
-    if (((source == 367 || source == 368) && (partner == 369 || partner == 370 || partner == 400)) ||
-        ((partner == 367 || partner == 368) && (source == 369 || source == 370 || source == 400))) {
+    if (((source == 367 || source == 368 || source == 552) && (partner == 369 || partner == 370 || partner == 400 || partner == 553)) ||
+        ((partner == 367 || partner == 368 || partner == 552) && (source == 369 || source == 370 || source == 400 || source == 553))) {
         if (result == 206 || result == 371) return 371;
     }
     if (((source == 359 || source == 355 || source == 357) && (partner == 351 || partner == 352)) ||

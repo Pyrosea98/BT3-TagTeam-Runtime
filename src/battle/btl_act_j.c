@@ -839,14 +839,14 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 #ifdef PORT
     chr->form.costume = Port_FusionCostume(BtlMember_GetActive(chr)->chara,
                                            BtlMember_Get(chr, partner)->chara, chara);
-    if (chara == 371 && (BtlMember_GetActive(chr)->costume == 1 || BtlMember_Get(chr, partner)->costume == 1)) {
-        chr->form.costume = 1;
-    }
     /* Gokhan and Vegetto GT are their own select entries: the recipe names and loads them instead of
        the shared Vegetto cell (the costume above still uses the stock result id). */
     chara = Port_Beta8FusionResult(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume,
                                    BtlMember_Get(chr, partner)->chara, BtlMember_Get(chr, partner)->costume,
                                    chara);
+    if (chara == 371 && (BtlMember_GetActive(chr)->costume == 1 || BtlMember_Get(chr, partner)->costume == 1)) {
+        chr->form.costume = 1;
+    }
     if ((chara == 486 || chara == 487 || chara == 488) &&
         (BtlMember_GetActive(chr)->costume >= 5 || BtlMember_Get(chr, partner)->costume >= 5)) {
         chr->form.costume = 2;
