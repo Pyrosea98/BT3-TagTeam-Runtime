@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #define SX_FIRST_ID 523
-#define SX_LAST_ID  588
-#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 66 */
+#define SX_LAST_ID  595
+#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 73 */
 #define SX_R(id)    ((unsigned char)(129 + ((id) - SX_FIRST_ID)))
 
 typedef struct {
@@ -27,7 +27,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 527, 102, 3, "Androide 18 (Super)",               "600M",   190000,  85000, 100000, 6,  -1 },
     { 528,  13, 2, "Monaka",                            "20",      40000,  40000, 100000, 3,  -1 },
     /* 529..532: Gohan (Fukkatsu No F) */
-    { 529,  17, 3, "Gohan (Fukkatsu No F)",             "40M",    120000,  70000, 100000, 5,  -1 },
+    { 529,  17, 3, "Gohan (Fukkatsu No F)",             "40M",    130000,  70000, 100000, 5,  -1 },
     { 530,  18, 3, "Gohan (FnF) Super Saiyajin",        "2MM",    220000,  90000, 100000, 6, 529 },
     { 531,  19, 3, "Gohan (FnF) Super Saiyajin 2",      "4MM",    250000,  95000, 100000, 6, 529 },
     { 532,  21, 3, "Gohan (FnF) Potencial Unleashed",   "60MM",   380000, 100000, 100000, 7, 529 },
@@ -36,15 +36,15 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 534,  34, 3, "Copy Vegeta Super Saiyan Blue",     "550B",   1000000, 100000, 100000, 7, 533 },
     /* 535..539: Frost (U.6) */
     { 535,  91, 2, "Frost (U.6) 1a Forma",              "57.4M",  140000,  75000, 100000, 5,  -1 },
-    { 536,  92, 2, "Frost (U.6) 2a Forma",              "114.4M", 140000,  80000, 100000, 5, 535 },
-    { 537,  93, 2, "Frost (U.6) 3a Forma",              "230M",   160000,  85000, 100000, 6, 535 },
+    { 536,  92, 2, "Frost (U.6) 2a Forma",              "114.4M", 155000,  80000, 100000, 5, 535 },
+    { 537,  93, 2, "Frost (U.6) 3a Forma",              "230M",   170000,  85000, 100000, 6, 535 },
     { 538,  94, 2, "Frost (U.6) Forma Final",           "6.5MM",  260000,  95000, 100000, 6, 535 },
     { 539,  95, 2, "Frost (U.6) 100% Poder",            "13MM",   285000, 100000, 100000, 7, 535 },
     /* 540..546: Universe 6 / ToP / Moro */
-    { 540,  83, 2, "Botamo (U.6)",                      "270M",   180000,  80000, 100000, 6,  -1 },
+    { 540,  83, 2, "Botamo (U.6)",                      "270M",   170000,  80000, 100000, 6,  -1 },
     { 541,  84, 2, "Magetta (U.6)",                     "15MM",   290000, 100000, 100000, 7,  -1 },
-    { 542,  23, 4, "Saonel (U.6)",                      "57MM",   360000, 100000, 100000, 7,  -1 },
-    { 543,  23, 2, "Pirina (U.6)",                      "57MM",   360000, 100000, 100000, 7,  -1 },
+    { 542,  23, 4, "Saonel (U.6)",                      "57MM",   375000, 100000, 100000, 7,  -1 },
+    { 543,  23, 2, "Pirina (U.6)",                      "57MM",   375000, 100000, 100000, 7,  -1 },
     { 544, 100, 2, "Dyspo (U.11)",                      "250B",   1000000, 100000, 100000, 7,  -1 },
     { 545,  24, 4, "Seven Three",                       "88MM",   425000, 100000, 100000, 7,  -1 },
     { 546,  86, 1, "Saganbo",                           "2B",     795000, 100000, 100000, 7,  -1 },
@@ -54,9 +54,9 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     /* 549..556: New SSJ2 / SSJ Rage / Skinny Buu forms */
     { 549,  39, 7, "Trunks (DBS) Super Saiyajin 2",              "11MM",   280000, 100000, 100000, 7, 445 },
     { 550,  41, 7, "Trunks (DBS) Super Saiyajin Rage",           "300MM",  585000, 100000, 100000, 7, 445 },
-    { 551,  44, 2, "Cabba Super Saiyajin 2",                     "10MM",   260000,  95000, 100000, 6, 351 },
-    { 552,  56, 2, "Caulifla Super Saiyajin 2",                  "11.5MM", 260000,  95000, 100000, 6, 367 },
-    { 553,  56, 2, "Kale Super Saiyajin 2",                      "15MM",   300000, 100000, 100000, 7, 369 },
+    { 551,  44, 2, "Cabba Super Saiyajin 2",                     "10MM",   280000,  95000, 100000, 6, 351 },
+    { 552,  56, 2, "Caulifla Super Saiyajin 2",                  "11.5MM", 280000,  95000, 100000, 6, 367 },
+    { 553,  56, 2, "Kale Super Saiyajin 2",                      "50B",    965000, 100000, 100000, 7, 369 },
     { 554,  56, 2, "Kefla Super Saiyajin 2",                     "10T",    1000000, 100000, 100000, 7, 371 },
     { 555, 112, 1, "Skinny Majin Buu",                           "50MM",   365000, 100000, 100000, 7, 112 },
     { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
@@ -77,9 +77,9 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 570, 121, 5, "Turles Super Saiyajin",                      "150M",   160000,  80000, 100000, 6, 121 },
     { 571,  79, 4, "Paragus",                                    "4.2K",    45000,  45000, 100000, 3,  -1 },
     { 572,  79, 4, "Paragus Super Saiyajin",                     "350M",   175000,  85000, 100000, 6, 571 },
-    { 573, 133, 5, "Broly Super Saiyajin Legendario 2",          "400MM",  490000, 100000, 100000, 7, 131 },
-    { 574, 133, 5, "Broly Super Saiyajin Legendario 3",          "5B",     585000, 100000, 100000, 7, 131 },
-    { 575, 133, 5, "Broly Super Saiyajin Legendario 4",          "40B",    850000, 100000, 100000, 7, 131 },
+    { 573, 133, 5, "Broly Super Saiyajin Legendario 2",          "400MM",  640000, 100000, 100000, 7, 131 },
+    { 574, 133, 5, "Broly Super Saiyajin Legendario 3",          "5B",     850000, 100000, 100000, 7, 131 },
+    { 575, 133, 5, "Broly Super Saiyajin Legendario 4",          "40B",    955000, 100000, 100000, 7, 131 },
     { 576, 153, 1, "Hildegarn (Primera Forma)",                  "42MM",   350000, 100000, 100000, 7,  -1 },
     { 577, 139, 1, "Hildegarn (Forma Final)",                    "85MM",   420000, 100000, 100000, 7, 576 },
     { 578, 109, 1, "Abo",                                        "1.2M",    90000,  65000, 100000, 5,  -1 },
@@ -94,6 +94,14 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 586,  34, 2, "Tarble",                                     "1.000",   60000,  50000, 100000, 4,  -1 },
     { 587,  34, 2, "Tarble Super Saiyajin",                      "500M",   190000,  85000, 100000, 6, 586 },
     { 588, 128, 3, "Metal Cooler (5ta Forma)",                   "2.1MM",  230000,  90000, 100000, 6, 128 },
+    /* 589..595: Vegeta Dai San Dankai & Team Bardock What-If */
+    { 589,  31, 3, "Vegeta (Cell) Dai San Dankai",               "15.517MM", 290000, 100000, 100000, 7,  31 },
+    { 590,  75, 3, "Fasha Super Saiyajin",                       "150M",     160000,  80000, 100000, 6,  75 },
+    { 591,  71, 3, "Toma Super Saiyajin",                        "175M",     160000,  80000, 100000, 6, 190 },
+    { 592, 174, 3, "Pumbukin Ozaru",                             "8K",        60000, 100000, 100000, 5, 323 },
+    { 593,  77, 3, "Pumbukin Super Saiyajin",                    "135M",     155000,  80000, 100000, 6, 323 },
+    { 594, 174, 3, "Tottepo Ozaru",                              "8K",        60000, 100000, 100000, 5, 324 },
+    { 595,  71, 3, "Tottepo Super Saiyajin",                     "155M",     160000,  80000, 100000, 6, 324 },
 };
 
 static inline const SuperExpCharInfo *sx_find(int chara) {
@@ -137,7 +145,8 @@ static inline int sx_has_new_form(int source) {
            source == 77  || source == 80  || source == 121 ||
            source == 131 || source == 132 || source == 133 ||
            source == 25  || source == 26  || source == 27  || source == 28 || source == 71 ||
-           source == 128;
+           source == 128 || source == 31  || source == 32  || source == 33 ||
+           source == 75  || source == 190 || source == 323 || source == 324;
 }
 
 static inline int sx_resolve(int source, int target) {
@@ -173,6 +182,11 @@ static inline int sx_resolve(int source, int target) {
         if (source == 28 && target == SX_R(584)) return 584;
         if (source == 71 && target == SX_R(585)) return 585;
         if (source == 128 && target == SX_R(588)) return 588;
+        if ((source == 31 || source == 32 || source == 33) && target == SX_R(589)) return 589;
+        if (source == 75 && target == SX_R(590)) return 590;
+        if (source == 190 && target == SX_R(591)) return 591;
+        if (source == 323 && (target == SX_R(592) || target == SX_R(593))) return SX_FIRST_ID + (target - 129);
+        if (source == 324 && (target == SX_R(594) || target == SX_R(595))) return SX_FIRST_ID + (target - 129);
         return -1;
     }
     if (source == 555 && target == 112) return 112;
@@ -208,9 +222,12 @@ static inline int sx_resolve(int source, int target) {
             source == 568 || source == 569 || source == 570 ||
             source == 573 || source == 574 || source == 575 ||
             source == 581 || source == 582 || source == 583 || source == 584 || source == 585 ||
-            source == 588) {
+            source == 588 || source == 589 || source == 590) {
             return target;
         }
+        if (source == 591) return (target == 254) ? 190 : target;
+        if (source == 592 || source == 593) return (target == 254) ? 323 : target;
+        if (source == 594 || source == 595) return (target == 254) ? 324 : target;
     }
     return -1;
 }
@@ -388,6 +405,10 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 586: { int ssj=(costume==1); const unsigned char t[4]={ssj?SX_R(587):255,255,255,255},c[4]={ssj?1:0,0,0,0},d[4]={0,0,0,0},s[4]={ssj?1:0,0,0,0}; sx_set_slots(p,t,c,d,s,ssj?0:255); break; }
     case 587: { const unsigned char t[4]={255,255,255,SX_R(586)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 588: { const unsigned char t[4]={255,255,255,128},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 589: { const unsigned char t[4]={255,255,33,31},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 590: { const unsigned char t[4]={255,255,255,75},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 591: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 592: case 593: case 594: case 595: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     }
 }

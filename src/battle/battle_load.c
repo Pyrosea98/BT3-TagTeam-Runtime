@@ -52,9 +52,15 @@ static s32 Port_BattleMemberFile(s32 chara,s32 side){
  s32 mapped=Port_Beta8MemberFileId(chara,side);
  s32 stock;
  if(mapped>=0)return mapped;
- stock=Port_Beta8StockAlias(chara);
- if(stock>=0)chara=stock;
- else if(chara<0||chara>160)chara=0;
+ if(chara==482)chara=46;
+ else if(chara==483||chara==562)chara=47;
+ else if(chara==484)chara=44;
+ else if(chara==485||chara==563)chara=45;
+ else {
+  stock=Port_Beta8StockAlias(chara);
+  if(stock>=0)chara=stock;
+  else if(chara<0||chara>160)chara=0;
+ }
  return chara*2+side+BTL_FILE_CHARA_DATA;
 }
 extern int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay, int script);

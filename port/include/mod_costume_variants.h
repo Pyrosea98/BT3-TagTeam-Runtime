@@ -100,6 +100,13 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     {  71, 4, -1, "10M",  115000 },
     { 586, 1, -1, "10M",  115000 },
     { 128, 2, 74, "350M", 175000 },
+    {  31, 2, -1, "30M",  125000 },
+    {  32, 2, -1, "1.5MM", 215000 },
+    {  33, 2, -1, "3MM",  240000 },
+    {  75, 2, 75, "3M",   100000 },
+    { 190, 2, 76, "3.5M", 105000 },
+    { 323, 2, 77, "2.7M", 100000 },
+    { 324, 2, 78, "3.1M", 100000 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {

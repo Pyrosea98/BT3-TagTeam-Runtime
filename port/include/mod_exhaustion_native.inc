@@ -183,7 +183,8 @@ void Port_FormExhaustionTick(void) {
         int is_dai_ni_dankai = (norm == 33);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
-                         norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509);
+                         norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509 ||
+                         cid == 592 || cid == 594);
         int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 372 || cid == 417 ||
@@ -196,8 +197,9 @@ void Port_FormExhaustionTick(void) {
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 ||
-                       cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587);
-        int is_dai_san_dankai = (norm == 24 || norm == 27);
+                       cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587 ||
+                       cid == 590 || cid == 591 || cid == 593 || cid == 595);
+        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 cid == 557 || cid == 558 || cid == 559 || cid == 560 ||
                                 cid == 581 || cid == 582 || cid == 583 || cid == 584 ||
@@ -482,10 +484,10 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 180) targetDest = 11;  /* Goku Niño */
                 else if (cid == 124) targetDest = 123; /* Slug Gigante -> Slug */
                 else if (cid == 169) targetDest = 7;   /* Ozaru Dorado -> Goku GT Base */
-                else if (cid == 174) targetDest = 81;  /* Fasha Ozaru -> Fasha */
+                else if (cid == 174) targetDest = 75;  /* Fasha Ozaru -> Fasha */
                 else if (cid == 196) targetDest = 79;  /* Turles Ozaru -> Turles */
-                else if (cid == 326) targetDest = 323; /* Shorty Ozaru -> Shorty */
-                else if (cid == 327) targetDest = 324; /* Scarface Ozaru -> Scarface */
+                else if (cid == 326 || cid == 592) targetDest = 323; /* Pumbukin Ozaru -> Pumbukin */
+                else if (cid == 327 || cid == 594) targetDest = 324; /* Tottepo Ozaru -> Tottepo */
                 else if (cid == 328) targetDest = 190; /* Toma Ozaru -> Toma */
                 else if (cid == 318) targetDest = 29;  /* Vegeta Explorador Ozaru/SSJ4 -> Vegeta */
                 else if (cid == 509) targetDest = 506; /* Kakarotto Ozaru Dorado -> Base */
@@ -602,6 +604,11 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 585) targetDest = 71;
                 else if (cid == 587) targetDest = 586;
                 else if (cid == 588) targetDest = 128;
+                else if (cid == 589) targetDest = (hpPct >= 40) ? 33 : 31;
+                else if (cid == 590) targetDest = 75;
+                else if (cid == 591) targetDest = 190;
+                else if (cid == 593) targetDest = 323;
+                else if (cid == 595) targetDest = 324;
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {

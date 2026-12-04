@@ -1,0 +1,626 @@
+/* Native Form Exhaustion & Ki Fatigue System.
+   Applies passive Ki drain to hyper-tension forms (SSJ3, Hyper-Divine/UI, 100% Muscular, Golden, Giant Oozarus)
+   and triggers progressive/probabilistic down-transformation when reaching 0 Ki on hard knockdown.
+   Supports both Beta 8 / 8.1 and Beta 2.5 (88 DLC characters). */
+#ifdef PORT
+
+static int sExhaustionCharaCooldown[1024];
+static int sExhaustionCollapsedInThisKnockdown[12];
+static int sExhaustionPendingSlot[12];
+static int sExhaustionPendingChara[12];
+static int sFormStamina[12];
+static int sFormStaminaChara[12];
+static int sRecentShock[12];
+static int sWasTechnique[12];
+static int sExhaustedActor[12];
+static int sBigHitTrigger[12];
+static int sBattleLogStarted = 0;
+static int sBattleLogFrame = 0;
+static FILE *sBattleLogFp = NULL;
+
+static void battle_log(const char *fmt, ...) {
+    if (!sBattleLogStarted) {
+        if (sBattleLogFp) { fclose(sBattleLogFp); sBattleLogFp = NULL; }
+        sBattleLogFp = fopen("bt3_battle_events.log", "w");
+        if (sBattleLogFp) setvbuf(sBattleLogFp, NULL, _IOFBF, 8192);
+        sBattleLogStarted = 1;
+    }
+    if (!sBattleLogFp) return;
+    fprintf(sBattleLogFp, "[f=%d] ", sBattleLogFrame);
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(sBattleLogFp, fmt, ap);
+    va_end(ap);
+    fputc('\n', sBattleLogFp);
+    if ((sBattleLogFrame % 60) == 0 || fmt[0] == 'S' || fmt[0] == 'C' || fmt[0] == 'T') {
+        fflush(sBattleLogFp);
+    }
+}
+
+int Port_WasActorExhausted(int actor) {
+    return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
+}
+
+int Port_IsFormExhausted(int targetChara) {
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
+    if (targetChara >= 0 && targetChara < 1024) {
+        return sExhaustionCharaCooldown[targetChara] > 0;
+    }
+    return 0;
+}
+
+void Port_FormExhaustionReset(void) {
+    int i;
+    for (i = 0; i < 1024; i++) sExhaustionCharaCooldown[i] = 0;
+    for (i = 0; i < 12; i++) {
+        sExhaustionCollapsedInThisKnockdown[i] = 0;
+        sExhaustionPendingSlot[i] = 0;
+        sExhaustionPendingChara[i] = -1;
+        sFormStamina[i] = 100000;
+        sFormStaminaChara[i] = -1;
+        sRecentShock[i] = 0;
+        sWasTechnique[i] = 0;
+        sExhaustedActor[i] = 0;
+        sBigHitTrigger[i] = 0;
+    }
+    sBattleLogStarted = 0;
+    sBattleLogFrame = 0;
+}
+
+void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
+    if (actor < 0 || actor >= 12 || amount <= 0 || maxHp <= 0) return;
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    sBattleLogFrame++;
+    if (sBattleLogFrame == 1) {
+        int a, cnt = BtlChar_GetCount();
+        extern long long Port_CharaPowerValue(int, int);
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg) {
+                battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
+                           a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
+                           Port_CharaPowerValue(bm->chara, bm->costume));
+            }
+        }
+    }
+    int pct = (int)((long long)amount * 100 / maxHp);
+    if (pct < 3) return;
+    sRecentShock[actor] += pct;
+    if (sRecentShock[actor] > 100) sRecentShock[actor] = 100;
+    if (pct >= 18) {
+        if (pct > sBigHitTrigger[actor]) sBigHitTrigger[actor] = pct;
+    }
+    if (pct >= 5) {
+        int drain = pct * 550;
+        if (drain > 45000) drain = 45000;
+        sFormStamina[actor] -= drain;
+        if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
+        BtlActJChr *chr = BtlChar_Get(actor);
+        BtlActJGauge *g = chr ? BtlMember_GetActiveGauge(chr) : NULL;
+        BtlActJMember *m = chr ? BtlMember_GetActive(chr) : NULL;
+        if (g) {
+            int ki = ct_read(g, 12) - pct * 80;
+            if (ki < 0) ki = 0;
+            *(int*)((unsigned char*)g + 12) = ki;
+        }
+        battle_log("HIT actor=%d chara=%d dmg=%d (%d%%) stamina=%d shock=%d",
+                   actor, m ? (int)m->chara : -1, amount, pct, sFormStamina[actor], sRecentShock[actor]);
+    }
+}
+
+void Port_FormExhaustionTick(void) {
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    sBattleLogFrame++;
+    if (sBattleLogFrame == 1) {
+        int a, cnt = BtlChar_GetCount();
+        extern long long Port_CharaPowerValue(int, int);
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg) {
+                battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
+                           a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
+                           Port_CharaPowerValue(bm->chara, bm->costume));
+            }
+        }
+    }
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+
+    int c;
+    for (c = 0; c < 1024; c++) {
+        if (sExhaustionCharaCooldown[c] > 0) {
+            sExhaustionCharaCooldown[c]--;
+            if (sExhaustionCharaCooldown[c] == 0) {
+                fprintf(stderr, "bt3: form exhaustion: cooldown expired for chara %d\n", c);
+                battle_log("COOLDOWN-END chara=%d", c);
+            }
+        }
+    }
+
+    int i, count = BtlChar_GetCount();
+    for (i = 0; i < count && i < 12; i++) {
+        BtlActJChr *chr = BtlChar_Get(i);
+        if (!chr) continue;
+        BtlActJGauge *g = BtlMember_GetActiveGauge(chr);
+        if (!g || g->health <= 0) continue;
+        BtlActJMember *m = BtlMember_GetActive(chr);
+        if (!m) continue;
+
+        int cid = m->chara;
+        if (sFormStaminaChara[i] != cid) {
+            sFormStaminaChara[i] = cid;
+            sFormStamina[i] = 100000;
+            sRecentShock[i] = 0;
+        }
+        if (sRecentShock[i] > 0 && (BtlChar_FrameMod(3) == 0)) sRecentShock[i]--;
+        int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
+        int fam = 0, tier = -1;
+        ct_tier(cid, &fam, &tier);
+        int ki = ct_read(g, 12);
+        int maxHp = ct_read(g, 4);
+        int act = BtlAct_GetCurrent(chr);
+
+        /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
+        int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 222 || norm == 229 || norm == 237 ||
+                       cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 ||
+                       cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502);
+        int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
+        int is_blue_divine = (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
+                              norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
+                              cid == 365 || cid == 366 || cid == 377 || cid == 384 || cid == 401 || cid == 407 ||
+                              cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 534);
+        int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
+                                 cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
+                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555 || cid == 556);
+        int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 136 || norm == 119 ||
+                             norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
+                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
+        int is_dai_ni_dankai = (norm == 33);
+        int is_golden = (norm == 185);
+        int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
+                         norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509);
+        int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
+        int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
+                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 372 || cid == 417 ||
+                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
+                       cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554);
+        int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
+                       norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
+                       norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 314 || cid == 330 || cid == 346 ||
+                       cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
+                       cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
+                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530);
+        int is_dai_san_dankai = (norm == 24 || norm == 27);
+        int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
+                                (Port_IsBeta25() && cid == 232) ||
+                                (!Port_IsBeta25() && cid >= 330 && norm == 232));
+        int is_kaioken = (is_kaioken_heavy || cid == 396 || norm == 231);
+        int is_hyper_divine = is_blue_divine;
+        int is_experienced_ssj2 = (cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
+                                   (cid >= 3 && cid <= 6 && m->costume == 2));
+        int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
+                                   cid == 419 || cid == 346 || cid == 441 || cid == 448 || cid == 450 ||
+                                   cid == 452 || cid == 458 || cid == 475 || cid == 487);
+        int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 || cid == 488 ||
+                                   norm == 149 || norm == 222 || norm == 229);
+        int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364);
+        int is_extreme_tier = (fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
+
+        /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
+              Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
+              SSJ3, Dai Ni Dankai, Cell SP (150/s, experienced 120/s) > Blue/UI/Divine (120/s) > SSJ God & SSJ2 (90/s) >
+              Definitivo/Control Total/LSSJ/Unique/Experienced SSJ2 (60/s) > SSJ1 (45/s) > Mastered SSJ1 (30/s). */
+        if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+            static int sDrainFrame[12];
+            int step = 0, period = 1;
+            if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : 10; period = 1; }
+            else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
+            else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
+            else if (is_blue_divine) { step = 4; period = 1; }
+            else if (is_ssj_god || (is_ssj2 && !is_experienced_ssj2)) { step = 3; period = 1; }
+            else if (is_unique_control || is_experienced_ssj2 || is_extreme_tier) { step = 2; period = 1; }
+            else if (is_ssj1) {
+                if (is_experienced_ssj1) { step = 1; period = 1; }
+                else { step = 3; period = 2; }
+            }
+
+            if (step > 0) {
+                sDrainFrame[i]++;
+                if ((sDrainFrame[i] % period) == 0) {
+                    if (ki > 0) {
+                        ki -= step;
+                        if (ki < 0) ki = 0;
+                        *(int*)((unsigned char*)g + 12) = ki;
+                    }
+                    if (sFormStamina[i] > 0) {
+                        sFormStamina[i] -= step * 10;
+                        if (sFormStamina[i] < 0) sFormStamina[i] = 0;
+                    }
+                }
+            }
+        }
+
+        /* Execute pending exhaustion collapse as soon as the fighter is free / recovered so knockdown get-up never drops it. */
+        if (sExhaustionPendingSlot[i] > 0) {
+            if (cid != sExhaustionPendingChara[i]) {
+                sExhaustionPendingSlot[i] = 0;
+                sExhaustionPendingChara[i] = -1;
+            } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
+                extern int Port_FormPresentationOwner(void);
+                if (Port_FormPresentationOwner() < 0) {
+                    int pSlot = sExhaustionPendingSlot[i] - 1;
+                    if (BtlAct_QueueTransform(chr, pSlot)) {
+                        BtlAct_Request(chr, BtlAct_GetQueued(chr));
+                        sExhaustionCharaCooldown[cid] = 450; /* ~15s active combat (~25-30s real-time with cutscenes) */
+                        sExhaustedActor[i] = 1;
+                        sExhaustionPendingSlot[i] = 0;
+                        sExhaustionPendingChara[i] = -1;
+                        fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
+                        battle_log("COLLAPSE actor=%d from=%d toSlot=%d", i, cid, pSlot);
+                    }
+                }
+            }
+        }
+
+        /* Technique/Ultimate execution drain: firing big attacks burns form stamina & fusion clock. */
+        int isTech = BtlAct_IsTechniqueId(act) ? 1 : 0;
+        int justFinishedTech = (sWasTechnique[i] && !isTech) ? 1 : 0;
+        if (isTech && !sWasTechnique[i]) {
+            int techCost = 0, fusionCut = 0;
+            if (is_kaioken_heavy || is_dai_san_dankai) { techCost = 24000; fusionCut = 20; }
+            else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { techCost = 18000; fusionCut = 18; }
+            else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { techCost = 15000; fusionCut = 18; }
+            else if (is_blue_divine) { techCost = 12000; fusionCut = 15; }
+            else if (is_ssj_god || is_ssj2) { techCost = 8000; fusionCut = 10; }
+            else if (is_unique_control || is_ssj1 || is_extreme_tier) { techCost = 5000; fusionCut = 5; }
+            if (techCost > 0) {
+                sFormStamina[i] -= techCost;
+                if (sFormStamina[i] < 0) sFormStamina[i] = 0;
+            }
+            if (fusionCut > 0) {
+                extern int Port_FusionClockActive(int);
+                extern void Port_FusionDrainSeconds(int, int);
+                if (Port_FusionClockActive(i)) Port_FusionDrainSeconds(i, fusionCut);
+            }
+        }
+        sWasTechnique[i] = isTech;
+
+        /* 2. Down/Knockdown, post-Ultimate, or heavy-hit/Ultimate RNG instability check */
+        int is_knockdown = (act >= 205 && act <= 222);
+        int bigHit = sBigHitTrigger[i];
+        if (!is_knockdown) {
+            sExhaustionCollapsedInThisKnockdown[i] = 0;
+        }
+        if (!is_knockdown && bigHit < 18 && !(justFinishedTech && sFormStamina[i] < 25000)) {
+            continue;
+        }
+
+        /* Weighted RNG collapse driven by form stamina, Ki, and heavy-hit/Ultimate damage */
+        int unstable = (ki < 1500 || sFormStamina[i] < 45000 || bigHit >= 18);
+        if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+            int hpPct = (maxHp > 0) ? (int)((long long)g->health * 100 / maxHp) : 100;
+            int guaranteed = (sFormStamina[i] <= 0 && ki < 500);
+            int rollPass = guaranteed;
+            int prob = 100;
+            int rollVal = 0;
+            if (!rollPass) {
+                prob = (sFormStamina[i] < 50000) ? ((50000 - sFormStamina[i]) / 850) : 0;
+                if (ki < 500) prob += 25;
+                else if (ki < 1500) prob += 12;
+                if (is_kaioken || is_muscle_100 || is_golden || is_ssj3 || is_dai_san_dankai || is_dai_ni_dankai) prob += 10;
+                else if (is_blue_divine) prob += 5;
+                else if (is_experienced_ssj1 || is_experienced_ssj2 || is_unique_control) prob -= 10;
+                prob += sRecentShock[i] / 2;
+                if (bigHit >= 18) prob += (bigHit / 3);
+                if (hpPct >= 60 || Port_CpuPrideActive(i)) prob -= 15;
+                if (prob < 8) prob = 8;
+                if (prob > 85) prob = 85;
+                rollVal = rand() % 100;
+                rollPass = (rollVal < prob);
+            }
+            battle_log("ROLL actor=%d chara=%d bigHit=%d stamina=%d ki=%d shock=%d prob=%d%% roll=%d -> %s",
+                       i, cid, bigHit, sFormStamina[i], ki, sRecentShock[i], prob, rollVal, rollPass ? "COLLAPSE" : "RESISTED");
+            sBigHitTrigger[i] = 0;
+            if (!rollPass) {
+                if (is_knockdown) sExhaustionCollapsedInThisKnockdown[i] = 1;
+                continue;
+            }
+            if (sRecentShock[i] >= 40) hpPct = 15; /* massive damage/ultimate shock forces full collapse */
+            else if (sRecentShock[i] >= 25 && hpPct >= 55) hpPct = 40; /* heavy shock forces 2-step drop */
+            int targetDest = -1;
+
+            if (is_ssj3) {
+                if (cid == 50) {
+                    /* Gotenks SSJ3: stock has no SSJ2 -> SSJ1 or Base */
+                    targetDest = (hpPct >= 35) ? 49 : 48;
+                } else if (cid == 6) {
+                    /* Goku (Fin) SSJ3: Combined formula */
+                    if (hpPct >= 50) targetDest = 5; /* SSJ2 (100%) */
+                    else if (hpPct >= 20) targetDest = (rand() % 100 < 75) ? 5 : 4; /* 75% SSJ2, 25% SSJ1 */
+                    else targetDest = (rand() % 100 < 40) ? 4 : 3; /* 40% SSJ1, 60% Base */
+                } else if (cid == 9) {
+                    /* Goku GT SSJ3 -> SSJ1 or Base */
+                    targetDest = (hpPct >= 40) ? 8 : 7;
+                } else if (cid == 237) {
+                    extern int Port_IsBeta25(void);
+                    if (Port_IsBeta25()) {
+                        /* Vegetto SSJ4 in Beta 2.5 -> SSJ3 or SSJ2 */
+                        targetDest = (hpPct >= 50) ? 149 : 166;
+                    } else {
+                        /* Vegeta SSJ3 in Beta 8 -> SSJ2 or Base */
+                        targetDest = (hpPct >= 50) ? 36 : 34;
+                    }
+                } else if (cid == 149 || cid == 222) {
+                    /* Vegetto SSJ3 -> SSJ2 or SSJ1 */
+                    targetDest = (hpPct >= 50) ? 166 : 52;
+                } else if (cid == 58 || cid == 229) {
+                    /* Gogeta SSJ3 -> SSJ2 or SSJ1 */
+                    targetDest = (hpPct >= 50) ? 59 : 53;
+                } else if (cid == 454) { targetDest = (hpPct >= 40) ? 453 : 451;
+                } else if (cid == 460) { targetDest = (hpPct >= 40) ? 459 : 457;
+                } else if (cid == 473) { targetDest = (hpPct >= 40) ? 472 : 471;
+                } else if (cid == 488) { targetDest = (hpPct >= 40) ? 487 : 486;
+                } else if (cid == 502) { targetDest = (hpPct >= 40) ? 501 : 499;
+                } else if (cid == 281) { targetDest = (hpPct >= 40) ? 163 : 159;
+                } else if (cid == 310) { targetDest = (hpPct >= 40) ? 309 : 29;
+                } else if (cid == 313) { targetDest = (hpPct >= 40) ? 312 : 39;
+                } else if (cid == 315) { targetDest = (hpPct >= 40) ? 314 : 73;
+                }
+            }
+            else if (is_hyper_divine) {
+                if (cid == 212 || cid == 236) {
+                    /* Goku UI Dominado / Definitivo: colapsa a UI Senal (83) o Base (3) */
+                    targetDest = (hpPct >= 40) ? 83 : 3;
+                } else if (cid == 83) {
+                    /* Goku UI Senal -> Base (3) */
+                    targetDest = 3;
+                } else if (cid == 198) {
+                    /* Goku Blue Kaioken -> Goku Blue (179) o Base (3) */
+                    targetDest = (hpPct >= 40) ? 179 : 3;
+                } else if (cid == 226) {
+                    /* Moro Ultra Instinto -> Moro 73 (225) o Moro Base (224) */
+                    targetDest = (hpPct >= 40) ? 225 : 224;
+                } else if (cid == 233) {
+                    /* Vegetto Ultra Ego Instint -> Vegetto Dios (177) o Base (51) */
+                    targetDest = (hpPct >= 40) ? 177 : 51;
+                } else if (cid == 234) {
+                    /* Gogeta Ultra Ego Instint -> Gogeta Blue (219) o Base (110) */
+                    targetDest = (hpPct >= 40) ? 219 : 110;
+                } else if (cid == 456) { targetDest = (hpPct >= 40) ? 454 : 451;
+                } else if (cid == 461) { targetDest = (hpPct >= 40) ? 460 : 457;
+                } else if (cid == 329) { targetDest = (hpPct >= 40) ? 315 : 73;
+                } else if (cid == 496) { targetDest = 495;
+                } else if (cid == 534) { targetDest = 533; /* Copy Vegeta SSB -> Base */
+                }
+            }
+            else if (is_muscle_100) {
+                if (cid == 67 || cid == 191) targetDest = 66;        /* Roshi Max Power -> Roshi Base */
+                else if (cid == 95) targetDest = 94;                 /* Freezer 100% -> Forma Final */
+                else if (cid == 24) targetDest = 23;                 /* Trunks Dai San Dankai -> SSJ1 */
+                else if (cid == 27) targetDest = 26;                 /* Trunks Fighting Dai San Dankai -> SSJ1 */
+                else if (cid == 33) targetDest = 32;                 /* Super Vegeta -> Vegeta SSJ1 */
+                else if (cid == 136) targetDest = 135;               /* Bojack 100% -> Bojack Base */
+                else if (cid == 515) targetDest = 257;               /* Kogu FP -> Kogu (257) */
+                else if (cid == 119 || cid == 173) targetDest = 118; /* Garlic Jr -> Garlic Jr Base */
+                else if (cid == 213) targetDest = 158;               /* Jiren Full Power -> Jiren Base */
+                else if (cid == 209) targetDest = 208;               /* Toppo Hakaishin -> Toppo Base */
+                else if (norm == 217) targetDest = (hpPct >= 40) ? 216 : 214; /* Broly Super FP -> SSJ o Base */
+                else if (norm == 205) targetDest = (hpPct >= 40) ? 235 : 204; /* Kale LSSJ -> Controlada o Base */
+                else if (norm == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
+                else if (norm == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
+                else if (norm == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
+                else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
+                else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
+                else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
+                else if (cid == 539) targetDest = 538;               /* Frost U.6 100% -> Forma Final */
+                else if (cid == 505) targetDest = 504;               /* Raditz Potencial Liberado -> Base */
+                else if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly LSSJ -> SSJ o Base */
+            }
+            else if (is_golden) {
+                if (cid == 350) targetDest = (hpPct >= 45) ? 439 : 438; /* Golden Freezer -> 100% or Forma Final */
+                else targetDest = 94; /* Golden Freezer -> Forma Final */
+            }
+            else if (is_cell_sp) {
+                /* Cell Super Perfecto / Cell Max Perfecto */
+                if (cid == 251) targetDest = 245;
+                else targetDest = (hpPct >= 40) ? 106 : 105;
+            }
+            else if (is_oozaru) {
+                /* Great Apes and Giant Slug: collapse to humanoid Saiyan / Namekian */
+                if (cid == 30) targetDest = 29;        /* Vegeta */
+                else if (cid == 176) targetDest = 73;  /* Bardock */
+                else if (cid == 188) targetDest = 77;  /* Raditz */
+                else if (cid == 175) targetDest = 80;  /* Nappa */
+                else if (cid == 228) targetDest = 71;  /* Rey Vegeta */
+                else if (cid == 180) targetDest = 11;  /* Goku Niño */
+                else if (cid == 124) targetDest = 123; /* Slug Gigante -> Slug */
+                else if (cid == 169) targetDest = 7;   /* Ozaru Dorado -> Goku GT Base */
+                else if (cid == 174) targetDest = 81;  /* Fasha Ozaru -> Fasha */
+                else if (cid == 196) targetDest = 79;  /* Turles Ozaru -> Turles */
+                else if (cid == 326) targetDest = 323; /* Shorty Ozaru -> Shorty */
+                else if (cid == 327) targetDest = 324; /* Scarface Ozaru -> Scarface */
+                else if (cid == 328) targetDest = 190; /* Toma Ozaru -> Toma */
+                else if (cid == 318) targetDest = 29;  /* Vegeta Explorador Ozaru/SSJ4 -> Vegeta */
+                else if (cid == 509) targetDest = 506; /* Kakarotto Ozaru Dorado -> Base */
+            }
+            else if (is_kaioken) {
+                if (cid == 397) targetDest = (hpPct >= 35) ? 396 : 408; /* Kaioken x20 -> Kaioken x3 o Base */
+                else if (cid == 396) targetDest = 408;                  /* Kaioken x3 -> Base */
+                else if (cid == 231) targetDest = 0;                    /* Goku Inicio Kaioken -> Base */
+                else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
+                else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
+                else if (cid == 496) targetDest = 495;                  /* Tapion Modo Hildegarn -> Base */
+            }
+            else if (is_unique_control) {
+                if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly U.20 LSSJ -> SSJ o Base */
+                else if (cid == 505) targetDest = 504;                  /* Raditz Potencial Liberado -> Base */
+                else if (cid == 456) targetDest = (hpPct >= 40) ? 454 : 451; /* Goku U.18 Control Total -> SSJ3 o Base */
+                else if (cid == 461) targetDest = (hpPct >= 40) ? 460 : 457; /* Vegeta U.18 Control Total -> SSJ3 o Base */
+                else if (cid == 443) targetDest = (hpPct >= 40) ? 442 : 440; /* Gohan Super Definitivo -> SSJ2 o Base */
+                else if (cid == 477) targetDest = (hpPct >= 40) ? 476 : 474; /* Gohan U.20 Definitivo -> SSJ2 o Base */
+                else if (cid == 406) targetDest = 405;                  /* Gohan Bestia -> Definitivo */
+                else if (cid == 354) targetDest = 351;                  /* Goku Black Rose -> Base */
+                else if (cid == 532) targetDest = (hpPct >= 40) ? 531 : 529; /* Gohan FnF PU -> SSJ2 o Base */
+                else if (cid == 550) targetDest = (hpPct >= 40) ? 556 : 445; /* Trunks DBS Rage -> SSJ2 FP o Base */
+                else if (cid == 556) targetDest = (hpPct >= 40) ? 549 : 445; /* Trunks DBS SSJ2 FP -> SSJ2 o Base */
+                else if (cid == 555) targetDest = 112; /* Skinny Majin Buu -> Majin Buu */
+            }
+            else if (is_ssj2 && hpPct < 40) {
+                /* Standard SSJ2 collapses when battered (< 40% HP) */
+                int toSsj1 = -1, toBase = -1;
+                if (cid == 5) { toSsj1 = 4; toBase = 3; }
+                else if (cid == 19) { toSsj1 = 18; toBase = 17; }
+                else if (cid == 36) { toSsj1 = 35; toBase = 34; }
+                else if (cid == 16) { toSsj1 = 15; toBase = 14; }
+                else if (cid == 163) { toSsj1 = 160; toBase = 159; }
+                else if (cid == 182) { toSsj1 = 181; toBase = 34; }
+                else if (cid == 312) { toSsj1 = 40; toBase = 39; }
+                else if (cid == 453) { toSsj1 = 452; toBase = 451; }
+                else if (cid == 459) { toSsj1 = 458; toBase = 457; }
+                else if (cid == 472) { toSsj1 = 471; toBase = 470; }
+                else if (cid == 476) { toSsj1 = 475; toBase = 474; }
+                else if (cid == 480) { toSsj1 = 479; toBase = 478; }
+                else if (cid == 494) { toSsj1 = 493; toBase = 492; }
+                else if (cid == 501) { toSsj1 = 500; toBase = 499; }
+                else if (cid == 508) { toSsj1 = 507; toBase = 506; }
+                else if (cid == 531) { toSsj1 = 530; toBase = 529; }
+                else if (cid == 549) { toSsj1 = 446; toBase = 445; }
+                else if (cid == 551) { toSsj1 = 352; toBase = 351; }
+                else if (cid == 552) { toSsj1 = 368; toBase = 367; }
+                else if (cid == 553) { toSsj1 = 370; toBase = 369; }
+                else if (cid == 554) { toSsj1 = 372; toBase = 371; }
+                if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
+            }
+            else if (is_ssj1 && hpPct < 30) {
+                /* Standard SSJ1 collapses to Base when battered (< 25% HP) */
+                if (cid == 4) targetDest = 3;
+                else if (cid == 18) targetDest = 17;
+                else if (cid == 35) targetDest = 34;
+                else if (cid == 2) targetDest = 1;
+                else if (cid == 8) targetDest = 7;
+                else if (cid == 15) targetDest = 14;
+                else if (cid == 23) targetDest = 22;
+                else if (cid == 26) targetDest = 25;
+                else if (norm == 181) targetDest = 34;
+                else if (norm == 187) targetDest = 186;
+                else if (norm == 203) targetDest = 202;
+                else if (norm == 216) targetDest = 214;
+                else if (cid == 309) targetDest = 29;
+                else if (cid == 314) targetDest = 73;
+                else if (cid == 419) targetDest = 418;
+                else if (cid == 441) targetDest = 440;
+                else if (cid == 446) targetDest = 445;
+                else if (cid == 448) targetDest = 447;
+                else if (cid == 450) targetDest = 449;
+                else if (cid == 302) targetDest = 161;
+                else if (cid == 306) targetDest = 170;
+                else if (cid == 452) targetDest = 451;
+                else if (cid == 458) targetDest = 457;
+                else if (cid == 466) targetDest = 465;
+                else if (cid == 468) targetDest = 467;
+                else if (cid == 471) targetDest = 470;
+                else if (cid == 475) targetDest = 474;
+                else if (cid == 479) targetDest = 478;
+                else if (cid == 483) targetDest = 482;
+                else if (cid == 485) targetDest = 484;
+                else if (cid == 487) targetDest = 486;
+                else if (cid == 493) targetDest = 492;
+                else if (cid == 500) targetDest = 499;
+                else if (cid == 507) targetDest = 506;
+                else if (cid == 511) targetDest = 510;
+                else if (cid == 517) targetDest = 516;
+                else if (cid == 530) targetDest = 529;
+            }
+
+            if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
+                extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
+                int s, foundSlot = -1;
+                int mappedNeed = 1;
+                int curFam = fam, curTier = tier;
+                /* Multi-tier stepped collapse for all fighters with 3+ forms (Beta 8 & Beta 2.5):
+                   HP >= 55% -> 1 form down (tier - 1);
+                   HP 20..54% -> 2+ forms down to an intermediate form (0 < dt < tier - 1) without hitting base;
+                   HP < 20%  -> straight to base (dt == 0). */
+                if (hpPct < 55 && curFam > 0 && curTier >= 2) {
+                    int midSlot = -1, midTier = -1, baseSlot = -1, baseDest = -1;
+                    for (s = 0; s < 4; s++) {
+                        int dest = BtlParam_GetSlotId(chr, s);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
+                        if (dest >= 0 && dest != 255 && dest != cid) {
+                            int df, dt;
+                            ct_tier(dest, &df, &dt);
+                            if (df == curFam && dt == 0) { baseSlot = s; baseDest = dest; }
+                            else if (df == curFam && dt > 0 && dt < curTier - 1) {
+                                if (midSlot < 0 || dt < midTier) { midSlot = s; midTier = dt; targetDest = dest; }
+                            }
+                        }
+                    }
+                    if (hpPct >= 20 && midSlot >= 0) foundSlot = midSlot;
+                    else if (hpPct < 20 && baseSlot >= 0) { foundSlot = baseSlot; targetDest = baseDest; }
+                }
+                if (!Port_IsBeta25() && cid >= 330 && cid <= 417 && targetDest >= 165 && targetDest <= 252) {
+                    targetDest = targetDest - 165 + 330;
+                }
+                if (foundSlot < 0 && targetDest >= 0) {
+                    for (s = 0; s < 4; s++) {
+                        int dest = BtlParam_GetSlotId(chr, s);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
+                        if (dest == targetDest) {
+                            foundSlot = s;
+                            break;
+                        }
+                    }
+                }
+                /* Fallback 1: if no direct slot to targetDest, choose 1 form down (HP >= 55%), mid form (HP 20..54%), or base (HP < 20%) */
+                if (foundSlot < 0) {
+                    int bestTier = -1;
+                    int preferBase = (hpPct < 20);
+                    int preferMid = (hpPct >= 20 && hpPct < 55);
+                    for (s = 0; s < 4; s++) {
+                        int dest = BtlParam_GetSlotId(chr, s);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
+                        if (dest >= 0 && dest != 255 && dest != cid) {
+                            int df, dt;
+                            ct_tier(dest, &df, &dt);
+                            if (df == curFam && dt >= 0 && dt < curTier) {
+                                if (preferBase) {
+                                    if (bestTier < 0 || dt < bestTier) { bestTier = dt; foundSlot = s; targetDest = dest; }
+                                } else if (preferMid && dt > 0 && dt < curTier - 1) {
+                                    if (bestTier < 0 || dt < bestTier) { bestTier = dt; foundSlot = s; targetDest = dest; }
+                                } else if (dt > bestTier) {
+                                    bestTier = dt; foundSlot = s; targetDest = dest;
+                                }
+                            }
+                        }
+                    }
+                }
+                /* Fallback 2: default de-transform slot if available */
+                if (foundSlot < 0) {
+                    int def = BtlParam_GetUnkAC(chr);
+                    if (def >= 0 && def < 4) {
+                        int dest = BtlParam_GetSlotId(chr, def);
+                        if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, def, dest);
+                        if (dest >= 0 && dest != 255 && dest != cid) {
+                            foundSlot = def;
+                            targetDest = dest;
+                        }
+                    }
+                }
+
+                if (foundSlot >= 0) {
+                    sExhaustionCollapsedInThisKnockdown[i] = 1;
+                    sExhaustionPendingSlot[i] = foundSlot + 1;
+                    sExhaustionPendingChara[i] = cid;
+                    fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) queued collapse to slot %d (chara %d) [HP: %d%%]\n",
+                            i, cid, foundSlot, targetDest, hpPct);
+                }
+            }
+        }
+    }
+}
+
+#endif /* PORT */
