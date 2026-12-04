@@ -976,7 +976,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     } else if (id == 159 || id == 163) {
         src = sFutureGohanForms; n = (int)(sizeof(sFutureGohanForms) / sizeof(sFutureGohanForms[0]));
     } else if (id == 3) {
-        src = sGokuFinForms; n = 5;
+        src = sGokuFinForms; n = (int)(sizeof(sGokuFinForms) / sizeof(sGokuFinForms[0]));
     } else if (id == 17) {
         src = sAdultGohanForms; n = 5;
     } else if (id == 46) {
@@ -2024,7 +2024,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==372&&costume==1){p[0x98]=SX_R(554);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  if(source==112&&costume==3){p[0x98]=SX_R(555);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  /* What If v2 form slots for existing fighters */
- if(source==3&&costume==5){p[0x9b]=SX_R(560);p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;}
+ if(source==3&&costume==5){p[0x98]=4;p[0x9c]=0;p[0xa0]=0;p[0xa4]=2;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=255;p[0x9e]=0;p[0xa2]=0;p[0xa6]=0;p[0x9b]=SX_R(560);p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;p[0xac]=0;}
+ if(source==4&&costume==5){for(j=0;j<3;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0x9b]=3;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=3;}
  if((source>=3&&source<=6)&&costume==4){p[0x9b]=200;p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;}
  if(source==159&&costume>=4){p[0x9b]=SX_R(561);p[0x9f]=2;p[0xa3]=0;p[0xa7]=2;}
  if(source==281&&costume>=4){p[0x98]=SX_R(561);p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
@@ -2116,6 +2117,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==490){if(target==558)return costume>=4;}
  if(base==491){if(target==559)return costume>=5;}
  if((base>=3&&base<=6)&&target==560)return costume==5;
+ if((base>=3&&base<=6)&&costume==5&&(target==5||target==6))return 0;
  if((base>=3&&base<=6)&&target==200)return costume==4;
  if((base==159||base==160||base==163||base==281)&&costume<=1&&(target==160))return 1;
  if((base==159||base==160||base==163||base==281)&&costume==2&&(target==160||target==163))return 1;
