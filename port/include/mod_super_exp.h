@@ -142,11 +142,41 @@ static inline int sx_has_new_form(int source) {
 
 static inline int sx_resolve(int source, int target) {
     if (target < 0 || target == 255) return -1;
-    if (sx_find(source) == NULL && !sx_has_new_form(source)) return -1;
-    if (source == 112 && target == SX_R(555)) return 555;
+    if (sx_find(source) == NULL) {
+        if (!sx_has_new_form(source)) return -1;
+        /* Only resolve the exact SX_R(X) token(s) authored for this non-sx source;
+           never hijack Beta 2.5 (165..252) or vanilla/Beta8 (129..164) IDs! */
+        if (source == 112 && target == SX_R(555)) return 555;
+        if ((source == 445 || source == 446) && (target == SX_R(549) || target == SX_R(550) || target == SX_R(556))) return SX_FIRST_ID + (target - 129);
+        if ((source == 351 || source == 352) && target == SX_R(551)) return 551;
+        if ((source == 367 || source == 368) && target == SX_R(552)) return 552;
+        if ((source == 369 || source == 370 || source == 400) && target == SX_R(553)) return 553;
+        if ((source == 371 || source == 372) && target == SX_R(554)) return 554;
+        if (source == 489 && target == SX_R(557)) return 557;
+        if (source == 490 && target == SX_R(558)) return 558;
+        if (source == 491 && target == SX_R(559)) return 559;
+        if (source == 3 && target == SX_R(560)) return 560;
+        if ((source == 159 || source == 281) && target == SX_R(561)) return 561;
+        if ((source == 482 || source == 483) && target == SX_R(562)) return 562;
+        if ((source == 484 || source == 485) && target == SX_R(563)) return 563;
+        if ((source == 17 || source == 19) && target == SX_R(564)) return 564;
+        if ((source == 46 || source == 47) && target == SX_R(565)) return 565;
+        if ((source == 44 || source == 45) && target == SX_R(566)) return 566;
+        if ((source == 48 || source == 49) && target == SX_R(567)) return 567;
+        if (source == 77 && target == SX_R(568)) return 568;
+        if (source == 80 && target == SX_R(569)) return 569;
+        if (source == 121 && target == SX_R(570)) return 570;
+        if ((source == 131 || source == 132 || source == 133) && (target == SX_R(573) || target == SX_R(574))) return SX_FIRST_ID + (target - 129);
+        if (source == 25 && target == SX_R(581)) return 581;
+        if (source == 27 && target == SX_R(582)) return 582;
+        if (source == 26 && target == SX_R(583)) return 583;
+        if (source == 28 && target == SX_R(584)) return 584;
+        if (source == 71 && target == SX_R(585)) return 585;
+        if (source == 128 && target == SX_R(588)) return 588;
+        return -1;
+    }
     if (source == 555 && target == 112) return 112;
     if (target >= 129 && target < 129 + SX_COUNT) {
-        if (sx_find(source) == NULL && target < 155) return -1;
         return SX_FIRST_ID + (target - 129);
     }
     if (sx_find(source) != NULL) {
