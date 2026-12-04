@@ -216,9 +216,20 @@ void BtlObjMdl_AllocParts(ObjMdlObj *obj) {
     ObjMdlMesh *mesh = obj->mdl.meshes;
     ObjMdlPart *part;
     ObjMdlPart **slot;
+#ifdef PORT
+    s32 guard = 0;
+    if (mesh == NULL) {
+        return;
+    }
+#endif
 
     for (;;) {
         part = BtlObjPoolE0_Alloc();
+#ifdef PORT
+        if (part == NULL) {
+            break;
+        }
+#endif
         part->node = mesh->node;
         part->unk04 = 0;
         part->active = 0;
@@ -234,6 +245,11 @@ void BtlObjMdl_AllocParts(ObjMdlObj *obj) {
         if (mesh->last != 0) {
             break;
         }
+#ifdef PORT
+        if (mesh->next <= 0 || ++guard >= 4096) {
+            break;
+        }
+#endif
         mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);
     }
 }

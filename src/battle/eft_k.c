@@ -1858,8 +1858,13 @@ void EftRushShot_CreateModels(EftKTask *task) {
         model->pack = mgr->modelPack;
         model->objId = EftObj_Create(model->arg, model->pack);
         model->unk36 = -1;
-        EftObj_SetVisible(model->objId, 0);
-        EftObj_Nop(model->objId, 0);
+#ifdef PORT
+        if (model->objId >= 0)
+#endif
+        {
+            EftObj_SetVisible(model->objId, 0);
+            EftObj_Nop(model->objId, 0);
+        }
     }
 }
 
