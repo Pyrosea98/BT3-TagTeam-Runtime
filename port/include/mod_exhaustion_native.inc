@@ -175,7 +175,7 @@ void Port_FormExhaustionTick(void) {
                               cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 534);
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
-                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 555 || cid == 556 ||
+                                 cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
                                  cid == 561 || cid == 573 || cid == 574 || cid == 575);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
@@ -225,7 +225,7 @@ void Port_FormExhaustionTick(void) {
         int is_biological_form = ((cid >= 92 && cid <= 94) || (cid >= 436 && cid <= 438) ||
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
-                                  cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136);
+                                  cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555);
         int is_extreme_tier = (!is_biological_form && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
