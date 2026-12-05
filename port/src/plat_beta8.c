@@ -117,6 +117,9 @@ int Port_Beta8CostumeIdentity(int chara,int costume){if(costume==4){if(chara==13
 void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;if((*chara>=105&&*chara<=108)&&*costume==3){*costume=0;return;}b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
 /* Costumes that exist in the UI but borrow an existing model. */
 static int b8_costume_alias(int chara, int costume) {
+    if (chara == 12 && costume == 2) {
+        return 3; /* Traje 3 de Vegeta (Inicio) usa el modelo del Traje 4 (sin SSJ) */
+    }
     if (chara == 29 && (costume == 4 || costume == 5)) {
         return 3; /* Traje 5 y 6 de Vegeta Explorador usan el modelo del Traje 4 */
     }
