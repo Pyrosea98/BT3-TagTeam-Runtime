@@ -178,7 +178,7 @@ void Port_FormExhaustionTick(void) {
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
-                                 cid == 561 || cid == 573 || cid == 574 || cid == 575);
+                                 cid == 561 || cid == 573 || cid == 574 || cid == 575 || cid == 597);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
                              norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
@@ -456,7 +456,7 @@ void Port_FormExhaustionTick(void) {
             }
             else if (is_muscle_100) {
                 if (cid == 67 || cid == 191) targetDest = 66;        /* Roshi Max Power -> Roshi Base */
-                else if (cid == 95) targetDest = 94;                 /* Freezer 100% -> Forma Final */
+                else if (cid == 95) targetDest = (BtlMember_GetActive(chr)->costume == 0) ? 597 : 94; /* Freezer 100% -> 50% o Forma Final */
                 else if (cid == 24) targetDest = 23;                 /* Trunks Dai San Dankai -> SSJ1 */
                 else if (cid == 27) targetDest = 26;                 /* Trunks Fighting Dai San Dankai -> SSJ1 */
                 else if (cid == 33) targetDest = 32;                 /* Super Vegeta -> Vegeta SSJ1 */
@@ -538,6 +538,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 574) targetDest = (hpPct >= 40) ? 573 : 131; /* Broly LSSJ3 -> LSSJ2 o Base */
                 else if (cid == 575) targetDest = (hpPct >= 40) ? 574 : 131; /* Broly LSSJ4 -> LSSJ3 o Base */
                 else if (cid == 577) targetDest = 576; /* Hildegarn Forma Final -> Primera Forma */
+                else if (cid == 597) targetDest = (hpPct >= 40) ? 596 : 91; /* Freezer 50% -> 4a Forma o 1a Forma */
             }
             else if (is_ssj2 && (hpPct < 45 || guaranteed || bigHit >= 18)) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */

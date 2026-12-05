@@ -677,6 +677,9 @@ static void names_read(void) {
         for (c = 0; c < NAME_COUNT; c++) {
             text_line(res + formAt, size - formAt, c, sPowerLabels[c], sizeof(sPowerLabels[c]));
             if (text_line(res + name, size - name, c, sNames[c], 40) > 0) {
+                if (c == 94 && strcmp(sNames[94], "Freezer Forma Fina[7]") == 0) {
+                    snprintf(sNames[94], sizeof(sNames[94]), "Freezer Forma Final[7]");
+                }
                 /* as the select shows it: the form after the name when it says something else */
                 if (!power_field_value(sPowerLabels[c], c, 0) &&
                     text_line(res + formAt, size - formAt, c, form, 24) > 0 && strcmp(form, sNames[c]) != 0) {
@@ -2408,8 +2411,14 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         }
         return 1;
     }
-    if (currentChara >= 91 && currentChara <= 95 && costume != 0 && targetChara == 95) {
+    if (currentChara == 93 && (costume == 0 || costume == 1) && targetChara == 94) {
+        return 0; /* Freezer Traje 1 y 2 pasan a 4a Forma (596) */
+    }
+    if (((currentChara >= 91 && currentChara <= 95) || currentChara == 596 || currentChara == 597) && costume != 0 && targetChara == 95) {
         return 0; /* Freezer (Z): solo Traje 1 puede pasar a 100% de Poder (95) */
+    }
+    if ((currentChara >= 91 && currentChara <= 95) && costume > 1 && (targetChara == 596 || targetChara == 597)) {
+        return 0; /* 4a Forma (596) y 50% (597) solo en Traje 1 y 2 */
     }
     if ((currentChara >= 105 && currentChara <= 108) && costume == 3 && targetChara == 108) {
         return 0; /* Cell Traje 4: todas sus formas menos Super Perfecto */

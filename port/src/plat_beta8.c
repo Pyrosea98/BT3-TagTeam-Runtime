@@ -921,7 +921,7 @@ int Port_Beta8HasEntry(int chara) {
 int Port_Beta8FormList(int id, int *out, int max) {
     if(Port_IsBeta25())return 0;
     static const int scouter[]={29,30,309,310,318,244,311};
-    static const int frieza[]={91,92,93,94,95,295},cold[]={97,296,297,298,299};
+    static const int frieza[]={91,92,93,596,597,94,95,295},cold[]={97,296,297,298,299};
     static const int sGokhanForms[] = { 214, 216, 218, 219 };
     static const int sGtForms[] = { 215, 220, 221, 222, 223 };
     static const int sGogettoForms[] = { 224, 225, 226, 229, 230 };
@@ -969,7 +969,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     else if(id==74){static const int gt[]={74,193};src=gt;n=2;}
     else if(id==161){static const int daima[]={161,302,303,304,305};src=daima;n=5;}
     else if(id==170){static const int daima[]={170,306,307,308};src=daima;n=4;}
-    else if(id==91){src=frieza;n=6;}else if(id==97){src=cold;n=5;}
+    else if(id==91){src=frieza;n=8;}else if(id==97){src=cold;n=5;}
     else if(id==291){static const int mv[]={291,292,293,294};src=mv;n=4;} else if (id == 213) {
         static const int oceanus[] = {213,245}; src=oceanus; n=2;
     } else if (id == 214) {
@@ -1682,7 +1682,10 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if((source==39||source==40)&&target==74)return (costume<=1)?255:312;
  if((source==39||source==40||source==312)&&target==193)return (costume<=2)?255:313;
  if((source>=91&&source<=95)&&target==96)return (costume!=4)?255:295;
+ if(source==93&&(costume==0||costume==1)&&target==94)return 596;
+ if((source==596||source==597)&&costume!=0&&target==95)return 255;
  if(source==94&&target==95)return (costume!=0)?255:95;
+ if(source==95&&costume==0&&target==94)return 597;
  if((source==31||source==32)&&costume==0&&target==33)return 255;
  if((source==309||source==310)&&costume==3&&(target==196||target==122))return 255;
  if((source==297||source==298)&&costume==0&&(target==128||target==96))return 255;
@@ -2258,7 +2261,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==31&&costume==0&&target==33)return 0;
  if(base==97&&costume==0&&(target==298||target==299))return 0;
  if(base==1&&costume==4)return target==232;
- if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;}
+ if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==1)&&target==94)return 0;if(costume>1&&(target==596||target==597))return 0;}
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
