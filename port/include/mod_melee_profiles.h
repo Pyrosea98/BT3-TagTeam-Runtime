@@ -132,6 +132,11 @@ static float MD_Defence(int id,unsigned int costume,float original){
 }
 static unsigned int MD_Profile(int id,unsigned int costume,int attack,unsigned int original){
  int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),key,mid;
+ (void)attack;
+ if(original>0u&&md_scale_factor(id,costume)>0.f){
+  int scaled=MD_Offense(id,costume,original>0x7FFFFFFFu?0x7FFFFFFF:(int)original);
+  return scaled>0?(unsigned int)scaled:1u;
+ }
  {int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}
  if(id<0||id>=295||costume>7||attack<0||attack>=163||!original)return original;
  key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}
