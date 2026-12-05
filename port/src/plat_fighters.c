@@ -2411,14 +2411,14 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         }
         return 1;
     }
-    if (currentChara == 93 && (costume == 0 || costume == 1) && targetChara == 94) {
-        return 0; /* Freezer Traje 1 y 2 pasan a 4a Forma (596) */
+    if (currentChara == 93 && (costume == 0 || costume == 4) && targetChara == 94) {
+        return 0; /* Freezer Traje 1 y 5 pasan a 4a Forma (596) y 50% (597) en vez de Forma Final (94) */
     }
     if (((currentChara >= 91 && currentChara <= 95) || currentChara == 596 || currentChara == 597) && costume != 0 && targetChara == 95) {
         return 0; /* Freezer (Z): solo Traje 1 puede pasar a 100% de Poder (95) */
     }
-    if ((currentChara >= 91 && currentChara <= 95) && costume > 1 && (targetChara == 596 || targetChara == 597)) {
-        return 0; /* 4a Forma (596) y 50% (597) solo en Traje 1 y 2 */
+    if (((currentChara >= 91 && currentChara <= 95) || currentChara == 596 || currentChara == 597) && costume != 0 && costume != 4 && (targetChara == 596 || targetChara == 597)) {
+        return 0; /* 4a Forma (596) y 50% (597) solo en Traje 1 y Traje 5 */
     }
     if ((currentChara >= 105 && currentChara <= 108) && costume == 3 && targetChara == 108) {
         return 0; /* Cell Traje 4: todas sus formas menos Super Perfecto */

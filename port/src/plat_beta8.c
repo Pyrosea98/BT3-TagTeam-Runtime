@@ -1681,8 +1681,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source==163&&target==18)return (costume<=2)?255:281;
  if((source==39||source==40)&&target==74)return (costume<=1)?255:312;
  if((source==39||source==40||source==312)&&target==193)return (costume<=2)?255:313;
- if((source>=91&&source<=95)&&target==96)return (costume!=4)?255:295;
- if(source==93&&(costume==0||costume==1)&&target==94)return 596;
+ if(((source>=91&&source<=95)||source==596||source==597)&&target==96)return (costume!=4)?255:295;
+ if(source==93&&(costume==0||costume==4)&&target==94)return 596;
  if((source==596||source==597)&&costume!=0&&target==95)return 255;
  if(source==94&&target==95)return (costume!=0)?255:95;
  if(source==95&&costume==0&&target==94)return 597;
@@ -1888,6 +1888,16 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   p[0x9b]=source==165?20:(costume==2?20:1);p[0xac]=255;
  }
  if(source==98||source==99)for(j=0;j<4;j++)if(p[0x98+j]==78){p[0x98+j]=255;p[0x9c+j]=0;}
+ if((source==93||source==95)&&(costume==0||costume==4)){
+  const unsigned char add[2]={source==93?(costume==0?95:96):SX_R(596),SX_R(597)};
+  int ai;if(source==93){for(j=0;j<3;j++)if(p[0x98+j]==94){p[0x98+j]=SX_R(596);p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;}}
+  for(ai=0;ai<2;ai++)if(add[ai]!=255){
+   int placed=0;for(j=0;j<3;j++)if(p[0x98+j]==add[ai]){placed=1;break;}
+   if(!placed)for(j=0;j<3;j++)if(p[0x98+j]==255||(costume!=0&&p[0x98+j]==95)||(costume!=4&&p[0x98+j]==96)){
+    p[0x98+j]=add[ai];p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;break;
+   }
+  }
+ }
  if(source==30)for(j=0;j<4;j++)if(p[0x98+j]==31)p[0x98+j]=29;
  if(source==13&&costume==4){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=j==3;p[0xa4+j]=j==3?1:2;p[0xa8+j]=255;}
@@ -2159,12 +2169,12 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
   c=logical==213?134:145;
   for(i=0;i<sCount;i++)if((int)sRows[i].chara==c&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount){
    extern void Port_PatchSkillText(int,int,void*,void*);
-   memcpy(out,sParams+sRows[i].param*256,256);Port_Beta8PatchCostumeFormParam(logical,outfit,out);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
+   memcpy(out,sParams+sRows[i].param*256,256);Port_Beta8PatchCostumeFormParam(logical,outfit,out);sx_patch_param(logical,outfit,out);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
   }
  }
  for(i=0;i<sCount;i++)if((int)sRows[i].chara==c&&(int)sRows[i].costume==k&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount){
   extern void Port_PatchSkillText(int,int,void*,void*);
-  memcpy(out,sParams+sRows[i].param*256,256);Port_Beta8PatchCostumeFormParam(logical,outfit,out);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
+  memcpy(out,sParams+sRows[i].param*256,256);Port_Beta8PatchCostumeFormParam(logical,outfit,out);sx_patch_param(logical,outfit,out);Port_PatchSkillText(logical,outfit,out,NULL);return 1;
  }
  return 0;
 }
@@ -2261,7 +2271,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==31&&costume==0&&target==33)return 0;
  if(base==97&&costume==0&&(target==298||target==299))return 0;
  if(base==1&&costume==4)return target==232;
- if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==1)&&target==94)return 0;if(costume>1&&(target==596||target==597))return 0;}
+ if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4)&&target==94)return 0;if(costume!=0&&costume!=4&&(target==596||target==597))return 0;}
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
@@ -2359,6 +2369,7 @@ if(c==583)return slot==2;
 if(c==585)return slot==4;
 if(c==587)return slot==1;
 if(c==588)return slot==2;
+if(c==596||c==597)return slot==0||slot==4;
 {const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
