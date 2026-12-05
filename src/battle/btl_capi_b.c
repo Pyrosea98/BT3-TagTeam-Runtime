@@ -591,6 +591,27 @@ s32 BtlCharApi_PickFusionSlot(s32 objId) {
     if (chr == NULL) {
         return 0;
     }
+#ifdef PORT
+    {
+        static s32 sCpuFusionPref[16] = { -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 };
+        s32 valid[3], vn = 0, idx = objId & 15, prefValid = 0;
+        for (i = 0; i < 3; i++) {
+            cost = BtlParam_GetCostAE(chr, i);
+            if (cost != 0) {
+                valid[vn++] = i;
+                if (i == sCpuFusionPref[idx]) prefValid = 1;
+            }
+        }
+        if (vn >= 2) {
+            if (!prefValid) sCpuFusionPref[idx] = valid[Rand_Range(vn)];
+            cost = BtlParam_GetCostAE(chr, sCpuFusionPref[idx]);
+            if (blast < cost) return -1;
+            i = sCpuFusionPref[idx];
+            sCpuFusionPref[idx] = -1;
+            return i;
+        }
+    }
+#endif
     for (i = 0; i < 3; i++) {
         cost = BtlParam_GetCostAE(chr, i);
         if (cost != 0 && !(blast < cost)) {

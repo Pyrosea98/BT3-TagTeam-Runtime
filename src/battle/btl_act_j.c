@@ -585,7 +585,7 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     }
 #ifdef PORT
     {extern int Port_DanceCooldown(int),Port_FusionPartnerActor(int,int);
-     if(BtlParam_GetUnkB1(chr,index)==1&&(Port_DanceCooldown(chr->player)||Port_DanceCooldown(Port_FusionPartnerActor(chr->player,member))))return 0;}
+     if((BtlParam_GetUnkB1(chr,index)==1||BtlParam_GetUnkB1(chr,index)==2)&&(Port_DanceCooldown(chr->player)||Port_DanceCooldown(Port_FusionPartnerActor(chr->player,member))))return 0;}
 #endif
     if (BtlMember_GetGauge(chr, member)->unk30 != 0) {
         return 0;
@@ -820,7 +820,7 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
     }
 #ifdef PORT
     {extern int Port_DanceCooldown(int),Port_FusionPartnerActor(int,int);
-     if(seq==1&&(Port_DanceCooldown(chr->player)||Port_DanceCooldown(Port_FusionPartnerActor(chr->player,partner))))return 0;}
+     if((seq==1||seq==2)&&(Port_DanceCooldown(chr->player)||Port_DanceCooldown(Port_FusionPartnerActor(chr->player,partner))))return 0;}
     if(Port_FusionInvite(chr,index,partner))return 0;
 #endif
     chr->form.index = index;
