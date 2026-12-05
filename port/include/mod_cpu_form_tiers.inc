@@ -28,11 +28,11 @@ static void ct_tier(int chara,int *family,int *tier){
             case 418:*family=200;*tier=0;return;case 419:*family=200;*tier=1;return;case 420:*family=200;*tier=2;return;
             case 421:*family=200;*tier=3;return;case 332:*family=200;*tier=4;return;case 344:*family=200;*tier=5;return;
             case 363:*family=200;*tier=6;return;case 364:*family=200;*tier=6;return;
-            case 422:*family=224;*tier=0;return;case 377:*family=224;*tier=1;return;case 401:*family=224;*tier=2;return;
+            case 422:*family=200;*tier=7;return;case 377:*family=200;*tier=8;return;case 401:*family=200;*tier=9;return;
             /* Vegeta Super + Mega Instinto */
             case 423:*family=201;*tier=0;return;case 346:*family=201;*tier=1;return;case 424:*family=201;*tier=2;return;
             case 347:*family=201;*tier=2;return;case 348:*family=201;*tier=3;return;case 349:*family=201;*tier=4;return;
-            case 365:*family=201;*tier=4;return;case 366:*family=201;*tier=5;return;case 425:*family=222;*tier=0;return;
+            case 365:*family=201;*tier=4;return;case 366:*family=201;*tier=5;return;case 425:*family=201;*tier=6;return;
             /* Black Goku & Zamasu */
             case 426:*family=202;*tier=0;return;case 355:*family=202;*tier=1;return;case 357:*family=202;*tier=2;return;
             case 359:*family=203;*tier=0;return;case 360:*family=203;*tier=1;return;case 417:*family=203;*tier=2;return;

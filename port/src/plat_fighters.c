@@ -1079,6 +1079,18 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
         }
     }
     if (chara >= 418 && chara <= 450) {
+        if ((chara == 418 || chara == 419 || chara == 420 || chara == 421 ||
+             chara == 332 || chara == 344 || chara == 363 || chara == 364) &&
+            (costume == 5 || costume == 6)) {
+            snprintf(out, cap, "%s (UI)", kB25StockPowers[chara - 418]);
+            return 1;
+        }
+        if ((chara == 423 || chara == 346 || chara == 424 || chara == 348 ||
+             chara == 349 || chara == 366) &&
+            (costume == 5 || costume == 6)) {
+            snprintf(out, cap, "%s (UE)", kB25StockPowers[chara - 418]);
+            return 1;
+        }
         snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
         return 1;
     }
@@ -2283,8 +2295,15 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 128 && targetChara == 588 && costume != 2) return 0;
     if (currentChara == 128 && costume == 2 && targetChara != 588) return 0;
     if ((currentChara == 418 || currentChara == 419 || currentChara == 420 || currentChara == 421 ||
-         currentChara == 332 || currentChara == 344 || currentChara == 363 || currentChara == 364) &&
-        (targetChara == 422 || targetChara == 377 || targetChara == 401)) return 0;
+         currentChara == 332 || currentChara == 344 || currentChara == 363 || currentChara == 364)) {
+        if ((costume == 1 || costume == 6) && targetChara == 363) return 0;
+        if (costume < 5 && (targetChara == 422 || targetChara == 377 || targetChara == 401)) return 0;
+    }
+    if ((currentChara == 423 || currentChara == 346 || currentChara == 424 || currentChara == 348 ||
+         currentChara == 349 || currentChara == 366)) {
+        if ((costume == 1 || costume == 6) && targetChara == 366) return 0;
+        if (costume < 5 && targetChara == 425) return 0;
+    }
     if ((currentChara >= 31 && currentChara <= 33) && targetChara == 589 && costume != 2) return 0;
     if (currentChara == 75) {
         if (costume == 0) return 0;

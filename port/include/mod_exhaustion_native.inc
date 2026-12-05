@@ -169,10 +169,12 @@ void Port_FormExhaustionTick(void) {
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
-        int is_blue_divine = (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
-                              norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
-                              cid == 365 || cid == 366 || cid == 377 || cid == 384 || cid == 401 || cid == 407 ||
-                              cid == 411 || cid == 422 || cid == 425 || cid == 430 || cid == 433 || cid == 534);
+        int is_dbs_branch_ui_ue = ((cid == 422 || cid == 377 || cid == 401 || cid == 425) && (m->costume == 5 || m->costume == 6));
+        int is_blue_divine = (!is_dbs_branch_ui_ue && cid != 422 && cid != 377 && cid != 401 && cid != 425 &&
+                              (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
+                               norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
+                               cid == 365 || cid == 366 || cid == 384 || cid == 407 ||
+                               cid == 411 || cid == 430 || cid == 433 || cid == 534));
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
@@ -228,7 +230,7 @@ void Port_FormExhaustionTick(void) {
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
                                   cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555);
-        int is_extreme_tier = (!is_biological_form && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
+        int is_extreme_tier = (!is_biological_form && cid != 422 && cid != 377 && cid != 401 && cid != 425 && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
@@ -243,7 +245,7 @@ void Port_FormExhaustionTick(void) {
             else if (is_blue_divine) { step = 4; period = 1; }
             else if (is_biological_form) { step = 0; period = 1; }
             else if (is_full_control) { step = 1; period = 4; }
-            else if (is_ssj_god) { step = 2; period = 1; }
+            else if (is_ssj_god || is_dbs_branch_ui_ue) { step = 2; period = 1; }
             else if (is_ssj2 && !is_experienced_ssj2) { step = 3; period = 1; }
             else if (is_experienced_ssj2) { step = 1; period = 2; }
             else if (is_unique_control || is_extreme_tier) { step = 2; period = 1; }
@@ -415,6 +417,12 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 315) { targetDest = (hpPct >= 40) ? 314 : 73;
                 } else if (cid == 564) { targetDest = (hpPct >= 40) ? 19 : 17;
                 }
+            }
+            else if (is_dbs_branch_ui_ue) {
+                if (cid == 401) targetDest = (hpPct >= 40) ? 377 : 418;
+                else if (cid == 377) targetDest = (hpPct >= 40) ? 422 : 418;
+                else if (cid == 422) targetDest = (hpPct >= 40) ? ((m->costume == 5) ? 363 : 344) : 418;
+                else if (cid == 425) targetDest = (hpPct >= 40) ? ((m->costume == 5) ? 366 : 349) : 423;
             }
             else if (is_hyper_divine) {
                 if (cid == 212 || cid == 236) {
@@ -611,7 +619,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 595) targetDest = 324;
             }
 
-            if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
+            if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || is_dbs_branch_ui_ue || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
                 extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                 int s, foundSlot = -1;
                 int mappedNeed = 1;

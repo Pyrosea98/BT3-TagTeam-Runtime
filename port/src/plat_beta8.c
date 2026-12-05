@@ -307,8 +307,11 @@ static int b25_is_gohan_dbs(int c) {
 }
 static int b25_dbs_remap_costume(int chara, int costume) {
     if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara)) {
-        if (costume == 1) return 0; /* Color 2 uses Color 1 model */
+        if (costume == 1 || costume == 5 || costume == 6) return 0; /* Color 2, 6, 7 use Color 1 model */
         if (costume == 4) return 1; /* Color 5 uses old Color 2 model */
+    }
+    if ((chara == 422 || chara == 377 || chara == 401 || chara == 425) && costume >= 5) {
+        return 0; /* Ramificacion UI/UE desde Goku/Vegeta Super conserva traje 5/6 en logica y usa modelo base */
     }
     if (chara >= 440 && chara <= 443 && costume == 2) return 0; /* Gohan DBS Traje 3 usa modelo Traje 1 */
     return costume;
@@ -432,7 +435,8 @@ int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
-if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara) || chara == 73 || chara == 314 || chara == 315 || chara == 199 || chara == 329) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
+if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
+if (chara == 73 || chara == 314 || chara == 315 || chara == 199 || chara == 329) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 159 || chara == 160 || chara == 163 || chara == 281) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 3 && chara <= 6) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
 if (chara >= 17 && chara <= 21 && chara != 20) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
@@ -1624,9 +1628,9 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source>=330&&source<=450){
   int k;
   if(target<0||target==255)return target;
-  /* Color 2 of Goku Super (198->363), Vegeta Super (201->366), Gohan DBS (246->411; allowed on costume 2) */
-  if(costume==1&&b25_is_goku_dbs(source)&&target==198)return 255;
-  if(costume==1&&b25_is_vegeta_dbs(source)&&target==201)return 255;
+  /* Color 2 y 7 (costume 1 y 6) de Goku Super, Vegeta Super & Gohan DBS stops before top form */
+  if((costume==1||costume==6)&&b25_is_goku_dbs(source)&&target==198)return 255;
+  if((costume==1||costume==6)&&b25_is_vegeta_dbs(source)&&target==201)return 255;
   if(costume==1&&source>=440&&source<=443&&target==246)return 255;
   if(source==352&&costume!=1&&target==551)return 255;
   if(source==368&&costume!=1&&target==552)return 255;
@@ -1634,10 +1638,10 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   if(source==372&&costume!=1&&target==554)return 255;
   if(source==444&&costume==1&&(target==241||target==242||target==406||target==407))return 255;
   if((source>=506&&source<=508)&&costume!=4&&target==509)return 255;
-  /* Block Vegeta Super from transforming into Vegeta Mega Instinto (slot 72 -> 425 is separate) */
-  if((source==423||source==346||source==424||source==348||source==349||source==366)&&target==72)return 255;
-  /* Block Goku Super from transforming into UI/MUI (slots 83/212/236 -> 422/377/401 are separate) */
-  if(b25_is_goku_dbs(source)&&(target==83||target==212||target==236||target==422||target==377||target==401))return 255;
+  /* Block Vegeta Super from transforming into Vegeta Mega Instinto (slot 72 -> 425) unless costume 5/6 */
+  if(b25_is_vegeta_dbs(source)&&costume<5&&target==72)return 255;
+  /* Block Goku Super from transforming into UI/MUI (slots 83/212/236 -> 422/377/401) unless costume 5/6 */
+  if(b25_is_goku_dbs(source)&&costume<5&&(target==83||target==212||target==236||target==422||target==377||target==401))return 255;
   /* Block Freezer from transforming into Black Freezer (slot 239 -> 404 is separate) */
   if(source>=435&&source<=439&&target==239)return 255;
   if(target>=165&&target<=252)return target-165+330;
@@ -1994,18 +1998,38 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
     }
    }
   }
-  /* Also ensure Vegeta Super chain never keeps slot 72 (425) in BtlParam */
-  if(source==423||source==346||source==424||source==348||source==349||source==366){
+  /* Also ensure Vegeta Super chain never keeps slot 72 (425) in BtlParam unless costume 5/6 */
+  if(b25_is_vegeta_dbs(source)&&costume<5){
    for(j=0;j<4;j++)if(p[0x98+j]==72){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
   }
-  /* Also ensure Goku Super chain never keeps UI/MUI slots (83=422, 212=377, 236=401) in BtlParam */
-  if(b25_is_goku_dbs(source)){
+  /* Also ensure Goku Super chain never keeps UI/MUI slots (83=422, 212=377, 236=401) in BtlParam unless costume 5/6 */
+  if(b25_is_goku_dbs(source)&&costume<5){
    for(j=0;j<4;j++)if(p[0x98+j]==83||p[0x98+j]==212||p[0x98+j]==236){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
   }
-  /* Color 2 of Goku Super, Vegeta Super & Gohan DBS stops before top form */
-  if(costume==1&&(b25_is_goku_dbs(source)||b25_is_vegeta_dbs(source)||(source>=440&&source<=443))){
-   int blk=b25_is_goku_dbs(source)?198:b25_is_vegeta_dbs(source)?201:246;
+  /* Color 2 y 7 (costume 1 y 6) of Goku Super, Vegeta Super & Gohan DBS stops before top form */
+  if((costume==1||costume==6)&&(b25_is_goku_dbs(source)||b25_is_vegeta_dbs(source))){
+   int blk=b25_is_goku_dbs(source)?198:201;
    for(j=0;j<4;j++)if(p[0x98+j]==blk){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
+  }
+  if(costume==1&&(source>=440&&source<=443)){
+   for(j=0;j<4;j++)if(p[0x98+j]==246){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
+  }
+  /* Costumes 5 and 6: UI branch for Goku Super and UE branch for Vegeta Super */
+  if(costume==5||costume==6){
+   if(source==344){
+    if(costume==6){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+    else{p[0x99]=83;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;}
+   }
+   if(source==363||source==364){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+   if(source==422){unsigned char bk=(costume==5)?198:179;p[0x98]=212;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=236;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9a]=bk;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
+   if(source==377){unsigned char bk=(costume==5)?198:179;p[0x98]=236;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=bk;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=83;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
+   if(source==401){unsigned char bk=(costume==5)?198:179;p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=bk;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=212;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=83;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
+   if(source==349){
+    if(costume==6){p[0x98]=72;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+    else{p[0x99]=72;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;}
+   }
+   if(source==366){p[0x98]=72;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+   if(source==425){unsigned char bk=(costume==5)?201:184;p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=bk;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=60;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
   }
   /* Piccolo (Super) Traje 2 (costume == 1): sin transformaciones de Definitivo ni Orange */
   if(source==444&&costume==1){
@@ -2120,6 +2144,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if(logical>=131&&logical<=133&&k>=3)k=0;
  if(logical>=31&&logical<=33&&k>=2)k=1;
  if((logical==75||logical==190||logical==323||logical==324)&&k>=2)k=0;
+ if((b25_is_goku_dbs(logical)||b25_is_vegeta_dbs(logical)||logical==422||logical==425)&&k>=5)k=0;
  b8_profile_route(&c,&k);a=b8_alias(c);if(a){c=a->chara;k=a->id==186?k:a->costume;}else{k=b8_costume_alias(c,k);}load_map();load_params();
  /* Oceanus has authored virtual parameters, but her imported costume packages
     have no exact BtlParam row. Combat borrows the donor's parameter block and
@@ -2140,9 +2165,10 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
- if(costume==1&&b25_is_goku_dbs(base)&&target==363)return 0;
- if(b25_is_goku_dbs(base)&&(target==422||target==377||target==401))return 0;
- if(costume==1&&b25_is_vegeta_dbs(base)&&target==366)return 0;
+ if((costume==1||costume==6)&&b25_is_goku_dbs(base)&&target==363)return 0;
+ if(b25_is_goku_dbs(base)&&costume<5&&(target==422||target==377||target==401))return 0;
+ if((costume==1||costume==6)&&b25_is_vegeta_dbs(base)&&target==366)return 0;
+ if(b25_is_vegeta_dbs(base)&&costume<5&&target==425)return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
  if((base==351||base==352)&&costume!=1&&target==551)return 0;
  if((base==367||base==368)&&costume!=1&&target==552)return 0;
@@ -2330,7 +2356,7 @@ if(c==588)return slot==2;
 {const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
-if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c)||c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
+if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c))&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
 if((c==159||c==160||c==163||c==281)&&slot>=0&&slot<5)return 1;
 if((c>=3&&c<=6)&&slot>=0&&slot<6)return B8CostumeSelectable(c,slot);
 if((c>=17&&c<=19||c==21)&&slot>=0&&slot<4)return 1;

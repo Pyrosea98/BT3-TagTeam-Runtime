@@ -605,7 +605,7 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     case 0xF2:
         /* fusion: merge the partner member into the current one */
 #ifdef PORT
-        { extern void Port_FusionControlsCapture(void*,int);extern void Port_FusionClockCapture(void*,int,int);Port_FusionControlsCapture(chr,chr->fusionMember);Port_FusionClockCapture(chr,chr->fusionMember,BtlAct_GetCurrent(chr)); }
+        { extern void Port_FusionControlsCapture(void*,int);extern void Port_FusionClockCapture(void*,int,int,int);Port_FusionControlsCapture(chr,chr->fusionMember);Port_FusionClockCapture(chr,chr->fusionMember,BtlAct_GetCurrent(chr),chr->newChara); }
 #endif
         m = BtlMember_GetActive(chr);
         g = &m->gauge;

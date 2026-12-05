@@ -57,10 +57,10 @@ void Port_FusionDrainSeconds(int who,int sec){
  if(sFusionReceipts[who].remaining>cut)sFusionReceipts[who].remaining-=(int)cut;
  else sFusionReceipts[who].remaining=0;
 }
-void Port_FusionClockCapture(void *actor,int partner,int kind){
+void Port_FusionClockCapture(void *actor,int partner,int kind,int newChara){
  BtlActJChr *c=(BtlActJChr*)actor;int who=c->player,sec,cur;PortFusionReceipt *r;
  if(who<0||who>=12||Port_NetActive()||BattleReplay_IsActive()||!Port_Setting("fusion_duration_enabled",1))return;
- cur=BtlMember_GetActive(c)->chara;
+ cur=newChara;
  /* Dance fusion (0xF1) always has a timer; DBS mortal Potaras (Vegetto Super 447, Kefla 371) also use the timer. */
  if(kind!=0xF1&&!(kind==0xF2&&(cur==447||cur==371)))return;
  r=&sFusionReceipts[who];if(r->state||partner<0||partner>=5)return;
@@ -76,7 +76,7 @@ static int pf_rate(int chara){
  if(!Port_Setting("fusion_time_by_form",1))return 65536;
  switch(chara){
  case 49:case 52:case 53:case 216:case 220:case 225:case 235:case 448:case 450:case 471:case 487:tier=1;break;
- case 166:case 249:case 218:case 221:case 226:case 238:case 331:case 372:case 431:case 472:tier=2;break;
+ case 166:case 249:case 218:case 221:case 226:case 238:case 331:case 372:case 554:case 431:case 472:tier=2;break;
  case 50:case 149:case 172:case 219:case 222:case 229:case 239:case 342:case 432:case 473:case 488:tier=3;break;
  case 54:case 59:case 241:case 433:tier=4;break;
  case 223:case 230:case 384:case 430:tier=5;break;
