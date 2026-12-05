@@ -130,6 +130,9 @@ f32 BtlParam_GetChargeRateA(BtlTechBChr *chr) {
 /* Logical identity owns combat scaling; shared model tables stay immutable. */
 extern int Port_NetActive(void),BattleReplay_IsActive(void);
 static int Port_CombatLocal(void){return !Port_NetActive()&&!BattleReplay_IsActive();}
+static int Port_NormalizeKiBlast(BtlTechBChr *chr,int value){BtlKiBlastData*ki;int i,old=0;if(value<=0||!chr||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;ki=STC_kiBlast(chr);for(i=0;i<BTL_KIBLAST_COUNT;i++)if(ki[i].damage>old)old=ki[i].damage;if(old>1500){int n=MD_MulDiv(value,1200,old);return n<1?1:n;}return value;}
+static int Port_NormalizeSuper(BtlTechBChr *chr,int slot,int value){BtlSuperData*s;int raw,cap,top;if(value<=0||!chr||slot<2||slot>4||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;s=STC_super(chr);raw=s->damage[slot-2];cap=slot==2?12000:slot==3?14000:18000;top=slot==2?6500:slot==3?8500:12000;if(raw>cap){int n=MD_MulDiv(value,top,raw);return n<1?1:n;}return value;}
+static int Port_NormalizeSkill(BtlTechBChr *chr,int value){BtlSkillData*s;int old;if(value<=0||!chr||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;s=STC_skill(chr);old=s->damage[0]>s->damage[1]?s->damage[0]:s->damage[1];if(old>7500){int n=MD_MulDiv(value,5000,old);return n<1?1:n;}return value;}
 int Port_CombatScaleDamage(void *fighter,int value){BtlTechBChr*c=(BtlTechBChr*)fighter;BtlTechBMember*m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;m=BtlMember_GetActive(c);return m?MD_Offense(m->chara,m->costume,value):value;}
 static float Port_CombatDefence(BtlTechBChr*c,float original){BtlTechBMember*m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return original;m=BtlMember_GetActive(c);return m?MD_Defence(m->chara,m->costume,original):original;}
 
@@ -506,7 +509,7 @@ s32 BtlKiBlast_GetDamage(BtlTechBChr *chr) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits >= 2) {
         damage /= hits;
     }
@@ -521,7 +524,7 @@ s32 BtlKiBlast_GetDamageOfHit(BtlTechBHit *hit) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits >= 2) {
         damage /= hits;
     }
@@ -534,7 +537,7 @@ s32 BtlKiBlast_GetDamageOf(BtlTechBChr *chr, u32 kind) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits >= 2) {
         damage /= hits;
     }
@@ -548,7 +551,7 @@ s32 BtlKiBlast_GetGuardDamage(BtlTechBChr *chr) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits > 0) {
         damage /= hits;
     }
@@ -563,7 +566,7 @@ s32 BtlKiBlast_GetGuardDamageOfHit(BtlTechBHit *hit) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits > 0) {
         damage /= hits;
     }
@@ -576,7 +579,7 @@ s32 BtlKiBlast_GetGuardDamageOf(BtlTechBChr *chr, u32 kind) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits > 0) {
         damage /= hits;
     }
@@ -1152,7 +1155,7 @@ f32 BtlSuper_GetGuardPush(BtlTechBChr *chr, s32 slot) {
 s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_super(chr)->damage[slot - 2];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSuper(chr,slot,damage));
     switch (slot) {
     case 2:
     case 3:
@@ -1172,7 +1175,7 @@ s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_super(chr)->guardDamage[slot - 2];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSuper(chr,slot,damage));
     switch (slot) {
     case 2:
     case 3:
@@ -1615,7 +1618,7 @@ f32 BtlSkill_GetGuardPush(BtlTechBChr *chr, s32 slot) {
 s32 BtlSkill_GetDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_skill(chr)->damage[slot];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSkill(chr,damage));
     if (!total) {
         damage /= BtlSkill_GetHitCount(chr, slot);
     }
@@ -1626,7 +1629,7 @@ s32 BtlSkill_GetDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 s32 BtlSkill_GetGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_skill(chr)->guardDamage[slot];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSkill(chr,damage));
     if (!total) {
         damage /= BtlSkill_GetHitCount(chr, slot);
     }

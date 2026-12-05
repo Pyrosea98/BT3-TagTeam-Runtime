@@ -1019,6 +1019,9 @@ s32 BtlAtk_GetPriority(BtlTechChr *chr) {
 }
 
 /* Damage of one hit: record damage * curve row 4, ability changes, divided by the animation's hit count. */
+#ifdef PORT
+static u32 Port_NormalizeMelee(BtlTechChr *chr,u32 value){BtlAtkRecord*tbl=STC_atk(chr);u32 old=0;int i;if(!value||!tbl)return value;for(i=0;i<163;i++){u32 d=(u32)tbl[i].damage|((u32)tbl[i].damageHi<<16);if(d>old)old=d;}if(old>3000u){u64 n=((u64)value*2000ULL)/(u64)old;return n<1ULL?1u:(u32)n;}return value;}
+#endif
 s32 BtlAtk_GetDamage(BtlTechChr *chr) {
     s32 id;
     BtlTechObj *obj = BtlChar_GetObj(chr);
@@ -1031,7 +1034,7 @@ s32 BtlAtk_GetDamage(BtlTechChr *chr) {
     s32 hits;
 
 #ifdef PORT
-    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive())raw=MD_Profile(m->chara,m->costume,id,raw);}
+    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){raw=Port_NormalizeMelee(chr,raw);raw=MD_Profile(m->chara,m->costume,id,raw);}}
 #endif
     if (raw > 0x7FFFFFFFu) {
         raw = 0x7FFFFFFFu;
@@ -1058,7 +1061,7 @@ s32 BtlAtk_GetGuardDamage(BtlTechChr *chr) {
     s32 val = BtlAtk_GetRecord(chr, &id)->guardDamage;
     s32 hits;
 
-    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive())val=MD_Offense(m->chara,m->costume,val);}
+    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){val=(s32)Port_NormalizeMelee(chr,(u32)(val>0?val:0));val=MD_Offense(m->chara,m->costume,val);}}
     val = MD_FloatScale(val,BtlStat_GetMeleeDamageScale(chr));
     if (BtlAct_TestPoweredSkill(chr, 0x10)) {
         if ((u32)id < 0xB) {
