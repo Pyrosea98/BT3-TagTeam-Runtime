@@ -35,7 +35,7 @@ static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].
 static void ms_refresh_forms(MsView*v,int source,int outfit,int keep){
  int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,count=0;
  if(!n){n=sMsCatalog[v->cursor].formCount;if(n>MS_FORMS)n=MS_FORMS;for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
- for(i=0;i<n;i++){int tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);if(Port_Beta8FormAllowed(source,outfit,all[i])&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
+ for(i=0;i<n;i++){int tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);int selectStandalone=(source==291&&all[i]>=291&&all[i]<=294);if((selectStandalone||Port_Beta8FormAllowed(source,outfit,all[i]))&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
  v->form_count=count;v->form_cursor=0;for(i=0;i<count;i++)if(v->forms[i]==keep)v->form_cursor=i;
 }
 static int ms_view_chara(const MsView *v){return v->phase==0?-1:v->phase==3?v->pick[0].chara:v->phase==2?v->forms[v->form_cursor]:v->roster[v->cursor];}
@@ -290,7 +290,7 @@ static int ms_catalog(MsView *v,int random){int i;
   }
  }
  /* Verified fighters share IDs with stock menu markers: insert only after marker filtering. */
- {static const int ids[]={265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,MS_FORMS);}}}
+ {static const int ids[]={115,116,265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,MS_FORMS);}}}
  /* Separate Beta 2.5 Latino roster blocks (never mixed into Beta 8 cells) */
  if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
   static const int b25_cells[]={356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,364,422,423,425,429,435,404,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586};
