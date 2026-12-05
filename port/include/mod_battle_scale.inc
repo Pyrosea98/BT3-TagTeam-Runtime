@@ -9,10 +9,11 @@ extern long long Port_CharaPowerValue(int,int);
 int Port_BattleScaleMode(void){int m;if(Port_StoryActive()||Port_ScenarioActive()||Port_NetActive()||BattleReplay_IsActive())return 3;m=sBtRoundPreset;return m>=0&&m<=3?m:3;}
 void Port_BattleScaleReset(void){memset(sBtCombat,0,sizeof(sBtCombat));memset(sBtObjects,0,sizeof(sBtObjects));sBtRoundPreset=Port_Setting("power_scale_preset",3);}
 static int bt_scale_positive(int value,int top,int old){int n=st_combat_scale(value,top,old);return value>0&&top>0&&old>0&&n<1?1:n;}
-static void bt_scale_table(StCombatData*s,float strength,int nativeYajirobe){
+static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativeYajirobe){
  int i,old=0,top;
+ float atk=strength*hpScale;
  for(i=0;i<(nativeYajirobe?64:ST_COMBAT_ATKS);i++){int v=st_combat_raw(s->atk+i);if(v>old)old=v;}
- top=(int)((nativeYajirobe?21.f:2000.f)*strength);
+ top=(int)((nativeYajirobe?21.f:2000.f)*atk);
  for(i=0;i<ST_COMBAT_ATKS;i++){
   int normal=bt_scale_positive(st_combat_raw(s->atk+i),top,old),guard;
   unsigned short originalGuard;memcpy(&originalGuard,s->atk[i].rest,2);
@@ -20,9 +21,9 @@ static void bt_scale_table(StCombatData*s,float strength,int nativeYajirobe){
   memcpy(s->atk[i].rest,&(unsigned short){(unsigned short)guard},2);st_combat_write(s->atk+i,normal);
  }
  old=0;for(i=0;i<BTL_KIBLAST_COUNT;i++)if(s->ki[i].damage>old)old=s->ki[i].damage;
- top=(int)((nativeYajirobe?730.f:1200.f)*strength);for(i=0;i<BTL_KIBLAST_COUNT;i++){s->ki[i].damage=bt_scale_positive(s->ki[i].damage,top,old);s->ki[i].guardDamage=bt_scale_positive(s->ki[i].guardDamage,top,old);}
- for(i=0;i<3;i++){int raw=s->super.damage[i];top=(int)((nativeYajirobe?(i==0?235.f:i==1?215.f:485.f):(i==0?6500.f:i==1?8500.f:12000.f))*strength);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
- old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=(int)((nativeYajirobe?1000.f:5000.f)*strength);
+ top=(int)((nativeYajirobe?730.f:1200.f)*atk);for(i=0;i<BTL_KIBLAST_COUNT;i++){s->ki[i].damage=bt_scale_positive(s->ki[i].damage,top,old);s->ki[i].guardDamage=bt_scale_positive(s->ki[i].guardDamage,top,old);}
+ for(i=0;i<3;i++){int raw=s->super.damage[i];top=(int)((nativeYajirobe?(i==0?235.f:i==1?215.f:485.f):(i==0?6500.f:i==1?8500.f:12000.f))*atk);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
+ old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=(int)((nativeYajirobe?1000.f:5000.f)*atk);
  for(i=0;i<2;i++){s->skill.damage[i]=bt_scale_positive(s->skill.damage[i],top,old);s->skill.guardDamage[i]=bt_scale_positive(s->skill.guardDamage[i],top,old);}
  s->param.damageTaken=(nativeYajirobe?15.f:1.f)/strength;s->param.hitReactScale=1.f;
  {unsigned short cls=0;unsigned flags;memcpy(s->param.unk0,&cls,2);memcpy(&flags,s->param.unk0+0x10,4);flags&=~12u;memcpy(s->param.unk0+0x10,&flags,4);}
@@ -36,7 +37,15 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
  s=&sBtCombat[a];if(!s->valid||sBtObjects[a]!=o||s->chara!=m->chara||sBtCostume[a]!=m->costume||sBtMode[a]!=mode){
  memcpy(&s->param,o->param,sizeof(s->param));memcpy(s->atk,o->atk,sizeof(s->atk));memcpy(s->ki,o->kiBlast,sizeof(s->ki));memcpy(&s->super,o->super,sizeof(s->super));memcpy(&s->skill,o->skill,sizeof(s->skill));
  strength=mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_CharaPowerValue(m->chara,m->costume),mode);
- bt_scale_table(s,strength,mode==3&&bt_reference_power(m->chara)>0);s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=mode;
+ {
+  float hpScale=1.f;
+  if(mode==2){
+   int hpMax=*(const int*)((const unsigned char*)m+0x44);
+   if(hpMax>60000)hpScale=powf((float)hpMax/60000.f,0.85f);
+  }
+  bt_scale_table(s,strength,hpScale,mode==3&&bt_reference_power(m->chara)>0);
+ }
+ s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=mode;
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}
 }
