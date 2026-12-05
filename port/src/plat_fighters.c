@@ -2408,6 +2408,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         }
         return 1;
     }
+    if (currentChara >= 91 && currentChara <= 95 && costume != 0 && targetChara == 95) {
+        return 0; /* Freezer (Z): solo Traje 1 puede pasar a 100% de Poder (95) */
+    }
     if ((currentChara >= 105 && currentChara <= 108) && costume == 3 && targetChara == 108) {
         return 0; /* Cell Traje 4: todas sus formas menos Super Perfecto */
     }

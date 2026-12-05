@@ -1682,7 +1682,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if((source==39||source==40)&&target==74)return (costume<=1)?255:312;
  if((source==39||source==40||source==312)&&target==193)return (costume<=2)?255:313;
  if((source>=91&&source<=95)&&target==96)return (costume!=4)?255:295;
- if(source==94&&target==95)return (costume==5)?255:95;
+ if(source==94&&target==95)return (costume!=0)?255:95;
  if((source==31||source==32)&&costume==0&&target==33)return 255;
  if((source==309||source==310)&&costume==3&&(target==196||target==122))return 255;
  if((source==297||source==298)&&costume==0&&(target==128||target==96))return 255;
@@ -2258,7 +2258,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==31&&costume==0&&target==33)return 0;
  if(base==97&&costume==0&&(target==298||target==299))return 0;
  if(base==1&&costume==4)return target==232;
- if(base==91){if(costume!=4&&target==295)return 0;if(costume==5&&target==95)return 0;}
+ if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;}
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
