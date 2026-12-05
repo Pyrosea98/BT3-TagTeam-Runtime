@@ -1200,7 +1200,7 @@ static const B8FormParam sFormParams[] = {
     {95,{96,255,255,255}},{295,{255,255,255,255}},
     {97,{126,255,255,255}},{296,{127,255,255,97}},{297,{128,255,255,97}},
     {298,{96,255,255,97}},{299,{255,255,255,97}},
-    {291,{115,255,255,255}},{292,{116,255,255,255}},{293,{117,255,255,255}},{294,{255,255,255,255}},
+    {291,{255,255,255,255}},{292,{255,255,255,255}},{293,{255,255,255,255}},{294,{255,255,255,255}},
     {159,{160,17,18,255}},{160,{17,18,255,159}},
     {163,{18,255,255,159}},{281,{255,255,255,159}},
     {178,{42,43,255,255}},{282,{43,255,255,41}},{283,{255,255,255,41}},
@@ -1335,7 +1335,7 @@ int Port_Beta8PatchFormParam(int chara, void *param) { if(Port_IsBeta25())return
         if(chara==224||chara==234){p[0]=1;p[3]=5;p[0xAD]=0;}else p[3]=0;
         p[0xAC] = (unsigned char)((chara==59||chara==54||chara==230||chara==241||chara==244||chara==245||chara==247)?255:0);
         if((chara>=291&&chara<=299)||chara==95||chara==97){
-            p[0xAC]=chara==294?255:0;
+            p[0xAC]=(chara>=291&&chara<=294)?255:0;
             for(j=0;j<4;j++){int t=sFormParams[i].target[j];p[0x9c+j]=(t!=255&&j!=3)?1:0;p[0xa0+j]=j==3?1:0;p[0xa4+j]=j==3?1:2;p[0xa8+j]=255;}
         }
         /* Native Gohan SSJ2/Goku SSJ3 lightning is flags0 bit4/8;
@@ -2247,7 +2247,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  }
  if((base==79||base==121)&&(costume==0||costume==1))return 0;
  if(base==123&&costume==0&&target==124)return 0;
- if(base==267)return 0;
+ if(base==267||(base>=291&&base<=294)||base==60)return 0;
  if(base==77&&costume==0)return 0;
  if((base==71||base==80)&&(costume==0||costume==1))return 0;
  if((base>=31&&base<=33)&&target==589)return costume==2;

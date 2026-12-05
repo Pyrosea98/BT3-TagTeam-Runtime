@@ -2223,8 +2223,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 123 && costume == 0 && targetChara == 124) {
         return 0; /* Slug Traje 1 sin Forma Gigante */
     }
-    if (currentChara == 267) {
-        return 0; /* Bio Broly es independiente, no se transforma en Broly */
+    if (currentChara == 267 || (currentChara >= 291 && currentChara <= 294) || currentChara == 60) {
+        return 0; /* Bio Broly, Super Buu Multiverse (291..294) y Bills/Whis/Merus (60) son formas independientes */
     }
     if (currentChara == 444 && costume == 1 && (targetChara == 406 || targetChara == 407 || targetChara == 241 || targetChara == 242)) {
         return 0; /* Piccolo (Super) Traje 2 sin Definitivo ni Orange */
