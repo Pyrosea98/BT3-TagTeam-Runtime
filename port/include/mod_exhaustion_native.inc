@@ -67,6 +67,14 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
         battle_log("BOMB-LAUNCH actor=%d speedx100=%d radiusx100=%d life=%d", actor, a, b, c);
     } else if (kind == 6) {
         battle_log("SHOT-START actor=%d slot=%d type=%d id=0x%X", actor, a, b, c);
+    } else if (kind == 7) {
+        battle_log("CLASH-START state=%d p0=%d p1=%d count=%d", actor, a, b, c);
+    } else if (kind == 8) {
+        battle_log("CLASH-DECIDE kind=%d winner=%d c0=%d c1=%d", actor, a, b, c);
+    } else if (kind == 9) {
+        battle_log("CLASH-END was=%d p0=%d p1=%d", actor, a, b);
+    } else if (kind == 10) {
+        battle_log("SUPER-PATCH chara=%d slot=%d oldId=0x%X newId=0x%X", actor, a, b, c);
     }
 }
 

@@ -407,9 +407,16 @@ s32 BtlClash_UpdateA(s32 state) {
     BtlFlagRoster *roster = gBtlChars;
     BtlFlagChr *chr0 = BtlChar_Get(CLASH_P0);
     BtlFlagChr *chr1 = BtlChar_Get(CLASH_P1);
-    s32 count0 = port_clash_count(chr0,chr0->clashCountA,1);
-    BtlClashA *c = &roster->clashA;
-    s32 count1 = port_clash_count(chr1,chr1->clashCountA,1);
+    s32 count0;
+    BtlClashA *c;
+    s32 count1;
+
+    if (!chr0 || !chr1) {
+        return 0;
+    }
+    count0 = port_clash_count(chr0,chr0->clashCountA,1);
+    c = &roster->clashA;
+    count1 = port_clash_count(chr1,chr1->clashCountA,1);
 
     switch (state) {
     case 1:
@@ -556,6 +563,7 @@ s32 BtlClash_UpdateA(s32 state) {
             c->winner = winner->player;
 #ifdef PORT
             Port_ClashPairLog("struggle decided", CLASH_P0, CLASH_P1, count0, count1, winner->player);
+            {extern void Port_BattleAttackLog(int,int,int,int,int);Port_BattleAttackLog(8,1,winner->player,count0,count1);}
 #endif
         }
         if (c->winner == CLASH_P0) {
@@ -636,6 +644,7 @@ s32 BtlClash_UpdateB(s32 state) {
             c->winner = win;
 #ifdef PORT
             Port_ClashPairLog("blows decided", CLASH_P0, CLASH_P1, chr0->clashCountB, chr1->clashCountB, winner->player);
+            {extern void Port_BattleAttackLog(int,int,int,int,int);Port_BattleAttackLog(8,2,winner->player,chr0->clashCountB,chr1->clashCountB);}
 #endif
         }
         c->timer++;
@@ -870,10 +879,14 @@ void BtlClash_Update(void) {
         }
     }
     if (was == 0 && *state != 0) {
+        extern void Port_BattleAttackLog(int,int,int,int,int);
+        Port_BattleAttackLog(7, *state, CLASH_P0, CLASH_P1, BtlChar_GetCount());
         Port_ClashPairLog(*state < 6 ? "struggle starts" : *state < 9 ? "blows start" : "vanish starts", CLASH_P0, CLASH_P1,
                           0, 0, -1);
     }
     if (was != 0 && *state == 0) {
+        extern void Port_BattleAttackLog(int,int,int,int,int);
+        Port_BattleAttackLog(9, was, CLASH_P0, CLASH_P1, 0);
         Port_ClashPairLog(was < 6 ? "struggle over" : was < 9 ? "blows over" : "vanish over", CLASH_P0, CLASH_P1, 0, 0, -1);
     }
 #endif

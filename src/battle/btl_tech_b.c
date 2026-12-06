@@ -1748,69 +1748,111 @@ s32 BtlGame_Update(void) {
 }
 
 #ifdef PORT
-/* Replace broken slot 2 Bala Explosiva (0x187, type=1) on Gohan Definitivo Super (442/443)
-   with his working Kamehameha beam slot (slot 3 if beam, else slot 4 scaled to Blast 2). */
+static BtlSuperData sGohanKameTemplate;
+static int sHasGohanKameTemplate = 0;
+
+static void port_copy_super_slot(BtlSuperData *dst, int di, const BtlSuperData *src, int si) {
+    dst->flagsA[di] = src->flagsA[si];
+    dst->flags[di] = src->flags[si];
+    dst->id[di] = src->id[si];
+    dst->unk1E[di] = src->unk1E[si];
+    dst->shotTime[di] = src->shotTime[si];
+    dst->shotSpeed[di] = src->shotSpeed[si];
+    dst->shotTurn[di] = src->shotTurn[si];
+    dst->shotUnk6C[di] = src->shotUnk6C[si];
+    dst->unk90[di] = src->unk90[si];
+    dst->shots[di] = src->shots[si];
+    dst->hitsB[di] = src->hitsB[si];
+    dst->unk99[di] = src->unk99[si];
+    dst->hitsC[di] = src->hitsC[si];
+    dst->hitDirKind[di] = src->hitDirKind[si];
+    dst->type[di] = src->type[si];
+    dst->react[di] = src->react[si];
+    dst->reactAlt[di] = src->reactAlt[si];
+    dst->reactS800[di] = src->reactS800[si];
+    dst->reactAltS800[di] = src->reactAltS800[si];
+    dst->unk14D[di] = src->unk14D[si];
+    dst->guardKind[di] = src->guardKind[si];
+    dst->hitSound[0][di] = src->hitSound[0][si];
+    dst->hitSound[1][di] = src->hitSound[1][si];
+    dst->steps[di] = src->steps[si];
+    dst->unk165[di] = src->unk165[si];
+    dst->lastStep[di] = src->lastStep[si];
+    dst->push[di] = src->push[si];
+    dst->guardPush[di] = src->guardPush[si];
+    dst->damage[di] = src->damage[si];
+    dst->guardDamage[di] = src->guardDamage[si];
+    dst->ki[di] = src->ki[si];
+    dst->recoil[di] = src->recoil[si];
+    dst->drain[di] = src->drain[si];
+    dst->cooldown[di] = src->cooldown[si];
+    dst->chargeLimit[di] = src->chargeLimit[si];
+    dst->chargeScale[di] = src->chargeScale[si];
+    dst->throwAngleA[di] = src->throwAngleA[si];
+    dst->throwAngleB[di] = src->throwAngleB[si];
+    dst->rushSpeed[di] = src->rushSpeed[si];
+    dst->throwChara[di] = src->throwChara[si];
+    dst->throwCharaAlt[di] = src->throwCharaAlt[si];
+    dst->unk220[di] = src->unk220[si];
+    dst->unk223[di] = src->unk223[si];
+    dst->unk226[di] = src->unk226[si];
+    dst->promptRow[di] = src->promptRow[si];
+    dst->time22C[di] = src->time22C[si];
+    dst->time238[di] = src->time238[si];
+}
+
+/* Replace broken non-hitting type=1 shots (e.g. Bala Explosiva 0x187 on Gohan Definitivo Super 443,
+   or broken type=1 slots on Gohan Super 441/442) with a working Kamehameha beam. */
 void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
+    extern void Port_BattleAttackLog(int kind, int actor, int a, int b, int c);
     BtlSuperData *s = (BtlSuperData *)super_ptr;
-    s32 src;
-    if (!s || (chara != 442 && chara != 443) || s->id[0] != 0x187) {
+    int i;
+    if (!s || chara < 440 || chara > 443) {
         return;
     }
-    src = (s->type[1] == 0 || s->type[1] == 7) ? 1 : ((s->type[2] == 0 || s->type[2] == 7) ? 2 : -1);
-    if (src < 0) {
-        return;
+    if ((s->type[0] == 0 || s->type[0] == 7) && s->id[0] != 0x187) {
+        sGohanKameTemplate = *s;
+        sHasGohanKameTemplate = 1;
     }
-    s->flagsA[0] = s->flagsA[src];
-    s->flags[0] = s->flags[src];
-    s->id[0] = s->id[src];
-    s->unk1E[0] = s->unk1E[src];
-    s->shotTime[0] = s->shotTime[src];
-    s->shotSpeed[0] = s->shotSpeed[src];
-    s->shotTurn[0] = s->shotTurn[src];
-    s->shotUnk6C[0] = s->shotUnk6C[src];
-    s->unk90[0] = s->unk90[src];
-    s->shots[0] = s->shots[src];
-    s->hitsB[0] = s->hitsB[src];
-    s->unk99[0] = s->unk99[src];
-    s->hitsC[0] = s->hitsC[src];
-    s->hitDirKind[0] = s->hitDirKind[src];
-    s->type[0] = s->type[src];
-    s->react[0] = s->react[src];
-    s->reactAlt[0] = s->reactAlt[src];
-    s->reactS800[0] = s->reactS800[src];
-    s->reactAltS800[0] = s->reactAltS800[src];
-    s->unk14D[0] = s->unk14D[src];
-    s->guardKind[0] = s->guardKind[src];
-    s->hitSound[0][0] = s->hitSound[0][src];
-    s->hitSound[1][0] = s->hitSound[1][src];
-    s->steps[0] = s->steps[src];
-    s->unk165[0] = s->unk165[src];
-    s->lastStep[0] = s->lastStep[src];
-    s->push[0] = s->push[src];
-    s->guardPush[0] = s->guardPush[src];
-    s->damage[0] = s->damage[src];
-    s->guardDamage[0] = s->guardDamage[src];
-    s->ki[0] = s->ki[src];
-    s->recoil[0] = s->recoil[src];
-    s->drain[0] = s->drain[src];
-    s->cooldown[0] = s->cooldown[src];
-    s->chargeLimit[0] = s->chargeLimit[src];
-    s->chargeScale[0] = s->chargeScale[src];
-    s->throwAngleA[0] = s->throwAngleA[src];
-    s->throwAngleB[0] = s->throwAngleB[src];
-    s->rushSpeed[0] = s->rushSpeed[src];
-    s->throwChara[0] = s->throwChara[src];
-    s->throwCharaAlt[0] = s->throwCharaAlt[src];
-    s->unk220[0] = s->unk220[src];
-    s->unk223[0] = s->unk223[src];
-    s->unk226[0] = s->unk226[src];
-    s->promptRow[0] = s->promptRow[src];
-    s->time22C[0] = s->time22C[src];
-    s->time238[0] = s->time238[src];
-    if (src == 2) {
-        if (s->ki[0] > 30000) s->ki[0] = 30000;
-        if (s->damage[0] > 9000) s->damage[0] = (s->damage[0] * 2) / 3;
-        if (s->guardDamage[0] > 4000) s->guardDamage[0] = (s->guardDamage[0] * 2) / 3;
+    for (i = 0; i < 2; i++) {
+        if (s->type[i] == 1 || s->id[i] == 0x187) {
+            int oldId = s->id[i];
+            int other = (i == 0) ? 1 : 0;
+            if (s->type[other] == 0 || s->type[other] == 7) {
+                port_copy_super_slot(s, i, s, other);
+            } else if (s->type[2] == 0 || s->type[2] == 7) {
+                port_copy_super_slot(s, i, s, 2);
+                if (s->ki[i] > 30000) s->ki[i] = 30000;
+                if (s->damage[i] > 9000) s->damage[i] = (s->damage[i] * 2) / 3;
+                if (s->guardDamage[i] > 4000) s->guardDamage[i] = (s->guardDamage[i] * 2) / 3;
+            } else if (sHasGohanKameTemplate) {
+                port_copy_super_slot(s, i, &sGohanKameTemplate, 0);
+            } else {
+                s->flagsA[i] = 0;
+                s->flags[i] = 0x40004;
+                s->id[i] = 0x1D7;
+                s->type[i] = 0;
+                s->shotTime[i] = 1.0f;
+                s->shotSpeed[i] = 15.0f;
+                s->shotTurn[i] = 0.0f;
+                s->shots[i] = 1;
+                s->hitsB[i] = 11;
+                s->hitsC[i] = 0;
+                s->hitDirKind[i] = 0;
+                s->react[i] = 3;
+                s->reactAlt[i] = 3;
+                s->guardKind[i] = 0;
+                s->push[i] = 10.0f;
+                s->guardPush[i] = 5.0f;
+                s->damage[i] = 7500;
+                s->guardDamage[i] = 2500;
+                s->ki[i] = 30000;
+                s->cooldown[i] = 0.0f;
+                s->chargeLimit[i] = 1.5f;
+                s->chargeScale[i] = 1.25f;
+            }
+            Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+        }
     }
 }
 #endif
