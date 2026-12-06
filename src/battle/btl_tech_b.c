@@ -1874,5 +1874,10 @@ void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
             Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
         }
     }
+    if (chara == 443 && s->id[2] == 0x2C5) {
+        int oldId = s->id[2];
+        port_copy_super_slot(s, 2, u20, 2);
+        Port_BattleAttackLog(10, chara, 4, oldId, s->id[2]);
+    }
 }
 #endif
