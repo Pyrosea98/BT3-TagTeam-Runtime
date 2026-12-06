@@ -107,10 +107,12 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 190, 2, 76, "3.5M", 105000 },
     { 323, 2, 77, "2.7M", 100000 },
     { 324, 2, 78, "3.1M", 100000 },
-    /* Moro (389): Traje 3 = Moro Envejecido Namek (v28), Traje 4 = Young Form (v29), Traje 5 = Moro Envejecido Kaioshin (v28) */
+    /* Moro (389): Traje 3 = Moro Envejecido Namek (v28), Traje 4 = Young Form (v29), Trajes 5/6/7 = Moro Envejecido (v28) */
     { 389, 2, 28, "450B",    500000 },
     { 389, 3, 29, "1.100B",  700000 },
     { 389, 4, 28, "22.000M", 340000 },
+    { 389, 5, 28, "100MM",   240000 },
+    { 389, 6, 28, "20B",     330000 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {

@@ -398,13 +398,32 @@ static int vegeta_pfe_active(int cid, int costume) {
 
 #include "mod_battle_scale.h"
 
-static float copy_grab_mult(long long copiedP, long long ownP, float cap) {
-    float mult;
-    if (copiedP <= ownP || copiedP <= 0) return 1.0f;
-    mult = PS_Strength(copiedP, 2) / PS_Strength(ownP > 0 ? ownP : 1, 2);
-    if (mult < 1.35f) mult = 1.35f;
+static float ps_off_ratio(long long effP, long long ownP, float cap) {
+    float fOwn, fEff, mult;
+    if (effP <= ownP || effP <= 0) return 1.0f;
+    fOwn = PS_Strength(ownP > 0 ? ownP : 1, 2);
+    fEff = PS_Strength(effP, 2);
+    if (fOwn <= 0.0f) return 1.0f;
+    mult = fEff / fOwn;
     if (mult > cap) mult = cap;
-    return mult;
+    return (mult < 1.0f) ? 1.0f : mult;
+}
+
+static float ps_def_ratio(long long effP, long long ownP, float cap) {
+    float fOwn, fEff, eqOwn, eqEff, dOwn, dEff, mult;
+    if (effP <= ownP || effP <= 0) return 1.0f;
+    fOwn = PS_Strength(ownP > 0 ? ownP : 1, 2);
+    fEff = PS_Strength(effP, 2);
+    if (fOwn <= 0.0f || fEff <= 0.0f) return 1.0f;
+    eqOwn = 1.2f + 1.1f * logf(1.0f + fOwn);
+    eqEff = 1.2f + 1.1f * logf(1.0f + fEff);
+    dOwn = eqOwn / (2.4f * fOwn);
+    dEff = eqEff / (2.4f * fEff);
+    if (dOwn > 12.0f) dOwn = 12.0f;
+    if (dEff < 1e-6f) dEff = 1e-6f;
+    mult = dOwn / dEff;
+    if (mult > cap) mult = cap;
+    return (mult < 1.0f) ? 1.0f : mult;
 }
 
 int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
@@ -432,12 +451,26 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 extern long long Port_CharaPowerValue(int, int);
                 long long ownP = Port_CharaPowerValue(am->chara, am->costume);
                 long long effP = Port_ActorEffectivePower(hitIdx);
-                float mult = copy_grab_mult(effP, ownP, 6.0f);
+                float mult = ps_off_ratio(effP, ownP, 24.0f);
+                if (mult < 1.35f) mult = 1.35f;
+                amount = (int)((float)amount * mult);
+            } else if (moro_is_chara(am->chara) && (sMoroAbsorbed[hitIdx] > 0 || sMoroAbsorbedPower[hitIdx] > 0)) {
+                extern long long Port_CharaPowerValue(int, int);
+                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long effP = Port_ActorEffectivePower(hitIdx);
+                float mult = ps_off_ratio(effP, ownP, 24.0f);
                 if (mult > 1.0f) {
                     amount = (int)((float)amount * mult);
                 }
             }
             if (broly_tier(am->chara) > 0 && sBrolyFury[hitIdx] > 0) {
+                extern long long Port_CharaPowerValue(int, int);
+                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long effP = Port_ActorEffectivePower(hitIdx);
+                float mult = ps_off_ratio(effP, ownP, 8.0f);
+                if (mult > 1.0f) {
+                    amount = (int)((float)amount * mult);
+                }
                 int f = sBrolyFury[hitIdx];
                 int pct = (broly_tier(am->chara) == 2)
                     ? ((f <= 100) ? (f * 60 / 100) : (60 + (f - 100) / 5))
@@ -456,12 +489,26 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
         long long effP = Port_ActorEffectivePower(defSide);
-        float mult = copy_grab_mult(effP, ownP, 4.0f);
+        float mult = ps_def_ratio(effP, ownP, 24.0f);
+        if (mult < 1.35f) mult = 1.35f;
+        amount = (int)((float)amount / mult);
+    } else if (dm && moro_is_chara(dm->chara) && (sMoroAbsorbed[defSide] > 0 || sMoroAbsorbedPower[defSide] > 0)) {
+        extern long long Port_CharaPowerValue(int, int);
+        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        long long effP = Port_ActorEffectivePower(defSide);
+        float mult = ps_def_ratio(effP, ownP, 24.0f);
         if (mult > 1.0f) {
             amount = (int)((float)amount / mult);
         }
     }
     if (dm && broly_tier(dm->chara) > 0 && sBrolyFury[defSide] > 0) {
+        extern long long Port_CharaPowerValue(int, int);
+        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        long long effP = Port_ActorEffectivePower(defSide);
+        float mult = ps_def_ratio(effP, ownP, 8.0f);
+        if (mult > 1.0f) {
+            amount = (int)((float)amount / mult);
+        }
         int f = sBrolyFury[defSide];
         int red = (broly_tier(dm->chara) == 2)
             ? ((f <= 100) ? (f * 30 / 100) : (30 + (f - 100) / 15))
@@ -1014,7 +1061,7 @@ void Port_FormExhaustionTick(void) {
                               (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                                norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
                                cid == 365 || cid == 366 || cid == 384 || cid == 407 ||
-                               cid == 411 || cid == 423 || cid == 430 || cid == 433 || cid == 534));
+                               cid == 411 || cid == 430 || cid == 433 || cid == 534));
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
