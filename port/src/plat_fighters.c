@@ -1057,7 +1057,10 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
     {
         const char *ov = costume_power_override(chara, costume);
         if (ov != NULL) {
-            snprintf(out, cap, "%s", ov);
+            if (chara == 389 && (costume == 2 || costume == 4))
+                snprintf(out, cap, "%s (Moro Envejecido)", ov);
+            else
+                snprintf(out, cap, "%s", ov);
             return 1;
         }
     }
