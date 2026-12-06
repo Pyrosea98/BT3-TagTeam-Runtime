@@ -988,10 +988,10 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 446) return 260000;
     if (chara == 359 && costume != 0) return 200000;
     if (chara == 545) {
-        if (costume == 1) return 460000;
-        if (costume == 2) return 470000;
-        if (costume >= 3 && costume <= 6) return 480000;
-        return 450000;
+        if (costume == 1) return 225000;
+        if (costume == 2) return 280000;
+        if (costume >= 3 && costume <= 6) return 340000;
+        return 175000;
     }
     if (costume == 2) {
         if (chara == 73)  return 60000;

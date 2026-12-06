@@ -421,7 +421,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    BtlActJChr *en=BtlChar_Get(tgt);float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
    if(!en||BtlChar_IsDead(en)||!p1||!p2)continue;
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
-   if(d2<=15.0f*15.0f){BtlAct_SetQueue(c,0,0xB4);sCpuGrabCooldown[i]=90;}
+   if(d2<=15.0f*15.0f){BtlAct_SetQueue(c,0,40);sCpuGrabCooldown[i]=90;}
    else if(d2<=42.0f*42.0f){BtlAct_SetQueue(c,0,39);sCpuGrabCooldown[i]=60;}
   }
  }
