@@ -2313,6 +2313,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if ((costume == 1 || costume == 2 || costume == 6) && targetChara == 366) return 0;
         if (costume < 5 && targetChara == 425) return 0;
     }
+    if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
     if ((currentChara >= 31 && currentChara <= 33) && targetChara == 589 && costume != 2) return 0;
     if (currentChara == 75) {
         if (costume == 0) return 0;
@@ -2573,8 +2574,8 @@ static const struct {
     /* CID 191 (file 00700.bin) */ {   30000,      0, 100000, 2 }, /*   3.0 barras */
     /* CID 192 (file 00726.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
     /* CID 193 (file 00752.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
-    /* CID 194 (file 00778.bin) */ {  480000, 100000, 100000, 7 }, /*  48.0 barras (Zamas Inmortal Traje 1) */
-    /* CID 195 (file 00804.bin) */ {  900000, 100000, 100000, 7 }, /*  90.0 barras (Zamas Fusion) */
+    /* CID 194 (file 00778.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras (Zamas Inmortal Traje 1) */
+    /* CID 195 (file 00804.bin) */ { 1200000, 100000, 100000, 7 }, /* 120.0 barras (Zamas Fusion) */
     /* CID 196 (file 00830.bin) */ {   80000,  40000, 100000, 4 }, /*   8.0 barras */
     /* CID 197 (file 00856.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
     /* CID 198 (file 00882.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
@@ -2631,7 +2632,7 @@ static const struct {
     /* CID 249 (file 02208.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
     /* CID 250 (file 02234.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
     /* CID 251 (file 02260.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
-    /* CID 252 (file 02286.bin) */ { 1150000, 100000, 100000, 8 }  /* 115.0 barras (Zamas Fusion Corrupto) */
+    /* CID 252 (file 02286.bin) */ { 1300000, 100000, 100000, 8 }  /* 130.0 barras (Zamas Fusion Corrupto) */
 };
 
 static int sBeta25StatsLoaded = 0;

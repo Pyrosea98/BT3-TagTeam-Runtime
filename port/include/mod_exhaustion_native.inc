@@ -165,32 +165,33 @@ void Port_FormExhaustionTick(void) {
             sZamasLastHp[i] = g->health;
             sZamasRegenAcc[i] = 0;
         }
-        /* Zamas Inmortal (359 Traje 1): -30% dano en golpes normales (<20% maxHp); Ultimates/Supers entran completos */
-        if (cid == 359 && m->costume == 0 && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
+        /* Zamas Inmortal (359 T1) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
+        if (((cid == 359 && m->costume == 0) || cid == 360) && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
             int dmg = sZamasLastHp[i] - g->health;
             if (dmg > 0 && dmg < (maxHp / 5)) {
-                int newHp = g->health + (dmg * 30) / 100;
+                int pctBack = (cid == 360 && (m->costume == 1 || m->costume == 3)) ? 25 : 30;
+                int newHp = g->health + (dmg * pctBack) / 100;
                 if (newHp > maxHp) newHp = maxHp;
                 if (newHp > 0) g->health = newHp;
             }
         }
-        /* Regeneracion continua: Zamas Inmortal (359 Traje 1) = 2%/s; Zamas Fusion (360) = 1%/s */
+        /* Regeneracion continua (unidades 0.5%/s = 12000 frames): Zamas T1=2.5%/s (5), Zamas Fusion T1/T3=2%/s (4), T2/T4=1.5%/s (3) */
         if (g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
-            int rate = (cid == 359 && m->costume == 0) ? 2 : (cid == 360) ? 1 : 0;
-            if (rate > 0 && g->health < maxHp) {
-                sZamasRegenAcc[i] += maxHp * rate;
-                int add = sZamasRegenAcc[i] / 6000;
+            int rate2x = (cid == 359 && m->costume == 0) ? 5 : (cid == 360) ? ((m->costume == 1 || m->costume == 3) ? 3 : 4) : 0;
+            if (rate2x > 0 && g->health < maxHp) {
+                sZamasRegenAcc[i] += maxHp * rate2x;
+                int add = sZamasRegenAcc[i] / 12000;
                 if (add > 0) {
-                    sZamasRegenAcc[i] -= add * 6000;
+                    sZamasRegenAcc[i] -= add * 12000;
                     int nh = g->health + add;
                     g->health = (nh > maxHp) ? maxHp : nh;
                 }
             }
         }
         sZamasLastHp[i] = g->health;
-        /* Zamas Fusion (360) por debajo del 38% de vida tiende a corromperse a 417 */
-        if (cid == 360 && m->costume != 1 && m->costume != 2 && g->health > 0 && maxHp > 0 && !sZamasCorruptTried[i] &&
-            ((long long)g->health * 100 / maxHp) <= 38 &&
+        /* Zamas Fusion (360) Traje 2/4 (Anime): corrupcion automatica a 417 solo a muy poca vida (<= 18%) */
+        if (cid == 360 && (m->costume == 1 || m->costume == 3) && g->health > 0 && maxHp > 0 && !sZamasCorruptTried[i] &&
+            ((long long)g->health * 100 / maxHp) <= 18 &&
             !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
             extern int Port_FormPresentationOwner(void);
             if (Port_FormPresentationOwner() < 0 && BtlAct_QueueTransform(chr, 0)) {
