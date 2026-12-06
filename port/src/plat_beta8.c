@@ -1638,6 +1638,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   if((costume==1||costume==2||costume==6||costume==7)&&b25_is_goku_dbs(source)&&target==198)return 255;
   if((costume==1||costume==2||costume==6)&&b25_is_vegeta_dbs(source)&&target==201)return 255;
   if(costume<6&&b25_is_goku_dbs(source)&&target==199)return 255;
+  if(b25_is_vegeta_dbs(source)&&(target==200||target==182))return 255;
   if(costume==1&&source>=440&&source<=443&&target==246)return 255;
   if(source==352&&costume!=1&&target==551)return 255;
   if(source==368&&costume!=1&&target==552)return 255;
@@ -2021,8 +2022,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    }
   }
   /* Also ensure Vegeta Super chain never keeps slot 72 (425) in BtlParam unless costume 5/6 */
-  if(b25_is_vegeta_dbs(source)&&costume<5){
-   for(j=0;j<4;j++)if(p[0x98+j]==72){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
+  if(b25_is_vegeta_dbs(source)){
+   for(j=0;j<4;j++)if(p[0x98+j]==200||p[0x98+j]==182||(costume<5&&p[0x98+j]==72)){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
   }
   /* Also ensure Goku Super chain never keeps UI/MUI slots (83=422, 212=377, 236=401) in BtlParam unless costume 5/6 */
   if(b25_is_goku_dbs(source)&&(costume<5||costume==7)){
@@ -2208,6 +2209,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(costume<6&&b25_is_goku_dbs(base)&&target==364)return 0;
  if(b25_is_goku_dbs(base)&&(costume<5||costume==7)&&(target==422||target==377||target==401))return 0;
  if((costume==1||costume==2||costume==6)&&b25_is_vegeta_dbs(base)&&target==366)return 0;
+ if(b25_is_vegeta_dbs(base)&&(target==365||target==347))return 0;
  if(b25_is_vegeta_dbs(base)&&costume<5&&target==425)return 0;
  if((base==359||base==360)&&(costume==0||costume==2)&&target==417)return 0;
  if(base==389&&costume>=1&&(target==390||target==391))return 0;
