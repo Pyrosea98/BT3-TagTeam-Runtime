@@ -1650,6 +1650,9 @@ void EftKiBomb_Launch(EftRTask *task) {
         Mtx_SetTrans(&m, &w->pose.pos);
         EftObj_SetMtx(w->handle, &m);
     }
+#ifdef PORT
+    { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(5, w->arg.objId, (int)(w->speed * 100.0f), (int)(w->size * 100.0f), w->life); }
+#endif
 }
 
 /* Task init. */

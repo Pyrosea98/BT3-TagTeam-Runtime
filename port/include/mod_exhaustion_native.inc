@@ -63,7 +63,26 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
         battle_log("BEAM-END actor=%d state=%d flags=0x%X hit=0x%X", actor, a, b, c);
     } else if (kind == 4) {
         battle_log("BEAM-HIT actor=%d target=%d hitFlags=0x%X type=%d", actor, a, b, c);
+    } else if (kind == 5) {
+        battle_log("BOMB-LAUNCH actor=%d speedx100=%d radiusx100=%d life=%d", actor, a, b, c);
     }
+}
+
+long long Port_ActorEffectivePower(int actor) {
+    if (actor < 0 || actor >= 12) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return 0;
+    extern long long Port_CharaPowerValue(int, int);
+    long long p = Port_CharaPowerValue(m->chara, m->costume);
+    if (p <= 0) p = 1;
+    if (copy_grab_chara(m->chara) && sCopiedPower[actor] > p) {
+        p = sCopiedPower[actor];
+    }
+    if (moro_is_chara(m->chara) && sMoroAbsorbed[actor] > 0) {
+        p += (p * sMoroAbsorbed[actor]) / 200;
+    }
+    return p;
 }
 
 int Port_WasActorExhausted(int actor) {

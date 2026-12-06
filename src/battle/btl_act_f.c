@@ -779,6 +779,9 @@ void BtlAct_SuperWarpBeamHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 2); }
+#endif
     }
     if (phase == 1) {
         s32 warped = 0;
@@ -964,6 +967,9 @@ void BtlAct_SuperLongBeamHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 2); }
+#endif
     }
     if (phase == 1) {
         s32 aim = 0;
@@ -1098,6 +1104,9 @@ void BtlAct_SuperChargeHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_SetStartFx(chr, cls);
         BtlSuper_SetClassFlag(chr, cls, 0);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 3); }
+#endif
     }
     if (phase == 1) {
         BtlSuperObj *obj = BtlChar_GetObj(chr);
@@ -1271,6 +1280,9 @@ void BtlAct_SuperRepeatHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 2); }
+#endif
     }
     if (phase == 1) {
         BtlSuperObj *obj = BtlChar_GetObj(chr);
