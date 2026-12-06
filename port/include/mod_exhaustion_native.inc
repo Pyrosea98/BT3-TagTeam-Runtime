@@ -26,6 +26,8 @@ static int sBrolyFury[12];
 static int sHildeAdapt[12];
 static int sSpecialHitBy[12];
 static long long sCopiedPower[12];
+static long long sCopiedBonus[12];
+static unsigned int sCopiedMask[12];
 static int sCopiedChara[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
@@ -109,8 +111,13 @@ long long Port_ActorEffectivePower(int actor) {
     extern long long Port_CharaPowerValue(int, int);
     long long p = Port_CharaPowerValue(m->chara, m->costume);
     if (p <= 0) p = 1;
-    if (copy_grab_chara(m->chara) && sCopiedPower[actor] > p) {
-        p = sCopiedPower[actor];
+    if (copy_grab_chara(m->chara)) {
+        if (sCopiedPower[actor] > p) {
+            p = sCopiedPower[actor];
+        }
+        if (sCopiedBonus[actor] > 0) {
+            p += sCopiedBonus[actor];
+        }
     }
     if (moro_is_chara(m->chara) && sMoroAbsorbed[actor] > 0) {
         p += (p * sMoroAbsorbed[actor]) / 200;
@@ -155,6 +162,8 @@ void Port_FormExhaustionReset(void) {
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sCopiedPower[i] = 0;
+        sCopiedBonus[i] = 0;
+        sCopiedMask[i] = 0;
         sCopiedChara[i] = -1;
     }
     sBattleLogStarted = 0;
@@ -291,10 +300,11 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
         if (am) {
-            if (copy_grab_chara(am->chara) && sCopiedPower[hitIdx] > 0) {
+            if (copy_grab_chara(am->chara) && (sCopiedPower[hitIdx] > 0 || sCopiedBonus[hitIdx] > 0)) {
                 extern long long Port_CharaPowerValue(int, int);
                 long long ownP = Port_CharaPowerValue(am->chara, am->costume);
-                float mult = copy_grab_mult(sCopiedPower[hitIdx], ownP, 6.0f);
+                long long effP = Port_ActorEffectivePower(hitIdx);
+                float mult = copy_grab_mult(effP, ownP, 6.0f);
                 if (mult > 1.0f) {
                     amount = (int)((float)amount * mult);
                 }
@@ -311,10 +321,11 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
         }
     }
-    if (dm && copy_grab_chara(dm->chara) && sCopiedPower[defSide] > 0) {
+    if (dm && copy_grab_chara(dm->chara) && (sCopiedPower[defSide] > 0 || sCopiedBonus[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
-        float mult = copy_grab_mult(sCopiedPower[defSide], ownP, 4.0f);
+        long long effP = Port_ActorEffectivePower(defSide);
+        float mult = copy_grab_mult(effP, ownP, 4.0f);
         if (mult > 1.0f) {
             amount = (int)((float)amount / mult);
         }
@@ -371,28 +382,51 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
     if (!am || !dm || !ag || !copy_grab_chara(am->chara)) return;
     int ap = ct_read(atk, 0xE94);
+    int dp = ct_read(def, 0xE94);
     if (ap < 0 || ap >= 12) return;
     extern long long Port_CharaPowerValue(int, int);
     long long ownP = Port_CharaPowerValue(am->chara, am->costume);
     long long defP = Port_CharaPowerValue(dm->chara, dm->costume);
-    if (defP > ownP && defP > sCopiedPower[ap]) {
+    int isNewTarget = (dp >= 0 && dp < 12) ? !(sCopiedMask[ap] & (1u << dp)) : 0;
+    int isStronger = (defP > ownP && defP > sCopiedPower[ap]);
+    if (isStronger || isNewTarget) {
         extern void BtlCharSnd_PlayCommon(void *, int);
         extern void BtlChar_SetFxBit(void *, int);
-        sCopiedPower[ap] = defP;
-        sCopiedChara[ap] = dm->chara;
-        int aKi = *(int *)((unsigned char *)ag + 12) + 30000;
+        BtlActJGauge *dg = BtlMember_GetActiveGauge(def);
+        if (dp >= 0 && dp < 12) sCopiedMask[ap] |= (1u << dp);
+        if (isStronger) {
+            sCopiedPower[ap] = defP;
+            sCopiedChara[ap] = dm->chara;
+        } else {
+            long long add = (defP > 0 ? defP : ownP) / 4;
+            if (add < ownP / 4) add = ownP / 4;
+            sCopiedBonus[ap] += add;
+        }
+        int kiGain = isStronger ? 30000 : 15000;
+        int aKi = *(int *)((unsigned char *)ag + 12) + kiGain;
         *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
         int aMax = *(int *)((unsigned char *)ag + 4);
+        if (dg && isStronger) {
+            int dMax = *(int *)((unsigned char *)dg + 4);
+            if (dMax > aMax) {
+                int newMax = aMax + ((dMax - aMax) * 75) / 100;
+                int hpGain = newMax - aMax;
+                *(int *)((unsigned char *)ag + 4) = newMax;
+                ag->health += hpGain;
+                aMax = newMax;
+            }
+        }
         if (aMax > 0 && ag->health < aMax) {
-            int nh = ag->health + (aMax / 4);
+            int healDiv = isStronger ? 4 : 6;
+            int nh = ag->health + (aMax / healDiv);
             ag->health = (nh > aMax) ? aMax : nh;
         }
         BtlCharSnd_PlayCommon(atk, 0x35);
         BtlCharSnd_PlayCommon(atk, 0x52);
         BtlChar_SetFxBit(atk, 0x15);
         BtlChar_SetFxBit(atk, 0x38);
-        battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld",
-                   ap, am->chara, dm->chara, defP);
+        battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld bonus=%lld hpMax=%d",
+                   ap, am->chara, dm->chara, sCopiedPower[ap], sCopiedBonus[ap], aMax);
     }
 }
 

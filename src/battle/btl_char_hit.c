@@ -355,13 +355,15 @@ static inline s32 BtlHit_FormIndex(s32 n, HitGauge *g) {
 /* Shared by body, grab, blast and technique contact paths. Actor indices, not team/view indices. */
 int Port_PowerArmorTier(int by,int at){
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int),Port_SequencePartner(int);
- extern long long Port_CharaPowerValue(int,int);extern int Port_StoryActorPower(int,int);
- HitChr *atk,*def;HitMember *a,*d;long long ap,dp;int eraA,eraD;
+ extern long long Port_CharaPowerValue(int,int),Port_ActorEffectivePower(int);extern int Port_StoryActorPower(int,int);
+ HitChr *atk,*def;HitMember *a,*d;long long ap,dp,eap,edp;int eraA,eraD;
  if(by<0||at<0||by==at||by>=BtlChar_GetCount()||at>=BtlChar_GetCount()||Port_NetActive()||BattleReplay_IsActive())return 0;
  if(Port_StoryHeld(by)||Port_StoryHeld(at)||Port_SequencePartner(by)>=0||Port_SequencePartner(at)>=0)return 0;
  atk=BtlChar_Get(by);def=BtlChar_Get(at);if(!atk||!def)return 0;
  a=BtlMember_GetActive(atk);d=BtlMember_GetActive(def);if(!a||!d)return 0;
  ap=Port_CharaPowerValue(a->chara,a->costume);dp=Port_CharaPowerValue(d->chara,d->costume);
+ eap=Port_ActorEffectivePower(by);edp=Port_ActorEffectivePower(at);
+ if(eap>ap)ap=eap;if(edp>dp)dp=edp;
  eraA=Port_StoryActorPower(by,a->chara);eraD=Port_StoryActorPower(at,d->chara);if(eraA>0)ap=eraA;if(eraD>0)dp=eraD;
  {extern int Port_BattleScaleMode(void);int mode=Port_BattleScaleMode();if(mode<2)return 0;}
  {
@@ -374,7 +376,7 @@ int Port_PowerArmorTier(int by,int at){
 long long Port_CombatPowerGap(int by, int at) {
     extern int Port_BattleScaleMode(void), Port_NetActive(void), BattleReplay_IsActive(void);
     extern int Port_StoryActive(void), Port_ScenarioActive(void);
-    extern long long Port_CharaPowerValue(int, int);
+    extern long long Port_CharaPowerValue(int, int), Port_ActorEffectivePower(int);
     HitChr *attacker, *defender;
     HitMember *a, *d;
     long long attackPower, defensePower;
@@ -392,6 +394,11 @@ long long Port_CombatPowerGap(int by, int at) {
         return 0;
     attackPower = Port_CharaPowerValue(a->chara, a->costume);
     defensePower = Port_CharaPowerValue(d->chara, d->costume);
+    {
+        long long eap = Port_ActorEffectivePower(by), edp = Port_ActorEffectivePower(at);
+        if (eap > attackPower) attackPower = eap;
+        if (edp > defensePower) defensePower = edp;
+    }
     return PA_Tier(attackPower, defensePower) >= 4 ? defensePower / attackPower : 0;
 }
 
