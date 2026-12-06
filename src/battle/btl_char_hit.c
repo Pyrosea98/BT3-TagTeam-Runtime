@@ -1183,14 +1183,39 @@ void BtlHit_TestHit(HitChr *chr) {
             BtlChar_SetHeldFlag(chr, 0x60);
             if (BtlHit_IsVoid(chr, opp) || BtlHit_CheckDodge(chr, opp) || BtlHit_CheckArmor(chr, opp) ||
                 BtlHit_CheckRepel(chr, opp)) {
+#ifdef PORT
+                if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
+                    extern void Port_BattleAttackLog(int,int,int,int,int);
+                    Port_BattleAttackLog(12, chr->player, opp->player, 1,
+                        (BtlHit_IsVoid(chr,opp)?1:0)|(BtlHit_CheckDodge(chr,opp)?2:0)|(BtlHit_CheckRepel(chr,opp)?4:0));
+                }
+#endif
                 BtlChar_SetHeldFlag(chr, 0x5C);
             } else if (BtlHit_CheckGuard(chr, opp, &full)) {
+#ifdef PORT
+                if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
+                    extern void Port_BattleAttackLog(int,int,int,int,int);
+                    Port_BattleAttackLog(12, chr->player, opp->player, 3, full);
+                }
+#endif
                 if (full) {
                     Port_CombatDamageFrom(opp, BtlAtk_GetGuardDamage(chr), 0xC, chr->player);
                 }
             } else if (!BtlHit_CheckThrowBreak(chr, opp)) {
+#ifdef PORT
+                if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
+                    extern void Port_BattleAttackLog(int,int,int,int,int);
+                    Port_BattleAttackLog(12, chr->player, opp->player, 0, BtlAtk_GetId(chr));
+                }
+#endif
                 st->target = oppIdx;
             }
+#ifdef PORT
+            else if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
+                extern void Port_BattleAttackLog(int,int,int,int,int);
+                Port_BattleAttackLog(12, chr->player, opp->player, 2, opp->unk1078);
+            }
+#endif
         }
     }
     if (BtlChar_TestFlag(chr, 0x65)) {
