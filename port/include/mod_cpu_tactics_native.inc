@@ -393,8 +393,9 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    d2=dx*dx+dy*dy+dz*dz;
   }
   if(act==0x37&&ki<45000&&d2>25.0f*25.0f){sCpuStallTicks[i]=0;continue;}
+  int chargingSparking=(act==0x37&&ki>=35000&&ki<50000&&ct_read(g,20)>=100000);
   sCpuStallTicks[i]++;
-  int limit=(act==0x37)?((d2<=25.0f*25.0f)?90:180):240;
+  int limit=chargingSparking?300:((act==0x37)?((d2<=25.0f*25.0f)?90:180):240);
   if(sCpuStallTicks[i]>=limit&&ct_read(c,0x94c)==-1&&BtlChar_IsFree(c)){
    if(en&&!BtlChar_IsDead(en)&&p1&&p2){
     sCpuStallTicks[i]=0;
@@ -420,6 +421,7 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    BtlActJChr *c=BtlChar_Get(gi);if(!c||Port_TargetHuman(gi)||sCpuGrabCooldown[gi]>0)continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
    if(!Port_ActorNeedsGrabCopy(gi)||!BtlChar_IsFree(c)||ct_read(c,0x94c)!=-1)continue;
+   if(BtlAct_GetCurrent(c)==0x37&&ct_read(g,12)>=35000&&ct_read(g,12)<50000&&ct_read(g,20)>=100000)continue;
    int tgt=Port_CamTarget(gi);if(tgt<0||tgt>=BtlChar_GetCount()||!Port_IsEnemy(gi,tgt))continue;
    BtlActJChr *en=BtlChar_Get(tgt);float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
    if(!en||BtlChar_IsDead(en)||BtlChar_IsFrozen(en)||ChrCam_IsCutActive(en)||!p1||!p2)continue;

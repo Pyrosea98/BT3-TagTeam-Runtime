@@ -206,7 +206,7 @@ static int moro_target_immune(int cid) {
     /* Angeles, Dioses de la Destruccion, Majins y Androides/Artificiales son inmunes a Moro */
     if (cid == 343 || cid == 413 || cid == 414 || cid == 429 || cid == 178 || cid == 248 || cid == 249) return 1; /* Angeles */
     if (cid == 60 || cid == 428 || cid == 374 || cid == 209) return 1; /* Dioses de la Destruccion */
-    if ((cid >= 112 && cid <= 117) || (cid >= 291 && cid <= 294) || (cid >= 461 && cid <= 464) || cid == 256 || cid == 259) return 1; /* Majins */
+    if ((cid >= 112 && cid <= 117) || (cid >= 291 && cid <= 294) || cid == 256 || cid == 259) return 1; /* Majins */
     if ((cid >= 16 && cid <= 20) || (cid >= 134 && cid <= 138) || (cid >= 523 && cid <= 527) ||
         cid == 128 || cid == 588 || cid == 545 || cid == 547 || cid == 548) return 1; /* Androides / Artificiales */
     return 0;
@@ -353,12 +353,12 @@ static int roster_regen_rate10(int cid, int costume) {
     if (cid == 359 && costume == 0) return 35; /* Zamas Inmortal: 3.5%/s */
     if (cid == 360) return (costume == 1 || costume == 3) ? 20 : 25; /* Zamas Fusion: 2.5%/s Manga, 2.0%/s Anime */
     if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
-        (cid >= 291 && cid <= 294) || (cid >= 461 && cid <= 464)) return 15; /* Super/Kid/Zen Buu: 1.5%/s */
+        (cid >= 291 && cid <= 294)) return 15; /* Super/Kid/Zen Buu: 1.5%/s */
     if (cid == 112 || cid == 113) return 10; /* Buu Gordo / Evil Buu: 1.0%/s */
     if (cid == 256 || cid == 259) return 7; /* Majin Kuu / Majin Duu: 0.7%/s */
     if ((cid >= 105 && cid <= 108) || cid == 128 || cid == 588 ||
         cid == 390 || cid == 391 || cid == 225 || cid == 226) return 5; /* Cell, Metal Cooler, Moro 73/UI: 0.5%/s */
-    if (cid == 22 || cid == 23 || cid == 244 || cid == 444 || cid == 406 || cid == 407) return 3; /* Piccolo: 0.3%/s */
+    if (cid == 22 || cid == 23 || cid == 244 || cid == 444 || cid == 406 || cid == 407 || cid == 462) return 3; /* Piccolo: 0.3%/s */
     return 0;
 }
 
@@ -640,6 +640,21 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
         BtlChar_SetFxBit(atk, 0x38);
         battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld bonus=%lld hpMax=%d",
                    ap, am->chara, dm->chara, sCopiedPower[ap], sCopiedBonus[ap], aMax);
+    } else {
+        BtlActJGauge *dg = BtlMember_GetActiveGauge(def);
+        int aKi = *(int *)((unsigned char *)ag + 12);
+        if (dg) {
+            int dKi = *(int *)((unsigned char *)dg + 12);
+            int steal = (dKi >= 10000) ? 10000 : dKi;
+            if (steal > 0) *(int *)((unsigned char *)dg + 12) = dKi - steal;
+        }
+        aKi += 10000;
+        *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+        int aMax = *(int *)((unsigned char *)ag + 4);
+        if (aMax > 0 && ag->health < aMax) {
+            int nh = ag->health + (aMax / 20);
+            ag->health = (nh > aMax) ? aMax : nh;
+        }
     }
 }
 
