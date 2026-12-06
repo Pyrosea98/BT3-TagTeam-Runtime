@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <signal.h>
 extern const char *Port_DataSummary(void); /* plat_verify.c */
 
@@ -64,9 +65,7 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     void *frames[32];
     USHORT n, i;
 
-    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW &&
-        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_PRIV_INSTRUCTION && code != EXCEPTION_IN_PAGE_ERROR &&
-        code != 0xC0000374u && code != 0xC0000409u) {
+    if ((code & 0xC0000000u) != 0xC0000000u || code == 0xE06D7363u) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
     if (InterlockedExchange(&once, 1) != 0) {
@@ -150,8 +149,30 @@ static void on_sigabrt(int sig) {
     }
 }
 
+static void on_atexit(void) {
+    void *frames[32];
+    USHORT n, i;
+    if (sCrashOut[1] != NULL && sCrashOut[1] != INVALID_HANDLE_VALUE) return;
+    sCrashOut[0] = GetStdHandle(STD_ERROR_HANDLE);
+    sCrashOut[1] = CreateFileA("bt3_crash.txt", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    crash_put("bt3: process exiting via exit()\r\nlast step reached: ");
+    crash_put(gPortStage);
+    crash_put("\r\nbacktrace:\r\n");
+    n = RtlCaptureStackBackTrace(0, 32, frames, NULL);
+    for (i = 0; i < n; i++) {
+        crash_hex((unsigned long long)(uintptr_t)frames[i]);
+        crash_where(frames[i]);
+        crash_put("\r\n");
+    }
+    if (sCrashOut[1] != INVALID_HANDLE_VALUE) {
+        CloseHandle(sCrashOut[1]);
+    }
+}
+
 /* (priority 101: before the other start-up code of the port, which reads the game data and reserves memory) */
 __attribute__((constructor(101))) static void crash_init(void) {
+    ULONG sg = 16384;
+    SetThreadStackGuarantee(&sg);
     /* The program is a window program (no console window of its own). Started from a terminal, its messages go
        to that terminal; started by the setup with a pipe, the pipe is kept. */
     if (GetStdHandle(STD_OUTPUT_HANDLE) == NULL && AttachConsole(ATTACH_PARENT_PROCESS)) {
@@ -161,6 +182,7 @@ __attribute__((constructor(101))) static void crash_init(void) {
     /* nothing held back in a buffer: what was printed before a crash is in the log */
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
+    atexit(on_atexit);
     signal(SIGABRT, on_sigabrt);
     AddVectoredExceptionHandler(1, on_crash);
 }
