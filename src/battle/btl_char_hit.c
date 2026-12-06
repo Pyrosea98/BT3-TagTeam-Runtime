@@ -537,9 +537,6 @@ s32 BtlHit_IsVoid(HitChr *atk, HitChr *def) {
                 return 1;
             }
         }
-        if (behind) {
-            return 1;
-        }
     }
     return 0;
 }
@@ -1450,9 +1447,21 @@ void BtlHit_ApplyHit(HitChr *atk) {
         }
     }
     if (react == 1) {
-        BtlChar_SetHeldFlag(atk, 0x5C);
-        return;
+#ifdef PORT
+        if (kind == 0x55 || kind == 0x56) {
+            react = (kind == 0x56) ? 0x16 : 0x14;
+        } else
+#endif
+        {
+            BtlChar_SetHeldFlag(atk, 0x5C);
+            return;
+        }
     }
+#ifdef PORT
+    if ((kind == 0x55 || kind == 0x56) && react != 0x14 && react != 0x16 && react != 0x25) {
+        react = (kind == 0x56) ? 0x16 : 0x14;
+    }
+#endif
     if (react == 0x14) {
         if (BtlParam_GetFlags(atk) & 0x200) {
             react = 0x25;
@@ -1555,6 +1564,12 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
     BtlChar_ClearFlag(atk, 0x8A);
     BtlChar_SetHeldFlag(atk, 0x5B);
+#ifdef PORT
+    if (kind == 0x55 || kind == 0x56) {
+        extern void Port_BattleAttackLog(int,int,int,int,int);
+        Port_BattleAttackLog(12, atk->player, def->player, 9, react);
+    }
+#endif
     if (st & 2) {
         BtlChar_SetFlag(atk, 0x71);
     }
