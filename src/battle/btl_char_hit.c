@@ -1530,8 +1530,8 @@ void BtlHit_ApplyHit(HitChr *atk) {
 #ifdef PORT
     port_blood_arm(atk, blood_reaction, kind);
     {
-        extern void Port_MoroOnHit(void *atk, void *def, s32 kind);
-        Port_MoroOnHit(atk, def, kind);
+        extern void Port_SpecialCombatOnHit(void *atk, void *def, s32 kind);
+        Port_SpecialCombatOnHit(atk, def, kind);
     }
 #endif
     if (af & 0x10000) {

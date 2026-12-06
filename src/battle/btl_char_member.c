@@ -477,8 +477,8 @@ s32 BtlMember_Damage(BtlMemberChr *chr, s32 amount, s32 flags) {
 #ifdef PORT
     if (amount > 0) {
         extern void Port_ExhaustionOnDamage(int, int, int);
-        extern int Port_MoroAdjustDamage(int, int);
-        if (!(flags & BTL_DMG_EXACT)) amount = Port_MoroAdjustDamage(chr->side, amount);
+        extern int Port_SpecialAdjustDamage(int, int, int);
+        if (!(flags & BTL_DMG_EXACT)) amount = Port_SpecialAdjustDamage(chr->side, amount, g->healthMax);
         Port_ExhaustionOnDamage(chr->side, amount, g->healthMax);
     }
 #endif

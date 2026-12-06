@@ -1099,7 +1099,7 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
         if ((chara == 423 || chara == 346 || chara == 424 || chara == 348 ||
              chara == 349 || chara == 366) &&
             (costume == 5 || costume == 6)) {
-            snprintf(out, cap, "%s (UE)", kB25StockPowers[chara - 418]);
+            snprintf(out, cap, "%s (%s)", kB25StockPowers[chara - 418], costume == 5 ? "PFE" : "PFE + UE");
             return 1;
         }
         snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
@@ -2314,8 +2314,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if ((currentChara == 423 || currentChara == 346 || currentChara == 424 || currentChara == 348 ||
          currentChara == 349 || currentChara == 366)) {
         if (targetChara == 365 || targetChara == 347) return 0;
-        if ((costume == 1 || costume == 2 || costume == 6) && targetChara == 366) return 0;
-        if (costume < 5 && targetChara == 425) return 0;
+        if ((costume == 1 || costume == 2) && targetChara == 366) return 0;
+        if (costume != 6 && targetChara == 425) return 0;
     }
     if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
     if (currentChara == 389 && costume >= 1) return 0;

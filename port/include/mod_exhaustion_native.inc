@@ -22,6 +22,9 @@ static int sMoroAuraFrame[12];
 static int sMoroAbsorbed[12];
 static int sMoroLastHitBy[12];
 static int sMoroLastMilestone[12];
+static int sBrolyFury[12];
+static int sHildeAdapt[12];
+static int sSpecialHitBy[12];
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -78,6 +81,9 @@ void Port_FormExhaustionReset(void) {
         sMoroAbsorbed[i] = 0;
         sMoroLastHitBy[i] = -1;
         sMoroLastMilestone[i] = 0;
+        sBrolyFury[i] = 0;
+        sHildeAdapt[i] = 0;
+        sSpecialHitBy[i] = -1;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
@@ -112,11 +118,31 @@ static void moro_add_absorbed(int actor, int add) {
     }
 }
 
-int Port_MoroAdjustDamage(int defSide, int amount) {
+static int broly_tier(int cid) {
+    if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 217) return 2; /* LSSJ clasico y variantes: +60% max */
+    if (cid == 131 || cid == 132 || cid == 516 || cid == 517 || cid == 248 || cid == 379 || cid == 380) return 1; /* Base/SSJ clasico + Super Base/Ikari: +30% max */
+    return 0;
+}
+
+static int hilde_is_chara(int cid) {
+    return cid == 139 || cid == 317 || cid == 576 || cid == 577 || cid == 496;
+}
+
+static int vegeta_pfe_active(int cid, int costume) {
+    if (costume != 5 && costume != 6) return 0;
+    return cid == 423 || cid == 346 || cid == 424 || cid == 348 || cid == 349 || cid == 366 || cid == 425;
+}
+
+int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (defSide < 0 || defSide >= 12 || amount <= 0) return amount;
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return amount;
     int atkIdx = sMoroLastHitBy[defSide];
+    int hitIdx = sSpecialHitBy[defSide];
     sMoroLastHitBy[defSide] = -1;
+    sSpecialHitBy[defSide] = -1;
+
+    BtlActJChr *dc = BtlChar_Get(defSide);
+    BtlActJMember *dm = dc ? BtlMember_GetActive(dc) : NULL;
     if (atkIdx >= 0 && atkIdx < 12 && atkIdx != defSide && sMoroAbsorbed[atkIdx] > 0) {
         BtlActJChr *ac = BtlChar_Get(atkIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
@@ -124,16 +150,45 @@ int Port_MoroAdjustDamage(int defSide, int amount) {
             amount = (int)((long long)amount * (100 + sMoroAbsorbed[atkIdx] / 2) / 100);
         }
     }
-    BtlActJChr *dc = BtlChar_Get(defSide);
-    BtlActJMember *dm = dc ? BtlMember_GetActive(dc) : NULL;
+    if (hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide) {
+        BtlActJChr *ac = BtlChar_Get(hitIdx);
+        BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
+        if (am) {
+            if (broly_tier(am->chara) > 0 && sBrolyFury[hitIdx] > 0) {
+                int pct = (broly_tier(am->chara) == 2) ? (sBrolyFury[hitIdx] * 60 / 100) : (sBrolyFury[hitIdx] / 2);
+                amount = (int)((long long)amount * (100 + pct) / 100);
+            }
+            if (vegeta_pfe_active(am->chara, am->costume) && dm) {
+                extern int Port_FusionClockActive(int);
+                if (sMoroAbsorbed[defSide] > 0 || Port_FusionClockActive(defSide) || sBrolyFury[defSide] > 0 || sHildeAdapt[defSide] > 0) {
+                    amount = (int)((long long)amount * 115 / 100);
+                }
+            }
+        }
+    }
     if (dm && moro_is_chara(dm->chara) && sMoroAbsorbed[defSide] > 0) {
         amount = (int)((long long)amount * (100 - sMoroAbsorbed[defSide] / 5) / 100);
-        if (amount < 1) amount = 1;
     }
+    if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
+        int act = BtlAct_GetCurrent(dc);
+        int isAttacking = (act >= 0x30 && act <= 0xB0);
+        if (amount >= (maxHp / 5)) {
+            /* Super / Ultimate potente (p.ej. Puno del Dragon): rompe la intangibilidad de Hildegarn */
+            if (sHildeAdapt[defSide] > 0) amount = (int)((long long)amount * 115 / 100);
+            sHildeAdapt[defSide] = 0;
+        } else if (!isAttacking) {
+            if (sHildeAdapt[defSide] > 0) {
+                amount = (int)((long long)amount * (100 - sHildeAdapt[defSide]) / 100);
+            }
+            sHildeAdapt[defSide] += 9;
+            if (sHildeAdapt[defSide] > 45) sHildeAdapt[defSide] = 45;
+        }
+    }
+    if (amount < 1) amount = 1;
     return amount;
 }
 
-void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
+void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
     if (!atk || !def || atk == def || atk->player == def->player) return;
@@ -141,12 +196,64 @@ void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJMember *am = BtlMember_GetActive(atk);
     BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
     BtlActJGauge *dg = BtlMember_GetActiveGauge(def);
-    if (!am || !ag || !dg || ag->health <= 0 || !moro_is_chara(am->chara)) return;
+    if (!am || !ag || !dg || ag->health <= 0) return;
 
     int ap = atk->player, dp = def->player;
+    if (dp >= 0 && dp < 12) sSpecialHitBy[dp] = ap;
+    int heavy = (kind != 0);
+
+    /* Broly adaptabilidad/furia al golpear o recibir golpe */
+    if (broly_tier(am->chara) > 0 && ap >= 0 && ap < 12) {
+        int cap = (broly_tier(am->chara) == 2) ? 100 : 60;
+        sBrolyFury[ap] += (broly_tier(am->chara) == 2) ? 2 : 1;
+        if (sBrolyFury[ap] > cap) sBrolyFury[ap] = cap;
+    }
+    {
+        BtlActJMember *dm = BtlMember_GetActive(def);
+        if (dm && broly_tier(dm->chara) > 0 && dp >= 0 && dp < 12) {
+            int cap = (broly_tier(dm->chara) == 2) ? 100 : 60;
+            sBrolyFury[dp] += (broly_tier(dm->chara) == 2) ? 2 : 1;
+            if (sBrolyFury[dp] > cap) sBrolyFury[dp] = cap;
+        }
+    }
+
+    /* Vegeta Super (Traje 6/7): Particion Forzada del Espiritu (PFE) */
+    if (vegeta_pfe_active(am->chara, am->costume)) {
+        extern int Port_FusionClockActive(int);
+        extern void Port_FusionDrainSeconds(int, int);
+        if (dp >= 0 && dp < 12 && sMoroAbsorbed[dp] > 0) {
+            int strip = heavy ? 22 : 8;
+            sMoroAbsorbed[dp] -= strip;
+            if (sMoroAbsorbed[dp] < 0) sMoroAbsorbed[dp] = 0;
+            sMoroLastMilestone[dp] = sMoroAbsorbed[dp] / 25;
+            int dKi = *(int *)((unsigned char *)dg + 12);
+            int kiBack = heavy ? 5000 : 2500;
+            int taken = (dKi >= kiBack) ? kiBack : dKi;
+            if (taken > 0) {
+                *(int *)((unsigned char *)dg + 12) = dKi - taken;
+                int aKi = *(int *)((unsigned char *)ag + 12) + taken;
+                *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+            }
+            int aMax = *(int *)((unsigned char *)ag + 4);
+            if (aMax > 0 && ag->health < aMax) {
+                int nh = ag->health + (aMax / 100);
+                ag->health = (nh > aMax) ? aMax : nh;
+            }
+        }
+        if (dp >= 0 && dp < 12 && Port_FusionClockActive(dp)) {
+            Port_FusionDrainSeconds(dp, heavy ? 12 : 4);
+        }
+        if (dp >= 0 && dp < 12) {
+            if (sBrolyFury[dp] > 0) { sBrolyFury[dp] -= 10; if (sBrolyFury[dp] < 0) sBrolyFury[dp] = 0; }
+            if (sHildeAdapt[dp] > 0) { sHildeAdapt[dp] -= 15; if (sHildeAdapt[dp] < 0) sHildeAdapt[dp] = 0; }
+            sFormStamina[dp] -= heavy ? 3000 : 1500;
+            if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
+        }
+    }
+
+    if (!moro_is_chara(am->chara)) return;
     if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
 
-    int heavy = (kind != 0);
     int kiSteal = heavy ? 3500 : 1000;
     int dKi = *(int *)((unsigned char *)dg + 12);
     int aKi = *(int *)((unsigned char *)ag + 12);
@@ -304,6 +411,21 @@ void Port_FormExhaustionTick(void) {
                         sFormStamina[oppIdx] -= 900;
                         if (sFormStamina[oppIdx] < 0) sFormStamina[oppIdx] = 0;
                     }
+                    if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
+                }
+            }
+            /* Desbordamiento progresivo de Broly (furia + Ki en combate) */
+            if (broly_tier(cid) > 0) {
+                sMoroAuraFrame[i]++;
+                if ((sMoroAuraFrame[i] % 60) == 0) {
+                    int bt = broly_tier(cid);
+                    int cap = (bt == 2) ? 100 : 60;
+                    if (bt == 2 || (sMoroAuraFrame[i] % 120) == 0) {
+                        if (sBrolyFury[i] < cap) sBrolyFury[i]++;
+                    }
+                    int kiAdd = (bt == 2) ? 1200 : 600;
+                    int cKi = ct_read(g, 12) + kiAdd;
+                    *(int *)((unsigned char *)g + 12) = (cKi > 50000) ? 50000 : cKi;
                     if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
                 }
             }

@@ -65,7 +65,7 @@ static const Beta25ChrInfo sBeta25Roster[B25_DLC_COUNT] = {
     { 211, 1196, 4, "Zarbon Post-Transformacion[4]", "28.000-28.000-24.000" },
     { 212, 1222, 4, "Goku Instinto Dominado[160]", "100.000B" },
     { 213, 1248, 4, "Jiren Full Power[140]", "90.000B" },
-    { 214, 1274, 4, "Broly (Super)[55]", "75M" },
+    { 214, 1274, 4, "Broly (Super)[55]", "110.000M" },
     { 215, 1300, 4, "Broly (Super) Ikari[55]", "400B" },
     { 216, 1326, 4, "Broly (Super) Super Saiyajin[80]", "20.000B" },
     { 217, 1352, 4, "Broly (Super) Super Saiyajin F.P[160]", "200.000B" },
