@@ -113,6 +113,9 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 389, 4, 28, "22.000M", 340000 },
     { 389, 5, 28, "100MM",   240000 },
     { 389, 6, 28, "20B",     330000 },
+    /* Goku Super SSJ2 (420) & SSJ3 (421) Traje 3 (costume 2) desde ISO Super */
+    { 420, 2, 30, NULL,           0 },
+    { 421, 2, 31, NULL,           0 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
