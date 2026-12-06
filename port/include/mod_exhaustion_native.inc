@@ -451,14 +451,14 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 extern long long Port_CharaPowerValue(int, int);
                 long long ownP = Port_CharaPowerValue(am->chara, am->costume);
                 long long effP = Port_ActorEffectivePower(hitIdx);
-                float mult = ps_off_ratio(effP, ownP, 24.0f);
+                float mult = ps_off_ratio(effP, ownP, 64.0f);
                 if (mult < 1.35f) mult = 1.35f;
                 amount = (int)((float)amount * mult);
             } else if (moro_is_chara(am->chara) && (sMoroAbsorbed[hitIdx] > 0 || sMoroAbsorbedPower[hitIdx] > 0)) {
                 extern long long Port_CharaPowerValue(int, int);
                 long long ownP = Port_CharaPowerValue(am->chara, am->costume);
                 long long effP = Port_ActorEffectivePower(hitIdx);
-                float mult = ps_off_ratio(effP, ownP, 24.0f);
+                float mult = ps_off_ratio(effP, ownP, 64.0f);
                 if (mult > 1.0f) {
                     amount = (int)((float)amount * mult);
                 }
@@ -489,14 +489,14 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
         long long effP = Port_ActorEffectivePower(defSide);
-        float mult = ps_def_ratio(effP, ownP, 24.0f);
+        float mult = ps_def_ratio(effP, ownP, 64.0f);
         if (mult < 1.35f) mult = 1.35f;
         amount = (int)((float)amount / mult);
     } else if (dm && moro_is_chara(dm->chara) && (sMoroAbsorbed[defSide] > 0 || sMoroAbsorbedPower[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
         long long effP = Port_ActorEffectivePower(defSide);
-        float mult = ps_def_ratio(effP, ownP, 24.0f);
+        float mult = ps_def_ratio(effP, ownP, 64.0f);
         if (mult > 1.0f) {
             amount = (int)((float)amount / mult);
         }
