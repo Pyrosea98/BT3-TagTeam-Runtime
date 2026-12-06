@@ -50,6 +50,22 @@ static void battle_log(const char *fmt, ...) {
     }
 }
 
+void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    if (kind == 0) {
+        battle_log("TECH-START actor=%d cls=%d action=0x%X flagsB=0x%X", actor, a, b, c);
+    } else if (kind == 1) {
+        battle_log("BEAM-INIT actor=%d speedx100=%d flags=0x%X defFlags=0x%X", actor, a, b, c);
+    } else if (kind == 2) {
+        battle_log("BEAM-FIRE actor=%d speedx100=%d flags=0x%X state=%d", actor, a, b, c);
+    } else if (kind == 3) {
+        battle_log("BEAM-END actor=%d state=%d flags=0x%X hit=0x%X", actor, a, b, c);
+    } else if (kind == 4) {
+        battle_log("BEAM-HIT actor=%d target=%d hitFlags=0x%X type=%d", actor, a, b, c);
+    }
+}
+
 int Port_WasActorExhausted(int actor) {
     return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
 }

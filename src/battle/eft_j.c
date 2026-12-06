@@ -532,6 +532,9 @@ void EftMulti_Update(EftJTask *task) {
             if (EftShot_TestBits(src->objId, 2)) {
                 EftAim_GetDir(&w->dir, w->unk390, src->objId);
                 task->state = 1;
+#ifdef PORT
+                { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(2, src->objId, (int)(w->speed * 100.0f), w->flags, task->state); }
+#endif
             }
             break;
         case 2:
@@ -1030,6 +1033,9 @@ void EftPropShot_Update(EftJTask *task) {
                     BtlCharApi_ObjSetFlag100(src->objId, 1);
                 }
                 task->state = 1;
+#ifdef PORT
+                { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(2, src->objId, (int)(w->speed * 100.0f), w->flags, task->state); }
+#endif
             }
             break;
         case 2:
@@ -1391,6 +1397,7 @@ void EftBlast_Init(EftJTask *task, EftJSrc *arg) {
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(src->objId));
 #ifdef PORT
     big_beam_register(task);
+    { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(1, src->objId, (int)(w->speed * 100.0f), w->flags, def->flags); }
 #endif
 }
 
@@ -1407,6 +1414,7 @@ void EftBlast_Term(EftJTask *task) {
         EftShot_SetHeldFlagA8(src->objId);
     }
 #ifdef PORT
+    { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(3, src->objId, task->state, w->flags, task->hit); }
     big_beam_forget(task);
 #endif
 }
@@ -1471,6 +1479,9 @@ void EftBlast_Update(EftJTask *task) {
                     }
                 }
                 task->state = 1;
+#ifdef PORT
+                { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(2, src->objId, (int)(w->speed * 100.0f), w->flags, task->state); }
+#endif
             }
             break;
         case 1:
