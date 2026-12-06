@@ -1539,7 +1539,7 @@ s32 BtlColl_TryAbsorb(s32 objId, BtlCollHit *hit) {
 #ifdef PORT
     {
         extern void Port_MoroOnBeamAbsorb(void *defChr, void *atkChr, int kiAmount, int isBlast);
-        Port_MoroOnBeamAbsorb(chr, (hit->type != BTL_HIT_BLAST && hit->owner != NULL) ? BtlChar_Get(hit->owner->side) : NULL, amount, hit->type == BTL_HIT_BLAST);
+        Port_MoroOnBeamAbsorb(chr, (hit->owner != NULL) ? BtlChar_Get(hit->owner->side) : NULL, amount, hit->type == BTL_HIT_BLAST);
     }
 #endif
     BtlChar_SetFxBit(chr, 0x37);

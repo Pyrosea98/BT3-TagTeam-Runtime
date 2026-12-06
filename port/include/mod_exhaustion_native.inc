@@ -277,6 +277,17 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
     int ap = def->player;
     if (ap < 0 || ap >= 12) return;
 
+    int dp = atk ? atk->player : -1;
+    BtlActJMember *am = atk ? BtlMember_GetActive(atk) : NULL;
+    BtlActJGauge *ag = atk ? BtlMember_GetActiveGauge(atk) : NULL;
+    if (am && moro_target_immune(am->chara)) return;
+    if (!atk) {
+        int tgt = Port_CamTarget(ap);
+        BtlActJChr *en = (tgt >= 0 && tgt < 12 && tgt != ap) ? BtlChar_Get(tgt) : NULL;
+        BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
+        if (em && moro_target_immune(em->chara)) return;
+    }
+
     int addStacks = isBlast ? 1 : 3;
     moro_add_absorbed(ap, addStacks);
 
@@ -289,11 +300,8 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
         dg->health = (nh > dMax) ? dMax : nh;
     }
 
-    int dp = atk ? atk->player : -1;
-    if (atk && dp >= 0 && dp < 12 && dp != ap) {
-        BtlActJMember *am = BtlMember_GetActive(atk);
-        BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
-        if (am && !moro_target_immune(am->chara)) {
+    if (atk && dp >= 0 && dp < 12 && dp != ap && am) {
+        {
             extern long long Port_CharaPowerValue(int, int);
             long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
             long long atkP = Port_CharaPowerValue(am->chara, am->costume);
