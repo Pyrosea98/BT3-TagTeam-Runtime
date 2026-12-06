@@ -177,6 +177,8 @@ static int vegeta_pfe_active(int cid, int costume) {
     return cid == 423 || cid == 346 || cid == 424 || cid == 348 || cid == 349 || cid == 366 || cid == 425;
 }
 
+#include "mod_battle_scale.h"
+
 int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (defSide < 0 || defSide >= 12 || amount <= 0) return amount;
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return amount;
