@@ -1199,7 +1199,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = 2400; /* 40 segundos antes de poder volver a la forma desgastada */
+                        sExhaustionCharaCooldown[cid] = 1800; /* 30 segundos antes de poder volver a la forma desgastada */
                         sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
