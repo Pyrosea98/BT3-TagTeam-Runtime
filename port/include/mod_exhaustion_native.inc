@@ -248,12 +248,28 @@ int Port_ActorNeedsGrabCopy(int actor) {
         return 0;
     }
     if (moro_is_chara(m->chara)) {
+        extern long long Port_CharaPowerValue(int, int);
+        long long effP = Port_ActorEffectivePower(actor);
         int tgt = Port_CamTarget(actor);
         BtlActJChr *en = (tgt >= 0 && tgt < 12 && tgt != actor) ? BtlChar_Get(tgt) : NULL;
         BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
         if (em && !moro_target_immune(em->chara)) {
+            long long enP = Port_CharaPowerValue(em->chara, em->costume);
             int notAbsorbedYet = (tgt >= 0 && tgt < 12) ? !(sMoroAbsorbedMask[actor] & (1u << tgt)) : 0;
-            if (notAbsorbedYet || sMoroAbsorbed[actor] < 120) return 1;
+            if (notAbsorbedYet || enP > effP || sMoroAbsorbed[actor] < 200) return 1;
+        }
+        {
+            int k, cnt = BtlChar_GetCount();
+            for (k = 0; k < cnt && k < 12; k++) {
+                if (k == actor || !Port_IsEnemy(actor, k)) continue;
+                BtlActJChr *ec = BtlChar_Get(k);
+                BtlActJMember *em2 = ec ? BtlMember_GetActive(ec) : NULL;
+                BtlActJGauge *eg2 = ec ? BtlMember_GetActiveGauge(ec) : NULL;
+                if (em2 && eg2 && eg2->health > 0 && !moro_target_immune(em2->chara)) {
+                    long long enP2 = Port_CharaPowerValue(em2->chara, em2->costume);
+                    if (!(sMoroAbsorbedMask[actor] & (1u << k)) || enP2 > effP) return 1;
+                }
+            }
         }
     }
     return 0;
@@ -695,6 +711,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
 
     int actAtk = BtlAct_GetCurrent(atk);
     int isGrabOnly = (kind == 0x55 || kind == 0x56 || (actAtk >= 0xB4 && actAtk <= 0xBC));
+    int isSlot3Tech = (actAtk == BtlAct_GetTechniqueAction(atk, 3));
 
     if (isGrabOnly) {
         Port_SpecialCopyOnAttack(atk, def);
@@ -708,7 +725,8 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
 
     int isGrab = isGrabOnly;
-    int kiSteal = isGrab ? 20000 : (heavy ? 3500 : 1000);
+    int isMoroDrain = (isGrab || isSlot3Tech);
+    int kiSteal = isGrab ? 20000 : (isSlot3Tech ? 10000 : (heavy ? 3500 : 1200));
     int dKi = *(int *)((unsigned char *)dg + 12);
     int aKi = *(int *)((unsigned char *)ag + 12);
     int taken = (dKi >= kiSteal) ? kiSteal : dKi;
@@ -719,7 +737,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     }
     int aMax = *(int *)((unsigned char *)ag + 4);
     int dMax = *(int *)((unsigned char *)dg + 4);
-    if (isGrab && dp >= 0 && dp < 12) {
+    if (isMoroDrain && dp >= 0 && dp < 12) {
         extern void BtlCharSnd_PlayCommon(void *, int);
         extern void BtlChar_SetFxBit(void *, int);
         extern long long Port_CharaPowerValue(int, int);
@@ -746,37 +764,50 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
             aMax = newMax;
         }
         if (dMax > 0 && dg->health > 1) {
-            int lifeDrain = (dMax * 7) / 100;
+            int lifePct = isGrab ? 7 : 3;
+            int lifeDrain = (dMax * lifePct) / 100;
             if (lifeDrain >= dg->health) lifeDrain = dg->health - 1;
             if (lifeDrain > 0) {
                 dg->health -= lifeDrain;
                 if (aMax > 0 && ag->health < aMax) {
-                    int nh = ag->health + lifeDrain + (aMax * 6) / 100;
+                    int healExtra = (aMax * (isGrab ? 6 : 3)) / 100;
+                    int nh = ag->health + lifeDrain + healExtra;
                     ag->health = (nh > aMax) ? aMax : nh;
                 }
             }
         }
+        sFormStamina[dp] -= isGrab ? 9000 : 6000;
+        if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
         BtlCharSnd_PlayCommon(atk, 0x35);
         BtlCharSnd_PlayCommon(atk, 0x52);
         BtlChar_SetFxBit(atk, 0x15);
         BtlChar_SetFxBit(atk, 0x38);
-        moro_add_absorbed(ap, isNewVictim ? 18 : 10);
-        battle_log("MORO-GRAB-DRAIN actor=%d victim=%d hpMax=%d effPower=%lld stacks=%d",
-                   ap, dp, aMax, sMoroAbsorbedPower[ap], sMoroAbsorbed[ap]);
+        moro_add_absorbed(ap, isGrab ? (isNewVictim ? 18 : 10) : (isNewVictim ? 10 : 6));
+        battle_log(isGrab ? "MORO-GRAB-DRAIN actor=%d victim=%d hpMax=%d effPower=%lld stacks=%d"
+                          : "MORO-TECH-DRAIN actor=%d victim=%d hpMax=%d effPower=%lld stacks=%d",
+                   ap, dp, aMax, Port_ActorEffectivePower(ap), sMoroAbsorbed[ap]);
     } else if (aMax > 0 && ag->health < aMax) {
         int heal = (aMax * (heavy ? 18 : 4)) / 1000;
         if (heal < (heavy ? 700 : 400)) heal = (heavy ? 700 : 400);
         int nh = ag->health + heal;
         ag->health = (nh > aMax) ? aMax : nh;
+        if (dp >= 0 && dp < 12) {
+            sFormStamina[dp] -= heavy ? 2500 : 800;
+            if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
+        }
         moro_add_absorbed(ap, heavy ? 5 : 1);
     } else {
+        if (dp >= 0 && dp < 12) {
+            sFormStamina[dp] -= heavy ? 2500 : 800;
+            if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
+        }
         moro_add_absorbed(ap, heavy ? 5 : 1);
     }
     if (dp >= 0 && dp < 12) {
         extern int Port_FusionClockActive(int);
         extern void Port_FusionDrainSeconds(int, int);
         if (Port_FusionClockActive(dp)) {
-            int fDrain = isGrab ? 6 : (heavy ? 2 : 0);
+            int fDrain = isGrab ? 6 : (isSlot3Tech ? 3 : (heavy ? 2 : 0));
             if (fDrain > 0) Port_FusionDrainSeconds(dp, fDrain);
         }
         sFormStamina[dp] -= isGrab ? 8000 : (heavy ? 2800 : 1200);

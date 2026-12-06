@@ -425,13 +425,20 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    if(!en||BtlChar_IsDead(en)||BtlChar_IsFrozen(en)||ChrCam_IsCutActive(en)||!p1||!p2)continue;
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
    BtlActJMember *gm=BtlMember_GetActive(c);
-   int isGrabCopier=(gm&&(gm->chara==545||gm->chara==390));
+   int isGrabCopier=(gm&&(gm->chara==545||gm->chara==389||gm->chara==390||gm->chara==391||gm->chara==224||gm->chara==225||gm->chara==226));
    if(isGrabCopier){
-    if(d2<=25.0f*25.0f){
-     int ki=g?*(int*)((unsigned char*)g+12):0;
-     if(ki>=30000&&(BtlChar_FrameMod(3)==0)){BtlAct_SetQueue(c,0,0x137);sCpuGrabCooldown[gi]=90;}
-     else{BtlAct_SetQueue(c,0,0xB5);sCpuGrabCooldown[gi]=80;}
-    }else if(d2<=65.0f*65.0f){BtlAct_SetQueue(c,0,0x34);sCpuGrabCooldown[gi]=45;}
+    if(d2<=30.0f*30.0f){
+     if(BtlAct_CanUseTechnique(c,3)&&(BtlChar_FrameMod(3)==0)){
+      BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,3));
+      sCpuGrabCooldown[gi]=90;
+     }else if(d2<=22.0f*22.0f){
+      BtlAct_SetQueue(c,0,0xB5);
+      sCpuGrabCooldown[gi]=75;
+     }else{
+      BtlAct_SetQueue(c,0,0x34);
+      sCpuGrabCooldown[gi]=40;
+     }
+    }else if(d2<=70.0f*70.0f){BtlAct_SetQueue(c,0,0x34);sCpuGrabCooldown[gi]=45;}
    }else{
     if(d2<=15.0f*15.0f){BtlAct_SetQueue(c,0,40);sCpuGrabCooldown[gi]=90;}
     else if(d2<=42.0f*42.0f){BtlAct_SetQueue(c,0,39);sCpuGrabCooldown[gi]=60;}
