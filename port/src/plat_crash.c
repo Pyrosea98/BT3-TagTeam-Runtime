@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <signal.h>
 extern const char *Port_DataSummary(void); /* plat_verify.c */
 
 extern const char *volatile gPortStage; /* plat_mem.c: how far the start got */
@@ -64,7 +65,8 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     USHORT n, i;
 
     if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW &&
-        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_PRIV_INSTRUCTION && code != EXCEPTION_IN_PAGE_ERROR) {
+        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_PRIV_INSTRUCTION && code != EXCEPTION_IN_PAGE_ERROR &&
+        code != 0xC0000374u && code != 0xC0000409u) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
     if (InterlockedExchange(&once, 1) != 0) {
@@ -128,6 +130,26 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+static void on_sigabrt(int sig) {
+    void *frames[32];
+    USHORT n, i;
+    (void)sig;
+    sCrashOut[0] = GetStdHandle(STD_ERROR_HANDLE);
+    sCrashOut[1] = CreateFileA("bt3_crash.txt", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    crash_put("bt3: aborted (SIGABRT)\r\nlast step reached: ");
+    crash_put(gPortStage);
+    crash_put("\r\nbacktrace:\r\n");
+    n = RtlCaptureStackBackTrace(0, 32, frames, NULL);
+    for (i = 0; i < n; i++) {
+        crash_hex((unsigned long long)(uintptr_t)frames[i]);
+        crash_where(frames[i]);
+        crash_put("\r\n");
+    }
+    if (sCrashOut[1] != INVALID_HANDLE_VALUE) {
+        CloseHandle(sCrashOut[1]);
+    }
+}
+
 /* (priority 101: before the other start-up code of the port, which reads the game data and reserves memory) */
 __attribute__((constructor(101))) static void crash_init(void) {
     /* The program is a window program (no console window of its own). Started from a terminal, its messages go
@@ -139,6 +161,7 @@ __attribute__((constructor(101))) static void crash_init(void) {
     /* nothing held back in a buffer: what was printed before a crash is in the log */
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
+    signal(SIGABRT, on_sigabrt);
     AddVectoredExceptionHandler(1, on_crash);
 }
 #else
