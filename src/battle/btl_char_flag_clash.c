@@ -580,6 +580,10 @@ s32 BtlClash_UpdateB(s32 state) {
     BtlFlagChr *chr0 = BtlChar_Get(CLASH_P0);
     BtlFlagChr *chr1 = BtlChar_Get(CLASH_P1);
 
+    if (!chr0 || !chr1) {
+        return 0;
+    }
+
     switch (state) {
     case 6:
         c->timer = 0;
@@ -652,6 +656,10 @@ s32 BtlClash_UpdateC(s32 state) {
     BtlFlagChr *winner;
     BtlFlagChr *loser;
 
+    if (!chr0 || !chr1) {
+        return 0;
+    }
+
     switch (state) {
     case 9:
         c->count = 0;
@@ -717,7 +725,7 @@ s32 BtlClash_UpdateC(s32 state) {
                     }
                 } else {
                     path = BtlStage_GetPath(c->path);
-                    if (path != NULL) {
+                    if (path != NULL && path->end - path->first > 1) {
                         s32 prev = c->point;
                         c->point = (BtlChar_Rand() >> 2) % (u32)(path->end - path->first - 1) + path->first;
                         if (c->point >= prev) {

@@ -232,14 +232,15 @@ void Port_AssistRushOutcome(int winner,int loser){int i;AssistRushOutcome*r;
 }
 /* Snapshot precedes pose release. One finisher per losing fighter; no native
    defense/rounding stage may turn the requested10,000 ceiling into a larger hit. */
-int Port_AssistRushFinish(int loser,int count,int unit){AssistRushOutcome*r;long long value;int damage,i;
+int Port_AssistRushFinish(int loser,int count,int unit){AssistRushOutcome*r;long long value;int damage,mult;
  if(!Port_AssistRushLocal()||loser<0||loser>=16)return 0;r=&sRushOutcome[loser];
  if(r->state>=2)return 0;
  if(r->state==1)count=r->count;
- value=(long long)(count>0?count:0)*(unit==600?600:60)*(r->state==1?r->participants:1);damage=value>10000?10000:(int)value;
+ mult=(r->state==1)?as_damage_multiplier(r->winner,2):100;
+ value=(long long)(count>0?count:0)*(unit==600?600:60)*mult/100;damage=value>10000?10000:(int)value;
  if(r->state!=1)return damage;r->state=2;
  r->damage=damage;
- fprintf(stderr,"bt3: rush finisher: winner%d loser%d participants%d damage%d maximum10000 per fighter\n",r->winner,loser,r->participants,damage);
+ fprintf(stderr,"bt3: rush finisher: winner%d loser%d participants%d mult%d damage%d maximum10000 per fighter\n",r->winner,loser,r->participants,mult,damage);
  return damage;
 }
 

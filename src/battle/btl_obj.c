@@ -558,6 +558,7 @@ void BtlObj_Setup(BtlObj *obj, s32 type, BtlResSlot *res, s32 id, s32 active) {
 #ifdef PORT
     {s32 actual=Port_Beta8CharacterForModel(res->file[0].id);if(actual>=0)obj->chara=actual;}
     {extern void Port_Beta8Ssj4Load(int,int,void*);Port_Beta8Ssj4Load(id,obj->chara,*(void**)((u8*)obj+0x91c));}
+    {extern void Port_PatchFighterSuperData(s32,void*);Port_PatchFighterSuperData(obj->chara,*(void**)((u8*)obj+0x92c));}
 #endif
     BtlObj_InitChains(obj);
 }
