@@ -868,7 +868,7 @@ int Port_CombatDamageFrom(void *victim, int amount, int flags, int attacker) {
 static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damage,s32 flags){
     s32 lost=Port_CombatDamageFrom(victim,Port_AssistQueuedDamage(source,damage,flags),flags,source->side);
     s32 slot=(flags&0x2000000)?4:(flags&0x1000000)?3:(flags&0x800000)?2:-1;
-    if(source&&victim&&damage>0){extern void Port_SpecialCopyOnAttack(void*,void*);Port_SpecialCopyOnAttack(source,victim);}
+    if(source&&victim&&damage>0&&(slot==3||slot==-1)){extern void Port_SpecialCopyOnAttack(void*,void*);Port_SpecialCopyOnAttack(source,victim);}
     if(slot>=2){extern int Port_StoryGenkiCinematicHit(int,int,int);if(lost>0||Port_StoryGenkiCinematicHit(source->side,victim->side,slot)){extern void Port_StoryAttackContact(int,int,int);Port_StoryAttackContact(source->side,victim->side,0x100+slot);}}
     return lost;
 }

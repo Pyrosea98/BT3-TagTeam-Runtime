@@ -53,6 +53,24 @@ static void battle_log(const char *fmt, ...) {
 
 void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+
+    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
+    {
+        int a, cnt = BtlChar_GetCount();
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+        }
+    }
     if (Port_NetActive() || BattleReplay_IsActive() || (kind != 10 && BtlSeq_GetState() != 3)) return;
     if (kind == 0) {
         battle_log("TECH-START actor=%d cls=%d action=0x%X flagsB=0x%X", actor, a, b, c);
@@ -177,6 +195,19 @@ int Port_ActorNeedsGrabCopy(int actor) {
             long long enP = Port_CharaPowerValue(em->chara, em->costume);
             if (sCopiedPower[actor] == 0 || enP > myP) return 1;
         }
+        {
+            int k, cnt = BtlChar_GetCount();
+            for (k = 0; k < cnt && k < 12; k++) {
+                if (k == actor || !Port_IsEnemy(actor, k)) continue;
+                BtlActJChr *ec = BtlChar_Get(k);
+                BtlActJMember *em2 = ec ? BtlMember_GetActive(ec) : NULL;
+                BtlActJGauge *eg2 = ec ? BtlMember_GetActiveGauge(ec) : NULL;
+                if (em2 && eg2 && eg2->health > 0) {
+                    long long enP2 = Port_CharaPowerValue(em2->chara, em2->costume);
+                    if (sCopiedPower[actor] == 0 || enP2 > myP) return 1;
+                }
+            }
+        }
         return 0;
     }
     if (moro_is_chara(m->chara) && sMoroAbsorbed[actor] < 30) {
@@ -230,6 +261,15 @@ static int vegeta_pfe_active(int cid, int costume) {
 
 #include "mod_battle_scale.h"
 
+static float copy_grab_mult(long long copiedP, long long ownP, float cap) {
+    float mult;
+    if (copiedP <= ownP || copiedP <= 0) return 1.0f;
+    mult = PS_Strength(copiedP, 2) / PS_Strength(ownP > 0 ? ownP : 1, 2);
+    if (mult < 1.35f) mult = 1.35f;
+    if (mult > cap) mult = cap;
+    return mult;
+}
+
 int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (defSide < 0 || defSide >= 12 || amount <= 0) return amount;
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return amount;
@@ -254,12 +294,9 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (copy_grab_chara(am->chara) && sCopiedPower[hitIdx] > 0) {
                 extern long long Port_CharaPowerValue(int, int);
                 long long ownP = Port_CharaPowerValue(am->chara, am->costume);
-                if (sCopiedPower[hitIdx] > ownP) {
-                    float mult = PS_Strength(sCopiedPower[hitIdx], 2) / PS_Strength(ownP > 0 ? ownP : 1, 2);
-                    if (mult > 1.0f) {
-                        if (mult > 6.0f) mult = 6.0f;
-                        amount = (int)((float)amount * mult);
-                    }
+                float mult = copy_grab_mult(sCopiedPower[hitIdx], ownP, 6.0f);
+                if (mult > 1.0f) {
+                    amount = (int)((float)amount * mult);
                 }
             }
             if (broly_tier(am->chara) > 0 && sBrolyFury[hitIdx] > 0) {
@@ -277,12 +314,9 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (dm && copy_grab_chara(dm->chara) && sCopiedPower[defSide] > 0) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
-        if (sCopiedPower[defSide] > ownP) {
-            float mult = PS_Strength(sCopiedPower[defSide], 2) / PS_Strength(ownP > 0 ? ownP : 1, 2);
-            if (mult > 1.0f) {
-                if (mult > 4.0f) mult = 4.0f;
-                amount = (int)((float)amount / mult);
-            }
+        float mult = copy_grab_mult(sCopiedPower[defSide], ownP, 4.0f);
+        if (mult > 1.0f) {
+            amount = (int)((float)amount / mult);
         }
     }
     if (dm && moro_is_chara(dm->chara) && sMoroAbsorbed[defSide] > 0) {
@@ -313,6 +347,24 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     BtlActJChr *def = (BtlActJChr *)defPtr;
     if (!atk || !def) return;
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+
+    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
+    {
+        int a, cnt = BtlChar_GetCount();
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+        }
+    }
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
     BtlActJMember *am = BtlMember_GetActive(atk);
     BtlActJMember *dm = BtlMember_GetActive(def);
@@ -328,14 +380,16 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
         extern void BtlChar_SetFxBit(void *, int);
         sCopiedPower[ap] = defP;
         sCopiedChara[ap] = dm->chara;
-        int aKi = *(int *)((unsigned char *)ag + 12) + 20000;
+        int aKi = *(int *)((unsigned char *)ag + 12) + 30000;
         *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
         int aMax = *(int *)((unsigned char *)ag + 4);
         if (aMax > 0 && ag->health < aMax) {
-            int nh = ag->health + (aMax / 10);
+            int nh = ag->health + (aMax / 4);
             ag->health = (nh > aMax) ? aMax : nh;
         }
+        BtlCharSnd_PlayCommon(atk, 0x35);
         BtlCharSnd_PlayCommon(atk, 0x52);
+        BtlChar_SetFxBit(atk, 0x15);
         BtlChar_SetFxBit(atk, 0x38);
         battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld",
                    ap, am->chara, dm->chara, defP);
@@ -413,9 +467,9 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     }
 
     int actAtk = BtlAct_GetCurrent(atk);
-    int isThrowOrTech = (kind != 0) || (actAtk >= 0xB4 && actAtk <= 0xBC);
+    int isGrabOnly = (actAtk >= 0xB4 && actAtk <= 0xBC);
 
-    if (isThrowOrTech) {
+    if (isGrabOnly) {
         Port_SpecialCopyOnAttack(atk, def);
     }
 
@@ -452,6 +506,24 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
 void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
     if (actor < 0 || actor >= 12 || amount <= 0 || maxHp <= 0) return;
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+
+    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
+    {
+        int a, cnt = BtlChar_GetCount();
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+        }
+    }
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
     sBattleLogFrame++;
     if (sBattleLogFrame == 1) {
@@ -511,6 +583,24 @@ void Port_FormExhaustionTick(void) {
         }
     }
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+
+    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
+    {
+        int a, cnt = BtlChar_GetCount();
+        for (a = 0; a < cnt && a < 12; a++) {
+            BtlActJChr *bc = BtlChar_Get(a);
+            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
+            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
+            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+        }
+    }
 
     int c;
     for (c = 0; c < 1024; c++) {
