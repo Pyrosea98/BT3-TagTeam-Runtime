@@ -981,6 +981,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 191 && costume == 1) return 80000;
     if (chara == 445) return 150000;
     if (chara == 446) return 260000;
+    if (chara == 359 && costume != 0) return 200000;
     if (costume == 2) {
         if (chara == 73)  return 60000;
         if (chara == 314) return 100000;
@@ -1077,6 +1078,10 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
     if (chara >= 330 && chara <= 417) {
         const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
         if (f25 && f25[0]) {
+            if (chara == 359 && costume == 0) {
+                snprintf(out, cap, "%s (Inmortal)", f25);
+                return 1;
+            }
             snprintf(out, cap, "%s", f25);
             return 1;
         }
@@ -2568,8 +2573,8 @@ static const struct {
     /* CID 191 (file 00700.bin) */ {   30000,      0, 100000, 2 }, /*   3.0 barras */
     /* CID 192 (file 00726.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
     /* CID 193 (file 00752.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
-    /* CID 194 (file 00778.bin) */ {  200000, 100000, 100000, 6 }, /*  20.0 barras */
-    /* CID 195 (file 00804.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 194 (file 00778.bin) */ {  480000, 100000, 100000, 7 }, /*  48.0 barras (Zamas Inmortal Traje 1) */
+    /* CID 195 (file 00804.bin) */ {  900000, 100000, 100000, 7 }, /*  90.0 barras (Zamas Fusion) */
     /* CID 196 (file 00830.bin) */ {   80000,  40000, 100000, 4 }, /*   8.0 barras */
     /* CID 197 (file 00856.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
     /* CID 198 (file 00882.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
@@ -2626,7 +2631,7 @@ static const struct {
     /* CID 249 (file 02208.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
     /* CID 250 (file 02234.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
     /* CID 251 (file 02260.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
-    /* CID 252 (file 02286.bin) */ { 1000000, 100000, 100000, 7 }  /* 100.0 barras */
+    /* CID 252 (file 02286.bin) */ { 1150000, 100000, 100000, 8 }  /* 115.0 barras (Zamas Fusion Corrupto) */
 };
 
 static int sBeta25StatsLoaded = 0;

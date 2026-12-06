@@ -14,6 +14,10 @@ static int sRecentShock[12];
 static int sWasTechnique[12];
 static int sExhaustedActor[12];
 static int sBigHitTrigger[12];
+static int sZamasLastHp[12];
+static int sZamasLastCid[12];
+static int sZamasRegenAcc[12];
+static int sZamasCorruptTried[12];
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -62,6 +66,10 @@ void Port_FormExhaustionReset(void) {
         sWasTechnique[i] = 0;
         sExhaustedActor[i] = 0;
         sBigHitTrigger[i] = 0;
+        sZamasLastHp[i] = 0;
+        sZamasLastCid[i] = -1;
+        sZamasRegenAcc[i] = 0;
+        sZamasCorruptTried[i] = 0;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
@@ -146,11 +154,51 @@ void Port_FormExhaustionTick(void) {
         BtlActJChr *chr = BtlChar_Get(i);
         if (!chr) continue;
         BtlActJGauge *g = BtlMember_GetActiveGauge(chr);
-        if (!g || g->health <= 0) continue;
+        if (!g) continue;
         BtlActJMember *m = BtlMember_GetActive(chr);
         if (!m) continue;
 
         int cid = m->chara;
+        int maxHp = ct_read(g, 4);
+        if (sZamasLastCid[i] != cid) {
+            sZamasLastCid[i] = cid;
+            sZamasLastHp[i] = g->health;
+            sZamasRegenAcc[i] = 0;
+        }
+        /* Zamas Inmortal (359 Traje 1): -30% dano en golpes normales (<20% maxHp); Ultimates/Supers entran completos */
+        if (cid == 359 && m->costume == 0 && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
+            int dmg = sZamasLastHp[i] - g->health;
+            if (dmg > 0 && dmg < (maxHp / 5)) {
+                int newHp = g->health + (dmg * 30) / 100;
+                if (newHp > maxHp) newHp = maxHp;
+                if (newHp > 0) g->health = newHp;
+            }
+        }
+        /* Regeneracion continua: Zamas Inmortal (359 Traje 1) = 2%/s; Zamas Fusion (360) = 1%/s */
+        if (g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+            int rate = (cid == 359 && m->costume == 0) ? 2 : (cid == 360) ? 1 : 0;
+            if (rate > 0 && g->health < maxHp) {
+                sZamasRegenAcc[i] += maxHp * rate;
+                int add = sZamasRegenAcc[i] / 6000;
+                if (add > 0) {
+                    sZamasRegenAcc[i] -= add * 6000;
+                    int nh = g->health + add;
+                    g->health = (nh > maxHp) ? maxHp : nh;
+                }
+            }
+        }
+        sZamasLastHp[i] = g->health;
+        /* Zamas Fusion (360) por debajo del 38% de vida tiende a corromperse a 417 */
+        if (cid == 360 && m->costume != 1 && m->costume != 2 && g->health > 0 && maxHp > 0 && !sZamasCorruptTried[i] &&
+            ((long long)g->health * 100 / maxHp) <= 38 &&
+            !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
+            extern int Port_FormPresentationOwner(void);
+            if (Port_FormPresentationOwner() < 0 && BtlAct_QueueTransform(chr, 0)) {
+                BtlAct_Request(chr, BtlAct_GetQueued(chr));
+                sZamasCorruptTried[i] = 1;
+            }
+        }
+        if (g->health <= 0) continue;
         if (sFormStaminaChara[i] != cid) {
             sFormStaminaChara[i] = cid;
             sFormStamina[i] = 100000;
@@ -161,7 +209,6 @@ void Port_FormExhaustionTick(void) {
         int fam = 0, tier = -1;
         ct_tier(cid, &fam, &tier);
         int ki = ct_read(g, 12);
-        int maxHp = ct_read(g, 4);
         int act = BtlAct_GetCurrent(chr);
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
