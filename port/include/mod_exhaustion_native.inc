@@ -147,7 +147,7 @@ void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
     if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
 
     int heavy = (kind != 0);
-    int kiSteal = heavy ? 4000 : 2000;
+    int kiSteal = heavy ? 3500 : 1000;
     int dKi = *(int *)((unsigned char *)dg + 12);
     int aKi = *(int *)((unsigned char *)ag + 12);
     int taken = (dKi >= kiSteal) ? kiSteal : dKi;
@@ -158,8 +158,8 @@ void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
     }
     int aMax = *(int *)((unsigned char *)ag + 4);
     if (aMax > 0 && ag->health < aMax) {
-        int heal = (aMax * (heavy ? 15 : 5)) / 1000;
-        if (heal < 500) heal = 500;
+        int heal = (aMax * (heavy ? 15 : 3)) / 1000;
+        if (heal < (heavy ? 500 : 350)) heal = (heavy ? 500 : 350);
         int nh = ag->health + heal;
         ag->health = (nh > aMax) ? aMax : nh;
     }
@@ -167,7 +167,7 @@ void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
         sFormStamina[dp] -= heavy ? 2800 : 1200;
         if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
     }
-    moro_add_absorbed(ap, heavy ? 5 : 2);
+    moro_add_absorbed(ap, heavy ? 5 : 1);
 }
 
 void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
@@ -285,8 +285,7 @@ void Port_FormExhaustionTick(void) {
             /* Aura de drenaje magico de Moro (389..391): drena Ki y stamina de forma al rival activo */
             if (moro_is_chara(cid)) {
                 sMoroAuraFrame[i]++;
-                if (sMoroAuraFrame[i] >= 60) {
-                    sMoroAuraFrame[i] = 0;
+                if ((sMoroAuraFrame[i] % 60) == 0) {
                     extern s32 BtlOpp_GetPlayer(BtlActJChr *);
                     int oppIdx = BtlOpp_GetPlayer(chr);
                     BtlActJChr *opp = (oppIdx >= 0 && oppIdx < 12 && oppIdx != i) ? BtlChar_Get(oppIdx) : NULL;
@@ -298,11 +297,14 @@ void Port_FormExhaustionTick(void) {
                             *(int *)((unsigned char *)og + 12) = oKi - drainKi;
                             int mKi = ct_read(g, 12) + drainKi;
                             *(int *)((unsigned char *)g + 12) = (mKi > 50000) ? 50000 : mKi;
+                            if ((sMoroAuraFrame[i] % 120) == 0) {
+                                moro_add_absorbed(i, 1);
+                            }
                         }
                         sFormStamina[oppIdx] -= 900;
                         if (sFormStamina[oppIdx] < 0) sFormStamina[oppIdx] = 0;
-                        moro_add_absorbed(i, 1);
                     }
+                    if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
                 }
             }
         }
