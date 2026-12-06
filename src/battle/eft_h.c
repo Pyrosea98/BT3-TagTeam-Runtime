@@ -345,6 +345,15 @@ void EftShot_Start(EftHStartArg *arg) {
 #endif
         return;
     }
+#ifdef PORT
+    if (arg->slot >= 2 && arg->slot <= 4 && s->param != NULL) {
+        EftSuperSrc *src = (EftSuperSrc *)BtlCharApi_GetPlayerSuperData(arg->chr);
+        if (src != NULL && (s->param->type != src->type[arg->slot - 2] || s->param->id != (s32)src->id[arg->slot - 2])) {
+            extern void EftShot_BuildParam(s32, s32, EftShotParam *, s32);
+            EftShot_BuildParam(arg->chr, arg->slot, s->param, 0);
+        }
+    }
+#endif
     cls = gEftShotClass[TYPE_ROW(s->param->type)].inst;
 #ifdef PORT
     { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(6, arg->chr, arg->slot, s->param->type, s->param->id); }
