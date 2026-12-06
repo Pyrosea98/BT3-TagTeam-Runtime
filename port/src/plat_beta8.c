@@ -2306,7 +2306,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
- if(base>=330&&base<=450&&target>=330&&target<=450&&Port_HasBeta25DLC())return 1;
+ if(base>=330&&base<=450&&((target>=330&&target<=450)||(base==447&&target==598))&&Port_HasBeta25DLC())return 1;
  if(mt_find(base)!=NULL&&mt_find(target)!=NULL)return 1;
  if((sx_find(base)!=NULL||base==445||base==446||base==351||base==352||base==367||base==368||base==369||base==370||base==400||base==371||base==372)&&(sx_find(target)!=NULL||target==445||target==446||target==351||target==352||target==367||target==368||target==369||target==370||target==400||target==371||target==372))return 1;
  if(base==12&&target==316&&costume!=3)return 0;
@@ -2319,7 +2319,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
    int cost=j<4?p[0x9c+j]:Port_Beta8ExtraFormField(c,outfit,j,1),t,co;
    if(raw<0||raw==255||cost==255)continue;
    t=Port_Beta8CostumeFormTarget(c,outfit,raw);if(t==target)return 1;
-   if(t<0||(t>=330&&mt_find(t)==NULL&&sx_find(t)==NULL))continue;co=Port_Beta8TransformCostume(c,outfit,t);
+   if(t<0||(t>=330&&!(t<=450&&Port_HasBeta25DLC())&&mt_find(t)==NULL&&sx_find(t)==NULL))continue;co=Port_Beta8TransformCostume(c,outfit,t);
    for(k=0;k<n;k++)if(ids[k]==t&&outfits[k]==co)break;
    if(k==n&&n<80){ids[n]=t;outfits[n++]=co;}
   }
