@@ -355,6 +355,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara == 77 && costume == 4) costume = 0;
     if (chara == 80 && costume == 5) costume = 0;
     if ((chara == 159 || chara == 160 || chara == 163 || chara == 281) && costume == 4) costume = 3;
+    if (chara == 389 && costume == 1) costume = 0;
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
     { int sxId = sx_file_id(chara, costume, damaged, kind); if (sxId >= 0) return sxId; }
@@ -1644,6 +1645,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   if(source==372&&costume!=1&&target==554)return 255;
   if(source==444&&costume==1&&(target==241||target==242||target==406||target==407))return 255;
   if(source==360&&(costume==0||costume==2)&&target==252)return 255;
+  if(source>=389&&source<=391&&costume>=1&&(target==225||target==226||target==390||target==391))return 255;
   if((source>=506&&source<=508)&&costume!=4&&target==509)return 255;
   /* Block Vegeta Super from transforming into Vegeta Mega Instinto (slot 72 -> 425) unless costume 5/6 */
   if(b25_is_vegeta_dbs(source)&&costume<5&&target==72)return 255;
@@ -2065,7 +2067,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
    p[0xac]=255;
   }
-  /* Zamas Fusion (360) Trajes 1 y 3 (Manga): sin corrupcion a 417 (252) */
+  /* Moro (389) Trajes 2, 3 y 4 (costume >= 1): sin transformaciones */
+  if(source==389&&costume>=1){
+   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
+   p[0xac]=255;
+  }
   if(source==360&&(costume==0||costume==2)){
    for(j=0;j<4;j++)if(p[0x98+j]==252){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
   }
@@ -2204,6 +2210,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((costume==1||costume==2||costume==6)&&b25_is_vegeta_dbs(base)&&target==366)return 0;
  if(b25_is_vegeta_dbs(base)&&costume<5&&target==425)return 0;
  if((base==359||base==360)&&(costume==0||costume==2)&&target==417)return 0;
+ if(base==389&&costume>=1&&(target==390||target==391))return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
  if((base==351||base==352)&&costume!=1&&target==551)return 0;
  if((base==367||base==368)&&costume!=1&&target==552)return 0;

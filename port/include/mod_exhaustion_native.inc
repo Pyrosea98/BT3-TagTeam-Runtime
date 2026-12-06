@@ -19,6 +19,9 @@ static int sZamasLastCid[12];
 static int sZamasRegenAcc[12];
 static int sZamasCorruptTried[12];
 static int sMoroAuraFrame[12];
+static int sMoroAbsorbed[12];
+static int sMoroLastHitBy[12];
+static int sMoroLastMilestone[12];
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -72,6 +75,9 @@ void Port_FormExhaustionReset(void) {
         sZamasRegenAcc[i] = 0;
         sZamasCorruptTried[i] = 0;
         sMoroAuraFrame[i] = 0;
+        sMoroAbsorbed[i] = 0;
+        sMoroLastHitBy[i] = -1;
+        sMoroLastMilestone[i] = 0;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
@@ -94,6 +100,39 @@ static int roster_regen_rate10(int cid, int costume) {
     return 0;
 }
 
+static void moro_add_absorbed(int actor, int add) {
+    if (actor < 0 || actor >= 12 || add <= 0) return;
+    sMoroAbsorbed[actor] += add;
+    if (sMoroAbsorbed[actor] > 100) sMoroAbsorbed[actor] = 100;
+    int ms = sMoroAbsorbed[actor] / 25;
+    if (ms > sMoroLastMilestone[actor]) {
+        sMoroLastMilestone[actor] = ms;
+        battle_log("MORO-ABSORB actor=%d stacks=%d atkBonus=+%d%% defBonus=-%d%%",
+                   actor, sMoroAbsorbed[actor], sMoroAbsorbed[actor] / 2, sMoroAbsorbed[actor] / 5);
+    }
+}
+
+int Port_MoroAdjustDamage(int defSide, int amount) {
+    if (defSide < 0 || defSide >= 12 || amount <= 0) return amount;
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return amount;
+    int atkIdx = sMoroLastHitBy[defSide];
+    sMoroLastHitBy[defSide] = -1;
+    if (atkIdx >= 0 && atkIdx < 12 && atkIdx != defSide && sMoroAbsorbed[atkIdx] > 0) {
+        BtlActJChr *ac = BtlChar_Get(atkIdx);
+        BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
+        if (am && moro_is_chara(am->chara)) {
+            amount = (int)((long long)amount * (100 + sMoroAbsorbed[atkIdx] / 2) / 100);
+        }
+    }
+    BtlActJChr *dc = BtlChar_Get(defSide);
+    BtlActJMember *dm = dc ? BtlMember_GetActive(dc) : NULL;
+    if (dm && moro_is_chara(dm->chara) && sMoroAbsorbed[defSide] > 0) {
+        amount = (int)((long long)amount * (100 - sMoroAbsorbed[defSide] / 5) / 100);
+        if (amount < 1) amount = 1;
+    }
+    return amount;
+}
+
 void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
@@ -104,8 +143,11 @@ void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJGauge *dg = BtlMember_GetActiveGauge(def);
     if (!am || !ag || !dg || ag->health <= 0 || !moro_is_chara(am->chara)) return;
 
+    int ap = atk->player, dp = def->player;
+    if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
+
     int heavy = (kind != 0);
-    int kiSteal = heavy ? 3500 : 2000;
+    int kiSteal = heavy ? 4000 : 2000;
     int dKi = *(int *)((unsigned char *)dg + 12);
     int aKi = *(int *)((unsigned char *)ag + 12);
     int taken = (dKi >= kiSteal) ? kiSteal : dKi;
@@ -121,11 +163,11 @@ void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
         int nh = ag->health + heal;
         ag->health = (nh > aMax) ? aMax : nh;
     }
-    int dp = def->player;
     if (dp >= 0 && dp < 12) {
-        sFormStamina[dp] -= heavy ? 2500 : 1200;
+        sFormStamina[dp] -= heavy ? 2800 : 1200;
         if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
     }
+    moro_add_absorbed(ap, heavy ? 5 : 2);
 }
 
 void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
@@ -257,8 +299,9 @@ void Port_FormExhaustionTick(void) {
                             int mKi = ct_read(g, 12) + drainKi;
                             *(int *)((unsigned char *)g + 12) = (mKi > 50000) ? 50000 : mKi;
                         }
-                        sFormStamina[oppIdx] -= 800;
+                        sFormStamina[oppIdx] -= 900;
                         if (sFormStamina[oppIdx] < 0) sFormStamina[oppIdx] = 0;
+                        moro_add_absorbed(i, 1);
                     }
                 }
             }

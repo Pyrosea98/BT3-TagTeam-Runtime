@@ -2314,6 +2314,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (costume < 5 && targetChara == 425) return 0;
     }
     if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
+    if (currentChara == 389 && costume >= 1) return 0;
     if ((currentChara >= 31 && currentChara <= 33) && targetChara == 589 && costume != 2) return 0;
     if (currentChara == 75) {
         if (costume == 0) return 0;
