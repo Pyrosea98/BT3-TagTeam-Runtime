@@ -75,6 +75,10 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
         battle_log("CLASH-END was=%d p0=%d p1=%d", actor, a, b);
     } else if (kind == 10) {
         battle_log("SUPER-PATCH chara=%d slot=%d oldId=0x%X newId=0x%X", actor, a, b, c);
+    } else if (kind == 11) {
+        battle_log("GRAB-DASH actor=%d action=0x%X", actor, a);
+    } else if (kind == 12) {
+        battle_log("GRAB-HIT actor=%d opp=%d status=%d detail=%d", actor, a, b, c);
     }
 }
 

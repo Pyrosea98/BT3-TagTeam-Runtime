@@ -55,6 +55,9 @@ s32 BtlAct_GrabDash(BtlActHChr *chr, s32 phase) {
     s32 yawMode;
 
     if (phase == 0) {
+#ifdef PORT
+        {extern void Port_BattleAttackLog(int,int,int,int,int);Port_BattleAttackLog(11,chr->player,BtlAct_GetCurrent(chr),0,0);}
+#endif
         BtlAnim_Play(chr, BtlAct_GetCurrent(chr) == 0xB6 ? 0x186 : 0x94, 0.15f);
         BtlMove_BeginRiseToOpponent(chr);
     }
