@@ -733,7 +733,7 @@ s32 BtlHit_CheckGuard(HitChr *atk, HitChr *def, s32 *full) {
         return 0;
     }
     guard = BtlColl_GetGuardKind(def);
-    if (BtlChar_GetObj(atk)->hitNo == 0 && (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) && def->unk1070 > 0) {
+    if (BtlAtk_GetId(atk) != 0x55 && BtlAtk_GetId(atk) != 0x56 && BtlChar_GetObj(atk)->hitNo == 0 && (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) && def->unk1070 > 0) {
         BtlHit_ApplyGuard(atk, def, 8);
         *full = 0;
         return 1;
@@ -1183,39 +1183,14 @@ void BtlHit_TestHit(HitChr *chr) {
             BtlChar_SetHeldFlag(chr, 0x60);
             if (BtlHit_IsVoid(chr, opp) || BtlHit_CheckDodge(chr, opp) || BtlHit_CheckArmor(chr, opp) ||
                 BtlHit_CheckRepel(chr, opp)) {
-#ifdef PORT
-                if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
-                    extern void Port_BattleAttackLog(int,int,int,int,int);
-                    Port_BattleAttackLog(12, chr->player, opp->player, 1,
-                        (BtlHit_IsVoid(chr,opp)?1:0)|(BtlHit_CheckDodge(chr,opp)?2:0)|(BtlHit_CheckRepel(chr,opp)?4:0));
-                }
-#endif
                 BtlChar_SetHeldFlag(chr, 0x5C);
             } else if (BtlHit_CheckGuard(chr, opp, &full)) {
-#ifdef PORT
-                if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
-                    extern void Port_BattleAttackLog(int,int,int,int,int);
-                    Port_BattleAttackLog(12, chr->player, opp->player, 3, full);
-                }
-#endif
                 if (full) {
                     Port_CombatDamageFrom(opp, BtlAtk_GetGuardDamage(chr), 0xC, chr->player);
                 }
             } else if (!BtlHit_CheckThrowBreak(chr, opp)) {
-#ifdef PORT
-                if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
-                    extern void Port_BattleAttackLog(int,int,int,int,int);
-                    Port_BattleAttackLog(12, chr->player, opp->player, 0, BtlAtk_GetId(chr));
-                }
-#endif
                 st->target = oppIdx;
             }
-#ifdef PORT
-            else if (BtlAtk_GetId(chr) == 0x55 || BtlAtk_GetId(chr) == 0x56) {
-                extern void Port_BattleAttackLog(int,int,int,int,int);
-                Port_BattleAttackLog(12, chr->player, opp->player, 2, opp->unk1078);
-            }
-#endif
         }
     }
     if (BtlChar_TestFlag(chr, 0x65)) {
@@ -1457,7 +1432,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
             }
         }
         lvl -= BtlAtk_GetUnk2C(atk);
-        if (lvl > 0 && (af & 4)) {
+        if (kind != 0x55 && kind != 0x56 && lvl > 0 && (af & 4)) {
             react = 2;
             if (BtlParam_GetFlags(def) & 4) {
                 drain = 1;
@@ -1492,7 +1467,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
         launch = 1;
         break;
     default:
-        if (def->unkE18 > 0) {
+        if (kind != 0x55 && kind != 0x56 && def->unkE18 > 0) {
             react = 2;
         }
         break;
@@ -1513,7 +1488,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
 #endif
 #ifdef PORT
-    if (af & 4) {
+    if ((af & 4) && kind != 0x55 && kind != 0x56) {
      int tier=Port_PowerArmorTier(atk->player,def->player);
      int phys=PA_Physical(kind,BtlAct_GetCurrent(atk),react);
      if(tier>=4||(tier>=2&&phys)||(tier==1&&!launch&&phys)){react=2;launch=0;drain=0;def->react.back=back;}

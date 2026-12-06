@@ -55,9 +55,6 @@ s32 BtlAct_GrabDash(BtlActHChr *chr, s32 phase) {
     s32 yawMode;
 
     if (phase == 0) {
-#ifdef PORT
-        {extern void Port_BattleAttackLog(int,int,int,int,int);Port_BattleAttackLog(11,chr->player,BtlAct_GetCurrent(chr),0,0);}
-#endif
         BtlAnim_Play(chr, BtlAct_GetCurrent(chr) == 0xB6 ? 0x186 : 0x94, 0.15f);
         BtlMove_BeginRiseToOpponent(chr);
     }
@@ -101,15 +98,9 @@ s32 BtlAct_GrabDash(BtlActHChr *chr, s32 phase) {
     }
     if (phase == 2) {
         if (BtlChar_TestFlag(chr, 0x7A)) {
-#ifdef PORT
-            {extern void Port_BattleAttackLog(int,int,int,int,int);Port_BattleAttackLog(12,chr->player,BtlAct_GetCurrent(chr),7,0x7A);}
-#endif
             BtlAnim_Request(chr, 0x9D, 0.0f);
         }
         if (BtlChar_TestFlag(chr, 0x5B)) {
-#ifdef PORT
-            {extern void Port_BattleAttackLog(int,int,int,int,int);Port_BattleAttackLog(12,chr->player,BtlAct_GetCurrent(chr),8,0x5B);}
-#endif
             switch (BtlAct_GetCurrent(chr)) {
             case 0xB4:
             case 0xB5:
