@@ -384,24 +384,26 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   int passive=(act==0||act==10||act==11||act==12||act==13||act==0x37);
   if(!passive){sCpuStallTicks[i]=0;continue;}
   int ki=ct_read(g,12);
-  if(act==0x37&&ki<45000){sCpuStallTicks[i]=0;continue;}
+  int tgt=Port_CamTarget(i);
+  float d2=999999.0f;
+  BtlActJChr *en=(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt))?BtlChar_Get(tgt):0;
+  float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
+  if(en&&!BtlChar_IsDead(en)&&p1&&p2){
+   float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
+   d2=dx*dx+dy*dy+dz*dz;
+  }
+  if(act==0x37&&ki<45000&&d2>25.0f*25.0f){sCpuStallTicks[i]=0;continue;}
   sCpuStallTicks[i]++;
-  int limit=(act==0x37)?60:240;
+  int limit=(act==0x37)?((d2<=25.0f*25.0f)?90:180):240;
   if(sCpuStallTicks[i]>=limit&&ct_read(c,0x94c)==-1&&BtlChar_IsFree(c)){
-   int tgt=Port_CamTarget(i);
-   if(tgt>=0&&tgt<BtlChar_GetCount()&&Port_IsEnemy(i,tgt)){
-    BtlActJChr *en=BtlChar_Get(tgt);
-    float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
-    if(en&&!BtlChar_IsDead(en)&&p1&&p2){
-     float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
-     sCpuStallTicks[i]=0;
-     if(d2<=22.0f*22.0f){
-      int slot=(ki>=20000)?(BtlAct_CanUseSkill(c,1)?1:(BtlAct_CanUseSkill(c,0)?0:-1)):-1;
-      BtlAct_SetQueue(c,0,(slot>=0)?BtlAct_GetSkillAction(c,slot):39);
-     }else{
-      int slot=(ki>=25000)?(BtlAct_CanUseSkill(c,0)?0:(BtlAct_CanUseSkill(c,1)?1:-1)):-1;
-      BtlAct_SetQueue(c,0,(slot>=0)?BtlAct_GetSkillAction(c,slot):((ki>=12000)?40:39));
-     }
+   if(en&&!BtlChar_IsDead(en)&&p1&&p2){
+    sCpuStallTicks[i]=0;
+    if(d2<=22.0f*22.0f){
+     int slot=(ki>=20000)?(BtlAct_CanUseSkill(c,1)?1:(BtlAct_CanUseSkill(c,0)?0:-1)):-1;
+     BtlAct_SetQueue(c,0,(slot>=0)?BtlAct_GetSkillAction(c,slot):39);
+    }else{
+     int slot=(ki>=25000)?(BtlAct_CanUseSkill(c,0)?0:(BtlAct_CanUseSkill(c,1)?1:-1)):-1;
+     BtlAct_SetQueue(c,0,(slot>=0)?BtlAct_GetSkillAction(c,slot):((ki>=12000)?40:39));
     }
    }
   }

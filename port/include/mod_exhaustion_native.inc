@@ -6,6 +6,7 @@
 
 static int sExhaustionCharaCooldown[1024];
 static int sExhaustionCollapsedInThisKnockdown[12];
+static int sExhaustionRollCooldown[12];
 static int sExhaustionPendingSlot[12];
 static int sExhaustionPendingChara[12];
 static int sFormStamina[12];
@@ -25,6 +26,7 @@ static unsigned int sMoroAbsorbedMask[12];
 static int sMoroLastHitBy[12];
 static int sMoroLastMilestone[12];
 static int sBrolyFury[12];
+static int sBrolyLastMilestone[12];
 static int sHildeAdapt[12];
 static int sSpecialHitBy[12];
 static long long sCopiedPower[12];
@@ -131,11 +133,18 @@ long long Port_ActorEffectivePower(int actor) {
         }
     }
     if (moro_is_chara(m->chara) && (sMoroAbsorbed[actor] > 0 || sMoroAbsorbedPower[actor] > p)) {
-        long long boosted = p + (p * sMoroAbsorbed[actor]) / 150;
+        int s = sMoroAbsorbed[actor];
+        long long boosted = (s <= 200)
+            ? (p + (p * s) / 150)
+            : (p + (p * 200) / 150 + (p * (s - 200)) / 400);
         if (sMoroAbsorbedPower[actor] > boosted) {
             boosted = sMoroAbsorbedPower[actor];
         }
         p = boosted;
+    }
+    if (broly_tier(m->chara) > 0 && sBrolyFury[actor] > 0) {
+        int f = sBrolyFury[actor];
+        p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
     }
     return p;
 }
@@ -157,6 +166,7 @@ void Port_FormExhaustionReset(void) {
     for (i = 0; i < 1024; i++) sExhaustionCharaCooldown[i] = 0;
     for (i = 0; i < 12; i++) {
         sExhaustionCollapsedInThisKnockdown[i] = 0;
+        sExhaustionRollCooldown[i] = 0;
         sExhaustionPendingSlot[i] = 0;
         sExhaustionPendingChara[i] = -1;
         sFormStamina[i] = 100000;
@@ -176,6 +186,7 @@ void Port_FormExhaustionReset(void) {
         sMoroLastHitBy[i] = -1;
         sMoroLastMilestone[i] = 0;
         sBrolyFury[i] = 0;
+        sBrolyLastMilestone[i] = 0;
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sCopiedPower[i] = 0;
@@ -258,22 +269,45 @@ static int roster_regen_rate10(int cid, int costume) {
     return 0;
 }
 
+static int moro_atk_pct(int s) {
+    if (s <= 0) return 0;
+    return (s <= 200) ? (s / 2) : (100 + (s - 200) / 10);
+}
+
+static int moro_def_pct(int s) {
+    if (s <= 0) return 0;
+    if (s <= 200) return (s * 30) / 200;
+    int pct = 30 + (s - 200) / 25;
+    return (pct > 40) ? 40 : pct;
+}
+
 static void moro_add_absorbed(int actor, int add) {
     if (actor < 0 || actor >= 12 || add <= 0) return;
     sMoroAbsorbed[actor] += add;
-    if (sMoroAbsorbed[actor] > 200) sMoroAbsorbed[actor] = 200;
     int ms = sMoroAbsorbed[actor] / 28;
     if (ms > sMoroLastMilestone[actor]) {
         sMoroLastMilestone[actor] = ms;
         battle_log("MORO-ABSORB actor=%d stacks=%d atkBonus=+%d%% defBonus=-%d%%",
-                   actor, sMoroAbsorbed[actor], sMoroAbsorbed[actor] / 2, (sMoroAbsorbed[actor] * 30) / 200);
+                   actor, sMoroAbsorbed[actor],
+                   moro_atk_pct(sMoroAbsorbed[actor]),
+                   moro_def_pct(sMoroAbsorbed[actor]));
     }
 }
 
 static int broly_tier(int cid) {
-    if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 217) return 2; /* LSSJ clasico y variantes: +60% max */
-    if (cid == 131 || cid == 132 || cid == 516 || cid == 517 || cid == 248 || cid == 379 || cid == 380) return 1; /* Base/SSJ clasico + Super Base/Ikari: +30% max */
+    if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 217) return 2; /* LSSJ clasico, U20 y variantes: progresivo rapido sin limite */
+    if (cid == 131 || cid == 132 || cid == 516 || cid == 517 || cid == 248 || cid == 379 || cid == 380) return 1; /* Base/SSJ clasico/U20 + Super Base/Ikari: progresivo moderado sin limite */
     return 0;
+}
+
+static void broly_add_fury(int actor, int add) {
+    if (actor < 0 || actor >= 12 || add <= 0) return;
+    sBrolyFury[actor] += add;
+    int ms = sBrolyFury[actor] / 25;
+    if (ms > sBrolyLastMilestone[actor]) {
+        sBrolyLastMilestone[actor] = ms;
+        battle_log("BROLY-FURY actor=%d fury=%d", actor, sBrolyFury[actor]);
+    }
 }
 
 static int hilde_is_chara(int cid) {
@@ -310,7 +344,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         BtlActJChr *ac = BtlChar_Get(atkIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
         if (am && moro_is_chara(am->chara)) {
-            amount = (int)((long long)amount * (100 + sMoroAbsorbed[atkIdx] / 2) / 100);
+            amount = (int)((long long)amount * (100 + moro_atk_pct(sMoroAbsorbed[atkIdx])) / 100);
         }
     }
     if (hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide) {
@@ -327,7 +361,10 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 }
             }
             if (broly_tier(am->chara) > 0 && sBrolyFury[hitIdx] > 0) {
-                int pct = (broly_tier(am->chara) == 2) ? (sBrolyFury[hitIdx] * 60 / 100) : (sBrolyFury[hitIdx] / 2);
+                int f = sBrolyFury[hitIdx];
+                int pct = (broly_tier(am->chara) == 2)
+                    ? ((f <= 100) ? (f * 60 / 100) : (60 + (f - 100) / 5))
+                    : ((f <= 60) ? (f / 2) : (30 + (f - 60) / 10));
                 amount = (int)((long long)amount * (100 + pct) / 100);
             }
             if (vegeta_pfe_active(am->chara, am->costume) && dm) {
@@ -347,8 +384,17 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             amount = (int)((float)amount / mult);
         }
     }
+    if (dm && broly_tier(dm->chara) > 0 && sBrolyFury[defSide] > 0) {
+        int f = sBrolyFury[defSide];
+        int red = (broly_tier(dm->chara) == 2)
+            ? ((f <= 100) ? (f * 30 / 100) : (30 + (f - 100) / 15))
+            : ((f <= 60) ? (f * 15 / 60) : (15 + (f - 60) / 20));
+        int cap = (broly_tier(dm->chara) == 2) ? 45 : 25;
+        if (red > cap) red = cap;
+        amount = (int)((long long)amount * (100 - red) / 100);
+    }
     if (dm && moro_is_chara(dm->chara) && sMoroAbsorbed[defSide] > 0) {
-        amount = (int)((long long)amount * (100 - (sMoroAbsorbed[defSide] * 30) / 200) / 100);
+        amount = (int)((long long)amount * (100 - moro_def_pct(sMoroAbsorbed[defSide])) / 100);
     }
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
@@ -396,6 +442,7 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
                 int curKi = *(int *)((unsigned char *)bg + 12);
                 if (curKi < 50000) {
                     int mGain = 10 + (sMoroAbsorbed[a] / 4);
+                    if (mGain > 60) mGain = 60;
                     int nk = curKi + mGain;
                     *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
                 }
@@ -407,8 +454,8 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     BtlActJMember *dm = BtlMember_GetActive(def);
     BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
     if (!am || !dm || !ag || !copy_grab_chara(am->chara)) return;
-    int ap = ct_read(atk, 0xE94);
-    int dp = ct_read(def, 0xE94);
+    int ap = atk->player;
+    int dp = def->player;
     if (ap < 0 || ap >= 12) return;
     extern long long Port_CharaPowerValue(int, int);
     long long ownP = Port_CharaPowerValue(am->chara, am->costume);
@@ -477,18 +524,14 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     if (dp >= 0 && dp < 12) sSpecialHitBy[dp] = ap;
     int heavy = (kind != 0);
 
-    /* Broly adaptabilidad/furia al golpear o recibir golpe */
+    /* Broly adaptabilidad/furia progresiva sin limite al golpear o recibir golpe */
     if (broly_tier(am->chara) > 0 && ap >= 0 && ap < 12) {
-        int cap = (broly_tier(am->chara) == 2) ? 100 : 60;
-        sBrolyFury[ap] += (broly_tier(am->chara) == 2) ? 2 : 1;
-        if (sBrolyFury[ap] > cap) sBrolyFury[ap] = cap;
+        broly_add_fury(ap, (broly_tier(am->chara) == 2) ? 2 : 1);
     }
     {
         BtlActJMember *dm = BtlMember_GetActive(def);
         if (dm && broly_tier(dm->chara) > 0 && dp >= 0 && dp < 12) {
-            int cap = (broly_tier(dm->chara) == 2) ? 100 : 60;
-            sBrolyFury[dp] += (broly_tier(dm->chara) == 2) ? 2 : 1;
-            if (sBrolyFury[dp] > cap) sBrolyFury[dp] = cap;
+            broly_add_fury(dp, (broly_tier(dm->chara) == 2) ? 2 : 1);
         }
     }
 
@@ -671,13 +714,14 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
         if (pct > sBigHitTrigger[actor]) sBigHitTrigger[actor] = pct;
     }
     if (pct >= 6) {
-        int drain = pct * 250;
-        if (drain > 22000) drain = 22000;
-        sFormStamina[actor] -= drain;
-        if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
         BtlActJChr *chr = BtlChar_Get(actor);
         BtlActJGauge *g = chr ? BtlMember_GetActiveGauge(chr) : NULL;
         BtlActJMember *m = chr ? BtlMember_GetActive(chr) : NULL;
+        int drain = pct * 250;
+        if (drain > 22000) drain = 22000;
+        if (m && broly_tier(m->chara) == 2) drain = (drain * 70) / 100;
+        sFormStamina[actor] -= drain;
+        if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
         if (g) {
             int ki = ct_read(g, 12) - pct * 45;
             if (ki < 0) ki = 0;
@@ -727,6 +771,7 @@ void Port_FormExhaustionTick(void) {
                 int curKi = *(int *)((unsigned char *)bg + 12);
                 if (curKi < 50000) {
                     int mGain = 10 + (sMoroAbsorbed[a] / 4);
+                    if (mGain > 60) mGain = 60;
                     int nk = curKi + mGain;
                     *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
                 }
@@ -803,7 +848,8 @@ void Port_FormExhaustionTick(void) {
                             }
                             int oKi = ct_read(og, 12);
                             int wantKi = (d2 <= 60.0f * 60.0f) ? 1000 : 500;
-                            int drainKi = (oKi >= wantKi) ? wantKi : oKi;
+                            int availKi = (oKi > 1500) ? (oKi - 1500) : 0;
+                            int drainKi = (availKi >= wantKi) ? wantKi : availKi;
                             if (drainKi > 0) {
                                 *(int *)((unsigned char *)og + 12) = oKi - drainKi;
                                 int mKi = ct_read(g, 12) + drainKi;
@@ -837,16 +883,20 @@ void Port_FormExhaustionTick(void) {
                     if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
                 }
             }
-            /* Desbordamiento progresivo de Broly (furia + Ki en combate) */
+            /* Desbordamiento progresivo sin limite de Broly (furia + stamina + Ki en combate) */
             if (broly_tier(cid) > 0) {
                 sMoroAuraFrame[i]++;
                 if ((sMoroAuraFrame[i] % 60) == 0) {
                     int bt = broly_tier(cid);
-                    int cap = (bt == 2) ? 100 : 60;
                     if (bt == 2 || (sMoroAuraFrame[i] % 120) == 0) {
-                        if (sBrolyFury[i] < cap) sBrolyFury[i]++;
+                        broly_add_fury(i, 1);
                     }
-                    int kiAdd = (bt == 2) ? 1200 : 600;
+                    int stamRec = (bt == 2) ? 400 : 150;
+                    sFormStamina[i] += stamRec;
+                    if (sFormStamina[i] > 90000) sFormStamina[i] = 90000;
+                    int kiAdd = (bt == 2) ? (1200 + sBrolyFury[i] * 8) : (600 + sBrolyFury[i] * 4);
+                    int kiCap = (bt == 2) ? 3000 : 1500;
+                    if (kiAdd > kiCap) kiAdd = kiCap;
                     int cKi = ct_read(g, 12) + kiAdd;
                     *(int *)((unsigned char *)g + 12) = (cKi > 50000) ? 50000 : cKi;
                     if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
@@ -1034,6 +1084,7 @@ void Port_FormExhaustionTick(void) {
         int bigHit = sBigHitTrigger[i];
         if (!is_knockdown) {
             sExhaustionCollapsedInThisKnockdown[i] = 0;
+        sExhaustionRollCooldown[i] = 0;
         }
         int bigHitThreshold = (is_full_control) ? 45 : (is_experienced_ssj1 || is_experienced_ssj2) ? 42 : 38;
         if (!is_knockdown && bigHit < bigHitThreshold && !(justFinishedTech && sFormStamina[i] < 20000)) {
@@ -1049,8 +1100,9 @@ void Port_FormExhaustionTick(void) {
         int staminaThreshold = (is_experienced_ssj1 || is_experienced_ssj2) ? 35000 : (is_full_control) ? 30000 : 50000;
         int kiThreshold = (is_experienced_ssj1 || is_experienced_ssj2 || is_full_control) ? 1000 : 1500;
         int catastrophic = (bigHit >= bigHitThreshold || sRecentShock[i] >= 60);
+        if (sExhaustionRollCooldown[i] > 0) sExhaustionRollCooldown[i]--;
         int unstable = (!is_biological_form && (ki < kiThreshold || sFormStamina[i] < staminaThreshold || catastrophic));
-        if (unstable && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        if (unstable && sExhaustionRollCooldown[i] == 0 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             if (is_full_control && hpPct >= 55 && sFormStamina[i] > 15000 && bigHit < 45) {
                 sBigHitTrigger[i] = 0;
                 continue;
@@ -1085,6 +1137,7 @@ void Port_FormExhaustionTick(void) {
                        i, cid, bigHit, sFormStamina[i], ki, sRecentShock[i], prob, rollVal, rollPass ? "COLLAPSE" : "RESISTED");
             sBigHitTrigger[i] = 0;
             if (!rollPass) {
+                sExhaustionRollCooldown[i] = 180;
                 if (is_knockdown) sExhaustionCollapsedInThisKnockdown[i] = 1;
                 continue;
             }
