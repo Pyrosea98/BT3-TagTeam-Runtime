@@ -52,7 +52,7 @@ static void battle_log(const char *fmt, ...) {
 
 void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
-    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    if (Port_NetActive() || BattleReplay_IsActive() || (kind != 10 && BtlSeq_GetState() != 3)) return;
     if (kind == 0) {
         battle_log("TECH-START actor=%d cls=%d action=0x%X flagsB=0x%X", actor, a, b, c);
     } else if (kind == 1) {

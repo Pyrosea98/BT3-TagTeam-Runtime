@@ -709,6 +709,11 @@ BtlClock *BtlSeq_GetSubClock(void) {
 
 /* Returns the current state. */
 s32 BtlSeq_GetState(void) {
+#ifdef PORT
+    if (gBtlSeq == NULL) {
+        return 0;
+    }
+#endif
     return gBtlSeq->state;
 }
 
