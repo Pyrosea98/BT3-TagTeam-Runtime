@@ -248,7 +248,7 @@ void BtlHit_ApplyGuard(HitChr *atk, HitChr *def, u32 result) {
         break;
     }
 #ifdef PORT
-    if(Port_PowerArmorTier(atk->player,def->player)>=3){def->react.reaction=2;def->react.unk38=3;return;}
+    {s32 id=BtlAtk_GetId(atk);if(id!=0x55&&id!=0x56&&Port_PowerArmorTier(atk->player,def->player)>=3){def->react.reaction=2;def->react.unk38=3;return;}}
 #endif
     scale = 1.0f;
     switch (result) {
@@ -427,9 +427,6 @@ s32 BtlHit_CheckGrab(HitChr *a, HitChr *b) {
     }
     BtlChar_ClearFlag(a, 0x4C);
     BtlChar_ClearFlag(a, 0x4D);
-#ifdef PORT
-    if(Port_PowerArmorTier(a->player,b->player)>=3)return 0;
-#endif
     n = BtlMember_GetActive(b)->costume;
     n = BtlHit_FormIndex(n, BtlMember_GetActiveGauge(b));
     if (BtlParam_GetFlags(b) & (0x1000000 << n)) {
@@ -701,6 +698,11 @@ s32 BtlHit_CheckDodge(HitChr *atk, HitChr *def) {
 s32 BtlHit_CheckArmor(HitChr *atk, HitChr *def) {
     s32 ret;
 
+#ifdef PORT
+    if (BtlAtk_GetId(atk) == 0x55 || BtlAtk_GetId(atk) == 0x56) {
+        return 0;
+    }
+#endif
     if (!(BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x200)) {
         return 0;
     }
@@ -829,10 +831,18 @@ s32 BtlHit_CheckThrowBreak(HitChr *atk, HitChr *def) {
         return 1;
     }
     if ((BtlParam_GetFlags(def) & 0x4000) && (BtlAtk_GetFlags(atk) & 0x4000)) {
-        BtlChar_SetFlag(atk, 0x7A);
-        BtlCharSnd_PlayCommon(def, 0x44);
-        BtlChar_PlayVoice(atk, 0);
-        return 1;
+#ifdef PORT
+        HitMember *am = BtlMember_GetActive(atk);
+        if (am && am->chara == 545) {
+            /* Seven-Three grab copy bypasses throw-armor bit 0x4000. */
+        } else
+#endif
+        {
+            BtlChar_SetFlag(atk, 0x7A);
+            BtlCharSnd_PlayCommon(def, 0x44);
+            BtlChar_PlayVoice(atk, 0);
+            return 1;
+        }
     }
     if (!BtlChar_IsFree(def)) {
         return 0;
