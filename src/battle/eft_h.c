@@ -340,10 +340,14 @@ void EftShot_Start(EftHStartArg *arg) {
         return;
     }
     if (s->pack == NULL) {
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(6, arg->chr, arg->slot, -1, 0); }
+#endif
         return;
     }
     cls = gEftShotClass[TYPE_ROW(s->param->type)].inst;
 #ifdef PORT
+    { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(6, arg->chr, arg->slot, s->param->type, s->param->id); }
     {extern int Port_StoryTechniqueDonor(int);extern void Port_Dbg3(const char *,int,int,int,int);
      if(Port_StoryTechniqueDonor(arg->chr)>=0)Port_Dbg3("story borrowed projectile type",arg->chr,arg->slot,s->param->type,s->param->id);}
 #endif

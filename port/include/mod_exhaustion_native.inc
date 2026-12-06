@@ -65,6 +65,8 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
         battle_log("BEAM-HIT actor=%d target=%d hitFlags=0x%X type=%d", actor, a, b, c);
     } else if (kind == 5) {
         battle_log("BOMB-LAUNCH actor=%d speedx100=%d radiusx100=%d life=%d", actor, a, b, c);
+    } else if (kind == 6) {
+        battle_log("SHOT-START actor=%d slot=%d type=%d id=0x%X", actor, a, b, c);
     }
 }
 
