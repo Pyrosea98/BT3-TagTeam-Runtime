@@ -2438,6 +2438,28 @@ s32 BtlDecide_Main(BtlActIChr *chr, s32 mask) {
             return 1;
         }
     }
+#ifdef PORT
+    {
+        extern int Port_IsMoroChr(void *chr);
+        int isMoroAbsorb = Port_IsMoroChr(chr);
+        if ((mask & 0x1000000) && ((BtlParam_GetFlags2(chr) & 0x20) || isMoroAbsorb)) {
+            if ((BtlParam_GetFlags(chr) & 2) || isMoroAbsorb) {
+                if (BtlMove_IsBlastIncoming(chr, 1, 1, 1, 90.0f) && TEST(0x2B)) {
+                    BtlAct_SetQueue(chr, 0, 0x3D);
+                    return 1;
+                }
+            } else if (BtlMove_IsBlastIncoming(chr, 1, 1, 0, 90.0f) && TEST(0x2B)) {
+                BtlAct_SetQueue(chr, 0, 0x3B);
+                return 1;
+            }
+        }
+        if ((mask & 0x2000000) && ((BtlParam_GetFlags2(chr) & 0x20) || isMoroAbsorb) && BtlMove_IsBlastIncoming(chr, 0, 1, 0, 5.0f)
+            && TEST(0x27)) {
+            BtlAct_SetQueue(chr, 0, 0x3C);
+            return 1;
+        }
+    }
+#else
     if ((mask & 0x1000000) && (BtlParam_GetFlags2(chr) & 0x20)) {
         if (BtlParam_GetFlags(chr) & 2) {
             if (BtlMove_IsBlastIncoming(chr, 1, 1, 1, 90.0f) && TEST(0x2B)) {
@@ -2454,6 +2476,7 @@ s32 BtlDecide_Main(BtlActIChr *chr, s32 mask) {
         BtlAct_SetQueue(chr, 0, 0x3C);
         return 1;
     }
+#endif
     if ((mask & 0x80000) && TEST(0x22)) {
         if (BtlChar_TestFlag(chr, 5)) {
             if (__builtin_fabsf(BtlOpp_GetYawFromFacing(chr)) > 1.7f) {

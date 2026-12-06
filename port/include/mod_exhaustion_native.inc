@@ -247,13 +247,82 @@ int Port_ActorNeedsGrabCopy(int actor) {
         }
         return 0;
     }
-    if (moro_is_chara(m->chara) && sMoroAbsorbed[actor] < 30) {
+    if (moro_is_chara(m->chara)) {
         int tgt = Port_CamTarget(actor);
         BtlActJChr *en = (tgt >= 0 && tgt < 12 && tgt != actor) ? BtlChar_Get(tgt) : NULL;
         BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
-        if (em && !moro_target_immune(em->chara)) return 1;
+        if (em && !moro_target_immune(em->chara)) {
+            int notAbsorbedYet = (tgt >= 0 && tgt < 12) ? !(sMoroAbsorbedMask[actor] & (1u << tgt)) : 0;
+            if (notAbsorbedYet || sMoroAbsorbed[actor] < 120) return 1;
+        }
     }
     return 0;
+}
+
+int Port_IsMoroChr(void *chrPtr) {
+    BtlActJChr *chr = (BtlActJChr *)chrPtr;
+    BtlActJMember *m = chr ? BtlMember_GetActive(chr) : NULL;
+    return (m && moro_is_chara(m->chara)) ? 1 : 0;
+}
+
+static void moro_add_absorbed(int actor, int add);
+
+void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int isBlast) {
+    BtlActJChr *def = (BtlActJChr *)defChrPtr;
+    BtlActJChr *atk = (BtlActJChr *)atkChrPtr;
+    if (!def) return;
+    BtlActJMember *dm = BtlMember_GetActive(def);
+    BtlActJGauge *dg = BtlMember_GetActiveGauge(def);
+    if (!dm || !dg || !moro_is_chara(dm->chara)) return;
+    int ap = def->player;
+    if (ap < 0 || ap >= 12) return;
+
+    int addStacks = isBlast ? 1 : 3;
+    moro_add_absorbed(ap, addStacks);
+
+    int dMax = *(int *)((unsigned char *)dg + 4);
+    if (dMax > 0 && dg->health < dMax) {
+        int healPct = isBlast ? 5 : 15; /* 0.5% blast, 1.5% beam hit */
+        int heal = (dMax * healPct) / 1000;
+        if (heal < (isBlast ? 400 : 1200)) heal = isBlast ? 400 : 1200;
+        int nh = dg->health + heal;
+        dg->health = (nh > dMax) ? dMax : nh;
+    }
+
+    int dp = atk ? atk->player : -1;
+    if (atk && dp >= 0 && dp < 12 && dp != ap) {
+        BtlActJMember *am = BtlMember_GetActive(atk);
+        BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
+        if (am && !moro_target_immune(am->chara)) {
+            extern long long Port_CharaPowerValue(int, int);
+            long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+            long long atkP = Port_CharaPowerValue(am->chara, am->costume);
+            int isNewVictim = !(sMoroAbsorbedMask[ap] & (1u << dp));
+            sMoroAbsorbedMask[ap] |= (1u << dp);
+            if (atkP > ownP) {
+                if (atkP > sMoroAbsorbedPower[ap]) {
+                    sMoroAbsorbedPower[ap] = atkP;
+                } else if (isNewVictim) {
+                    sMoroAbsorbedPower[ap] += atkP / 4;
+                }
+            } else if (isNewVictim && atkP > 0) {
+                if (sMoroAbsorbedPower[ap] < ownP) sMoroAbsorbedPower[ap] = ownP;
+                sMoroAbsorbedPower[ap] += atkP / 4;
+            }
+            if (ag) {
+                int aMax = *(int *)((unsigned char *)ag + 4);
+                if (aMax > dMax && isNewVictim) {
+                    int newMax = dMax + ((aMax - dMax) * 50) / 100;
+                    int hpGain = newMax - dMax;
+                    *(int *)((unsigned char *)dg + 4) = newMax;
+                    dg->health += hpGain;
+                    dMax = newMax;
+                }
+            }
+        }
+    }
+    battle_log("MORO-BEAM-ABSORB actor=%d from=%d blast=%d ki=%d stacks=%d effPower=%lld hpMax=%d",
+               ap, dp, isBlast, kiAmount, sMoroAbsorbed[ap], Port_ActorEffectivePower(ap), dMax);
 }
 
 static int roster_regen_rate10(int cid, int costume) {
@@ -570,7 +639,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     }
 
     int actAtk = BtlAct_GetCurrent(atk);
-    int isGrabOnly = (actAtk >= 0xB4 && actAtk <= 0xBC);
+    int isGrabOnly = (kind == 0x55 || kind == 0x56 || (actAtk >= 0xB4 && actAtk <= 0xBC));
 
     if (isGrabOnly) {
         Port_SpecialCopyOnAttack(atk, def);
@@ -583,7 +652,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     }
     if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
 
-    int isGrab = (actAtk >= 0xB4 && actAtk <= 0xBC);
+    int isGrab = isGrabOnly;
     int kiSteal = isGrab ? 20000 : (heavy ? 3500 : 1000);
     int dKi = *(int *)((unsigned char *)dg + 12);
     int aKi = *(int *)((unsigned char *)ag + 12);
@@ -937,7 +1006,7 @@ void Port_FormExhaustionTick(void) {
                               (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                                norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
                                cid == 365 || cid == 366 || cid == 384 || cid == 407 ||
-                               cid == 411 || cid == 430 || cid == 433 || cid == 534));
+                               cid == 411 || cid == 423 || cid == 430 || cid == 433 || cid == 534));
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
@@ -1474,7 +1543,11 @@ void Port_FormExhaustionTick(void) {
                     sExhaustionPendingChara[i] = cid;
                     fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) queued collapse to slot %d (chara %d) [HP: %d%%]\n",
                             i, cid, foundSlot, targetDest, hpPct);
+                } else {
+                    sExhaustionRollCooldown[i] = 180;
                 }
+            } else {
+                sExhaustionRollCooldown[i] = 180;
             }
         }
     }
