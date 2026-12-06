@@ -18,6 +18,7 @@ static int sZamasLastHp[12];
 static int sZamasLastCid[12];
 static int sZamasRegenAcc[12];
 static int sZamasCorruptTried[12];
+static int sMoroAuraFrame[12];
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -70,9 +71,61 @@ void Port_FormExhaustionReset(void) {
         sZamasLastCid[i] = -1;
         sZamasRegenAcc[i] = 0;
         sZamasCorruptTried[i] = 0;
+        sMoroAuraFrame[i] = 0;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
+}
+
+static int moro_is_chara(int cid) {
+    return cid == 389 || cid == 390 || cid == 391 || cid == 224 || cid == 225 || cid == 226;
+}
+
+static int roster_regen_rate10(int cid, int costume) {
+    if (cid == 359 && costume == 0) return 25; /* Zamas Inmortal: 2.5%/s */
+    if (cid == 360) return (costume == 1 || costume == 3) ? 15 : 20; /* Zamas Fusion: 2.0%/s Manga, 1.5%/s Anime */
+    if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
+        (cid >= 291 && cid <= 294) || (cid >= 461 && cid <= 464)) return 10; /* Super/Kid/Zen Buu: 1.0%/s */
+    if (cid == 112 || cid == 113) return 7; /* Buu Gordo / Evil Buu: 0.7%/s */
+    if (cid == 256 || cid == 259) return 5; /* Majin Kuu / Majin Duu: 0.5%/s */
+    if ((cid >= 105 && cid <= 108) || cid == 128 || cid == 588 ||
+        cid == 390 || cid == 391 || cid == 225 || cid == 226) return 5; /* Cell, Metal Cooler, Moro 73/UI: 0.5%/s */
+    if (cid == 22 || cid == 23 || cid == 244 || cid == 444 || cid == 406 || cid == 407) return 3; /* Piccolo: 0.3%/s */
+    return 0;
+}
+
+void Port_MoroOnHit(void *atkPtr, void *defPtr, int kind) {
+    BtlActJChr *atk = (BtlActJChr *)atkPtr;
+    BtlActJChr *def = (BtlActJChr *)defPtr;
+    if (!atk || !def || atk == def || atk->player == def->player) return;
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    BtlActJMember *am = BtlMember_GetActive(atk);
+    BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
+    BtlActJGauge *dg = BtlMember_GetActiveGauge(def);
+    if (!am || !ag || !dg || ag->health <= 0 || !moro_is_chara(am->chara)) return;
+
+    int heavy = (kind != 0);
+    int kiSteal = heavy ? 3500 : 2000;
+    int dKi = *(int *)((unsigned char *)dg + 12);
+    int aKi = *(int *)((unsigned char *)ag + 12);
+    int taken = (dKi >= kiSteal) ? kiSteal : dKi;
+    if (taken > 0) {
+        *(int *)((unsigned char *)dg + 12) = dKi - taken;
+        int nKi = aKi + taken;
+        *(int *)((unsigned char *)ag + 12) = (nKi > 50000) ? 50000 : nKi;
+    }
+    int aMax = *(int *)((unsigned char *)ag + 4);
+    if (aMax > 0 && ag->health < aMax) {
+        int heal = (aMax * (heavy ? 15 : 5)) / 1000;
+        if (heal < 500) heal = 500;
+        int nh = ag->health + heal;
+        ag->health = (nh > aMax) ? aMax : nh;
+    }
+    int dp = def->player;
+    if (dp >= 0 && dp < 12) {
+        sFormStamina[dp] -= heavy ? 2500 : 1200;
+        if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
+    }
 }
 
 void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
@@ -175,16 +228,38 @@ void Port_FormExhaustionTick(void) {
                 if (newHp > 0) g->health = newHp;
             }
         }
-        /* Regeneracion continua (unidades 0.5%/s = 12000 frames): Zamas T1=2.5%/s (5), Zamas Fusion T1/T3=2%/s (4), T2/T4=1.5%/s (3) */
+        /* Regeneracion continua por personaje (unidades 0.1%/s = 60000 frames) */
         if (g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
-            int rate2x = (cid == 359 && m->costume == 0) ? 5 : (cid == 360) ? ((m->costume == 1 || m->costume == 3) ? 3 : 4) : 0;
-            if (rate2x > 0 && g->health < maxHp) {
-                sZamasRegenAcc[i] += maxHp * rate2x;
-                int add = sZamasRegenAcc[i] / 12000;
+            int rate10 = roster_regen_rate10(cid, m->costume);
+            if (rate10 > 0 && g->health < maxHp) {
+                sZamasRegenAcc[i] += maxHp * rate10;
+                int add = sZamasRegenAcc[i] / 60000;
                 if (add > 0) {
-                    sZamasRegenAcc[i] -= add * 12000;
+                    sZamasRegenAcc[i] -= add * 60000;
                     int nh = g->health + add;
                     g->health = (nh > maxHp) ? maxHp : nh;
+                }
+            }
+            /* Aura de drenaje magico de Moro (389..391): drena Ki y stamina de forma al rival activo */
+            if (moro_is_chara(cid)) {
+                sMoroAuraFrame[i]++;
+                if (sMoroAuraFrame[i] >= 60) {
+                    sMoroAuraFrame[i] = 0;
+                    extern s32 BtlOpp_GetPlayer(BtlActJChr *);
+                    int oppIdx = BtlOpp_GetPlayer(chr);
+                    BtlActJChr *opp = (oppIdx >= 0 && oppIdx < 12 && oppIdx != i) ? BtlChar_Get(oppIdx) : NULL;
+                    BtlActJGauge *og = opp ? BtlMember_GetActiveGauge(opp) : NULL;
+                    if (og && og->health > 0) {
+                        int oKi = ct_read(og, 12);
+                        int drainKi = (oKi >= 1000) ? 1000 : oKi;
+                        if (drainKi > 0) {
+                            *(int *)((unsigned char *)og + 12) = oKi - drainKi;
+                            int mKi = ct_read(g, 12) + drainKi;
+                            *(int *)((unsigned char *)g + 12) = (mKi > 50000) ? 50000 : mKi;
+                        }
+                        sFormStamina[oppIdx] -= 800;
+                        if (sFormStamina[oppIdx] < 0) sFormStamina[oppIdx] = 0;
+                    }
                 }
             }
         }

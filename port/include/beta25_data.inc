@@ -46,7 +46,7 @@ static const Beta25ChrInfo sBeta25Roster[B25_DLC_COUNT] = {
     { 192, 702, 4, "Black Goku Rose[55]", "550B" },
     { 193, 728, 4, "Trunks Super Saiyajin Rage[55]", "250B" },
     { 194, 754, 4, "Zamas[20]", "10.000M" },
-    { 195, 780, 4, "Zamas (Fusion)[55]", "1T" },
+    { 195, 780, 4, "Zamas (Fusion)[55]", "15.000B" },
     { 196, 806, 4, "Gran Mono Turles[7]", "240.000-8.000M-240.000-4.8M" },
     { 197, 832, 4, "Vegito SuperSaiyajin Dios[160]", "100.000B" },
     { 198, 858, 4, "Goku Blue Kaioken[80]", "12.000B" },
@@ -103,7 +103,7 @@ static const Beta25ChrInfo sBeta25Roster[B25_DLC_COUNT] = {
     { 249, 2184, 4, "Daishinkan[160]", "500T-1000T" },
     { 250, 2210, 4, "Hearts[80]", "50.000B" },
     { 251, 2236, 4, "Cell Max Perfecto[160]", "2.5T" },
-    { 252, 2262, 4, "Zamasu Fusion Corrupta[160]", "1.5T" },
+    { 252, 2262, 4, "Zamasu Fusion Corrupta[160]", "120.000B" },
 };
 
 static const Beta25ChrInfo *b25_find(int cid) {
