@@ -310,7 +310,7 @@ static int b25_is_gohan_dbs(int c) {
 }
 static int b25_dbs_remap_costume(int chara, int costume) {
     if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara)) {
-        if (costume == 1 || costume == 5 || costume == 6) return 0; /* Color 2, 6, 7 use Color 1 model */
+        if (costume == 1 || costume == 5 || costume == 6 || costume == 7) return 0; /* Color 2, 6, 7, 8 use Color 1 model */
         if (costume == 4) return 1; /* Color 5 uses old Color 2 model */
     }
     if ((chara == 422 || chara == 377 || chara == 401 || chara == 425) && costume >= 5) {
@@ -439,7 +439,7 @@ int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
-if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (b25_is_goku_dbs(chara) || b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
+if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (b25_is_goku_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
 if (chara == 73 || chara == 314 || chara == 315 || chara == 199 || chara == 329) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 159 || chara == 160 || chara == 163 || chara == 281) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 3 && chara <= 6) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
@@ -1108,7 +1108,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     } else if (id >= 330 && id <= 450 && Port_HasBeta25DLC()) {
         /* Complete Beta 2.5 Latino roster blocks matching the video order (never mixed into Beta 8 cells) */
         static const int b25_goku_z[]     = { 408, 396, 397, 330 };
-        static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363 };
+        static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363, 364 };
         static const int b25_goku_ui[]    = { 422, 377, 401 };
         static const int b25_vegeta_dbs[] = { 423, 346, 424, 348, 349, 366 };
         static const int b25_trunks_dbs[] = { 445, 446, 549, 556, 550 };
@@ -1136,7 +1136,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_apes[]       = { 345, 334, 339, 340, 341, 353, 361 };
         switch (id) {
         case 408: src = b25_goku_z;     n = 4; break;
-        case 418: src = b25_goku_dbs;   n = 7; break;
+        case 418: src = b25_goku_dbs;   n = 8; break;
         case 422: src = b25_goku_ui;    n = 3; break;
         case 423: src = b25_vegeta_dbs; n = 6; break;
         case 445: src = b25_trunks_dbs; n = 5; break;
@@ -1399,8 +1399,8 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
     if (b25_is_vegeta_dbs(source)) return b25_is_goku_dbs(candidate);
     if (source == 367 || source == 368 || source == 552) return candidate == 369 || candidate == 370 || candidate == 400 || candidate == 553;
     if (source == 369 || source == 370 || source == 400 || source == 553) return candidate == 367 || candidate == 368 || candidate == 552;
-    if (source == 359 || source == 355 || source == 357) return candidate == 351 || candidate == 352;
-    if (source == 351 || source == 352) return candidate == 359 || candidate == 355 || candidate == 357;
+    if (source == 359) return candidate == 426 || candidate == 355 || candidate == 357;
+    if (source == 426 || source == 355 || source == 357) return candidate == 359;
     if (source == 578) return candidate == 579;
     if (source == 579) return candidate == 578;
     return 0;
@@ -1423,8 +1423,8 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
         ((partner == 367 || partner == 368 || partner == 552) && (source == 369 || source == 370 || source == 400 || source == 553))) {
         if (result == 206 || result == 371) return 371;
     }
-    if (((source == 359 || source == 355 || source == 357) && (partner == 351 || partner == 352)) ||
-        ((partner == 359 || partner == 355 || partner == 357) && (source == 351 || source == 352))) {
+    if ((source == 359 && (partner == 426 || partner == 355 || partner == 357)) ||
+        (partner == 359 && (source == 426 || source == 355 || source == 357))) {
         if (result == 195 || result == 360) return 360;
     }
     if (((source==3 && partner==23)||(source==23 && partner==3)) && result==51) return 247;
@@ -1634,8 +1634,9 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   int k;
   if(target<0||target==255)return target;
   /* Color 2 y 7 (costume 1 y 6) de Goku Super, Vegeta Super & Gohan DBS stops before top form */
-  if((costume==1||costume==6)&&b25_is_goku_dbs(source)&&target==198)return 255;
-  if((costume==1||costume==6)&&b25_is_vegeta_dbs(source)&&target==201)return 255;
+  if((costume==1||costume==2||costume==6||costume==7)&&b25_is_goku_dbs(source)&&target==198)return 255;
+  if((costume==1||costume==2||costume==6)&&b25_is_vegeta_dbs(source)&&target==201)return 255;
+  if(costume<5&&b25_is_goku_dbs(source)&&target==199)return 255;
   if(costume==1&&source>=440&&source<=443&&target==246)return 255;
   if(source==352&&costume!=1&&target==551)return 255;
   if(source==368&&costume!=1&&target==552)return 255;
@@ -1646,7 +1647,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   /* Block Vegeta Super from transforming into Vegeta Mega Instinto (slot 72 -> 425) unless costume 5/6 */
   if(b25_is_vegeta_dbs(source)&&costume<5&&target==72)return 255;
   /* Block Goku Super from transforming into UI/MUI (slots 83/212/236 -> 422/377/401) unless costume 5/6 */
-  if(b25_is_goku_dbs(source)&&costume<5&&(target==83||target==212||target==236||target==422||target==377||target==401))return 255;
+  if(b25_is_goku_dbs(source)&&(costume<5||costume==7)&&(target==83||target==212||target==236||target==422||target==377||target==401))return 255;
   /* Block Freezer from transforming into Black Freezer (slot 239 -> 404 is separate) */
   if(source>=435&&source<=439&&target==239)return 255;
   if(target>=165&&target<=252)return target-165+330;
@@ -2003,7 +2004,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   /* Inject one-step-down (slot 2) and two-step-down/mid form (slot 1, if free) for 330..450 */
   {
    static const struct { int id; unsigned char prev1, prev2; } b25p[] = {
-    {363,179,167},{344,167, 74},{401,212,179},{377, 83,167},{366,184,183},{349,183, 63},{357,190,255},
+    {363,179,167},{364,179,167},{344,167, 74},{401,212,179},{377, 83,167},{366,184,183},{349,183, 63},{357,190,255},
     {382,216,215},{381,215,255},{370,235,255},{391,225,255},{405,238,229},{387,223,255},{368,202,255},
     {407,241,255},{358,189, 40},{430,177, 52},{342,166, 52},{384, 62, 59},{433, 58, 53},{432, 59, 53},
     {439, 94, 93},{411, 21, 18},{443, 19, 18},{330,232,231}
@@ -2021,13 +2022,16 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    for(j=0;j<4;j++)if(p[0x98+j]==72){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
   }
   /* Also ensure Goku Super chain never keeps UI/MUI slots (83=422, 212=377, 236=401) in BtlParam unless costume 5/6 */
-  if(b25_is_goku_dbs(source)&&costume<5){
+  if(b25_is_goku_dbs(source)&&(costume<5||costume==7)){
    for(j=0;j<4;j++)if(p[0x98+j]==83||p[0x98+j]==212||p[0x98+j]==236){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
   }
-  /* Color 2 y 7 (costume 1 y 6) of Goku Super, Vegeta Super & Gohan DBS stops before top form */
-  if((costume==1||costume==6)&&(b25_is_goku_dbs(source)||b25_is_vegeta_dbs(source))){
+  /* Color 2, 3, 7 (y 8 en Goku) detienen Blue Kaioken / Blue Evolution */
+  if(((costume==1||costume==2||costume==6||costume==7)&&b25_is_goku_dbs(source))||((costume==1||costume==2||costume==6)&&b25_is_vegeta_dbs(source))){
    int blk=b25_is_goku_dbs(source)?198:201;
    for(j=0;j<4;j++)if(p[0x98+j]==blk){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
+  }
+  if(costume<5&&b25_is_goku_dbs(source)){
+   for(j=0;j<4;j++)if(p[0x98+j]==199){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
   }
   if(costume==1&&(source>=440&&source<=443)){
    for(j=0;j<4;j++)if(p[0x98+j]==246){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
@@ -2035,10 +2039,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   /* Costumes 5 and 6: UI branch for Goku Super and UE branch for Vegeta Super */
   if(costume==5||costume==6){
    if(source==344){
-    if(costume==6){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
-    else{p[0x99]=83;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;}
+    if(costume==6){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0x99]=199;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
+    else{p[0x99]=83;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9a]=199;p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;}
    }
-   if(source==363||source==364){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+   if(source==363){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+   if(source==364){p[0x98]=83;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0x99]=179;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=167;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
    if(source==422){unsigned char bk=(costume==5)?198:179;p[0x98]=212;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=236;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9a]=bk;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
    if(source==377){unsigned char bk=(costume==5)?198:179;p[0x98]=236;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=bk;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=83;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
    if(source==401){unsigned char bk=(costume==5)?198:179;p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=bk;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=212;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=83;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
@@ -2048,6 +2053,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    }
    if(source==366){p[0x98]=72;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
    if(source==425){unsigned char bk=(costume==5)?201:184;p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=bk;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=60;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
+  }
+  /* Traje 8 (costume == 7) de Goku Super: copia del Traje 2 pero con acceso exclusivo a Blue Perfecto (364) */
+  if(costume==7){
+   if(source==344){p[0x98]=199;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=167;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0xac]=0;}
+   if(source==364){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=179;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=167;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
   }
   /* Piccolo (Super) Traje 2 (costume == 1): sin transformaciones de Definitivo ni Orange */
   if(source==444&&costume==1){
@@ -2064,9 +2074,9 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=204;p[0xBA]=204;
   }else if(source==369||source==370||source==400){
    p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=202;p[0xBA]=202;
-  }else if(source==359||source==355||source==357){
-   p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=186;p[0xBA]=186;
-  }else if(source==351||source==352){
+  }else if(source==359){
+   p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=190;p[0xBA]=190;
+  }else if(source==426||source==355||source==357){
    p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=194;p[0xBA]=194;
   }
  }
@@ -2183,9 +2193,10 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
- if((costume==1||costume==6)&&b25_is_goku_dbs(base)&&target==363)return 0;
- if(b25_is_goku_dbs(base)&&costume<5&&(target==422||target==377||target==401))return 0;
- if((costume==1||costume==6)&&b25_is_vegeta_dbs(base)&&target==366)return 0;
+ if((costume==1||costume==2||costume==6||costume==7)&&b25_is_goku_dbs(base)&&target==363)return 0;
+ if(costume<5&&b25_is_goku_dbs(base)&&target==364)return 0;
+ if(b25_is_goku_dbs(base)&&(costume<5||costume==7)&&(target==422||target==377||target==401))return 0;
+ if((costume==1||costume==2||costume==6)&&b25_is_vegeta_dbs(base)&&target==366)return 0;
  if(b25_is_vegeta_dbs(base)&&costume<5&&target==425)return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
  if((base==351||base==352)&&costume!=1&&target==551)return 0;
@@ -2303,7 +2314,7 @@ if(sx_find(id)!=NULL)return sx_find(id)->owner;
 if(id>=330&&id<=450){
     switch(id){
     case 330: case 396: case 397: return 408;
-    case 419: case 420: case 421: case 332: case 344: case 363: return 418;
+    case 419: case 420: case 421: case 332: case 344: case 363: case 364: return 418;
     case 377: case 401: return 422;
     case 346: case 424: case 348: case 349: case 366: return 423;
     case 446: case 354: case 358: return 445;
@@ -2375,7 +2386,7 @@ if(c==596||c==597)return slot==0||slot==4;
 {const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
-if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if((b25_is_goku_dbs(c)||b25_is_vegeta_dbs(c))&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
+if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
 if((c==159||c==160||c==163||c==281)&&slot>=0&&slot<5)return 1;
 if((c>=3&&c<=6)&&slot>=0&&slot<6)return B8CostumeSelectable(c,slot);
 if((c>=17&&c<=19||c==21)&&slot>=0&&slot<4)return 1;
