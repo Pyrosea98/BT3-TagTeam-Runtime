@@ -26,6 +26,7 @@ static int sBrolyFury[12];
 static int sHildeAdapt[12];
 static int sSpecialHitBy[12];
 static long long sCopiedPower[12];
+static int sCopiedChara[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -136,6 +137,7 @@ void Port_FormExhaustionReset(void) {
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sCopiedPower[i] = 0;
+        sCopiedChara[i] = -1;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
@@ -322,7 +324,10 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     long long ownP = Port_CharaPowerValue(am->chara, am->costume);
     long long defP = Port_CharaPowerValue(dm->chara, dm->costume);
     if (defP > ownP && defP > sCopiedPower[ap]) {
+        extern void BtlCharSnd_PlayCommon(void *, int);
+        extern void BtlChar_SetFxBit(void *, int);
         sCopiedPower[ap] = defP;
+        sCopiedChara[ap] = dm->chara;
         int aKi = *(int *)((unsigned char *)ag + 12) + 20000;
         *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
         int aMax = *(int *)((unsigned char *)ag + 4);
@@ -330,9 +335,18 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
             int nh = ag->health + (aMax / 10);
             ag->health = (nh > aMax) ? aMax : nh;
         }
+        BtlCharSnd_PlayCommon(atk, 0x52);
+        BtlChar_SetFxBit(atk, 0x38);
         battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld",
                    ap, am->chara, dm->chara, defP);
     }
+}
+
+int Port_SpecialCopiedChara(int actor) {
+    if (actor < 0 || actor >= 12 || sCopiedChara[actor] < 0) return -1;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    return (m && copy_grab_chara(m->chara)) ? sCopiedChara[actor] : -1;
 }
 
 void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {

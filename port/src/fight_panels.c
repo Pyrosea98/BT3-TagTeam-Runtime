@@ -209,7 +209,15 @@ static void read_actors(FpState *st){
   a->blast=rd(m,0x54);a->blastMax=rd(m,0x58);a->maxPower=rd(m,0x5c);a->poweredUp=BtlChar_TestFlag(c,6);a->player=Port_TargetHuman(i)?rd(c,4)+1:0;a->team=Port_Team(i);a->fusionSeconds=Port_FusionClockSeconds(i);a->fusionMove=a->fusionAttack=-1;a->fusionSwap=0;
   {extern int Port_FusionControlPads(int,int*,int*),Port_FusionControlSeconds(int);if(Port_FusionControlPads(i,&a->fusionMove,&a->fusionAttack)){a->player=a->fusionAttack+1;a->fusionSwap=Port_FusionControlSeconds(i);}}
 
-  snprintf(a->name,sizeof(a->name),"%s",Port_CharaName(a->chara));
+  {
+   extern int Port_SpecialCopiedChara(int);
+   int copied = Port_SpecialCopiedChara(i);
+   if (copied >= 0) {
+    snprintf(a->name,sizeof(a->name),"%s [+%s]",Port_CharaName(a->chara),Port_CharaName(copied));
+   } else {
+    snprintf(a->name,sizeof(a->name),"%s",Port_CharaName(a->chara));
+   }
+  }
   {extern void Port_ReviveHud(int,int*,int*,int*,int*);Port_ReviveHud(i,&a->reviveTarget,&a->reviveProgress,&a->reviveRecovering,&a->reviveInsufficient);}
   {extern void Port_AssistHud(int,int*,int*,int*);Port_AssistHud(i,&a->assistKind,&a->assistState,&a->assistHelpers);}
   {extern int Port_FusionReadyMask(void GAME_PTR),Port_FusionConsentHud(int),Port_FusionClockProgress(int);a->fusionReadyMask=Port_FusionReadyMask(c);a->fusionAccept=Port_FusionConsentHud(i);a->fusionProgress=Port_FusionClockProgress(i);}

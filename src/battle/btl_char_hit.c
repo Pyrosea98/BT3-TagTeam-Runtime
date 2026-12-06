@@ -1564,12 +1564,6 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
     BtlChar_ClearFlag(atk, 0x8A);
     BtlChar_SetHeldFlag(atk, 0x5B);
-#ifdef PORT
-    if (kind == 0x55 || kind == 0x56) {
-        extern void Port_BattleAttackLog(int,int,int,int,int);
-        Port_BattleAttackLog(12, atk->player, def->player, 9, react);
-    }
-#endif
     if (st & 2) {
         BtlChar_SetFlag(atk, 0x71);
     }
