@@ -319,7 +319,7 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
             }
             if (ag) {
                 int aMax = *(int *)((unsigned char *)ag + 4);
-                if (aMax > dMax && isNewVictim) {
+                if (aMax > dMax) {
                     int newMax = dMax + ((aMax - dMax) * 50) / 100;
                     int hpGain = newMax - dMax;
                     *(int *)((unsigned char *)dg + 4) = newMax;
@@ -738,7 +738,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
             if (sMoroAbsorbedPower[ap] < ownP) sMoroAbsorbedPower[ap] = ownP;
             sMoroAbsorbedPower[ap] += defP / 4;
         }
-        if (dMax > aMax && isNewVictim) {
+        if (dMax > aMax) {
             int newMax = aMax + ((dMax - aMax) * 50) / 100;
             int hpGain = newMax - aMax;
             *(int *)((unsigned char *)ag + 4) = newMax;
