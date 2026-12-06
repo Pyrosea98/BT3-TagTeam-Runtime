@@ -46,7 +46,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 542,  23, 4, "Saonel (U.6)",                      "57MM",   375000, 100000, 100000, 7,  -1 },
     { 543,  23, 2, "Pirina (U.6)",                      "57MM",   375000, 100000, 100000, 7,  -1 },
     { 544, 100, 2, "Dyspo (U.11)",                      "250B",   1000000, 100000, 100000, 7,  -1 },
-    { 545,  24, 4, "Seven Three",                       "88MM",   425000, 100000, 100000, 7,  -1 },
+    { 545,  24, 7, "Seven Three",                       "4MM",    450000, 100000, 100000, 7,  -1 },
     { 546,  86, 1, "Saganbo",                           "2B",     795000, 100000, 100000, 7,  -1 },
     /* 547..548: Gammas (after Cell Max) */
     { 547, 101, 1, "Gamma 1",                           "400B",   1000000, 100000, 100000, 7,  -1 },
@@ -124,6 +124,9 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     }
     if (chara >= 557 && c >= 4) {
         c = 0;
+    }
+    if (chara == 545) {
+        c = (costume <= 3) ? 0 : (costume <= 6) ? (costume - 3) : 0;
     }
     if (chara == 586 || chara == 587 || chara == 588) {
         c = 0;

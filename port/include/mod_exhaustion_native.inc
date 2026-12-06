@@ -25,6 +25,7 @@ static int sMoroLastMilestone[12];
 static int sBrolyFury[12];
 static int sHildeAdapt[12];
 static int sSpecialHitBy[12];
+static long long sCopiedPower[12];
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -84,6 +85,7 @@ void Port_FormExhaustionReset(void) {
         sBrolyFury[i] = 0;
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
+        sCopiedPower[i] = 0;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
@@ -91,6 +93,47 @@ void Port_FormExhaustionReset(void) {
 
 static int moro_is_chara(int cid) {
     return cid == 389 || cid == 390 || cid == 391 || cid == 224 || cid == 225 || cid == 226;
+}
+
+static int moro_target_immune(int cid) {
+    /* Angeles, Dioses de la Destruccion, Majins y Androides/Artificiales son inmunes a Moro */
+    if (cid == 343 || cid == 413 || cid == 414 || cid == 429 || cid == 178 || cid == 248 || cid == 249) return 1; /* Angeles */
+    if (cid == 60 || cid == 428 || cid == 374 || cid == 209) return 1; /* Dioses de la Destruccion */
+    if ((cid >= 112 && cid <= 117) || (cid >= 291 && cid <= 294) || (cid >= 461 && cid <= 464) || cid == 256 || cid == 259) return 1; /* Majins */
+    if ((cid >= 16 && cid <= 20) || (cid >= 134 && cid <= 138) || (cid >= 523 && cid <= 527) ||
+        cid == 128 || cid == 588 || cid == 545 || cid == 547 || cid == 548) return 1; /* Androides / Artificiales */
+    return 0;
+}
+
+static int copy_grab_chara(int cid) {
+    return cid == 545 || cid == 390 || cid == 225;
+}
+
+int Port_ActorNeedsGrabCopy(int actor) {
+    if (actor < 0 || actor >= 12) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return 0;
+    if (copy_grab_chara(m->chara)) {
+        extern long long Port_CharaPowerValue(int, int);
+        long long myP = Port_CharaPowerValue(m->chara, m->costume);
+        if (sCopiedPower[actor] > myP) myP = sCopiedPower[actor];
+        int tgt = Port_CamTarget(actor);
+        BtlActJChr *en = (tgt >= 0 && tgt < 12 && tgt != actor) ? BtlChar_Get(tgt) : NULL;
+        BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
+        if (em) {
+            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            if (sCopiedPower[actor] == 0 || enP > myP) return 1;
+        }
+        return 0;
+    }
+    if (moro_is_chara(m->chara) && sMoroAbsorbed[actor] < 30) {
+        int tgt = Port_CamTarget(actor);
+        BtlActJChr *en = (tgt >= 0 && tgt < 12 && tgt != actor) ? BtlChar_Get(tgt) : NULL;
+        BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
+        if (em && !moro_target_immune(em->chara)) return 1;
+    }
+    return 0;
 }
 
 static int roster_regen_rate10(int cid, int costume) {
@@ -109,12 +152,12 @@ static int roster_regen_rate10(int cid, int costume) {
 static void moro_add_absorbed(int actor, int add) {
     if (actor < 0 || actor >= 12 || add <= 0) return;
     sMoroAbsorbed[actor] += add;
-    if (sMoroAbsorbed[actor] > 100) sMoroAbsorbed[actor] = 100;
-    int ms = sMoroAbsorbed[actor] / 25;
+    if (sMoroAbsorbed[actor] > 140) sMoroAbsorbed[actor] = 140;
+    int ms = sMoroAbsorbed[actor] / 28;
     if (ms > sMoroLastMilestone[actor]) {
         sMoroLastMilestone[actor] = ms;
         battle_log("MORO-ABSORB actor=%d stacks=%d atkBonus=+%d%% defBonus=-%d%%",
-                   actor, sMoroAbsorbed[actor], sMoroAbsorbed[actor] / 2, sMoroAbsorbed[actor] / 5);
+                   actor, sMoroAbsorbed[actor], sMoroAbsorbed[actor] / 2, (sMoroAbsorbed[actor] * 25) / 140);
     }
 }
 
@@ -154,6 +197,17 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
         if (am) {
+            if (copy_grab_chara(am->chara) && sCopiedPower[hitIdx] > 0) {
+                extern long long Port_CharaPowerValue(int, int);
+                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                if (sCopiedPower[hitIdx] > ownP) {
+                    float mult = PS_Strength(sCopiedPower[hitIdx], 2) / PS_Strength(ownP > 0 ? ownP : 1, 2);
+                    if (mult > 1.0f) {
+                        if (mult > 6.0f) mult = 6.0f;
+                        amount = (int)((float)amount * mult);
+                    }
+                }
+            }
             if (broly_tier(am->chara) > 0 && sBrolyFury[hitIdx] > 0) {
                 int pct = (broly_tier(am->chara) == 2) ? (sBrolyFury[hitIdx] * 60 / 100) : (sBrolyFury[hitIdx] / 2);
                 amount = (int)((long long)amount * (100 + pct) / 100);
@@ -166,8 +220,19 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
         }
     }
+    if (dm && copy_grab_chara(dm->chara) && sCopiedPower[defSide] > 0) {
+        extern long long Port_CharaPowerValue(int, int);
+        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        if (sCopiedPower[defSide] > ownP) {
+            float mult = PS_Strength(sCopiedPower[defSide], 2) / PS_Strength(ownP > 0 ? ownP : 1, 2);
+            if (mult > 1.0f) {
+                if (mult > 4.0f) mult = 4.0f;
+                amount = (int)((float)amount / mult);
+            }
+        }
+    }
     if (dm && moro_is_chara(dm->chara) && sMoroAbsorbed[defSide] > 0) {
-        amount = (int)((long long)amount * (100 - sMoroAbsorbed[defSide] / 5) / 100);
+        amount = (int)((long long)amount * (100 - (sMoroAbsorbed[defSide] * 25) / 140) / 100);
     }
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
@@ -251,7 +316,36 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         }
     }
 
+    int actAtk = BtlAct_GetCurrent(atk);
+    int isThrowOrTech = (kind != 0) || (actAtk >= 0xB4 && actAtk <= 0xBC);
+
+    /* Seven-Three (545) y Moro 73 (390): al agarrar o conectar tecnica copian el nivel de poder del rival mas fuerte */
+    if (copy_grab_chara(am->chara) && isThrowOrTech && ap >= 0 && ap < 12) {
+        BtlActJMember *dmCopy = BtlMember_GetActive(def);
+        if (dmCopy) {
+            extern long long Port_CharaPowerValue(int, int);
+            long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+            long long defP = Port_CharaPowerValue(dmCopy->chara, dmCopy->costume);
+            if (defP > ownP && defP > sCopiedPower[ap]) {
+                sCopiedPower[ap] = defP;
+                int aKi = *(int *)((unsigned char *)ag + 12) + 20000;
+                *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+                int aMax = *(int *)((unsigned char *)ag + 4);
+                if (aMax > 0 && ag->health < aMax) {
+                    int nh = ag->health + (aMax / 10);
+                    ag->health = (nh > aMax) ? aMax : nh;
+                }
+                battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld",
+                           ap, am->chara, dmCopy->chara, defP);
+            }
+        }
+    }
+
     if (!moro_is_chara(am->chara)) return;
+    {
+        BtlActJMember *dmMoro = BtlMember_GetActive(def);
+        if (dmMoro && moro_target_immune(dmMoro->chara)) return;
+    }
     if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
 
     int kiSteal = heavy ? 3500 : 1000;
@@ -396,8 +490,9 @@ void Port_FormExhaustionTick(void) {
                     extern s32 BtlOpp_GetPlayer(BtlActJChr *);
                     int oppIdx = BtlOpp_GetPlayer(chr);
                     BtlActJChr *opp = (oppIdx >= 0 && oppIdx < 12 && oppIdx != i) ? BtlChar_Get(oppIdx) : NULL;
+                    BtlActJMember *om = opp ? BtlMember_GetActive(opp) : NULL;
                     BtlActJGauge *og = opp ? BtlMember_GetActiveGauge(opp) : NULL;
-                    if (og && og->health > 0) {
+                    if (og && og->health > 0 && (!om || !moro_target_immune(om->chara))) {
                         int oKi = ct_read(og, 12);
                         int drainKi = (oKi >= 1000) ? 1000 : oKi;
                         if (drainKi > 0) {
@@ -571,7 +666,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
-                        sExhaustionCharaCooldown[cid] = (is_full_control || is_experienced_ssj1 || is_experienced_ssj2 || is_experienced_ssj3 || is_experienced_kaioken) ? 300 : 450; /* 10s mastered / 15s standard */
+                        sExhaustionCharaCooldown[cid] = 2400; /* 40 segundos antes de poder volver a la forma desgastada */
                         sExhaustedActor[i] = 1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;

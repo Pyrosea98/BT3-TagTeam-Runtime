@@ -929,6 +929,11 @@ static const char *costume_power_override(int chara, int costume) {
     if (chara == 528 && costume == 1) return "12.000B";
     if (chara == 445) return "110M";
     if (chara == 446) return "5.5MM";
+    if (chara == 545) {
+        if (costume == 1) return "20MM";
+        if (costume == 2) return "50MM";
+        if (costume >= 3 && costume <= 6) return "88MM";
+    }
     /* Bardock (73, 314, 315, 199, 329): Traje 3 (c2), Traje 4 (c3), Traje 5 (c4) */
     if (costume == 2) {
         if (chara == 73)  return "50.000";
@@ -982,6 +987,12 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 445) return 150000;
     if (chara == 446) return 260000;
     if (chara == 359 && costume != 0) return 200000;
+    if (chara == 545) {
+        if (costume == 1) return 460000;
+        if (costume == 2) return 470000;
+        if (costume >= 3 && costume <= 6) return 480000;
+        return 450000;
+    }
     if (costume == 2) {
         if (chara == 73)  return 60000;
         if (chara == 314) return 100000;
@@ -2319,6 +2330,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
     if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
     if (currentChara == 389 && costume >= 1) return 0;
+    if (currentChara == 390 && costume >= 1 && targetChara == 391) return 0;
     if ((currentChara >= 31 && currentChara <= 33) && targetChara == 589 && costume != 2) return 0;
     if (currentChara == 75) {
         if (costume == 0) return 0;

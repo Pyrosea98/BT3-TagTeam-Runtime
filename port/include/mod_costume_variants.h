@@ -170,6 +170,9 @@ static inline int cv_file_id(int chara, int costume, int damaged, int kind) {
     const CostumeVariantEntry *v = cv_find(chara, costume);
     int base;
     if (v == NULL || v->variantIdx < 0) return -1;
+    if ((v->variantIdx == 28 || v->variantIdx == 29) && (kind == 1 || kind == 2)) {
+        return 0x43000000 | (11400 + (v->variantIdx - 28) * 2 + (kind == 2 ? 1 : 0));
+    }
     base = 11000 + v->variantIdx * 4;
     if (kind == 0) return 0x43000000 | (base + (damaged ? 1 : 0));
     if (kind == 4) return 0x43000000 | (base + 2);
