@@ -44,6 +44,7 @@ static void battle_log(const char *fmt, ...) {
     vfprintf(sBattleLogFp, fmt, ap);
     va_end(ap);
     fputc('\n', sBattleLogFp);
+    fflush(sBattleLogFp);
     if ((sBattleLogFrame % 60) == 0 || fmt[0] == 'S' || fmt[0] == 'C' || fmt[0] == 'T') {
         fflush(sBattleLogFp);
     }
