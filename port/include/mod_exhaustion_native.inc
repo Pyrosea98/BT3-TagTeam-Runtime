@@ -68,8 +68,17 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
             if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
                 int curKi = *(int *)((unsigned char *)bg + 12);
                 if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
+                    if (sCopiedBonus[a] > 0) gain += 20;
                     int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
+                    int nk = curKi + mGain;
                     *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
                 }
             }
@@ -377,8 +386,17 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
             if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
                 int curKi = *(int *)((unsigned char *)bg + 12);
                 if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
+                    if (sCopiedBonus[a] > 0) gain += 20;
                     int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
+                    int nk = curKi + mGain;
                     *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
                 }
             }
@@ -561,12 +579,12 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
             aMax = newMax;
         }
         if (dMax > 0 && dg->health > 1) {
-            int lifeDrain = (dMax * 8) / 100;
+            int lifeDrain = (dMax * 7) / 100;
             if (lifeDrain >= dg->health) lifeDrain = dg->health - 1;
             if (lifeDrain > 0) {
                 dg->health -= lifeDrain;
                 if (aMax > 0 && ag->health < aMax) {
-                    int nh = ag->health + lifeDrain + (aMax * 12) / 100;
+                    int nh = ag->health + lifeDrain + (aMax * 6) / 100;
                     ag->health = (nh > aMax) ? aMax : nh;
                 }
             }
@@ -575,7 +593,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         BtlCharSnd_PlayCommon(atk, 0x52);
         BtlChar_SetFxBit(atk, 0x15);
         BtlChar_SetFxBit(atk, 0x38);
-        moro_add_absorbed(ap, isNewVictim ? 22 : 12);
+        moro_add_absorbed(ap, isNewVictim ? 18 : 10);
         battle_log("MORO-GRAB-DRAIN actor=%d victim=%d hpMax=%d effPower=%lld stacks=%d",
                    ap, dp, aMax, sMoroAbsorbedPower[ap], sMoroAbsorbed[ap]);
     } else if (aMax > 0 && ag->health < aMax) {
@@ -588,6 +606,12 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         moro_add_absorbed(ap, heavy ? 5 : 1);
     }
     if (dp >= 0 && dp < 12) {
+        extern int Port_FusionClockActive(int);
+        extern void Port_FusionDrainSeconds(int, int);
+        if (Port_FusionClockActive(dp)) {
+            int fDrain = isGrab ? 6 : (heavy ? 2 : 0);
+            if (fDrain > 0) Port_FusionDrainSeconds(dp, fDrain);
+        }
         sFormStamina[dp] -= isGrab ? 8000 : (heavy ? 2800 : 1200);
         if (sFormStamina[dp] < 0) sFormStamina[dp] = 0;
     }
@@ -607,8 +631,17 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
             if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
                 int curKi = *(int *)((unsigned char *)bg + 12);
                 if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
+                    if (sCopiedBonus[a] > 0) gain += 20;
                     int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
+                    int nk = curKi + mGain;
                     *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
                 }
             }
@@ -684,8 +717,17 @@ void Port_FormExhaustionTick(void) {
             if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
                 int curKi = *(int *)((unsigned char *)bg + 12);
                 if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0) ? 65 : 45;
+                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
+                    if (sCopiedBonus[a] > 0) gain += 20;
                     int nk = curKi + gain;
+                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
+                }
+            }
+            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
+                int curKi = *(int *)((unsigned char *)bg + 12);
+                if (curKi < 50000) {
+                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
+                    int nk = curKi + mGain;
                     *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
                 }
             }
@@ -752,8 +794,16 @@ void Port_FormExhaustionTick(void) {
                         BtlActJMember *om = opp ? BtlMember_GetActive(opp) : NULL;
                         BtlActJGauge *og = opp ? BtlMember_GetActiveGauge(opp) : NULL;
                         if (og && og->health > 0 && (!om || !moro_target_immune(om->chara))) {
+                            float *mp = (float *)BtlChar_GetPos(chr);
+                            float *op = (float *)BtlChar_GetPos(opp);
+                            float d2 = 999999.0f;
+                            if (mp && op) {
+                                float dx = mp[0] - op[0], dy = mp[1] - op[1], dz = mp[2] - op[2];
+                                d2 = dx * dx + dy * dy + dz * dz;
+                            }
                             int oKi = ct_read(og, 12);
-                            int drainKi = (oKi >= 1000) ? 1000 : oKi;
+                            int wantKi = (d2 <= 60.0f * 60.0f) ? 1000 : 500;
+                            int drainKi = (oKi >= wantKi) ? wantKi : oKi;
                             if (drainKi > 0) {
                                 *(int *)((unsigned char *)og + 12) = oKi - drainKi;
                                 int mKi = ct_read(g, 12) + drainKi;
@@ -762,10 +812,10 @@ void Port_FormExhaustionTick(void) {
                                     moro_add_absorbed(i, 1);
                                 }
                             }
-                            if (sMoroAbsorbed[i] >= 50 && og->health > 1) {
+                            if (sMoroAbsorbed[i] >= 80 && d2 <= 45.0f * 45.0f && og->health > 1) {
                                 int oMax = ct_read(og, 4);
                                 int mMax = ct_read(g, 4);
-                                int hDrain = (oMax > 0) ? (oMax / 200) : 300;
+                                int hDrain = (oMax > 0) ? (oMax / 500) : 150;
                                 if (hDrain >= og->health) hDrain = og->health - 1;
                                 if (hDrain > 0) {
                                     og->health -= hDrain;
@@ -774,6 +824,11 @@ void Port_FormExhaustionTick(void) {
                                         g->health = (nh > mMax) ? mMax : nh;
                                     }
                                 }
+                            }
+                            if ((sMoroAuraFrame[i] % 120) == 0 && d2 <= 45.0f * 45.0f) {
+                                extern int Port_FusionClockActive(int);
+                                extern void Port_FusionDrainSeconds(int, int);
+                                if (Port_FusionClockActive(oppIdx)) Port_FusionDrainSeconds(oppIdx, 1);
                             }
                             sFormStamina[oppIdx] -= 900;
                             if (sFormStamina[oppIdx] < 0) sFormStamina[oppIdx] = 0;
