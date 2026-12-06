@@ -17,7 +17,7 @@ typedef struct Beta25ChrInfo {
 
 static const Beta25ChrInfo sBeta25Roster[B25_DLC_COUNT] = {
     { 165, 0, 4, "Goku Super Saiyajin Falso[7]", "4.5M-4.5M-500.000-500.000" },
-    { 166, 26, 4, "Vegetto Super Saiyajin 2[45]", "11.000B" },
+    { 166, 26, 4, "Vegetto Super Saiyajin 2[45]", "120.000B" },
     { 167, 52, 4, "Goku Super Saiyajin Dios[55]", "100B" },
     { 168, 78, 4, "Maquin Pilaf fusion[2]", "86" },
     { 169, 104, 4, "Gran Mono Ozaru Dorado[35]", "5B" },
@@ -28,7 +28,7 @@ static const Beta25ChrInfo sBeta25Roster[B25_DLC_COUNT] = {
     { 174, 234, 4, "Gran Mono Fasha[3]", "12.000-8.000" },
     { 175, 260, 4, "Gran Mono Nappa[5]", "40.000" },
     { 176, 286, 4, "Gran Mono Bardock[5]", "100.000" },
-    { 177, 312, 4, "Vegetto Ssj Saiyajin Dios[160]", "100.000B" },
+    { 177, 312, 4, "Vegetto Ssj Saiyajin Dios[160]", "900.000B" },
     { 178, 338, 4, "Wiss[160]", "100T" },
     { 179, 364, 4, "Goku Super Saiyajin Blue[55]", "550B" },
     { 180, 390, 4, "Ozaru[3]", "860-860-860-8.000" },

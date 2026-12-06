@@ -358,6 +358,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
     { int sxId = sx_file_id(chara, costume, damaged, kind); if (sxId >= 0) return sxId; }
+    if (chara == 598) { chara = 149; costume = 0; }
     if (chara >= 330 && chara <= 417) {
         int rc = b25_dbs_remap_costume(chara, costume);
         if (chara == 351 || chara == 352 || chara == 367 || chara == 368 ||
@@ -637,6 +638,7 @@ if(Port_IsBeta25()){
  if(chara==247&&b8_mod_resource(6704,1))return (int)0x43001A30u;
  /* New normal Vegetto SSJ4 only; costume1 and logical223 retain GT art. */
  if(chara==59&&costume==0&&b8_mod_resource(6551,1))return (int)(0x43000000u+6551u);
+ if(chara==598){chara=149;costume=0;}
  int custom=b8_custom_portrait(chara);if(custom>=0)return custom;
  int i,fallback=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}if(chara<0||chara>290||costume<0||costume>7)return -1;load_portraits();
  for(i=0;i<sPortraitCount;i++)if((int)sPortraits[i].chara==chara){if((int)sPortraits[i].costume==costume)return (int)(0x40000000u|sPortraits[i].transport);if(!sPortraits[i].costume)fallback=i;}
@@ -1113,7 +1115,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_frieza_dbs[] = { 435, 436, 437, 438, 439, 350 };
         static const int b25_black[]      = { 426, 355, 357 };
         static const int b25_zamasu[]     = { 359, 360, 417 };
-        static const int b25_vegetto[]    = { 447, 448, 331, 342, 430 };
+        static const int b25_vegetto[]    = { 447, 448, 331, 598, 342, 430 };
         static const int b25_gogeta[]     = { 449, 450, 431, 432, 433, 384 };
         static const int b25_cabba[]      = { 351, 352, 551 };
         static const int b25_caulifla[]   = { 367, 368, 552 };
@@ -1141,7 +1143,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 435: src = b25_frieza_dbs; n = 6; break;
         case 426: src = b25_black;      n = 3; break;
         case 359: src = b25_zamasu;     n = 3; break;
-        case 447: src = b25_vegetto;    n = 5; break;
+        case 447: src = b25_vegetto;    n = 6; break;
         case 449: src = b25_gogeta;     n = 6; break;
         case 351: src = b25_cabba;      n = 3; break;
         case 367: src = b25_caulifla;   n = 3; break;
@@ -1958,7 +1960,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    /* Vegetto Color 1 -> Super Vegetto -> SSJ2 -> God -> Blue */
    {447, { 52,166,177,122}, {1,1,1,1}, {0,0,0,0}, {1,1,2,3}, 0},
    {448, {166,177,122, 51}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
-   {331, {177,122, 52, 51}, {1,1,0,0}, {0,0,1,1}, {1,2,1,1}, 0},
+   {331, {SX_R(598),177,122, 51}, {1,1,1,0}, {0,0,0,1}, {1,2,3,1}, 0},
    {342, {122,255,166, 51}, {1,0,0,0}, {0,0,1,1}, {2,0,1,1}, 0},
    {430, {255,255,177, 51}, {0,0,0,0}, {0,0,1,1}, {0,0,1,1}, 255},
    /* Gogeta Color 1 -> Super Gogeta -> SSJ2 -> God -> Blue -> UI/Evo (+slot4=384) */

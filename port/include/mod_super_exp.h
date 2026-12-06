@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #define SX_FIRST_ID 523
-#define SX_LAST_ID  597
-#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 75 */
+#define SX_LAST_ID  598
+#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 76 */
 #define SX_R(id)    ((unsigned char)(129 + ((id) - SX_FIRST_ID)))
 
 typedef struct {
@@ -105,6 +105,8 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     /* 596..597: Freezer (Z) Traje 1 & 5 What-If 4a Forma (30M) y 50% de Poder (60M) */
     { 596,  94, 5, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
     { 597,  94, 5, "Freezer (50% de Poder)",                     "60M",      210000,  90000, 100000, 6,  91 },
+    /* 598: Vegetto (Super) SSJ3 (usa modelo de Vegetto SSJ3 149) */
+    { 598, 149, 4, "Vegetto (Super) Super Saiyajin 3",           "480.000B", 1100000, 100000, 100000, 7, 447 },
 };
 
 static inline const SuperExpCharInfo *sx_find(int chara) {
@@ -115,7 +117,7 @@ static inline const SuperExpCharInfo *sx_find(int chara) {
 static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     const SuperExpCharInfo *info = sx_find(chara);
     int c, k, base;
-    if (info == NULL) return -1;
+    if (info == NULL || chara == 598) return -1;
     c = (costume >= 0 && costume < info->costumes) ? costume : 0;
     if ((chara == 549 || chara == 550 || chara == 556) && c >= 4 && c <= 6) {
         c = (c == 4) ? 0 : (c == 5) ? 2 : 3;
@@ -150,7 +152,7 @@ static inline int sx_has_new_form(int source) {
            source == 25  || source == 26  || source == 27  || source == 28 || source == 71 ||
            source == 128 || source == 31  || source == 32  || source == 33 ||
            source == 75  || source == 190 || source == 323 || source == 324 ||
-           source == 93  || source == 94  || source == 95;
+           source == 93  || source == 94  || source == 95 || source == 331;
 }
 
 static inline int sx_resolve(int source, int target) {
@@ -193,6 +195,7 @@ static inline int sx_resolve(int source, int target) {
         if (source == 324 && (target == SX_R(594) || target == SX_R(595))) return SX_FIRST_ID + (target - 129);
         if ((source == 93 || source == 94 || source == 95) && target == SX_R(596)) return 596;
         if ((source == 94 || source == 95) && target == SX_R(597)) return 597;
+        if (source == 331 && target == SX_R(598)) return 598;
         return -1;
     }
     if (source == 555 && target == 112) return 112;
@@ -235,6 +238,13 @@ static inline int sx_resolve(int source, int target) {
         if (source == 592 || source == 593) return (target == 254) ? 323 : target;
         if (source == 594 || source == 595) return (target == 254) ? 324 : target;
         if (source == 596 || source == 597) return (target == 254) ? 91 : target;
+        if (source == 598) {
+            if (target == 177) return 342;
+            if (target == 122) return 430;
+            if (target == 254) return 331;
+            if (target == 51) return 447;
+            return target;
+        }
     }
     return -1;
 }
@@ -418,6 +428,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 592: case 593: case 594: case 595: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 596: { int fp=(costume==0); int fifth=(costume==4); const unsigned char t[4]={SX_R(597),fp?95:(fifth?96:255),255,254},c[4]={1,(fp||fifth)?1:0,0,0},d[4]={0,0,0,1},s[4]={2,(fp||fifth)?2:0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 597: { int fp=(costume==0); int fifth=(costume==4); const unsigned char t[4]={fp?95:(fifth?96:255),255,255,254},c[4]={(fp||fifth)?1:0,0,0,0},d[4]={0,0,0,1},s[4]={(fp||fifth)?2:0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 598: { const unsigned char t[4]={177,122,254,51},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,3,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
     default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     }
 }

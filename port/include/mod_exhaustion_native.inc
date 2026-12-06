@@ -166,7 +166,7 @@ void Port_FormExhaustionTick(void) {
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 222 || norm == 229 || norm == 237 ||
-                       cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 ||
+                       cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
         int is_dbs_branch_ui_ue = ((cid == 422 || cid == 377 || cid == 401 || cid == 425) && (m->costume == 5 || m->costume == 6));
@@ -219,7 +219,7 @@ void Port_FormExhaustionTick(void) {
                                    (cid == 487 && m->costume == 2));
         int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 ||
                                    (cid == 488 && m->costume == 2) ||
-                                   norm == 149 || norm == 222 || norm == 229);
+                                   norm == 149 || norm == 222 || norm == 229 || cid == 598);
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
                                       cid == 557 || cid == 558 || cid == 559);
         int is_full_control = (norm == 21 || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
@@ -404,6 +404,9 @@ void Port_FormExhaustionTick(void) {
                         /* Vegeta SSJ3 in Beta 8 -> SSJ2 or Base */
                         targetDest = (hpPct >= 50) ? 36 : 34;
                     }
+                } else if (cid == 598) {
+                    /* Vegetto (Super) SSJ3 -> SSJ2 or SSJ1 */
+                    targetDest = (hpPct >= 50) ? 331 : 448;
                 } else if (cid == 149 || cid == 222) {
                     /* Vegetto SSJ3 -> SSJ2 or SSJ1 */
                     targetDest = (hpPct >= 50) ? 166 : 52;

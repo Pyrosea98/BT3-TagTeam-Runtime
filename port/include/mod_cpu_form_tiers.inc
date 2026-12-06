@@ -37,7 +37,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 426:*family=202;*tier=0;return;case 355:*family=202;*tier=1;return;case 357:*family=202;*tier=2;return;
             case 359:*family=203;*tier=0;return;case 360:*family=203;*tier=1;return;case 417:*family=203;*tier=2;return;
             /* Vegetto & Gogeta 2.5 */
-            case 331:*family=204;*tier=2;return;case 342:*family=204;*tier=3;return;case 430:*family=204;*tier=4;return;
+            case 331:*family=204;*tier=2;return;case 598:*family=204;*tier=3;return;case 342:*family=204;*tier=4;return;case 430:*family=204;*tier=5;return;
             case 431:*family=205;*tier=2;return;case 432:*family=205;*tier=3;return;case 433:*family=205;*tier=4;return;
             case 384:*family=205;*tier=5;return;
             /* Broly DBS, Freezer DBS (Color 3 -> Golden -> Black), Trunks DBS, U6, U11, Manga/Heroes */
