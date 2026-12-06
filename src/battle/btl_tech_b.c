@@ -1752,19 +1752,33 @@ static BtlSuperData sGohanKameTemplate;
 static int sHasGohanKameTemplate = 0;
 
 static void port_copy_super_slot(BtlSuperData *dst, int di, const BtlSuperData *src, int si) {
+    u8 *du = (u8 *)dst;
+    const u8 *su = (const u8 *)src;
+    int k;
     dst->flagsA[di] = src->flagsA[si];
     dst->flags[di] = src->flags[si];
     dst->id[di] = src->id[si];
     dst->unk1E[di] = src->unk1E[si];
     dst->shotTime[di] = src->shotTime[si];
+    /* 0x030..0x053: 3 f32[3] arrays */
+    for (k = 0x30; k < 0x54; k += 12) *(f32 *)(du + k + di * 4) = *(const f32 *)(su + k + si * 4);
     dst->shotSpeed[di] = src->shotSpeed[si];
     dst->shotTurn[di] = src->shotTurn[si];
     dst->shotUnk6C[di] = src->shotUnk6C[si];
+    /* 0x078..0x08F: 2 f32[3] arrays */
+    for (k = 0x78; k < 0x90; k += 12) *(f32 *)(du + k + di * 4) = *(const f32 *)(su + k + si * 4);
     dst->unk90[di] = src->unk90[si];
     dst->shots[di] = src->shots[si];
     dst->hitsB[di] = src->hitsB[si];
     dst->unk99[di] = src->unk99[si];
     dst->hitsC[di] = src->hitsC[si];
+    /* 0x09F..0x0D1: u8[3] rows of stride 3 */
+    for (k = 0x9F; k < 0xD2; k += 3) du[k + di] = su[k + si];
+    /* 0x0D4..0x133: f32[8][3] */
+    for (k = 0xD4; k < 0x134; k += 12) *(f32 *)(du + k + di * 4) = *(const f32 *)(su + k + si * 4);
+    /* 0x134 (u8[3]) and 0x138 (EftSuperSrc.type[3]) */
+    du[0x134 + di] = su[0x134 + si];
+    du[0x138 + di] = su[0x138 + si];
     dst->hitDirKind[di] = src->hitDirKind[si];
     dst->type[di] = src->type[si];
     dst->react[di] = src->react[si];
@@ -1776,6 +1790,8 @@ static void port_copy_super_slot(BtlSuperData *dst, int di, const BtlSuperData *
     dst->hitSound[0][di] = src->hitSound[0][si];
     dst->hitSound[1][di] = src->hitSound[1][si];
     dst->steps[di] = src->steps[si];
+    /* 0x15C..0x164: u8[3] rows */
+    for (k = 0x15C; k < 0x165; k += 3) du[k + di] = su[k + si];
     dst->unk165[di] = src->unk165[si];
     dst->lastStep[di] = src->lastStep[si];
     dst->push[di] = src->push[si];
@@ -1793,6 +1809,8 @@ static void port_copy_super_slot(BtlSuperData *dst, int di, const BtlSuperData *
     dst->rushSpeed[di] = src->rushSpeed[si];
     dst->throwChara[di] = src->throwChara[si];
     dst->throwCharaAlt[di] = src->throwCharaAlt[si];
+    /* 0x214..0x21F: f32[3] */
+    *(f32 *)(du + 0x214 + di * 4) = *(const f32 *)(su + 0x214 + si * 4);
     dst->unk220[di] = src->unk220[si];
     dst->unk223[di] = src->unk223[si];
     dst->unk226[di] = src->unk226[si];
@@ -1802,38 +1820,39 @@ static void port_copy_super_slot(BtlSuperData *dst, int di, const BtlSuperData *
 }
 
 /* Replace broken non-hitting type=1 shots (e.g. Bala Explosiva 0x187 on Gohan Definitivo Super 443,
-   or broken type=1 slots on Gohan Super 441/442) with a working Kamehameha beam. */
+   all costumes) with Goten U18 (563)'s Super Kamehameha (id=0x138, BtlSuperData.type=0, EftSuperSrc.type=0). */
 void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
     extern void Port_BattleAttackLog(int kind, int actor, int a, int b, int c);
     BtlSuperData *s = (BtlSuperData *)super_ptr;
+    u8 *su = (u8 *)s;
     int i;
-    if (!s || chara < 440 || chara > 443) {
+    if (!s) {
         return;
     }
-    if ((s->type[0] == 0 || s->type[0] == 7) && s->id[0] != 0x187) {
+    if (chara == 563 && s->type[0] == 0 && su[0x138] == 0) {
         sGohanKameTemplate = *s;
         sHasGohanKameTemplate = 1;
+        return;
+    }
+    if (chara < 440 || chara > 443) {
+        return;
     }
     for (i = 0; i < 2; i++) {
-        if (s->type[i] == 1 || s->id[i] == 0x187) {
+        if (s->type[i] == 1 || su[0x138 + i] == 1 || s->id[i] == 0x187) {
             int oldId = s->id[i];
             int other = (i == 0) ? 1 : 0;
-            if (s->type[other] == 0 || s->type[other] == 7) {
-                port_copy_super_slot(s, i, s, other);
-            } else if (s->type[2] == 0 || s->type[2] == 7) {
-                port_copy_super_slot(s, i, s, 2);
-                if (s->ki[i] > 30000) s->ki[i] = 30000;
-                if (s->damage[i] > 9000) s->damage[i] = (s->damage[i] * 2) / 3;
-                if (s->guardDamage[i] > 4000) s->guardDamage[i] = (s->guardDamage[i] * 2) / 3;
-            } else if (sHasGohanKameTemplate) {
+            if (sHasGohanKameTemplate) {
                 port_copy_super_slot(s, i, &sGohanKameTemplate, 0);
+            } else if (s->type[other] == 0 && su[0x138 + other] == 0) {
+                port_copy_super_slot(s, i, s, other);
             } else {
                 s->flagsA[i] = 0;
                 s->flags[i] = 0x40004;
-                s->id[i] = 0x1D7;
+                s->id[i] = 0x138;
                 s->type[i] = 0;
+                su[0x138 + i] = 0;
                 s->shotTime[i] = 1.0f;
-                s->shotSpeed[i] = 15.0f;
+                s->shotSpeed[i] = 37.03f;
                 s->shotTurn[i] = 0.0f;
                 s->shots[i] = 1;
                 s->hitsB[i] = 11;

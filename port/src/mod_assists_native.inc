@@ -1,6 +1,4 @@
 /* Local team assists. Game-thread state; render thread receives snapshots only. */
-#include "mod_battle_scale.h"
-extern long long Port_ActorEffectivePower(int actor);
 extern void BtlAct_Request(void*,int),BtlChar_SetHeldFlag(void*,int);
 extern int Port_ClashBusy(void);
 extern int gPortClash[2];
@@ -146,45 +144,24 @@ void Port_AssistTick(void){int i,n=BtlChar_GetCount();if(!as_local()||Port_Story
      this action's lifetime flags; interrupted helpers are released above. */
   if(s->poseTicks<1000000)s->poseTicks++;
   BtlChar_SetHeldFlag(c,0xAF);BtlChar_SetHeldFlag(c,0xB0);
-  if(k==1||k==2){
-   int*counter=(int*)((unsigned char*)BtlChar_Get(t)+(k==1?0xE4C:0xE50));
-   long long hP=Port_ActorEffectivePower(i),tP=Port_ActorEffectivePower(t);
-   float ratio=PS_Strength(hP>0?hP:1,2)/PS_Strength(tP>0?tP:1,2);
-   int push=(int)(3.0f*ratio+0.5f);if(push<1)push=1;if(push>6)push=6;
-   if(*counter>=0&&*counter<=2147483640)*counter+=push;
-  }
+  if(k==1||k==2){int*counter=(int*)((unsigned char*)BtlChar_Get(t)+(k==1?0xE4C:0xE50));if(*counter>=0&&*counter<=2147483643)*counter+=4;}
  }
 }
-int Port_AssistScore(int who,int count,int beam){
- int k=beam?1:2,n=0,h;long long totalP,v;float teamS,bonus;
- if(who<0||who>=16||count<=0)return count;
- if(Port_NetActive()||BattleReplay_IsActive())return count;
- totalP=Port_ActorEffectivePower(who);if(totalP<=0)totalP=1;
- if(as_local()&&as_kind(who)==k){
-  unsigned mask=sAssistPaidMask[who][k];
-  for(h=0;h<16;h++)if(mask&(1u<<h)){totalP+=Port_ActorEffectivePower(h);n++;}
- }
- teamS=PS_Strength(totalP,2);
- bonus=1.0f+0.10f*(float)(n>3?3:n);
- v=(long long)((float)count*teamS*4.0f*bonus+0.5f);
- if(v<1)v=1;
- return v>2147483647?2147483647:(int)v;
+int Port_AssistScore(int who,int count,int beam){int k=beam?1:2,n,percent;long long v;
+ if(!as_local()||who<0||who>=16||as_kind(who)!=k||count<=0)return count;n=as_contributions(who,k);if(!n)return count;
+ percent=as_bound(beam?"beam_assist_multiplier_percent":"rush_assist_multiplier_percent",300,100,1000);
+ {long long mult=100+(long long)n*(percent-100);if(beam&&mult>300)mult=300;v=(long long)count*mult/100;}return v>2147483647?2147483647:(int)v;
 }
-/* Power-based assist multiplier: combines caster + confirmed helpers' power levels with a small teamwork bonus (+10%/helper, max +30%). */
+/* Count mode includes the caster. Fixed mode applies once only when energy was
+   confirmed; pending invitations and repeat presses never multiply damage. */
 static int as_damage_multiplier(int who,int kind){
- int n=as_contributions(who,kind),h,cap,teamwork,mult;long long casterP,helperP=0;float ratio;
+ int n=as_contributions(who,kind),mode=as_bound(kind==1?"beam_assist_damage_mode":"ultimate_boost_damage_mode",0,0,2),bonus,cap;long long p;
  if(!n)return 100;
- casterP=Port_ActorEffectivePower(who);if(casterP<=0)casterP=1;
- {
-  unsigned mask=sAssistPaidMask[who][kind];
-  for(h=0;h<16;h++)if(mask&(1u<<h))helperP+=Port_ActorEffectivePower(h);
- }
- ratio=PS_Strength(casterP+helperP,2)/PS_Strength(casterP,2);
- teamwork=100+(n>3?3:n)*10;
- mult=(int)(ratio*(float)teamwork+0.5f);
+ if(mode==1){p=100LL*(1+n);return p>1000?1000:(int)p;}
+ if(mode==2)return as_bound(kind==1?"beam_assist_damage_fixed_percent":"ultimate_boost_fixed_percent",200,100,1000);
+ bonus=kind==1?as_bound("beam_assist_damage_bonus_percent",as_bound("beam_assist_multiplier_percent",300,100,1000)-100,0,900):as_bound("ultimate_boost_percent",50,0,500);
  cap=as_bound(kind==1?"beam_assist_damage_cap_percent":"ultimate_boost_total_cap",300,100,1000);
- if(mult<110)mult=110;
- return mult>cap?cap:mult;
+ p=100+(long long)n*bonus;return p>cap?cap:(int)p;
 }
 int Port_AssistDamage(int who,int slot,int damage){long long v;
  if(slot!=4||damage<=0||who<0||who>=16||!as_local()||as_kind(who)!=3)return damage;
@@ -232,15 +209,14 @@ void Port_AssistRushOutcome(int winner,int loser){int i;AssistRushOutcome*r;
 }
 /* Snapshot precedes pose release. One finisher per losing fighter; no native
    defense/rounding stage may turn the requested10,000 ceiling into a larger hit. */
-int Port_AssistRushFinish(int loser,int count,int unit){AssistRushOutcome*r;long long value;int damage,mult;
+int Port_AssistRushFinish(int loser,int count,int unit){AssistRushOutcome*r;long long value;int damage,i;
  if(!Port_AssistRushLocal()||loser<0||loser>=16)return 0;r=&sRushOutcome[loser];
  if(r->state>=2)return 0;
  if(r->state==1)count=r->count;
- mult=(r->state==1)?as_damage_multiplier(r->winner,2):100;
- value=(long long)(count>0?count:0)*(unit==600?600:60)*mult/100;damage=value>10000?10000:(int)value;
+ value=(long long)(count>0?count:0)*(unit==600?600:60)*(r->state==1?r->participants:1);damage=value>10000?10000:(int)value;
  if(r->state!=1)return damage;r->state=2;
  r->damage=damage;
- fprintf(stderr,"bt3: rush finisher: winner%d loser%d participants%d mult%d damage%d maximum10000 per fighter\n",r->winner,loser,r->participants,mult,damage);
+ fprintf(stderr,"bt3: rush finisher: winner%d loser%d participants%d damage%d maximum10000 per fighter\n",r->winner,loser,r->participants,damage);
  return damage;
 }
 
