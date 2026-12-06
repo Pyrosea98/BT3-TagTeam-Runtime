@@ -408,23 +408,26 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  }
  /* Beam-clash encouragement: comparable rivals with high Ki counter incoming techniques. */
  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
-  if(sCpuClashCooldown[i]>0)sCpuClashCooldown[i]--;
- if(sCpuGrabCooldown[i]>0)sCpuGrabCooldown[i]--;
+  if(sCpuGrabCooldown[i]>0)sCpuGrabCooldown[i]--;
+ }
  /* Predileccion de agarre para Seven-Three (545), Moro 73 (390) y Moro (389) */
  {
   extern int Port_ActorNeedsGrabCopy(int);
-  for(i=0;i<BtlChar_GetCount()&&i<12;i++){
-   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)||sCpuGrabCooldown[i]>0)continue;
+  int gi;
+  for(gi=0;gi<BtlChar_GetCount()&&gi<12;gi++){
+   BtlActJChr *c=BtlChar_Get(gi);if(!c||Port_TargetHuman(gi)||sCpuGrabCooldown[gi]>0)continue;
    BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))continue;
-   if(!Port_ActorNeedsGrabCopy(i)||!BtlChar_IsFree(c)||ct_read(c,0x94c)!=-1)continue;
-   int tgt=Port_CamTarget(i);if(tgt<0||tgt>=BtlChar_GetCount()||!Port_IsEnemy(i,tgt))continue;
+   if(!Port_ActorNeedsGrabCopy(gi)||!BtlChar_IsFree(c)||ct_read(c,0x94c)!=-1)continue;
+   int tgt=Port_CamTarget(gi);if(tgt<0||tgt>=BtlChar_GetCount()||!Port_IsEnemy(gi,tgt))continue;
    BtlActJChr *en=BtlChar_Get(tgt);float *p1=(float*)BtlChar_GetPos(c),*p2=en?(float*)BtlChar_GetPos(en):0;
    if(!en||BtlChar_IsDead(en)||BtlChar_IsFrozen(en)||ChrCam_IsCutActive(en)||!p1||!p2)continue;
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2],d2=dx*dx+dy*dy+dz*dz;
-   if(d2<=15.0f*15.0f){BtlAct_SetQueue(c,0,40);sCpuGrabCooldown[i]=90;}
-   else if(d2<=42.0f*42.0f){BtlAct_SetQueue(c,0,39);sCpuGrabCooldown[i]=60;}
+   if(d2<=15.0f*15.0f){BtlAct_SetQueue(c,0,40);sCpuGrabCooldown[gi]=90;}
+   else if(d2<=42.0f*42.0f){BtlAct_SetQueue(c,0,39);sCpuGrabCooldown[gi]=60;}
   }
  }
+ for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+  if(sCpuClashCooldown[i]>0)sCpuClashCooldown[i]--;
   BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)||sCpuClashCooldown[i]>0)continue;
   BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0||ct_read(g,12)<40000)continue;
   int act=BtlAct_GetCurrent(c);

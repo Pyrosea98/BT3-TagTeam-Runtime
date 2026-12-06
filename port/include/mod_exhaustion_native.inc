@@ -254,6 +254,36 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     return amount;
 }
 
+/* Seven-Three (545) y Moro 73 (390): al agarrar o conectar tecnica/super de agarre copian el nivel de poder del rival mas fuerte */
+void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
+    BtlActJChr *atk = (BtlActJChr *)atkPtr;
+    BtlActJChr *def = (BtlActJChr *)defPtr;
+    if (!atk || !def) return;
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    BtlActJMember *am = BtlMember_GetActive(atk);
+    BtlActJMember *dm = BtlMember_GetActive(def);
+    BtlActJGauge *ag = BtlMember_GetActiveGauge(atk);
+    if (!am || !dm || !ag || !copy_grab_chara(am->chara)) return;
+    int ap = ct_read(atk, 0xE94);
+    if (ap < 0 || ap >= 12) return;
+    extern long long Port_CharaPowerValue(int, int);
+    long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+    long long defP = Port_CharaPowerValue(dm->chara, dm->costume);
+    if (defP > ownP && defP > sCopiedPower[ap]) {
+        sCopiedPower[ap] = defP;
+        int aKi = *(int *)((unsigned char *)ag + 12) + 20000;
+        *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+        int aMax = *(int *)((unsigned char *)ag + 4);
+        if (aMax > 0 && ag->health < aMax) {
+            int nh = ag->health + (aMax / 10);
+            ag->health = (nh > aMax) ? aMax : nh;
+        }
+        battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld",
+                   ap, am->chara, dm->chara, defP);
+    }
+}
+
 void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
@@ -320,26 +350,8 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     int actAtk = BtlAct_GetCurrent(atk);
     int isThrowOrTech = (kind != 0) || (actAtk >= 0xB4 && actAtk <= 0xBC);
 
-    /* Seven-Three (545) y Moro 73 (390): al agarrar o conectar tecnica copian el nivel de poder del rival mas fuerte */
-    if (copy_grab_chara(am->chara) && isThrowOrTech && ap >= 0 && ap < 12) {
-        BtlActJMember *dmCopy = BtlMember_GetActive(def);
-        if (dmCopy) {
-            extern long long Port_CharaPowerValue(int, int);
-            long long ownP = Port_CharaPowerValue(am->chara, am->costume);
-            long long defP = Port_CharaPowerValue(dmCopy->chara, dmCopy->costume);
-            if (defP > ownP && defP > sCopiedPower[ap]) {
-                sCopiedPower[ap] = defP;
-                int aKi = *(int *)((unsigned char *)ag + 12) + 20000;
-                *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
-                int aMax = *(int *)((unsigned char *)ag + 4);
-                if (aMax > 0 && ag->health < aMax) {
-                    int nh = ag->health + (aMax / 10);
-                    ag->health = (nh > aMax) ? aMax : nh;
-                }
-                battle_log("COPY-GRAB actor=%d chara=%d copiedChara=%d copiedPower=%lld",
-                           ap, am->chara, dmCopy->chara, defP);
-            }
-        }
+    if (isThrowOrTech) {
+        Port_SpecialCopyOnAttack(atk, def);
     }
 
     if (!moro_is_chara(am->chara)) return;
