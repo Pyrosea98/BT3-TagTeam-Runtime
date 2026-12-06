@@ -350,12 +350,12 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
 }
 
 static int roster_regen_rate10(int cid, int costume) {
-    if (cid == 359 && costume == 0) return 25; /* Zamas Inmortal: 2.5%/s */
-    if (cid == 360) return (costume == 1 || costume == 3) ? 15 : 20; /* Zamas Fusion: 2.0%/s Manga, 1.5%/s Anime */
+    if (cid == 359 && costume == 0) return 35; /* Zamas Inmortal: 3.5%/s */
+    if (cid == 360) return (costume == 1 || costume == 3) ? 20 : 25; /* Zamas Fusion: 2.5%/s Manga, 2.0%/s Anime */
     if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
-        (cid >= 291 && cid <= 294) || (cid >= 461 && cid <= 464)) return 10; /* Super/Kid/Zen Buu: 1.0%/s */
-    if (cid == 112 || cid == 113) return 7; /* Buu Gordo / Evil Buu: 0.7%/s */
-    if (cid == 256 || cid == 259) return 5; /* Majin Kuu / Majin Duu: 0.5%/s */
+        (cid >= 291 && cid <= 294) || (cid >= 461 && cid <= 464)) return 15; /* Super/Kid/Zen Buu: 1.5%/s */
+    if (cid == 112 || cid == 113) return 10; /* Buu Gordo / Evil Buu: 1.0%/s */
+    if (cid == 256 || cid == 259) return 7; /* Majin Kuu / Majin Duu: 0.7%/s */
     if ((cid >= 105 && cid <= 108) || cid == 128 || cid == 588 ||
         cid == 390 || cid == 391 || cid == 225 || cid == 226) return 5; /* Cell, Metal Cooler, Moro 73/UI: 0.5%/s */
     if (cid == 22 || cid == 23 || cid == 244 || cid == 444 || cid == 406 || cid == 407) return 3; /* Piccolo: 0.3%/s */
@@ -961,11 +961,11 @@ void Port_FormExhaustionTick(void) {
             sZamasLastHp[i] = g->health;
             sZamasRegenAcc[i] = 0;
         }
-        /* Zamas Inmortal (359 T1) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
+        /* Zamas Inmortal (359 T1=35%) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
         if (((cid == 359 && m->costume == 0) || cid == 360) && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
             int dmg = sZamasLastHp[i] - g->health;
             if (dmg > 0 && dmg < (maxHp / 5)) {
-                int pctBack = (cid == 360 && (m->costume == 1 || m->costume == 3)) ? 25 : 30;
+                int pctBack = (cid == 359) ? 35 : ((cid == 360 && (m->costume == 1 || m->costume == 3)) ? 25 : 30);
                 int newHp = g->health + (dmg * pctBack) / 100;
                 if (newHp > maxHp) newHp = maxHp;
                 if (newHp > 0) g->health = newHp;
