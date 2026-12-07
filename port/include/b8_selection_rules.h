@@ -12,7 +12,7 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 71:case 80:case 159:case 160:case 163:case 281:n=4;break;
     case 20:n=3;break; /* Movie-only black-haired C3, with its own Kaioken branch. */
     case 39:case 40:case 312:case 313:case 314:case 315:case 199:case 329:n=5;break;
-    case 74:case 193:n=1;break;
+    case 74:case 193:n=4;break;
     case 186:n=2;break;
     case 110:n=3;break; /* physical3 is now Gokoro; retain0,1,2 */
     case 180:n=3;break;
