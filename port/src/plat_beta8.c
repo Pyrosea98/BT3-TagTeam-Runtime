@@ -440,7 +440,7 @@ int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
-if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 389) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 390) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (b25_is_goku_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
+if ((chara >= 435 && chara <= 439) || chara == 350) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 389) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 390) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (b25_is_goku_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
 if (chara == 73 || chara == 314 || chara == 315 || chara == 199 || chara == 329) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 159 || chara == 160 || chara == 163 || chara == 281) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 3 && chara <= 6) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
@@ -1113,7 +1113,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_goku_ui[]    = { 422, 377, 401 };
         static const int b25_vegeta_dbs[] = { 423, 346, 424, 348, 349, 366 };
         static const int b25_trunks_dbs[] = { 445, 446, 549, 556, 550 };
-        static const int b25_frieza_dbs[] = { 435, 436, 437, 438, 439, 350 };
+        static const int b25_frieza_dbs[] = { 435, 436, 437, 438, 439, 350, 404 };
         static const int b25_black[]      = { 426, 355, 357 };
         static const int b25_zamasu[]     = { 359, 360, 417 };
         static const int b25_vegetto[]    = { 447, 448, 331, 598, 342, 430 };
@@ -1141,7 +1141,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 422: src = b25_goku_ui;    n = 3; break;
         case 423: src = b25_vegeta_dbs; n = 6; break;
         case 445: src = b25_trunks_dbs; n = 5; break;
-        case 435: src = b25_frieza_dbs; n = 6; break;
+        case 435: src = b25_frieza_dbs; n = 7; break;
         case 426: src = b25_black;      n = 3; break;
         case 359: src = b25_zamasu;     n = 3; break;
         case 447: src = b25_vegetto;    n = 6; break;
@@ -1652,8 +1652,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   if(b25_is_vegeta_dbs(source)&&costume!=6&&target==72)return 255;
   /* Block Goku Super from transforming into UI/MUI (slots 83/212/236 -> 422/377/401) unless costume 5/6 */
   if(b25_is_goku_dbs(source)&&(costume<5||costume==7)&&(target==83||target==212||target==236||target==422||target==377||target==401))return 255;
-  /* Block Freezer from transforming into Black Freezer (slot 239 -> 404 is separate) */
-  if(source>=435&&source<=439&&target==239)return 255;
+  /* Block Freezer Super from transforming into Black Freezer (slot 239 -> 404) unless costume 1 (Traje 2) */
+  if(((source>=435&&source<=439)||source==350)&&costume!=1&&target==239)return 255;
   if(target>=165&&target<=252)return target-165+330;
   /* Freezer Color 3 chain (91..95) stays within 435..439 */
   if(source>=435&&source<=439&&target>=91&&target<=95)return 435+(target-91);
@@ -2062,6 +2062,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    if(source==344){p[0x98]=199;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=167;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0xac]=0;}
    if(source==364){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=179;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=167;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=119;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
   }
+  /* Freezer Super Traje 2 (costume == 1): Golden (350) -> Black Freezer (239/404) */
+  if(costume==1){
+   if(source==350){p[0x98]=239;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0x99]=94;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=95;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=91;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
+   if(source==404){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=185;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=91;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
+  }
   /* Piccolo (Super) Traje 2 (costume == 1): sin transformaciones de Definitivo ni Orange */
   if(source==444&&costume==1){
    for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}
@@ -2213,6 +2218,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((costume==1||costume==2)&&b25_is_vegeta_dbs(base)&&target==366)return 0;
  if(b25_is_vegeta_dbs(base)&&(target==365||target==347))return 0;
  if(b25_is_vegeta_dbs(base)&&costume!=6&&target==425)return 0;
+ if(((base>=435&&base<=439)||base==350)&&costume!=1&&target==404)return 0;
  if((base==359||base==360)&&(costume==0||costume==2)&&target==417)return 0;
  if(base==389&&costume>=1&&(target==390||target==391))return 0;
  if(base==390&&costume>=1&&target==391)return 0;
@@ -2406,7 +2412,7 @@ if(c==390)return slot>=0&&slot<2;
 {const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
-if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
+if(((c>=435&&c<=439)||c==350||c==404)&&slot>=0&&slot<2)return 1;if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
 if((c==159||c==160||c==163||c==281)&&slot>=0&&slot<5)return 1;
 if((c>=3&&c<=6)&&slot>=0&&slot<6)return B8CostumeSelectable(c,slot);
 if((c>=17&&c<=19||c==21)&&slot>=0&&slot<4)return 1;

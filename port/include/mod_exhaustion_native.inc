@@ -1405,7 +1405,7 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 205) targetDest = (hpPct >= 40) ? 235 : 204; /* Kale LSSJ -> Controlada o Base */
                 else if (norm == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
                 else if (norm == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
-                else if (norm == 239) targetDest = 94;                /* Black Freezer -> Forma Final */
+                else if (norm == 239) targetDest = (cid == 404 && m->costume == 1) ? ((hpPct >= 40) ? 350 : 435) : 94; /* Black Freezer -> Golden/Base en T2, o Final */
                 else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
                 else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
