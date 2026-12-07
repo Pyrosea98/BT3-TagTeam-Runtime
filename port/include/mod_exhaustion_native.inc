@@ -25,6 +25,7 @@ static long long sMoroAbsorbedPower[12];
 static unsigned int sMoroAbsorbedMask[12];
 static int sMoroLastHitBy[12];
 static int sMoroLastMilestone[12];
+static int sMoroBeamHpFrame[12];
 static int sBrolyFury[12];
 static int sBrolyLastMilestone[12];
 static int sHildeAdapt[12];
@@ -236,6 +237,7 @@ void Port_FormExhaustionReset(void) {
         sMoroAbsorbedMask[i] = 0;
         sMoroLastHitBy[i] = -1;
         sMoroLastMilestone[i] = 0;
+        sMoroBeamHpFrame[i] = -1000;
         sBrolyFury[i] = 0;
         sBrolyLastMilestone[i] = 0;
         sHildeAdapt[i] = 0;
@@ -438,7 +440,7 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
                 if (sMoroAbsorbedPower[ap] < ownP) sMoroAbsorbedPower[ap] = ownP;
                 sMoroAbsorbedPower[ap] += atkP / 4;
             }
-            if (ag) {
+            if (ag && (sBattleLogFrame - sMoroBeamHpFrame[ap]) >= 60) {
                 int aMax = *(int *)((unsigned char *)ag + 4);
                 if (aMax > dMax) {
                     int newMax = dMax + ((aMax - dMax) * 50) / 100;
@@ -446,6 +448,7 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
                     *(int *)((unsigned char *)dg + 4) = newMax;
                     dg->health += hpGain;
                     dMax = newMax;
+                    sMoroBeamHpFrame[ap] = sBattleLogFrame;
                 }
             }
         }
