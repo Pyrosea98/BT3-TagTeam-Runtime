@@ -114,7 +114,7 @@ static void b8_profile_route(int *chara,int *costume){
  if(*chara==13){*chara=46;*costume=2;}
 }
 int Port_Beta8CostumeIdentity(int chara,int costume){if(costume==4){if(chara==13)return 182;}return chara;}
-void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;if((*chara>=105&&*chara<=108)&&*costume==3){*costume=0;return;}b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
+void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;if(((*chara>=105&&*chara<=108)&&*costume==3)||((*chara==122||*chara==240||*chara==236||*chara==38)&&*costume==2)){*costume=0;return;}b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
 /* Costumes that exist in the UI but borrow an existing model. */
 static int b8_costume_alias(int chara, int costume) {
     if (chara == 12 && costume == 2) {
@@ -140,6 +140,12 @@ static int b8_costume_alias(int chara, int costume) {
     }
     if ((chara >= 105 && chara <= 108) && costume == 3) {
         return 0; /* Traje 4 de Cell usa el modelo del Color 1 */
+    }
+    if ((chara == 122 || chara == 240 || chara == 236 || chara == 38) && costume == 2) {
+        return 0; /* Traje 3 de Vegeta GT usa el modelo/param del Traje 1 */
+    }
+    if ((chara == 81 || chara == 243 || chara == 74 || chara == 193) && costume == 3) {
+        return 0; /* Traje 4 de Goten/Trunks GT usa el modelo/param del Traje 1 */
     }
     return costume;
 }
