@@ -23,7 +23,8 @@ static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
  if(cid==445||cid==446){cid=(cid==445)?39:40;costume=0;}
  if((cid==122||cid==240||cid==236||cid==38)&&costume==2)costume=0;
- if((cid==81||cid==243||cid==74||cid==193)&&costume==3)costume=0;
+ if((cid==81||cid==243)&&costume==3)costume=0;
+ if((cid==74||cid==193)&&costume>=1)costume=0;
  if((cid==110||cid==53||cid==249||cid==172)&&costume==3)costume=0;
  int key=cid*256+(costume&255)+1,slot=0;char path[700];uint32_t shape[2];FILE *f;uint8_t *rgba;
  for(int i=0;i<48;i++){if(sMhPortrait[i].key==key){sMhPortrait[i].stamp=sMhStamp;if(stock)*stock=sMhPortrait[i].stock;return sMhPortrait[i].tex;}if(sMhPortrait[i].stamp<sMhPortrait[slot].stamp)slot=i;}
