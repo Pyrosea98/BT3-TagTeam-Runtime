@@ -1655,8 +1655,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   /* Block Freezer Super from transforming into Black Freezer (slot 239 -> 404) unless costume 1 (Traje 2) */
   if(((source>=435&&source<=439)||source==350)&&costume!=1&&target==239)return 255;
   if(target>=165&&target<=252)return target-165+330;
-  /* Freezer Color 3 chain (91..95) stays within 435..439 */
-  if(source>=435&&source<=439&&target>=91&&target<=95)return 435+(target-91);
+  /* Freezer Color 3 chain (91..95) stays within 435..439 (including Golden 350 and Black 404 in T2) */
+  if(((source>=435&&source<=439)||source==350||(source==404&&costume==1))&&target>=91&&target<=95)return 435+(target-91);
   /* Gohan Color 2 chain (17, 18, 19, 21) stays within 440..443 */
   if(source>=440&&source<=443){
    if(target==17)return 440;if(target==18)return 441;if(target==19)return 442;if(target==21)return 443;
@@ -2065,7 +2065,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   /* Freezer Super Traje 2 (costume == 1): Golden (350) -> Black Freezer (239/404) */
   if(costume==1){
    if(source==350){p[0x98]=239;p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0x99]=94;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=95;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=91;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
-   if(source==404){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=185;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=91;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
+   if(source==404){p[0x98]=255;p[0x9c]=0;p[0xa0]=0;p[0xa4]=0;p[0x99]=95;p[0x9d]=0;p[0xa1]=1;p[0xa5]=1;p[0x9a]=185;p[0x9e]=0;p[0xa2]=1;p[0xa6]=1;p[0x9b]=94;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=255;}
   }
   /* Piccolo (Super) Traje 2 (costume == 1): sin transformaciones de Definitivo ni Orange */
   if(source==444&&costume==1){

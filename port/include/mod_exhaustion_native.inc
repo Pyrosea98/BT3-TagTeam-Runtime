@@ -1099,7 +1099,7 @@ void Port_FormExhaustionTick(void) {
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
-        int is_dbs_branch_ui_ue = ((cid == 422 || cid == 377 || cid == 401 || cid == 425) && (m->costume == 5 || m->costume == 6));
+        int is_dbs_branch_ui_ue = (((cid == 422 || cid == 377 || cid == 401 || cid == 425) && (m->costume == 5 || m->costume == 6)) || norm == 239);
         int is_blue_divine = (!is_dbs_branch_ui_ue && cid != 422 && cid != 377 && cid != 401 && cid != 425 &&
                               (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
                                norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
@@ -1111,7 +1111,7 @@ void Port_FormExhaustionTick(void) {
                                  cid == 561 || cid == 573 || cid == 574 || cid == 575 || cid == 597);
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
-                             norm == 238 || norm == 239 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
+                             norm == 238 || norm == 252 || cid == 439 || cid == 515 || cid == 539);
         int is_dai_ni_dankai = (norm == 33);
         int is_golden = (norm == 185);
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
@@ -1160,7 +1160,7 @@ void Port_FormExhaustionTick(void) {
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
                                   cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555);
-        int is_extreme_tier = (!is_biological_form && cid != 422 && cid != 377 && cid != 401 && cid != 425 && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
+        int is_extreme_tier = (!is_biological_form && cid != 422 && cid != 377 && cid != 401 && cid != 425 && cid != 404 && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
@@ -1232,7 +1232,7 @@ void Port_FormExhaustionTick(void) {
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { techCost = 15000; fusionCut = 18; }
             else if (is_blue_divine) { techCost = 12000; fusionCut = 15; }
             else if (is_full_control) { techCost = 3000; fusionCut = 4; }
-            else if (is_ssj_god || is_ssj2) { techCost = 8000; fusionCut = 10; }
+            else if (is_ssj_god || is_ssj2 || is_dbs_branch_ui_ue) { techCost = 8000; fusionCut = 10; }
             else if (is_unique_control || is_ssj1 || is_extreme_tier) { techCost = 5000; fusionCut = 5; }
             if (techCost > 0) {
                 sFormStamina[i] -= techCost;
@@ -1405,7 +1405,7 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 205) targetDest = (hpPct >= 40) ? 235 : 204; /* Kale LSSJ -> Controlada o Base */
                 else if (norm == 201) targetDest = (hpPct >= 40) ? 184 : 34;  /* Vegeta Blue Evolution -> Blue o Base */
                 else if (norm == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
-                else if (norm == 239) targetDest = (cid == 404 && m->costume == 1) ? ((hpPct >= 40) ? 350 : 435) : 94; /* Black Freezer -> Golden/Base en T2, o Final */
+                else if (norm == 239) targetDest = (cid == 404 && m->costume == 1) ? ((hpPct >= 50) ? 350 : (hpPct >= 25) ? 439 : 438) : 94; /* Black Freezer -> Golden, 100% o Forma Final */
                 else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
                 else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
@@ -1565,11 +1565,12 @@ void Port_FormExhaustionTick(void) {
                 int s, foundSlot = -1;
                 int mappedNeed = 1;
                 int curFam = fam, curTier = tier;
+                int isFreezerUpper = (cid == 95 || cid == 597 || cid == 439 || cid == 350 || cid == 404);
                 /* Multi-tier stepped collapse for all fighters with 3+ forms (Beta 8 & Beta 2.5):
                    HP >= 55% -> 1 form down (tier - 1);
                    HP 20..54% -> 2+ forms down to an intermediate form (0 < dt < tier - 1) without hitting base;
                    HP < 20%  -> straight to base (dt == 0). */
-                if (hpPct < 55 && curFam > 0 && curTier >= 2) {
+                if (!isFreezerUpper && hpPct < 55 && curFam > 0 && curTier >= 2) {
                     int midSlot = -1, midTier = -1, baseSlot = -1, baseDest = -1;
                     for (s = 0; s < 4; s++) {
                         int dest = BtlParam_GetSlotId(chr, s);
@@ -1608,6 +1609,7 @@ void Port_FormExhaustionTick(void) {
                         int dest = BtlParam_GetSlotId(chr, s);
                         if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
                         if (dest >= 0 && dest != 255 && dest != cid) {
+                            if (isFreezerUpper && ((dest >= 91 && dest <= 93) || (dest >= 435 && dest <= 437))) continue;
                             int df, dt;
                             ct_tier(dest, &df, &dt);
                             if (df == curFam && dt >= 0 && dt < curTier) {
@@ -1628,7 +1630,8 @@ void Port_FormExhaustionTick(void) {
                     if (def >= 0 && def < 4) {
                         int dest = BtlParam_GetSlotId(chr, def);
                         if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, def, dest);
-                        if (dest >= 0 && dest != 255 && dest != cid) {
+                        if (dest >= 0 && dest != 255 && dest != cid &&
+                            !(isFreezerUpper && ((dest >= 91 && dest <= 93) || (dest >= 435 && dest <= 437)))) {
                             foundSlot = def;
                             targetDest = dest;
                         }
