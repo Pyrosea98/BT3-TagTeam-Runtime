@@ -355,7 +355,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara == 77 && costume == 4) costume = 0;
     if (chara == 80 && costume == 5) costume = 0;
     if ((chara == 159 || chara == 160 || chara == 163 || chara == 281) && costume == 4) costume = 3;
-    if ((chara == 389 || chara == 390) && costume == 1) costume = 0;
+    if ((chara == 389 && costume == 1) || (chara == 390 && costume >= 1)) costume = 0;
     if ((chara == 110 || chara == 53 || chara == 249 || chara == 172) && costume == 3) costume = 0;
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
@@ -441,7 +441,7 @@ int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
-if (chara == 110 || chara == 53 || chara == 249 || chara == 172) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if ((chara >= 435 && chara <= 439) || chara == 350) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 389) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 390) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (b25_is_goku_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
+if (chara == 110 || chara == 53 || chara == 249 || chara == 172) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if ((chara >= 435 && chara <= 439) || chara == 350) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 389) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 390) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; } if (b25_is_goku_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
 if (chara == 73 || chara == 314 || chara == 315 || chara == 199 || chara == 329) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 159 || chara == 160 || chara == 163 || chara == 281) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 3 && chara <= 6) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
@@ -2416,7 +2416,7 @@ if(c==587)return slot==1;
 if(c==588)return slot==2;
 if(c==596||c==597)return slot==0||slot==4;
 if(c==389)return slot>=0&&slot<7;
-if(c==390)return slot>=0&&slot<2;
+if(c==390)return slot>=0&&slot<6;
 {const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;

@@ -927,6 +927,12 @@ static const char *costume_power_override(int chara, int costume) {
     if (chara == 60 && costume == 1) return "60B";
     if (chara == 60 && costume == 2) return "200B";
     if (chara == 528 && costume == 1) return "12.000B";
+    if (chara == 390) {
+        if (costume == 2) return "24MM";
+        if (costume == 3) return "104MM";
+        if (costume == 4) return "2B";
+        if (costume == 5) return "450B";
+    }
     if (chara == 445) return "110M";
     if (chara == 446) return "5.5MM";
     if (chara == 545) {
@@ -986,6 +992,12 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 60 && costume == 1) return 650000;
     if (chara == 60 && costume == 2) return 750000;
     if (chara == 528 && costume == 1) return 550000;
+    if (chara == 390) {
+        if (costume == 2) return 310000;
+        if (costume == 3) return 445000;
+        if (costume == 4) return 795000;
+        if (costume == 5) return 1200000;
+    }
     if (chara == 66  && costume == 1) return 60000;
     if (chara == 191 && costume == 1) return 80000;
     if (chara == 445) return 150000;
