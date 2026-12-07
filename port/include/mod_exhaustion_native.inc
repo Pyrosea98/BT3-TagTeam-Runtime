@@ -42,42 +42,48 @@ static void battle_log(const char *fmt, ...) {
         if (sBattleLogFp) { fclose(sBattleLogFp); sBattleLogFp = NULL; }
         FILE *rf = fopen("bt3_battle_events.log", "rb");
         if (rf) {
+            static char sTrimBuf[512 * 1024];
             fseek(rf, 0, SEEK_END);
             long sz = ftell(rf);
-            if (sz > 0 && sz < 4 * 1024 * 1024) {
-                char *buf = (char *)malloc((size_t)sz + 1);
-                if (buf) {
-                    fseek(rf, 0, SEEK_SET);
-                    size_t n = fread(buf, 1, (size_t)sz, rf);
-                    buf[n] = '\0';
-                    fclose(rf);
-                    rf = NULL;
-                    const char *starts[64];
-                    int cnt = 0;
-                    size_t i;
-                    for (i = 0; i + 14 <= n; i++) {
-                        if (buf[i] == '=' && buf[i+1] == '=' && buf[i+2] == '=' && buf[i+3] == ' ' &&
-                            buf[i+4] == 'B' && buf[i+5] == 'A' && buf[i+6] == 'T' && buf[i+7] == 'T' &&
-                            buf[i+8] == 'L' && buf[i+9] == 'E' && buf[i+10] == ' ' &&
-                            buf[i+11] == '=' && buf[i+12] == '=' && buf[i+13] == '=') {
-                            if (cnt < 64) starts[cnt++] = buf + i;
-                            else {
-                                int k;
-                                for (k = 0; k < 63; k++) starts[k] = starts[k + 1];
-                                starts[63] = buf + i;
-                            }
-                            i += 13;
+            if (sz > 0) {
+                long off = (sz >= (long)sizeof(sTrimBuf)) ? (sz - (long)sizeof(sTrimBuf) + 1) : 0;
+                long toRead = sz - off;
+                fseek(rf, off, SEEK_SET);
+                size_t n = fread(sTrimBuf, 1, (size_t)toRead, rf);
+                sTrimBuf[n] = '\0';
+                fclose(rf);
+                rf = NULL;
+                const char *starts[64];
+                int cnt = 0;
+                size_t i;
+                for (i = 0; i + 14 <= n; i++) {
+                    if (sTrimBuf[i] == '=' && sTrimBuf[i+1] == '=' && sTrimBuf[i+2] == '=' && sTrimBuf[i+3] == ' ' &&
+                        sTrimBuf[i+4] == 'B' && sTrimBuf[i+5] == 'A' && sTrimBuf[i+6] == 'T' && sTrimBuf[i+7] == 'T' &&
+                        sTrimBuf[i+8] == 'L' && sTrimBuf[i+9] == 'E' && sTrimBuf[i+10] == ' ' &&
+                        sTrimBuf[i+11] == '=' && sTrimBuf[i+12] == '=' && sTrimBuf[i+13] == '=') {
+                        if (cnt < 64) starts[cnt++] = sTrimBuf + i;
+                        else {
+                            int k;
+                            for (k = 0; k < 63; k++) starts[k] = starts[k + 1];
+                            starts[63] = sTrimBuf + i;
                         }
+                        i += 13;
                     }
-                    if (cnt >= 20) {
-                        const char *keep = starts[cnt - 19];
-                        FILE *wf = fopen("bt3_battle_events.log", "wb");
-                        if (wf) {
-                            fwrite(keep, 1, (size_t)(buf + n - keep), wf);
-                            fclose(wf);
-                        }
+                }
+                if (cnt >= 20) {
+                    const char *keep = starts[cnt - 19];
+                    FILE *wf = fopen("bt3_battle_events.log", "wb");
+                    if (wf) {
+                        fwrite(keep, 1, (size_t)(sTrimBuf + n - keep), wf);
+                        fclose(wf);
                     }
-                    free(buf);
+                } else if (off > 0 && cnt > 0) {
+                    const char *keep = starts[0];
+                    FILE *wf = fopen("bt3_battle_events.log", "wb");
+                    if (wf) {
+                        fwrite(keep, 1, (size_t)(sTrimBuf + n - keep), wf);
+                        fclose(wf);
+                    }
                 }
             }
             if (rf) fclose(rf);
