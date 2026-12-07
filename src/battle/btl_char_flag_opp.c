@@ -658,6 +658,14 @@ void Port_UpdateTarget(void) {
             continue;
         }
 #ifdef PORT
+        if (!Port_TargetHuman(i)) {
+            extern int Port_GrabCopierTarget(int actor);
+            s32 grabTgt = Port_GrabCopierTarget(i);
+            if (grabTgt >= 0) {
+                gPortTarget[i] = grabTgt;
+                continue;
+            }
+        }
         if (!Port_TargetHuman(i) && Port_Setting("cpu_threat_bodyguard", 0)) {
             extern int Port_CpuThreatTarget(int who, int cur);
             s32 threat = Port_CpuThreatTarget(i, cur);

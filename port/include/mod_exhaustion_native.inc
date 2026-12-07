@@ -271,9 +271,10 @@ int Port_ActorNeedsGrabCopy(int actor) {
     if (actor < 0 || actor >= 12) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    BtlActJGauge *ag = c ? BtlMember_GetActiveGauge(c) : NULL;
     if (!m) return 0;
+    extern long long Port_CharaPowerValue(int, int);
     if (copy_grab_chara(m->chara)) {
-        extern long long Port_CharaPowerValue(int, int);
         long long myP = Port_CharaPowerValue(m->chara, m->costume);
         if (sCopiedPower[actor] > myP) myP = sCopiedPower[actor];
         int tgt = Port_CamTarget(actor);
@@ -281,7 +282,8 @@ int Port_ActorNeedsGrabCopy(int actor) {
         BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
         if (em) {
             long long enP = Port_CharaPowerValue(em->chara, em->costume);
-            if (sCopiedPower[actor] == 0 || enP > myP) return 1;
+            int notCopiedYet = (tgt >= 0 && tgt < 12) ? !(sCopiedMask[actor] & (1u << tgt)) : 0;
+            if (sCopiedPower[actor] == 0 || enP > myP || notCopiedYet) return 1;
         }
         {
             int k, cnt = BtlChar_GetCount();
@@ -292,22 +294,25 @@ int Port_ActorNeedsGrabCopy(int actor) {
                 BtlActJGauge *eg2 = ec ? BtlMember_GetActiveGauge(ec) : NULL;
                 if (em2 && eg2 && eg2->health > 0) {
                     long long enP2 = Port_CharaPowerValue(em2->chara, em2->costume);
-                    if (sCopiedPower[actor] == 0 || enP2 > myP) return 1;
+                    if (sCopiedPower[actor] == 0 || enP2 > myP || !(sCopiedMask[actor] & (1u << k))) return 1;
                 }
             }
         }
-        return 0;
+        if (!moro_is_chara(m->chara)) return 0;
     }
     if (moro_is_chara(m->chara)) {
-        extern long long Port_CharaPowerValue(int, int);
         long long effP = Port_ActorEffectivePower(actor);
+        int lowHp = 0;
+        if (ag && ct_read(ag, 4) > 0) {
+            lowHp = ((long long)ag->health * 100 / ct_read(ag, 4)) < 65;
+        }
         int tgt = Port_CamTarget(actor);
         BtlActJChr *en = (tgt >= 0 && tgt < 12 && tgt != actor) ? BtlChar_Get(tgt) : NULL;
         BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
         if (em && !moro_target_immune(em->chara)) {
             long long enP = Port_CharaPowerValue(em->chara, em->costume);
             int notAbsorbedYet = (tgt >= 0 && tgt < 12) ? !(sMoroAbsorbedMask[actor] & (1u << tgt)) : 0;
-            if (notAbsorbedYet || enP > effP || sMoroAbsorbed[actor] < 200) return 1;
+            if (notAbsorbedYet || enP > effP || sMoroAbsorbed[actor] < 200 || lowHp) return 1;
         }
         {
             int k, cnt = BtlChar_GetCount();
@@ -324,6 +329,55 @@ int Port_ActorNeedsGrabCopy(int actor) {
         }
     }
     return 0;
+}
+
+int Port_GrabCopierTarget(int actor) {
+    if (actor < 0 || actor >= 12) return -1;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return -1;
+    extern long long Port_CharaPowerValue(int, int);
+    int cnt = BtlChar_GetCount();
+    int best = -1;
+    long long bestP = -1;
+    if (copy_grab_chara(m->chara)) {
+        long long myP = Port_CharaPowerValue(m->chara, m->costume);
+        if (sCopiedPower[actor] > myP) myP = sCopiedPower[actor];
+        int k;
+        for (k = 0; k < cnt && k < 12; k++) {
+            if (k == actor || !Port_IsEnemy(actor, k)) continue;
+            BtlActJChr *ec = BtlChar_Get(k);
+            BtlActJMember *em = ec ? BtlMember_GetActive(ec) : NULL;
+            BtlActJGauge *eg = ec ? BtlMember_GetActiveGauge(ec) : NULL;
+            if (!em || !eg || eg->health <= 0 || BtlChar_IsDead(ec)) continue;
+            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            int notCopiedYet = !(sCopiedMask[actor] & (1u << k));
+            if ((sCopiedPower[actor] == 0 || enP > myP || notCopiedYet) && enP > bestP) {
+                bestP = enP;
+                best = k;
+            }
+        }
+        if (best >= 0) return best;
+    }
+    if (moro_is_chara(m->chara)) {
+        long long effP = Port_ActorEffectivePower(actor);
+        int k;
+        for (k = 0; k < cnt && k < 12; k++) {
+            if (k == actor || !Port_IsEnemy(actor, k)) continue;
+            BtlActJChr *ec = BtlChar_Get(k);
+            BtlActJMember *em = ec ? BtlMember_GetActive(ec) : NULL;
+            BtlActJGauge *eg = ec ? BtlMember_GetActiveGauge(ec) : NULL;
+            if (!em || !eg || eg->health <= 0 || BtlChar_IsDead(ec)) continue;
+            if (moro_target_immune(em->chara)) continue;
+            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            int notAbsorbedYet = !(sMoroAbsorbedMask[actor] & (1u << k));
+            if ((notAbsorbedYet || enP > effP) && enP > bestP) {
+                bestP = enP;
+                best = k;
+            }
+        }
+    }
+    return best;
 }
 
 int Port_IsMoroChr(void *chrPtr) {
@@ -776,7 +830,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     int isGrabOnly = (kind == 0x55 || kind == 0x56 || (actAtk >= 0xB4 && actAtk <= 0xBC));
     int isSlot3Tech = (actAtk == BtlAct_GetTechniqueAction(atk, 3));
 
-    if (isGrabOnly) {
+    if (isGrabOnly || (am->chara == 545 && isSlot3Tech)) {
         Port_SpecialCopyOnAttack(atk, def);
     }
 
@@ -788,7 +842,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     if (dp >= 0 && dp < 12) sMoroLastHitBy[dp] = ap;
 
     int isGrab = isGrabOnly;
-    int isMoroDrain = (isGrab || isSlot3Tech);
+    int isMoroDrain = (isGrab || (am->chara != 390 && am->chara != 225 && isSlot3Tech));
     int kiSteal = isGrab ? 20000 : (isSlot3Tech ? 10000 : (heavy ? 3500 : 1200));
     int dKi = *(int *)((unsigned char *)dg + 12);
     int aKi = *(int *)((unsigned char *)ag + 12);
