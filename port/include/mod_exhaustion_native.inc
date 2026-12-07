@@ -40,8 +40,53 @@ static FILE *sBattleLogFp = NULL;
 static void battle_log(const char *fmt, ...) {
     if (!sBattleLogStarted) {
         if (sBattleLogFp) { fclose(sBattleLogFp); sBattleLogFp = NULL; }
-        sBattleLogFp = fopen("bt3_battle_events.log", "w");
-        if (sBattleLogFp) setvbuf(sBattleLogFp, NULL, _IOFBF, 8192);
+        FILE *rf = fopen("bt3_battle_events.log", "rb");
+        if (rf) {
+            fseek(rf, 0, SEEK_END);
+            long sz = ftell(rf);
+            if (sz > 0 && sz < 4 * 1024 * 1024) {
+                char *buf = (char *)malloc((size_t)sz + 1);
+                if (buf) {
+                    fseek(rf, 0, SEEK_SET);
+                    size_t n = fread(buf, 1, (size_t)sz, rf);
+                    buf[n] = '\0';
+                    fclose(rf);
+                    rf = NULL;
+                    const char *starts[64];
+                    int cnt = 0;
+                    size_t i;
+                    for (i = 0; i + 14 <= n; i++) {
+                        if (buf[i] == '=' && buf[i+1] == '=' && buf[i+2] == '=' && buf[i+3] == ' ' &&
+                            buf[i+4] == 'B' && buf[i+5] == 'A' && buf[i+6] == 'T' && buf[i+7] == 'T' &&
+                            buf[i+8] == 'L' && buf[i+9] == 'E' && buf[i+10] == ' ' &&
+                            buf[i+11] == '=' && buf[i+12] == '=' && buf[i+13] == '=') {
+                            if (cnt < 64) starts[cnt++] = buf + i;
+                            else {
+                                int k;
+                                for (k = 0; k < 63; k++) starts[k] = starts[k + 1];
+                                starts[63] = buf + i;
+                            }
+                            i += 13;
+                        }
+                    }
+                    if (cnt >= 20) {
+                        const char *keep = starts[cnt - 19];
+                        FILE *wf = fopen("bt3_battle_events.log", "wb");
+                        if (wf) {
+                            fwrite(keep, 1, (size_t)(buf + n - keep), wf);
+                            fclose(wf);
+                        }
+                    }
+                    free(buf);
+                }
+            }
+            if (rf) fclose(rf);
+        }
+        sBattleLogFp = fopen("bt3_battle_events.log", "a");
+        if (sBattleLogFp) {
+            setvbuf(sBattleLogFp, NULL, _IOFBF, 8192);
+            fprintf(sBattleLogFp, "=== BATTLE ===\n");
+        }
         sBattleLogStarted = 1;
     }
     if (!sBattleLogFp) return;
