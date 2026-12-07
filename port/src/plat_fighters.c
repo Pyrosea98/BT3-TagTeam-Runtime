@@ -959,6 +959,8 @@ static const char *costume_power_override(int chara, int costume) {
     }
     if (costume == 3) {
         if (chara == 73)  return "70M";
+        if (chara == 81 || chara == 74)   return "45M";
+        if (chara == 243 || chara == 193) return "2.25MM";
         if (chara == 110) return "500MM";
         if (chara == 53)  return "25B";
         if (chara == 249) return "50B";
@@ -1027,6 +1029,8 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     }
     if (costume == 3) {
         if (chara == 73)  return 140000;
+        if (chara == 81 || chara == 74)   return 145000;
+        if (chara == 243 || chara == 193) return 230000;
         if (chara == 110) return 600000;
         if (chara == 53)  return 920000;
         if (chara == 249) return 960000;
@@ -1584,7 +1588,7 @@ if (chara == 29 && costume == 4) {
     }
     /* The GT base pair is not in the stock tables: Goku (GT) costume 3 + Vegeta (GT) fuses into
        Vegetto GT (215). Add the recipe to the live parameter block so the page and CanFuse both see it. */
-    if (chara == 7 || chara == 122) {
+    if ((chara == 7 || chara == 122) && !(chara == 122 && costume == 2)) {
         int wantPartner = chara == 7 ? 122 : 7;
         int have = -1, freeSlot = -1;
 
@@ -2349,6 +2353,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (costume != 6 && targetChara == 425) return 0;
     }
     if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
+    if ((currentChara == 122 || currentChara == 240 || currentChara == 236) && costume == 2 && targetChara == 38) return 0;
     if (currentChara == 389 && costume >= 1) return 0;
     if (currentChara == 390 && costume >= 1 && targetChara == 391) return 0;
     if ((currentChara >= 31 && currentChara <= 33) && targetChara == 589 && costume != 2) return 0;
