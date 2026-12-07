@@ -18,18 +18,18 @@ typedef struct {
 
 static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     /* Goku U.18 */
-    { 451,   3,   3, 4, "Goku (U.18)",                     "150M",   150000,  80000, 100000, 6,  -1 },
-    { 452,   4,   3, 4, "Goku (U.18) Super Saiyajin",      "7.5MM",  270000,  80000, 100000, 6, 451 },
-    { 453,   5,   3, 4, "Goku (U.18) Super Saiyajin 2",    "15MM",   290000,  90000, 100000, 6, 451 },
-    { 454,   6,   3, 4, "Goku (U.18) Super Saiyajin 3",    "60MM",   380000, 100000, 100000, 7, 451 },
-    { 455,   0,   3, 4, "Goku (U.18) Kaioken x20",         "3MM",    240000, 100000, 100000, 7, 451 },
-    { 456,  66,   3, 4, "Goku (U.18) Control Total",       "250MM",  550000, 100000, 100000, 7, 451 },
+    { 451,   3,   3, 5, "Goku (U.18)",                     "150M",   150000,  80000, 100000, 6,  -1 },
+    { 452,   4,   3, 5, "Goku (U.18) Super Saiyajin",      "7.5MM",  270000,  80000, 100000, 6, 451 },
+    { 453,   5,   3, 5, "Goku (U.18) Super Saiyajin 2",    "15MM",   290000,  90000, 100000, 6, 451 },
+    { 454,   6,   3, 5, "Goku (U.18) Super Saiyajin 3",    "60MM",   380000, 100000, 100000, 7, 451 },
+    { 455,   0,   3, 5, "Goku (U.18) Kaioken x20",         "3MM",    240000, 100000, 100000, 7, 451 },
+    { 456,  66,   3, 5, "Goku (U.18) Control Total",       "250MM",  550000, 100000, 100000, 7, 451 },
     /* Vegeta U.18 */
-    { 457,  34,  73, 4, "Vegeta (U.18)",                   "150M",   160000,  80000, 100000, 6,  -1 },
-    { 458,  35,  73, 4, "Vegeta (U.18) Super Saiyajin",    "7.5MM",  270000,  80000, 100000, 6, 457 },
-    { 459,  36,  73, 4, "Vegeta (U.18) Super Saiyajin 2",  "15MM",   290000,  90000, 100000, 6, 457 },
-    { 460,  79,  73, 4, "Vegeta (U.18) Super Saiyajin 3",  "60MM",   380000, 100000, 100000, 7, 457 },
-    { 461,  82,  73, 4, "Vegeta (U.18) Control Total",     "250MM",  550000, 100000, 100000, 7, 457 },
+    { 457,  34,  73, 5, "Vegeta (U.18)",                   "150M",   160000,  80000, 100000, 6,  -1 },
+    { 458,  35,  73, 5, "Vegeta (U.18) Super Saiyajin",    "7.5MM",  270000,  80000, 100000, 6, 457 },
+    { 459,  36,  73, 5, "Vegeta (U.18) Super Saiyajin 2",  "15MM",   290000,  90000, 100000, 6, 457 },
+    { 460,  79,  73, 5, "Vegeta (U.18) Super Saiyajin 3",  "60MM",   380000, 100000, 100000, 7, 457 },
+    { 461,  82,  73, 5, "Vegeta (U.18) Control Total",     "250MM",  550000, 100000, 100000, 7, 457 },
     /* Piccolo U.16/18 */
     { 462,  23,  23, 3, "Piccolo (U.16/18)",               "8MM",    270000,  90000, 100000, 6,  -1 },
     /* Uub U.18 */
@@ -118,6 +118,7 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
     if (info == NULL) return -1;
     s = info->mtSlot;
     c = (costume >= 0 && costume < 4) ? costume : 0;
+    if (chara >= 451 && chara <= 461 && costume == 4) c = 0;
     if (chara >= 486 && chara <= 488 && costume == 2) c = 0;
     if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
     if (kind < 0 || kind > 3) return -1;
@@ -158,6 +159,10 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     }
     if (mt_find(source) == NULL) return;
     for (j = 0; j < 3; j++) { p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255; for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255; }
+    if (costume == 4 && source >= 451 && source <= 461) {
+        int prt = (source <= 456) ? 73 : 3;
+        p[0xB4] = 110; p[0xAE] = 4; p[0xB1] = 1; p[0xB7] = (unsigned char)prt; p[0xBA] = (unsigned char)prt;
+    }
     switch (source) {
     /* Goku U.18: 451 -> 455 (KKx20) -> 452 (SSJ) -> 453 (SSJ2) -> 454 (SSJ3) (+R3=456 Control Total) */
     case 451: { const unsigned char t[4]={MT_R(455),MT_R(452),MT_R(453),MT_R(454)},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,1,2,3}; mt_set_slots(p,t,c,d,s,0); break; }

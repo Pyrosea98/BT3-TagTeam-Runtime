@@ -559,9 +559,11 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     if (member < 0) {
         s32 activeIdx = BtlMember_GetActiveIndex(chr);
         s32 srcChara = BtlMember_GetActive(chr)->chara;
+        s32 srcCost = BtlMember_GetActive(chr)->costume;
         for (i = 0; i < 5; i++) {
             BtlActJMember *tm = BtlMember_Get(chr, i);
-            if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara)) {
+            if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara) &&
+                (!(srcChara >= 451 && srcChara <= 461) || (srcCost == 4 && tm->costume == 4))) {
                 member = i;
                 break;
             }
@@ -602,6 +604,8 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
                                          BtlParam_GetUnkB4(chr, index));
         s32 rcost = Port_FusionCostume(BtlMember_GetActive(chr)->chara, BtlMember_Get(chr, member)->chara, res);
         if (res == 371 && (BtlMember_GetActive(chr)->costume == 1 || BtlMember_Get(chr, member)->costume == 1)) rcost = 1;
+        if (res == 110 && BtlMember_GetActive(chr)->chara >= 451 && BtlMember_GetActive(chr)->chara <= 461 &&
+            BtlMember_GetActive(chr)->costume == 4 && BtlMember_Get(chr, member)->costume == 4) rcost = 3;
         if ((res == 486 || res == 487 || res == 488) &&
             (BtlMember_GetActive(chr)->costume >= 5 || BtlMember_Get(chr, member)->costume >= 5)) rcost = 2;
         if ((res == 48 || res == 49 || res == 50) &&
@@ -807,7 +811,8 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
             s32 srcChara = BtlMember_GetActive(chr)->chara;
             for (i = 0; i < 5; i++) {
                 BtlActJMember *tm = BtlMember_Get(chr, i);
-                if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara)) {
+                if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara) &&
+                    (!(srcChara >= 451 && srcChara <= 461) || (BtlMember_GetActive(chr)->costume == 4 && tm->costume == 4))) {
                     partner = i;
                     break;
                 }
@@ -846,6 +851,10 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
                                    chara);
     if (chara == 371 && (BtlMember_GetActive(chr)->costume == 1 || BtlMember_Get(chr, partner)->costume == 1)) {
         chr->form.costume = 1;
+    }
+    if (chara == 110 && BtlMember_GetActive(chr)->chara >= 451 && BtlMember_GetActive(chr)->chara <= 461 &&
+        BtlMember_GetActive(chr)->costume == 4 && BtlMember_Get(chr, partner)->costume == 4) {
+        chr->form.costume = 3;
     }
     if ((chara == 486 || chara == 487 || chara == 488) &&
         (BtlMember_GetActive(chr)->costume >= 5 || BtlMember_Get(chr, partner)->costume >= 5)) {
