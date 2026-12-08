@@ -23,6 +23,7 @@ static int sCpuStallTicks[12];
 static int sCpuHpWindow[12],sCpuHpWindowAge[12];
 static int sCpuClashCooldown[12];
 static int sCpuGrabCooldown[12];
+static int sCpuSkillMechCd[12];
 /* Set when the planner jumps toward the top form because the opponent is far stronger: the next form is then
    re-evaluated as soon as the change settles instead of waiting out the ordinary cooldown. */
 static int sCpuChain[12];
@@ -47,7 +48,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==241||f==245||f==254||f==256||f==259); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<12 && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=0;}}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<12;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;}}
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&Battle_GetMode()!=1&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}/* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -183,6 +184,21 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    } else { sBt4EvadeSince[i]=0; }
   }
  }
+ for(i=0;i<BtlChar_GetCount()&&i<12;i++){
+  BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i)||ct_read(c,0x1278)!=1)continue;
+  if(sCpuSkillMechCd[i]>0){sCpuSkillMechCd[i]--;continue;}
+  BtlActJGauge *g=BtlMember_GetActiveGauge(c);if(!g||g->health<=0)continue;
+  int act=BtlAct_GetCurrent(c);
+  if((act==11||act==0||act==10||act==12||act==13) && ct_read(c,0x94c)==-1 && BtlChar_IsFree(c) && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+   extern int Port_CpuSkillRegenWant(int), Port_CpuGohanRageWant(int);
+   extern s32 BtlAct_CanUseSkill(BtlActJChr*, u32), BtlAct_GetSkillAction(BtlActJChr*, s32);
+   if((Port_CpuSkillRegenWant(i) || Port_CpuGohanRageWant(i)) && BtlAct_CanUseSkill(c, 1)){
+    int bAct = BtlAct_GetSkillAction(c, 1);
+    BtlAct_Request(c, bAct);
+    sCpuSkillMechCd[i] = 360;
+   }
+  }
+ }
  if(Port_Setting("cpu_retreat_rescue",1)){
   for(i=0;i<BtlChar_GetCount()&&i<12;i++){
    BtlActJChr *c=BtlChar_Get(i);if(!c||Port_TargetHuman(i))continue;
@@ -206,7 +222,8 @@ void Port_CpuTacticsTick(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
       }
      }
     }
-    if(nearCount>=2 && (nearAllies==0 || g->health < maxHp/2)){
+    extern int Port_CpuAggressiveBoost(int);
+    if(!Port_CpuAggressiveBoost(i) && nearCount>=2 && (nearAllies==0 || g->health < maxHp/2)){
      sCpuRetreatCooldown[i]=480;
      BtlAct_SetQueue(c, 0, 27); /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);

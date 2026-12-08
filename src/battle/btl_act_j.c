@@ -569,8 +569,8 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
                 !((srcChara == 122 || srcChara == 240 || srcChara == 236 || srcChara == 38) && srcCost == 2) &&
                 !((tm->chara == 122 || tm->chara == 240 || tm->chara == 236 || tm->chara == 38) && tm->costume == 2) &&
                 !((srcChara == 359 && srcCost >= 2) || (tm->chara == 359 && tm->costume >= 2)) &&
-                !(((srcChara == 426 || srcChara == 355 || srcChara == 357) && srcCost == 4) ||
-                  ((tm->chara == 426 || tm->chara == 355 || tm->chara == 357) && tm->costume == 4))) {
+                !(((srcChara == 426 || srcChara == 355 || srcChara == 357) && srcCost >= 4) ||
+                  ((tm->chara == 426 || tm->chara == 355 || tm->chara == 357) && tm->costume >= 4))) {
                 member = i;
                 break;
             }
@@ -829,8 +829,8 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
                     !((srcChara == 122 || srcChara == 240 || srcChara == 236 || srcChara == 38) && BtlMember_GetActive(chr)->costume == 2) &&
                     !((tm->chara == 122 || tm->chara == 240 || tm->chara == 236 || tm->chara == 38) && tm->costume == 2) &&
                     !((srcChara == 359 && BtlMember_GetActive(chr)->costume >= 2) || (tm->chara == 359 && tm->costume >= 2)) &&
-                    !(((srcChara == 426 || srcChara == 355 || srcChara == 357) && BtlMember_GetActive(chr)->costume == 4) ||
-                      ((tm->chara == 426 || tm->chara == 355 || tm->chara == 357) && tm->costume == 4))) {
+                    !(((srcChara == 426 || srcChara == 355 || srcChara == 357) && BtlMember_GetActive(chr)->costume >= 4) ||
+                      ((tm->chara == 426 || tm->chara == 355 || tm->chara == 357) && tm->costume >= 4))) {
                     partner = i;
                     break;
                 }

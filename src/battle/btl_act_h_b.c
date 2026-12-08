@@ -2059,6 +2059,9 @@ void BtlSkill_Apply(BtlActIChr *chr, s32 slot) {
         chr->slotOn[idx] = 1;
     }
     BtlMember_SubBlast(chr, BtlSkill_GetBlastCost(chr, slot));
+#ifdef PORT
+    {extern void Port_OnSkillApply(void*,int);Port_OnSkillApply(chr,slot);}
+#endif
 }
 
 /* Per-frame countdown of the skill timers (not while time is stopped). */

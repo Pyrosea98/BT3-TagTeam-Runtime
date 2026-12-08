@@ -30,6 +30,11 @@ static int sBrolyFury[12];
 static int sBrolyLastMilestone[12];
 static int sHildeAdapt[12];
 static int sSpecialHitBy[12];
+static int sUeEgo[12], sUeLastMilestone[12];
+static int sBlackZenkai[12], sBlackLastMilestone[12];
+static int sSkillRegenLeft[12], sSkillRegenPerTick[12], sSkillRegenAcc[12], sSkillRegenKiEnd[12];
+static int sGohanRageTicks[12], sGohanRageAtkPct[12], sGohanRageSuperPct[12], sGohanRageKi[12];
+static int sHitCleanHits[12], sHitVanishTicks[12], sHitTimeSkipCd[12];
 static long long sCopiedPower[12];
 static long long sCopiedBonus[12];
 static unsigned int sCopiedMask[12];
@@ -198,6 +203,17 @@ long long Port_ActorEffectivePower(int actor) {
         int f = sBrolyFury[actor];
         p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
     }
+    if (m->chara == 425 && sUeEgo[actor] > 0) {
+        p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */
+    }
+    if ((m->chara == 426 || m->chara == 355 || m->chara == 357) && sBlackZenkai[actor] > 0) {
+        int z = sBlackZenkai[actor];
+        if (m->costume == 5) {
+            p += (m->chara == 357) ? ((p * z) / 100) : ((p * z * 3) / 400); /* T6 Potenciado sin tope */
+        } else {
+            p += (m->chara == 357) ? ((p * z * 11) / 1800) : ((p * z) / 200);
+        }
+    }
     return p;
 }
 
@@ -242,6 +258,21 @@ void Port_FormExhaustionReset(void) {
         sBrolyLastMilestone[i] = 0;
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
+        sUeEgo[i] = 0;
+        sUeLastMilestone[i] = 0;
+        sBlackZenkai[i] = 0;
+        sBlackLastMilestone[i] = 0;
+        sSkillRegenLeft[i] = 0;
+        sSkillRegenPerTick[i] = 0;
+        sSkillRegenAcc[i] = 0;
+        sSkillRegenKiEnd[i] = 0;
+        sGohanRageTicks[i] = 0;
+        sGohanRageAtkPct[i] = 0;
+        sGohanRageSuperPct[i] = 0;
+        sGohanRageKi[i] = 0;
+        sHitCleanHits[i] = 0;
+        sHitVanishTicks[i] = 0;
+        sHitTimeSkipCd[i] = 0;
         sCopiedPower[i] = 0;
         sCopiedBonus[i] = 0;
         sCopiedMask[i] = 0;
@@ -517,6 +548,151 @@ static int vegeta_pfe_active(int cid, int costume) {
     return cid == 423 || cid == 346 || cid == 424 || cid == 348 || cid == 349 || cid == 366 || cid == 425;
 }
 
+static int ue_is_chara(int cid) { return cid == 425; }
+static int black_is_chara(int cid) { return cid == 426 || cid == 355 || cid == 357; }
+
+static void ue_add_ego(int actor, int add) {
+    if (actor < 0 || actor >= 12 || add <= 0) return;
+    sUeEgo[actor] += add;
+    if (sUeEgo[actor] > 200) sUeEgo[actor] = 200;
+    int ms = sUeEgo[actor] / 25;
+    if (ms > sUeLastMilestone[actor]) {
+        sUeLastMilestone[actor] = ms;
+        battle_log("UE-EGO actor=%d ego=%d", actor, sUeEgo[actor]);
+    }
+}
+
+static void black_add_zenkai(int actor, int cid, int costume, int add) {
+    if (actor < 0 || actor >= 12 || add <= 0) return;
+    sBlackZenkai[actor] += add;
+    if (costume != 5) {
+        int cap = (cid == 357) ? 180 : 120;
+        if (sBlackZenkai[actor] > cap) sBlackZenkai[actor] = cap;
+    }
+    int ms = sBlackZenkai[actor] / 25;
+    if (ms > sBlackLastMilestone[actor]) {
+        sBlackLastMilestone[actor] = ms;
+        battle_log("BLACK-ZENKAI actor=%d zenkai=%d potenciado=%d", actor, sBlackZenkai[actor], costume == 5 ? 1 : 0);
+    }
+}
+
+static int namek_cell_regen_spec(int cid, int *cost, int *pct, int *kiEnd) {
+    int c = 0, p = 0, k = 0;
+    switch (cid) {
+        case 22: case 24: case 155: case 497: c = 3; p = 12; break;
+        case 152: case 105: case 106: c = 3; p = 14; break;
+        case 23: case 462: c = 3; p = 15; break;
+        case 444: case 406: case 498: c = 3; p = 16; break;
+        case 542: case 543: c = 3; p = 17; break;
+        case 153: case 522: c = 4; p = 18; break;
+        case 407: c = 4; p = 20; break;
+        case 107: case 108: case 512: c = 4; p = 20; k = 5000; break;
+        default: return 0;
+    }
+    if (cost) *cost = c;
+    if (pct) *pct = p;
+    if (kiEnd) *kiEnd = k;
+    return 1;
+}
+
+static int gohan_rage_spec(int cid, int *atkPct, int *superPct, int *kiPerTick, int *ticks) {
+    int a = 0, s = 0, k = 0, t = 720;
+    switch (cid) {
+        case 13: a = 30; k = 60; t = 600; break;
+        case 14: case 15: a = 25; k = 45; t = 720; break;
+        case 16: a = 30; s = 10; k = 45; t = 720; break;
+        case 17: case 18: case 19: case 564: case 72: a = 20; k = 35; t = 720; break;
+        case 20: a = 15; k = 30; t = 720; break;
+        case 21: case 477: case 532: case 443: a = 25; k = 40; t = 840; break;
+        case 474: case 475: case 476: case 529: case 530: case 531: case 440: case 441: case 442:
+            a = 22; k = 35; t = 840; break;
+        case 159: case 160: case 163: case 281: case 561: a = 25; k = 45; t = 840; break;
+        case 411: a = 28; s = 10; k = 60; t = 900; break;
+        default: return 0;
+    }
+    if (atkPct) *atkPct = a;
+    if (superPct) *superPct = s;
+    if (kiPerTick) *kiPerTick = k;
+    if (ticks) *ticks = t;
+    return 1;
+}
+
+int Port_SkillCostOverride(void *chrPtr, int slot, int origCost) {
+    BtlActJChr *c = (BtlActJChr *)chrPtr;
+    if (!c || slot != 1 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return origCost;
+    BtlActJMember *m = BtlMember_GetActive(c);
+    int cost = 0;
+    if (m && namek_cell_regen_spec(m->chara, &cost, NULL, NULL)) {
+        return cost > origCost ? cost : origCost;
+    }
+    return origCost;
+}
+
+void Port_OnSkillApply(void *chrPtr, int slot) {
+    BtlActJChr *c = (BtlActJChr *)chrPtr;
+    if (!c || slot != 1 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
+    int p = c->player;
+    BtlActJMember *m = BtlMember_GetActive(c);
+    BtlActJGauge *g = BtlMember_GetActiveGauge(c);
+    if (!m || !g || p < 0 || p >= 12) return;
+    int cost = 0, pct = 0, kiEnd = 0;
+    if (namek_cell_regen_spec(m->chara, &cost, &pct, &kiEnd)) {
+        int maxHp = *(int *)((unsigned char *)g + 4);
+        if (maxHp > 0) {
+            sSkillRegenLeft[p] = 240;
+            sSkillRegenPerTick[p] = (int)(((long long)maxHp * pct) / 100);
+            sSkillRegenAcc[p] = 0;
+            sSkillRegenKiEnd[p] = kiEnd;
+            battle_log("SKILL-REGEN actor=%d chara=%d pct=%d cost=%d", p, m->chara, pct, cost);
+        }
+        return;
+    }
+    int atk = 0, sup = 0, kiTick = 0, ticks = 0;
+    if (gohan_rage_spec(m->chara, &atk, &sup, &kiTick, &ticks)) {
+        sGohanRageTicks[p] = ticks;
+        sGohanRageAtkPct[p] = atk;
+        sGohanRageSuperPct[p] = sup;
+        sGohanRageKi[p] = kiTick;
+        battle_log("GOHAN-RAGE actor=%d chara=%d atk=+%d%% sup=+%d%%", p, m->chara, atk, sup);
+    }
+}
+
+int Port_CpuSkillRegenWant(int actor) {
+    if (actor < 0 || actor >= 12 || sSkillRegenLeft[actor] > 0) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
+    if (!m || !g || g->health <= 0) return 0;
+    if (!namek_cell_regen_spec(m->chara, NULL, NULL, NULL)) return 0;
+    int maxHp = *(int *)((unsigned char *)g + 4);
+    return maxHp > 0 && g->health < (maxHp * 75) / 100;
+}
+
+int Port_CpuGohanRageWant(int actor) {
+    if (actor < 0 || actor >= 12 || sGohanRageTicks[actor] > 0) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
+    if (!m || !g || g->health <= 0) return 0;
+    if (!gohan_rage_spec(m->chara, NULL, NULL, NULL, NULL)) return 0;
+    int maxHp = *(int *)((unsigned char *)g + 4);
+    return maxHp > 0 && g->health < (maxHp * 85) / 100;
+}
+
+int Port_CpuAggressiveBoost(int actor) {
+    if (actor < 0 || actor >= 12) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
+    if (!m || !g || g->health <= 0) return 0;
+    int maxHp = *(int *)((unsigned char *)g + 4);
+    if (ue_is_chara(m->chara) && (sUeEgo[actor] >= 50 || (maxHp > 0 && g->health * 2 < maxHp))) return 1;
+    if (black_is_chara(m->chara) && (sBlackZenkai[actor] >= 50 || (maxHp > 0 && g->health * 2 < maxHp))) return 1;
+    if (sGohanRageTicks[actor] > 0) return 1;
+    if (m->chara == 427 && (sHitCleanHits[actor] >= 6 || sHitVanishTicks[actor] > 0) && sHitTimeSkipCd[actor] == 0) return 1;
+    return 0;
+}
+
 #include "mod_battle_scale.h"
 
 static float ps_off_ratio(long long effP, long long ownP, float cap) {
@@ -604,8 +780,56 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                     amount = (int)((long long)amount * 115 / 100);
                 }
             }
+            if (ue_is_chara(am->chara) && sUeEgo[hitIdx] > 0) {
+                extern long long Port_CharaPowerValue(int, int);
+                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long effP = Port_ActorEffectivePower(hitIdx);
+                float mult = ps_off_ratio(effP, ownP, 8.0f);
+                if (mult > 1.0f) amount = (int)((float)amount * mult);
+                int pct = (sUeEgo[hitIdx] * 50) / 100;
+                BtlActJGauge *ag = BtlMember_GetActiveGauge(ac);
+                int aMax = ag ? *(int *)((unsigned char *)ag + 4) : 0;
+                if (ag && aMax > 0 && ag->health * 2 < aMax) pct += 15;
+                amount = (int)((long long)amount * (100 + pct) / 100);
+            }
+            if (black_is_chara(am->chara) && sBlackZenkai[hitIdx] > 0) {
+                extern long long Port_CharaPowerValue(int, int);
+                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long effP = Port_ActorEffectivePower(hitIdx);
+                float mult = ps_off_ratio(effP, ownP, 8.0f);
+                if (mult > 1.0f) amount = (int)((float)amount * mult);
+                int z = sBlackZenkai[hitIdx];
+                int pct = (am->costume == 5) ? (z / 2) : ((z * 2) / 5);
+                if (pct > 90 && am->costume != 5) pct = 90;
+                amount = (int)((long long)amount * (100 + pct) / 100);
+            }
+            if (sGohanRageTicks[hitIdx] > 0) {
+                int gPct = sGohanRageAtkPct[hitIdx];
+                if (am->chara == 159 || am->chara == 160 || am->chara == 163 || am->chara == 281 || am->chara == 561) {
+                    BtlActJGauge *ag = BtlMember_GetActiveGauge(ac);
+                    int aMax = ag ? *(int *)((unsigned char *)ag + 4) : 0;
+                    if (ag && aMax > 0 && ((long long)ag->health * 100 / aMax) < 40) gPct += 5;
+                }
+                if (sGohanRageSuperPct[hitIdx] > 0 && BtlAct_GetCurrentClass(ac) >= 2) {
+                    gPct += sGohanRageSuperPct[hitIdx];
+                }
+                amount = (int)((long long)amount * (100 + gPct) / 100);
+            }
         }
     }
+    int hitTimeSkip = 0;
+    if (hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide) {
+        BtlActJChr *ac = BtlChar_Get(hitIdx);
+        BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
+        if (am && am->chara == 427 && (sHitCleanHits[hitIdx] >= 6 || sHitVanishTicks[hitIdx] > 0) && sHitTimeSkipCd[hitIdx] == 0) {
+            hitTimeSkip = 1;
+            sHitCleanHits[hitIdx] = 0;
+            sHitVanishTicks[hitIdx] = 0;
+            sHitTimeSkipCd[hitIdx] = 180;
+            amount = (int)((long long)amount * 115 / 100);
+        }
+    }
+    int preDefAmount = amount;
     if (dm && copy_grab_chara(dm->chara) && (sCopiedPower[defSide] > 0 || sCopiedBonus[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
         long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
@@ -654,6 +878,32 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
             sHildeAdapt[defSide] += 9;
             if (sHildeAdapt[defSide] > 45) sHildeAdapt[defSide] = 45;
+        }
+    }
+    if (dm && (dm->chara == 60 || dm->chara == 374) && hitIdx >= 0 && hitIdx < 12 && maxHp > 0 && amount < (maxHp / 15)) {
+        BtlActJChr *ac = BtlChar_Get(hitIdx);
+        if (ac && BtlAct_GetCurrentClass(ac) < 2) {
+            int hakaiPct = (dm->chara == 60) ? 15 : 12;
+            amount = (int)((long long)amount * (100 - hakaiPct) / 100);
+        }
+    }
+    if (hitTimeSkip && amount < preDefAmount) {
+        amount += (preDefAmount - amount) / 4; /* Salto Temporal ignora 25% de mitigacion rival */
+    }
+    if (dm && maxHp > 0 && amount > 0) {
+        BtlActJGauge *dg = BtlMember_GetActiveGauge(dc);
+        if (dg && dg->health > amount) {
+            int pctLost = (int)((long long)amount * 100 / maxHp);
+            if (ue_is_chara(dm->chara)) {
+                int add = 6 + pctLost;
+                if (add > 25) add = 25;
+                ue_add_ego(defSide, add);
+            } else if (black_is_chara(dm->chara)) {
+                int add = (dm->costume == 5 ? 6 : 4) + pctLost / 2;
+                int cap = (dm->costume == 5) ? 16 : 12;
+                if (add > cap) add = cap;
+                black_add_zenkai(defSide, dm->chara, dm->costume, add);
+            }
         }
     }
     if (amount < 1) amount = 1;
@@ -787,6 +1037,21 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     /* Broly adaptabilidad/furia progresiva sin limite al golpear o recibir golpe */
     if (broly_tier(am->chara) > 0 && ap >= 0 && ap < 12) {
         broly_add_fury(ap, (broly_tier(am->chara) == 2) ? 2 : 1);
+    }
+    if (ue_is_chara(am->chara) && ap >= 0 && ap < 12) {
+        ue_add_ego(ap, heavy ? 3 : 2);
+    }
+    if (black_is_chara(am->chara) && ap >= 0 && ap < 12) {
+        int bAdd = (am->costume == 5) ? (heavy ? 5 : 3) : ((am->chara == 357) ? 3 : 2);
+        black_add_zenkai(ap, am->chara, am->costume, bAdd);
+        if (am->chara == 357) {
+            int kiAdd = (am->costume == 5) ? 900 : 600;
+            int aKi = *(int *)((unsigned char *)ag + 12) + kiAdd;
+            *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
+        }
+    }
+    if (am->chara == 427 && ap >= 0 && ap < 12 && sHitTimeSkipCd[ap] == 0 && sHitCleanHits[ap] < 6) {
+        sHitCleanHits[ap]++;
     }
     {
         BtlActJMember *dm = BtlMember_GetActive(def);
@@ -1176,6 +1441,43 @@ void Port_FormExhaustionTick(void) {
                     *(int *)((unsigned char *)g + 12) = (cKi > 50000) ? 50000 : cKi;
                     if (sMoroAuraFrame[i] >= 120) sMoroAuraFrame[i] = 0;
                 }
+            }
+            /* Regeneracion gradual por Habilidad 2 (Namekianos y Cell) */
+            if (sSkillRegenLeft[i] > 0 && g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+                int actNow = BtlAct_GetCurrent(chr);
+                if (actNow >= 0xBD && actNow <= 0xD7) {
+                    sSkillRegenLeft[i] = 0; /* Interrumpida por hitstun/knockdown fuerte */
+                } else {
+                    sSkillRegenAcc[i] += sSkillRegenPerTick[i];
+                    int heal = sSkillRegenAcc[i] / 240;
+                    if (heal > 0) {
+                        sSkillRegenAcc[i] %= 240;
+                        int nh = g->health + heal;
+                        g->health = (nh > maxHp) ? maxHp : nh;
+                    }
+                    sSkillRegenLeft[i]--;
+                    if (sSkillRegenLeft[i] == 0 && sSkillRegenKiEnd[i] > 0) {
+                        int nKi = ct_read(g, 12) + sSkillRegenKiEnd[i];
+                        *(int *)((unsigned char *)g + 12) = (nKi > 50000) ? 50000 : nKi;
+                    }
+                }
+            }
+            /* Estallido de Ira de Gohan */
+            if (sGohanRageTicks[i] > 0 && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+                if (sGohanRageKi[i] > 0) {
+                    int nKi = ct_read(g, 12) + sGohanRageKi[i];
+                    *(int *)((unsigned char *)g + 12) = (nKi > 50000) ? 50000 : nKi;
+                }
+                sGohanRageTicks[i]--;
+            }
+            /* Hit (427) Salto Temporal: ventana tras vanish + cooldown */
+            if (cid == 427 && g->health > 0) {
+                int actNow = BtlAct_GetCurrent(chr);
+                if (actNow >= 0x20 && actNow <= 0x24 && sHitTimeSkipCd[i] == 0) {
+                    sHitVanishTicks[i] = 120;
+                }
+                if (sHitVanishTicks[i] > 0) sHitVanishTicks[i]--;
+                if (sHitTimeSkipCd[i] > 0) sHitTimeSkipCd[i]--;
             }
         }
         sZamasLastHp[i] = g->health;

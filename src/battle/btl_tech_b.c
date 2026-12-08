@@ -1639,6 +1639,9 @@ s32 BtlSkill_GetGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 /* Blast gauge the skill costs: stocks (one less with ability 0x15, at least 1) * 100000. */
 s32 BtlSkill_GetBlastCost(BtlTechBChr *chr, s32 slot) {
     s32 n = STC_skill(chr)->stocks[slot];
+#ifdef PORT
+    {extern int Port_SkillCostOverride(void*,int,int);n=Port_SkillCostOverride(chr,slot,n);}
+#endif
 
     if (BtlMember_HasAbility(chr, 0x15)) {
         n--;
