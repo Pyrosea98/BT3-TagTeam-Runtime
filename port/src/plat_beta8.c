@@ -326,6 +326,8 @@ static int b25_dbs_remap_costume(int chara, int costume) {
         return 0; /* Ramificacion UI/UE desde Goku/Vegeta Super conserva traje 5/6 en logica y usa modelo base */
     }
     if (chara >= 440 && chara <= 443 && costume == 2) return 0; /* Gohan DBS Traje 3 usa modelo Traje 1 */
+    if ((chara == 359 || chara == 360 || chara == 417) && (costume == 2 || costume == 3)) return costume - 2; /* Zamasu T3/T4 (No FS) = T1/T2 */
+    if ((chara == 426 || chara == 355 || chara == 357) && costume == 4) return 0; /* Goku Black T5 (No FS) = T1 */
     return costume;
 }
 
@@ -475,7 +477,7 @@ if (chara == 80) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0;
 if (chara == 60) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 121) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 131 && chara <= 133) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
-if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
+if (chara == 359) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 426 || chara == 355 || chara == 357) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
 
 /* Source-verified added-character banks. They use the ISO's separate 46-entry
    rows, not the stock +character voice IDs (which overlap other resources). */
@@ -2128,9 +2130,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   }else if(source==369||source==370||source==400){
    p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=202;p[0xBA]=202;
   }else if(source==359){
-   p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=190;p[0xBA]=190;
+   if(costume>=2){p[0xB4]=255;p[0xAE]=0;p[0xB1]=0;p[0xB7]=255;p[0xBA]=255;}
+   else{p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=190;p[0xBA]=190;}
   }else if(source==426||source==355||source==357){
-   p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=194;p[0xBA]=194;
+   if(costume==4){p[0xB4]=255;p[0xAE]=0;p[0xB1]=0;p[0xB7]=255;p[0xBA]=255;}
+   else{p[0xB4]=195;p[0xAE]=4;p[0xB1]=2;p[0xB7]=194;p[0xBA]=194;}
   }
  }
  if(source==73&&costume==1){for(j=0;j<4;j++)if(p[0x98+j]==314||p[0x98+j]==199){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}}
@@ -2278,6 +2282,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((base==110||base==53||base==249||base==172)&&costume==3&&target==54)return 0;
  if((base==122||base==240||base==236||base==38)&&costume==2&&target==38)return 0;
  if((base==359||base==360)&&(costume==0||costume==2)&&target==417)return 0;
+if(base==359&&costume>=2&&(target==360||target==417))return 0;
+if((base==426||base==355||base==357)&&costume==4&&(target==360||target==417))return 0;
  if(base==389&&costume>=1&&(target==390||target==391))return 0;
  if(base==390&&costume>=1&&target==391)return 0;
  if(costume==1&&b25_is_gohan_dbs(base)&&target==411)return 0;
@@ -2467,6 +2473,8 @@ if(c==588)return slot==2;
 if(c==596||c==597)return slot==0||slot==4;
 if(c==389)return slot>=0&&slot<7;
 if(c==390)return slot>=0&&slot<6;
+if(c==359)return slot>=0&&slot<4;
+if(c==426||c==355||c==357)return slot>=0&&slot<5;
 {const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;

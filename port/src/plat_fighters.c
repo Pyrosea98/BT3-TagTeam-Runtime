@@ -1008,7 +1008,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 191 && costume == 1) return 80000;
     if (chara == 445) return 150000;
     if (chara == 446) return 260000;
-    if (chara == 359 && costume != 0) return 200000;
+    if (chara == 359 && (costume == 1 || costume == 3)) return 200000;
     if (chara == 545) {
         if (costume == 1) return 225000;
         if (costume == 2) return 280000;
@@ -1130,6 +1130,18 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
                 snprintf(out, cap, "%s (Inmortal)", f25);
                 return 1;
             }
+            if (chara == 359 && costume == 2) {
+                snprintf(out, cap, "%s (Inmortal - No FS)", f25);
+                return 1;
+            }
+            if (chara == 359 && costume == 3) {
+                snprintf(out, cap, "%s (No FS)", f25);
+                return 1;
+            }
+            if ((chara == 355 || chara == 357) && costume == 4) {
+                snprintf(out, cap, "%s (No FS)", f25);
+                return 1;
+            }
             snprintf(out, cap, "%s", f25);
             return 1;
         }
@@ -1145,6 +1157,10 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
              chara == 349 || chara == 366) &&
             (costume == 5 || costume == 6)) {
             snprintf(out, cap, "%s (%s)", kB25StockPowers[chara - 418], costume == 5 ? "PFE" : "PFE + UE");
+            return 1;
+        }
+        if (chara == 426 && costume == 4) {
+            snprintf(out, cap, "%s (No FS)", kB25StockPowers[chara - 418]);
             return 1;
         }
         snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
@@ -2363,6 +2379,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (costume != 6 && targetChara == 425) return 0;
     }
     if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
+    if (currentChara == 359 && costume >= 2 && (targetChara == 360 || targetChara == 417)) return 0;
+    if ((currentChara == 426 || currentChara == 355 || currentChara == 357) && costume == 4 &&
+        (targetChara == 360 || targetChara == 417)) return 0;
     if ((currentChara == 122 || currentChara == 240 || currentChara == 236) && costume == 2 && targetChara == 38) return 0;
     if (currentChara == 389 && costume >= 1) return 0;
     if (currentChara == 390 && costume >= 1 && targetChara == 391) return 0;

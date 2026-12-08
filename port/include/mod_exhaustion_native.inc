@@ -458,7 +458,7 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
 }
 
 static int roster_regen_rate10(int cid, int costume) {
-    if ((cid == 359 && costume == 0) || cid == 118 || cid == 119) return 35; /* Zamas Inmortal & Garlic Jr.: 3.5%/s */
+    if ((cid == 359 && (costume == 0 || costume == 2)) || cid == 118 || cid == 119) return 35; /* Zamas Inmortal & Garlic Jr.: 3.5%/s */
     if (cid == 360) return (costume == 1 || costume == 3) ? 20 : 25; /* Zamas Fusion: 2.5%/s Manga, 2.0%/s Anime */
     if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
         (cid >= 291 && cid <= 294)) return 15; /* Super/Kid/Zen Buu: 1.5%/s */
@@ -1081,8 +1081,8 @@ void Port_FormExhaustionTick(void) {
             sZamasLastHp[i] = g->health;
             sZamasRegenAcc[i] = 0;
         }
-        /* Zamas Inmortal (359 T1=35%), Garlic Jr. (118/119=35%) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
-        if (((cid == 359 && m->costume == 0) || cid == 118 || cid == 119 || cid == 360) && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
+        /* Zamas Inmortal (359 T1/T3=35%), Garlic Jr. (118/119=35%) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
+        if (((cid == 359 && (m->costume == 0 || m->costume == 2)) || cid == 118 || cid == 119 || cid == 360) && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
             int dmg = sZamasLastHp[i] - g->health;
             if (dmg > 0 && dmg < (maxHp / 5)) {
                 int pctBack = (cid == 359 || cid == 118 || cid == 119) ? 35 : ((cid == 360 && (m->costume == 1 || m->costume == 3)) ? 25 : 30);
