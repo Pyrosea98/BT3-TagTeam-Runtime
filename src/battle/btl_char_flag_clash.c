@@ -634,7 +634,30 @@ s32 BtlClash_UpdateB(s32 state) {
             Port_ClashPairLog("blows decided", CLASH_P0, CLASH_P1, chr0->clashCountB, chr1->clashCountB, winner->player);
 #endif
         }
+#ifdef PORT
+        else {
+            BtlChar_SetFlag(BtlChar_Get(CLASH_P(c->winner)), 0xBF);
+            BtlChar_SetFlag(BtlChar_Get(CLASH_P(!c->winner)), 0xC0);
+        }
+#endif
         c->timer++;
+#ifdef PORT
+        if (c->timer >= 180) {
+            extern void BtlAct_Request(BtlFlagChr *chr, s32 action);
+            extern void Port_AssistRushLaunch(s32);
+            BtlFlagChr *w = BtlChar_Get(CLASH_P(c->winner));
+            BtlFlagChr *l = BtlChar_Get(CLASH_P(!c->winner));
+            if (BtlAct_GetCurrent(w) == 0xFA) {
+                BtlAct_Request(w, 0xB);
+            }
+            if (BtlAct_GetCurrent(l) == 0xFA) {
+                Port_AssistRushLaunch(l->player);
+                BtlAct_Request(l, 0xD5);
+            }
+            ChrCam_EndCut(chr0);
+            state = 0;
+        } else
+#endif
         if (!BtlClash_BothInActionFA()) {
             state = 0;
         }
@@ -651,9 +674,15 @@ s32 BtlClash_UpdateC(s32 state) {
     BtlClashPath *path;
     BtlFlagChr *winner;
     BtlFlagChr *loser;
+#ifdef PORT
+    static s32 sPortClashCWait, sPortClashCWin, sPortClashCLose;
+#endif
 
     switch (state) {
     case 9:
+#ifdef PORT
+        sPortClashCWait = 0;
+#endif
         c->count = 0;
         c->path = (BtlChar_Rand() >> 2) % (u32)(BtlStage_GetPathCount() - 1) + 1;
         c->hold = (BtlChar_Rand() >> 2) % 10 < 7 ? 2 : 1;
@@ -677,14 +706,23 @@ s32 BtlClash_UpdateC(s32 state) {
             BtlClash_SetPathCut(c->path);
         }
         if (BtlChar_TestFlag(chr0, 0xC4) && BtlChar_TestFlag(chr1, 0xC4)) {
+#ifdef PORT
+            sPortClashCWait = 0;
+#endif
             if (chr0->unkE58 >= 0) {
                 BtlAct_CountAndMarkOpponent(chr0);
             } else {
                 BtlAct_CountAndMarkOpponent(chr1);
             }
             c->count++;
-            if (c->count >= 7*port_clash_scale(0) && chr0->clashCountB != chr1->clashCountB) {
+            if (c->count >= 7*port_clash_scale(0) && (chr0->clashCountB != chr1->clashCountB || c->count >= 12*port_clash_scale(0))) {
                 if (port_clash_count(chr1,chr1->clashCountB,0) < port_clash_count(chr0,chr0->clashCountB,0)) {
+                    winner = chr0;
+                    loser = chr1;
+                } else if (port_clash_count(chr0,chr0->clashCountB,0) < port_clash_count(chr1,chr1->clashCountB,0)) {
+                    winner = chr1;
+                    loser = chr0;
+                } else if (BtlChar_FrameMod(2) == 0) {
                     winner = chr0;
                     loser = chr1;
                 } else {
@@ -695,6 +733,9 @@ s32 BtlClash_UpdateC(s32 state) {
                 state++;
                 BtlChar_SetFlag(loser, 0xC8);
 #ifdef PORT
+                sPortClashCWin = winner->player;
+                sPortClashCLose = loser->player;
+                sPortClashCWait = 0;
                 {extern void Port_AssistRushOutcome(int,int);Port_AssistRushOutcome(winner->player,loser->player);}
 #endif
 #ifdef PORT
@@ -733,6 +774,14 @@ s32 BtlClash_UpdateC(s32 state) {
                 BtlChar_SetFlag(chr1, 0xC5);
             }
         }
+#ifdef PORT
+        sPortClashCWait++;
+        if (sPortClashCWait >= 300) {
+            state = 0;
+            BtlClash_EndActionFC(CLASH_P0);
+            BtlClash_EndActionFC(CLASH_P1);
+        } else
+#endif
         if (!BtlClash_BothInActionFB() && !BtlClash_BothInActionFC()) {
             state = 0;
             BtlClash_EndActionFC(CLASH_P0);
@@ -740,9 +789,38 @@ s32 BtlClash_UpdateC(s32 state) {
         }
         break;
     case 11:
+#ifdef PORT
+        {
+            extern s32 BtlAnim_GetId(BtlFlagChr *chr);
+            extern void BtlAct_Request(BtlFlagChr *chr, s32 action);
+            extern void Port_AssistRushLaunch(s32);
+            BtlFlagChr *w = BtlChar_Get(sPortClashCWin);
+            BtlFlagChr *l = BtlChar_Get(sPortClashCLose);
+            if (BtlAct_GetCurrent(w) == 0xFC && BtlAnim_GetId(w) != 0x175) {
+                BtlChar_SetFlag(w, 0xC7);
+            }
+            if (BtlAct_GetCurrent(l) == 0xFC && BtlAnim_GetId(l) != 0x176) {
+                BtlChar_SetFlag(l, 0xC8);
+            }
+            sPortClashCWait++;
+            if (sPortClashCWait >= 180) {
+                if (BtlAct_GetCurrent(w) == 0xFC) {
+                    BtlAct_Request(w, 0xB);
+                }
+                if (BtlAct_GetCurrent(l) == 0xFC) {
+                    Port_AssistRushLaunch(l->player);
+                    BtlAct_Request(l, 0xD5);
+                }
+                state = 0;
+            } else if (!BtlClash_BothInActionFC()) {
+                state = 0;
+            }
+        }
+#else
         if (!BtlClash_BothInActionFC()) {
             state = 0;
         }
+#endif
         break;
     }
     return state;
