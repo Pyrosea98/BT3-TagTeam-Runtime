@@ -107,12 +107,13 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 190, 2, 76, "3.5M", 105000 },
     { 323, 2, 77, "2.7M", 100000 },
     { 324, 2, 78, "3.1M", 100000 },
-    /* Moro (389): Traje 3 = Moro Envejecido Namek (v28), Traje 4 = Young Form (v29), Trajes 5/6/7 = Moro Envejecido (v28) */
-    { 389, 2, 28, "450B",    850000 },
-    { 389, 3, 29, "1.100B",  950000 },
-    { 389, 4, 28, "22.000M", 340000 },
-    { 389, 5, 28, "100MM",   440000 },
-    { 389, 6, 28, "20B",     330000 },
+    /* Moro (389): Trajes 3..7 = Moro Envejecido (v28) ordenados de menor a mayor, Traje 8 = Young Form (v29) */
+    { 389, 2, 28, "22.000M", 340000 },
+    { 389, 3, 28, "100MM",   440000 },
+    { 389, 4, 28, "2B",      520000 },
+    { 389, 5, 28, "20B",     620000 },
+    { 389, 6, 28, "450B",    850000 },
+    { 389, 7, 29, "1.100B",  950000 },
     /* Goku Super SSJ2 (420) & SSJ3 (421) Traje 3 (costume 2) desde ISO Super */
     { 420, 2, 30, NULL,           0 },
     { 421, 2, 31, NULL,           0 },

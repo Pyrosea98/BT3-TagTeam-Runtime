@@ -576,7 +576,7 @@ static void black_add_zenkai(int actor, int cid, int costume, int add) {
     }
 }
 
-static int namek_cell_regen_spec(int cid, int *cost, int *pct, int *kiEnd) {
+static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int *kiEnd) {
     int c = 0, p = 0, k = 0;
     switch (cid) {
         case 22: case 24: case 155: case 497: c = 3; p = 12; break;
@@ -587,6 +587,11 @@ static int namek_cell_regen_spec(int cid, int *cost, int *pct, int *kiEnd) {
         case 153: case 522: c = 4; p = 18; break;
         case 407: c = 4; p = 20; break;
         case 107: case 108: case 512: c = 4; p = 20; k = 5000; break;
+        case 359:
+            if (costume != 0 && costume != 2) return 0;
+            c = 4; p = 18; break;
+        case 360: c = 4; p = 16; break;
+        case 118: case 119: c = 4; p = 18; break;
         default: return 0;
     }
     if (cost) *cost = c;
@@ -622,7 +627,7 @@ int Port_SkillCostOverride(void *chrPtr, int slot, int origCost) {
     if (!c || slot != 1 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return origCost;
     BtlActJMember *m = BtlMember_GetActive(c);
     int cost = 0;
-    if (m && namek_cell_regen_spec(m->chara, &cost, NULL, NULL)) {
+    if (m && namek_cell_regen_spec(m->chara, m->costume, &cost, NULL, NULL)) {
         return cost > origCost ? cost : origCost;
     }
     return origCost;
@@ -636,7 +641,7 @@ void Port_OnSkillApply(void *chrPtr, int slot) {
     BtlActJGauge *g = BtlMember_GetActiveGauge(c);
     if (!m || !g || p < 0 || p >= 12) return;
     int cost = 0, pct = 0, kiEnd = 0;
-    if (namek_cell_regen_spec(m->chara, &cost, &pct, &kiEnd)) {
+    if (namek_cell_regen_spec(m->chara, m->costume, &cost, &pct, &kiEnd)) {
         int maxHp = *(int *)((unsigned char *)g + 4);
         if (maxHp > 0) {
             sSkillRegenLeft[p] = 240;
@@ -663,7 +668,7 @@ int Port_CpuSkillRegenWant(int actor) {
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
     BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
     if (!m || !g || g->health <= 0) return 0;
-    if (!namek_cell_regen_spec(m->chara, NULL, NULL, NULL)) return 0;
+    if (!namek_cell_regen_spec(m->chara, m->costume, NULL, NULL, NULL)) return 0;
     int maxHp = *(int *)((unsigned char *)g + 4);
     return maxHp > 0 && g->health < (maxHp * 75) / 100;
 }

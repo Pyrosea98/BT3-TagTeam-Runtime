@@ -930,8 +930,9 @@ static const char *costume_power_override(int chara, int costume) {
     if (chara == 390) {
         if (costume == 2) return "24MM";
         if (costume == 3) return "104MM";
-        if (costume == 4) return "20B";
-        if (costume == 5) return "450B";
+        if (costume == 4) return "2B";
+        if (costume == 5) return "20B";
+        if (costume == 6) return "450B";
     }
     if (chara == 445) return "110M";
     if (chara == 446) return "5.5MM";
@@ -1001,8 +1002,9 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     if (chara == 390) {
         if (costume == 2) return 310000;
         if (costume == 3) return 445000;
-        if (costume == 4) return 915000;
-        if (costume == 5) return 1200000;
+        if (costume == 4) return 680000;
+        if (costume == 5) return 915000;
+        if (costume == 6) return 1200000;
     }
     if (chara == 66  && costume == 1) return 60000;
     if (chara == 191 && costume == 1) return 80000;
@@ -1102,7 +1104,7 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
     {
         const char *ov = costume_power_override(chara, costume);
         if (ov != NULL) {
-            if (chara == 389 && (costume == 2 || costume >= 4))
+            if (chara == 389 && costume >= 2 && costume <= 6)
                 snprintf(out, cap, "%s (Moro Envejecido)", ov);
             else
                 snprintf(out, cap, "%s", ov);
