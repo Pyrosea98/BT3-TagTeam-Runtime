@@ -951,6 +951,8 @@ static const char *costume_power_override(int chara, int costume) {
         if (chara == 39)  return "30M";
         if (chara == 40)  return "1.5MM";
         if (chara == 312) return "3MM";
+        if (chara == 74)  return "45M";
+        if (chara == 193) return "2.25MM";
     } else if (costume == 3 || costume == 4) {
         if (chara == 39)  return "80M";
         if (chara == 40)  return "4MM";
@@ -959,8 +961,8 @@ static const char *costume_power_override(int chara, int costume) {
     }
     if (costume == 3) {
         if (chara == 73)  return "70M";
-        if (chara == 81 || chara == 74)   return "45M";
-        if (chara == 243 || chara == 193) return "2.25MM";
+        if (chara == 81)  return "45M";
+        if (chara == 243) return "2.25MM";
         if (chara == 110) return "500MM";
         if (chara == 53)  return "25B";
         if (chara == 249) return "50B";
@@ -984,6 +986,8 @@ static const char *costume_power_override(int chara, int costume) {
     }
     return NULL;
 }
+
+static int port_ref_health_max(int cid);
 
 int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     {
@@ -1021,16 +1025,22 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 39)  return 130000;
         if (chara == 40)  return 220000;
         if (chara == 312) return 240000;
+        if (chara == 74)  return 145000;
+        if (chara == 193) return 230000;
     } else if (costume == 3 || costume == 4) {
         if (chara == 39)  return 150000;
         if (chara == 40)  return 255000;
         if (chara == 312) return 275000;
         if (chara == 313) return 310000;
     }
+    if (costume == 1 && (chara == 74 || chara == 193)) {
+        int refHp = port_ref_health_max((chara == 74) ? 81 : 243);
+        if (refHp > 0) return refHp;
+    }
     if (costume == 3) {
         if (chara == 73)  return 140000;
-        if (chara == 81 || chara == 74)   return 145000;
-        if (chara == 243 || chara == 193) return 230000;
+        if (chara == 81)  return 145000;
+        if (chara == 243) return 230000;
         if (chara == 110) return 600000;
         if (chara == 53)  return 920000;
         if (chara == 249) return 960000;
@@ -2586,6 +2596,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
 }
 
 static unsigned int sExtendedParamTbl[1024 * 4];
+static int port_ref_health_max(int cid) {
+    return (cid >= 0 && cid < 1024) ? (int)sExtendedParamTbl[cid * 4 + 0] : 0;
+}
 
 static const struct {
     int hp;

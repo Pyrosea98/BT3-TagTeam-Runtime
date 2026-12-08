@@ -564,7 +564,8 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
             BtlActJMember *tm = BtlMember_Get(chr, i);
             if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara) &&
                 (!(srcChara >= 451 && srcChara <= 461) || (srcCost == 4 && tm->costume == 4)) &&
-                (!((srcChara == 81 || srcChara == 243 || srcChara == 74 || srcChara == 193)) || (srcCost == 3 && tm->costume == 3)) &&
+                (!((srcChara == 81 || srcChara == 243)) || (srcCost == 3 && tm->costume == 2)) &&
+                (!((srcChara == 74 || srcChara == 193)) || (srcCost == 2 && tm->costume == 3)) &&
                 !((srcChara == 122 || srcChara == 240 || srcChara == 236 || srcChara == 38) && srcCost == 2) &&
                 !((tm->chara == 122 || tm->chara == 240 || tm->chara == 236 || tm->chara == 38) && tm->costume == 2)) {
                 member = i;
@@ -611,8 +612,10 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
             BtlMember_GetActive(chr)->costume == 4 && BtlMember_Get(chr, member)->costume == 4) rcost = 3;
         if ((res == 486 || res == 487 || res == 488) &&
             (BtlMember_GetActive(chr)->costume >= 5 || BtlMember_Get(chr, member)->costume >= 5 ||
-             ((BtlMember_GetActive(chr)->chara == 81 || BtlMember_GetActive(chr)->chara == 243 || BtlMember_GetActive(chr)->chara == 74 || BtlMember_GetActive(chr)->chara == 193) &&
-              BtlMember_GetActive(chr)->costume == 3))) rcost = 2;
+             ((BtlMember_GetActive(chr)->chara == 81 || BtlMember_GetActive(chr)->chara == 243) &&
+              BtlMember_GetActive(chr)->costume == 3) ||
+             ((BtlMember_GetActive(chr)->chara == 74 || BtlMember_GetActive(chr)->chara == 193) &&
+              BtlMember_GetActive(chr)->costume == 2))) rcost = 2;
         if ((res == 48 || res == 49 || res == 50) &&
             (((BtlMember_GetActive(chr)->chara == 46 || BtlMember_GetActive(chr)->chara == 47 || BtlMember_GetActive(chr)->chara == 565) && BtlMember_GetActive(chr)->costume == 2) ||
              ((BtlMember_Get(chr, member)->chara == 46 || BtlMember_Get(chr, member)->chara == 47 || BtlMember_Get(chr, member)->chara == 565) && BtlMember_Get(chr, member)->costume == 2) ||
@@ -818,7 +821,8 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
                 BtlActJMember *tm = BtlMember_Get(chr, i);
                 if (i != activeIdx && tm && tm->chara >= 0 && Port_Beta8FusionPartnerMatches(srcChara, tm->chara) &&
                     (!(srcChara >= 451 && srcChara <= 461) || (BtlMember_GetActive(chr)->costume == 4 && tm->costume == 4)) &&
-                    (!((srcChara == 81 || srcChara == 243 || srcChara == 74 || srcChara == 193)) || (BtlMember_GetActive(chr)->costume == 3 && tm->costume == 3)) &&
+                    (!((srcChara == 81 || srcChara == 243)) || (BtlMember_GetActive(chr)->costume == 3 && tm->costume == 2)) &&
+                    (!((srcChara == 74 || srcChara == 193)) || (BtlMember_GetActive(chr)->costume == 2 && tm->costume == 3)) &&
                     !((srcChara == 122 || srcChara == 240 || srcChara == 236 || srcChara == 38) && BtlMember_GetActive(chr)->costume == 2) &&
                     !((tm->chara == 122 || tm->chara == 240 || tm->chara == 236 || tm->chara == 38) && tm->costume == 2)) {
                     partner = i;
@@ -866,8 +870,10 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
     }
     if ((chara == 486 || chara == 487 || chara == 488) &&
         (BtlMember_GetActive(chr)->costume >= 5 || BtlMember_Get(chr, partner)->costume >= 5 ||
-         ((BtlMember_GetActive(chr)->chara == 81 || BtlMember_GetActive(chr)->chara == 243 || BtlMember_GetActive(chr)->chara == 74 || BtlMember_GetActive(chr)->chara == 193) &&
-          BtlMember_GetActive(chr)->costume == 3))) {
+         ((BtlMember_GetActive(chr)->chara == 81 || BtlMember_GetActive(chr)->chara == 243) &&
+          BtlMember_GetActive(chr)->costume == 3) ||
+         ((BtlMember_GetActive(chr)->chara == 74 || BtlMember_GetActive(chr)->chara == 193) &&
+          BtlMember_GetActive(chr)->costume == 2))) {
         chr->form.costume = 2;
     }
     if ((chara == 48 || chara == 49 || chara == 50) &&
