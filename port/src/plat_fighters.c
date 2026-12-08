@@ -2431,8 +2431,10 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
                 }
             }
             if (currentChara == 131 || currentChara == 132 || currentChara == 133) {
-                if (targetChara != 131 && targetChara != 132 && targetChara != 133) {
-                    return 0; /* Broly stops at LSSJ in 2.5 */
+                int allow_lssj_ext = ((costume >= 3 && (targetChara == 573 || targetChara == 574)) ||
+                                      (costume == 4 && targetChara == 575));
+                if (targetChara != 131 && targetChara != 132 && targetChara != 133 && !allow_lssj_ext) {
+                    return 0; /* Broly stops at LSSJ in 2.5 (except Traje 4 -> LSSJ2/3, Traje 5 -> LSSJ4) */
                 }
             }
         }
@@ -2521,9 +2523,13 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
 
     if (is_broly_classic) {
-        /* Broly Clásico: Lista blanca estricta (Base 131, SSJ 132, SSJ Legendario 133).
+        /* Broly Clásico: Trajes 1..3 solo Base (131), SSJ (132), LSSJ (133).
+           Traje 4 (costume 3) desbloquea LSSJ2 (573) y LSSJ3 (574);
+           Traje 5 (costume 4) desbloquea además LSSJ4 (575).
            Denegado cualquier salto a SSJ3 (248), SSJ4 (217) u otra forma. */
-        if (targetChara != 131 && targetChara != 132 && targetChara != 133) {
+        int allow_lssj_ext = ((costume >= 3 && (targetChara == 573 || targetChara == 574)) ||
+                              (costume == 4 && targetChara == 575));
+        if (targetChara != 131 && targetChara != 132 && targetChara != 133 && !allow_lssj_ext) {
             return 0;
         }
     }
