@@ -57,7 +57,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 551,  44, 2, "Cabba Super Saiyajin 2",                     "10MM",   280000,  95000, 100000, 6, 351 },
     { 552,  56, 2, "Caulifla Super Saiyajin 2",                  "11.5MM", 280000,  95000, 100000, 6, 367 },
     { 553,  56, 2, "Kale Super Saiyajin 2",                      "50B",    965000, 100000, 100000, 7, 369 },
-    { 554,  56, 2, "Kefla Super Saiyajin 2",                     "10T",    1000000, 100000, 100000, 7, 371 },
+    { 554,  56, 2, "Kefla Super Saiyajin 2",                     "10.000B", 780000, 100000, 100000, 7, 371 },
     { 555, 112, 1, "Skinny Majin Buu",                           "50MM",   365000, 100000, 100000, 7, 112 },
     { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
     /* 557..580: What If v2 ISO expansion */

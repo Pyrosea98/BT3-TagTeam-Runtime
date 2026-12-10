@@ -1534,7 +1534,7 @@ void Port_FormExhaustionTick(void) {
                          cid == 592 || cid == 594);
         int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
-                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 372 || cid == 417 ||
+                       norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 417 ||
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
                        cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567);
@@ -1543,7 +1543,7 @@ void Port_FormExhaustionTick(void) {
                        norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 314 || cid == 330 || cid == 346 ||
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
-                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 ||
+                       cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 || cid == 372 ||
                        cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587 ||
                        cid == 590 || cid == 591 || cid == 593 || cid == 595);
         int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589);
@@ -1822,7 +1822,6 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 238) targetDest = 229;               /* Gas Heata Berserk -> Gas Heata */
                 else if (norm == 239) targetDest = (cid == 404 && m->costume == 1) ? ((hpPct >= 50) ? 350 : (hpPct >= 25) ? 439 : 438) : 94; /* Black Freezer -> Golden, 100% o Forma Final */
                 else if (norm == 252) targetDest = (hpPct >= 20) ? 195 : 194; /* Zamasu Fusion Corrupta -> Zamasu Fusion o Black */
-                else if (cid == 372) targetDest = 371;                /* Kefla SSJ -> Kefla Base */
                 else if (cid == 439) targetDest = 438;               /* Freezer DBS 100% -> Forma Final */
                 else if (cid == 539) targetDest = 538;               /* Frost U.6 100% -> Forma Final */
                 else if (cid == 505) targetDest = 504;               /* Raditz Potencial Liberado -> Base */
@@ -1961,6 +1960,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 511) targetDest = 510;
                 else if (cid == 517) targetDest = 516;
                 else if (cid == 530) targetDest = 529;
+                else if (cid == 372) targetDest = 371;
                 else if (cid == 568) targetDest = 77;
                 else if (cid == 569) targetDest = 80;
                 else if (cid == 570) targetDest = 121;
