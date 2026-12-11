@@ -17,20 +17,20 @@ struct MhConfig {float background;bool portraits,owner,countdown,timer,es;int co
 static MhConfig sMhConfig;
 extern "C" int Port_IsBeta25(void); /* plat_beta25.c */
 extern "C" int Port_Beta8PortraitFileId(int chara,int costume);
+extern "C" int Port_Beta8HudCostume(int chara,int costume); /* plat_beta8.c: -1 = costume variant */
 extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,int*);
 struct MhPortrait {int key,stamp;SDL_GPUTexture *tex;bool stock;};
 static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
- if(cid==445||cid==446){cid=(cid==445)?39:40;costume=0;}
- if((cid==122||cid==240||cid==236||cid==38)&&costume==2)costume=0;
- if((cid==81||cid==243)&&costume==3)costume=0;
- if((cid==74||cid==193)&&costume>=1)costume=0;
- if((cid==110||cid==53||cid==249||cid==172)&&costume==3)costume=0;
+ /* Same costume the model loads (separated-fighter slots, reused models); costume variants
+    (mods/pak3us3 11000+) have no small chip, so they go straight to the large portrait. */
+ int hudCostume=Port_Beta8HudCostume(cid,costume),variant=hudCostume<0;
+ if(!variant)costume=hudCostume;
  int key=cid*256+(costume&255)+1,slot=0;char path[700];uint32_t shape[2];FILE *f;uint8_t *rgba;
  for(int i=0;i<48;i++){if(sMhPortrait[i].key==key){sMhPortrait[i].stamp=sMhStamp;if(stock)*stock=sMhPortrait[i].stock;return sMhPortrait[i].tex;}if(sMhPortrait[i].stamp<sMhPortrait[slot].stamp)slot=i;}
  if(sMhPortrait[slot].tex)Ui_TextureFree(sMhPortrait[slot].tex);
  sMhPortrait[slot]={key,sMhStamp,NULL,false};
- for(int k=0;k<3&&!Port_IsBeta25();k++){ /* (the beta8 portraits are the Beta 8 roster's) */
+ for(int k=0;k<3&&!Port_IsBeta25()&&!variant;k++){ /* (the beta8 portraits are the Beta 8 roster's) */
   if(k==0&&cid==59&&costume!=0)continue;
   if(k==0)snprintf(path,sizeof(path),"%s/beta8/custom-small-portraits/%03d.rgba",Port_FileRoot(),cid);
   else snprintf(path,sizeof(path),"%s/beta8/small-portraits/%03d-%d.rgba",Port_FileRoot(),cid,k==2?0:costume);
@@ -41,7 +41,7 @@ static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
   if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);continue;}
   fclose(f);sMhPortrait[slot].tex=Ui_Texture(rgba,shape[0],shape[1]);sMhPortrait[slot].stock=k>=1;break;
  }
- if(!sMhPortrait[slot].tex&&cid>=330&&cid<1024){
+ if(!sMhPortrait[slot].tex&&cid>=0&&cid<1024){ /* also variants and Beta 2.5 standalone (165..252) */
   int pid=Port_Beta8PortraitFileId(cid,costume);
   if(pid>=0){
    unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;

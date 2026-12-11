@@ -74,7 +74,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "750M",   195000,  85000, 100000, 6, 492 },
     { 494,  86,  71, 2, "Bardock (U.3) Super Saiyajin 2",  "1.5MM",  240000, 100000, 100000, 6, 492 },
     /* Tapion U.3 */
-    { 495,  62, 151, 4, "Tapion (U.3)",                    "1.000M", 90000,  80000, 100000, 6,  -1 },
+    { 495,  62, 151, 4, "Tapion (U.3)",                    "1M",     90000,  80000, 100000, 6,  -1 },
     { 496, 124, 151, 2, "Tapion (U.3) Modo Hildegarn",     "85MM",   420000, 100000, 100000, 7, 495 },
     /* Piccolo Daimaoh U.3 */
     { 497, 155,  23, 4, "Piccolo Daimaoh (U.3)",           "200M",   165000,  80000, 100000, 6,  -1 },

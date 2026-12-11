@@ -354,8 +354,9 @@ static long b25_p25_size(int legacy) {
     return n;
 }
 
-int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
-    if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
+/* Costume remaps shared by the model loader and every portrait consumer: a select costume whose
+   physical slot belongs to another (separated) fighter, or that reuses another costume's model. */
+static int b8_model_costume_premap(int chara, int costume) {
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
@@ -374,6 +375,23 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if ((chara == 122 || chara == 240 || chara == 236 || chara == 38) && costume == 2) costume = 0;
     if ((chara == 81 || chara == 243) && costume == 3) costume = 0;
     if ((chara == 74 || chara == 193) && costume >= 1) costume = 0;
+    return costume;
+}
+
+/* Battle HUD (ring/hex chips): the physical costume whose small portrait matches the loaded model.
+   Separated aliases keep their own id; variant costumes report -1 (use Port_Beta8PortraitFileId). */
+int Port_Beta8HudCostume(int chara, int costume) {
+    if (Port_IsBeta25()) return costume;
+    if (cv_file_id(chara, costume, 0, 4) >= 0 || mt_file_id(chara, costume, 0, 4) >= 0 ||
+        sx_file_id(chara, costume, 0, 4) >= 0) return -1;
+    if (b8_alias(chara) != NULL) return costume;
+    costume = b8_model_costume_premap(chara, costume);
+    return b8_costume_alias(chara, costume);
+}
+
+int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
+    if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
+    costume = b8_model_costume_premap(chara, costume);
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
     { int sxId = sx_file_id(chara, costume, damaged, kind); if (sxId >= 0) return sxId; }
@@ -627,10 +645,16 @@ if(Port_IsBeta25()){
   }
   return -1;
  }
+ /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
+ { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
+ { int mtId = mt_file_id(chara, costume, 0, 4); if (mtId >= 0) return mtId; }
+ { int sxId = sx_file_id(chara, costume, 0, 4); if (sxId >= 0) return sxId; }
  if(chara>=330&&chara<=417){
   extern long Port_Beta25EntrySize(int entry);
   int base=(chara-330)*26;
   int remapped=b25_dbs_remap_costume(chara,costume);
+  if(chara==351||chara==352||chara==367||chara==368||chara==369||chara==370||chara==400||chara==371||chara==372)
+   remapped=0; /* same as the model path: these always load the costume-0 model */
   int cost=(remapped>=0&&remapped<4)?remapped:0;
   int entry=base+16+cost;
   if(cost!=0&&Port_Beta25EntrySize(entry)<=16){
@@ -641,9 +665,6 @@ if(Port_IsBeta25()){
   }
   return (int)(0x40000000u|(5u<<24)|((unsigned)entry&0xFFFFFFu));
  }
- { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
- { int mtId = mt_file_id(chara, costume, 0, 4); if (mtId >= 0) return mtId; }
- { int sxId = sx_file_id(chara, costume, 0, 4); if (sxId >= 0) return sxId; }
  if(chara==445||chara==446){
   chara = (chara == 445) ? 39 : 40;
   costume = 0;

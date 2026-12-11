@@ -89,7 +89,7 @@ static void portrait_path(int side, int slot, int chara, int costume) {
     }
     id=Port_Beta8PortraitFileId(chara,costume);
     if(id>=0){if(!Port_FilePath((id>>24)&15,id&0xffffff,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0;}
-    else if(!Port_FilePath(1,FACE_FILE+chara-1,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0;
+    else if(chara<1||chara>160||!Port_FilePath(1,FACE_FILE+chara-1,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0; /* stock faces only */
 
 }
 

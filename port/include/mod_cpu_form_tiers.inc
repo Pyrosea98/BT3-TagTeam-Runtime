@@ -83,7 +83,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 504:*family=255;*tier=0;return;case 505:*family=255;*tier=1;return;
             case 506:*family=256;*tier=0;return;case 507:*family=256;*tier=1;return;case 508:*family=256;*tier=2;return;case 509:*family=256;*tier=3;return;
             case 510:*family=257;*tier=0;return;case 511:*family=257;*tier=1;return;
-            case 515:*family=258;*tier=1;return;
+            case 514:*family=258;*tier=0;return;case 515:*family=258;*tier=1;return; /* Kogu U.6 base / Full Power */
             case 516:*family=259;*tier=0;return;case 517:*family=259;*tier=1;return;case 518:*family=259;*tier=2;return;
             case 519:*family=260;*tier=0;return;case 520:*family=260;*tier=1;return;case 521:*family=260;*tier=2;return;
             default:return;

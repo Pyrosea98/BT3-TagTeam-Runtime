@@ -202,6 +202,11 @@ static inline int sx_resolve(int source, int target) {
         return -1;
     }
     if (source == 555 && target == 112) return 112;
+    /* Authored raw stock targets that fall inside the SX token range (129..204): resolve them before
+       the generic token mapping, or Broly 131/133 became 525/527, Future Gohan 159 -> 553, 177 -> 571. */
+    if ((source == 573 || source == 574 || source == 575) && (target == 131 || target == 133)) return target;
+    if (source == 561 && target == 159) return 159;
+    if (source == 598 && target == 177) return 342;
     if (target >= 129 && target < 129 + SX_COUNT) {
         return SX_FIRST_ID + (target - 129);
     }

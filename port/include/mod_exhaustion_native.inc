@@ -13,7 +13,7 @@ static int sFormStamina[12];
 static int sFormStaminaChara[12];
 static int sRecentShock[12];
 static int sWasTechnique[12];
-static int sExhaustedActor[12];
+static int sExhaustedActor[12], sExhaustedFrom[12], sExhaustedLanded[12];
 static int sBigHitTrigger[12];
 static int sZamasLastHp[12];
 static int sZamasLastCid[12];
@@ -242,6 +242,8 @@ void Port_FormExhaustionReset(void) {
         sRecentShock[i] = 0;
         sWasTechnique[i] = 0;
         sExhaustedActor[i] = 0;
+        sExhaustedFrom[i] = -1;
+        sExhaustedLanded[i] = -1;
         sBigHitTrigger[i] = 0;
         sZamasLastHp[i] = 0;
         sZamasLastCid[i] = -1;
@@ -283,7 +285,8 @@ void Port_FormExhaustionReset(void) {
 }
 
 static int moro_is_chara(int cid) {
-    return cid == 389 || cid == 390 || cid == 391 || cid == 224 || cid == 225 || cid == 226;
+    /* 224..226 are Moro only in Beta 2.5 (raw ids); in Beta 8 they are Gogetto forms. */
+    return Port_IsBeta25() ? (cid == 224 || cid == 225 || cid == 226) : (cid == 389 || cid == 390 || cid == 391);
 }
 
 static int moro_target_immune(int cid) {
@@ -291,13 +294,14 @@ static int moro_target_immune(int cid) {
     if (cid == 343 || cid == 413 || cid == 414 || (Port_IsBeta25() && (cid == 178 || cid == 248 || cid == 249))) return 1; /* Angeles */
     if (cid == 60 || cid == 429 || cid == 374 || (Port_IsBeta25() && cid == 209)) return 1; /* Dioses de la Destruccion (429 = Bills) */
     if ((cid >= 112 && cid <= 117) || (cid >= 291 && cid <= 294) || cid == 256 || cid == 259) return 1; /* Majins */
-    if ((cid >= 16 && cid <= 20) || (cid >= 134 && cid <= 138) || (cid >= 523 && cid <= 527) ||
+    /* 16..20 are Gohan forms and 134..138 Zangya/Bojack/Janemba; the androids are 100..104, 129/130 and 144. */
+    if ((cid >= 100 && cid <= 104) || cid == 129 || cid == 130 || cid == 144 || cid == 523 || cid == 527 ||
         cid == 128 || cid == 588 || cid == 545 || cid == 547 || cid == 548) return 1; /* Androides / Artificiales */
     return 0;
 }
 
 static int copy_grab_chara(int cid) {
-    return cid == 545 || cid == 390 || cid == 225;
+    return cid == 545 || (Port_IsBeta25() ? cid == 225 : cid == 390);
 }
 
 int Port_ActorNeedsGrabCopy(int actor) {
@@ -524,8 +528,12 @@ static void moro_add_absorbed(int actor, int add) {
 }
 
 static int broly_tier(int cid) {
-    if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 217) return 2; /* LSSJ clasico, U20 y variantes: progresivo rapido sin limite */
-    if (cid == 131 || cid == 132 || cid == 516 || cid == 517 || cid == 248 || cid == 379 || cid == 380) return 1; /* Base/SSJ clasico/U20 + Super Base/Ikari: progresivo moderado sin limite */
+    if (Port_IsBeta25()) { /* 2.5 raw: Broly (Super) 214..217; 248 is Merus there */
+        if (cid == 217) return 2;
+        return (cid == 214 || cid == 215 || cid == 216) ? 1 : 0;
+    }
+    if (cid == 133 || cid == 518 || cid == 573 || cid == 574 || cid == 575 || cid == 382) return 2; /* LSSJ clasico, U20 y variantes, Super SSJ F.P.: progresivo rapido sin limite */
+    if (cid == 131 || cid == 132 || cid == 516 || cid == 517 || cid == 248 || cid == 379 || cid == 380 || cid == 381) return 1; /* Base/SSJ clasico/U20 + Super Base/Ikari/SSJ: progresivo moderado sin limite */
     return 0;
 }
 
@@ -885,10 +893,10 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (sHildeAdapt[defSide] > 45) sHildeAdapt[defSide] = 45;
         }
     }
-    if (dm && (dm->chara == 60 || dm->chara == 374) && hitIdx >= 0 && hitIdx < 12 && maxHp > 0 && amount < (maxHp / 15)) {
+    if (dm && (dm->chara == 60 || dm->chara == 374 || dm->chara == 429) && hitIdx >= 0 && hitIdx < 12 && maxHp > 0 && amount < (maxHp / 15)) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         if (ac && BtlAct_GetCurrentClass(ac) < 2) {
-            int hakaiPct = (dm->chara == 60) ? 15 : 12;
+            int hakaiPct = (dm->chara == 60 || dm->chara == 429) ? 15 : 12; /* Bills (stock 60 / DBS 429), Toppo 374 */
             amount = (int)((long long)amount * (100 - hakaiPct) / 100);
         }
     }
@@ -1104,7 +1112,10 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     int isSlot3Tech = (actAtk == BtlAct_GetTechniqueAction(atk, 3));
 
     if (isGrabOnly || (am->chara == 545 && isSlot3Tech)) {
-        Port_SpecialCopyOnAttack(atk, def);
+        BtlActJMember *dmCopy = BtlMember_GetActive(def);
+        /* Moro 73 copies through Moro's grab: Moro-immune targets (angels, GoDs, majins, androids) stay immune. */
+        if (!(moro_is_chara(am->chara) && dmCopy && moro_target_immune(dmCopy->chara)))
+            Port_SpecialCopyOnAttack(atk, def);
     }
 
     if (!moro_is_chara(am->chara)) return;
@@ -1438,7 +1449,7 @@ void Port_FormExhaustionTick(void) {
                     }
                     int stamRec = (bt == 2) ? 400 : 150;
                     sFormStamina[i] += stamRec;
-                    if (sFormStamina[i] > 90000) sFormStamina[i] = 90000;
+                    if (sFormStamina[i] > 100000) sFormStamina[i] = 100000;
                     int kiAdd = (bt == 2) ? (1200 + sBrolyFury[i] * 8) : (600 + sBrolyFury[i] * 4);
                     int kiCap = (bt == 2) ? 3000 : 1500;
                     if (kiAdd > kiCap) kiAdd = kiCap;
@@ -1482,8 +1493,8 @@ void Port_FormExhaustionTick(void) {
                     sHitVanishTicks[i] = 120;
                 }
                 if (sHitVanishTicks[i] > 0) sHitVanishTicks[i]--;
-                if (sHitTimeSkipCd[i] > 0) sHitTimeSkipCd[i]--;
             }
+            if (sHitTimeSkipCd[i] > 0) sHitTimeSkipCd[i]--; /* keeps counting while Hit is tagged out */
         }
         sZamasLastHp[i] = g->health;
         /* Zamas Fusion (360) Traje 2/4 (Anime): corrupcion automatica a 417 solo a muy poca vida (<= 18%) */
@@ -1497,7 +1508,23 @@ void Port_FormExhaustionTick(void) {
             }
         }
         if (g->health <= 0) continue;
+        /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */
+        if (sExhaustedActor[i]) {
+            if (sExhaustedLanded[i] < 0) { if (cid != sExhaustedFrom[i]) sExhaustedLanded[i] = cid; }
+            else if (cid != sExhaustedLanded[i]) sExhaustedActor[i] = 0;
+        }
         if (sFormStaminaChara[i] != cid) {
+            if (sFormStaminaChara[i] >= 0) {
+                int f0 = 0, t0 = -1, f1 = 0, t1 = -1;
+                ct_tier(sFormStaminaChara[i], &f0, &t0);
+                ct_tier(cid, &f1, &t1);
+                if (f0 == 0 || f0 != f1) { /* another fighter (tag): per-character timers do not carry over */
+                    sGohanRageTicks[i] = 0;
+                    sSkillRegenLeft[i] = 0;
+                    sHitVanishTicks[i] = 0;
+                    sHitCleanHits[i] = 0;
+                }
+            }
             sFormStaminaChara[i] = cid;
             sFormStamina[i] = 100000;
             sRecentShock[i] = 0;
@@ -1509,7 +1536,10 @@ void Port_FormExhaustionTick(void) {
         if (!Port_IsBeta25()) switch (cid) {
         case 170: case 177: case 178: case 179: case 181: case 182: case 183: case 184: case 185: case 186:
         case 187: case 189: case 190: case 192: case 194: case 195: case 197: case 198: case 203: case 204:
-        case 205: case 206: case 207: case 208: case 209: case 242: case 251: case 252: norm = -1; break;
+        case 205: case 206: case 207: case 208: case 209: case 242: case 251: case 252:
+        /* Stock Beta 8: Piccolo (Fin) 23, Nail 24, Yamcha 26, Tenshinhan 27, Kaioshin 58 (2.5: Trunks / Gogeta SSJ3). */
+        case 23: case 24: case 26: case 27: case 58:
+        case 201: case 212: case 213: norm = -1; break;
         default: break;
         }
         int fam = 0, tier = -1;
@@ -1518,7 +1548,9 @@ void Port_FormExhaustionTick(void) {
         int act = BtlAct_GetCurrent(chr);
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
-        int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 222 || norm == 229 || norm == 237 ||
+        int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 237 ||
+                       (!Port_IsBeta25() && (cid == 222 || cid == 229)) || /* Beta 8 natives; not 2.5 Hearts/Gas (387/394) */
+                       cid == 304 || cid == 308 ||
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
@@ -1545,10 +1577,10 @@ void Port_FormExhaustionTick(void) {
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 417 ||
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
-                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567);
+                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307);
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
-                       norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 314 || cid == 330 || cid == 346 ||
+                       norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 316 || cid == 314 || cid == 330 || cid == 346 ||
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 || cid == 372 ||
@@ -1636,6 +1668,8 @@ void Port_FormExhaustionTick(void) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
                         sExhaustionCharaCooldown[cid] = 1800; /* 30 segundos antes de poder volver a la forma desgastada */
                         sExhaustedActor[i] = 1;
+                        sExhaustedFrom[i] = cid;
+                        sExhaustedLanded[i] = -1;
                         sExhaustionPendingSlot[i] = 0;
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
@@ -1885,8 +1919,8 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 461) targetDest = (hpPct >= 40) ? 460 : 457; /* Vegeta U.18 Control Total -> SSJ3 o Base */
                 else if (cid == 443) targetDest = (hpPct >= 40) ? 442 : 440; /* Gohan Super Definitivo -> SSJ2 o Base */
                 else if (cid == 477) targetDest = (hpPct >= 40) ? 476 : 474; /* Gohan U.20 Definitivo -> SSJ2 o Base */
-                else if (cid == 406) targetDest = 405;                  /* Gohan Bestia -> Definitivo */
-                else if (cid == 354) targetDest = 351;                  /* Goku Black Rose -> Base */
+                else if (cid == 406) targetDest = 444;                  /* Piccolo (Super) Definitivo -> Base (405 is Gas) */
+                else if (cid == 354) targetDest = 446;                  /* Trunks (2.5) SSJ2 -> Trunks DBS SSJ (351 is Cabba) */
                 else if (cid == 532) targetDest = (hpPct >= 40) ? 531 : 529; /* Gohan FnF PU -> SSJ2 o Base */
                 else if (cid == 550) targetDest = (hpPct >= 40) ? 556 : 445; /* Trunks DBS Rage -> SSJ2 FP o Base */
                 else if (cid == 556) targetDest = (hpPct >= 40) ? 549 : 445; /* Trunks DBS SSJ2 FP -> SSJ2 o Base */
@@ -1925,7 +1959,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 549) { toSsj1 = 446; toBase = 445; }
                 else if (cid == 551) { toSsj1 = 352; toBase = 351; }
                 else if (cid == 552) { toSsj1 = 368; toBase = 367; }
-                else if (cid == 553) { toSsj1 = 370; toBase = 369; }
+                else if (cid == 553) { toSsj1 = 400; toBase = 369; } /* Kale SSJ2 -> Controlada (370 = Legendaria, stronger) */
                 else if (cid == 554) { toSsj1 = 372; toBase = 371; }
                 if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
