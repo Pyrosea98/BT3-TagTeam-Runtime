@@ -288,8 +288,8 @@ static int moro_is_chara(int cid) {
 
 static int moro_target_immune(int cid) {
     /* Angeles, Dioses de la Destruccion, Majins y Androides/Artificiales son inmunes a Moro */
-    if (cid == 343 || cid == 413 || cid == 414 || cid == 429 || cid == 178 || cid == 248 || cid == 249) return 1; /* Angeles */
-    if (cid == 60 || cid == 428 || cid == 374 || cid == 209) return 1; /* Dioses de la Destruccion */
+    if (cid == 343 || cid == 413 || cid == 414 || (Port_IsBeta25() && (cid == 178 || cid == 248 || cid == 249))) return 1; /* Angeles */
+    if (cid == 60 || cid == 429 || cid == 374 || (Port_IsBeta25() && cid == 209)) return 1; /* Dioses de la Destruccion (429 = Bills) */
     if ((cid >= 112 && cid <= 117) || (cid >= 291 && cid <= 294) || cid == 256 || cid == 259) return 1; /* Majins */
     if ((cid >= 16 && cid <= 20) || (cid >= 134 && cid <= 138) || (cid >= 523 && cid <= 527) ||
         cid == 128 || cid == 588 || cid == 545 || cid == 547 || cid == 548) return 1; /* Androides / Artificiales */
@@ -694,7 +694,7 @@ int Port_CpuAggressiveBoost(int actor) {
     if (ue_is_chara(m->chara) && (sUeEgo[actor] >= 50 || (maxHp > 0 && g->health * 2 < maxHp))) return 1;
     if (black_is_chara(m->chara) && (sBlackZenkai[actor] >= 50 || (maxHp > 0 && g->health * 2 < maxHp))) return 1;
     if (sGohanRageTicks[actor] > 0) return 1;
-    if (m->chara == 427 && (sHitCleanHits[actor] >= 6 || sHitVanishTicks[actor] > 0) && sHitTimeSkipCd[actor] == 0) return 1;
+    if (m->chara == 428 && (sHitCleanHits[actor] >= 6 || sHitVanishTicks[actor] > 0) && sHitTimeSkipCd[actor] == 0) return 1;
     return 0;
 }
 
@@ -826,7 +826,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
-        if (am && am->chara == 427 && (sHitCleanHits[hitIdx] >= 6 || sHitVanishTicks[hitIdx] > 0) && sHitTimeSkipCd[hitIdx] == 0) {
+        if (am && am->chara == 428 && (sHitCleanHits[hitIdx] >= 6 || sHitVanishTicks[hitIdx] > 0) && sHitTimeSkipCd[hitIdx] == 0) {
             hitTimeSkip = 1;
             sHitCleanHits[hitIdx] = 0;
             sHitVanishTicks[hitIdx] = 0;
@@ -1055,7 +1055,7 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
             *(int *)((unsigned char *)ag + 12) = (aKi > 50000) ? 50000 : aKi;
         }
     }
-    if (am->chara == 427 && ap >= 0 && ap < 12 && sHitTimeSkipCd[ap] == 0 && sHitCleanHits[ap] < 6) {
+    if (am->chara == 428 && ap >= 0 && ap < 12 && sHitTimeSkipCd[ap] == 0 && sHitCleanHits[ap] < 6) {
         sHitCleanHits[ap]++;
     }
     {
@@ -1475,8 +1475,8 @@ void Port_FormExhaustionTick(void) {
                 }
                 sGohanRageTicks[i]--;
             }
-            /* Hit (427) Salto Temporal: ventana tras vanish + cooldown */
-            if (cid == 427 && g->health > 0) {
+            /* Hit (428) Salto Temporal: ventana tras vanish + cooldown */
+            if (cid == 428 && g->health > 0) {
                 int actNow = BtlAct_GetCurrent(chr);
                 if (actNow >= 0x20 && actNow <= 0x24 && sHitTimeSkipCd[i] == 0) {
                     sHitVanishTicks[i] = 120;
@@ -1504,6 +1504,14 @@ void Port_FormExhaustionTick(void) {
         }
         if (sRecentShock[i] > 0 && (BtlChar_FrameMod(2) == 0)) sRecentShock[i]--;
         int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
+        /* The norm lists below hold Beta 2.5 raw IDs. In Beta 8 these native fighters share those
+           numbers but are different, untransformed characters: never let them match a form flag. */
+        if (!Port_IsBeta25()) switch (cid) {
+        case 170: case 177: case 178: case 179: case 181: case 182: case 183: case 184: case 185: case 186:
+        case 187: case 189: case 190: case 192: case 194: case 195: case 197: case 198: case 203: case 204:
+        case 205: case 206: case 207: case 208: case 209: case 242: case 251: case 252: norm = -1; break;
+        default: break;
+        }
         int fam = 0, tier = -1;
         ct_tier(cid, &fam, &tier);
         int ki = ct_read(g, 12);

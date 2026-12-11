@@ -1140,6 +1140,18 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
                 snprintf(out, cap, "%s (No FS)", f25);
                 return 1;
             }
+            /* DBS Goku/Vegeta forms (332/344/363/364, 346/348/349/366) live in this
+               330..417 range, so their UI / PFE labels must be emitted here. */
+            if ((chara == 332 || chara == 344 || chara == 363 || chara == 364) &&
+                (costume == 5 || costume == 6)) {
+                snprintf(out, cap, "%s (UI)", f25);
+                return 1;
+            }
+            if ((chara == 346 || chara == 348 || chara == 349 || chara == 366) &&
+                (costume == 5 || costume == 6)) {
+                snprintf(out, cap, "%s (%s)", f25, costume == 5 ? "PFE" : "PFE + UE");
+                return 1;
+            }
             if ((chara == 355 || chara == 357) && costume >= 4) {
                 snprintf(out, cap, "%s (%s)", f25, costume == 5 ? "Zenkai Max - No FS" : "No FS");
                 return 1;
@@ -1149,14 +1161,12 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
         }
     }
     if (chara >= 418 && chara <= 450) {
-        if ((chara == 418 || chara == 419 || chara == 420 || chara == 421 ||
-             chara == 332 || chara == 344 || chara == 363 || chara == 364) &&
+        if ((chara == 418 || chara == 419 || chara == 420 || chara == 421) &&
             (costume == 5 || costume == 6)) {
             snprintf(out, cap, "%s (UI)", kB25StockPowers[chara - 418]);
             return 1;
         }
-        if ((chara == 423 || chara == 346 || chara == 424 || chara == 348 ||
-             chara == 349 || chara == 366) &&
+        if ((chara == 423 || chara == 424) &&
             (costume == 5 || costume == 6)) {
             snprintf(out, cap, "%s (%s)", kB25StockPowers[chara - 418], costume == 5 ? "PFE" : "PFE + UE");
             return 1;

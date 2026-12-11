@@ -20,7 +20,6 @@ static void ct_tier(int chara,int *family,int *tier){
             case 444:*family=215;*tier=0;return;case 406:*family=215;*tier=1;return;case 407:*family=215;*tier=2;return;
             /* Trunks DBS */
             case 445:*family=208;*tier=0;return;case 446:*family=208;*tier=1;return;
-            case 549:*family=208;*tier=2;return;case 556:*family=208;*tier=3;return;case 550:*family=208;*tier=4;return;
             /* Vegetto & Gogeta Base/SSJ */
             case 447:*family=204;*tier=0;return;case 448:*family=204;*tier=1;return;
             case 449:*family=205;*tier=0;return;case 450:*family=205;*tier=1;return;
@@ -37,7 +36,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 426:*family=202;*tier=0;return;case 355:*family=202;*tier=1;return;case 357:*family=202;*tier=2;return;
             case 359:*family=203;*tier=0;return;case 360:*family=203;*tier=1;return;case 417:*family=203;*tier=2;return;
             /* Vegetto & Gogeta 2.5 */
-            case 331:*family=204;*tier=2;return;case 598:*family=204;*tier=3;return;case 342:*family=204;*tier=4;return;case 430:*family=204;*tier=5;return;
+            case 331:*family=204;*tier=2;return;case 342:*family=204;*tier=4;return;case 430:*family=204;*tier=5;return;
             case 431:*family=205;*tier=2;return;case 432:*family=205;*tier=3;return;case 433:*family=205;*tier=4;return;
             case 384:*family=205;*tier=5;return;
             /* Broly DBS, Freezer DBS (Color 3 -> Golden -> Black), Trunks DBS, U6, U11, Manga/Heroes */
@@ -47,10 +46,10 @@ static void ct_tier(int chara,int *family,int *tier){
             case 350:*family=207;*tier=5;return;
             case 404:*family=207;*tier=6;return;
             case 354:*family=208;*tier=4;return;case 358:*family=208;*tier=5;return;
-            case 351:*family=209;*tier=0;return;case 352:*family=209;*tier=1;return;case 551:*family=209;*tier=2;return;
-            case 367:*family=210;*tier=0;return;case 368:*family=210;*tier=1;return;case 552:*family=210;*tier=2;return;
-            case 369:*family=211;*tier=0;return;case 400:*family=211;*tier=1;return;case 370:*family=211;*tier=2;return;case 553:*family=211;*tier=3;return;
-            case 371:*family=212;*tier=0;return;case 372:*family=212;*tier=1;return;case 554:*family=212;*tier=2;return;
+            case 351:*family=209;*tier=0;return;case 352:*family=209;*tier=1;return;
+            case 367:*family=210;*tier=0;return;case 368:*family=210;*tier=1;return;
+            case 369:*family=211;*tier=0;return;case 400:*family=211;*tier=1;return;case 370:*family=211;*tier=2;return;
+            case 371:*family=212;*tier=0;return;case 372:*family=212;*tier=1;return;
             case 373:*family=213;*tier=0;return;case 374:*family=213;*tier=1;return;
             case 427:*family=214;*tier=0;return;case 378:*family=214;*tier=1;return;
             case 410:*family=216;*tier=0;return;case 416:*family=216;*tier=1;return;
@@ -84,19 +83,20 @@ static void ct_tier(int chara,int *family,int *tier){
             case 504:*family=255;*tier=0;return;case 505:*family=255;*tier=1;return;
             case 506:*family=256;*tier=0;return;case 507:*family=256;*tier=1;return;case 508:*family=256;*tier=2;return;case 509:*family=256;*tier=3;return;
             case 510:*family=257;*tier=0;return;case 511:*family=257;*tier=1;return;
-            case 257:*family=258;*tier=0;return;case 515:*family=258;*tier=1;return;
+            case 515:*family=258;*tier=1;return;
             case 516:*family=259;*tier=0;return;case 517:*family=259;*tier=1;return;case 518:*family=259;*tier=2;return;
             case 519:*family=260;*tier=0;return;case 520:*family=260;*tier=1;return;case 521:*family=260;*tier=2;return;
             default:return;
             }
         }
-        if(chara>=523&&chara<=597){
+        if(chara>=523&&chara<=598){
             switch(chara){
             case 529:*family=261;*tier=0;return;case 530:*family=261;*tier=1;return;case 531:*family=261;*tier=2;return;case 532:*family=261;*tier=3;return;
             case 533:*family=262;*tier=0;return;case 534:*family=262;*tier=1;return;
             case 535:*family=263;*tier=0;return;case 536:*family=263;*tier=1;return;case 537:*family=263;*tier=2;return;case 538:*family=263;*tier=3;return;case 539:*family=263;*tier=4;return;
             case 555:*family=43;*tier=1;return;
-            case 556:*family=208;*tier=3;return;
+            case 549:*family=208;*tier=2;return;case 556:*family=208;*tier=3;return;case 550:*family=208;*tier=4;return;
+            case 551:*family=209;*tier=2;return;case 552:*family=210;*tier=2;return;case 553:*family=211;*tier=3;return;case 554:*family=212;*tier=2;return;
             case 557:*family=264;*tier=1;return;
             case 558:*family=265;*tier=1;return;
             case 559:*family=266;*tier=1;return;
@@ -104,7 +104,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 561:*family=56;*tier=4;return;
             case 562:*family=248;*tier=2;return;
             case 563:*family=249;*tier=2;return;
-            case 564:*family=13;*tier=3;return;
+            case 564:*family=14;*tier=3;return; /* Gohan adulto SSJ3: same family as 17/18/19/21 */
             case 565:*family=7;*tier=2;return;
             case 566:*family=6;*tier=2;return;
             case 567:*family=2;*tier=2;return;
@@ -131,6 +131,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 595:*family=65;*tier=1;return;
             case 596:*family=41;*tier=3;return;
             case 597:*family=41;*tier=4;return;
+            case 598:*family=204;*tier=3;return;
             default:return;
             }
         }
@@ -155,6 +156,7 @@ static void ct_tier(int chara,int *family,int *tier){
 #endif
     switch(chara){
 case 0:*family=8;*tier=0;break;
+case 257:*family=258;*tier=0;break; /* Kogu: base of 515 (was unreachable inside the 451..522 switch) */
 case 1:*family=9;*tier=0;break;
 case 2:*family=9;*tier=1;break;
 case 3:*family=4;*tier=0;break;

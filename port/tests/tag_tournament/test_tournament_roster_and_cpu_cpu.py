@@ -10,6 +10,9 @@ Verifies both:
 import os
 import subprocess
 import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
 
 TEST_CODE = r"""
 #include <assert.h>
@@ -295,8 +298,8 @@ int ChrTbl_WrapCostume(int chara, int *costume) {
         with open(src_main, "w") as f:
             f.write(TEST_MAIN)
         cmd = ["g++", "-O2", "-I.", "-Iport/include", src_mock, src_main, "port/src/gs/tag_tournament_core.c", "-o", exe]
-        subprocess.check_call(cmd, cwd="/mnt/c/BT3-Native/runtime")
-        subprocess.check_call([exe], cwd="/mnt/c/BT3-Native/runtime")
+        subprocess.check_call(cmd, cwd=str(ROOT))
+        subprocess.check_call([exe], cwd=str(ROOT))
 
 if __name__ == "__main__":
     main()

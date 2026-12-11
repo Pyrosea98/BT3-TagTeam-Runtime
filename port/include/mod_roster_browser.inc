@@ -65,7 +65,7 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
   if((pressed&PAD_SQUARE)||cmd==1){status=rb_write(cid,set,equipped)?1:3;release=1;Snd_PlaySe(1,status==1?1:7);}
  }else{
   int delta=(repeat&(PAD_LEFT|PAD_LSTICK_LEFT))?-1:(repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))?1:(repeat&(PAD_UP|PAD_LSTICK_UP))?-(v.phase==2?3:MS_COLS):(repeat&(PAD_DOWN|PAD_LSTICK_DOWN))?(v.phase==2?3:MS_COLS):0;
-  if(delta){if(v.phase==2)v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);else v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;Snd_PlaySe(1,0);}
+  if(delta){if(v.phase==2){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);/* Carry the outfit across forms like the main selector does: costume 0 is not selectable for every form. */c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}else{v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;}Snd_PlaySe(1,0);}
   if(v.phase==1&&(pressed&(PAD_L1|PAD_R1))){v.cursor=MS_PageMove(v.cursor,pressed&PAD_R1?1:-1,v.roster_count);Snd_PlaySe(1,0);}
   if(v.phase==1&&cmd>=2000&&cmd<2000+v.roster_count){v.cursor=cmd-2000;v.costume=0;}
   if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count)v.form_cursor=cmd-3000;

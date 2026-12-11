@@ -211,10 +211,10 @@ static inline int sx_resolve(int source, int target) {
             if (target == 40) return 446;
             return target; /* Trunks DBS forms back to 445/446 */
         }
-        if (source == 551) return target; /* Cabba SSJ2 -> 351/352 */
-        if (source == 552) return target; /* Caulifla SSJ2 -> 367/368 */
-        if (source == 553) return target; /* Kale SSJ2 -> 369/400/370 */
-        if (source == 554) return target; /* Kefla SSJ2 -> 371/372 */
+        if (source == 551) return (target == 254) ? 351 : target; /* Cabba SSJ2 -> 351/352 */
+        if (source == 552) return (target == 254) ? 367 : target; /* Caulifla SSJ2 -> 367/368 */
+        if (source == 553) return (target == 254) ? 369 : target; /* Kale SSJ2 -> 369/400/370 */
+        if (source == 554) return (target == 254) ? 371 : target; /* Kefla SSJ2 -> 371/372 */
         if (source == 557 && target == 254) return 489;
         if (source == 558 && target == 254) return 490;
         if (source == 559 && target == 254) return 491;
