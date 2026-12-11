@@ -32,10 +32,21 @@ extern int Port_HasBeta25DLC(void),Port_IsBeta25(void);
 extern int Port_RosterPotaraRead(int),Port_RosterPotaraWrite(int,int);
 static int ms_next_costume(int c,int current,int delta){int n=ChrTbl_WrapCostume(c,NULL),next=current,k;if(n<1||n>8)return current;for(k=0;k<n;k++){next=(next+(delta<0?-1:1)+n)%n;if(Port_Beta8CostumeSelectable(c,next)&&Port_ModSelectCostumeOk(c,next))return next;}return current;}
 static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].chara<0)return i;return -1;}
+/* The roster root outfit that yields `form` wearing `formOutfit` (-1: none). The form reel is gated by the
+   root and its outfit (Port_Beta8FormAllowed rules are keyed on the base), never by the hovered form. */
+static int ms_root_outfit(int root,int form,int formOutfit){
+ int n=ChrTbl_WrapCostume(root,NULL),k;if(form==root)return formOutfit;if(root<0||n<1)return -1;if(n>8)n=8;
+ if(formOutfit>=0&&formOutfit<n&&Port_ModSelectCostumeOk(root,formOutfit)&&Port_Beta8FormAllowed(root,formOutfit,form)&&Port_Beta8TransformCostume(root,formOutfit,form)==formOutfit)return formOutfit;
+ for(k=0;k<n;k++)if(Port_ModSelectCostumeOk(root,k)&&Port_Beta8FormAllowed(root,k,form)&&Port_Beta8TransformCostume(root,k,form)==formOutfit)return k;
+ return -1;
+}
 static void ms_refresh_forms(MsView*v,int source,int outfit,int keep){
- int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,count=0;
- if(!n){n=sMsCatalog[v->cursor].formCount;if(n>MS_FORMS)n=MS_FORMS;for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
- for(i=0;i<n;i++){int tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);int selectStandalone=(source==291&&all[i]>=291&&all[i]<=294);if((selectStandalone||Port_Beta8FormAllowed(source,outfit,all[i]))&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
+ int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,count=0,base=v->roster[v->cursor],bo=ms_root_outfit(base,source,outfit);
+ if(!n){n=sMsCatalog[v->cursor].formCount;if(n>(int)(sizeof(sMsCatalog[0].form)/sizeof(sMsCatalog[0].form[0])))n=(int)(sizeof(sMsCatalog[0].form)/sizeof(sMsCatalog[0].form[0]));for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
+ for(i=0;i<n;i++){int tc,ok,selectStandalone=(base==291&&all[i]>=291&&all[i]<=294);
+  if(bo>=0){tc=all[i]==source?outfit:all[i]==base?bo:Port_Beta8TransformCostume(base,bo,all[i]);ok=all[i]==source||Port_Beta8FormAllowed(base,bo,all[i]);}
+  else{tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);ok=all[i]==base||Port_Beta8FormAllowed(source,outfit,all[i]);}
+  if((selectStandalone||ok)&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
  v->form_count=count;v->form_cursor=0;for(i=0;i<count;i++)if(v->forms[i]==keep)v->form_cursor=i;
 }
 static int ms_view_chara(const MsView *v){return v->phase==0?-1:v->phase==3?v->pick[0].chara:v->phase==2?v->forms[v->form_cursor]:v->roster[v->cursor];}
@@ -175,7 +186,8 @@ static void ms_focus_last(MsView *v){
  for(pass=0;pass<2;++pass)for(i=0;i<v->roster_count;++i)
   if(v->roster[i]==(pass?root:last->chara)){
   v->cursor=i;
-  v->costume=Port_ModSelectCostumeOk(v->roster[i],last->costume)?last->costume:0;
+  {int c=pass&&v->roster[i]!=last->chara?ms_root_outfit(v->roster[i],last->chara,last->costume):last->costume;
+  v->costume=c>=0&&Port_ModSelectCostumeOk(v->roster[i],c)?c:0;}
   return;
  }
 }
@@ -290,7 +302,7 @@ static int ms_catalog(MsView *v,int random){int i;
   }
  }
  /* Verified fighters share IDs with stock menu markers: insert only after marker filtering. */
- {static const int ids[]={115,116,265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,MS_FORMS);}}}
+ {static const int ids[]={115,116,265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));}}}
  /* Separate Beta 2.5 Latino roster blocks (never mixed into Beta 8 cells) */
  if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
   static const int b25_cells[]={356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,364,422,423,425,429,435,404,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586};
@@ -302,7 +314,7 @@ static int ms_catalog(MsView *v,int random){int i;
     int at=v->roster_count++;v->roster[at]=cid;
     memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
     sMsCatalog[at].id=cid;
-    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,MS_FORMS);
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));
    }
   }
  }
@@ -317,7 +329,7 @@ static int ms_catalog(MsView *v,int random){int i;
     int at=v->roster_count++;v->roster[at]=cid;
     memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
     sMsCatalog[at].id=cid;
-    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,MS_FORMS);
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));
    }
   }
  }
@@ -452,13 +464,8 @@ static int ms_run(MsPick *tourOutput,int tourSize){
     else if(pressed&PAD_CROSS){
      if(ms_taken(&v,v.roster[v.cursor])){v.error=2;goto ms_publish;}
      if(v.roster[v.cursor]<0){int random=ms_random(&v);if(random<0){v.error=2;goto ms_publish;}ms_accept(&v,random,0);if(v.slot<0)ms_review(&v);goto ms_publish;}
-     v.form_count=Port_Beta8FormList(v.roster[v.cursor],v.forms,MS_FORMS);
-     if(!v.form_count){v.form_count=sMsCatalog[v.cursor].formCount;
-     if(v.form_count>MS_FORMS)v.form_count=MS_FORMS;
-     for(i=0;i<v.form_count;i++)v.forms[i]=sMsCatalog[v.cursor].form[i];
-     }
-     /* Never offer a form whose model is missing. */
-     {int n=0,f;for(f=0;f<v.form_count;f++){int tc=v.forms[f]==v.roster[v.cursor]?v.costume:Port_Beta8TransformCostume(v.roster[v.cursor],v.costume,v.forms[f]);if(Port_Beta8FormAllowed(v.roster[v.cursor],v.costume,v.forms[f])&&Port_ModSelectCostumeOk(v.forms[f],tc))v.forms[n++]=v.forms[f];}v.form_count=n;}
+     /* Never offer a form whose model is missing. Same filter as the costume refresh (incl. 291 reel). */
+     ms_refresh_forms(&v,v.roster[v.cursor],v.costume,v.roster[v.cursor]);
      if(v.form_count>0){
       MsLastPick *last=ms_last_pick(&v,v.slot);
       v.form_cursor=0;v.phase=2;

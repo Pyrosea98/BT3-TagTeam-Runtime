@@ -2,6 +2,9 @@
 #include "mod_damage_safe.h"
 #include "common.h"
 #include "battle/btl_char_flag.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 
 /*
  * Clash sequences between the two fighters: 0x1D8750..0x1D9A20.
@@ -826,6 +829,207 @@ s32 BtlClash_UpdateC(s32 state) {
     return state;
 }
 
+#ifdef PORT
+/* ---- Clash guard and watchdog (port) ----
+ * Port_ClashActorBusy: 1 while fighter i is in a clash (0xFA blows, 0xFB/0xFC vanish exchange, 0x130..0x132
+ * struggle), has one requested or flagged (0x61 / 0x62), or is of the pair of a running sequence. The port's own
+ * modules (CPU tactics, form exhaustion) must not queue an action, transform, tag or fusion into such a fighter:
+ * every sequence here waits for BOTH fighters to stay in their clash action, and the 0xFA / 0xFC handlers only
+ * leave through the flags the sequence raises.
+ *
+ * The watchdog (setting clash_watchdog, default 1; never in netplay or a replay) follows every fighter in action
+ * 0xFA..0xFC. A clash that lasts longer than 720 frames (12 s) per dash_struggle_length step, a fighter whose clash
+ * makes no progress for 300 frames (no clash point, no new exchange, no change of action or step), or, with no
+ * sequence running, a fighter left in 0xFC (nothing ends that one with two fighters) is resolved through the
+ * engine's own exits, as the B / C failsafes do: the fighter ahead on clash points (the lower index on a tie) to
+ * neutral 0xB, the other to the blown-away reaction 0xD5, the vanish start 0xFB and a lone fighter to 0xB. The
+ * pair is then kept out of a new clash for 60 frames. Deterministic: no random numbers. */
+extern void BtlAct_Request(BtlFlagChr *chr, s32 action);
+extern s32 BtlAct_GetRequested(BtlFlagChr *chr);
+extern void Port_AssistRushLaunch(s32);
+
+int Port_ClashActorBusy(int i) {
+    BtlFlagChr *chr;
+    s32 a;
+    s32 r;
+
+    if (gBtlChars == NULL || i < 0 || i >= BtlChar_GetCount()) {
+        return 0;
+    }
+    chr = BtlChar_Get(i);
+    if (chr == NULL) {
+        return 0;
+    }
+    a = BtlAct_GetCurrent(chr);
+    r = BtlAct_GetRequested(chr);
+    if ((a >= 0xFA && a <= 0xFC) || (r >= 0xFA && r <= 0xFC) || BtlCharApi_IsInClashA(i)) {
+        return 1;
+    }
+    if (BtlChar_TestFlag(chr, 0x61) || BtlChar_TestFlag(chr, 0x62)) {
+        return 1;
+    }
+    return gBtlChars->clashState != 0 && (i == CLASH_P0 || i == CLASH_P1);
+}
+
+#define PORT_WD_MAX 16
+static s32 sPortWdFrames[PORT_WD_MAX];  /* frames in a row in 0xFA..0xFC */
+static s32 sPortWdStill[PORT_WD_MAX];   /* of them, frames in a row without progress */
+static s32 sPortWdOrphan[PORT_WD_MAX];  /* frames in 0xFC with no sequence running */
+static s32 sPortWdCool[PORT_WD_MAX];    /* frames left with no new clash after a release */
+static s32 sPortWdAct[PORT_WD_MAX], sPortWdCount[PORT_WD_MAX], sPortWdFrame[PORT_WD_MAX];
+static s32 sPortWdState[PORT_WD_MAX], sPortWdExch[PORT_WD_MAX];
+
+static s32 port_wd_clash_action(s32 a) {
+    return a >= 0xFA && a <= 0xFC;
+}
+
+static void port_wd_forget(s32 i) {
+    sPortWdFrames[i] = 0;
+    sPortWdStill[i] = 0;
+    sPortWdOrphan[i] = 0;
+}
+
+/* Lets fighter i out of its clash action; d5 sends it to the blown-away reaction instead of neutral. */
+static void port_wd_release(s32 i, s32 d5) {
+    BtlFlagChr *chr = BtlChar_Get(i);
+
+    BtlChar_ClearFlagRange(chr, 0xBF, 0xC8); /* (no stale result may send it back into 0xFC / 0x175) */
+    BtlChar_ClearFlag(chr, 0x61);
+    BtlChar_ClearFlag(chr, 0x62);
+    if (d5) {
+        Port_AssistRushLaunch(i);
+        BtlAct_Request(chr, 0xD5);
+    } else {
+        BtlAct_Request(chr, 0xB);
+    }
+    sPortWdCool[i] = 60;
+    port_wd_forget(i);
+}
+
+static void port_wd_resolve(s32 *state, s32 i, s32 why) {
+    static const char *const kWhy[] = { "", "time cap", "no progress", "lone 0xFC" };
+    s32 n = BtlChar_GetCount();
+    s32 inPair = *state >= 6 && (i == CLASH_P0 || i == CLASH_P1);
+    s32 a = inPair ? CLASH_P0 : i;
+    s32 b = inPair ? CLASH_P1 : -1;
+    s32 k;
+    s32 actA;
+    s32 actB;
+    s32 countA;
+    s32 countB;
+    BtlFlagChr *ca;
+    BtlFlagChr *cb;
+
+    if (n > PORT_WD_MAX) {
+        n = PORT_WD_MAX;
+    }
+    if (!inPair) { /* (the enemy it is clashing with, if any: the lowest index in a clash action too) */
+        for (k = 0; k < n; k++) {
+            if (k != i && port_wd_clash_action(BtlAct_GetCurrent(BtlChar_Get(k))) && Port_IsEnemy(i, k)) {
+                b = k;
+                break;
+            }
+        }
+    }
+    ca = BtlChar_Get(a);
+    cb = b >= 0 ? BtlChar_Get(b) : NULL;
+    actA = BtlAct_GetCurrent(ca);
+    actB = cb != NULL ? BtlAct_GetCurrent(cb) : -1;
+    countA = ca->clashCountB;
+    countB = cb != NULL ? cb->clashCountB : 0;
+    fprintf(stderr, "bt3: clash watchdog: %s (actor%d %d frames, %d still) pair %d/%d actions 0x%X/0x%X counts %d/%d step %d -> released\n",
+            kWhy[why], i, sPortWdFrames[i], sPortWdStill[i], a, b, actA, actB, countA, countB, *state);
+    if (cb != NULL && port_wd_clash_action(actA) && port_wd_clash_action(actB) && actA != 0xFB && actB != 0xFB) {
+        s32 pa = port_clash_count(ca, countA, 0);
+        s32 pb = port_clash_count(cb, countB, 0);
+        s32 aWins = pa > pb || (pa == pb && a < b);
+
+        port_wd_release(aWins ? a : b, 0);
+        port_wd_release(aWins ? b : a, 1);
+    } else {
+        if (port_wd_clash_action(actA)) {
+            port_wd_release(a, 0);
+        }
+        if (cb != NULL && port_wd_clash_action(actB)) {
+            port_wd_release(b, 0);
+        }
+    }
+    if (*state >= 6 && (inPair || a == CLASH_P0 || a == CLASH_P1 || b == CLASH_P0 || b == CLASH_P1)) {
+        if (*state >= 6 && *state <= 8) {
+            ChrCam_EndCut(BtlChar_Get(CLASH_P0));
+        }
+        *state = 0;
+    }
+}
+
+static void Port_ClashWatchdog(s32 *state) {
+    s32 n = BtlChar_GetCount();
+    s32 i;
+    s32 cap;
+
+    if (n > PORT_WD_MAX) {
+        n = PORT_WD_MAX;
+    }
+    if (!Port_Setting("clash_watchdog", 1) || Port_NetActive() || BattleReplay_IsActive()) {
+        for (i = 0; i < PORT_WD_MAX; i++) {
+            port_wd_forget(i);
+            sPortWdCool[i] = 0;
+        }
+        return;
+    }
+    cap = 720 * port_clash_scale(0);
+    for (i = 0; i < n; i++) {
+        BtlFlagChr *chr = BtlChar_Get(i);
+        s32 act = BtlAct_GetCurrent(chr);
+
+        if (sPortWdCool[i] > 0) {
+            sPortWdCool[i]--;
+            BtlChar_ClearFlag(chr, 0x61);
+            BtlChar_ClearFlag(chr, 0x62);
+        }
+        if (!port_wd_clash_action(act)) {
+            port_wd_forget(i);
+            continue;
+        }
+        if (sPortWdFrames[i] == 0 || act != sPortWdAct[i] || chr->clashCountB != sPortWdCount[i] ||
+            chr->unk964 < sPortWdFrame[i] || *state != sPortWdState[i] || gBtlChars->clashC.count != sPortWdExch[i]) {
+            sPortWdStill[i] = 0; /* (a clash point, a new exchange / action, or a new step of the sequence) */
+        } else {
+            sPortWdStill[i]++;
+        }
+        sPortWdFrames[i]++;
+        sPortWdAct[i] = act;
+        sPortWdCount[i] = chr->clashCountB;
+        sPortWdFrame[i] = chr->unk964;
+        sPortWdState[i] = *state;
+        sPortWdExch[i] = gBtlChars->clashC.count;
+        if (*state == 0 && act == 0xFC) {
+            sPortWdOrphan[i]++;
+        } else {
+            sPortWdOrphan[i] = 0;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        s32 why = 0;
+
+        if (sPortWdFrames[i] == 0) {
+            continue;
+        }
+        if (sPortWdFrames[i] >= cap) {
+            why = 1;
+        } else if (sPortWdStill[i] >= 300) {
+            why = 2;
+        } else if (sPortWdOrphan[i] >= 30) {
+            why = 3;
+        }
+        if (why != 0) {
+            port_wd_resolve(state, i, why);
+            break; /* (one release a frame) */
+        }
+    }
+}
+#endif
+
 /* Runs the clash sequences: starts one when both fighters enter a clash action, then steps it. */
 void BtlClash_Update(void) {
     s32 *state = &gBtlChars->clashState;
@@ -926,6 +1130,7 @@ void BtlClash_Update(void) {
         break;
     }
 #ifdef PORT
+    Port_ClashWatchdog(state);
     if(sPortBeamAudioSlot>=0&&(*state<1||*state>4))port_beam_audio_end();
     if (BtlChar_GetCount() > 2 && *state != 0) {
         /* (a fighter in a clash action that is not of the running clash: let out, as at step 0) */

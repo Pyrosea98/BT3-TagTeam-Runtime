@@ -4,6 +4,7 @@
    Supports both Beta 8 / 8.1 and Beta 2.5 (88 DLC characters). */
 #ifdef PORT
 
+extern int Port_ClashActorBusy(int); /* btl_char_flag_clash.c: actor is in / about to be in a clash (0xFA..0xFC, struggle) */
 static int sExhaustionCharaCooldown[1024];
 static int sExhaustionCollapsedInThisKnockdown[12];
 static int sExhaustionRollCooldown[12];
@@ -196,15 +197,18 @@ long long Port_ActorEffectivePower(int actor) {
 }
 
 int Port_WasActorExhausted(int actor) {
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
 }
 
 /* Read-only state getters for the CPU tactics module (btl_act_j.c). */
 int Port_FormStaminaOf(int actor) {
-    return (actor >= 0 && actor < 12) ? sFormStamina[actor] : -1;
+    if (actor < 0 || actor >= 12) return -1;
+    return Port_Setting("form_exhaustion_enabled", 1) ? sFormStamina[actor] : 100000; /* off: always fresh */
 }
 
 int Port_FormDrainActive(int actor) {
+    if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     return (actor >= 0 && actor < 12) ? sFormDrainActive[actor] : 0;
 }
 
@@ -940,7 +944,7 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
     if (!atk || !def) return;
-    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+    /* (copy-grab is a character mechanic, not form exhaustion: it works with the exhaustion toggle off) */
 
     /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
@@ -1266,7 +1270,9 @@ void Port_FormExhaustionTick(void) {
             }
         }
     }
-    if (!Port_Setting("form_exhaustion_enabled", 1)) return;
+    /* Only the exhaustion part (drain, stamina, collapse) is gated by the toggle; Moro, regen, Broly, Ego/Zenkai,
+       Gohan rage and Hit keep running with it off. */
+    int exOn = Port_Setting("form_exhaustion_enabled", 1) != 0;
 
     /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
     {
@@ -1462,7 +1468,7 @@ void Port_FormExhaustionTick(void) {
         /* Zamas Fusion (360) Traje 2/4 (Anime): corrupcion automatica a 417 solo a muy poca vida (<= 18%) */
         if (cid == 360 && (m->costume == 1 || m->costume == 3) && g->health > 0 && maxHp > 0 && !sZamasCorruptTried[i] &&
             ((long long)g->health * 100 / maxHp) <= 18 &&
-            !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
+            !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr) && !Port_ClashActorBusy(i)) {
             extern int Port_FormPresentationOwner(void);
             if (Port_FormPresentationOwner() < 0 && BtlAct_QueueTransform(chr, 0)) {
                 BtlAct_Request(chr, BtlAct_GetQueued(chr));
@@ -1490,6 +1496,20 @@ void Port_FormExhaustionTick(void) {
             sFormStaminaChara[i] = cid;
             sFormStamina[i] = 100000;
             sRecentShock[i] = 0;
+        }
+        if (!exOn) {
+            /* Exhaustion off: no drain, no collapse roll, no pending collapse and no "was exhausted" state left
+               over from a battle part played with it on. */
+            sFormStamina[i] = 100000;
+            sRecentShock[i] = 0;
+            sBigHitTrigger[i] = 0;
+            sWasTechnique[i] = 0;
+            sExhaustedActor[i] = 0;
+            sExhaustionPendingSlot[i] = 0;
+            sExhaustionPendingChara[i] = -1;
+            sExhaustionCollapsedInThisKnockdown[i] = 0;
+            sExhaustionRollCooldown[i] = 0;
+            continue;
         }
         if (sRecentShock[i] > 0 && (BtlChar_FrameMod(2) == 0)) sRecentShock[i]--;
         int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
@@ -1633,7 +1653,7 @@ void Port_FormExhaustionTick(void) {
             if (cid != sExhaustionPendingChara[i]) {
                 sExhaustionPendingSlot[i] = 0;
                 sExhaustionPendingChara[i] = -1;
-            } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr)) {
+            } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr) && !Port_ClashActorBusy(i)) {
                 extern int Port_FormPresentationOwner(void);
                 if (Port_FormPresentationOwner() < 0) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
@@ -1699,7 +1719,7 @@ void Port_FormExhaustionTick(void) {
         int catastrophic = (bigHit >= bigHitThreshold || sRecentShock[i] >= 60);
         if (sExhaustionRollCooldown[i] > 0) sExhaustionRollCooldown[i]--;
         int unstable = (!is_biological_form && (ki < kiThreshold || sFormStamina[i] < staminaThreshold || catastrophic));
-        if (unstable && sExhaustionRollCooldown[i] == 0 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+        if (unstable && sExhaustionRollCooldown[i] == 0 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && !Port_ClashActorBusy(i)) {
             if (is_full_control && hpPct >= 55 && sFormStamina[i] > 15000 && bigHit < 45) {
                 sBigHitTrigger[i] = 0;
                 continue;
