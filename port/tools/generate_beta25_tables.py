@@ -3,8 +3,13 @@ import json
 import os
 from pathlib import Path
 
-CHARACTERS_JSON = Path(r"C:\TagTeamMod-NivelesDePoder\game\assets\characters.json")
-OUTPUT_INC = Path(r"C:\BT3-Native\runtime\port\include\beta25_data.inc")
+import sys
+
+# Usage: generate_beta25_tables.py <characters.json>   (or set BT3_CHARACTERS_JSON)
+# NOTE: values >= 10T overflow PU_Parse (signed 64-bit) and become 0; beta25_data.inc carries
+# hand-fixed values (Wiss 8T, UE 6T, Daishinkan 9T-MAX) that a regeneration would overwrite.
+CHARACTERS_JSON = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("BT3_CHARACTERS_JSON", "characters.json"))
+OUTPUT_INC = Path(__file__).resolve().parents[1] / "include" / "beta25_data.inc"
 
 def main():
     if not CHARACTERS_JSON.is_file():
