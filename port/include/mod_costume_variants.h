@@ -45,10 +45,11 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 485, 4, 26, NULL, 0 },
     /* Majin Buu (112): costume 3 = Majin Buu (Super ISO) */
     { 112, 3, 27, "25MM", 310000 },
-    /* What If v2 ISO variants (idx 28..60) */
-    { 489, 5, 28, NULL, 0 },
-    { 490, 4, 29, NULL, 0 },
-    { 491, 5, 30, NULL, 0 },
+    /* What If v2 ISO variants. Krillin/Yamcha/Tien U.9 use idx 79..81: idx 28..31 belong to the
+       Super ISO variants (Moro 389, Goku Super 420/421) and sharing them loaded the wrong model. */
+    { 489, 5, 79, NULL, 0 },
+    { 490, 4, 80, NULL, 0 },
+    { 491, 5, 81, NULL, 0 },
     { 159, 4, -1, "85M",    150000 },
     { 160, 4, -1, "4.25MM", 255000 },
     { 163, 4, -1, "8.5MM",  275000 },
@@ -176,7 +177,7 @@ static inline int cv_file_id(int chara, int costume, int damaged, int kind) {
     const CostumeVariantEntry *v = cv_find(chara, costume);
     int base;
     if (v == NULL || v->variantIdx < 0) return -1;
-    if ((v->variantIdx == 28 || v->variantIdx == 29) && (kind == 1 || kind == 2)) {
+    if (chara == 389 && (v->variantIdx == 28 || v->variantIdx == 29) && (kind == 1 || kind == 2)) { /* Moro anim/super sets */
         return 0x43000000 | (11400 + (v->variantIdx - 28) * 2 + (kind == 2 ? 1 : 0));
     }
     base = 11000 + v->variantIdx * 4;

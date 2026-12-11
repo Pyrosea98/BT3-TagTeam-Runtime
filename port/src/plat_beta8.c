@@ -117,6 +117,9 @@ int Port_Beta8CostumeIdentity(int chara,int costume){if(costume==4){if(chara==13
 void Port_Beta8PowerIdentity(int *chara,int *costume){const B8Alias*a;if(!chara||!costume)return;if((*chara==74||*chara==193)&&*costume==1){*chara=(*chara==74)?81:243;*costume=2;return;}if(((*chara>=105&&*chara<=108)&&*costume==3)||((*chara==122||*chara==240||*chara==236||*chara==38)&&*costume==2)||((*chara==74||*chara==193)&&*costume==2)){*costume=0;return;}b8_profile_route(chara,costume);a=b8_alias(*chara);if(a){*chara=a->chara;*costume=a->costume;}}
 /* Costumes that exist in the UI but borrow an existing model. */
 static int b8_costume_alias(int chara, int costume) {
+    if ((chara == 66 || chara == 67) && costume == 3) {
+        return 0; /* Traje 4 de Roshi: el slot fisico 3 es el luchador 187 */
+    }
     if (chara == 12 && costume == 2) {
         return 3; /* Traje 3 de Vegeta (Inicio) usa el modelo del Traje 4 (sin SSJ) */
     }
@@ -357,7 +360,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 60 && costume == 2) costume = 0;
-    if (chara == 67 && costume == 3) costume = 0;
+    if ((chara == 66 || chara == 67) && costume == 3) costume = 0; /* Traje 4 de Roshi: physical slot 3 is fighter 187 */
     if (chara == 25 && costume == 3) costume = 0;
     if (chara == 26 && costume == 2) costume = 0;
     if (chara == 27 && costume == 3) costume = 0;
@@ -2237,7 +2240,7 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if(logical==77&&k>=4)k=0;
  if(logical==80&&k>=4)k=0;
  if(logical==60&&k>=2)k=0;
- if(logical==67&&k>=3)k=0;
+ if((logical==66||logical==67)&&k>=3)k=0;
  if(logical==71&&k>=4)k=0;
  if(logical==128&&k>=2)k=0;
  if((logical==25||logical==27||logical==28)&&k>=3)k=0;
