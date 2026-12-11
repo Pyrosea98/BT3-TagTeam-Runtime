@@ -35,6 +35,9 @@ static int sBlackZenkai[12], sBlackLastMilestone[12];
 static int sSkillRegenLeft[12], sSkillRegenPerTick[12], sSkillRegenAcc[12], sSkillRegenKiEnd[12];
 static int sGohanRageTicks[12], sGohanRageAtkPct[12], sGohanRageSuperPct[12], sGohanRageKi[12];
 static int sHitCleanHits[12], sHitVanishTicks[12], sHitTimeSkipCd[12];
+static int sFormDrainActive[12]; /* 1 if the actor's current form drained ki/stamina in the last tick */
+/* Moro stack cap: moro_def_pct() saturates at 40% at 450 stacks; nothing grows usefully past that. */
+#define MORO_STACK_CAP 450
 static long long sCopiedPower[12];
 static long long sCopiedBonus[12];
 static unsigned int sCopiedMask[12];
@@ -117,32 +120,7 @@ static void battle_log(const char *fmt, ...) {
 void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
 
-    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
-    {
-        int a, cnt = BtlChar_GetCount();
-        for (a = 0; a < cnt && a < 12; a++) {
-            BtlActJChr *bc = BtlChar_Get(a);
-            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
-            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
-            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
-                int curKi = *(int *)((unsigned char *)bg + 12);
-                if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
-                    if (sCopiedBonus[a] > 0) gain += 20;
-                    int nk = curKi + gain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
-                }
-            }
-            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
-                int curKi = *(int *)((unsigned char *)bg + 12);
-                if (curKi < 50000) {
-                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
-                    int nk = curKi + mGain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
-                }
-            }
-        }
-    }
+    /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || (kind != 10 && BtlSeq_GetState() != 3)) return;
     if (kind == 0) {
         battle_log("TECH-START actor=%d cls=%d action=0x%X flagsB=0x%X", actor, a, b, c);
@@ -221,6 +199,38 @@ int Port_WasActorExhausted(int actor) {
     return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
 }
 
+/* Read-only state getters for the CPU tactics module (btl_act_j.c). */
+int Port_FormStaminaOf(int actor) {
+    return (actor >= 0 && actor < 12) ? sFormStamina[actor] : -1;
+}
+
+int Port_FormDrainActive(int actor) {
+    return (actor >= 0 && actor < 12) ? sFormDrainActive[actor] : 0;
+}
+
+int Port_ActorEgo(int actor) {
+    return (actor >= 0 && actor < 12) ? sUeEgo[actor] : 0;
+}
+
+int Port_ActorZenkai(int actor) {
+    return (actor >= 0 && actor < 12) ? sBlackZenkai[actor] : 0;
+}
+
+int Port_ActorBrolyFury(int actor) {
+    return (actor >= 0 && actor < 12) ? sBrolyFury[actor] : 0;
+}
+
+int Port_ActorMoroStacks(int actor) {
+    return (actor >= 0 && actor < 12) ? sMoroAbsorbed[actor] : 0;
+}
+
+int Port_HitTimeSkipReady(int actor) {
+    if (actor < 0 || actor >= 12) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    return (m && m->chara == 428 && sHitTimeSkipCd[actor] == 0) ? 1 : 0;
+}
+
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     if (targetChara >= 0 && targetChara < 1024) {
@@ -275,6 +285,7 @@ void Port_FormExhaustionReset(void) {
         sHitCleanHits[i] = 0;
         sHitVanishTicks[i] = 0;
         sHitTimeSkipCd[i] = 0;
+        sFormDrainActive[i] = 0;
         sCopiedPower[i] = 0;
         sCopiedBonus[i] = 0;
         sCopiedMask[i] = 0;
@@ -517,6 +528,7 @@ static int moro_def_pct(int s) {
 static void moro_add_absorbed(int actor, int add) {
     if (actor < 0 || actor >= 12 || add <= 0) return;
     sMoroAbsorbed[actor] += add;
+    if (sMoroAbsorbed[actor] > MORO_STACK_CAP) sMoroAbsorbed[actor] = MORO_STACK_CAP;
     int ms = sMoroAbsorbed[actor] / 28;
     if (ms > sMoroLastMilestone[actor]) {
         sMoroLastMilestone[actor] = ms;
@@ -930,33 +942,7 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     if (!atk || !def) return;
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
 
-    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
-    {
-        int a, cnt = BtlChar_GetCount();
-        for (a = 0; a < cnt && a < 12; a++) {
-            BtlActJChr *bc = BtlChar_Get(a);
-            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
-            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
-            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
-                int curKi = *(int *)((unsigned char *)bg + 12);
-                if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
-                    if (sCopiedBonus[a] > 0) gain += 20;
-                    int nk = curKi + gain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
-                }
-            }
-            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
-                int curKi = *(int *)((unsigned char *)bg + 12);
-                if (curKi < 50000) {
-                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
-                    if (mGain > 60) mGain = 60;
-                    int nk = curKi + mGain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
-                }
-            }
-        }
-    }
+    /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
     BtlActJMember *am = BtlMember_GetActive(atk);
     BtlActJMember *dm = BtlMember_GetActive(def);
@@ -1220,32 +1206,7 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
     if (actor < 0 || actor >= 12 || amount <= 0 || maxHp <= 0) return;
     if (!Port_Setting("form_exhaustion_enabled", 1)) return;
 
-    /* Android 73 (545): carga pasiva continua de energia (reforzada al copiar poder). */
-    {
-        int a, cnt = BtlChar_GetCount();
-        for (a = 0; a < cnt && a < 12; a++) {
-            BtlActJChr *bc = BtlChar_Get(a);
-            BtlActJMember *bm = bc ? BtlMember_GetActive(bc) : NULL;
-            BtlActJGauge *bg = bc ? BtlMember_GetActiveGauge(bc) : NULL;
-            if (bm && bg && bm->chara == 545 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
-                int curKi = *(int *)((unsigned char *)bg + 12);
-                if (curKi < 50000) {
-                    int gain = (sCopiedPower[a] > 0 || sCopiedBonus[a] > 0) ? 95 : 45;
-                    if (sCopiedBonus[a] > 0) gain += 20;
-                    int nk = curKi + gain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
-                }
-            }
-            if (bm && bg && moro_is_chara(bm->chara) && sMoroAbsorbed[a] > 0 && bg->health > 0 && !BtlChar_IsFrozen(bc)) {
-                int curKi = *(int *)((unsigned char *)bg + 12);
-                if (curKi < 50000) {
-                    int mGain = 10 + (sMoroAbsorbed[a] / 4);
-                    int nk = curKi + mGain;
-                    *(int *)((unsigned char *)bg + 12) = (nk > 50000) ? 50000 : nk;
-                }
-            }
-        }
-    }
+    /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
     sBattleLogFrame++;
     if (sBattleLogFrame == 1) {
@@ -1347,6 +1308,7 @@ void Port_FormExhaustionTick(void) {
     }
 
     int i, count = BtlChar_GetCount();
+    for (i = 0; i < 12; i++) sFormDrainActive[i] = 0; /* skipped/dead/absent actors report no drain */
     for (i = 0; i < count && i < 12; i++) {
         BtlActJChr *chr = BtlChar_Get(i);
         if (!chr) continue;
@@ -1539,6 +1501,10 @@ void Port_FormExhaustionTick(void) {
         case 205: case 206: case 207: case 208: case 209: case 242: case 251: case 252:
         /* Stock Beta 8: Piccolo (Fin) 23, Nail 24, Yamcha 26, Tenshinhan 27, Kaioshin 58 (2.5: Trunks / Gogeta SSJ3). */
         case 23: case 24: case 26: case 27: case 58:
+        /* Beta 8 Gogetto (dance 224/225/226/229/230, Potara 234/235/238/239/241): explicit flags below.
+           Through norm they would hit 2.5 raw entries (226/234 Blue, 238 100%, 239 UI/Ue, 229 exp. SSJ3). */
+        case 224: case 225: case 226: case 229: case 230:
+        case 234: case 235: case 238: case 239: case 241:
         case 201: case 212: case 213: norm = -1; break;
         default: break;
         }
@@ -1549,7 +1515,7 @@ void Port_FormExhaustionTick(void) {
 
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 237 ||
-                       (!Port_IsBeta25() && (cid == 222 || cid == 229)) || /* Beta 8 natives; not 2.5 Hearts/Gas (387/394) */
+                       (!Port_IsBeta25() && (cid == 222 || cid == 229 || cid == 239)) || /* Beta 8 natives (239 Gogetto Potara SSJ3); not 2.5 Hearts/Gas (387/394) */
                        cid == 304 || cid == 308 ||
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
@@ -1577,7 +1543,8 @@ void Port_FormExhaustionTick(void) {
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 417 ||
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
-                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307);
+                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307 ||
+                       (!Port_IsBeta25() && (cid == 226 || cid == 238))); /* Beta 8 Gogetto / Gogetto Potara SSJ2 */
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 316 || cid == 314 || cid == 330 || cid == 346 ||
@@ -1585,7 +1552,8 @@ void Port_FormExhaustionTick(void) {
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 || cid == 372 ||
                        cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587 ||
-                       cid == 590 || cid == 591 || cid == 593 || cid == 595);
+                       cid == 590 || cid == 591 || cid == 593 || cid == 595 ||
+                       (!Port_IsBeta25() && (cid == 225 || cid == 235))); /* Beta 8 Gogetto / Gogetto Potara SSJ */
         int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 cid == 557 || cid == 558 || cid == 559 || cid == 560 ||
@@ -1616,6 +1584,11 @@ void Port_FormExhaustionTick(void) {
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
                                   cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555);
         int is_extreme_tier = (!is_biological_form && cid != 422 && cid != 377 && cid != 401 && cid != 425 && cid != 404 && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
+        sFormDrainActive[i] = (is_kaioken_heavy || is_dai_san_dankai || is_kaioken || is_muscle_100 || is_golden ||
+                               is_oozaru || is_ssj3 || is_dai_ni_dankai || is_cell_sp || is_blue_divine) ? 1 :
+                              is_biological_form ? 0 :
+                              (is_full_control || is_ssj_god || is_dbs_branch_ui_ue || is_ssj2 || is_experienced_ssj2 ||
+                               is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
 
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
