@@ -514,3 +514,11 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
 ## Ronda 11: memoria de la pelea y juego en equipo
 - **Memoria:** la CPU apunta qué le quita vida (rush y cuerpo a cuerpo, rayos y técnicas, u otros), dando más peso a lo reciente. Si los rushes le entran, defiende más contra ellos y, si va baja de vida, deja de intercambiar golpes. Si son los rayos, esquiva más y, si es de distancia, se acerca para cortar el duelo de rayos.
 - **Equipo:** si un aliado está cargando ki o por debajo del 30 % de vida y el rival va a por él, la CPU presiona a ese rival para cubrirlo.
+
+## Ronda 12: Goku U.18, Roshi y transformaciones urgentes
+- **Goku (U.18) en 1 contra 2:** no se transformaba hasta quedarse al ~20 % de vida. Bajo presión constante nunca tenía un momento libre, le faltaba reserva para pagar la transformación y el plan *cebar* le frenaba.
+  - Las transformaciones *urgentes* (salto con el rival 3× más fuerte, rodeado, en inferioridad o por debajo del 50 % de vida) aprovechan cualquier momento libre y pueden usar antes la reserva de emergencia.
+  - *Cebar* solo se aplica en 1 contra 1, con una diferencia moderada (≤2×) y cuando ninguna forma alcanza al rival, sin contar el coste de reserva.
+  - Nuevo log `cpu transform blocked` cuando una transformación urgente no encuentra hueco.
+- **Roshi:** tenía dos formas musculosas (191 y 67). Queda solo Máximo Poder (191), que es la que usa su hueco de transformación.
+- **Revisado sin cambios:** en las tablas de Multiverse y Super Expansion la vida sube con el poder dentro de cada familia y ningún valor llega a 10T. El gasto por forma y la reducción para los experimentados son coherentes.

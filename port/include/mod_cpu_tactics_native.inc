@@ -1018,7 +1018,7 @@ static int ct_can_reach_power(BtlActJChr *c,long long threat){
  if(!m||threat<=0)return 0;
  for(k=0;k<4;k++){int dest=Port_Beta8FormSlotTargetForCostume(m->chara,m->costume,k,BtlParam_GetSlotId(c,k));
   if(dest<0||dest>=1024||dest==255||dest==m->chara)continue;
-  if(!Port_IsFormAllowed(m->chara,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,1,1))continue;
+  if(!Port_IsFormAllowed(m->chara,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,0,1))continue; /* stock cost aside */
   if(Port_CharaPowerValue(dest,m->costume)>=threat)return 1;
  }
  return 0;
@@ -1028,7 +1028,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  CpuTacticsState *s;BtlActJChr *enemy;BtlActJMember *m,*em;BtlActJGauge *g,*eg;
  int who=c->player,target,scope,preset,action,k,current,family,tier;
  int ownHpMax,ownHp,enemyHp,need,jump,best=-1,bestTier=0,bestCost=0,bestDest=0;
- int haveFamily=0,haveAny=0,outclassed=0;
+ int haveFamily=0,haveAny=0,outclassed=0,urgent=0;
  long long ownPow,enemyPow,bestPow=0;
  if(who<0||who>=CT_N||!ct_gate()||Port_TargetHuman(who)||ct_read(c,0x1278)!=1||Port_ClashActorBusy(who))return -1;
  scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",1);
@@ -1153,7 +1153,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  }
  if(!jump&&!swarmed&&!battered&&!outclassed&&scope==2&&ownHp>=enemyHp)return -1;
  if(s->age<s->nextTransform)return -1;
- if(!wasExhausted&&Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
+ /* Round 12: urgent = a jump while swarmed, outclassed x3 or under half health (the Goku U.18 1v2 case: he never
+    got an idle frame under pressure and only transformed at 20% health). Urgent transforms accept any free moment. */
+ urgent=jump&&(swarmed||outnumbered||PU_AtLeastPercent(threatPow,ownPow,300)||ownHpPct<=50);
+ if(!wasExhausted&&!urgent&&Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
   float *p1=(float*)BtlChar_GetPos(c), *p2=enemy?(float*)BtlChar_GetPos(enemy):0;
   if(p1 && p2){
    float dx=p1[0]-p2[0],dy=p1[1]-p2[1],dz=p1[2]-p2[2];
@@ -1161,7 +1164,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   }
  }
  action=BtlAct_GetCurrent(c);
- if(!wasExhausted){
+ if(!wasExhausted&&!urgent){
   if((action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return -1;
   for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)return -1;
   if(ct_read(c,0xd98)||ct_read(c,0xdac)||ct_read(c,0xdb8))return -1;
@@ -1216,7 +1219,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   inFamily=(family&&family==df&&dt>tier);
   if(cost<=0&&!inFamily)continue;
    if(!BtlAct_CanTransform(c,k,1,1)){
-    if((jump||wasExhausted)&&s->age>=60&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
+    if((jump||wasExhausted)&&s->age>=(urgent?20:60)&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
      int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
      if(ct_cheats()&&needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+(wasExhausted?30:240);}
     }
@@ -1256,6 +1259,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     else if(cost<bestCost){best=k;bestCost=cost;bestDest=dest;}
    }
   }
+  if(best<0&&urgent&&(s->age%150)==0)fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
    /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;
@@ -1533,6 +1537,10 @@ static void ct_smart_tag(int i,BtlActJChr *c,BtlActJMember *m){
    and spacing (the per-character personality is the baseline): 0 neutral, 1 press (ahead or foe exhausted /
    adapting), 2 bait (foe in a draining form clearly stronger than us: stay out and let the form burn), 3 finish
    (foe low), 4 survive (we are low and behind: play safe, wait for punishes). */
+static int ct_outnumbered(int i){int a,n=BtlChar_GetCount(),foes=0,mates=0;
+ for(a=0;a<n&&a<CT_N;a++){BtlActJChr *ac=BtlChar_Get(a);BtlActJGauge *ag;if(!ac||BtlChar_IsDead(ac))continue;ag=BtlMember_GetActiveGauge(ac);if(!ag||ag->health<=0)continue;
+  if(Port_IsEnemy(i,a))foes++;else mates++;}
+ return foes>mates;}
 static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  static const char *names[5]={"neutral","press","bait","finish","survive"};
  CtBrain *s=&sCtB[i];int now=ct_now(),plan=0,da=0,dc=0,tgt=s->tgt;long long mp,ep;
@@ -1542,7 +1550,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  mp=Port_ActorEffectivePower(i);ep=(tgt>=0&&tgt<CT_N)?Port_ActorEffectivePower(tgt):0;
  if(s->eHpPct<=25&&s->hpPct>=s->eHpPct)plan=3;
  else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
- else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&s->hpPct>=35&&!ct_can_reach_power(c,ep))plan=2; /* bait only when no form reaches the foe */
+ else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&ep<=mp*2&&s->hpPct>=35&&!ct_can_reach_power(c,ep)&&!ct_outnumbered(i))plan=2; /* bait only 1v1, a moderate gap, and no form reaches the foe */
  else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||s->hpPct>=s->eHpPct+20)plan=1;
  /* Round 11: team play. An ally that is charging, or badly hurt, under the same foe's pressure: press that foe so
     the ally gets room (cover). */

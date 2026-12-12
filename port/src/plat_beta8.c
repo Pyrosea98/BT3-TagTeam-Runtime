@@ -1163,7 +1163,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     if(id==12){static const int inicio[]={12,316};src=inicio;n=2;}
     else if(id==20){static const int movie[]={20,165};src=movie;n=2;} /* 232 lives in Goku (Medio) 1's reel (owner 1); 20 c2 still transforms into it in battle. */
     else if(id==62){static const int tap[]={62,317};src=tap;n=2;} /* Hildegarn's first form under Tapion; stock Hildegarn 139 stays 317's transformation (SX 576/577 are the selectable Hildegarn cell). */
-    else if(id==66){static const int roshi[]={66,191,67};src=roshi;n=3;}
+    else if(id==66){static const int roshi[]={66,191};src=roshi;n=2;} /* Round 12: one Max Power form only (191, the one his slot uses); 67 was a duplicate */
     else if(id==118){static const int garlic[]={118,173,119};src=garlic;n=3;}
     else if(id==7){static const int gt[]={7,8,9,169,10,233};src=gt;n=6;} /* Goku GT SSJ2 615 removed (round 9) */
     else if(id==17){static const int ga[]={17,18,19,21,564,613};src=ga;n=6;} /* 613 SSJ4: only Gohan (AF) costume 4 (FormAllowed) */
@@ -2618,6 +2618,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==170&&costume==1)return Port_Beta8FormAllowed(170,0,target);
  if(target==623&&base>=620&&base<=622)return costume==1; /* Vegeta Majin: SSJ3 only on costume 2 (index 1) */
  if(target==615||base==615)return 0; /* Goku GT SSJ2 removed (round 9) */
+ if((base==66||base==191)&&target==67)return 0; /* Roshi: single Max Power form (191) */
  if(target==289&&(base==260||base==287))return costume!=1; /* Gomah costume 2: no giant form */
  if(base==602)return target==603||target==604;
  if(base==603)return target==604||target==602;

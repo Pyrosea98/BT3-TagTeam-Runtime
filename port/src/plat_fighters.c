@@ -2399,6 +2399,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if ((currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 564) && targetChara == 613 && costume != 4) return 0;
     if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume == 4 && targetChara == 21) return 0;
     if (targetChara == 615 || currentChara == 615) return 0; /* Goku GT SSJ2 removed (round 9) */
+    if ((currentChara == 66 || currentChara == 191) && targetChara == 67) return 0; /* Roshi: single Max Power form (191) */
     if ((currentChara == 260 || currentChara == 287) && targetChara == 289 && costume == 1) return 0; /* Gomah costume 2: no giant */
     if (currentChara == 407 && targetChara == 609 && costume != 1) return 0;
     if (currentChara == 306 && targetChara == 614 && costume != 1) return 0;
