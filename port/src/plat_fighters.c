@@ -1607,9 +1607,9 @@ if (chara == 29 && costume == 4) {
        initiating direction. SSJ4 potara59 costume0 is the new normal Vegetto. */
     {
         static const int pairs[][4]={{3,34,110,51},{4,35,53,52},{5,36,249,166},{6,237,172,149},{200,202,54,59}};
-        int n,j,other;
+        int n,j,other,fch=Port_Beta8FusionStockId(chara); /* Vegeta Majin 620..623 fuses as 34/35/36/237 */
         for(n=0;n<5;n++){
-            other=chara==pairs[n][0]?pairs[n][1]:chara==pairs[n][1]?pairs[n][0]:-1;
+            other=fch==pairs[n][0]?pairs[n][1]:fch==pairs[n][1]?pairs[n][0]:-1;
             if(other<0)continue;
             for(j=0;j<3;j++){
                 p[0xB4+j]=p[0xAE + j]=p[0xB1+j]=p[0xB7+j]=255;

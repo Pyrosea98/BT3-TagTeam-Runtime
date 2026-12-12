@@ -556,6 +556,12 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
         }
     }
 #ifdef PORT
+    /* Alias fighters answer to their stock recipe partner id (Vegeta Majin 620..623 for 34/35/36/237). */
+    for (i = 0; member < 0 && i < 4; i++) {
+        extern int Port_Beta8FusionPartnerAlias(int);
+        s32 alias = Port_Beta8FusionPartnerAlias(BtlParam_GetUnkBA(chr, index, i));
+        if (alias >= 0) member = BtlMember_FindPresentIndex(chr, alias);
+    }
     if (member < 0) {
         s32 activeIdx = BtlMember_GetActiveIndex(chr);
         s32 srcChara = BtlMember_GetActive(chr)->chara;
@@ -817,6 +823,12 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
             }
         }
 #ifdef PORT
+        /* Alias fighters answer to their stock recipe partner id (Vegeta Majin 620..623 for 34/35/36/237). */
+        for (i = 0; partner < 0 && i < 4; i++) {
+            extern int Port_Beta8FusionPartnerAlias(int);
+            s32 alias = Port_Beta8FusionPartnerAlias(BtlParam_GetUnkBA(chr, index, i));
+            if (alias >= 0) partner = BtlMember_FindPresentIndex(chr, alias);
+        }
         if (partner < 0) {
             s32 activeIdx = BtlMember_GetActiveIndex(chr);
             s32 srcChara = BtlMember_GetActive(chr)->chara;

@@ -18,7 +18,7 @@ extern int ChrTbl_WrapCostume(int chara, int *costume);
 #ifdef __cplusplus
 }
 #endif
-static int valid_fighter(const struct TTFighter *f){return f&&f->character>=0&&f->character<330&&f->costume>=0&&f->costume<8;}
+static int valid_fighter(const struct TTFighter *f){return f&&f->character>=0&&f->character<TT_CHARACTERS&&f->costume>=0&&f->costume<8;}
 void TT_Cancel(struct TTState *s){if(s)memset(s,0,sizeof(*s));}
 int TT_Begin(struct TTState *s,const struct TTConfig *c){
  int i,j,counts[4]={0};struct TTState n;

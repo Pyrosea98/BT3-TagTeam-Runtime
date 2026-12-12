@@ -1468,6 +1468,27 @@ int Port_Beta8FormSlotTarget(int source, int slot, int target) { if(Port_IsBeta2
     return Port_Beta8FormTarget(source, target);
 }
 
+/* Fusion identity of an alias fighter: Vegeta Majin 620..623 fuses exactly as Vegeta Fin 34/35/36/237
+   (same recipes, partners, results and clock). Other ids are their own fusion identity. */
+int Port_Beta8FusionStockId(int chara) {
+    if (Port_IsBeta25()) return chara;
+    if (chara == 620) return 34;
+    if (chara == 621) return 35;
+    if (chara == 622) return 36;
+    if (chara == 623) return 237;
+    return chara;
+}
+/* The alias fighter that answers to stock recipe partner id `stock` (the u8 partner lists cannot hold
+   ids above 255): 34/35/36/237 -> Vegeta Majin 620..623, else -1. */
+int Port_Beta8FusionPartnerAlias(int stock) {
+    if (Port_IsBeta25()) return -1;
+    if (stock == 34) return 620;
+    if (stock == 35) return 621;
+    if (stock == 36) return 622;
+    if (stock == 237) return 623;
+    return -1;
+}
+
 /* The entry a fusion really produces. Gokhan is the Goku (Fin) costume 3 + Gohan recipe and Vegetto GT
    the GT base pair; every other result keeps its stock id. `scost`/`pcost` are the UI costume indexes. */
 int Port_Beta8FusionPartnerMatches(int source, int candidate) {
@@ -1492,7 +1513,7 @@ int Port_Beta8FusionPartnerMatches(int source, int candidate) {
 
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result) {
     if(Port_IsBeta25())return result;
-    if(((source==34&&partner==17)||(source==17&&partner==34))&&result==SX_R(616))return 616; /* Vegehan */
+    if(((Port_Beta8FusionStockId(source)==34&&partner==17)||(source==17&&Port_Beta8FusionStockId(partner)==34))&&result==SX_R(616))return 616; /* Vegehan (Vegeta Fin 34 or Vegeta Majin 620) */
     if(((source==159&&partner==39)||(source==39&&partner==159))&&result==SX_R(618))return 618; /* Gohanks */
     if (((source == 482 || source == 483 || source == 562) && (partner == 484 || partner == 485 || partner == 563)) ||
         ((source == 484 || source == 485 || source == 563) && (partner == 482 || partner == 483 || partner == 562)) ||
@@ -2291,8 +2312,8 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   int r=source-17;for(j=0;j<4;j++){p[0x98+j]=af[r][j];p[0x9c+j]=ad[r][j]?0:1;p[0xa0+j]=ad[r][j];p[0xa4+j]=ad[r][j]?1:as[r][j];p[0xa8+j]=255;}p[0xac]=0;
  }
  if(source==7||source==8){for(j=0;j<4;j++)if(p[0x98+j]==255){p[0x98+j]=SX_R(615);p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;p[0xa8+j]=255;if(p[0xac]==255)p[0xac]=(unsigned char)j;break;}}
- if(source==34||source==17||source==159||source==39){ /* What-If fusions: Vegehan 616 (34+17), Gohanks 618 (159+39) */
-  int pr=source==34?17:source==17?34:source==159?39:159;unsigned char res=(source==34||source==17)?SX_R(616):SX_R(618);
+ if(source==34||source==620||source==17||source==159||source==39){ /* What-If fusions: Vegehan 616 (34/620+17; 17 lists 34, Majin 620 answers via Port_Beta8FusionPartnerAlias), Gohanks 618 (159+39) */
+  int pr=(source==34||source==620)?17:source==17?34:source==159?39:159;unsigned char res=(source==34||source==620||source==17)?SX_R(616):SX_R(618);
   for(j=0;j<3;j++)if(p[0xB4+j]==255){p[0xB4+j]=res;p[0xAE + j]=3;p[0xB1+j]=2;p[0xB7+j]=(unsigned char)pr;p[0xBA+4*j]=(unsigned char)pr;p[0xBA+4*j+1]=p[0xBA+4*j+2]=p[0xBA+4*j+3]=255;break;}
  }
  mt_patch_forms(source,costume,p);

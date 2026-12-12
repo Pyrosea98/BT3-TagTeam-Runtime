@@ -78,10 +78,11 @@ static int ct_is_bonded(int fa, int fb) {
               fb==240||fb==243||fb==244||fb==246||fb==247||fb==248||fb==250||fb==251||fb==255);
     if (aG && bG) return 1;
     /* Vegeta/Trunks group: 201 Vegeta DBS, 208 Trunks DBS, 204 Vegetto DBS (as family 3). */
+    /* 287 Vegeta Majin (620..623) bonds like Vegeta Fin (family 5). */
     int aV = (fa==2||fa==3||fa==6||fa==7||fa==5||fa==17||fa==20||fa==201||fa==204||fa==208||
-              fa==241||fa==245||fa==247||fa==249||fa==254||fa==256||fa==257);
+              fa==241||fa==245||fa==247||fa==249||fa==254||fa==256||fa==257||fa==287);
     int bV = (fb==2||fb==3||fb==6||fb==7||fb==5||fb==17||fb==20||fb==201||fb==204||fb==208||
-              fb==241||fb==245||fb==247||fb==249||fb==254||fb==256||fb==257);
+              fb==241||fb==245||fb==247||fb==249||fb==254||fb==256||fb==257||fb==287);
     if (aV && bV) return 1;
     if ((fa==15 && (fb==13||fb==14||fb==221)) || (fb==15 && (fa==13||fa==14||fa==221))) return 1;
     if ((fa==205 && fb==1) || (fb==205 && fa==1)) return 1;   /* Gogeta DBS <-> Gogeta */
