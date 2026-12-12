@@ -498,7 +498,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } /* costume 2 (UI 3): variant model idx 77/78, no Great Ape */ if (chara == 326 || chara == 327) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Shorty / Scarface: costume 1 = no Great Ape, costume 2 (index 1) = with Great Ape; same alias model */ /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } /* costume 2 (UI 3): variant model idx 77/78, no Great Ape */ if (chara == 260 || chara == 287) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Gomah: costume 2 (index 1) = no giant form */ if (chara == 326 || chara == 327) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Shorty / Scarface: costume 1 = no Great Ape, costume 2 (index 1) = with Great Ape; same alias model */ /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
@@ -1165,7 +1165,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     else if(id==62){static const int tap[]={62,317};src=tap;n=2;} /* Hildegarn's first form under Tapion; stock Hildegarn 139 stays 317's transformation (SX 576/577 are the selectable Hildegarn cell). */
     else if(id==66){static const int roshi[]={66,191,67};src=roshi;n=3;}
     else if(id==118){static const int garlic[]={118,173,119};src=garlic;n=3;}
-    else if(id==7){static const int gt[]={7,8,615,9,169,10,233};src=gt;n=7;} /* 615 Goku GT SSJ2 between SSJ and SSJ3 */
+    else if(id==7){static const int gt[]={7,8,9,169,10,233};src=gt;n=6;} /* Goku GT SSJ2 615 removed (round 9) */
     else if(id==17){static const int ga[]={17,18,19,21,564,613};src=ga;n=6;} /* 613 SSJ4: only Gohan (AF) costume 4 (FormAllowed) */
     else if(id==170){static const int vd[]={170,306,307,308,614};src=vd;n=5;} /* 614 SSJ4: only costume 1 (FormAllowed) */
     else if(id==620){static const int vm[]={620,621,622,623};src=vm;n=4;} /* Vegeta Majin: 623 SSJ3 only on costume 1 (FormAllowed) */
@@ -2147,6 +2147,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   if(source==324&&costume==1){p[0x98]=180;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
   if(source==190&&costume==2){p[0x98]=SX_R(591);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  }
+ if((source==260||source==287)&&costume==1){for(j=0;j<4;j++)if(p[0x98+j]==143){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;if(p[0xac]==j)p[0xac]=255;}} /* Gomah costume 2: no giant slot */
  /* Pumbukin / Tottepo (single alias costume): Ozaru + Super Saiyajin. Needs the matching sx_resolve
     entries for sources 195/197 in mod_super_exp.h. */
  if(source==195||source==197){
@@ -2530,7 +2531,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   static const unsigned char ad[3][4]={{0,0,0,0},{0,0,0,1},{0,0,1,1}},as[3][4]={{1,1,2,3},{1,2,3,1},{2,3,1,1}};
   int r=source-17;for(j=0;j<4;j++){p[0x98+j]=af[r][j];p[0x9c+j]=ad[r][j]?0:1;p[0xa0+j]=ad[r][j];p[0xa4+j]=ad[r][j]?1:as[r][j];p[0xa8+j]=255;}p[0xac]=0;
  }
- if(source==7||source==8){for(j=0;j<4;j++)if(p[0x98+j]==255){p[0x98+j]=SX_R(615);p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;p[0xa8+j]=255;if(p[0xac]==255)p[0xac]=(unsigned char)j;break;}}
+ /* Goku GT SSJ2 615 slot injection removed (round 9) */
  if(source==34||source==620||source==17||source==159||source==39){ /* What-If fusions: Vegehan 616 (34/620+17; 17 lists 34, Majin 620 answers via Port_Beta8FusionPartnerAlias), Gohanks 618 (159+39) */
   int pr=(source==34||source==620)?17:source==17?34:source==159?39:159;unsigned char res=(source==34||source==620||source==17)?SX_R(616):SX_R(618);
   for(j=0;j<3;j++)if(p[0xB4+j]==255){p[0xB4+j]=res;p[0xAE + j]=3;p[0xB1+j]=2;p[0xB7+j]=(unsigned char)pr;p[0xBA+4*j]=(unsigned char)pr;p[0xBA+4*j+1]=p[0xBA+4*j+2]=p[0xBA+4*j+3]=255;break;}
@@ -2616,7 +2617,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(target==614)return (base==170||base==306)&&costume==1;
  if(base==170&&costume==1)return Port_Beta8FormAllowed(170,0,target);
  if(target==623&&base>=620&&base<=622)return costume==1; /* Vegeta Majin: SSJ3 only on costume 2 (index 1) */
- if(target==615)return (base==7||base==8)&&Port_Beta8FormAllowed(7,costume,8);
+ if(target==615||base==615)return 0; /* Goku GT SSJ2 removed (round 9) */
+ if(target==289&&(base==260||base==287))return costume!=1; /* Gomah costume 2: no giant form */
  if(base==602)return target==603||target==604;
  if(base==603)return target==604||target==602;
  if(base==605)return target==606;
@@ -2858,6 +2860,7 @@ int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOw
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}
+ if(chara==260||chara==287||chara==289){if(costume==0)return es?"Con forma gigante":"With giant form";if(costume==1)return es?"Sin forma gigante":"No giant form";}
  if(chara==323||chara==324||chara==326||chara==327){if(costume==0||costume==2)return es?"Sin Ozaru":"No Great Ape";if(costume==1)return es?"Con Ozaru":"With Great Ape";}
  /* Garlic Jr.: costumes 0..2 and the saga costume 4 are immortal (mod_exhaustion_native.inc garlic_immortal); costume 5 is the mortal saga version. */
  if(chara==118||chara==119||chara==173){

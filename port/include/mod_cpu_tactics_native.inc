@@ -1002,7 +1002,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  CpuTacticsState *s;BtlActJChr *enemy;BtlActJMember *m,*em;BtlActJGauge *g,*eg;
  int who=c->player,target,scope,preset,action,k,current,family,tier;
  int ownHpMax,ownHp,enemyHp,need,jump,best=-1,bestTier=0,bestCost=0,bestDest=0;
- int haveFamily=0,haveAny=0;
+ int haveFamily=0,haveAny=0,outclassed=0;
  long long ownPow,enemyPow,bestPow=0;
  if(who<0||who>=CT_N||!ct_gate()||Port_TargetHuman(who)||ct_read(c,0x1278)!=1||Port_ClashActorBusy(who))return -1;
  scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",1);
@@ -1114,12 +1114,14 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Far stronger opponent (or heavy swarm / massive burst DPS): jump straight to strongest form. */
  jump=PU_AtLeastPercent(maxEnemyPow,ownPow,150)||(swarmed&&ownHpPct<=50)||(hpDropPct5s>=30)||(outnumbered&&PU_AtLeastPercent(sumEnemyPow,ownPow,200)&&ownHpPct<=70);
  if(!jump&&!wasExhausted&&ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))return -1; /* LSSJ Broly stays in LSSJ */
- if(!jump&&!swarmed&&!battered&&!wasExhausted){
+ /* Round 9: a clearly stronger rival (>=110%) is answered at once on Normal/Very Hard instead of waiting to lose health. */
+ outclassed=preset>=1&&PU_AtLeastPercent(threatPow,ownPow,110);
+ if(!jump&&!swarmed&&!battered&&!wasExhausted&&!outclassed){
   /* Otherwise only once the opponent actually leads on current health. */
   need=ct_deficit(ownHpMax,preset);
   if(enemyHp-ownHp<need)return -1;
  }
- if(!jump&&!swarmed&&!battered&&scope==2&&ownHp>=enemyHp)return -1;
+ if(!jump&&!swarmed&&!battered&&!outclassed&&scope==2&&ownHp>=enemyHp)return -1;
  if(s->age<s->nextTransform)return -1;
  if(!wasExhausted&&Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
   float *p1=(float*)BtlChar_GetPos(c), *p2=enemy?(float*)BtlChar_GetPos(enemy):0;
@@ -1141,7 +1143,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  if(!wasExhausted&&Port_Setting("cpu_transform_windows",1)){
   int eMax=ct_read(eg,4);
   if(eMax>0&&(long long)enemyHp*5<=(long long)eMax&&ownPow>=enemyPow&&ownHpPct>25)return -1;
-  if(!(jump&&ownHpPct<=35)&&!ct_safe_window(who,target)){if(++sCtB[who].tfWait<15)return -1;}
+  if(!(jump&&ownHpPct<=35)&&!PU_AtLeastPercent(threatPow,ownPow,300)&&!ct_safe_window(who,target)){if(++sCtB[who].tfWait<15)return -1;}
   sCtB[who].tfWait=0;
  }
  /* Otra pelea / otro rival: lo probado y el tiempo en la forma no valen. */
@@ -1197,7 +1199,18 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
    if(jump&&!wasExhausted&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */
    if(jump||(wasExhausted&&battered)){
-    if(best<0||pw>bestPow||(pw==bestPow&&(dt>bestTier||(dt==bestTier&&cost>bestCost)))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    /* Round 9: power matching. Take the cheapest form that beats the threat by 10% (less drain, no overkill);
+       if none does, the strongest one. */
+    long long want=threatPow+threatPow/10;
+    int enough=(pw>=want),curEnough=(best>=0&&bestPow>=want);
+    if(best<0||(enough&&(!curEnough||pw<bestPow))||(!enough&&!curEnough&&(pw>bestPow||(pw==bestPow&&(dt>bestTier||(dt==bestTier&&cost>bestCost)))))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+   }else if(inFamily&&preset>=1){
+    /* Round 9: also outside a jump, go straight to the lowest form of the family that matches the threat
+       instead of climbing one tier per cooldown. */
+    int enough=(pw>=threatPow),curEnough=(best>=0&&bestPow>=threatPow);
+    if(!haveFamily){haveFamily=1;best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    else if(enough&&(!curEnough||dt<bestTier||(dt==bestTier&&pw<bestPow))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    else if(!enough&&!curEnough&&(pw>bestPow||(pw==bestPow&&dt>bestTier))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
    }else if(wasExhausted&&inFamily){
     /* Measure rival power: pick the lowest tier in family that matches threatPow, or highest if none reaches it. */
     int enough=(pw>=threatPow);
@@ -1216,7 +1229,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
    if(tier==0)s->lastBaseSlot=best;
-   sCpuChain[who]=(jump||wasExhausted)?1:0;
+   sCpuChain[who]=(jump||wasExhausted||(bestPow>0&&bestPow<threatPow))?1:0; /* still short: next step after the short cooldown */
   fprintf(stderr,"bt3: cpu transform: actor%d slot%d destino%d power %lld vs %lld, health %d vs %d, jump%d rama%d paso%d actual%d\n",who,best,bestDest,ownPow,enemyPow,ownHp,enemyHp,jump,family,tier,current);
  }
  return best;

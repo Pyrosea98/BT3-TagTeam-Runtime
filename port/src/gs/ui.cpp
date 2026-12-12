@@ -2217,6 +2217,8 @@ static void mod_training_settings(){
  cpuToggle("cpu_resource_cheats",1,"Allow CPU free Ki/stock bonuses","Permitir bonus gratis de Ki/reservas a la CPU");
  cpuToggle("cpu_tactics_story",0,"Use these tactics in story battles","Usar estas tacticas en las batallas de historia");
  cpuToggle("clash_watchdog",1,"Clash watchdog (unstick frozen clashes)","Vigilante de choques (destraba choques bloqueados)");
+ cpuToggle("gomah_adaptation",1,"Gomah / Super Gomah: adapts to damage and keeps growing stronger","Gomah / Super Gomah: se adapta al dano recibido y se hace cada vez mas fuerte");
+ cpuToggle("tapion_hildegarn_seal",1,"Tapion (U.3) Hildegarn mode: unstable seal and phantom body","Tapion (U.3) Modo Hildegarn: sello inestable y cuerpo fantasma");
  ImGui::TextWrapped("%s",es?"Muy Dificil (nivel 29) aplica todas las tacticas; los niveles inferiores las usan con menos frecuencia. Nunca en linea ni en repeticiones.":"Very Hard (level 29) applies every tactic; lower levels use them less often. Never online or in replays.");}
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 

@@ -54,6 +54,14 @@ static int sCopiedChara[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 #define R6_DAMAGE_MAX     2000000000
 static int sGanosGrowth10[12], sGanosFrame[12];
 static int sBergamoStacks[12], sBergamoLastMilestone[12];
+/* Round 9: Gomah (260) / Super Gomah (287) / Super Gomah gigante (289) - Daima-style adaptation. Every hit received
+   adds adaptation stacks (more for heavier hits, x1.5 when giant): +1.5% effective power per stack (stronger and
+   faster than Vegeta Ultra Ego, no design cap, only arithmetic saturation) and up to 55% damage reduction from
+   adapting to the attacks (1 point per 4 stacks). Persists across Gomah's own transformations, resets on tag-out or
+   battle start. Toggle: gomah_adaptation (default 1). */
+static int sGomahAdapt[12], sGomahLastMilestone[12];
+static int gomah_is_chara(int c) { return c == 260 || c == 287 || c == 289; }
+static int gomah_on(void) { return !Port_IsBeta25() && Port_Setting("gomah_adaptation", 1) != 0; }
 static int sR6LastChara[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 /* Tapion (U.3) Modo Hildegarn (496): the sealed upper half of Hildegarn breaks out of Tapion's body.
    "Sello inestable": -0.5% max HP per second (never below 10% from the drain) and berserk damage;
@@ -230,6 +238,9 @@ long long Port_ActorEffectivePower(int actor) {
     if (m->chara == 606 && sGanosGrowth10[actor] > 0) {
         p = r6_sat_add_pct(p, sGanosGrowth10[actor], 1000); /* +1.5%/s, saturating */
     }
+    if (gomah_is_chara(m->chara) && sGomahAdapt[actor] > 0 && gomah_on()) {
+        p = r6_sat_add_pct(p, sGomahAdapt[actor] * 3, 200);  /* +1.5% per adaptation stack */
+    }
     if ((m->chara == 607 || m->chara == 608) && sBergamoStacks[actor] > 0) {
         p = r6_sat_add_pct(p, sBergamoStacks[actor], 100);  /* +1% per absorption stack, no design cap */
     }
@@ -279,6 +290,9 @@ int Port_ActorMoroStacks(int actor) {
 /* Round 6 getters for the CPU tactics module. */
 int Port_ActorBergamoStacks(int actor) {
     return (actor >= 0 && actor < 12) ? sBergamoStacks[actor] : 0;
+}
+int Port_ActorGomahAdapt(int actor) {
+    return (actor >= 0 && actor < 12) ? sGomahAdapt[actor] : 0;
 }
 int Port_ActorGanosGrowth(int actor) { /* percent bonus to effective power */
     return (actor >= 0 && actor < 12) ? sGanosGrowth10[actor] / 10 : 0;
@@ -376,6 +390,8 @@ void Port_FormExhaustionReset(void) {
         sGanosFrame[i] = 0;
         sBergamoStacks[i] = 0;
         sBergamoLastMilestone[i] = 0;
+        sGomahAdapt[i] = 0;
+        sGomahLastMilestone[i] = 0;
         sR6LastChara[i] = -1;
         sTapSealFrame[i] = 0;
     }
@@ -1066,6 +1082,11 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             amount = (int)((long long)amount * (100 - red) / 100);
         }
     }
+    if (dm && gomah_is_chara(dm->chara) && sGomahAdapt[defSide] > 0 && gomah_on()) {
+        int red = sGomahAdapt[defSide] / 4; /* adapts to the opponent's attacks: up to 55% */
+        if (red > 55) red = 55;
+        amount = (int)((long long)amount * (100 - red) / 100);
+    }
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
         int isAttacking = (act >= 0x30 && act <= 0xB0);
@@ -1099,6 +1120,16 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 int add = 6 + pctLost;
                 if (add > 25) add = 25;
                 ue_add_ego(defSide, add);
+            } else if (gomah_is_chara(dm->chara) && gomah_on()) {
+                int add = 8 + pctLost * 3; /* 8..60 stacks per hit, total uncapped */
+                if (add > 60) add = 60;
+                if (dm->chara == 289) add += add / 2;
+                sGomahAdapt[defSide] = (sGomahAdapt[defSide] > R6_SAT_STACKS - add) ? R6_SAT_STACKS : sGomahAdapt[defSide] + add;
+                if (sGomahAdapt[defSide] / 50 > sGomahLastMilestone[defSide]) {
+                    sGomahLastMilestone[defSide] = sGomahAdapt[defSide] / 50;
+                    battle_log("GOMAH-ADAPT actor=%d stacks=%d power=+%d%% guard=%d%%", defSide, sGomahAdapt[defSide],
+                               sGomahAdapt[defSide] * 3 / 2, sGomahAdapt[defSide] / 4 > 55 ? 55 : sGomahAdapt[defSide] / 4);
+                }
             } else if (r6_is_bergamo(dm->chara) && !Port_IsBeta25()) {
                 int add = 10 + pctLost * 2; /* steeper than Ego: 10..40 stacks per hit, total uncapped */
                 if (add > 40) add = 40;
@@ -1510,6 +1541,7 @@ void Port_FormExhaustionTick(void) {
         if (sR6LastChara[i] != cid) {
             if (cid != 606) { sGanosGrowth10[i] = 0; sGanosFrame[i] = 0; }
             if (!r6_is_bergamo(cid)) { sBergamoStacks[i] = 0; sBergamoLastMilestone[i] = 0; }
+            if (!gomah_is_chara(cid)) { sGomahAdapt[i] = 0; sGomahLastMilestone[i] = 0; }
             if (cid != 496) sTapSealFrame[i] = 0;
             sR6LastChara[i] = cid;
         }

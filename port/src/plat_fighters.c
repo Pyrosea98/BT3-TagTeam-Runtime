@@ -2398,6 +2398,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
        Definitivo 21); Piccolo Orange 407 and Vegeta Daima SSJ 306 reach their giant / SSJ4 only from extra costume 1. */
     if ((currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 564) && targetChara == 613 && costume != 4) return 0;
     if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume == 4 && targetChara == 21) return 0;
+    if (targetChara == 615 || currentChara == 615) return 0; /* Goku GT SSJ2 removed (round 9) */
+    if ((currentChara == 260 || currentChara == 287) && targetChara == 289 && costume == 1) return 0; /* Gomah costume 2: no giant */
     if (currentChara == 407 && targetChara == 609 && costume != 1) return 0;
     if (currentChara == 306 && targetChara == 614 && costume != 1) return 0;
     if (currentChara >= 620 && currentChara <= 622 && targetChara == 623 && costume != 1) return 0; /* Vegeta Majin costume 1: up to SSJ2 */
@@ -2567,9 +2569,6 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara >= 112 && currentChara <= 117) {
         return 0; /* No Majin Buu transforms (Fat, Evil, Super, both absorptions, Kid). */
     }
-    if (currentChara == 564 && targetChara == 613) {
-        return 0; /* Gohan (AF) SSJ4 is above the Gohan Definitivo cap, like 250 */
-    }
 
     int is_b25 = Port_IsBeta25();
     int g_ssj4 = is_b25 ? -1 : 200;
@@ -2638,7 +2637,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (gohan_ssj4 > 0 && targetChara == gohan_ssj4) {
             return 0;
         }
-        if (targetChara > 21 && targetChara != 255) {
+        /* SSJ3 564 (costumes 3/4) and SSJ4 613 (Gohan AF, costume 4) are gated per costume above; the cap is for the stock reel. */
+        if (targetChara > 21 && targetChara != 255 && targetChara != 564 && targetChara != 613) {
             return 0;
         }
     }
