@@ -256,6 +256,8 @@ int Port_WishCodeMask(void){
         if(wishes[i].kind==0 && Port_AchievementAsked(i))mask|=1<<wishes[i].value;
     return mask;
 }
+extern int Port_NetSession(void);
+int Port_UnlockContentAllowed(void){return gSaveData!=0&&!Port_NetSession();}
 static int Wish_Owned(const WishEntry *w){
     if(!Port_AchievementAsked((int)(w-wishes)))return 0;
     if(w->kind==0)return 1;
