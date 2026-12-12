@@ -9,6 +9,7 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 1:case 13:case 73:n=5;break;
     case 17:case 18:case 19:n=5;break; /* costume 4: Gohan (AF) */
     case 306:n=2;break; /* costume 1: Vegeta Daima SSJ4 route */
+    case 620:case 621:case 622:case 623:n=2;break; /* Vegeta Majin: costume 0 up to SSJ2, costume 1 up to SSJ3 */
     case 29:case 91:n=6;break;
     case 75:case 190:case 31:case 32:case 33:n=3;break;
     case 71:case 80:case 159:case 160:case 163:case 281:n=4;break;
@@ -41,7 +42,8 @@ static const B8PowerTextCandidate b8PowerTextCandidate[]={
  {261,"5.4B"},{275,"5.4B"},{276,"5.4B"},{213,"3.5B"},{245,"7B"},{247,"40MM"},
  {51,"100.000M"},{52,"5B"},{166,"10B"},{149,"40B"},
  {59,"80.000B-80.000B"},{53,"2.25B"},{249,"4.5B"},{172,"18B"},
- {54,"40.000B-40.000B"},{29,"18K-18K-24K-30K-18K"},{244,"320M"}
+ {54,"40.000B-40.000B"},{29,"18K-18K-24K-30K-18K"},{244,"320M"},
+ {155,"320-260-310-364"} /* King Piccolo: c0 rejuvenated 320, c1 old 260 (official), c2 Kami 280, c3 hidden */
 };
 /* The modern selector uses the same promoted roster identities as the native
    form-text patch.  Keep this lookup tiny and data-only so the preview can

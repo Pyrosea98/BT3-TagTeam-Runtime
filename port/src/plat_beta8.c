@@ -43,6 +43,7 @@ static const B8Alias sAliases[] = {
     {309,31,2},{310,32,2},{311,12,2},{316,31,3}, /* Scouter Vegeta: SSJ, SSJ3 and Baby branch */
     {302,4,3},{303,5,3},{304,6,3},{305,200,3}, /* Goku Daima: native child SSJ1/2/3/4 models; SSJ4 is hosted by200 costume3 */
     {306,35,2},{307,36,2},{308,237,2}, /* Vegeta Daima: native SSJ1/2/3 models */
+    {620,34,1},{621,35,1},{622,36,1},{623,237,1}, /* Vegeta Majin: Vegeta Fin's former costume 2 (index 1) and its Majin SSJ/SSJ2/SSJ3 models */
     {300,109,1}, /* Mucchi: independent GT fighter, not an equipment prop */
     {295,96,1},{296,126,2},{297,127,2},{298,128,2},{299,96,2}, /* audited Mecha Frieza / Cold forms */
     {291,113,3},{292,114,3},{293,115,3},{294,116,3}, /* independent Multiverse Buu */
@@ -484,7 +485,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324) { if (costume) *costume = 0; return 1; } /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324 || chara == 326 || chara == 327) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Shorty / Scarface: costume 1 = no Great Ape, costume 2 (index 1) = with Great Ape; same alias model */ /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
@@ -1024,6 +1025,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
     else if(id==7){static const int gt[]={7,8,615,9,169,10,233};src=gt;n=7;} /* 615 Goku GT SSJ2 between SSJ and SSJ3 */
     else if(id==17){static const int ga[]={17,18,19,21,564,613};src=ga;n=6;} /* 613 SSJ4: only Gohan (AF) costume 4 (FormAllowed) */
     else if(id==170){static const int vd[]={170,306,307,308,614};src=vd;n=5;} /* 614 SSJ4: only costume 1 (FormAllowed) */
+    else if(id==620){static const int vm[]={620,621,622,623};src=vm;n=4;} /* Vegeta Majin: 623 SSJ3 only on costume 1 (FormAllowed) */
     else if(id==602){static const int f[]={602,603,604};src=f;n=3;}
     else if(id==605){static const int f[]={605,606};src=f;n=2;}
     else if(id==607){static const int f[]={607,608};src=f;n=2;}
@@ -1269,6 +1271,7 @@ static const B8FormParam sFormParams[] = {
     {309,{29,32,196,122}},{310,{29,31,196,122}},{311,{255,255,255,29}},{316,{255,255,255,12}},
     {161,{4,5,6,200}},{302,{5,6,200,3}},{303,{6,200,255,3}},{304,{200,255,255,3}},{305,{255,255,255,3}},
     {170,{35,36,237,255}},{306,{36,237,255,34}},{307,{237,255,255,34}},{308,{255,255,255,34}},
+    {620,{35,36,237,255}},{621,{36,237,255,34}},{622,{237,255,255,34}},{623,{255,255,255,34}}, /* Vegeta Majin (FormTarget maps to 620..623) */
     {95,{96,255,255,255}},{295,{255,255,255,255}},
     {97,{126,255,255,255}},{296,{127,255,255,97}},{297,{128,255,255,97}},
     {298,{96,255,255,97}},{299,{255,255,255,97}},
@@ -1333,6 +1336,10 @@ static const B8TransformBits sRound2TransformBits[]={
  {306,{0,0,0,1},{2,2,0,1},{255,255,255,255}},
  {307,{0,0,0,1},{2,0,0,1},{255,255,255,255}},
  {308,{0,0,0,1},{0,0,0,1},{255,255,255,255}},
+ {620,{0,0,0,0},{2,2,2,0},{255,255,255,255}},
+ {621,{0,0,0,1},{2,2,0,1},{255,255,255,255}},
+ {622,{0,0,0,1},{2,0,0,1},{255,255,255,255}},
+ {623,{0,0,0,1},{0,0,0,1},{255,255,255,255}},
  {159,{0,0,0,0},{2,2,2,0},{255,255,255,255}},
  {160,{0,0,0,1},{2,2,0,1},{255,255,255,255}},
  {163,{0,0,0,1},{2,0,0,1},{255,255,255,255}},
@@ -1434,6 +1441,9 @@ int Port_Beta8FormTarget(int source, int target) {
     }
     if(source==170||(source>=306&&source<=308)){
         if(target==34)return 170;if(target==35)return 306;if(target==36)return 307;if(target==237)return 308;
+    }
+    if(source>=620&&source<=623){ /* Vegeta Majin chain keeps its own identities */
+        if(target==34)return 620;if(target==35)return 621;if(target==36)return 622;if(target==237)return 623;
     }
 
     for (i = 0; i < B8_FORM_TARGET_COUNT; i++) {
@@ -1618,6 +1628,10 @@ static const B8MemberStats sRound2Stats[]={
  {304,{280000,100000,100000,7}}, /* Goku Daima SSJ3 */
  {305,{380000,100000,100000,7}}, /* Goku Daima SSJ4 */
  {306,{160000,80000,100000,6}},  /* Vegeta Daima SSJ */
+ {620,{130000,80000,100000,6}},  /* Vegeta Majin (100M, above Vegeta Fin 34 120000) */
+ {621,{190000,80000,100000,6}},  /* Vegeta Majin SSJ (5.000M) */
+ {622,{240000,100000,100000,7}}, /* Vegeta Majin SSJ2 (10.000M, above Vegeta Fin SSJ2 36 220000) */
+ {623,{300000,100000,100000,7}}, /* Vegeta Majin SSJ3 (= Vegeta Fin SSJ3 237) */
  {307,{200000,90000,100000,6}},  /* Vegeta Daima SSJ2 */
  {308,{280000,100000,100000,7}}, /* Vegeta Daima SSJ3 */
  {309,{140000,80000,100000,5}},  /* Vegeta Explorador SSJ */
@@ -1750,7 +1764,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
   return target;
  }
  if(source==285&&target==109)return 255; /* encode donor109, resolve virtual255 after sentinel checks */
- if(source==323&&target==188)return 326;if(source==324&&target==180)return 327;
+ if(source==323&&target==188)return costume==1?326:255;if(source==324&&target==180)return costume==1?327:255;
  if(source==326&&target==77)return 323;if(source==327&&target==173)return 324;
  if(source==190&&target==228)return 328;
  if(source==328&&target==71)return 190;
@@ -1857,10 +1871,10 @@ int Port_Beta8HasFormPolicy(int source,int costume){
    retain their authored costs; donor IDs are not transformation tiers. */
 static int b8_reviewed_cost_tier(int c){
  switch(c){
- case 0:case 1:case 3:case 7:case 11:case 12:case 13:case 14:case 17:case 20:case 29:case 31:case 34:case 39:case 41:case 44:case 46:case 48:case 51:case 73:case 74:case 110:case 122:case 159:case 161:case 170:case 178:case 214:case 215:case 224:case 234:return 0;
- case 2:case 4:case 8:case 15:case 18:case 32:case 35:case 40:case 42:case 45:case 47:case 49:case 52:case 53:case 160:case 165:case 193:case 216:case 220:case 225:case 235:case 240:case 282:case 302:case 306:case 309:case 314:case 316:return 1;
- case 5:case 9:case 16:case 19:case 33:case 36:case 43:case 166:case 218:case 221:case 226:case 238:case 281:case 303:case 307:case 312:return 2;
- case 6:case 21:case 50:case 149:case 172:case 219:case 222:case 229:case 237:case 239:case 283:case 304:case 308:case 310:case 313:case 315:return 3;
+ case 0:case 1:case 3:case 7:case 11:case 12:case 13:case 14:case 17:case 20:case 29:case 31:case 34:case 39:case 41:case 44:case 46:case 48:case 51:case 73:case 74:case 110:case 122:case 159:case 161:case 170:case 620:case 178:case 214:case 215:case 224:case 234:return 0;
+ case 2:case 4:case 8:case 15:case 18:case 32:case 35:case 40:case 42:case 45:case 47:case 49:case 52:case 53:case 160:case 165:case 193:case 216:case 220:case 225:case 235:case 240:case 282:case 302:case 306:case 621:case 309:case 314:case 316:return 1;
+ case 5:case 9:case 16:case 19:case 33:case 36:case 43:case 166:case 218:case 221:case 226:case 238:case 281:case 303:case 307:case 622:case 312:return 2;
+ case 6:case 21:case 50:case 149:case 172:case 219:case 222:case 229:case 237:case 239:case 283:case 304:case 308:case 623:case 310:case 313:case 315:return 3;
  case 10:case 54:case 59:case 169:case 199:case 200:case 202:case 223:case 230:case 233:case 241:case 244:case 250:case 305:case 318:return 4;
  default:return -1;
  }
@@ -1887,9 +1901,10 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   for(j=0;j<4;j++){p[0x9c+j]=p[0x98+j]!=255&&!back;p[0xa0+j]=back?1:0;p[0xa4+j]=p[0x98+j]==255?0:back?1:3;p[0xa8+j]=255;}
   p[0xac]=back?255:0;
   if(!back&&costume==0){for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=255;}
-  /* Shorty / Scarface: single costume, Great Ape (188->326 / 180->327 via sFormTargets). */
-  if(source==323){p[0x98]=188;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
-  if(source==324){p[0x98]=180;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+  /* Shorty / Scarface: costume 0 has no transformation (cleared above); costume 1 (UI 2) = Great Ape
+     (188->326 / 180->327 via sFormTargets). Both costumes load the same alias model. */
+  if(source==323&&costume==1){p[0x98]=188;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
+  if(source==324&&costume==1){p[0x98]=180;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
   if(source==190&&costume==2){p[0x98]=SX_R(591);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}
  }
  /* Pumbukin / Tottepo (single alias costume): Ozaru + Super Saiyajin. Needs the matching sx_resolve
@@ -2266,6 +2281,9 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if((source==44||source==45)&&costume==3){const unsigned char f[3]={48,49,50},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=46;p[0xBA+4*j]=46;p[0xBA+4*j+1]=47;p[0xBA+4*j+2]=SX_R(565);}}
  /* Round 6 carrier-costume forms (mod_super_exp.h resolves the SX tokens per source). */
  if(source==407&&costume==1){p[0x98]=SX_R(609);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0xa8]=255;p[0xac]=0;}
+ if(source>=620&&source<=622&&costume==0){ /* Vegeta Majin costume 1 (UI): base -> SSJ -> SSJ2 only */
+  for(j=0;j<4;j++)if(p[0x98+j]==237){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;if(p[0xac]==j)p[0xac]=255;}
+ }
  if(source==306&&costume==1){p[0x9a]=SX_R(614);p[0x9e]=1;p[0xa2]=0;p[0xa6]=2;p[0xaa]=255;}
  if(source>=17&&source<=19&&costume==4){ /* Gohan (AF): 17 -> 18 -> 19 -> 564 -> 613, never Definitivo 21 */
   static const unsigned char af[3][4]={{18,19,SX_R(564),SX_R(613)},{19,SX_R(564),SX_R(613),17},{SX_R(564),SX_R(613),18,17}};
@@ -2353,6 +2371,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if((base==17||base==18||base==19)&&costume==4)return target==17||target==18||target==19||target==564;
  if(target==614)return (base==170||base==306)&&costume==1;
  if(base==170&&costume==1)return Port_Beta8FormAllowed(170,0,target);
+ if(target==623&&base>=620&&base<=622)return costume==1; /* Vegeta Majin: SSJ3 only on costume 2 (index 1) */
  if(target==615)return (base==7||base==8)&&Port_Beta8FormAllowed(7,costume,8);
  if(base==602)return target==603||target==604;
  if(base==603)return target==604||target==602;
@@ -2462,8 +2481,8 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base>=31&&base<=33)&&target==589)return costume==2;
  if(base==75){if(costume==0)return 0;if(costume==1)return target==174;return target==590;}
  if(base==190){if(costume==0)return 0;if(costume==1)return target==328;return target==591;}
- if(base==323)return target==326;
- if(base==324)return target==327;
+ if(base==323)return costume==1&&target==326; /* Great Ape only on costume 2 (index 1) */
+ if(base==324)return costume==1&&target==327;
  if(base==31&&costume==0&&target==33)return 0;
  if(base==97&&costume==0&&(target==298||target==299))return 0;
  if(base==1&&costume==4)return target==232;
@@ -2484,14 +2503,14 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
    int cost=j<4?p[0x9c+j]:Port_Beta8ExtraFormField(c,outfit,j,1),t,co;
    if(raw<0||raw==255||cost==255)continue;
    t=Port_Beta8CostumeFormTarget(c,outfit,raw);if(t==target)return 1;
-   if(t<0||(t>=330&&!(t<=450&&Port_HasBeta25DLC())&&mt_find(t)==NULL&&sx_find(t)==NULL))continue;co=Port_Beta8TransformCostume(c,outfit,t);
+   if(t<0||(t>=330&&!(t<=450&&Port_HasBeta25DLC())&&mt_find(t)==NULL&&sx_find(t)==NULL&&b8_alias(t)==NULL))continue;co=Port_Beta8TransformCostume(c,outfit,t);
    for(k=0;k<n;k++)if(ids[k]==t&&outfits[k]==co)break;
    if(k==n&&n<80){ids[n]=t;outfits[n++]=co;}
   }
  }
  return 0;
 }
-int Port_Beta8SelectFormOwner(int id){if(id==317)return 62;if(id==119)return 118;if(id==592||id==593)return 195;if(id==594||id==595)return 197;if(id==603||id==604)return 602;if(id==606)return 605;if(id==608)return 607;if(id==609)return 444;if(id==611)return 610;if(id==613)return 17;if(id==614)return 170;if(id==615)return 7;if(id==617)return 616;if(id==619)return 618;if(id==67)return 66;if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id==295)return 91;if(id>=296&&id<=299)return 97;
+int Port_Beta8SelectFormOwner(int id){if(id==317)return 62;if(id==119)return 118;if(id==592||id==593)return 195;if(id==594||id==595)return 197;if(id==603||id==604)return 602;if(id==606)return 605;if(id==608)return 607;if(id==609)return 444;if(id==611)return 610;if(id==613)return 17;if(id==614)return 170;if(id==615)return 7;if(id==617)return 616;if(id==619)return 618;if(id==67)return 66;if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id>=621&&id<=623)return 620;if(id==295)return 91;if(id>=296&&id<=299)return 97;
 if(mt_find(id)!=NULL)return mt_find(id)->owner;
 if(sx_find(id)!=NULL)return sx_find(id)->owner;
 if(id>=330&&id<=450){
@@ -2538,7 +2557,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
   if(count>=1024&&rows[i*4]>0)memcpy(extended+i*4,rows+i*4,16);
   else memcpy(extended+i*4,rows+3*4,16);
  }
- Port_Beta8ApplyMemberStats(extended,330);
+ Port_Beta8ApplyMemberStats(extended,1024); /* alias rows above 619 (Vegeta Majin 620..623) too */
  {const int yaj[]={30000,100000,100000,3};memcpy(extended+301*4,yaj,16);}
  return extended;
 }
@@ -2573,7 +2592,7 @@ if(c==389)return slot>=0&&slot<8;
 if(c==390)return slot>=0&&slot<7;
 if(c==359)return slot>=0&&slot<4;
 if(c==426||c==355||c==357)return slot>=0&&slot<6;
-{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<5)return 1;if(c==170&&slot>=0&&slot<2)return 1;if((c==17||c==18||c==19)&&slot==4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
+{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<5)return 1;if(c==170&&slot>=0&&slot<2)return 1;if(c>=620&&c<=623&&slot>=0&&slot<2)return 1;if((c==17||c==18||c==19)&&slot==4)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
 if((c==122||c==240||c==236||c==38)&&slot>=0&&slot<3)return 1;if((c==81||c==243)&&slot>=0&&slot<4)return 1;if((c==74||c==193)&&slot>=0&&slot<3)return 1;if((c==110||c==53||c==249||c==172)&&slot>=0&&slot<4)return 1;if(((c>=435&&c<=439)||c==350||c==404)&&slot>=0&&slot<2)return 1;if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
@@ -2587,8 +2606,15 @@ if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
 if(c==60&&slot>=0&&slot<3)return 1;
 if(c==121&&slot>=0&&slot<5)return 1;
-if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot==0)return 1;return B8CostumeSelectable(c,slot);}
+if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
+/* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
+const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
+ if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}
+ if(chara==323||chara==324||chara==326||chara==327){if(costume==0)return es?"Sin Ozaru":"No Great Ape";if(costume==1)return es?"Con Ozaru":"With Great Ape";}
+ if(chara>=620&&chara<=623){if(costume==0)return es?"Hasta SSJ2":"Up to SSJ2";if(costume==1)return es?"Hasta SSJ3":"Up to SSJ3";}
+ return NULL;
+}
 
 /* Separate R3-only fifth choice: native directional0..3 remain Left/Up/Right/Down. */
 int Port_Beta8ExtraFormField(int source,int costume,int slot,int field){

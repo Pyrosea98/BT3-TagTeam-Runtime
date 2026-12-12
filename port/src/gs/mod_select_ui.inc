@@ -244,7 +244,7 @@ static void mod_select_draw(){
   if(!name||!*name){snprintf(line,sizeof(line),es?"Personaje %d":"Fighter %d",cid);name=line;}
   char clean[180];snprintf(clean,sizeof(clean),"%s",name);char *cut=strchr(clean,'[');if(!cut)cut=strchr(clean,',');if(cut)*cut=0;
   text(clean,sz.x*.48f,100*k,28,gold,sz.x*.49f-edge);
-  if(((cid>=17&&cid<=19)||cid==564||cid==613)&&v.costume==4)snprintf(line,sizeof(line),es?"Gohan (AF)   /   P%d elige":"Gohan (AF)   /   P%d choosing",v.pad+1);else
+  if(((cid>=17&&cid<=19)||cid==564||cid==613)&&v.costume==4)snprintf(line,sizeof(line),es?"Gohan (AF)   /   P%d elige":"Gohan (AF)   /   P%d choosing",v.pad+1);else if(const char*cl=Port_Beta8CostumeLabel(cid,v.costume,es))snprintf(line,sizeof(line),es?"Traje %d (%s)   /   P%d elige":"Costume %d (%s)   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),cl,v.pad+1);else
   snprintf(line,sizeof(line),es?"Traje %d   /   P%d elige":"Costume %d   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),v.pad+1);
   text(line,sz.x*.48f,142*k,16,white,sz.x*.48f-edge);
   if(v.preset==0)snprintf(line,sizeof(line),es?"Potaras: normal":"Potaras: normal");

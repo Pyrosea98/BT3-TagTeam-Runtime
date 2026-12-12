@@ -191,7 +191,7 @@ static int ct_arch_of(int cid){
  if(ct_broly_kind(cid))return CT_RUSHER;
  if(Port_IsBeta25())return CT_BALANCED;
  if(cid==599||cid==601||(cid>=602&&cid<=604)||(cid>=435&&cid<=439))return CT_ZONER;
- if(cid==600||cid==429||cid==373||cid==374||cid==427||cid==378||cid==607||cid==608||cid==609||cid==610||cid==611)return CT_RUSHER;
+ if(cid==600||cid==429||cid==373||cid==374||cid==427||cid==378||cid==607||cid==608||cid==609||cid==610||cid==611||cid==496)return CT_RUSHER;
  return CT_BALANCED;
 }
 static int ct_arch(int who,int cid){
@@ -1373,6 +1373,13 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  /* Bergamo: becomes the giant once the stacks pass the threshold or his HP drops under half. */
  if(cid==607&&ct_due(s->charCd)&&ct_free(c,i)&&(Port_ActorBergamoStacks(i)>=CT_BERGAMO_GIANT||s->hpPct<50)){s->charCd=now+(ct_transform_to(c,i,608)?300:60);return;}
  /* Ganos: True Form as soon as HP is under half (max difficulty: under 85% or after 10 s). */
+ /* Tapion (U.3): lets the sealed Hildegarn out when hurt (<45%) or badly outpowered (x3), only with the ki to
+    hold the form; inside, reverts when the seal drain gets dangerous (<15% HP) or the ki runs dry (<15000). */
+ if(cid==495&&ct_due(s->charCd)&&ct_free(c,i)&&s->hpPct>=15&&ki>=20000){
+  long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;
+  if(s->hpPct<45||(mp>0&&ep>=mp*3)){s->charCd=now+(ct_transform_to(c,i,496)?300:60);return;}
+ }
+ if(cid==496&&ct_due(s->charCd)&&ct_free(c,i)&&(s->hpPct<15||ki<15000)){s->charCd=now+(ct_transform_to(c,i,495)?300:60);return;}
  if(cid==605&&ct_due(s->charCd)&&ct_free(c,i)&&(s->hpPct<50||(ct_md(i)&&(s->hpPct<85||sCpuTactics[i].age>=300)))){s->charCd=now+(ct_transform_to(c,i,606)?300:60);return;}
 }
 /* Spacing: keep the archetype's range, rush in, circle-dash behind a committed opponent, zoners back off. */

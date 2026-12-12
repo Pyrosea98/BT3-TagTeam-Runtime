@@ -9,7 +9,7 @@ case 3:case 4:case 5:case 6:mask=8u;break;
 case 17:mask=0u;break;
 case 18:mask=0u;break;
 case 28:mask=8u;break;
-case 34:case 35:case 36:case 237:mask=4u;break;
+case 34:case 35:case 36:case 237:mask=6u;break; /* slot 1 = Vegeta Majin 620..623, slot 2 = Vegeta Daima 170 */
 case 12:mask=0u;break;
 case 31:mask=12u;break;
 case 32:mask=4u;break;

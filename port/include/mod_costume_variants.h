@@ -106,6 +106,9 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     {  33, 2, -1, "3MM",  240000 },
     {  75, 2, 75, "3M",   100000 },
     { 190, 2, 76, "3.5M", 105000 },
+    /* King Piccolo (155): Traje 1 = rejuvenated (young model), Traje 2 = old King Piccolo (official 260) */
+    { 155, 0, -1, "320",  80000 },
+    { 155, 1, -1, "260",  70000 },
     { 323, 2, 77, "2.7M", 100000 },
     { 324, 2, 78, "3.1M", 100000 },
     /* Moro (389): Trajes 3..7 = Moro Envejecido (v28) ordenados de menor a mayor, Traje 8 = Young Form (v29) */

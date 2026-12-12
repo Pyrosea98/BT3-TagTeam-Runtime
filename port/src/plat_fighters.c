@@ -759,6 +759,10 @@ if (chara >= 418 && chara <= 450) {
     if(chara==306)return "Vegeta (Daima) Super Saiyajin";
     if(chara==307)return "Vegeta (Daima) Super Saiyajin 2";
     if(chara==308)return "Vegeta (Daima) Super Saiyajin 3";
+    if(chara==620)return "Vegeta Majin";
+    if(chara==621)return "Vegeta Majin Super Saiyajin";
+    if(chara==622)return "Vegeta Majin Super Saiyajin 2";
+    if(chara==623)return "Vegeta Majin Super Saiyajin 3";
     if (chara == 247) return "Gokoro";
     if (chara == 210) {
         return "Spopovich"; /* the mod's Spopovich cell (costume 0 only) */
@@ -2356,6 +2360,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume == 4 && targetChara == 21) return 0;
     if (currentChara == 407 && targetChara == 609 && costume != 1) return 0;
     if (currentChara == 306 && targetChara == 614 && costume != 1) return 0;
+    if (currentChara >= 620 && currentChara <= 622 && targetChara == 623 && costume != 1) return 0; /* Vegeta Majin costume 1: up to SSJ2 */
+    if (((currentChara == 323 && targetChara == 326) || (currentChara == 324 && targetChara == 327)) && costume != 1) return 0; /* Shorty / Scarface: Great Ape only on costume 2 */
     if ((currentChara == 46 || currentChara == 47) && targetChara == 565 && costume != 2) return 0;
     if ((currentChara == 44 || currentChara == 45) && targetChara == 566 && costume != 3) return 0;
     if ((currentChara == 48 || currentChara == 49 || currentChara == 50) && targetChara == 567 && costume != 0 && costume != 2) return 0;
@@ -2923,7 +2929,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             { 147, 550000, 100000, 7 }, /* Omega Shenron */
             { 149, 550000, 100000, 7 }, /* Vegetto SSJ3 */
             { 153, 300000, 100000, 7 }, /* Hatchiyack */
-            { 155, 140000,  80000, 6 }, /* Demon King Piccolo */
+            { 155,  80000,  50000, 5 }, /* Demon King Piccolo (costume HP: c0 rejuvenated 80000, c1 old 70000 in mod_costume_variants.h) */
             { 159, 120000,  80000, 5 }, /* Future Gohan */
             { 160, 160000,  80000, 6 }, /* Future Gohan SSJ */
         };
@@ -2957,7 +2963,7 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
             sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
         }
     } else {
-        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 330);
+        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 1024); /* also alias rows above 619 (Vegeta Majin 620..623) */
         if (Port_HasBeta25DLC()) {
             int c;
             b25_load_dlc_stats();

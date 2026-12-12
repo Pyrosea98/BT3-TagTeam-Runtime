@@ -340,6 +340,7 @@ case 314:*family=33;*tier=1;break;case 315:*family=33;*tier=2;break;case 199:*fa
 case 163:*family=56;*tier=2;break;case 281:*family=56;*tier=3;break;
 case 161:*family=61;*tier=0;break;case 302:*family=61;*tier=1;break;case 303:*family=61;*tier=2;break;case 304:*family=61;*tier=3;break;case 305:*family=61;*tier=4;break;
 case 170:*family=62;*tier=0;break;case 306:*family=62;*tier=1;break;case 307:*family=62;*tier=2;break;case 308:*family=62;*tier=3;break;
+case 620:*family=287;*tier=0;break;case 621:*family=287;*tier=1;break;case 622:*family=287;*tier=2;break;case 623:*family=287;*tier=3;break; /* Vegeta Majin */
 case 190:*family=63;*tier=0;break;case 328:*family=63;*tier=1;break;
 case 323:*family=64;*tier=0;break;case 326:*family=64;*tier=1;break;
 case 324:*family=65;*tier=0;break;case 327:*family=65;*tier=1;break;

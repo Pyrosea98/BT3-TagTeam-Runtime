@@ -74,7 +74,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "750M",   195000,  85000, 100000, 6, 492 },
     { 494,  86,  71, 2, "Bardock (U.3) Super Saiyajin 2",  "1.5MM",  240000, 100000, 100000, 6, 492 },
     /* Tapion U.3 */
-    { 495,  62, 151, 4, "Tapion (U.3)",                    "1M",     90000,  80000, 100000, 6,  -1 },
+    { 495,  62, 151, 4, "Tapion (U.3)",                    "1M",    140000,  60000, 100000, 5,  -1 }, /* bars/ki/blast = stock Tapion 62 */
     { 496, 124, 151, 2, "Tapion (U.3) Modo Hildegarn",     "85MM",   420000, 100000, 100000, 7, 495 },
     /* Piccolo Daimaoh U.3 */
     { 497, 155,  23, 4, "Piccolo Daimaoh (U.3)",           "200M",   165000,  80000, 100000, 6,  -1 },
@@ -218,7 +218,7 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 494: { const unsigned char t[4]={255,255,MT_R(493),MT_R(492)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Tapion U.3 */
     case 495: { const unsigned char t[4]={MT_R(496),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 496: { const unsigned char t[4]={255,255,255,MT_R(495)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 496: { const unsigned char t[4]={255,255,255,MT_R(495)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); p[2]=4; break; } /* Hildegarn body: native giant size class */
     /* Piccolo Daimaoh U.3 */
     case 497: { const unsigned char t[4]={MT_R(498),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 498: { const unsigned char t[4]={255,255,255,MT_R(497)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }

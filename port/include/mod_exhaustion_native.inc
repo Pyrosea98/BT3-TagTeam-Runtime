@@ -54,6 +54,14 @@ static int sCopiedChara[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int sGanosGrowth10[12], sGanosFrame[12];
 static int sBergamoStacks[12], sBergamoLastMilestone[12];
 static int sR6LastChara[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+/* Tapion (U.3) Modo Hildegarn (496): the sealed upper half of Hildegarn breaks out of Tapion's body.
+   "Sello inestable": -0.5% max HP per second (never below 10% from the drain) and berserk damage;
+   "Cuerpo fantasma": 15% deterministic phase-through of non-super hits for 5000 ki. Character mechanics, not
+   form exhaustion: they run with form_exhaustion_enabled off. Toggle: tapion_hildegarn_seal (default 1). */
+static int sTapSealFrame[12];
+extern int Port_Setting(const char *name, int defval);
+extern int Port_IsBeta25(void);
+static int tap_seal_on(void) { return !Port_IsBeta25() && Port_Setting("tapion_hildegarn_seal", 1) != 0; }
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
 static FILE *sBattleLogFp = NULL;
@@ -183,7 +191,7 @@ static int r6_clamp_damage(long long v) {
     return v > R6_DAMAGE_MAX ? R6_DAMAGE_MAX : (int)v;
 }
 static int r6_is_bergamo(int cid) { return cid == 607 || cid == 608; }
-static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609; }
+static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496; /* 496: MT Tapion Modo Hildegarn */ }
 
 long long Port_ActorEffectivePower(int actor) {
     if (actor < 0 || actor >= 12) return 0;
@@ -367,6 +375,7 @@ void Port_FormExhaustionReset(void) {
         sBergamoStacks[i] = 0;
         sBergamoLastMilestone[i] = 0;
         sR6LastChara[i] = -1;
+        sTapSealFrame[i] = 0;
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
@@ -855,6 +864,25 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
         }
     }
+    /* Tapion Modo Hildegarn (496) "Cuerpo fantasma": 15% of non-super, non-heavy hits phase through for 5000 ki. */
+    if (dm && dm->chara == 496 && tap_seal_on() && hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide &&
+        (maxHp <= 0 || amount < maxHp / 5)) {
+        BtlActJChr *ac = BtlChar_Get(hitIdx);
+        BtlActJGauge *dg = dc ? BtlMember_GetActiveGauge(dc) : NULL;
+        if (ac && dg && BtlAct_GetCurrentClass(ac) < 2) {
+            int dKi = *(int *)((unsigned char *)dg + 12);
+            if (dKi >= 5000) {
+                unsigned int x = (unsigned int)sBattleLogFrame * 2246822519u ^ (unsigned int)(defSide + 1) * 0x85EBCA6Bu ^ (unsigned int)amount ^ 0x496u;
+                if (x == 0) x = 0x6D2B79F5u;
+                x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+                if ((x % 100u) < 15u) {
+                    *(int *)((unsigned char *)dg + 12) = dKi - 5000;
+                    battle_log("HILDE-PHASE actor=%d by=%d amount=%d ki=%d", defSide, hitIdx, amount, dKi - 5000);
+                    return 0;
+                }
+            }
+        }
+    }
     if (atkIdx >= 0 && atkIdx < 12 && atkIdx != defSide && sMoroAbsorbed[atkIdx] > 0) {
         BtlActJChr *ac = BtlChar_Get(atkIdx);
         BtlActJMember *am = ac ? BtlMember_GetActive(ac) : NULL;
@@ -943,6 +971,15 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 int z = sBlackZenkai[hitIdx];
                 int pct = (am->costume == 5) ? (z / 2) : ((z * 2) / 5);
                 if (pct > 90 && am->costume != 5) pct = 90;
+                amount = (int)((long long)amount * (100 + pct) / 100);
+            }
+            if (am->chara == 496 && tap_seal_on()) {
+                /* Sello inestable: berserk Hildegarn, +20% damage, +1% per 5% HP missing, capped at +35% */
+                BtlActJGauge *ag = BtlMember_GetActiveGauge(ac);
+                int aMax = ag ? *(int *)((unsigned char *)ag + 4) : 0;
+                int pct = 20;
+                if (ag && aMax > 0) pct += (int)((100 - (long long)ag->health * 100 / aMax) / 5);
+                if (pct > 35) pct = 35;
                 amount = (int)((long long)amount * (100 + pct) / 100);
             }
             if (sGohanRageTicks[hitIdx] > 0) {
@@ -1463,6 +1500,7 @@ void Port_FormExhaustionTick(void) {
         if (sR6LastChara[i] != cid) {
             if (cid != 606) { sGanosGrowth10[i] = 0; sGanosFrame[i] = 0; }
             if (!r6_is_bergamo(cid)) { sBergamoStacks[i] = 0; sBergamoLastMilestone[i] = 0; }
+            if (cid != 496) sTapSealFrame[i] = 0;
             sR6LastChara[i] = cid;
         }
         if (cid == 606 && !Port_IsBeta25() && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
@@ -1470,6 +1508,17 @@ void Port_FormExhaustionTick(void) {
                 sGanosFrame[i] = 0;
                 if (sGanosGrowth10[i] < R6_SAT_STACKS) sGanosGrowth10[i] += R6_GANOS_STEP10;
                 if ((sGanosGrowth10[i] % 150) == 0) battle_log("GANOS-GROWTH actor=%d bonus=%d%%", i, sGanosGrowth10[i] / 10);
+            }
+        }
+        if (cid == 496 && tap_seal_on() && maxHp > 0 && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
+            if (++sTapSealFrame[i] >= 30) { /* 30 Hz tick: once per second of fight time */
+                int floorHp = maxHp / 10, drain = maxHp / 200; /* 0.5% of max HP */
+                sTapSealFrame[i] = 0;
+                if (drain < 1) drain = 1;
+                if (g->health > floorHp) {
+                    int nh = g->health - drain;
+                    g->health = (nh < floorHp) ? floorHp : nh;
+                }
             }
         }
         if (sZamasLastCid[i] != cid) {
@@ -1683,7 +1732,7 @@ void Port_FormExhaustionTick(void) {
         /* Classification of Hyper-Tension and Exhaustible Forms (Super C-13 is an android with infinite reactor, excluded) */
         int is_ssj3 = (norm == 6 || norm == 9 || norm == 50 || norm == 58 || norm == 149 || norm == 237 ||
                        (!Port_IsBeta25() && (cid == 222 || cid == 229 || cid == 239)) || /* Beta 8 natives (239 Gogetto Potara SSJ3); not 2.5 Hearts/Gas (387/394) */
-                       cid == 304 || cid == 308 ||
+                       cid == 304 || cid == 308 || cid == 623 ||
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
         int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
@@ -1711,11 +1760,11 @@ void Port_FormExhaustionTick(void) {
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 417 ||
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
-                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307 || cid == 615 ||
+                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307 || cid == 622 || cid == 615 ||
                        (!Port_IsBeta25() && (cid == 226 || cid == 238))); /* Beta 8 Gogetto / Gogetto Potara SSJ2 */
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
-                       norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 309 || cid == 311 || cid == 316 || cid == 314 || cid == 330 || cid == 346 ||
+                       norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 621 || cid == 309 || cid == 311 || cid == 316 || cid == 314 || cid == 330 || cid == 346 ||
                        cid == 419 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                        cid == 452 || cid == 458 || cid == 466 || cid == 468 || cid == 471 || cid == 475 || cid == 479 || cid == 483 || cid == 485 ||
                        cid == 487 || cid == 493 || cid == 500 || cid == 507 || cid == 511 || cid == 517 || cid == 530 || cid == 372 ||
@@ -2130,6 +2179,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 450) targetDest = 449;
                 else if (cid == 302) targetDest = 161;
                 else if (cid == 306) targetDest = 170;
+                else if (cid == 621) targetDest = 620;
                 else if (cid == 452) targetDest = 451;
                 else if (cid == 458) targetDest = 457;
                 else if (cid == 466) targetDest = 465;
