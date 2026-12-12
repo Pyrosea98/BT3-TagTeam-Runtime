@@ -91,6 +91,16 @@ static int MD_MultiverseDonor(int id){
   case 542:case 543:case 545:case 549:case 551:case 552:case 553:return 52;
   case 523:case 527:case 547:case 548:return 172;
   case 532:case 534:case 544:case 550:case 554:case 555:case 556:return 59;
+  /* Round 6 (599..619): only used when the power-scaled path has no value */
+  case 599:case 609:return 241;
+  case 600:case 601:return 164;
+  case 602:case 603:case 607:case 610:return 52;
+  case 604:case 608:return 219;
+  case 605:case 612:case 618:return 294;
+  case 606:case 615:case 616:case 619:return 57;
+  case 611:case 613:return 59;
+  case 614:return 230;
+  case 617:return 172;
   default:return -1;
  }
 }

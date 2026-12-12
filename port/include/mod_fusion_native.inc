@@ -75,8 +75,8 @@ static int pf_rate(int chara){
  static const int penalties[3][6]={{0,5,12,25,35,45},{0,10,22,42,58,68},{0,18,35,58,72,80}};
  if(!Port_Setting("fusion_time_by_form",1))return 65536;
  switch(chara){
- case 49:case 52:case 53:case 216:case 220:case 225:case 235:case 448:case 450:case 471:case 487:tier=1;break;
- case 166:case 249:case 218:case 221:case 226:case 238:case 331:case 372:case 554:case 567:case 431:case 472:tier=2;break;
+ case 49:case 52:case 53:case 216:case 220:case 225:case 235:case 448:case 450:case 471:case 487:case 616:case 618:tier=1;break;
+ case 166:case 249:case 218:case 221:case 226:case 238:case 331:case 372:case 554:case 567:case 431:case 472:case 617:case 619:tier=2;break;
  case 50:case 149:case 172:case 219:case 222:case 229:case 239:case 342:case 598:case 432:case 473:case 488:tier=3;break;
  case 54:case 59:case 241:case 433:tier=4;break;
  case 223:case 230:case 384:case 430:tier=5;break;

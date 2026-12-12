@@ -2164,7 +2164,7 @@ static void mod_training_settings(){
  int chance=Port_Setting("npc_transform_chance_percent",100);
  if(ImGui::SliderInt(mod_l10n("CPU transformation chance"),&chance,0,100,"%d%%")){Port_SettingSave("npc_transform_chance_percent",chance);Port_SettingsWrite();}
  static int policyCid;const char *exceptionLabels[]={mod_l10n("Follow global rules"),mod_l10n("Allow this character"),mod_l10n("Block this character")};
- if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<295;i++){ImGui::PushID(i);if(ImGui::Selectable(Port_CharaName(i),i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
+ if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<1024;i++){const char *cn=Port_CharaName(i);if(!cn||!cn[0])continue;ImGui::PushID(i);if(ImGui::Selectable(cn,i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
  char exceptionKey[48];snprintf(exceptionKey,sizeof(exceptionKey),"cpu_transform_%d",policyCid);int exception=Port_Setting(exceptionKey,0);
  if(ImGui::Combo(mod_l10n("Character policy"),&exception,exceptionLabels,3)){Port_SettingSave(exceptionKey,exception);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Character exceptions override global bans. Chance still applies. Only CPU ordinary transformations are restricted; player transformations and fusion are unchanged."));
@@ -2195,6 +2195,25 @@ static void mod_training_settings(){
  bool exhaustion=Port_Setting("form_exhaustion_enabled",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Form exhaustion and Ki fatigue"),&exhaustion)){Port_SettingSave("form_exhaustion_enabled",exhaustion);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Hyper-tension forms (SSJ3, 100% Power, Super Trunks, etc.) passively drain Ki. When Ki reaches 0, suffering a hard knockdown collapses the form to lower tiers or Base with a 10s recovery cooldown."));
+ {bool es=Port_Setting("mod_language",1)==1;
+ ImGui::SeparatorText(es?"Cerebro de combate de la CPU":"CPU combat brain");
+ auto cpuToggle=[&](const char *key,int def,const char *en,const char *esl){bool v=Port_Setting(key,def)!=0;if(ImGui::Checkbox(es?esl:en,&v)){Port_SettingSave(key,v);Port_SettingsWrite();}};
+ int vh=Port_Setting("cpu_very_hard_mode",0);const char *vhNames[]={es?"Seguir la dificultad del menu":"Follow the menu difficulty",es?"Maxima dificultad para CPUs rivales":"Max difficulty for enemy CPUs",es?"Maxima dificultad para todas las CPUs":"Max difficulty for every CPU"};
+ if(vh<0||vh>2)vh=0;if(ImGui::Combo(es?"Modo Muy Dificil":"Very Hard mode",&vh,vhNames,3)){Port_SettingSave("cpu_very_hard_mode",vh);Port_SettingsWrite();}
+ int hz=Port_Setting("cpu_reaction_humanize",1);const char *hzNames[]={es?"Instantaneos":"Instant",es?"Humanos":"Human",es?"Mas humanos":"More human"};
+ if(hz<0||hz>2)hz=1;if(ImGui::Combo(es?"Reflejos de la CPU":"CPU reactions",&hz,hzNames,3)){Port_SettingSave("cpu_reaction_humanize",hz);Port_SettingsWrite();}
+ cpuToggle("cpu_input_hold",1,"Held buttons (charge, guard, rush presses)","Botones mantenidos (carga, guardia, pulsaciones de rafaga)");
+ cpuToggle("cpu_defense_mix",1,"Defense mix: guard, vanish, side step","Defensa mixta: guardia, desvanecerse, paso lateral");
+ cpuToggle("cpu_punish_windows",1,"Punish recovery windows","Castigar ventanas de recuperacion");
+ cpuToggle("cpu_spacing_ai",1,"Spacing by fighter archetype","Distancia segun el arquetipo del luchador");
+ cpuToggle("cpu_transform_windows",1,"Transform and fuse in safe windows","Transformarse y fusionarse en momentos seguros");
+ cpuToggle("cpu_smart_tag",1,"Smart tag switching","Relevos inteligentes");
+ cpuToggle("cpu_character_ai",1,"Character-specific CPU mechanics","Mecanicas de CPU propias de cada personaje");
+ cpuToggle("cpu_personality",1,"CPU personality and anti-repetition","Personalidad de la CPU y anti-repeticion");
+ cpuToggle("cpu_resource_cheats",1,"Allow CPU free Ki/stock bonuses","Permitir bonus gratis de Ki/reservas a la CPU");
+ cpuToggle("cpu_tactics_story",0,"Use these tactics in story battles","Usar estas tacticas en las batallas de historia");
+ cpuToggle("clash_watchdog",1,"Clash watchdog (unstick frozen clashes)","Vigilante de choques (destraba choques bloqueados)");
+ ImGui::TextWrapped("%s",es?"Muy Dificil (nivel 29) aplica todas las tacticas; los niveles inferiores las usan con menos frecuencia. Nunca en linea ni en repeticiones.":"Very Hard (level 29) applies every tactic; lower levels use them less often. Never online or in replays.");}
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};

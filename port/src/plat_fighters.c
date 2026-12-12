@@ -2348,8 +2348,14 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if ((currentChara == 159 || currentChara == 160 || currentChara == 163 || currentChara == 281) && targetChara == 561 && costume < 4) return 0;
     if ((currentChara == 482 || currentChara == 483) && targetChara == 562 && costume < 5) return 0;
     if ((currentChara == 484 || currentChara == 485) && targetChara == 563 && costume < 5) return 0;
-    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && targetChara == 564 && costume != 3) return 0;
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && targetChara == 564 && costume != 3 && costume != 4) return 0;
     if (currentChara == 17 && targetChara == 21 && costume == 3) return 0;
+    /* Round 6 costume-gated forms: Gohan (AF) = Gohan (Adulto) costume 4 is the only route to SSJ4 613 (and it skips
+       Definitivo 21); Piccolo Orange 407 and Vegeta Daima SSJ 306 reach their giant / SSJ4 only from extra costume 1. */
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 564) && targetChara == 613 && costume != 4) return 0;
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume == 4 && targetChara == 21) return 0;
+    if (currentChara == 407 && targetChara == 609 && costume != 1) return 0;
+    if (currentChara == 306 && targetChara == 614 && costume != 1) return 0;
     if ((currentChara == 46 || currentChara == 47) && targetChara == 565 && costume != 2) return 0;
     if ((currentChara == 44 || currentChara == 45) && targetChara == 566 && costume != 3) return 0;
     if ((currentChara == 48 || currentChara == 49 || currentChara == 50) && targetChara == 567 && costume != 0 && costume != 2) return 0;
@@ -2407,16 +2413,6 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (costume == 0) return 0;
         if (costume == 1 && targetChara != 328) return 0;
         if (costume == 2 && targetChara != 591) return 0;
-    }
-    if (currentChara == 323) {
-        if (costume == 0) return 0;
-        if (costume == 1 && targetChara != 592) return 0;
-        if (costume == 2 && targetChara != 593) return 0;
-    }
-    if (currentChara == 324) {
-        if (costume == 0) return 0;
-        if (costume == 1 && targetChara != 594) return 0;
-        if (costume == 2 && targetChara != 595) return 0;
     }
     if (Port_IsBeta25()) {
         /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
@@ -2523,6 +2519,9 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     }
     if (currentChara >= 112 && currentChara <= 117) {
         return 0; /* No Majin Buu transforms (Fat, Evil, Super, both absorptions, Kid). */
+    }
+    if (currentChara == 564 && targetChara == 613) {
+        return 0; /* Gohan (AF) SSJ4 is above the Gohan Definitivo cap, like 250 */
     }
 
     int is_b25 = Port_IsBeta25();

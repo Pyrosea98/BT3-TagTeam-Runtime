@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #define SX_FIRST_ID 523
-#define SX_LAST_ID  598
-#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 76 */
+#define SX_LAST_ID  619
+#define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 97: tokens SX_R() span 129..225 */
 #define SX_R(id)    ((unsigned char)(129 + ((id) - SX_FIRST_ID)))
 
 typedef struct {
@@ -68,7 +68,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 561,  21, 5, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
     { 562,  46, 7, "Goten (U.16/18) Super Saiyajin 2",           "4.5MM",  255000,  95000, 100000, 6, 482 },
     { 563,  44, 7, "Trunks (U.16/18) Super Saiyajin 2",          "4.5MM",  255000,  95000, 100000, 6, 484 },
-    { 564,  19, 4, "Gohan (Adulto) Super Saiyajin 3",            "40MM",   350000, 100000, 100000, 7,  17 },
+    { 564,  19, 5, "Gohan (Adulto) Super Saiyajin 3",            "40MM",   350000, 100000, 100000, 7,  17 },
     { 565,  47, 3, "Goten (Nino) Super Saiyajin 2",              "2MM",    225000,  90000, 100000, 6,  46 },
     { 566,  45, 4, "Trunks (Nino) Super Saiyajin 2",             "2MM",    225000,  90000, 100000, 6,  44 },
     { 567,  49, 3, "Gotenks (Nino) Super Saiyajin 2",            "13MM",   285000, 100000, 100000, 7,  48 },
@@ -98,15 +98,39 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 589,  31, 3, "Vegeta (Cell) Dai San Dankai",               "15.5MM",   290000, 100000, 100000, 7,  31 },
     { 590,  75, 3, "Fasha Super Saiyajin",                       "150M",     160000,  80000, 100000, 6,  75 },
     { 591,  71, 3, "Toma Super Saiyajin",                        "175M",     160000,  80000, 100000, 6, 190 },
-    { 592, 174, 3, "Pumbukin Ozaru",                             "8K",        60000, 100000, 100000, 5, 323 },
-    { 593,  77, 3, "Pumbukin Super Saiyajin",                    "135M",     155000,  80000, 100000, 6, 323 },
-    { 594, 174, 3, "Tottepo Ozaru",                              "8K",        60000, 100000, 100000, 5, 324 },
-    { 595,  71, 3, "Tottepo Super Saiyajin",                     "155M",     160000,  80000, 100000, 6, 324 },
+    { 592, 174, 3, "Pumbukin Ozaru",                             "8K",        60000, 100000, 100000, 5, 195 },
+    { 593,  77, 3, "Pumbukin Super Saiyajin",                    "135M",     155000,  80000, 100000, 6, 195 },
+    { 594, 174, 3, "Tottepo Ozaru",                              "8K",        60000, 100000, 100000, 5, 197 },
+    { 595,  71, 3, "Tottepo Super Saiyajin",                     "155M",     160000,  80000, 100000, 6, 197 },
     /* 596..597: Freezer (Z) Traje 1 & 5 What-If 4a Forma (30M) y 50% de Poder (60M) */
     { 596,  94, 5, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
     { 597,  94, 5, "Freezer (50% de Poder)",                     "60M",      210000,  90000, 100000, 6,  91 },
     /* 598: Vegetto (Super) SSJ3 (usa modelo de Vegetto SSJ3 149) */
     { 598, 149, 4, "Vegetto (Super) Super Saiyajin 3",           "480.000B", 1100000, 100000, 100000, 7, 447 },
+    /* 599..612: Super ISO round 6 (files 12000 + (id-557)*12, extract_super_assets.py SX12_CHARS) */
+    { 599,  62, 4, "Granolah",                                   "150.000B", 1100000, 100000, 100000, 7,  -1 },
+    { 600,  60, 3, "Champa (U.6)",                               "4.5T",     1000000, 100000, 100000, 7,  -1 },
+    { 601, 102, 3, "Vados (U.6)",                                "7.5T",     1000000, 100000, 100000, 7,  -1 },
+    { 602, 102, 1, "Brianne de Chateau (U.2)",                   "150M",      160000, 100000, 100000, 7,  -1 },
+    { 603, 102, 2, "Ribrianne (U.2)",                            "450M",      280000, 100000, 100000, 7, 602 },
+    { 604, 102, 2, "Ribrianne Gigante (U.2)",                    "30MM",      520000, 100000, 100000, 7, 602 },
+    { 605,  62, 1, "Ganos (U.4)",                                "8M",        120000,  75000, 100000, 5,  -1 },
+    { 606,  62, 4, "Ganos Forma Verdadera (U.4)",                "80MM",      330000, 100000, 100000, 7, 605 },
+    { 607,  86, 1, "Bergamo (U.9)",                              "80MM",      300000, 100000, 100000, 7,  -1 },
+    { 608,  86, 3, "Bergamo Gigante (U.9)",                      "2B",        700000, 100000, 100000, 7, 607 },
+    { 609,  23, 2, "Piccolo (Super) Orange Gigante",             "7.500B",    900000, 100000, 100000, 7, 444 },
+    { 610, 135, 2, "Gas",                                        "8.000B",    900000, 100000, 100000, 7,  -1 },
+    { 611, 135, 1, "Gas (Potenciado por las Dragon Balls)",      "100.000B", 1200000, 100000, 100000, 7, 610 },
+    { 612, 157, 1, "Gine",                                       "1.500",      50000,  40000, 100000, 3,  -1 },
+    /* 613..619: What-If ISO round 6 (files 12000 + (id-557)*12, extract_whatif_assets.py) */
+    /* 613: reached only from Gohan (Adulto) 17 costume 4 "Gohan (AF)"; 5 logical costumes so the AF costume 4 is kept */
+    { 613,  19, 5, "Gohan (AF) Super Saiyajin 4",                "2.5B",      820000, 100000, 100000, 7,  17 },
+    { 614,  38, 2, "Vegeta (Daima) Super Saiyajin 4",            "280MM",     380000, 100000, 100000, 7, 170 },
+    { 615,   8, 2, "Goku (GT) Super Saiyajin 2",                 "62.500M",   230000,  90000, 100000, 6,   7 },
+    { 616,  34, 2, "Vegehan",                                    "100MM",     440000, 100000, 100000, 7,  -1 },
+    { 617,  35, 2, "Vegehan Super Saiyajin",                     "5B",        850000, 100000, 100000, 7, 616 },
+    { 618, 159, 1, "Gohanks (Futuro)",                           "400M",      180000,  90000, 100000, 6,  -1 },
+    { 619, 160, 1, "Gohanks (Futuro) Super Saiyajin",            "20MM",      305000, 100000, 100000, 7, 618 },
 };
 
 static inline const SuperExpCharInfo *sx_find(int chara) {
@@ -154,8 +178,9 @@ static inline int sx_has_new_form(int source) {
            source == 131 || source == 132 || source == 133 ||
            source == 25  || source == 26  || source == 27  || source == 28 || source == 71 ||
            source == 128 || source == 31  || source == 32  || source == 33 ||
-           source == 75  || source == 190 || source == 323 || source == 324 ||
-           source == 93  || source == 94  || source == 95 || source == 331;
+           source == 75  || source == 190 || source == 323 || source == 324 || source == 195 || source == 197 ||
+           source == 93  || source == 94  || source == 95 || source == 331 ||
+           source == 7   || source == 8   || source == 306 || source == 407;
 }
 
 static inline int sx_resolve(int source, int target) {
@@ -177,7 +202,7 @@ static inline int sx_resolve(int source, int target) {
         if ((source == 159 || source == 281) && target == SX_R(561)) return 561;
         if ((source == 482 || source == 483) && target == SX_R(562)) return 562;
         if ((source == 484 || source == 485) && target == SX_R(563)) return 563;
-        if ((source == 17 || source == 19) && target == SX_R(564)) return 564;
+        if ((source == 17 || source == 18 || source == 19) && target == SX_R(564)) return 564;
         if ((source == 46 || source == 47) && target == SX_R(565)) return 565;
         if ((source == 44 || source == 45) && target == SX_R(566)) return 566;
         if ((source == 48 || source == 49) && target == SX_R(567)) return 567;
@@ -194,11 +219,16 @@ static inline int sx_resolve(int source, int target) {
         if ((source == 31 || source == 32 || source == 33) && target == SX_R(589)) return 589;
         if (source == 75 && target == SX_R(590)) return 590;
         if (source == 190 && target == SX_R(591)) return 591;
-        if (source == 323 && (target == SX_R(592) || target == SX_R(593))) return SX_FIRST_ID + (target - 129);
-        if (source == 324 && (target == SX_R(594) || target == SX_R(595))) return SX_FIRST_ID + (target - 129);
+        if (source == 195 && (target == SX_R(592) || target == SX_R(593))) return SX_FIRST_ID + (target - 129);
+        if (source == 197 && (target == SX_R(594) || target == SX_R(595))) return SX_FIRST_ID + (target - 129);
         if ((source == 93 || source == 94 || source == 95) && target == SX_R(596)) return 596;
         if ((source == 94 || source == 95) && target == SX_R(597)) return 597;
         if (source == 331 && target == SX_R(598)) return 598;
+        /* Round 6: costume-gated entries (the gate itself lives in FormAllowed / Port_IsFormAllowed) */
+        if ((source == 17 || source == 18 || source == 19) && target == SX_R(613)) return 613; /* Gohan (AF) costume 4 */
+        if ((source == 7 || source == 8) && target == SX_R(615)) return 615;               /* Goku GT -> SSJ2 */
+        if (source == 306 && target == SX_R(614)) return 614;                              /* Vegeta Daima extra costume */
+        if (source == 407 && target == SX_R(609)) return 609;                              /* Piccolo Orange extra costume */
         return -1;
     }
     if (source == 555 && target == 112) return 112;
@@ -207,6 +237,13 @@ static inline int sx_resolve(int source, int target) {
     if ((source == 573 || source == 574 || source == 575) && (target == 131 || target == 133)) return target;
     if (source == 561 && target == 159) return 159;
     if (source == 598 && target == 177) return 342;
+    /* Round 6 SX forms: raw native targets (never SX tokens). None of them lies inside 129..225 today; keep
+       them before the generic token mapping anyway so a future id range change cannot hijack them. */
+    if (source == 609) { if (target == 254) return 407; if (target == 241) return 406; }      /* Orange Gigante -> Orange / Definitivo */
+    if ((source == 610 || source == 611) && target == 229) return 394;                       /* Gas -> Gas Heata (B25 slot 229) */
+    if (source == 613 && target == 17) return 17;                                            /* SSJ4 -> Gohan (AF) */
+    if (source == 614 && target == 254) return 306;                                          /* Daima SSJ4 -> Vegeta Daima */
+    if (source == 615 && (target == 7 || target == 8 || target == 9)) return target;         /* GT SSJ2 -> base / SSJ / SSJ3 */
     if (target >= 129 && target < 129 + SX_COUNT) {
         return SX_FIRST_ID + (target - 129);
     }
@@ -243,8 +280,8 @@ static inline int sx_resolve(int source, int target) {
             return target;
         }
         if (source == 591) return (target == 254) ? 190 : target;
-        if (source == 592 || source == 593) return (target == 254) ? 323 : target;
-        if (source == 594 || source == 595) return (target == 254) ? 324 : target;
+        if (source == 592 || source == 593) return (target == 254) ? 195 : target;
+        if (source == 594 || source == 595) return (target == 254) ? 197 : target;
         if (source == 596 || source == 597) return (target == 254) ? 91 : target;
         if (source == 598) {
             if (target == 177) return 342;
@@ -385,7 +422,14 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=254;p[0xBA+4*j]=254;p[0xBA+4*j+1]=253;}}
         break;
     }
-    case 564: { const unsigned char t[4]={255,255,19,17},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 564: {
+        if (costume == 4) { /* Gohan (AF): SSJ3 -> SSJ4 (613) */
+            const unsigned char t[4]={SX_R(613),255,19,17},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0);
+        } else {
+            const unsigned char t[4]={255,255,19,17},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255);
+        }
+        break;
+    }
     case 565: {
         const unsigned char t[4]={255,255,47,46},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
         sx_set_slots(p,t,c,d,s,255);
@@ -437,6 +481,24 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 596: { int fp=(costume==0); int fifth=(costume==4); const unsigned char t[4]={SX_R(597),fp?95:(fifth?96:255),255,254},c[4]={1,(fp||fifth)?1:0,0,0},d[4]={0,0,0,1},s[4]={2,(fp||fifth)?2:0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 597: { int fp=(costume==0); int fifth=(costume==4); const unsigned char t[4]={fp?95:(fifth?96:255),255,255,254},c[4]={(fp||fifth)?1:0,0,0,0},d[4]={0,0,0,1},s[4]={(fp||fifth)?2:0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 598: { const unsigned char t[4]={177,122,254,51},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={2,3,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    /* Round 6. Byte 2 = native size class: 4 = giant (mod_giants_native.inc). */
+    case 602: { const unsigned char t[4]={SX_R(603),SX_R(604),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 603: { const unsigned char t[4]={SX_R(604),255,255,SX_R(602)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 604: { const unsigned char t[4]={255,255,SX_R(603),SX_R(602)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[2]=4; break; }
+    case 605: { const unsigned char t[4]={SX_R(606),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 606: { const unsigned char t[4]={255,255,255,SX_R(605)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 607: { const unsigned char t[4]={SX_R(608),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 608: { const unsigned char t[4]={255,255,255,SX_R(607)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); p[2]=4; break; }
+    case 609: { const unsigned char t[4]={255,255,241,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[2]=4; break; }
+    case 610: { const unsigned char t[4]={SX_R(611),229,255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 611: { const unsigned char t[4]={229,255,255,SX_R(610)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 613: { const unsigned char t[4]={255,255,SX_R(564),17},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 614: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 615: { const unsigned char t[4]={9,255,8,7},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 616: { const unsigned char t[4]={SX_R(617),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 617: { const unsigned char t[4]={255,255,255,SX_R(616)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 618: { const unsigned char t[4]={SX_R(619),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 619: { const unsigned char t[4]={255,255,255,SX_R(618)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     default: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     }
 }

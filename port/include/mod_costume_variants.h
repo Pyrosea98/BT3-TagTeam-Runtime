@@ -118,6 +118,19 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     /* Goku Super SSJ2 (420) & SSJ3 (421) Traje 3 (costume 2) desde ISO Super */
     { 420, 2, 30, NULL,           0 },
     { 421, 2, 31, NULL,           0 },
+    /* Round 6 (Super ISO): Vegeta Ultra Ego (Super) slot 178. 425 is only reached in battle as Vegeta Super 423
+       costume 6 -> 425 costume 6, so that costume shows the main Super ISO UE model (slot 178 c0, idx 82).
+       idx 83..85 (slot 178 c1..c3) are extracted but unused until 425 gets a selectable costume path. */
+    { 425, 6, 82, NULL,           0 },
+    /* Piccolo Power Awakening slot 144 c0..c2 onto Piccolo (Super) Definitivo 406 costumes 1..3 (idx 86..88), inherit power */
+    { 406, 1, 86, NULL,           0 },
+    { 406, 2, 87, NULL,           0 },
+    { 406, 3, 88, NULL,           0 },
+    /* idx 89: What-If Future Gohan T1 (moved off idx 31, which is Goku SSJ3 421 c2). Not referenced: 159 c4 keeps -1. */
+    /* Round 6: Gohan (AF) = new costume 4 of Gohan (Adulto) 17/18/19 (base model, ~+35% power), the only route to SSJ4 613 */
+    {  17, 4, -1, "101M",         0 },
+    {  18, 4, -1, "5.060M",       0 },
+    {  19, 4, -1, "10.125M",      0 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {
@@ -153,6 +166,7 @@ static inline const char *cv_power_override(int chara, int costume) {
     if (chara == 572 && costume >= 2) return "350M";
     if (chara == 573 && costume == 4) return "1B";
     if (chara == 574 && costume == 4) return "20B";
+    if (chara == 564 && costume == 4) return "54MM";   /* Gohan (AF) SSJ3 */
     return NULL;
 }
 
@@ -170,6 +184,7 @@ static inline int cv_hp_override(int chara, int costume) {
     if (chara == 572 && costume >= 2) return 175000;
     if (chara == 573 && costume == 4) return 750000;
     if (chara == 574 && costume == 4) return 920000;
+    if (chara == 564 && costume == 4) return 360000;   /* Gohan (AF) SSJ3 */
     return 0;
 }
 

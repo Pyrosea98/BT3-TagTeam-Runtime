@@ -18,6 +18,12 @@ extern int BtlChar_IsDead(void *chr);
 extern int BtlAct_GetCurrent(void *chr);
 extern int BtlAct_IsTechniqueId(int act);
 extern float sqrtf(float);
+extern int Port_IsBeta25(void);
+/* Bergamo's stacks from hits received (607/608) and Ganos True Form's percent growth (606): mod_exhaustion_native.inc. */
+extern int Port_ActorBergamoStacks(int), Port_ActorGanosGrowth(int);
+#ifndef PORT_FIGHTER_MAX
+#define PORT_FIGHTER_MAX 16
+#endif
 
 static int ct_read32(const void *p, int o) {
     return *(const int*)((const unsigned char*)p + o);
@@ -47,7 +53,7 @@ int Port_CpuThreatTarget(int who, int cur) {
     int isBodyguard = 0;
     if (isReviving && who != reviver) {
         int j, bestHp = -1, bestAlly = -1;
-        for (j = 0; j < BtlChar_GetCount() && j < 12; j++) {
+        for (j = 0; j < BtlChar_GetCount() && j < PORT_FIGHTER_MAX; j++) {
             if (j == reviver || Port_Team(j) != team) continue;
             void *ally = BtlChar_Get(j);
             if (!ally || BtlChar_IsDead(ally)) continue;
@@ -99,6 +105,20 @@ int Port_CpuThreatTarget(int who, int cur) {
         int eFam = 0, eTier = 0;
         ct_tier(eCid, &eFam, &eTier);
         if (eTier > myTier) score += 25.0f * (float)(eTier - myTier);
+
+        /* Round 6 (cpu_character_ai): a Bergamo grows with every hit he takes and a Ganos True Form with time, so
+           both are finished first: the threat rises with his stacks / with how little Ganos has grown yet. */
+        if (Port_Setting("cpu_character_ai", 1) && !Port_IsBeta25()) {
+            if (eCid == 607 || eCid == 608) {
+                int st = Port_ActorBergamoStacks(k);
+                if (st < 0) st = 0;
+                if (st > 200) st = 200;
+                score += 20.0f + 0.25f * (float)st;
+            } else if (eCid == 606) {
+                int gr = Port_ActorGanosGrowth(k);
+                if (gr < 60) score += 30.0f;
+            }
+        }
 
         /* Proximity to protected reviving ally */
         if (isReviving) {

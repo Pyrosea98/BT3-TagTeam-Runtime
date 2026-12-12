@@ -54,7 +54,7 @@ static void ct_tier(int chara,int *family,int *tier){
             case 427:*family=214;*tier=0;return;case 378:*family=214;*tier=1;return;
             case 410:*family=216;*tier=0;return;case 416:*family=216;*tier=1;return;
             case 389:*family=217;*tier=0;return;case 390:*family=217;*tier=1;return;case 391:*family=217;*tier=2;return;
-            case 394:*family=218;*tier=0;return;case 403:*family=218;*tier=1;return;case 405:*family=218;*tier=2;return;
+            case 394:*family=218;*tier=2;return;case 403:*family=218;*tier=3;return;case 405:*family=218;*tier=4;return; /* Gas 610/611 (SX) are tiers 0/1 */
             case 385:*family=219;*tier=0;return;case 386:*family=219;*tier=1;return;
             case 415:*family=220;*tier=0;return;case 388:*family=220;*tier=1;return;case 387:*family=220;*tier=2;return;
             default:return;
@@ -89,7 +89,7 @@ static void ct_tier(int chara,int *family,int *tier){
             default:return;
             }
         }
-        if(chara>=523&&chara<=598){
+        if(chara>=523&&chara<=619){
             switch(chara){
             case 529:*family=261;*tier=0;return;case 530:*family=261;*tier=1;return;case 531:*family=261;*tier=2;return;case 532:*family=261;*tier=3;return;
             case 533:*family=262;*tier=0;return;case 534:*family=262;*tier=1;return;
@@ -132,6 +132,21 @@ static void ct_tier(int chara,int *family,int *tier){
             case 596:*family=41;*tier=3;return;
             case 597:*family=41;*tier=4;return;
             case 598:*family=204;*tier=3;return;
+            /* Round 6 (next free family 287) */
+            case 599:*family=278;*tier=0;return; /* Granolah */
+            case 600:*family=279;*tier=0;return; /* Champa */
+            case 601:*family=280;*tier=0;return; /* Vados */
+            case 602:*family=281;*tier=0;return;case 603:*family=281;*tier=1;return;case 604:*family=281;*tier=2;return; /* Brianne -> Ribrianne -> Gigante */
+            case 605:*family=282;*tier=0;return;case 606:*family=282;*tier=1;return; /* Ganos */
+            case 607:*family=283;*tier=0;return;case 608:*family=283;*tier=1;return; /* Bergamo */
+            case 609:*family=215;*tier=3;return; /* Piccolo (Super) Orange Gigante above 407 */
+            case 610:*family=218;*tier=0;return;case 611:*family=218;*tier=1;return; /* Gas -> DB -> 394.. */
+            case 612:*family=284;*tier=0;return; /* Gine */
+            case 613:*family=14;*tier=6;return;  /* Gohan (AF) SSJ4 above 250 */
+            case 614:*family=62;*tier=4;return;  /* Vegeta Daima SSJ4 above 308 */
+            case 615:*family=11;*tier=2;return;  /* Goku GT SSJ2 between 8 and 9 */
+            case 616:*family=285;*tier=0;return;case 617:*family=285;*tier=1;return; /* Vegehan */
+            case 618:*family=286;*tier=0;return;case 619:*family=286;*tier=1;return; /* Gohanks */
             default:return;
             }
         }
@@ -165,8 +180,8 @@ case 5:*family=4;*tier=2;break;
 case 6:*family=4;*tier=3;break;
 case 7:*family=11;*tier=0;break;
 case 8:*family=11;*tier=1;break;
-case 9:*family=11;*tier=2;break;
-case 10:*family=11;*tier=3;break;
+case 9:*family=11;*tier=3;break; /* 615 GT SSJ2 is tier 2 */
+case 10:*family=11;*tier=4;break;
 case 11:*family=12;*tier=0;break;
 case 14:*family=13;*tier=0;break;
 case 15:*family=13;*tier=1;break;

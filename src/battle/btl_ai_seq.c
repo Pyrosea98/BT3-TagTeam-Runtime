@@ -1583,6 +1583,15 @@ void BtlAi_SendInput(BtlAiWork *ai) {
      }
     }
 #endif
+#ifdef PORT
+    /* CPU input-hold layer (mod_cpu_tactics_native.inc, setting cpu_input_hold): buttons a tactic must keep down
+       every frame (ki charge, guard) or tap on alternate frames (rush presses) are merged into this frame's word
+       before it reaches the fighter. The layer does nothing in netplay, replays, training or for a human. */
+    {extern void Port_CpuInputOverlay(int,unsigned*,float*,float*);
+     unsigned buttons=ai->out.buttons;float sx=ai->out.stickX,sy=ai->out.stickY;
+     Port_CpuInputOverlay(ai->objId,&buttons,&sx,&sy);
+     BtlCharApi_SetInjectedInput(ai->objId,buttons,sx,sy);return;}
+#endif
     BtlCharApi_SetInjectedInput(ai->objId, ai->out.buttons, ai->out.stickX, ai->out.stickY);
 }
 
