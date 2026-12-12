@@ -14,7 +14,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 #define CT_N PORT_FIGHTER_MAX
 static void ct_brain_tick(void);static void ct_brain_reset(void);static int ct_window_open(int);
 extern int Port_IsEnemy(int,int);
-typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;} CpuTacticsState;
+typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount;} CpuTacticsState;
 static CpuTacticsState sCpuTactics[CT_N];
 static unsigned sCpuPolicyLogged;
 static int sCpuFusionEval[CT_N],sCpuFusionChoice[CT_N];
@@ -93,7 +93,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==201||f==241||f==245||f==254||f==256||f==259); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<CT_N && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<CT_N;i++)sCpuGrabCooldown[i]=0;for(i=0;i<CT_N;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}ct_brain_reset();}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<CT_N;i++)sCpuGrabCooldown[i]=0;for(i=0;i<CT_N;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuTactics[i].failDest=sCpuTactics[i].failFrom=-1;sCpuTactics[i].failCount=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}ct_brain_reset();}
 /* Off online, in replays, outside the fight state, in training; story battles (mode 1) only with cpu_tactics_story. */
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&(Battle_GetMode()!=1||Port_Setting("cpu_tactics_story",0))&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
 /* ==== Round-6 CPU brain: shared helpers (input hold, difficulty, RNG, humanizer, attack) ====
@@ -1102,6 +1102,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
     if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
     if(df!=family||dt!=tier-1||!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,0,1))continue;
+    /* Round 9b: only drop to a form that still out-powers the threat by 50%; otherwise it climbs straight back up (loop). */
+    if(Port_CharaPowerValue(dest,m->costume)<threatPow+threatPow/2)continue;
     sCpuChain[who]=0;s->formAge=0;
     fprintf(stderr,"bt3: cpu power save: actor%d drops one tier (%lld vs %lld) slot%d %d->%d\n",who,ownPow,threatPow,k,current,dest);
     return k;
@@ -1228,6 +1230,11 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   }
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
+   /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;
+      after 4 picks back off ~10 s instead of re-queuing it every few ticks. */
+   if(s->failDest==bestDest&&s->failFrom==current){if(++s->failCount>=4){s->failCount=0;s->nextTransform=s->age+300;
+     fprintf(stderr,"bt3: cpu transform: actor%d %d->%d did not land 4 times, backing off\n",who,current,bestDest);return -1;}}
+   else{s->failDest=bestDest;s->failFrom=current;s->failCount=1;}
    if(tier==0)s->lastBaseSlot=best;
    sCpuChain[who]=(jump||wasExhausted||(bestPow>0&&bestPow<threatPow))?1:0; /* still short: next step after the short cooldown */
   fprintf(stderr,"bt3: cpu transform: actor%d slot%d destino%d power %lld vs %lld, health %d vs %d, jump%d rama%d paso%d actual%d\n",who,best,bestDest,ownPow,enemyPow,ownHp,enemyHp,jump,family,tier,current);
