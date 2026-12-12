@@ -528,3 +528,9 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
 - **SSJ experimentado:** Príncipe Vegeta (U.13) 500 y Kakarotto (U.13) 507.
 - **Sin experiencia, por coherencia con la serie:** Gohan adolescente, Cabba, Caulifla, Kale, Kefla, Goten, Trunks y Gotenks niños, y Bardock (U.3).
 - **Revisado:** todas las formas SSJ, SSJ2 y SSJ3 de Multiverse y Super Expansion tienen su clase de desgaste. Los Broly Legendario y el Trunks SSJ2 Full Power tienen un control propio, de 60/s.
+
+## Rondas 14 y 15: regeneración de Buu, transformaciones que no se completaban y Ganos
+- **Regeneración de los Buu añadidos:** Skinny/Fit Buu (555) 1,2 %/s, Majin Buu U.20 y su absorción de Piccolo (519/520) 1 %/s, Zen Buu U.20 (521) 1,5 %/s. Antes solo regeneraban los Buu originales.
+- **Transformaciones de la CPU que no se completaban:** la transformación quedaba en cola, pero otra entrada la pisaba antes de ejecutarse. Pasaba con Goku U.18 de SSJ2 a Control Total y con Trunks U.16/18 a SSJ2. Desde el segundo intento la transformación se ejecuta directamente (`Port_CpuTransformRetry`), como ya hacía la retransformación tras un colapso.
+- **Escapes de combo:** la CPU ya no gasta ki escapando de golpes que no le quitan vida.
+- **Ganos (Forma Verdadera)** evoluciona más rápido bajo presión: +1,5 %/s, +3 %/s por debajo de la mitad de vida y +3 % al momento por cada golpe que le quite ≥5 % de vida. Sin límite de diseño, como Broly. Se reinicia si hace relevo o deja la forma.

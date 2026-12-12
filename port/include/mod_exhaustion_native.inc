@@ -620,6 +620,12 @@ static int roster_regen_rate10(int cid, int costume) {
     if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
         (cid >= 291 && cid <= 294)) return 15; /* Super/Kid/Zen Buu: 1.5%/s */
     if (cid == 112 || cid == 113) return 10; /* Buu Gordo / Evil Buu: 1.0%/s */
+    if (Port_IsBeta25()) return 0;
+    /* Round 14: the added Buus regenerate too (they were missing): Skinny/Fit Buu 1.2%/s, Majin Buu U.20 (and its
+       Piccolo absorption) 1.0%/s, Zen Buu U.20 1.5%/s. */
+    if (cid == 555) return 12;
+    if (cid == 519 || cid == 520) return 10;
+    if (cid == 521) return 15;
     if (cid == 256 || cid == 259) return 7; /* Majin Kuu / Majin Duu: 0.7%/s */
     return 0;
 }
@@ -1120,6 +1126,11 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 int add = 6 + pctLost;
                 if (add > 25) add = 25;
                 ue_add_ego(defSide, add);
+            } else if (dm->chara == 606 && !Port_IsBeta25() && pctLost >= 5) {
+                /* Round 15: every heavy hit (>=5% max HP) pushes Ganos to evolve: +3% at once, no design cap. */
+                int before = sGanosGrowth10[defSide];
+                sGanosGrowth10[defSide] = (sGanosGrowth10[defSide] > R6_SAT_STACKS - 30) ? R6_SAT_STACKS : sGanosGrowth10[defSide] + 30;
+                if (sGanosGrowth10[defSide] / 150 > before / 150) battle_log("GANOS-GROWTH actor=%d bonus=%d%% (hit)", defSide, sGanosGrowth10[defSide] / 10);
             } else if (gomah_is_chara(dm->chara) && gomah_on()) {
                 int add = 8 + pctLost * 3; /* 8..60 stacks per hit, total uncapped */
                 if (add > 60) add = 60;
@@ -1548,8 +1559,11 @@ void Port_FormExhaustionTick(void) {
         if (cid == 606 && !Port_IsBeta25() && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             if (++sGanosFrame[i] >= 30) { /* 30 Hz tick: one step per second of fight time */
                 sGanosFrame[i] = 0;
-                if (sGanosGrowth10[i] < R6_SAT_STACKS) sGanosGrowth10[i] += R6_GANOS_STEP10;
-                if ((sGanosGrowth10[i] % 150) == 0) battle_log("GANOS-GROWTH actor=%d bonus=%d%%", i, sGanosGrowth10[i] / 10);
+                /* Round 15: Ganos evolves faster when cornered: +3%/s under half health (+1.5%/s otherwise). */
+                int before = sGanosGrowth10[i];
+                int step = (maxHp > 0 && (long long)g->health * 2 < (long long)maxHp) ? 2 * R6_GANOS_STEP10 : R6_GANOS_STEP10;
+                sGanosGrowth10[i] = (sGanosGrowth10[i] > R6_SAT_STACKS - step) ? R6_SAT_STACKS : sGanosGrowth10[i] + step;
+                if (sGanosGrowth10[i] / 150 > before / 150) battle_log("GANOS-GROWTH actor=%d bonus=%d%%", i, sGanosGrowth10[i] / 10);
             }
         }
         if (cid == 496 && tap_seal_on() && maxHp > 0 && g->health > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {

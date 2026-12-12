@@ -572,7 +572,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     CtBrain *rb=&sCtB[i];int now=ct_now(),lost,need;
     if(!rb->comboAt||now-rb->comboAt>60||now<rb->comboAt){rb->comboAt=now;rb->comboHp=g->health;}
     lost=rb->comboHp-g->health;need=maxHp>0?maxHp*6/100:1;if(rb->hpPct<30)need/=2;
-    if(lost<need&&now-rb->comboAt<20)goto ct_no_rescue;
+    if(lost<=0?now-rb->comboAt<45:(lost<need&&now-rb->comboAt<20))goto ct_no_rescue; /* Round 14: no ki spent escaping hits that do no damage */
     rb->comboAt=0;
     sCpuComboRescueCooldown[i]=ct_jit(i,0xC51u,ct_md(i)?360:600);
     if(ct_legacy_allow(i,0xC52u)&&ct_chance(i,0xC53u,ct_md(i)?90:ct_band_pct(i))){
@@ -1273,6 +1273,9 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  }
  return best;
 }
+/* Round 14: a retry of a CPU transformation whose last queued action never ran (overwritten before it executed):
+   the caller requests it at once, like the post-collapse retransformation. */
+int Port_CpuTransformRetry(int who){return who>=0&&who<CT_N&&sCpuTactics[who].failCount>=2;}
 static void Port_CpuTacticsQueued(BtlActJChr *c,int slot,int success){
  static const int cooldowns[]={240,150,90};int p=Port_Setting("cpu_tactics_preset",1),who=c->player,wait,chain;
  if(who>=0&&who<CT_N){chain=sCpuChain[who];sCpuChain[who]=0;}else chain=0;
