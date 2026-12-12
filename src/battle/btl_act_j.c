@@ -245,6 +245,9 @@ static int Port_CpuFormAllowed(BtlActJChr*,int);
 #include "mod_eggs_native.inc"
 #include "mod_scenarios.h"
 #endif
+#ifdef PORT
+#include "mod_irreversible_forms.inc"
+#endif
 s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllowed) {
 #ifdef PORT
     {extern int Port_MatchTransformsAllowed(int);if(!Port_MatchTransformsAllowed(chr->player))return 0;}
@@ -293,6 +296,9 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
     chara = Port_Beta8FormSlotTargetForCostume(BtlMember_GetActive(chr)->chara,BtlMember_GetActive(chr)->costume,(int)index,chara);
 #endif
     cost = BtlParam_GetSlotCost(chr, index);
+#ifdef PORT
+if(Port_IrreversibleFormDrop(chr,chara))return 0;
+#endif
     kind = BtlParam_GetSlotA4(chr, index);
 #ifdef PORT
     if(!Port_ScenarioFormAllowed(chr->player,chara))return 0;
@@ -430,6 +436,9 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
     chara = Port_Beta8FormSlotTargetForCostume(BtlMember_GetActive(chr)->chara,BtlMember_GetActive(chr)->costume,(int)index,chara);
 #endif
     #ifdef PORT
+    #ifdef PORT
+if(Port_IrreversibleFormDrop(chr,chara))return 0;
+#endif
     cost=eg_queue(chr,chara,cost);if(cost<0)return 0;
     #endif
     chr->form.index = index;

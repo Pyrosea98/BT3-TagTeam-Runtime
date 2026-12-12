@@ -1,5 +1,9 @@
 #include "mod_combat_damage.h"
 #include "common.h"
+#ifdef PORT
+#include "mod_grab_interrupt.h"
+#include "plat_stages.h"
+#endif
 #include "battle/btl_char_coll.h"
 #ifdef PORT
 extern int Port_PowerArmorTier(int,int);
@@ -28,6 +32,7 @@ extern s32 BtlChar_IsFree(BtlCollChr *chr);
 extern s32 BtlChar_IsDead(BtlCollChr *chr);
 extern s32 BtlChar_FrameMod(s32 n);
 extern s32 BtlChar_IsStage4Or27(void);
+extern f32 BtlChar_RingOutHeight(void);
 extern void BtlChar_AddStageTimer(f32 seconds);
 extern void BtlChar_Vibrate(BtlCollChr *chr, f32 power, f32 seconds);
 extern void BtlChar_PlayVoice(BtlCollChr *chr, s32 kind);
@@ -613,7 +618,11 @@ s32 BtlColl_HitByBlast(BtlCollChr *chr, BtlCollHit *hit) {
         return 0;
     }
     stFlags = BtlAnim_GetFlags(BtlAnim_GetId(chr));
-    if (BtlChar_TestFlag(chr, 0x44)) {
+    if (BtlChar_TestFlag(chr, 0x44)
+#ifdef PORT
+        && !Port_GrabThirdParty(hit->atk->side, chr->side)
+#endif
+    ) {
         return 0;
     }
     if (BtlAct_IsTechniqueId(BtlAct_GetCurrent(chr))) {
@@ -694,6 +703,9 @@ s32 BtlColl_HitByBlast(BtlCollChr *chr, BtlCollHit *hit) {
         chr->react.unk24 = 0.0f;
         r->dirYaw = yaw;
         r->back = front;
+#ifdef PORT
+        Port_GrabRecoil(atk->side, chr->side, react, BtlKiBlast_GetPushOfHit(hit));
+#endif
         BtlMove_SetImpulseDir(chr, &dir, BtlKiBlast_GetPushOfHit(hit));
         BtlChar_PlayVoice(chr, 0);
     }
@@ -735,7 +747,11 @@ s32 BtlColl_HitByStrike(BtlCollChr *chr, BtlCollHit *hit) {
     s32 dmg;
     f32 time;
 
-    if (BtlChar_TestFlag(chr, 0x45)) {
+    if (BtlChar_TestFlag(chr, 0x45)
+#ifdef PORT
+        && !(hit->owner && Port_GrabThirdParty(hit->owner->side, chr->side))
+#endif
+    ) {
         return 0;
     }
     if (hit->owner == NULL) {
@@ -783,6 +799,9 @@ s32 BtlColl_HitByStrike(BtlCollChr *chr, BtlCollHit *hit) {
             chr->react.faceYaw = BtlUtil_WrapAngle(yaw + 3.1415927f);
             chr->react.unk24 = 0.0f;
         }
+#ifdef PORT
+        Port_GrabRecoil(atk->side, chr->side, react, BtlSkill_GetPush(atk, slot));
+#endif
         BtlMove_SetImpulseDir(chr, &dir, BtlSkill_GetPush(atk, slot));
         switch (react) {
         case 0x17 ... 0x1C:
@@ -845,6 +864,9 @@ void BtlColl_ApplyRushHit(BtlCollChr *chr, BtlCollChr *atk, BtlCollHit *hit, s32
     }
     r->dirYaw = yaw;
     r->back = front;
+#ifdef PORT
+    Port_GrabRecoil(atk->side, chr->side, react, alt ? BtlSuper_GetPush(atk, slot) : 0.0f);
+#endif
     if (alt) {
         BtlMove_SetImpulseDir(chr, dir, BtlSuper_GetPush(atk, slot));
     }
@@ -1049,6 +1071,69 @@ s32 BtlColl_StartRushCatch(BtlCollChr *chr, BtlCollChr *atk, BtlCollHit *hit, s3
 }
 
 /* A rush attack (slot 2..4) hits a fighter: no-flinch, catch, throw or a plain hit. */
+#ifdef PORT
+static int sCase07Release[16];
+
+int Port_Case07ConsumeRelease(int actor, int object) {
+    if ((unsigned)actor >= 16 || sCase07Release[actor] != object + 1)
+        return 0;
+    sCase07Release[actor] = 0;
+    return 1;
+}
+
+static int case07_interruptible(BtlCollChr *chr) {
+    extern int Port_Setting(const char *, int);
+    int action = BtlAct_GetCurrent(chr);
+    extern int Port_Case07DeathBallCommitted(int);
+    int eligible = chr->thr.tech == 698 ||
+                   (chr->thr.tech == 614 && !Port_Case07DeathBallCommitted(chr->side));
+    return eligible && action >= 0x12D && action <= 0x12F &&
+           Port_Setting("cinematic_interruptions", 0);
+}
+
+int Port_PowerArmorProtectsObjectFinish(int source_obj, int target_obj) {
+    extern int Port_PowerArmorProtectsFinish(int, int);
+    BtlCollChr *source = BtlChar_FindByObjId(source_obj);
+    BtlCollChr *target = BtlChar_FindByObjId(target_obj);
+    return source && target && Port_PowerArmorProtectsFinish(source->side, target->side);
+}
+
+int Port_Case07ExternalFinish(int source_obj, int target_obj) {
+    extern int Port_Setting(const char *, int), Port_SequencePartner(int);
+    extern int Port_NetActive(void), BattleReplay_IsActive(void);
+    extern int Port_StoryActive(void), Port_ScenarioActive(void);
+    BtlCollChr *source = BtlChar_FindByObjId(source_obj);
+    BtlCollChr *target = BtlChar_FindByObjId(target_obj);
+    if (!source || !target || source == target ||
+        (!Port_Setting("cinematic_external_damage", 0) && !case07_interruptible(target)) || Port_NetActive() ||
+        BattleReplay_IsActive() || Port_StoryActive() || Port_ScenarioActive())
+        return 0;
+    int partner = Port_SequencePartner(target->side);
+    return partner >= 0 && source->side != partner;
+}
+
+static int case07_allow_external_technique(BtlCollChr *victim, BtlCollHit *hit) {
+    extern int Port_Setting(const char *, int), Port_SequencePartner(int);
+    extern int Port_IsEnemy(int, int), Port_NetActive(void), BattleReplay_IsActive(void);
+    extern int Port_StoryActive(void), Port_ScenarioActive(void);
+    if (hit->owner == NULL || hit->owner->slot < 2 || hit->owner->slot > 4 ||
+        (!Port_Setting("cinematic_external_damage", 0) && !case07_interruptible(victim)) || Port_NetActive() ||
+        BattleReplay_IsActive() || Port_StoryActive() || Port_ScenarioActive()) {
+        return 0;
+    }
+    int by = hit->owner->side;
+    int pair = Port_SequencePartner(victim->side);
+    if (pair < 0 || by == victim->side || by == pair ||
+        (unsigned)by >= (unsigned)BtlChar_GetCount() ||
+        !Port_IsEnemy(by, victim->side) || Port_SequencePartner(by) >= 0) {
+        return 0;
+    }
+    BtlCollChr *attacker = BtlChar_Get(by);
+    int type = BtlSuper_GetType(attacker, hit->owner->slot);
+    return type >= 0 && type <= 6;
+}
+#endif
+
 s32 BtlColl_HitByRush(BtlCollChr *chr, BtlCollHit *hit) {
     Vec4 dir;
     f32 yaw;
@@ -1057,7 +1142,14 @@ s32 BtlColl_HitByRush(BtlCollChr *chr, BtlCollHit *hit) {
     s32 slot;
     s32 react;
 
-    if (BtlChar_TestFlag(chr, 0x46)) {
+#ifdef PORT
+    const int external = case07_allow_external_technique(chr, hit);
+#endif
+    if (BtlChar_TestFlag(chr, 0x46)
+#ifdef PORT
+        && !external && !(hit->owner && Port_GrabThirdParty(hit->owner->side, chr->side))
+#endif
+    ) {
         return 0;
     }
     if (hit->owner == NULL) {
@@ -1103,6 +1195,40 @@ s32 BtlColl_HitByRush(BtlCollChr *chr, BtlCollHit *hit) {
     #ifdef PORT
     if(Port_PowerArmorTier(atk->side,chr->side)>=2)react=BTL_REACT_NOFLINCH;
     #endif
+#ifdef PORT
+    if (Port_GrabThirdParty(atk->side, chr->side) &&
+        (react == 0x1D || react == 0x1E || react == BTL_REACT_CAUGHT))
+        react = 0xF;
+#endif
+#ifdef PORT
+    if (external) {
+        if (react == 0x1D || react == 0x1E || react == BTL_REACT_CAUGHT)
+            return 0;
+        extern int Port_SequencePartner(int), Port_Case07PowerTier(int, int);
+        extern int Port_Setting(const char *, int);
+        extern void Port_GrabDiscardDamage(int);
+        int tier = Port_Case07PowerTier(atk->side, chr->side);
+        int partner = Port_SequencePartner(chr->side);
+        if (case07_interruptible(chr) && tier < 2 && partner >= 0 &&
+            (unsigned)partner < 16 && (unsigned)chr->side < 16 &&
+            Port_SequencePartner(partner) == chr->side &&
+            (((hit->flags & 0x10) && BtlSuper_GetPush(atk, slot) != 0.0f) || (react >= 10 && react <= 19) || (react >= 31 && react <= 33) ||
+             (react >= 37 && react <= 40))) {
+            BtlCollChr *paired = BtlChar_Get(partner);
+            extern int Port_FighterObjId(int);
+            sCase07Release[chr->side] = Port_FighterObjId(chr->side) + 1;
+            sCase07Release[paired->side] = Port_FighterObjId(paired->side) + 1;
+            Port_GrabDiscardDamage(chr->side);
+            BtlColl_ApplyRushHit(chr, atk, hit, react, yaw, front, &dir);
+            return 1;
+        }
+        if (!Port_Setting("cinematic_external_damage", 0))
+            return 0;
+        int damage_flags = (0x800000 << (slot - 2)) | 0x500;
+        Port_CombatDamageFrom(chr, BtlSuper_GetDamage(atk, slot, 0, 0), damage_flags, atk->side);
+        return 1;
+    }
+#endif
     if (react == BTL_REACT_NOFLINCH) {
         BtlColl_ApplyRushNoFlinch(chr, atk, hit, yaw, front);
     } else if (react == 0x1D || react == 0x1E) {
@@ -1154,6 +1280,8 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
         return 1;
     }
 #ifdef PORT
+    if (case07_allow_external_technique(chr, hit))
+        return 0;
     /* Only the scripted source/target/slot bypasses evasion; normal attacks and
        genuine engine freezes retain their native admission rules. */
     {extern int Port_StoryAuthoredVictim(int,int,int);
@@ -1176,6 +1304,10 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
         }
     }
     if (hit->type == BTL_HIT_BLAST) {
+#ifdef PORT
+        if (hit->atk && Port_GrabThirdParty(hit->atk->side, chr->side))
+            return 0;
+#endif
         return BtlChar_TestFlag(chr, 0x44) != 0;
     }
     canDodge = 0;
@@ -1188,7 +1320,11 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
     if (hit->owner != NULL) {
         switch (slot) {
         case 0 ... 1:
-            if (BtlChar_TestFlag(chr, 0x45)) {
+            if (BtlChar_TestFlag(chr, 0x45)
+#ifdef PORT
+                && !Port_GrabThirdParty(hit->owner->side, chr->side)
+#endif
+            ) {
                 return 1;
             }
             if (BtlSkill_GetFlags(atk, slot) & 0x400000) {
@@ -1196,7 +1332,11 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
             }
             break;
         case 2 ... 4:
-            if (BtlChar_TestFlag(chr, 0x46)) {
+            if (BtlChar_TestFlag(chr, 0x46)
+#ifdef PORT
+                && !Port_GrabThirdParty(hit->owner->side, chr->side)
+#endif
+            ) {
                 return 1;
             }
             canDodge = 1;
@@ -1670,6 +1810,20 @@ void BtlColl_PlayContactSound(BtlCollHit *hit) {
 }
 
 /* Keeps the fighter on the ground query result and derives the ground / water / ring-out flags. */
+static int BtlColl_RingOutEnabled(void) {
+#ifdef PORT
+    extern int Battle_GetMode(void), BattleReplay_IsActive(void), Port_NetActive(void);
+    extern int Port_StoryActive(void), Port_ScenarioActive(void), Port_Setting(const char *, int);
+    int mode = Battle_GetMode();
+
+    if ((mode == 0 || mode == 6) && !BattleReplay_IsActive() && !Port_NetActive() &&
+        !Port_StoryActive() && !Port_ScenarioActive()) {
+        return Port_Setting("match_ring_out", 1) != 0;
+    }
+#endif
+    return 1;
+}
+
 void BtlColl_UpdateGround(BtlCollChr *chr) {
     Vec4 vel;
     f32 water;
@@ -1744,6 +1898,23 @@ void BtlColl_UpdateGround(BtlCollChr *chr) {
     BtlChar_ClearFlag(chr, 0x12);
     if (BtlStage_GetWaterLevel(&water)) {
         if (water < g->pos.y) {
+#ifdef PORT
+            extern int PortStages_IslandWaterAction(void);
+            extern void BtlChar_PlaceAtStart(void *);
+            if (pose->pos.y + pose->unk20.y >= water) {
+                int action = PortStages_IslandWaterAction();
+                if (action == 2) {
+                    BtlChar_PlaceAtStart(chr);
+                    return;
+                }
+                if (action == 1) {
+                    extern void IslandWaterRingSplash(int, float, float, float, float);
+                    if (!BtlChar_TestFlag(chr, 7))
+                        IslandWaterRingSplash(chr->objId, pose->pos.x, water, pose->pos.z, pose->velY);
+                    BtlChar_SetHeldFlag(chr, 7);
+                }
+            }
+#endif
             size = BtlCharApi_GetHeight(chr->objId);
             if (water < pose->pos.y - size * 0.5f) {
                 BtlChar_SetHeldFlag(chr, 0x11);
@@ -1759,19 +1930,17 @@ void BtlColl_UpdateGround(BtlCollChr *chr) {
         BtlChar_GetPos(chr)->velY *= 0.5f;
     }
     if (BtlChar_IsStage4Or27()) {
-        if (pose->groundPos.y < -10.0f) {
+        if (pose->groundPos.y < BtlChar_RingOutHeight()) {
             BtlChar_ClearFlag(chr, 0x17);
         }
-        if (obj->work->hitFlags & 0x20) {
-            if (!(obj->work->unk18060 & 0xC0)) {
+        if (BtlColl_RingOutEnabled()) {
+            if ((obj->work->hitFlags & 0x20) && !(obj->work->unk18060 & 0xC0)) {
                 BtlChar_SetHeldFlag(chr, 7);
             }
-        }
-        if (obj->work->hitFlags & 0x40) {
-            BtlChar_SetHeldFlag(chr, 7);
-        }
-        if (landed) {
-            if (!(g->flags & 0xC0)) {
+            if (obj->work->hitFlags & 0x40) {
+                BtlChar_SetHeldFlag(chr, 7);
+            }
+            if (landed && !(g->flags & 0xC0)) {
                 BtlChar_SetHeldFlag(chr, 7);
             }
         }

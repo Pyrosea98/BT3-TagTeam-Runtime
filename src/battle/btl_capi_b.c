@@ -2556,6 +2556,19 @@ void Port_StoryResetSceneOffset(int actor){
  BtlCapiBChr*c=BtlChar_Get(actor);if(c){Vec4*offset=(Vec4*)c->pose.unk20;
  offset->x=offset->y=offset->z=offset->w=0;}
 }
+/* Cinematic placement needs an immediate root update before starting a pose. */
+void Port_TeamShotPlace(int actor, Vec4 *pos, Vec4 *rot) {
+    extern s32 BtlStage_FindZoneNear(s32, Vec4 *);
+    extern void BtlChar_Place(void *, Vec4 *, Vec4 *, s32);
+    extern void BtlChar_ClearSnapshots(BtlCapiBChr *);
+    BtlCapiBChr *chr = BtlChar_Get(actor);
+    if (chr != NULL) {
+        Vec4 *offset = (Vec4 *)chr->pose.unk20;
+        offset->x = offset->y = offset->z = offset->w = 0.f;
+        BtlChar_Place(chr, pos, rot, BtlStage_FindZoneNear(-1, pos));
+        BtlChar_ClearSnapshots(chr);
+    }
+}
 void Port_StoryCommitSampledRoot(int actor){
  BtlCapiBChr*c=BtlChar_Get(actor);extern void BtlChar_PoseToObj(void*,int),BtlObjPose_CalcMatrices(void*);
  if(c){BtlChar_PoseToObj(c,0);BtlObjPose_CalcMatrices(BtlChar_GetObj(c));}

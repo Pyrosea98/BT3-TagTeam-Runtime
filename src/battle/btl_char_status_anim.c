@@ -115,7 +115,19 @@ void BtlAnim_Play(BtlStatChr *chr, s32 anim, f32 blend) {
             arg = chr->unkEE4;
         }
         obj2 = BtlChar_GetObj(chr);
+#ifdef PORT
+        {
+            extern s32 Port_SequencePartner(s32);
+            s32 partner = Port_SequencePartner(*(s32 *)chr);
+            /* The grab records its participants before the normal target
+               update. Use the captured partner on the first animation too. */
+            BtlStatObj *donor = partner >= 0
+                ? BtlChar_GetObj(BtlChar_Get(partner)) : BtlOpp_GetObj(chr);
+            BtlObjAnim_PlayFrom(obj2, donor, anim, arg);
+        }
+#else
         BtlObjAnim_PlayFrom(obj2, BtlOpp_GetObj(chr), anim, arg);
+#endif
         BtlAnim_HideModelNode10(obj->anim.handle, obj->model);
     } else {
         BtlObjAnim_Play(obj, 0, anim, 1);

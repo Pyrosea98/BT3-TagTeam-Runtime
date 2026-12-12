@@ -187,7 +187,7 @@ void BtlChange_RequestChara(s32 player, s32 chara, s32 costume, s32 variant, s32
 }
 
 /* Queues the load of an extra object for a player. */
-void BtlChange_RequestObject(s32 player, s32 id, s32 costume, s32 variant, s32 slot) {
+static void request_object(s32 player, s32 id, s32 costume, s32 variant, s32 slot, s32 nativeObject) {
     BtlChangeReq *req = BtlChange_Alloc();
 
     if (req != NULL) {
@@ -196,12 +196,29 @@ void BtlChange_RequestObject(s32 player, s32 id, s32 costume, s32 variant, s32 s
         req->id = id;
         req->costume = costume;
         req->variant = variant;
-        req->animChara = -1;
+        req->animChara = nativeObject;
         req->unk18 = -1;
         req->voiceChara = -1;
         req->slot = slot;
     }
 }
+
+void BtlChange_RequestObject(s32 player, s32 id, s32 costume, s32 variant, s32 slot) {
+    request_object(player, id, costume, variant, slot, -1);
+}
+
+#ifdef PORT
+/* The original super table reserves 0x100..0x12B for native props.
+ * A smaller value can name a fighter, and keeps roster resolution. */
+void Port_ChangeRequestTechniqueObject(s32 player, s32 id, s32 costume, s32 variant, s32 slot,
+                                      s32 shortChocolate) {
+    s32 nativeObject = (id >= 0x100 && id < 0x12C) ? 1 : -1;
+    if (shortChocolate) {
+        nativeObject = 2;
+    }
+    request_object(player, id, costume, variant, slot, nativeObject);
+}
+#endif
 
 /* The loader has picked up the active request. */
 void BtlChange_SetTaken(void) {

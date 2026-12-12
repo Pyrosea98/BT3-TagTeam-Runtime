@@ -454,6 +454,23 @@ void BtlSuper_Leave(BtlSuperChr *chr, s32 cls) {
     }
 }
 
+#ifdef PORT
+static int sSatanBuuRushHit[16];
+#endif
+
+static s32 rush_damage_total(BtlSuperChr *chr,s32 damage){
+    damage=MD_Round10(damage);
+    if(BtlChar_TestFlag(chr,0xA0))damage=MD_Add(damage,damage/2);
+    if(chr->unkEE8)damage/=2;
+    return damage;
+}
+
+static s32 rush_damage_share(s32 damage,s32 hits,s32 cap){
+    s32 share=BtlUtil_Min(damage/(hits+5),cap);
+    s32 rem=share%10;
+    return rem?share-rem+10:share;
+}
+
 /* Fills the damage queue (fighter + 0xD94) of a rush technique: total damage, damage per hit, the health drain
    and its frame window, from the technique parameters and the measured animation chain. */
 void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
@@ -464,9 +481,11 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
     s32 from;
     s32 to;
     s32 tmp;
-    s32 rem;
     s32 immune;
-
+#ifdef PORT
+    int player=chr->player;
+    if(player>=0&&player<16)sSatanBuuRushHit[player]=-1;
+#endif
     BtlChar_SetFlag(chr, 0xA1);
     chr->dmgHits = 0;
     chr->dmgUnk0 = 0;
@@ -482,17 +501,7 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
     chr->drainFrom = -1;
     chr->drainTo = -1;
     if (!(BtlSuper_GetFlags(chr, cls) & 0x1000000)) {
-        damage = BtlSuper_GetDamage(chr, cls, 0, 1);
-        rem = damage % 10;
-        if (rem) {
-            damage = MD_Round10(damage);
-        }
-        if (BtlChar_TestFlag(chr, 0xA0)) {
-            damage = MD_Add(damage,damage/2);
-        }
-        if (chr->unkEE8) {
-            damage /= 2;
-        }
+        damage=rush_damage_total(chr,BtlSuper_GetDamage(chr,cls,0,1));
         if (fromAnim) {
             chr->dmgHits = BtlObjAnim_QueryEvent(BtlChar_GetObj(chr), 0x200000000, 0, 3);
         } else {
@@ -500,7 +509,7 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
         }
         chr->dmgUnk0 = damage;
         chr->dmgTotal = damage;
-        chr->dmgPerHit = damage / (chr->dmgHits + 5);
+        chr->dmgPerHit=rush_damage_share(damage,chr->dmgHits,Port_CombatScaleDamage(chr,15000));
         chr->dmgFlags = 0x180;
         switch (cls) {
         case 2:
@@ -513,11 +522,16 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
             chr->dmgFlags = 0x2000180;
             break;
         }
-        chr->dmgPerHit = BtlUtil_Min(chr->dmgPerHit, Port_CombatScaleDamage(chr,15000));
-        rem = chr->dmgPerHit % 10;
-        if (rem) {
-            chr->dmgPerHit = chr->dmgPerHit - rem + 10;
+#ifdef PORT
+        if(player>=0&&player<16&&cls==4&&BtlSuper_GetId(chr,cls)==740){
+            extern int Port_SatanBuuRushTotal(void*,int),Port_SatanBuuRushCap(int);
+            extern s32 BtlSuper_GetThrowCostume(BtlSuperChr*,s32);
+            int costume=BtlSuper_GetThrowCostume(chr,cls);
+            int total=Port_SatanBuuRushTotal(chr,costume);
+            if(total>=0)sSatanBuuRushHit[player]=rush_damage_share(rush_damage_total(chr,total),
+                                      chr->dmgHits,Port_SatanBuuRushCap(costume));
         }
+#endif
         immune = BtlOpp_GetParamWord0(chr) & 0x80;
         if (!immune) {
             drain = BtlSuper_GetDrain(chr, cls);
@@ -2205,13 +2219,52 @@ s32 Port_SequencePartner(s32 i) {
 #define RUSH_LOADED(chr, side, level) BtlChange_IsLoadedFor(side)
 #endif
 
+#ifdef PORT
+static int sCase07Committed[16];
+
+int Port_Case07DeathBallCommitted(int actor) {
+    return (unsigned)actor < 16 && sCase07Committed[actor];
+}
+#endif
+
+#ifdef PORT
+/* The first two partner clips of ID740 are Buu's kick and rush.
+   The last clip returns to Satan for the finishing strike. */
+int Port_SatanBuuRushHit(void *fighter,int *costume){
+    ActGChr *chr=fighter;
+    int level;
+    if(chr->thr.tech!=740||chr->thr.unk20!=112||(chr->work[0]&3)!=3||
+       BtlAct_GetCurrent(chr)!=0x12F||chr->player<0||chr->player>=16)return -1;
+    level=BtlAct_GetMotionLevel(chr,BtlAnim_GetId(chr));
+    if(level!=2&&level!=3)return -1;
+    *costume=chr->thr.unk24;
+    return sSatanBuuRushHit[chr->player];
+}
+#endif
+
 void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
+#ifdef PORT
+    if ((unsigned)chr->player < 16) {
+        if (phase == 0 || phase == 3) {
+            sCase07Committed[chr->player] = 0;
+        } else if (phase == 1 && (chr->work[0] & 1) && chr->thr.tech == 614) {
+            extern int EftShot_TestBits(int, int);
+            if (EftShot_TestBits(chr->objId, 0x10))
+                sCase07Committed[chr->player] = 1;
+        }
+    }
+#endif
     s32 *stepA = &chr->work[3];
     s32 *stepB = &chr->work[2];
     s32 slot = BtlAct_GetCurrentClass(chr);
 
     if (phase == 0) {
         s32 anim = 0;
+#ifdef PORT
+        extern void Port_LocalCinematicBegin(ActGChr *);
+        if (BtlAct_GetCurrent(chr) >= 0x12D && BtlAct_GetCurrent(chr) <= 0x12F)
+            Port_LocalCinematicBegin(chr);
+#endif
 
         switch (BtlAct_GetCurrent(chr)) {
             case 0x12D:
@@ -2253,7 +2306,16 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
                     break;
             }
             if (chr->thr.unk20 >= 0) {
+#ifdef PORT
+                extern void Port_ChangeRequestTechniqueObject(s32,s32,s32,s32,s32,s32);
+                extern s32 BtlSuper_GetType(ActGChr *, s32);
+                s32 shortChocolate = chr->thr.unk20 == 274 && chr->thr.tech == 449 &&
+                                     BtlSuper_GetType(chr, slot) == 7;
+                Port_ChangeRequestTechniqueObject(chr->player, chr->thr.unk20, chr->thr.unk24, chr->thr.unk28,
+                                                 chr->thr.unk2C, shortChocolate);
+#else
                 BtlChange_RequestObject(chr->player, chr->thr.unk20, chr->thr.unk24, chr->thr.unk28, chr->thr.unk2C);
+#endif
                 chr->work[0] |= 2;
             }
         }
@@ -2527,8 +2589,23 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
         BtlChar_SetFlag(chr, 0x37);
         BtlChar_SetFlag(chr, 0xCD);
         if (chr->work[0] & 1) {
+            int keepAirHeight = 0;
+#ifdef PORT
+            {
+                const int tech = BtlSuper_GetId((BtlSuperChr *)chr, slot);
+                extern int Port_LocalCinematicsEnabled(void);
+                if (Port_LocalCinematicsEnabled() && (tech == 614 || tech == 698) &&
+                    BtlAct_GetHeight(chr) > 5.f) {
+                    extern void Port_Dbg3(const char *, int, int, int, int);
+                    extern unsigned int gGsFrame;
+                    keepAirHeight = 1;
+                    Port_Dbg3("case06 airy release frame object technique height100", gGsFrame,
+                              chr->objId, tech, (int)(BtlAct_GetHeight(chr)*100.f));
+                }
+            }
+#endif
             BtlSuper_Leave(chr, slot);
-            if (chr->thr.unk5C != 0) {
+            if (chr->thr.unk5C != 0 && !keepAirHeight) {
                 ActGPose *pose = BtlChar_GetPos(chr);
 
                 pose->pos.y += BtlAct_GetHeight(chr);

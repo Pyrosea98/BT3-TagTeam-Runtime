@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include "mod_terrain_cache_bounds.h"
+#include "mod_terrain_dynamic.h"
 #ifdef __ANDROID__
 #define TC_SLOTS 512
 #define TC_BUDGET (6u*1024u*1024u)
@@ -26,18 +26,7 @@ static uint64_t tc_hash(const void*p,size_t n){const unsigned char*b=p;uint64_t 
 static TcEntry* TC_Get(TdCache*c,const TdState*t,const float*v,unsigned count,const float*rgb){
  TcEntry tmp;uint64_t hash;size_t input;int i,slot=-1;
  if(count<3||count>4096)return NULL;input=(size_t)count*48;
- if (!c->valid || c->state.stage != t->stage || c->state.enabled != t->enabled || memcmp(c->rgb,rgb,12)) {
-     TC_Clear(c); c->state=*t; memcpy(c->rgb,rgb,12); c->valid=1;
- } else if (memcmp(&c->state,t,sizeof(*t))) {
-     float bounds[4];
-     if (td_edit_bounds(&c->state,t,bounds)) for (int k=0;k<TC_SLOTS;++k) {
-         TcEntry *entry=&c->e[k];
-         if (entry->input && td_input_hits_edit(entry->input,entry->count,bounds)) {
-             c->bytes-=entry->bytes; tc_free(entry);
-         }
-     }
-     c->state=*t;
- }
+ if(!c->valid||memcmp(&c->state,t,sizeof(*t))||memcmp(c->rgb,rgb,12)){TC_Clear(c);c->state=*t;memcpy(c->rgb,rgb,12);c->valid=1;}
  hash=tc_hash(v,input);c->tick++;
  unsigned bucket=(unsigned)(hash^(hash>>32))&(TC_SLOTS/TC_WAYS-1);bucket*=TC_WAYS;
  for(i=(int)bucket;i<(int)bucket+TC_WAYS;i++)if(c->e[i].input&&c->e[i].hash==hash&&c->e[i].count==count&&!memcmp(c->e[i].input,v,input)){c->e[i].used=c->tick;c->hits++;return c->e+i;}

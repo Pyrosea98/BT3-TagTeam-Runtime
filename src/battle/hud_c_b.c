@@ -114,6 +114,12 @@ extern void Vu0Cur_StoreMtx(f32 (*m)[4]);
 extern HudCObj *BtlCtrl_GetObj(s32 side);
 extern void BtlMenu_SetScript2(void *script);
 extern void BtlText_DrawEntryName(s32 x, s32 y, s32 n, s32 align, f32 alpha);
+#ifdef PORT
+#define HUD_TECHNIQUE_NAME_UNITS 160
+static u16 sTechniqueName[2][HUD_TECHNIQUE_NAME_UNITS];
+extern void BtlText_CopyName(u16 *, s32, const u16 *, s32);
+extern void BtlText_DrawName(s32, s32, u16 *, s32, f32);
+#endif
 /* src/battle/hud_d.c */
 extern void HudSprite_Draw(HudCSprite *spr, HudCRes *res, s32 ctx2);
 extern void HudNode_Show(HudCNode *node, s32 show);
@@ -605,9 +611,42 @@ void HudCombo_UpdateHits(HudCNode *node) {
 }
 
 /* Draw callback: every sprite of the node. */
+#ifdef PORT
+static s32 sEsenciaComboPart = -1;
+extern char *getenv(const char *name);
+extern void Port_EsenciaCombo(s32 slot, s32 kind, s32 value, s32 alpha, s32 pop);
+#endif
 void HudCombo_DrawSprites(HudCNode *node) {
     u32 i;
 
+#ifdef PORT
+    if (getenv("BT3_ESENCIA_INTERFACE")) {
+        const s32 hits = node == &gHudCombo->nodes[HUD_COMBO_NODE_HITS];
+        const s32 side = gHudCombo->side;
+        const s32 slot = sEsenciaComboPart >= 0 ? 2+sEsenciaComboPart : !!HUD_SCR(side);
+        if (node == &gHudCombo->nodes[HUD_COMBO_NODE_MESSAGE] &&
+            (gHudCombo->msg[side] == 3 || gHudCombo->msg[side] == 0 || gHudCombo->msg[side] == 4)) {
+            const s32 state = gHudCombo->msgState[side];
+            const f32 ramp = gHudCombo->msgRamp[side].value;
+            const s32 alpha = (state==1 || state==3) ? (s32)((1.0f-ramp)*255.0f) : 255;
+            if (state>=0 && state<4) Port_EsenciaCombo(slot,2,gHudCombo->msg[side] == 4 ? 3 : gHudCombo->msg[side] == 0 ? 2 : 1,alpha,0);
+            return;
+        }
+        if (hits || node == &gHudCombo->nodes[HUD_COMBO_NODE_DAMAGE]) {
+            const s32 state = hits ? gHudCombo->hitState[side] : gHudCombo->dmgState[side];
+            const f32 ramp = hits ? gHudCombo->hitRamp[side].value : gHudCombo->dmgRamp[side].value;
+            const s32 alpha = (state == 1 || state == 8) ? (s32)((1.0f - ramp) * 255.0f) : 255;
+            const s32 pop = state == 5 ? (s32)(ramp * 255.0f) : 0;
+            const s32 value = hits ? (s32)gHudCombo->hits[side] : gHudCombo->damage[side];
+            if (value > 0 && state != HUD_COMBO_ST_OFF && gHudCombo->hide.value < 0.97f) {
+                const s32 shownAlpha = (s32)(alpha * (1.0f-gHudCombo->hide.value));
+                Port_EsenciaCombo(slot,hits ? 0 : 1,value,shownAlpha,pop);
+
+            }
+            return;
+        }
+    }
+#endif
     for (i = 0; i < node->spriteCount; i++) {
         HudSprite_Draw(node->sprites[i], gHudCombo->res, 0);
     }
@@ -659,6 +698,22 @@ void HudCombo_SetText(s32 side, s32 text) {
     gHudCombo->textState[side] = 0;
     gHudCombo->text[side] = text;
 }
+
+#ifdef PORT
+/* Capture the name when the casting actor raises the flag. Its object may be
+   replaced and the HUD may follow a different actor before the banner fades. */
+void Port_HudComboSetTechnique(s32 side, s32 actor, s32 entry) {
+    HudCObj *obj = BtlCtrl_GetObj(actor);
+    u16 *out = sTechniqueName[side];
+
+    BtlText_CopyName(out, HUD_TECHNIQUE_NAME_UNITS, obj ? obj->skillScript : NULL, entry);
+    if (out[0]) {
+        HudCombo_SetText(side, entry);
+    } else {
+        gHudCombo->textState[side] = 4;
+    }
+}
+#endif
 
 /* Gives the side's combo damage; negative: slide the number out. The number counts from where the last count
    stands (from 0 when `isNew` and the hit count did not grow, i.e. a new combo) to the new value in 0.6 s, or in
@@ -755,18 +810,14 @@ void HudCombo_DrawText(void) {
                edge and stood where it stands in 4:3, away from its panel (seen by the user). */
             Port_GsMarker(HUD_SCR(side) ? PORT_2D_RIGHT : PORT_2D_LEFT);
 #endif
-            #ifdef PORT
-            {
-                extern int Port_StoryTechniqueActor(void);
-                extern void *Port_StoryUltimateText(void *, void *, int);
-                int actor = Port_StoryTechniqueActor();
-                HudCObj *obj = BtlCtrl_GetObj(actor >= 0 ? actor : side);
-                BtlMenu_SetScript2(Port_StoryUltimateText(obj, obj ? obj->skillScript : NULL, 1));
+#ifdef PORT
+            if (sTechniqueName[side][0]) {
+                BtlText_DrawName(pos[0], pos[1], sTechniqueName[side], HUD_SCR(side), alpha);
             }
 #else
             BtlMenu_SetScript2(BtlCtrl_GetObj(side)->skillScript);
+            BtlText_DrawEntryName(pos[0], pos[1], gHudCombo->text[side], HUD_SCR(side), alpha);
 #endif
-            BtlText_DrawEntryName(pos[0], pos[1], gHudCombo->text[side], HUD_SCR(side), alpha); /* (the 4th: left or right aligned) */
         }
     }
 }
@@ -786,6 +837,7 @@ typedef struct HudComboSlot {
     u16 lastDigit;
     s32 textPos[2];
     f32 textAlpha;
+    u16 techniqueName[HUD_TECHNIQUE_NAME_UNITS];
     s32 who; /* 1 + the fighter it was last fed for, 0: never */
 } HudComboSlot;
 static HudComboSlot sComboPart[4];
@@ -806,6 +858,7 @@ static void HudCombo_SlotSwap(HudComboSlot *m, s32 k) {
     HCS(msgState); HCS(dmgState); HCS(hitState); HCS(textState); HCS(msg); HCS(damage); HCS(damageFrom); HCS(hits);
     HCS(hitsRaw); HCS(hitsPrev); HCS(text); HCS(msgRamp); HCS(textRamp); HCS(dmgRamp); HCS(hitRamp); HCS(countRamp);
     HCS(lastDigit); HCS(textPos); HCS(textAlpha);
+    HudCombo_SwapBytes(m->techniqueName, sTechniqueName[k], sizeof(m->techniqueName));
 #undef HCS
 }
 
@@ -868,19 +921,16 @@ void HudCombo_DrawParts(HudCNode *root) {
             Port_GsMarkerForce(PORT_2D_CENTER);
         }
         HudNode_Update(root);
+        sEsenciaComboPart = r;
         HudNode_Draw(root, 0);
+        sEsenciaComboPart = -1;
         Vu0Cur_Pop();
         pos = gHudCombo->textPos[k];
         if (pos[0] >= 0 && pos[1] >= 0) {
             Port_GsMarker(right ? PORT_2D_CENTER : PORT_2D_LEFT);
-            {
-                extern int Port_StoryTechniqueActor(void);
-                extern void *Port_StoryUltimateText(void *, void *, int);
-                int actor = Port_StoryTechniqueActor();
-                HudCObj *obj = BtlCtrl_GetObj(actor >= 0 ? actor : who);
-                BtlMenu_SetScript2(Port_StoryUltimateText(obj, obj ? obj->skillScript : NULL, 1));
+            if (sTechniqueName[k][0]) {
+                BtlText_DrawName(pos[0], pos[1], sTechniqueName[k], 0, gHudCombo->textAlpha[k]);
             }
-            BtlText_DrawEntryName(pos[0], pos[1], gHudCombo->text[k], 0, gHudCombo->textAlpha[k]);
         }
         Port_GsMarkerForce(0);
         HudCombo_SlotSwap(m, k);
@@ -1073,6 +1123,9 @@ void HudCombo_Term(void) {
 /* Round reset: everything off, values and ramps zeroed. */
 void HudCombo_Reset(void) {
     s32 i;
+#ifdef PORT
+    memset(sTechniqueName, 0, sizeof(sTechniqueName));
+#endif
 
     for (i = 0; i < 2; i++) {
         gHudCombo->msgState[i] = -1;
@@ -1094,3 +1147,102 @@ void HudCombo_Reset(void) {
     }
     memset(&gHudCombo->hide, 0, sizeof(Ramp));
 }
+
+#ifdef PORT
+extern s32 Font_GetCmdCount(void);
+extern void Font_Flush(s32 font);
+extern void Font_PrintAt(s32 x, s32 y, u16 *str);
+extern void Font_PushStyle(void);
+extern void Font_PopStyle(void);
+extern void Font_SetScale(f32 a);
+extern void Font_SetScaleXY(f32 sx, f32 sy);
+extern void Font_SetAlign(s32 align);
+extern void Font_SetFlags(s32 a);
+extern void Font_SetShadowMode(s32 a);
+extern void Font_SetColorRGBA(s32 r, s32 g, s32 b, s32 a);
+extern void Font_SetShadowColorRGBA(s32 r, s32 g, s32 b, s32 a);
+extern s32 BtlText_CheckUnlock(u16 **cursor);
+extern u16 *BtlText_NextLine(u16 *line);
+static u16 *BtlText_FindInScript(u16 *script, s32 n) {
+    u16 *p;
+    s32 go = 1;
+    u16 *ret = NULL;
+
+
+    p = script;
+    if (p == NULL || n < 0) {
+        return NULL;
+    }
+    p += 1;
+    while (go && *p != 0) {
+        p += 2;
+        BtlText_CheckUnlock(&p);
+        switch (*p) {
+        case '*':
+            if (n <= 0) {
+                ret = p + 4;
+                go = 0;
+            }
+            n--;
+            break;
+        case '@':
+            go = 0;
+            break;
+        }
+        p = BtlText_NextLine(p);
+    }
+    return ret;
+}
+
+void BtlText_DrawName(s32 x, s32 y, u16 *str, s32 align, f32 alpha) {
+    if (str != NULL) {
+        s32 font;
+        extern s32 Battle_IsSplitScreen(void);
+        extern s32 PortA11y_Utf8(char *, s32, const u16 *);
+        extern int Port_EsenciaTechniqueName(int, int, const char *, int);
+        char label[128];
+        if (!Battle_IsSplitScreen() && (u32)align < 2 && getenv("BT3_ESENCIA_INTERFACE") &&
+            PortA11y_Utf8(label, sizeof label, str) > 0 &&
+            Port_EsenciaTechniqueName(align, y, label, (s32)(alpha*255.f)))
+            return;
+        font = Font_GetCmdCount();
+
+        Font_PushStyle();
+        Font_SetFlags(1);
+        Font_SetScale(0.9f);
+        Font_SetScaleXY(0.95f, 1.0f);
+        Font_SetColorRGBA(0xFF, 0xFF, 0xFF, (u8)(u32)(alpha * 128.0f));
+        Font_SetShadowMode(2);
+        Font_SetShadowColorRGBA(0x20, 0x20, 0xFF, (u8)(u32)(alpha * 64.0f));
+        switch (align) {
+        case 0:
+            Font_SetAlign(0);
+            break;
+        case 1:
+            Font_SetAlign(2);
+            break;
+        default:
+            Font_SetAlign(1);
+            break;
+        }
+        Font_PrintAt(x, y, str);
+        Font_PopStyle();
+        Font_Flush(font);
+    }
+}
+
+void BtlText_CopyName(u16 *out, s32 capacity, const u16 *script, s32 entry) {
+    u16 *name = BtlText_FindInScript((u16 *)script, entry);
+    s32 n = 0;
+
+    if (name != NULL) {
+        while (n + 1 < capacity && name[n] && name[n] != '\n' && name[n] != '\r') {
+            out[n] = name[n];
+            n++;
+        }
+    }
+    out[n] = 0;
+}
+
+
+#endif

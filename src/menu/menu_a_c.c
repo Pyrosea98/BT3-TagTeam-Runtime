@@ -1,6 +1,11 @@
 #include "common.h"
 #include "menu/menu_a.h"
 #include "sys/pad.h"
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+#include "sys/color_fade.h"
+extern void Port_EsenciaTitle(int state,int cursor,int count,int fade);
+extern int Port_EsenciaTitleReady(void);
+#endif
 
 /* The screen's work (overlay .data, 0x3B0EB8). */
 Title *gTitle = NULL;
@@ -25,9 +30,12 @@ extern int Ui_QuitAsk(void);
     gTitle->timer = 15
 
 /* Counts an idle frame; at the limit leaves with result 1 (attract demo set up) or 2 (opening movie). */
+extern void PrivateSession_Start(int mode,int idle); extern int PrivateSession_Tick(unsigned held,unsigned pressed);
 void Title_Idle(s32 *result) {
     if (++gTitle->idle > TITLE_IDLE_FRAMES) {
         gTitle->idle = 0;
+        PrivateSession_Start(-1,1);
+        return;
         TITLE_LEAVE();
         switch (gProgress->demoCount) {
         case 0:
@@ -136,6 +144,16 @@ void Title_Draw(void) {
     s32 i;
     MFlash *flash;
 
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+    Port_EsenciaTitle(gTitle->state,gTitle->cursor,gTitle->itemCount,gColorFade.alpha);
+    if (Port_EsenciaTitleReady()) {
+        s32 alpha = gColorFade.alpha;
+        gColorFade.alpha = COLOR_FADE_MAX;
+        ColorFade_Draw();
+        gColorFade.alpha = alpha;
+        return;
+    }
+#endif
     Sprite_DrawPicture(gTitle->bg, 0, 0, 0x80);
     flash = &gTitle->flash[0];
     for (i = 0; i < 2; i++) {
@@ -210,6 +228,7 @@ void Title_OnCardCancel(void) {
 
 /* Pad 0: start skips the intro and opens the menu; up / down, confirm, or quit from the menu on PC. */
 void Title_Input(s32 *result) {
+    if(PrivateSession_Tick(gPad[0].held,gPad[0].pressed))return;
 #ifdef PORT
     if (gPortOverlayOpen) {
         return;
@@ -389,6 +408,9 @@ s32 Title_Run(s32 section) {
         gProgress->flags |= MPROG_SAVE_LOADED;
     }
     sceGsSyncPath(0, 0);
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+    Port_EsenciaTitle(-1,0,0,0);
+#endif
     Title_Term();
     Dma_ResetBuffers();
     return result;

@@ -1,6 +1,10 @@
+#include "grand_host_voice.h"
+#include "grand_individual.h"
+#include "tournament_series.h"
 #include "common.h"
 #include "menu/menu_k.h"
 #include "sys/pad.h"
+
 
 /*
  * Bracket, 0x3660A0..0x366F58: the guide's speech and the result sequence of the bracket screen. A source file of
@@ -9,8 +13,97 @@
 
 #ifdef PORT
 extern int Port_TagTourActive(void);
+extern int Port_TagTourConfig(int);
 extern void Port_Dbg3(const char*,int,int,int,int);
-#define BRK_SAY(b) do { if(Port_TagTourActive())Port_Dbg3("tournament announcer round/match/sequence/line",(b)->round,(b)->match,(b)->seq,(b)->voiceLine); Voice_PlayWithSubtitle((b)->subtitles, TOUR_VOICE_BASE, (b)->voiceLine); } while(0)
+extern int Port_WorldSceneEnabled(void);
+extern int Port_WorldAncient(void);
+extern void Voice_Play(s32,s32,s32,s32);
+static int sWorldSpeaker;
+static int sWorldSaidRound=-1;
+static int sWorldQuiet;
+extern void Port_WorldSpeaker(int);
+void Port_WorldSceneReset(void) {
+    sWorldSpeaker=0;
+    sWorldSaidRound=-1;
+    sWorldQuiet=0;
+    Port_WorldSpeaker(0);
+    Port_SeriesCue(-1,SERIES_ARENA);
+}
+void Port_WorldAnnounce(int line) {
+    Voice_Play(0,TOUR_VOICE_BASE+line,0x80,0);
+    sWorldSpeaker=line+1;
+    sWorldQuiet=0;
+    Port_WorldSpeaker(sWorldSpeaker);
+}
+extern void Port_BigTournamentCue(int,const char *);
+extern int PortA11y_Utf8(char *,int,const u16 *);
+void Port_BigTournamentVoice(int line,const void *subtitles) {
+    const int nativeLine=line;
+    line=Grand_HostLine(line);
+    char text[512]={0};
+    if(subtitles && line>=0){
+        const u32 *offsets=subtitles;
+        const u16 *native=(const u16 *)((const u8 *)subtitles+(offsets[line+1]&~3u));
+        PortA11y_Utf8(text,sizeof(text),native);
+    }
+    Voice_Play(0, TOUR_VOICE_BASE + line, 0x80, 0);
+    Port_BigTournamentCue(nativeLine,text);
+}
+void Port_SeriesSay(int line,int role){
+    Voice_Play(0,TOUR_VOICE_BASE+line,0x80,0);
+    Port_SeriesCue(line,role);
+}
+static void Bracket_Say(Bracket *b) {
+    if (Port_TagTourActive()) Port_Dbg3("tournament announcer round/match/sequence/line",b->round,b->match,b->seq,b->voiceLine);
+    const int kind=Port_SeriesKind();
+    if(kind){
+        int role=kind==3?SERIES_ARENA:SERIES_HOST;
+        if(kind==4){
+            Bracket_SetTalker(b,b->voiceLine);
+            /* The late result lines have no native portrait switch. */
+            int line=b->voiceLine;
+            role=(line==0xca || line==0xcc || line==0xd1 || line==0xd7)?SERIES_HOST:SERIES_PUAR;
+        }
+        Port_SeriesSay(b->voiceLine,role);
+    } else if (Port_WorldSceneEnabled()) {
+        Port_WorldAnnounce(b->voiceLine);
+    } else if (Port_TagTourActive() && Port_TagTourConfig(2) == 1) {
+        Port_BigTournamentVoice(b->voiceLine,b->msgText);
+    } else {
+        Voice_PlayWithSubtitle(b->subtitles, TOUR_VOICE_BASE,b->voiceLine);
+    }
+}
+int Port_WorldSceneDialogue(void *bracket) {
+    Bracket *b=bracket;
+    if(Port_SeriesKind()==3){
+        int state=Voice_GetStat(0);
+        if((state==0 || state==MVOICE_IDLE) && (b->flags&BRK_INPUT) && b->round!=sWorldSaidRound){
+            if(++sWorldQuiet>=40){
+                int file=b->round%2?38875:38874;
+                Voice_Play(0,file+0xD48,0x80,0);
+                Port_SeriesCue(file,SERIES_HOST);
+                sWorldSaidRound=b->round;
+            }
+        } else sWorldQuiet=0;
+        return 0;
+    }
+    if (!Port_WorldSceneEnabled()) return 0;
+    int voiceStat=Voice_GetStat(0);
+    if (voiceStat==0||voiceStat==MVOICE_IDLE) {
+        sWorldSpeaker=0;
+        if ((b->flags&BRK_INPUT)&&b->round!=sWorldSaidRound) {
+            if (++sWorldQuiet==30) {
+                int line=Port_WorldAncient()?(b->round==0?39378:39414):38605;
+                Voice_Play(0,line+0xD48,0x80,0);
+                sWorldSaidRound=b->round;
+                sWorldSpeaker=Port_WorldAncient()?(b->round==0?-1:-2):-3;
+            }
+        } else sWorldQuiet=0;
+    } else sWorldQuiet=0;
+    Port_WorldSpeaker(sWorldSpeaker);
+    return sWorldSpeaker==0x25 || sWorldSpeaker==0x34;
+}
+#define BRK_SAY(b) Bracket_Say(b)
 #else
 #define BRK_SAY(b) Voice_PlayWithSubtitle((b)->subtitles, TOUR_VOICE_BASE, (b)->voiceLine)
 #endif
@@ -174,6 +267,22 @@ void Bracket_SetTalker(Bracket *b, s32 line) {
 }
 
 /* Steps the guide's speech and the result sequences: `seq` is the step, 0 = idle. */
+static int Bracket_CompanionTurn(Bracket *b){
+    int series=Port_SeriesKind(),file;
+    if(sWorldSaidRound==b->round)return 0;
+    if(series==3){
+        file=b->round%2?38875:38874;
+        Voice_Play(0,file+0xD48,0x80,0);Port_SeriesCue(file,SERIES_HOST);
+    }else if(Port_WorldSceneEnabled()){
+        int old=Port_WorldAncient();
+        file=old?(b->round==0?39378:39414):38605;
+        Voice_Play(0,file+0xD48,0x80,0);
+        sWorldSpeaker=old?(b->round==0?-1:-2):-3;Port_WorldSpeaker(sWorldSpeaker);
+    }else return 0;
+    sWorldSaidRound=b->round;sWorldQuiet=0;
+    return 1;
+}
+
 void Bracket_UpdateSeq(Bracket *b) {
     if (b->seq == 0) {
         return;
@@ -297,7 +406,14 @@ void Bracket_UpdateSeq(Bracket *b) {
             b->seq++;
         } else BRK_SKIP_INTRO(b);
         break;
+    case 0x1B0:
+        if(Voice_GetStat(0)==5 || Voice_GetStat(0)==0 || (gPad[0].gamePressed&0x200)){
+            Voice_StopWithLip();sWorldSpeaker=0;Port_WorldSpeaker(0);b->seq=0xB;
+        }
+        break;
     case 0xB:
+        if(!(gPad[0].gamePressed&0x200) && Bracket_CompanionTurn(b)){b->seq=0x1B0;break;}
+        /* leave for the battle */
         /* leave for the battle */
         b->timer = 0xC;
         b->voiceLine = -1;
@@ -480,6 +596,20 @@ void Bracket_UpdateSeq(Bracket *b) {
         }
         break;
     case 0x99:
+#ifdef PORT
+        if(Grand_Count()){
+            int outcome=Grand_Advance();
+            b->voiceLine=-1;
+            if(outcome!=0){
+                b->flags|=BRK_BUSY;
+                b->seq=outcome<0?0xC9:(TOUR_PROG2->entry==0 || (Port_TagTourActive() && Port_TagTourConfig(0)>0))?0xFB:0x12D;
+            }else {
+                b->round=Grand_Round();
+                b->seq=0x65;
+            }
+            break;
+        }
+#endif
         b->voiceLine = -1;
         b->flags &= ~BRK_NO_TEXT;
         if (b->flags & BRK_RESULT) {
@@ -759,3 +889,5 @@ void Bracket_UpdateSeq(Bracket *b) {
         break;
     }
 }
+
+

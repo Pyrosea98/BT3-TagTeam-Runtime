@@ -513,7 +513,15 @@ s32 BtlClash_UpdateA(s32 state) {
             loserCls = BtlAct_GetCurrentClass(loser);
             BtlChar_SetHeldFlag(winner, 0xC1);
             BtlChar_SetHeldFlag(winner, 0xC3);
+#ifdef PORT
+            {
+                extern int Port_PowerArmorProtectsFinish(int, int);
+                /* Return to neutral and run normal clash cleanup without action 0x104. */
+                BtlChar_SetHeldFlag(loser, Port_PowerArmorProtectsFinish(winner->player, loser->player) ? 0xC3 : 0xC2);
+            }
+#else
             BtlChar_SetHeldFlag(loser, 0xC2);
+#endif
             if (BtlSuper_IsThrow(winner, cls)) {
                 BtlColl_StartThrow(winner, loser, cls, BtlSuper_GetFlags(winner, cls));
 #ifdef PORT

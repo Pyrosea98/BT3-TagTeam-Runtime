@@ -46,6 +46,7 @@ typedef struct Player {
     int hist[2][2];
     int stat, paused;
     int vol;                /* 0.1 dB, 0 = full, -960 and below = silent */
+    int menuBoost;          /* 0.1 dB, for the private Esencia menu tracks */
     int pan[2];             /* per input channel: -15 left .. 15 right, PAN_AUTO */
     /* the game speed's time stretch (stretch_feed): decoded sound waiting to be laid out, and the end of the
        piece laid out last, which the next one is faded over */
@@ -54,6 +55,8 @@ typedef struct Player {
     double stSkip;
 } Player;
 
+static int sBigFanfareActive, sBigFanfareMs=-1;
+int Port_BigFanfareMs(void){return __atomic_load_n(&sBigFanfareMs,__ATOMIC_RELAXED);}
 static Player sPlayers[MAX_PLAYERS];
 extern int gPortMusicFollows; /* (below, with the volumes) */
 
@@ -341,6 +344,11 @@ static int stretch_feed(Player *p, SDL_AudioStream *stream, int speedMilli) {
 static void SDLCALL feed(void *user, SDL_AudioStream *stream, int additional, int total) {
     extern int Port_SpeedMilli(void); /* plat_stub.c: the match's speed online, else the player's own; 1000 = the game's */
     Player *p = user;
+    if(p==&sPlayers[2] && __atomic_load_n(&sBigFanfareActive,__ATOMIC_RELAXED) && p->rate){
+        int pending=SDL_GetAudioStreamQueued(stream)/4;
+        int heard=(int)p->pos-p->stN-(pending>0?pending:0);
+        __atomic_store_n(&sBigFanfareMs,heard>0?(int)((uint64_t)heard*1000/p->rate):0,__ATOMIC_RELAXED);
+    }
     int16_t buf[32 * 2 * 16];
 
     sFeedCalls++;
@@ -392,12 +400,61 @@ int gPortMusicFollows = -1; /* (-1: not read from the settings yet) */
 
 extern float PortA11y_StreamGain(const void *player); /* a11y.c: the voices are lower in the menus */
 
+static int esencia_menu_boost(const Player *p, const char *path) {
+    const char *enabled = getenv("BT3_ESENCIA_INTERFACE");
+    if (p != &sPlayers[0] || enabled == NULL || strcmp(enabled, "1") != 0) {
+        return 0;
+    }
+    const char *name = path;
+    for (const char *c = path; *c != '\0'; ++c) {
+        if (*c == '/' || *c == '\\') {
+            name = c + 1;
+        }
+    }
+    return strcmp(name, "Final-Triumph.adx") == 0 || strcmp(name, "Solid-State-Scouter.adx") == 0 ? 60 : 0;
+}
+
+/* Tenths of a dB on the BGM stream, independent of the user volume. */
+static int sNarrationDepth, sNarrationLevel;
+static int narration_depth(const Player *p, const char *path) {
+    const char *skin = getenv("BT3_ESENCIA_INTERFACE");
+    if (p != &sPlayers[0] || !skin || strcmp(skin, "1")) return 0;
+    if (esencia_menu_boost(p, path) && strstr(path, "Final-Triumph.adx")) return 30;
+    if (strstr(path, "history-prefight/recap-") || strstr(path, "history-prefight/title-")) return 60;
+    return 0;
+}
+static int sArcadeBgmMuted;
 static void apply_volume(Player *p) {
     if (p->stream != NULL) {
         int ch = (int)(p - sPlayers); /* (the game makes its six players in the order of include/sys/adx.h) */
         int percent = ch == 0 ? gPortMusicPercent : ch == 1 ? gPortStagePercent : ch == 4 || ch == 5 ? gPortVoicePercent : gPortSePercent;
-        SDL_SetAudioStreamGain(p->stream, p->vol <= -960 ? 0.0f : (float)pow(10.0, (double)p->vol / 200.0) * (float)percent / 100.0f * PortA11y_StreamGain(p));
+        const float gain = (float)pow(10.0, ((double)p->vol + p->menuBoost - (ch == 0 ? sNarrationLevel : 0)) / 200.0);
+        SDL_SetAudioStreamGain(p->stream, (p->vol <= -960 || (ch == 0 && __atomic_load_n(&sArcadeBgmMuted, __ATOMIC_RELAXED))) ? 0.0f : gain * (float)percent / 100.0f * PortA11y_StreamGain(p));
     }
+}
+
+void Port_NarrationMixTick(void) {
+    Player *voice = &sPlayers[4];
+    int target = 0;
+    if (!sNarrationDepth && !sNarrationLevel) return;
+    if (gPortVoicePercent && voice->stream &&
+        (sNarrationDepth == 30 || strstr(voice->path, "/NARRATOR/"))) {
+        SDL_LockAudioStream(voice->stream);
+        if (voice->stat == ADXT_STAT_PLAYING && !voice->paused && voice->vol > -960)
+            target = sNarrationDepth;
+        SDL_UnlockAudioStream(voice->stream);
+    }
+    if (sNarrationLevel == target) return;
+    if (sNarrationLevel < target) {
+        sNarrationLevel += 10;
+        if (sNarrationLevel > target) sNarrationLevel = target;
+    } else {
+        sNarrationLevel -= 4;
+        if (sNarrationLevel < target) sNarrationLevel = target;
+    }
+    apply_volume(&sPlayers[0]);
+    if (target == sNarrationLevel && getenv("BT3_SND_VERBOSE"))
+        fprintf(stderr, "esencia: narration BGM attenuation %d (0.1 dB)\n", target);
 }
 
 static void stop(Player *p) {
@@ -470,6 +527,11 @@ static void start(Player *p, const char *path) {
         return; /* a frame that is only being re-run starts the stream that is playing already: it plays on */
     }
     stop(p);
+    p->menuBoost = esencia_menu_boost(p, path);
+    if (p == &sPlayers[0]) {
+        sNarrationDepth = narration_depth(p, path);
+        sNarrationLevel = 0;
+    }
     snprintf(p->path, sizeof(p->path), "%s", path);
     if (!device()) {
         return;
@@ -534,8 +596,8 @@ static void start(Player *p, const char *path) {
         gPortMusicFollows = Port_Setting("music_follows_speed", 0) != 0;
     }
     if (getenv("BT3_SND_VERBOSE") != NULL) {
-        fprintf(stderr, "adx: player %d: start %s: %u ch, %u Hz, %.1f s, loop %d, volume %d (0.1 dB), paused %d\n", (int)(p - sPlayers), path,
-                p->channels, p->rate, (double)p->total / (double)p->rate, p->loop, p->vol, p->paused);
+        fprintf(stderr, "adx: player %d: start %s: %u ch, %u Hz, %.1f s, loop %d, volume %d (0.1 dB), paused %d, menu boost %+d (0.1 dB)\n",
+                (int)(p - sPlayers), path, p->channels, p->rate, (double)p->total / (double)p->rate, p->loop, p->vol, p->paused, p->menuBoost);
     }
     p->stat = ADXT_STAT_PLAYING;
     apply_volume(p);
@@ -569,9 +631,40 @@ void ADXT_StartAfs(void *adxt, int patid, int fid) {
 
     if (adxt != NULL) {
         int found = Port_FilePath(patid, fid, NULL, path, sizeof(path));
+        extern int Port_WorldSceneEnabled(void),Port_SeriesKind(void);
+        const int series=Port_SeriesKind();
+        if(found && patid==2 && ((series==2 && fid==30859+0x22)||(series==3 && fid>=30859+0x9f && fid<30859+0xca))){
+            char announced[sizeof(path)];const char *root=getenv("BT3_ESENCIA_TOUR_SERIES");
+            int len=series==2?snprintf(announced,sizeof(announced),"%s/cell/selector.adx",root):
+                snprintf(announced,sizeof(announced),"%s/otro/voz-%d.adx",root,fid-30859);
+            if(len>0 && len<(int)sizeof(announced)){
+                FILE *voice=fopen(announced,"rb");
+                if(voice){fclose(voice);memcpy(path,announced,len+1);}
+            }
+        }
+        const char *worldAssets = getenv("BT3_ESENCIA_TOUR_WORLD");
+        if (found && worldAssets && Port_WorldSceneEnabled() && patid==2 && fid>=30859 && fid<=30935) {
+            char announced[sizeof(path)];
+            int count=snprintf(announced,sizeof(announced),"%s/announcer-%d.adx",worldAssets,fid-30859);
+            if (count>0 && count<(int)sizeof(announced)) {
+                FILE *voice=fopen(announced,"rb");
+                if (voice) { fclose(voice); memcpy(path,announced,(size_t)count+1); }
+            }
+        }
         if (found) {
             extern void PortA11y_StreamStart(const char *path); /* a11y_game.c: a voice with its line shown as text */
-            start(adxt, path);
+            extern int Port_BigTournamentHostEnabled(void);
+            if(adxt==&sPlayers[2]){
+                int track=patid==2 && fid==65154 && (Port_BigTournamentHostEnabled() || series);
+                __atomic_store_n(&sBigFanfareActive,0,__ATOMIC_RELAXED);
+                __atomic_store_n(&sBigFanfareMs,track?0:-1,__ATOMIC_RELAXED);
+                start(adxt,path);
+                __atomic_store_n(&sBigFanfareActive,track,__ATOMIC_RELAXED);
+            }else start(adxt,path);
+            if (patid==2 && fid==65154 && (Port_WorldSceneEnabled() || Port_BigTournamentHostEnabled() || series)) {
+                extern void Port_WorldFanfareStarted(void);
+                Port_WorldFanfareStarted();
+            }
             PortA11y_StreamStart(path);
         }
         if (found || (by_ticks() && Port_NetActive() && disc_blanks(path) != 0)) { /* (a match: counted even when this copy lacks the file) */
@@ -691,6 +784,11 @@ int func_00277A70(void *adxt) {
     return 0;
 }
 
+void Port_ArcadeBgmMute(int on) {
+    __atomic_store_n(&sArcadeBgmMuted, on, __ATOMIC_RELAXED);
+    apply_volume(&sPlayers[0]);
+}
+
 /* The music volume setting changed: the streams playing now take it over. */
 void Port_AudioRefresh(void) {
     int i;
@@ -719,3 +817,4 @@ void Port_AdxResync(void) {
         }
     }
 }
+

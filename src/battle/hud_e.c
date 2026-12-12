@@ -58,6 +58,10 @@ extern f32 powf(f32 x, f32 y);
 
 /* Draw callback of announcement 7: the banner sprite. */
 void HudNotice_DrawBanner(void) {
+#ifdef PORT
+    extern int Port_EsenciaFinishCue(s32 cue,s32 alpha);
+    if (Port_EsenciaFinishCue(7,(gHudNotice->spr[0].flags&1) ? 0 : gHudNotice->spr[0].a*2)) return;
+#endif
     HudGfx_ClearAlpha();
     HudSprite_Draw(&gHudNotice->spr[0], gHudNotice->res, 0);
 }

@@ -108,6 +108,18 @@ void Pad_Stub3(void) {
 }
 
 /* Once per frame: polls both controllers, builds the stick values and the held/pressed/repeat words, sends vibration. */
+static u32 privateBlocked[4];
+static int privateX[4], privateY[4];
+void PrivatePad_Release(void) {
+    for (int i=0;i<2;i++) {
+        Pad *p=&gPad[i];
+        privateBlocked[i] |= p->held;
+        privateX[i] = p->left[0] > .25f || p->left[0] < -.25f;
+        privateY[i] = p->left[1] > .25f || p->left[1] < -.25f;
+        p->held=p->pressed=p->repeat=p->gameHeld=p->gamePressed=p->gameRepeat=0;
+        p->gameLeft[0]=p->gameLeft[1]=0;
+    }
+}
 void Pad_Update(void) {
     s32 i;
     Pad *pad;
@@ -182,6 +194,17 @@ void Pad_Update(void) {
                     }
                 }
 
+                const int slot=pad->socket >= 0 && pad->socket < 4 ? pad->socket : i;
+                privateBlocked[slot] &= btn;
+                btn &= ~privateBlocked[slot];
+                if (privateX[slot]) {
+                    privateX[slot]=__builtin_fabsf(pad->left[0])>.25f;
+                    pad->left[0]=0;
+                }
+                if (privateY[slot]) {
+                    privateY[slot]=__builtin_fabsf(pad->left[1])>.25f;
+                    pad->left[1]=0;
+                }
                 pad->held = btn;
                 pad->pressed = btn & ~pad->prev;
                 pad->prev = btn;

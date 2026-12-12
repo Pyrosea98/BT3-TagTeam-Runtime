@@ -1,5 +1,8 @@
 #include "common.h"
+#include "sim_dragon_view.h"
+
 #include "menu/menu_r.h"
+#include "ultimate_text.inc"
 #include "sys/pad.h"
 
 /* The screen's work area (.data, 0x3B741C). */
@@ -129,9 +132,21 @@ void SimResult_Init(s32 section) {
     gSimResult->outcome = UbScore_Fill(0, &gSimResult->score, &gSimResult->pageMax);
     UbScore_CalcPoints(gSimResult->bonusTbl, &gSimResult->score);
     UbScore_CalcRank(0, &gSimResult->score);
-    if (SIM_PROG->run.turn >= SIM_LAST_TURN) {
+    int campaign=Port_DragonLevel();
+    extern void Port_DragonEndFight(void);
+    Port_DragonEndFight();
+    if (campaign && gSimResult->outcome == 0) {
+        SimScore earned = gSimResult->score;
+        earned.total = SIM_PROG->run.stat[SIM_STAT_POINT];
+        for (int row = 0; row < earned.lineCount; ++row)
+            while (!UbScore_CountLine(&earned, 0, row, 9999)) {}
+        for (int bonus = 0; bonus < earned.bonusCount; ++bonus)
+            while (!UbScore_CountLine(&earned, 1, bonus, 9999)) {}
+        Port_DragonBattleResult(1, campaign == 100, earned.total);
+    }
+    if (campaign ? (campaign==100 && gSimResult->outcome==0) : SIM_PROG->run.turn >= SIM_LAST_TURN) {
         gSimResult->cleared = 1;
-        if (!SIM_SAVE->simCleared) {
+        if (!campaign && !SIM_SAVE->simCleared) {
             SIM_SAVE->simCleared = 1;
             gSimResult->gotItem = 1;
             Save_AddItem(UbScore_GetRewardItem(0));
@@ -825,9 +840,39 @@ void SimResult_Input(s32 *result) {
  * The result screen (mode 23). Returns 0 when the ladder goes on (the handler then adds 1 to gProgress->run.turn
  * and sets mode 22), 1 when it is over: lost, finished, declined or the fight aborted (mode 20).
  */
+static void SimResult_Publish(int round,int campaign){
+    SimDragonView v={0};
+    SimResult *res=gSimResult;
+    v.screen=SIM_DRAGON_RESULT;v.fighter=SIM_PROG->chara;v.round=round;v.campaign=campaign;
+    v.selected=res->pick[SIMRESULT_ST_CONTINUE];v.points=res->score.total*100;
+    v.result.state=res->state;v.result.outcome=res->outcome;
+    v.result.page=res->page;v.result.pages=res->pageMax;
+    v.result.rank=res->score.rank;v.result.money=SIM_SAVE->money;v.result.convert=res->score.convert;
+    v.result.seconds=res->score.hours*3600+res->score.minutes*60+res->score.seconds;
+    if(Voice_GetStat(0)!=SIM_VOICE_IDLE && res->voiceLine>=0)v.result.speech=res->voiceLine+1;
+    for(int i=0;i<3;i++){
+        if(res->page==0){
+            if(i>=res->score.lineCount)break;
+            v.result.values[i]=res->score.line[i].value;
+            v.result.points[i]=res->score.line[i].points*100;
+        }else{
+            int n=(res->page-1)*3+i;
+            if(n>=res->score.bonusCount)break;
+            v.result.bonusId[i]=res->score.bonus[n].value;
+            mission100_line(v.result.names[i],sizeof(v.result.names[i]),res->text,0x20+res->score.bonus[n].value);
+            v.result.points[i]=res->score.bonus[n].points*100;
+        }
+        v.result.rows++;
+    }
+    if(res->gotItem)mission100_line(v.result.item,sizeof(v.result.item),res->itemText,UbScore_GetRewardItem(0));
+    Port_SimDragonPublish(&v);
+}
+
 s32 SimResult_Run(s32 section) {
     s32 result = 1;
 
+    int campaign=Port_DragonLevel();
+    int round=campaign?campaign:SIM_PROG->run.turn/10+1;
     SimResult_Init(section);
     ColorFade_StartIn(0, 0, 0, 0x14);
     while (1) {
@@ -838,6 +883,7 @@ s32 SimResult_Run(s32 section) {
         SimResult_Update();
         SimResult_UpdateTalk();
         SimResult_Draw();
+        SimResult_Publish(round,campaign);
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -863,6 +909,7 @@ s32 SimResult_Run(s32 section) {
             SimResult_Input(&result);
         }
     }
+    Port_SimDragonPublish(NULL);
     SimResult_Term();
     Dma_ResetBuffers();
     return result;

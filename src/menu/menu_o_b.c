@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "menu/menu_a.h"
+#include "ultimate_text.inc"
+#endif
 #include "menu/menu_o.h"
 #include "sys/pad.h"
 
@@ -596,6 +600,16 @@ s32 DiscFusion_Run(s32 section) {
         DiscFusion_UpdateDisc();
         DiscFusion_UpdateTalk();
         DiscFusion_Draw();
+#ifdef PORT
+        {
+            Mission100View v={0};
+            v.screen=4;v.pages=!gDiscFusion->dlgStep;v.count=2;v.row=gDiscFusion->cursor[0];
+            for(int i=0;i<2;i++)mission100_line(v.names[i],sizeof v.names[i],gDiscFusion->text,(gDiscFusion->have[i]?0x15c:0x15a)+i);
+            if(Voice_GetStat(0)!=UB_VOICE_IDLE_O)
+                v.speech=1+gDiscFusion->voiceLine;
+            Port_Mission100Publish(&v);
+        }
+#endif
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -622,6 +636,9 @@ s32 DiscFusion_Run(s32 section) {
             DiscFusion_Input(&result);
         }
     }
+#ifdef PORT
+    Port_Mission100Publish(NULL);
+#endif
     DiscFusion_Term();
     Dma_ResetBuffers();
     return result;

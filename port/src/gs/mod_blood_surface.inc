@@ -122,8 +122,8 @@ static int blood_family_face(unsigned int *pixels,int w,int h,unsigned long long
     return n;
 }
 
-static unsigned int blood_surface_expected(int w,int h,int profile,int part) {
-    unsigned int expected=0;
+static unsigned blood_recipe_hash(int profile,int part,int w,int h) {
+    unsigned expected=0;
     if(part==48&&profile==1&&w==256&&h==128)expected=0x1318e64Du;
     if(part==48&&profile==2&&w==128&&h==256)expected=0x52A62942u;
     if(part==48&&profile==3&&w==128&&h==128)expected=0x7B0C6ECAu;
@@ -137,21 +137,15 @@ static unsigned int blood_surface_expected(int w,int h,int profile,int part) {
     return expected;
 }
 
-static int blood_surface_family_sheet(int w,int h,int part) {
+static int blood_family_face_sheet(int part,int w,int h) {
     return part==48&&w==128&&(h==128||h==256);
-}
-
-static int blood_surface_may_paint(int w,int h,unsigned long long state,int part) {
-    int profile=(state>>8)&255;
-    return (state&3)&&profile&&(blood_surface_family_sheet(w,h,part)||
-        blood_surface_expected(w,h,profile,part));
 }
 
 static int blood_surface_apply(unsigned int *pixels,int w,int h,unsigned long long state,int part) {
     int level=state&3,profile=(state>>8)&255,n=0,damaged=0;
     unsigned int expected=0,hash=2166136261u;int i,c;
     if(!level||!profile)return 0;
-    if(blood_surface_family_sheet(w,h,part)){
+    if(blood_family_face_sheet(part,w,h)){
         for(i=0;i<w*h;i++)for(c=0;c<3;c++)hash=(hash^((pixels[i]>>(c*8))&255))*16777619u;
         n=blood_atlas_load()?blood_family_face(pixels,w,h,state,hash):0;
         if(n)return n;
@@ -161,7 +155,7 @@ static int blood_surface_apply(unsigned int *pixels,int w,int h,unsigned long lo
     /* The UV recipe is valid only for an inspected native RGB sheet.
      * Explicit damaged alternatives preserve placement across model reloads.
      * Dimensions alone never admit a different texture. */
-    expected=blood_surface_expected(w,h,profile,part);
+    expected=blood_recipe_hash(profile,part,w,h);
     if(!expected)return 0;
     for(i=0;i<w*h;i++)for(c=0;c<3;c++)hash=(hash^((pixels[i]>>(c*8))&255))*16777619u;
     if(hash!=expected) {

@@ -1,18 +1,56 @@
 /* Private local battle tables. Rebuilt from original object tables after every form/costume change. */
 #include "mod_battle_scale.h"
+#include "mod_power_armor.h"
 static StCombatData sBtCombat[16];
 static int sBtCostume[16],sBtMode[16],sBtRoundPreset=3;
 static void*sBtObjects[16];
 void Port_BattleScaleObjectChanged(void*obj){int i;if(!obj)return;for(i=0;i<16;i++)if(sBtObjects[i]==obj)sBtCombat[i].valid=0;}
 extern int Port_Setting(const char*,int),Port_ScenarioActive(void);
 extern long long Port_CharaPowerValue(int,int);
-int Port_BattleScaleMode(void){int m;if(Port_StoryActive()||Port_ScenarioActive()||Port_NetActive()||BattleReplay_IsActive())return 3;m=sBtRoundPreset;return m>=0&&m<=3?m:3;}
-void Port_BattleScaleReset(void){memset(sBtCombat,0,sizeof(sBtCombat));memset(sBtObjects,0,sizeof(sBtObjects));sBtRoundPreset=Port_Setting("power_scale_preset",3);}
+extern int Port_DragonStrength(int);
+int Port_BattleScaleMode(void){int m;if(Port_DragonStrength(0))return -1;if(Port_StoryActive()||Port_ScenarioActive()||Port_NetActive()||BattleReplay_IsActive())return 3;m=sBtRoundPreset;return m>=0&&m<=3?m:3;}
+static int sBtPercentArmor;
+static int sBtZero = PA_ZERO_DEFAULT, sBtPhysical = PA_PHYSICAL_DEFAULT;
+
+int Port_PercentArmorActive(void) {
+    return !Port_DragonStrength(0) && sBtPercentArmor && sBtRoundPreset >= 2 && sBtRoundPreset <= 3 &&
+           !Port_StoryActive() && !Port_ScenarioActive() &&
+           !Port_NetActive() && !BattleReplay_IsActive();
+}
+
+int Port_PercentArmorTier(long long attacker, long long defender) {
+    return PA_PercentTier(attacker, defender, sBtZero, sBtPhysical);
+}
+
+void Port_BattleScaleReset(void) {
+    memset(sBtCombat, 0, sizeof(sBtCombat));
+    memset(sBtObjects, 0, sizeof(sBtObjects));
+    sBtRoundPreset = Port_Setting("power_scale_preset", 3);
+    sBtPercentArmor = Port_Setting("power_gap_rule", 0) == 1;
+    sBtZero = Port_Setting("power_gap_zero_percent", PA_ZERO_DEFAULT);
+    sBtPhysical = Port_Setting("power_gap_armor_percent", PA_PHYSICAL_DEFAULT);
+    if (!PA_ValidThresholds(sBtZero, sBtPhysical)) {
+        sBtZero = PA_ZERO_DEFAULT;
+        sBtPhysical = PA_PHYSICAL_DEFAULT;
+    }
+}
 static int bt_scale_positive(int value,int top,int old){int n=st_combat_scale(value,top,old);return value>0&&top>0&&old>0&&n<1?1:n;}
+extern unsigned Port_DragonFormFactorBits(int,int,int);
+static float bt_dragon_form_factor(int actor,int chara,int costume){
+ union {unsigned bits;float value;} result;
+ result.bits=Port_DragonFormFactorBits(actor,chara,costume);return result.value;
+}
+/* The saved/effective power is not capped here. Only native signed damage
+   fields saturate at their representable maximum, instead of wrapping. */
+static int bt_safe_damage_top(float base,float strength){
+ float result=base*strength;
+ return result>=2147483648.f?2147483647:result>0?(int)result:0;
+}
+
 static void bt_scale_table(StCombatData*s,float strength,int nativeYajirobe){
  int i,old=0,top;
  for(i=0;i<(nativeYajirobe?64:ST_COMBAT_ATKS);i++){int v=st_combat_raw(s->atk+i);if(v>old)old=v;}
- top=(int)((nativeYajirobe?21.f:2000.f)*strength);
+ top=bt_safe_damage_top(nativeYajirobe?21.f:2000.f,strength);
  for(i=0;i<ST_COMBAT_ATKS;i++){
   int normal=bt_scale_positive(st_combat_raw(s->atk+i),top,old),guard;
   unsigned short originalGuard;memcpy(&originalGuard,s->atk[i].rest,2);
@@ -20,9 +58,9 @@ static void bt_scale_table(StCombatData*s,float strength,int nativeYajirobe){
   memcpy(s->atk[i].rest,&(unsigned short){(unsigned short)guard},2);st_combat_write(s->atk+i,normal);
  }
  old=0;for(i=0;i<BTL_KIBLAST_COUNT;i++)if(s->ki[i].damage>old)old=s->ki[i].damage;
- top=(int)((nativeYajirobe?730.f:1200.f)*strength);for(i=0;i<BTL_KIBLAST_COUNT;i++){s->ki[i].damage=bt_scale_positive(s->ki[i].damage,top,old);s->ki[i].guardDamage=bt_scale_positive(s->ki[i].guardDamage,top,old);}
- for(i=0;i<3;i++){int raw=s->super.damage[i];top=(int)((nativeYajirobe?(i==0?235.f:i==1?215.f:485.f):(i==0?6500.f:i==1?8500.f:12000.f))*strength);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
- old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=(int)((nativeYajirobe?1000.f:5000.f)*strength);
+ top=bt_safe_damage_top(nativeYajirobe?730.f:1200.f,strength);for(i=0;i<BTL_KIBLAST_COUNT;i++){s->ki[i].damage=bt_scale_positive(s->ki[i].damage,top,old);s->ki[i].guardDamage=bt_scale_positive(s->ki[i].guardDamage,top,old);}
+ for(i=0;i<3;i++){int raw=s->super.damage[i];top=bt_safe_damage_top(nativeYajirobe?(i==0?235.f:i==1?215.f:485.f):(i==0?6500.f:i==1?8500.f:12000.f),strength);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
+ old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=bt_safe_damage_top(nativeYajirobe?1000.f:5000.f,strength);
  for(i=0;i<2;i++){s->skill.damage[i]=bt_scale_positive(s->skill.damage[i],top,old);s->skill.guardDamage[i]=bt_scale_positive(s->skill.guardDamage[i],top,old);}
  s->param.damageTaken=(nativeYajirobe?15.f:1.f)/strength;s->param.hitReactScale=1.f;
  {unsigned short cls=0;unsigned flags;memcpy(s->param.unk0,&cls,2);memcpy(&flags,s->param.unk0+0x10,4);flags&=~12u;memcpy(s->param.unk0+0x10,&flags,4);}
@@ -35,12 +73,13 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
  a=*(int*)fighter;if(a<0||a>=16)return original;o=BtlChar_GetObj(c);if(!o||!o->param||!o->atk||!o->kiBlast||!o->super||!o->skill)return original;
  s=&sBtCombat[a];if(!s->valid||sBtObjects[a]!=o||s->chara!=m->chara||sBtCostume[a]!=m->costume||sBtMode[a]!=mode){
  memcpy(&s->param,o->param,sizeof(s->param));memcpy(s->atk,o->atk,sizeof(s->atk));memcpy(s->ki,o->kiBlast,sizeof(s->ki));memcpy(&s->super,o->super,sizeof(s->super));memcpy(&s->skill,o->skill,sizeof(s->skill));
- strength=mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_CharaPowerValue(m->chara,m->costume),mode);
+ strength=mode==-1?(Port_DragonStrength(a&1)*.001f*bt_dragon_form_factor(a,m->chara,m->costume)):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_CharaPowerValue(m->chara,m->costume),mode);
  bt_scale_table(s,strength,mode==3&&bt_reference_power(m->chara)>0);s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=mode;
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}
 }
 int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_BattleScaleMode();
+ if(mode==-1)return 60000;
  if(mode==3)return chara==301&&!Port_StoryActive()?30000:native;
  if(mode==2){float strength=PS_Strength(Port_CharaPowerValue(chara,costume),mode),hp;
  /* Compression must not discard authored HP or make weaker fighters paper. */

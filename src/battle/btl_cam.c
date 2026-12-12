@@ -335,8 +335,18 @@ void BtlCam_InitViews(void) {
 
 /* Turns a battle view's pose into its matrices and optionally loads them for drawing. */
 void BtlCam_BuildView(BtlCamView *view, s32 apply) {
-    View_SetTransform(&view->view.world2view, &view->view.world2view2, &view->pos, &view->rot);
-    View_UpdateMatrices(&view->view, &view->pos);
+    Vec4 eye = view->pos;
+#ifdef PORT
+    /* The hangar's deck is flat. Collision recovery and knockdown cameras
+       can place the eye inside its slab while looking back at the fighters. */
+    {
+        extern int Battle_GetStage(void), PortStages_ImportedArena(int);
+        if (eye.y > -10.f && PortStages_ImportedArena(Battle_GetStage()) == 2)
+            eye.y = -10.f;
+    }
+#endif
+    View_SetTransform(&view->view.world2view, &view->view.world2view2, &eye, &view->rot);
+    View_UpdateMatrices(&view->view, &eye);
     if (apply != 0) {
         View_Apply(&view->view, 1);
     }

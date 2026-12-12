@@ -219,8 +219,155 @@ ShenNode *ShenList_Step(ShenNode *node, s32 steps) {
 }
 
 /* Starts one of the dragon's voice lines (voice file 0x85B7 + line) and shows its text. */
+extern char *getenv(const char *);
+#include "plat_stages.h"
+#include "catalogo.h"
+extern int strcmp(const char *,const char *);
+extern void Port_WishView(int dragon,int choice,int phase,int yes,int owned,int remaining,int speech);
+static int wishDragon=-1,choice,confirmYes;
+int Port_SpaceWishChosen(void){return wishDragon==3;}
+static int Wish_CharBit(int id){
+    switch(id){
+    case 60:return 60;
+    case 214:case 216:case 218:case 219:return 165;
+    case 224:case 225:case 226:case 229:case 230:return 166;
+    case 234:case 235:case 238:case 239:case 241:return 167;
+    case 247:return 168;
+    case 194:return 169;
+    case 164:return 170;
+    default:return -1;
+    }
+}
+int Port_WishCharaOpen(int id){
+    int bit=Wish_CharBit(id);
+    return bit<0 || !gSaveData || !getenv("BT3_ESENCIA_INTERFACE") || (SAVE_CHARA_WORD(gSaveData,bit)&SAVE_CHARA_MASK(bit))!=0;
+}
+int Port_WishStageOpen(int id){
+    int i;
+    if(!gSaveData || !getenv("BT3_ESENCIA_INTERFACE"))return 1;
+    const char *file=PortStages_File(id);
+    for(i=0;i<4;i++)if(!strcmp(file,stageFiles[i]))return (gSaveData->stageBits&(1ULL<<(56+i)))!=0;
+    return 1;
+}
+extern int Port_AchievementAsked(int);
+int Port_WishCodeMask(void){
+    int mask=0;
+    for(int i=0;i<starts[4];i++)
+        if(wishes[i].kind==0 && Port_AchievementAsked(i))mask|=1<<wishes[i].value;
+    return mask;
+}
+static int Wish_Owned(const WishEntry *w){
+    if(!Port_AchievementAsked((int)(w-wishes)))return 0;
+    if(w->kind==0)return 1;
+    if(w->kind==1)return Port_WishCharaOpen(w->value);
+    if(w->kind==3)return (gSaveData->stageBits&(1ULL<<(56+w->value)))!=0;
+    return 0;
+}
+extern void SpaceWish_StartFarewell(void);
+extern void Port_AchievementWish(int);
+static void Wish_Grant(const WishEntry *w){
+    if(w->kind==1){
+        int bit=Wish_CharBit(w->value);
+        SAVE_CHARA_WORD(gSaveData,bit)|=SAVE_CHARA_MASK(bit);
+    }else if(w->kind==2)Save_AddMoney(w->value);
+    else if(w->kind==3)gSaveData->stageBits|=1ULL<<(56+w->value);
+    /* A cheat wish reveals Bulma's combination on the receipt. Entering it
+       in her menu still controls discovery and activation. */
+}
+static void Wish_Build(ShenWork *work){
+    int r=Rand_Range(100);
+    const char *preview=getenv("BT3_WISH_PREVIEW_DRAGON");
+    if(gSaveData->slot[8].flags&1)wishDragon=r<40?0:r<60?1:r<80?2:3;
+    else wishDragon=r<50?0:1;
+    if(preview && preview[0]>='0' && preview[0]<='3' && !preview[1])wishDragon=preview[0]-'0';
+    choice=0; confirmYes=0;
+    work->dragon=wishDragon==3?2:wishDragon;
+    work->wishMax=wishDragon==1?3:1;
+    ShenScene_Init(work->dragon);
+    /* Native greeting/exit animations still need the four row clips. */
+    ShenList_Build(&work->list,4);
+    work->out=work->top=&work->list;
+}
+static void Wish_Input(ShenWork *work){
+    int count=starts[wishDragon+1]-starts[wishDragon];
+    const WishEntry *w=&wishes[starts[wishDragon]+choice];
+    int repeat=gPad[0].gameRepeat,pressed=gPad[0].gamePressed;
+    switch(work->state){
+    case SHEN_STATE_SELECT:
+        if(repeat&(PADG_UP|PADG_DOWN)){
+            choice=(choice+(repeat&PADG_UP?count-1:1))%count;Snd_PlaySe(1,0);
+        }else if(pressed&PADG_CROSS){
+            if(Wish_Owned(w)){Snd_PlaySe(1,7);break;}
+            confirmYes=0;work->state=SHEN_STATE_CONFIRM;Snd_PlaySe(1,1);
+        }
+        break;
+    case SHEN_STATE_CONFIRM:
+        if(repeat&(PADG_UP|PADG_DOWN|PADG_LEFT|PADG_RIGHT)){confirmYes=!confirmYes;Snd_PlaySe(1,0);}
+        else if((pressed&PADG_TRIANGLE)||((pressed&PADG_CROSS)&&!confirmYes)){work->state=SHEN_STATE_SELECT;Snd_PlaySe(1,2);}
+        else if(pressed&PADG_CROSS){
+            Wish_Grant(w);Port_AchievementWish((int)(w-wishes));work->granted++;work->state=SHEN_STATE_GET;
+            Shen_Say(work,work->dragon==1?12:4);Snd_PlaySe(1,1);
+        }
+        break;
+    case SHEN_STATE_GET:
+        if(pressed&(PADG_CROSS|PADG_TRIANGLE)){
+            if(work->granted==work->wishMax){
+                Shen_Say(work,work->dragon==1?15:7);
+                Flash_GotoLabel(work->flash,"fl_out",1);
+                if(wishDragon==3)SpaceWish_StartFarewell();
+                work->state=SHEN_STATE_LEAVE;
+            }else work->state=SHEN_STATE_SELECT;
+            Snd_PlaySe(1,1);
+        }
+        break;
+    }
+}
+
+
+static int spaceVoice, spaceIdleFrames, spacePrompted;
+static unsigned spaceVoiceClock;
+
+static int SpaceVoice_Active(const ShenWork *work) {
+    return wishDragon==3;
+}
+
+static void SpaceVoice_Play(int cue) {
+    char name[24];
+    sprintf(name,"SUPER/%02d.ADX",cue);
+    Adx_PlayFilePaused(ADX_CH_VOICE0,name,0x80,0);
+    Adx_Resume(ADX_CH_VOICE0);
+    spaceVoice=cue;
+}
+
+static void SpaceVoice_Say(int line) {
+    static const int greetings[]={10,11,4}, grants[]={1,9,6}, farewells[]={2,3};
+    if (line<=2) {
+        spaceIdleFrames=spacePrompted=0;
+        SpaceVoice_Play(greetings[spaceVoiceClock%3]);
+    } else if (line==7) {
+        SpaceVoice_Play(farewells[spaceVoiceClock%2]);
+    } else {
+        SpaceVoice_Play(grants[spaceVoiceClock%3]);
+    }
+}
+
+static void SpaceVoice_Tick(ShenWork *work) {
+    ++spaceVoiceClock;
+    if (!SpaceVoice_Active(work)) return;
+    if (spaceVoice && Voice_GetStat(0)==5) spaceVoice=0;
+    if (work->state!=SHEN_STATE_SELECT || !(work->flags&SHEN_FLAG_LIST_ON) ||
+        (gPad[0].gamePressed || gPad[0].gameRepeat)) {
+        spaceIdleFrames=0;
+    } else if (!spacePrompted && !spaceVoice && ++spaceIdleFrames>=900) {
+        spacePrompted=1;
+        SpaceVoice_Play(spaceVoiceClock%2 ? 5 : 7);
+    }
+}
+
 void Shen_Say(ShenWork *work, s32 line) {
-    Voice_PlayWithSubtitle(NULL, 0x85B7, line);
+    if (SpaceVoice_Active(work)) SpaceVoice_Say(line);
+    else if(wishDragon>=0) Voice_Play(0,0x85B7+line,0x80,0);
+    else Voice_PlayWithSubtitle(NULL, 0x85B7, line);
     work->line = line;
 }
 
@@ -597,7 +744,8 @@ void Shen_Init(ShenWork *work, s32 section) {
     }
 
     Shen_DebugFile("host:data/test/shenron/shenron_list_PS2_.dat");
-    Shen_BuildList(work, PACK_AT(work->res, 2));
+    if(getenv("BT3_ESENCIA_INTERFACE")) Wish_Build(work);
+    else Shen_BuildList(work, PACK_AT(work->res, 2));
     gSaveData->unlockFlags &= ~0x7F;
 }
 
@@ -609,6 +757,65 @@ void Shen_Advance(ShenWork *work) {
         Flash_Advance(&work->flash[i]);
     }
 }
+
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+#include "sys/color_fade.h"
+extern ShenCfm *gShenCfm;
+extern void Port_EsenciaWishFrame(int phase, int granted, int total, int fade);
+typedef struct {
+    s32 kind, id, owned;
+    u16 name[64];
+} ShenEsenciaRow;
+extern void Port_EsenciaWishRows(const ShenEsenciaRow *rows, int cursor);
+static s32 sEsenciaWish;
+
+static void Shen_PublishRows(const ShenWork *work) {
+    ShenEsenciaRow rows[4] = {0};
+    const ShenNode *node = work->top;
+    const u32 *font = work->font;
+    s32 i;
+    for (i = 0; i < 4; ++i, node = node->next) {
+        s32 line = node->no + (work->dragon == SHEN_DRAGON_1 ? 4 : work->dragon == SHEN_DRAGON_2 ? 11 : 0);
+        u32 offset = font[line + 1] & ~3u;
+        const u16 *name = (const u16 *)((const u8 *)font + offset);
+        s32 j = 0;
+        rows[i].kind = node->wish.kind;
+        rows[i].id = node->wish.id;
+        rows[i].owned = Shen_IsOwned(node->wish.kind, node->wish.id - 1);
+        if (*name == 0xfeff) ++name;
+        while (j < 63 && *name >= 32) rows[i].name[j++] = *name++;
+    }
+    Port_EsenciaWishRows(rows, work->cursor);
+}
+
+static void Shen_PublishEsencia(const ShenWork *work) {
+    s32 phase = 0;
+    if (!sEsenciaWish) return;
+    if(wishDragon>=0){
+        int visible=(work->flags&SHEN_FLAG_SHOWN)&&!(work->flags&SHEN_FLAG_EXIT);
+        int phase=!visible?0:work->state==SHEN_STATE_CONFIRM?3:work->state==SHEN_STATE_GET?4:
+            work->state==SHEN_STATE_SELECT&&(work->flags&SHEN_FLAG_LIST_ON)?2:1;
+        int owned=0;
+        for(int i=starts[wishDragon];i<starts[wishDragon+1];i++)if(Wish_Owned(&wishes[i]))owned|=1<<(i-starts[wishDragon]);
+        int talking=(work->flags&SHEN_FLAG_GREETED)&&Voice_GetStat(0)!=5;
+        Port_WishView(wishDragon,choice,phase,confirmYes,owned,work->wishMax-work->granted,talking?(wishDragon==3?spaceVoice:work->line):-1);
+        Port_EsenciaWishFrame(phase,work->granted,work->wishMax,gColorFade.a);
+        return;
+    }
+    if ((work->flags & SHEN_FLAG_SHOWN) && !(work->flags & SHEN_FLAG_EXIT)) {
+        phase = 1;
+        if (work->state == SHEN_STATE_CONFIRM) {
+            phase = gShenCfm->detail ? 5 : 3;
+        } else if (work->state == SHEN_STATE_GET) {
+            phase = GetWin_IsAnimating() ? 1 : 4;
+        } else if (work->state == SHEN_STATE_SELECT && (work->flags & SHEN_FLAG_LIST_ON)) {
+            phase = 2;
+            Shen_PublishRows(work);
+        }
+    }
+    Port_EsenciaWishFrame(phase | ((SpaceVoice_Active(work) && work->line>=0 ? spaceVoice : 0)<<16), work->granted, work->wishMax, gColorFade.a);
+}
+#endif
 
 /* Draws the screen; opens the windows once the backdrop is ready. */
 void Shen_Draw(ShenWork *work) {
@@ -623,14 +830,20 @@ void Shen_Draw(ShenWork *work) {
         MsgWin_Open();
         work->flags ^= SHEN_FLAG_OPENING;
     }
-    Shen_DrawList(work);
+    if(wishDragon<0) Shen_DrawList(work);
     ShenScene_Update();
     for (i = 0; i < SHEN_FLASH_COUNT; i++) {
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+        if (!sEsenciaWish)
+#endif
         Flash_Draw(&work->flash[i]);
     }
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+    if (!sEsenciaWish)
+#endif
     IconWin_Draw();
     GetWin_Draw();
-    MsgWin_Draw(0, 0, work->line);
+    if (wishDragon<0) MsgWin_Draw(0, 0, work->line);
     ShenCfm_Draw();
     Dialog_Draw(0);
 }
@@ -730,12 +943,14 @@ void Shen_Update(ShenWork *work) {
     if (GetWin_IsAnimating()) {
         return;
     }
+    SpaceVoice_Tick(work);
     if (Shen_UpdateTalk(work)) {
         return;
     }
     if (!(work->flash[0].unk0[2] & 2)) {
         return;
     }
+    if(wishDragon>=0){if(work->flags & SHEN_FLAG_LIST_ON)Wish_Input(work);return;}
     switch (work->state) {
     case SHEN_STATE_SELECT:
         if (gPad[0].gameRepeat & PADG_UP) {
@@ -850,6 +1065,10 @@ s32 Shen_Run(s32 section) {
     ShenWork work;
 
     memset(&work, 0, sizeof(ShenWork));
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+    sEsenciaWish = getenv("BT3_ESENCIA_INTERFACE") != NULL;
+#endif
+    spaceVoice=spaceIdleFrames=spacePrompted=0;
     Shen_Init(&work, section);
     ColorFade_StartIn(0, 0, 0, 20);
     for (;;) {
@@ -860,7 +1079,19 @@ s32 Shen_Run(s32 section) {
         Shen_Advance(&work);
         Shen_Draw(&work);
         ColorFade_Draw();
-        Gfx_EndFrame(2);
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+        Shen_PublishEsencia(&work);
+#endif
+        extern int SpaceWish_HasHalfFrame(void);
+        extern void SpaceWish_DrawHalfFrame(void);
+        int split=SpaceWish_HasHalfFrame();
+        Gfx_EndFrame(split?1:2);
+        if(split){
+            Dma_Flush();
+            SpaceWish_DrawHalfFrame();
+            ColorFade_Draw();
+            Gfx_EndFrame(1);
+        }
         Dma_Flush();
         File_Stub264D90();
         if (Shen_UpdateExit(&work)) {
@@ -868,6 +1099,11 @@ s32 Shen_Run(s32 section) {
         }
         Shen_Update(&work);
     }
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+    Port_EsenciaWishFrame(0, 0, 0, 0);
+    wishDragon=-1; Port_WishView(-1,0,0,0,0,0,-1);
+    sEsenciaWish = 0;
+#endif
     Shen_Term(&work);
     Dma_ResetBuffers();
     return work.result;

@@ -6,10 +6,15 @@ static void *sPortBracketGrid;
 extern int Port_TagTourCpuMatch(void *bracket);
 extern void Port_TagTourSkip(void *bracket);
 #endif
+#include "tournament_series.h"
 #include "common.h"
 #ifdef PORT
 extern void Port_TournamentDraw(void *flash, const char *selected);
 extern void Port_TournamentFrame(int stage,int level,int cursor,int round);
+extern int Port_WorldSceneDialogue(void *);
+extern int Port_WorldSceneEnabled(void);
+extern void Port_WorldSceneReset(void);
+extern void Port_WorldBracketContext(int,int,int,int);
 #endif
 #include "menu/menu_k.h"
 #include "sys/pad.h"
@@ -78,9 +83,11 @@ void Bracket_Init(void) {
         gBracket->round = TOUR_PROG2->round;
         gBracket->match = TOUR_PROG2->match;
         gBracket->matches = TOUR_PROG2->matches;
-        Bracket_LoadImages(gBracket);
-        Bracket_ApplyResult(gBracket);
-        Bracket_PlayCpuMatches(gBracket);
+        if(!Grand_Count()){
+            Bracket_LoadImages(gBracket);
+            Bracket_ApplyResult(gBracket);
+            Bracket_PlayCpuMatches(gBracket);
+        }
         switch (TOUR_PROG2->tour) {
         case TOUR_WORLD:
             Bgm_Play(BRK_BGM_WORLD);
@@ -117,6 +124,8 @@ void Bracket_Term(void) {
 #ifdef PORT
     if(sPortBracketGrid){Heap_Free(sPortBracketGrid);sPortBracketGrid=NULL;}
     {struct TTBracketView v={0};Port_TagTourBracketPublish(&v);}
+    Port_WorldSceneReset();
+    Port_WorldBracketContext(0,0,0,0);
     Port_TournamentFrame(0,0,0,0);
 #endif
     s32 i;
@@ -167,9 +176,25 @@ void Bracket_Term(void) {
 }
 
 /* Draws the backdrop, the tree, the moving chips, the guide with its message window, the panels and the reward window. */
+#ifdef PORT
+extern int Port_BigTournamentHostEnabled(void);
+extern void Port_BigTournamentVoiceState(int);
+extern int Port_BigTournamentUsesCaption(int);
+extern s32 Voice_GetStat(s32);
+#endif
 void Bracket_Draw(void) {
 #ifdef PORT
     int modern=Port_TagTourActive()&&TT_BracketModern(gBracket->flags);
+    int series=Port_SeriesKind();
+    int bigScene=Port_BigTournamentHostEnabled() || series;
+    if(bigScene) Port_BigTournamentVoiceState(Voice_GetStat(0));
+    int customCaption=Port_WorldSceneDialogue(gBracket) || series || (bigScene && Port_BigTournamentUsesCaption(gBracket->voiceLine));
+    int worldScene=Port_WorldSceneEnabled();
+    if (worldScene || bigScene) {
+        int stick=(gPad[0].pressed&PAD_RSTICK_RIGHT)!=0;
+        stick-=(gPad[0].pressed&PAD_RSTICK_LEFT)!=0;
+        Port_WorldBracketContext(gBracket->started,(gBracket->flags&BRK_INPUT)!=0,stick,gBracket->seq);
+    }
 #endif
 #ifdef PORT
     Port_TournamentFrame(3,0,0,gBracket->round);
@@ -179,11 +204,17 @@ void Bracket_Draw(void) {
     {struct TTBracketView v;int i,j;memset(&v,0,sizeof(v));
      v.active=modern;v.round=gBracket->round;v.match=gBracket->match;v.flags=gBracket->flags;v.win_side=gBracket->winSide;v.sequence=gBracket->seq;
      if(v.active){
+      if(v.match>=0 && v.match<16){
+       int left=gBracket->matches.m[v.match].ent[0],right=gBracket->matches.m[v.match].ent[1];
+       extern void Port_TourPair(int,int);
+       if(left>=0 && left<17 && right>=0 && right<17)
+        Port_TourPair(gBracket->ents.e[left].unk2-0x5400,gBracket->ents.e[right].unk2-0x5400);
+      }
       for(i=0;i<17;i++){struct TTTeam team;int id=gBracket->ents.e[i].unk2-0x5400;v.team[i]=id;v.entry_flags[i]=gBracket->ents.e[i].flags;
        if(Port_TagTourTeam(id,&team)){v.count[i]=team.count;v.human[i]=team.human;for(j=0;j<team.count&&j<5;j++){v.character[i][j]=team.fighter[j].character;v.costume[i][j]=team.fighter[j].costume;}}
       }
       for(i=0;i<16;i++){v.match_flags[i]=gBracket->matches.m[i].flags;v.entrant[i][0]=gBracket->matches.m[i].ent[0];v.entrant[i][1]=gBracket->matches.m[i].ent[1];v.next[i]=gBracket->matches.m[i].next;}
-     }Port_TagTourBracketPublish(&v);
+     }Grand_View(&v.individual);Port_TagTourBracketPublish(&v);
     }
 #endif
     TourBg_Draw();
@@ -210,20 +241,29 @@ void Bracket_Draw(void) {
         Flash_Draw(&gBracket->flash[BRK_FL_VS]);
         #endif
         #ifdef PORT
-        Port_TournamentDraw(&gBracket->flash[BRK_FL_TITLE],NULL);
+        if (!bigScene)
+            Port_TournamentDraw(&gBracket->flash[BRK_FL_TITLE],NULL);
         #else
         Flash_Draw(&gBracket->flash[BRK_FL_TITLE]);
         #endif
+#ifdef PORT
+        if (!customCaption)
+#endif
         MsgWin_Draw(0, 0, (gBracket->flags & BRK_NO_TEXT) ? -1 : gBracket->voiceLine);
         #ifdef PORT
-        Port_TournamentDraw(&gBracket->flash[BRK_FL_GUIDE],NULL);
+        if (!Port_WorldSceneEnabled() && !bigScene)
+            Port_TournamentDraw(&gBracket->flash[BRK_FL_GUIDE],NULL);
         #else
         Flash_Draw(&gBracket->flash[BRK_FL_GUIDE]);
         #endif
     } else {
+#ifdef PORT
+        if (!customCaption)
+#endif
         MsgWin_Draw(0, 0, (gBracket->flags & BRK_NO_TEXT) ? -1 : gBracket->voiceLine);
         #ifdef PORT
-        Port_TournamentDraw(&gBracket->flash[BRK_FL_GUIDE],NULL);
+        if (!Port_WorldSceneEnabled() && !bigScene)
+            Port_TournamentDraw(&gBracket->flash[BRK_FL_GUIDE],NULL);
         #else
         Flash_Draw(&gBracket->flash[BRK_FL_GUIDE]);
         #endif
@@ -233,7 +273,8 @@ void Bracket_Draw(void) {
         Flash_Draw(&gBracket->flash[BRK_FL_VS]);
         #endif
         #ifdef PORT
-        Port_TournamentDraw(&gBracket->flash[BRK_FL_TITLE],NULL);
+        if (!bigScene)
+            Port_TournamentDraw(&gBracket->flash[BRK_FL_TITLE],NULL);
         #else
         Flash_Draw(&gBracket->flash[BRK_FL_TITLE]);
         #endif
@@ -247,6 +288,12 @@ void Bracket_Update(void) {
 
     for (i = 0; i < BRACKET_FLASH_NUM; i++) {
         Flash_Advance(&gBracket->flash[i]);
+#ifdef PORT
+        if(i==BRK_FL_TREE&&(Port_WorldSceneEnabled() || Port_SeriesKind())&&
+           (gBracket->flash[i].flags&1)&&!(gBracket->flash[i].flags&8)){
+            for(int step=0;step<3&&!(gBracket->flash[i].flags&8);step++)Flash_Advance(&gBracket->flash[i]);
+        }
+#endif
     }
     if (gBracket->flags & BRK_FANFARE) {
         if (StreamSe_GetStat(0) == 5) {
@@ -274,6 +321,10 @@ void Bracket_Update(void) {
             gBracket->scroll = 512.0f;
             gBracket->flags ^= BRK_SCROLL_BACK;
         }
+    }
+    if(Grand_Count()){
+        if(gBracket->started && !gBracket->seq && !(gBracket->flags&(BRK_BUSY|BRK_LEAVING)))gBracket->flags|=BRK_INPUT;
+        return;
     }
     if (gBracket->flags & BRK_BUSY) {
         return;
@@ -331,7 +382,7 @@ void Bracket_Update(void) {
                 if (BRK_MATCH.flags & TOUR_MATCH_FINAL) {
                     if (BRK_ENT(BRK_MATCH.ent[gBracket->winSide]).flags & TOUR_ENT_PLAYER) {
                         gBracket->flags ^= BRK_INPUT;
-                        if (TOUR_PROG2->entry == 0) {
+                        if (TOUR_PROG2->entry == 0 || (Port_TagTourActive() && Port_TagTourConfig(0)>0)) {
                             gBracket->seq = 0xFB;
                         } else {
                             gBracket->seq = 0x12D;
@@ -357,6 +408,15 @@ extern void PortInput_KeyboardContext(unsigned);
 #endif
 void Bracket_Input(s32 *result) {
 #ifdef PORT
+    if(Grand_Count()){
+        if(!gBracket->seq && (gBracket->flags&BRK_INPUT)){
+            if(gPad[0].gamePressed&0x400){Bracket_OnSaveDone();return;}
+            if(gPad[0].gamePressed&0x200){
+                gBracket->flags&=~BRK_INPUT;gBracket->seq=1;Snd_PlaySe(1,1);
+            }
+        }
+        return;
+    }
     /* A single Cross during the bracket entrance must not be lost while the
        native announcer/animation still owns BRK_INPUT. */
     if(Port_TagTourActive()&&(gPad[0].pressed&PAD_CROSS))sPortTournamentConfirm=1;
@@ -439,7 +499,9 @@ s32 Bracket_Run(void) {
                 }
             } else if (gBracket->started == 0) {
                 gBracket->started = 1;
-                gBracket->seq = 0x97;
+                if(Grand_Count() && Grand_Eliminated()){
+                    gBracket->flags|=BRK_BUSY;gBracket->seq=0xC9;
+                }else gBracket->seq = 0x97;
             }
         }
         if (ColorFade_IsFadingOut()) {
@@ -481,3 +543,4 @@ s32 Bracket_Run(void) {
     Dma_ResetBuffers();
     return result;
 }
+

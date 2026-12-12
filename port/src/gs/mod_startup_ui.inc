@@ -73,8 +73,10 @@ static void mod_startup_draw(void) {
         dl->AddRectFilled(at(42,238),at(44,327),colour(228,183,66,210));
         line(title,251,20,colour(255,192,72));
         line(kModCreditUrls[2],292,13,colour(255,255,255));
-        line(kModThanks[es?1:0],355,12,colour(255,255,255));
-        line(es?"¡Gracias!":"Thank you!",394,22,colour(255,192,72));
+        line(kModThanks[es?1:0],341,12,colour(255,255,255));
+        snprintf(title,sizeof(title),"%s: %s",es?kModCreditRolesEs[4]:kModCreditRoles[4],kModCreditNames[4]);
+        line(title,371,17,colour(255,192,72));
+        line(es?"¡Gracias!":"Thank you!",408,19,colour(255,192,72));
     }
 }
 
@@ -82,10 +84,10 @@ static void mod_startup_draw(void) {
 static void mod_credits_settings(void) {
     bool es=Port_Setting("mod_language",1)==1;
     if(!ImGui::CollapsingHeader(es?"Créditos y agradecimientos":"Credits and thanks"))return;
-    for(int i=0;i<4;i++){
+    for(int i=0;i<(int)(sizeof(kModCreditNames)/sizeof(kModCreditNames[0]));i++){
         ImGui::PushID(i);
         ImGui::TextColored(ImVec4(1,.77f,.28f,1),"%s: %s",es?kModCreditRolesEs[i]:kModCreditRoles[i],kModCreditNames[i]);
-        ImGui::TextLinkOpenURL(kModCreditUrls[i],kModCreditUrls[i]);
+        if(kModCreditUrls[i][0])ImGui::TextLinkOpenURL(kModCreditUrls[i],kModCreditUrls[i]);
         ImGui::PopID();
     }
     ImGui::TextWrapped("%s",kModThanks[es?1:0]);

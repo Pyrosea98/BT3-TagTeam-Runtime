@@ -25,6 +25,7 @@
 #include "net_chat.h"
 
 extern "C" int Port_Setting(const char *name, int def);
+extern "C" int Port_MapProfilesAvailable(void);
 #include "mod_settings_l10n.inc"
 
 static int sMeter = -1; // the meter (frame rate, connection): -1 not read yet
@@ -62,7 +63,8 @@ int Port_LobbyOther(void);
 extern unsigned gPortLiveBlanks;               // plat_stub.c: vertical blanks the game has gone through
 int Port_RollCan(void);                        // gs/state.c
 const char *Port_FileRoot(void);               // plat_file.c: the game's data folder
-unsigned GsGl_StripTexture(const void *rgba, int w, int h); // gs_gl.c
+unsigned GsGl_StripTexture(const void *rgba, int w, int h);
+unsigned GsGl_StripTextureBC1(const void *data, int w, int h, uint32_t bytes); // gs_gl.c
 void GsGl_StripTextureFree(unsigned id);
 const char *PortStages_Dir(void);                          // plat_stages.c
 const char *PortStages_Name(int index);
@@ -159,7 +161,7 @@ static uint8_t *read_strip(const char *path, size_t *bytes, uint32_t *w, uint32_
     return pix;
 }
 
-static SDL_GPUTexture *make_strip(uint8_t *pix, size_t bytes, uint32_t w, uint32_t h, uint32_t count) {
+static SDL_GPUTexture *make_strip(uint8_t *pix, size_t bytes, uint32_t w, uint32_t h, uint32_t count, bool bc1=false) {
     SDL_GPUTextureCreateInfo ci;
     SDL_GPUTransferBufferCreateInfo tbi;
     SDL_GPUTransferBuffer *tb;
@@ -171,13 +173,18 @@ static SDL_GPUTexture *make_strip(uint8_t *pix, size_t bytes, uint32_t w, uint32
     void *map;
 
     if (sGL) { // the OpenGL back end: a GL texture, its name carried in the pointer (ImGui's OpenGL3 backend takes it so)
-        unsigned id = GsGl_StripTexture(pix, (int)w, (int)(h * count));
+        unsigned id = bc1 ? GsGl_StripTextureBC1(pix, (int)w, (int)(h * count), (uint32_t)bytes)
+                          : GsGl_StripTexture(pix, (int)w, (int)(h * count));
         free(pix);
         return (SDL_GPUTexture *)(intptr_t)id;
     }
     SDL_zero(ci);
     ci.type = SDL_GPU_TEXTURETYPE_2D;
-    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.format = bc1 ? SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    if (bc1 && !SDL_GPUTextureSupportsFormat(sDevice, ci.format, ci.type, SDL_GPU_TEXTUREUSAGE_SAMPLER)) {
+        SDL_free(pix);
+        return NULL;
+    }
     ci.width = w;
     ci.height = h * count;
     ci.layer_count_or_depth = 1;
@@ -381,6 +388,10 @@ static void font_picker(const char *label, PanelFont &pf, const char *tip) {
 }
 
 #include "mod_startup_ui.inc"
+#if defined(_WIN32) && !defined(__ANDROID__)
+#include "mod_pc_autosave_ui.inc"
+#include "mod_esencia_title_ui.inc"
+#endif
 
 static void bars_draw(void) {
     if (!sBarsTried) {
@@ -1095,8 +1106,6 @@ static int chat_event(const SDL_Event *ev) {
            ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP || ev->type == SDL_EVENT_MOUSE_WHEEL;
 }
 
-extern "C" int Port_ModSelectActive(void);
-
 int Ui_Event(const SDL_Event *ev) {
     if (!sReady) {
         return 0;
@@ -1147,13 +1156,6 @@ int Ui_Event(const SDL_Event *ev) {
         ImGui_ImplSDL3_ProcessEvent(ev);
         return ev->type == SDL_EVENT_KEY_DOWN || ev->type == SDL_EVENT_KEY_UP || ev->type == SDL_EVENT_TEXT_INPUT ||
                ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP || ev->type == SDL_EVENT_MOUSE_WHEEL;
-    }
-    if (!sOpen && Port_ModSelectActive() &&
-        (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP ||
-         ev->type == SDL_EVENT_MOUSE_MOTION)) {
-        // SDL routes mouse, touchpad and synthesized touch clicks through the same ImGui input.
-        ImGui_ImplSDL3_ProcessEvent(ev);
-        return 1;
     }
     if (!sOpen) {
         return 0;
@@ -1394,6 +1396,7 @@ static int update_latest(void) {
 }
 
 #include "mod_pad_hints.inc"
+#include "mod_esencia_wish_ui.inc"
 #include "mod_achievements_ui.inc"
 
 static void misc_tab(void) {
@@ -1576,6 +1579,7 @@ static void audio_tab(PortVideo &v) {
 // calls): the request is set here and carried out on the game's side at the next vertical blank (headless.c).
 extern "C" {
 extern volatile int gPortUnlockAll, gPortUnlockDone;
+int Port_ModMenuActive(void),Port_UnlockContentAllowed(void);
 }
 
 extern "C" int Port_GameSpeed(void);          // plat_stub.c: the player's own game speed, percent; never used online
@@ -1600,21 +1604,21 @@ static void cheats_tab(void) {
         ImGui::Separator();
         ImGui::Spacing();
     }
-    ImGui::TextWrapped(mod_l10n("Unlock everything: all characters, stages, music and items, and the largest amount of Zenni. "
-                       "This is a debug function the game's developers left in."));
+    ImGui::TextWrapped(mod_l10n("Unlock characters, stages, music, items and wish codes. Keeps your Zeni, records and progress."));
     ImGui::Spacing();
-    ImGui::TextWrapped(mod_l10n("It also empties your records list, and it becomes permanent the next time the game saves. "
-                       "Use it after your save has been loaded (from the main menu on)."));
+    ImGui::TextWrapped(mod_l10n("The choice is remembered when you reopen the game. Available from the main menu, outside online play."));
     ImGui::Spacing();
+    ImGui::BeginDisabled(!(Port_ModMenuActive()&&Port_UnlockContentAllowed()));
     if (ImGui::Button(mod_l10n("Unlock everything..."))) {
         ImGui::OpenPopup("###Unlock everything?");
     }
+    ImGui::EndDisabled();
     if (gPortUnlockDone) {
         ImGui::SameLine();
         ImGui::TextUnformatted(mod_l10n("Done."));
     }
     if (ImGui::BeginPopupModal((std::string(mod_l10n("Unlock everything?")) + "###Unlock everything?").c_str(), NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted(mod_l10n("Your records list will be emptied. This cannot be undone once the game saves."));
+        ImGui::TextUnformatted(mod_l10n("Unlock this content? Your balance, records and progress are preserved."));
         ImGui::Spacing();
         if (ImGui::Button(mod_l10n("Unlock"), ImVec2(140.0f, 0.0f))) {
             gPortUnlockAll = 1;
@@ -2202,30 +2206,137 @@ static std::atomic<int> sNativeOptions[14];
 extern "C" void Port_NativeOptionPublish(int i,int v){if(i>=0&&i<14)sNativeOptions[i].store(v,std::memory_order_release);}
 static void native_combo(const char*key,int field,const char*label,const char*const*items,int count){int v=Port_Setting(key,sNativeOptions[field].load(std::memory_order_acquire));if(v<0||v>=count)v=0;if(ImGui::Combo(label,&v,items,count)){Port_SettingSave(key,v);Port_SettingsWrite();}}
 static void native_slider(const char*key,int field,const char*label,int lo,int hi){int v=Port_Setting(key,sNativeOptions[field].load(std::memory_order_acquire));if(ImGui::SliderInt(label,&v,lo,hi)){Port_SettingSave(key,v);Port_SettingsWrite();}}
-static void mod_battle_rules_settings(){
- bool es=Port_Setting("mod_language",1)==1;
- bool blood=Port_Setting("blood_effects",0)!=0;if(ImGui::Checkbox(es?"Sangre":"Blood",&blood)){Port_SettingSave("blood_effects",blood?1:0);Port_SettingsWrite();}
- const char*groundEn[]={"Off","Low","High"};const char*groundEs[]={"Desactivado","Bajo","Alto"};int groundFx=SDL_clamp(Port_Setting("ground_charge_fx",0),0,2);
- if(ImGui::Combo(es?"Suelo al cargar Ki (experimental)":"Ki-charge ground effects (experimental)",&groundFx,es?groundEs:groundEn,3)){Port_SettingSave("ground_charge_fx",groundFx);Port_SettingsWrite();}
- ImGui::TextWrapped("%s",es?"Pequeñas rocas y marcas sobre suelo firme. Bajo reduce las rocas. No deforma el terreno ni altera las colisiones.":"Small rocks and marks on solid ground. Low reduces rock count. Does not deform terrain or change collision.");
+#include "mod_power_armor.h"
+
+static void mod_power_settings(bool es) {
  const char*scalesEn[]={"Everyone with the same power","Slight power scale","Moderate power scale","Real Power Scale"};
  const char*scalesEs[]={"Todos con el mismo poder","Diferencias leves","Escala de poder moderada","Escala de poder real"};
  int preset=SDL_clamp(Port_Setting("power_scale_preset",3),0,3);
  if(ImGui::Combo(es?"Escala de poder":"Power scale",&preset,es?scalesEs:scalesEn,4)){Port_SettingSave("power_scale_preset",preset);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",es?"M = millón, MM = mil millones, B = billón, T = trillón.":"M = million, MM = billion, B = trillion, T = quintillion.");
  ImGui::TextWrapped("%s",es?"Igualado: mismos valores base. Leve: diferencias pequeñas. Moderado: ventaja notable sin golpes letales. Real: conserva todo el poder. Se aplica al próximo combate local; Historia y escenarios mantienen sus reglas.":"Equal: shared base stats. Slight: small differences. Moderate: meaningful advantages without one-hit knockouts. Real: full current power. Applies to the next local fight; Story and scenarios keep their own rules.");
- ImGui::TextWrapped("%s",es?"Moderado y Real: con una diferencia de 5 veces, el rival más fuerte resiste el retroceso de los golpes físicos. Con 50 veces, también resiste el de agarres, rayos y técnicas. El daño del rival más débil se reduce según esa diferencia y puede dejar al más fuerte con 1 de vida. La regla compara el poder antes de normalizarlo y se aplica al combate local.":"Moderate and Real: at a 5-fold power gap, physical hits do not stagger the stronger fighter. At 50-fold, grabs, beams and techniques do not stagger them either. Damage from the weaker fighter is reduced by the power gap and can leave the stronger fighter at 1 health. These rules compare power before normalization and apply to local battles.");
- ImGui::Separator();
+    const char *rules[] = {"×5 / ×50", es ? "Porcentaje" : "Percentage"};
+    int rule = Port_Setting("power_gap_rule", 0) == 1;
+    if (ImGui::Combo(es ? "Diferencia de poder" : "Power gap", &rule, rules, 2)) {
+        Port_SettingSave("power_gap_rule", rule);
+        Port_SettingsWrite();
+    }
+    if (rule == 1) {
+        int zero = Port_Setting("power_gap_zero_percent", PA_ZERO_DEFAULT);
+        int armor = Port_Setting("power_gap_armor_percent", PA_PHYSICAL_DEFAULT);
+        if (!PA_ValidThresholds(zero, armor)) {
+            zero = PA_ZERO_DEFAULT;
+            armor = PA_PHYSICAL_DEFAULT;
+        }
+        bool changed = ImGui::SliderInt(es ? "Armadura" : "Full armor", &zero, 1, armor - 1,
+                                        "%d%%", ImGuiSliderFlags_AlwaysClamp);
+        zero = SDL_clamp(zero, 1, armor - 1);
+        changed |= ImGui::SliderInt(es ? "Superarmadura" : "Super armor", &armor, zero + 1, 100,
+                                    "%d%%", ImGuiSliderFlags_AlwaysClamp);
+        armor = SDL_clamp(armor, zero + 1, 100);
+        if (changed) {
+            Port_SettingSave("power_gap_zero_percent", zero);
+            Port_SettingSave("power_gap_armor_percent", armor);
+            Port_SettingsWrite();
+        }
+        ImGui::TextWrapped("%s", es
+            ? "Bajo el corte inferior, el daño se reduce en proporción al poder (mínimo 1) y se resiste el retroceso. Entre cortes, solo los golpes tienen armadura."
+            : "Below the lower limit damage scales with the power ratio (minimum 1), with stagger resistance. Between limits only melee is armored.");
+    } else {
+        ImGui::TextWrapped("%s", es
+            ? "×5 protege del retroceso de golpes físicos. ×50 amplía la protección y reduce el daño, con un mínimo de 1 de vida."
+            : "×5 prevents physical stagger. ×50 extends the protection and reduces damage, leaving at least 1 HP.");
+    }
+    if (preset == 2) {
+        ImGui::TextWrapped("%s", es
+            ? "Moderada reduce las diferencias de daño y defensa. Los umbrales comparan el poder base."
+            : "Moderate narrows damage and defense gaps. Thresholds compare base power.");
+    } else if (preset < 2 && rule == 1) {
+        ImGui::TextWrapped("%s", es ? "Porcentaje se aplica en Moderada y Real." : "Percentage applies in Moderate and Real.");
+    }
+}
+
+static void mod_battle_cinematics_settings() {
+    bool localCinematics = Port_Setting("local_cinematics", 0) == 1;
+    if (ImGui::Checkbox(mod_l10n("Local attack cinematics"), &localCinematics)) {
+        Port_SettingSave("local_cinematics", localCinematics ? 1 : 0);
+        Port_SettingsWrite();
+    }
+    ImGui::SetItemTooltip(mod_l10n("Use the attack's location in offline battles. Change this between attacks."));
+    bool externalDamage = Port_Setting("cinematic_external_damage", 0) == 1;
+    if (ImGui::Checkbox(mod_l10n("External damage during attack cinematics"), &externalDamage)) {
+        Port_SettingSave("cinematic_external_damage", externalDamage ? 1 : 0);
+        Port_SettingsWrite();
+    }
+    bool interruptCinematics = Port_Setting("cinematic_interruptions", 0) == 1;
+    if (ImGui::Checkbox(mod_l10n("Interrupt attack cinematics"), &interruptCinematics)) {
+        Port_SettingSave("cinematic_interruptions", interruptCinematics ? 1 : 0);
+        Port_SettingsWrite();
+    }
+    ImGui::SetItemTooltip(mod_l10n("Strong hits can interrupt Meteor Burst and Death Ball. Death Ball is protected once the sphere hits."));
+}
+
+static void mod_battle_effects_settings(bool es) {
+ bool blood=Port_Setting("blood_effects",0)!=0;if(ImGui::Checkbox(es?"Sangre":"Blood",&blood)){Port_SettingSave("blood_effects",blood?1:0);Port_SettingsWrite();}
+ const char*groundEn[]={"Off","Low","High"};const char*groundEs[]={"Desactivado","Bajo","Alto"};int groundFx=SDL_clamp(Port_Setting("ground_charge_fx",0),0,2);
+ if(ImGui::Combo(es?"Suelo al cargar Ki (experimental)":"Ki-charge ground effects (experimental)",&groundFx,es?groundEs:groundEn,3)){Port_SettingSave("ground_charge_fx",groundFx);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",es?"Pequeñas rocas y marcas sobre suelo firme. Bajo reduce las rocas. No deforma el terreno ni altera las colisiones.":"Small rocks and marks on solid ground. Low reduces rock count. Does not deform terrain or change collision.");
+}
+
+static void mod_battle_match_settings(bool es) {
  const char*time[]={"60 s","90 s","180 s","240 s",es?"Sin límite":"Unlimited"};
  const char*levelEn[]={"Very easy","Easy","Normal","Hard","Very hard"};const char*levelEs[]={"Muy fácil","Fácil","Normal","Difícil","Muy difícil"};
  const char*voices[]={"1","2","3","4","5","6","7"};const char*onoff[]={es?"Desactivado":"Off",es?"Activado":"On"};
  native_combo("match_time_rule",0,es?"Tiempo de combate":"Battle time",time,5);
  native_combo("match_cpu_level",1,es?"Dificultad CPU":"CPU difficulty",es?levelEs:levelEn,5);
  native_combo("match_commentary",2,es?"Comentarista":"Commentator",voices,7);
+ int ringOut = Port_Setting("match_ring_out", 1) != 0;
+ if (ImGui::Combo("Ring Out", &ringOut, onoff, 2)) {
+     Port_SettingSave("match_ring_out", ringOut);
+     Port_SettingsWrite();
+ }
+ ImGui::SetItemTooltip(es?"Se aplica a los tres escenarios de torneo en combates locales.":"Applies to the three tournament arenas in local battles.");
  native_combo("match_stage_destruction",5,es?"Destrucción del escenario":"Stage destruction",onoff,2);
+ ImGui::TextWrapped("%s", es?"Incluye los cráteres en combates locales.":"Includes craters in local battles.");
+ if (Port_MapProfilesAvailable()) {
+     const char *sizes[] = {es?"Base instalada":"Installed base", "1×", "2×", "4×"};
+     int size = SDL_clamp(Port_Setting("map_scale_profile", 0), 0, 3);
+     if (ImGui::Combo(es?"Tamaño del mapa":"Map size", &size, sizes, 4)) {
+         Port_SettingSave("map_scale_profile", size);
+         Port_SettingsWrite();
+     }
+     ImGui::TextWrapped("%s", es?"El tamaño se aplica al reiniciar el juego.":"Map size applies after restarting the game.");
+ }
  ImGui::SeparatorText(es?"Transformaciones por equipo":"Team transformations");
  for(int i=0;i<10;i++){char key[64],label[64];snprintf(key,sizeof(key),"match_team_%d_transformations",i);snprintf(label,sizeof(label),es?"Equipo %d":"Team %d",i+1);bool allow=Port_Setting(key,1)!=0;if(ImGui::Checkbox(label,&allow)){Port_SettingSave(key,allow);Port_SettingsWrite();}}
  ImGui::TextWrapped("%s",es?"Estas reglas se aplican a combates locales. Historia Dragón y escenarios conservan sus reglas propias.":"These rules apply to local battles. Dragon History and scenarios retain their authored rules.");
+}
+
+static void mod_battle_rules_settings() {
+    const bool es = Port_Setting("mod_language", 1) == 1;
+    if (ImGui::BeginTabBar("BattleRulesTabs")) {
+        if (ImGui::BeginTabItem(es ? "Poder###Power" : "Power###Power")) {
+            if (ImGui::BeginChild("PowerOptions")) mod_power_settings(es);
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(es ? "Cinemáticas###Cinematics" : "Cinematics###Cinematics")) {
+            if (ImGui::BeginChild("CinematicOptions")) mod_battle_cinematics_settings();
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(es ? "Partida###Match" : "Match###Match")) {
+            if (ImGui::BeginChild("MatchOptions")) mod_battle_match_settings(es);
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(es ? "Efectos###Effects" : "Effects###Effects")) {
+            if (ImGui::BeginChild("BattleEffectOptions")) mod_battle_effects_settings(es);
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
 }
 static void mod_native_game_settings(){
  bool es=Port_Setting("mod_language",1)==1;
@@ -2391,10 +2502,19 @@ static void build(void) {
 
 #include "mod_select_art.inc"
 #include "mod_menu_ui.inc"
+#include "character_ref_ui.inc"
+#include "mod_shop_ui.inc"
+#include "mod_arcade_ui.inc"
+#include "mod_esencia_pause_ui.inc"
+#include "mod_esencia_hud_ui.inc"
 #include "mod_tournament_ui.inc"
 #include "mod_battle_hud.inc"
 #include "mod_story_subtitle.inc"
 #include "mod_select_ui.inc"
+#include "mod_sim_dragon.inc"
+#include "mod_mission100.inc"
+#include "mod_ultimate_deck.inc"
+#include "mod_ultimate_match.inc"
 
 // ---- the hint of the extra modes -----------------------------------------------------------------------------------
 // SELECT on the game's main menu switches the menu to the extra modes' entries and back (src/menu/menu_a.c,
@@ -2853,8 +2973,16 @@ static bool frame_build(void) {
     // the players' names under the gauges of an online fight
     bool names = sReady && Port_NetActive() && BtlChar_FindByObjId(0) != NULL && (Port_NetName(0)[0] != '\0' || Port_NetName(1)[0] != '\0');
     bool startup = sReady && sStartupCreditsFrame.load(std::memory_order_acquire) > 0;
+#if defined(_WIN32) && !defined(__ANDROID__)
+    const int pcSave=Port_PcSaveView();
+    const unsigned esenciaTitle=getenv("BT3_ESENCIA_TITLE")?sEsenciaTitle.load(std::memory_order_acquire):0;
+#else
+    const int pcSave=0;
+    const unsigned esenciaTitle=0;
+#endif
     bool bars = sReady && bars_on();
     bool battleHud=sReady&&mod_battle_hud_visible();
+    const unsigned esenciaWish = sEsenciaWishFrame.load(std::memory_order_acquire);
     bool storySubtitle=sReady&&mod_story_subtitle_visible();
     /* Sangre: si hay un estallido vivo, el cuadro se construye aunque no haya ninguna otra superposicion. */
     bool fxLive = Port_Fx_Live();
@@ -2864,9 +2992,26 @@ static bool frame_build(void) {
     bool modSelect=sReady&&Port_ModSelectActive();
     extern int Port_ModernStageActive(void);
     bool modernStage=sReady&&Port_ModernStageActive();
-    bool modMenu = sReady && Port_ModMenuActive();
+    auto simDragon=sim_dragon_snapshot();
+    auto mission=mission100_snapshot();
+    const bool ultimateDeck = (sUltimateDeck.load(std::memory_order_acquire) & 255u) != 0;
+    const int loadState=sPrivateLoadState.load();
+    ShopView shop=shop_snapshot();
+    if(!shop.active && surfClip.stream && SDL_GetAudioStreamQueued(surfClip.stream)>0) SDL_ClearAudioStream(surfClip.stream);
+    bool modMenu = sReady && !mission.pages && !loadState && !modSelect && !modernStage && !shop.active && Port_ModMenuActive();
+    const unsigned arcade = sArcadeView.load(std::memory_order_acquire);
+    const bool esenciaHud = sReady && !modMenu && !modSelect && !modernStage &&
+        esencia_hud_active();
+    const auto esenciaPause = sReady && !modMenu && !modSelect && !modernStage ?
+        esencia_pause_snapshot() : EsenciaPauseView{};
     int modSettings = sModMenuSettings.exchange(-1, std::memory_order_acq_rel);
     if (sReady && modSettings >= 0 && modSettings < 14) { set_open(true); sForceTab = modSettings; }
+    static unsigned previousArcadeMode;
+    const unsigned arcadeMode = arcade & 31u;
+    if (arcadeMode != previousArcadeMode && sArcadeAudioLive) arcade_audio_stop();
+    previousArcadeMode = arcadeMode;
+    if (!arcade && (sOpen || sQuit || !modMenu || !esencia_menu_weather_visible()))
+        esencia_weather_stop();
     bool modesOn = sReady && modes.hint && !modMenu;
     bool online = sReady && Port_NetActive() && PortChat_Enabled();
     if (sChat && !online) { // (the match ended while a line was typed)
@@ -2875,7 +3020,7 @@ static bool frame_build(void) {
     bool chat = online && (sChat || chat_recent());
     meter_count();
     sBuilt = false;
-    if (!sReady || (!sOpen && !sQuit && !notice && !overlay && !meter && !names && !bars && !modesOn && !chat && !startup && !modMenu && !tournament && !battleHud && !storySubtitle && !modSelect && !modernStage && !fxLive)) {
+    if (!sReady || (!ultimateDeck && !loadState && !mission.pages && !sOpen && !sQuit && !notice && !overlay && !meter && !names && !bars && !modesOn && !chat && !startup && !modMenu && !arcade && !tournament && !battleHud && !storySubtitle && !(esenciaWish & 15) && !modSelect && !modernStage && !fxLive && !shop.active && !pcSave && !esenciaTitle && !esenciaHud && !esenciaPause.count && !simDragon.screen && !bulmaHudOn.load() && characterRefCursor.load() < 0)) {
         return false;
     }
     if (sPadHold && sCapKind != 2) { // a binding was taken: the controller works the window again once nothing is held
@@ -2907,22 +3052,91 @@ static bool frame_build(void) {
     ImGui_ImplSDL3_NewFrame();
     fonts_apply(); // (a face chosen for the fight panels, between two frames)
     ImGui::NewFrame();
+    if (modMenu && !arcade && !sOpen && !sQuit) arcade_shooter_prewarm();
     /* La sangre del port se dibuja antes de cualquier salida temprana (creditos, sub-menus, ...): solo dibuja, el
        tiempo lo lleva la simulacion (Battle_Update -> Port_Fx_Tick, detenido en pausa). */
     Port_Fx_Draw();
     achievement_notifications();
-    if (startup) { mod_startup_draw(); ImGui::Render(); return true; }
+#if defined(_WIN32) && !defined(__ANDROID__)
+    static unsigned seenAchievementSave;
+    static Uint64 achievementSavedAt;
+    const unsigned achievementSave=Port_AchievementSaveEpoch();
+    if(achievementSave!=seenAchievementSave){
+        seenAchievementSave=achievementSave;
+        achievementSavedAt=SDL_GetTicks();
+        if(getenv("BT3_SND_VERBOSE"))fprintf(stderr,"arcade: achievement save icon #%u\n",achievementSave);
+    }
+#endif
+#if defined(_WIN32) && !defined(__ANDROID__)
+    if (esenciaTitle && !sOpen && !sQuit && !mission.pages && !loadState && !arcade && !modSelect && !modernStage && !shop.active && !modMenu) esencia_title_draw(esenciaTitle);
+#endif
+    auto finish_frame = [&] {
+#if defined(_WIN32) && !defined(__ANDROID__)
+        if (pcSave) pc_save_draw(pcSave);
+        else if (seenAchievementSave && SDL_GetTicks()-achievementSavedAt<1680) {
+            const ImVec2 screen=ImGui::GetIO().DisplaySize;
+            const float size=57*ImClamp(ImMin(screen.x/960.f,screen.y/540.f),.58f,2.25f);
+            pc_save_icon(ImGui::GetForegroundDrawList(),ImVec2(screen.x*.95f-size,screen.y*(arcade?.83f:.93f)-size),
+                size,(float)(SDL_GetTicks()-achievementSavedAt)*.001f,true);
+        }
+#endif
+        ImGui::Render();
+        return true;
+    };
+    if(loadState==3 && !sOpen && !sQuit){
+        ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0,0),ImGui::GetIO().DisplaySize,IM_COL32_BLACK);
+        return finish_frame();
+    }
+    if ((loadState == 1 || loadState == 2) && !sOpen && !sQuit && ultimate_match_draw(loadState == 2)) return finish_frame();
+    if (ultimateDeck && ultimate_deck_draw() && !sOpen && !sQuit) return finish_frame();
+    if(mission.pages && !modSelect && !arcade && !sOpen && !sQuit){mission100_draw(mission);return finish_frame();}
+    if (arcade) {
+        native_arcade_draw(arcade);
+        if(loadState==2 && !sOpen && !sQuit){
+            const ImVec2 size=ImGui::GetIO().DisplaySize;
+            const bool motion=Port_Setting("mod_title_motion",1)!=0;
+            const float pulse=motion?.5f-.5f*cosf((float)fmod(ImGui::GetTime(),1.6)*3.92699f):0.f;
+            const float k=size.y/720.f*(1.32f+.055f*pulse);
+            const char *label=Port_Setting("mod_language",1)==1?"Iniciar combate":"Start battle";
+            ImFont *font=sModBodyFont?sModBodyFont:ImGui::GetFont();
+            float content=font->CalcTextSizeA(22*k,FLT_MAX,0,label).x+(mod_pad_width(MP_START)+8)*k;
+            const ImVec2 center(size.x*.5f,size.y*.5f);
+            ImVec2 a(center.x-content*.5f-16*k,center.y-24*k),b(size.x-a.x,size.y-a.y);
+            auto *d=ImGui::GetForegroundDrawList();
+            d->AddRectFilled(a,b,IM_COL32(23,20,37,234),9*k);
+            d->AddRect(a,b,IM_COL32(255,214,129,(int)(150+100*pulse)),9*k,0,(1.2f+.9f*pulse)*k);
+            ModPadHint hint={MP_START,label};
+            mod_pad_hints(d,ImVec2(center.x-content*.5f,center.y-11*k),content+24*k,k,&hint,1,22);
+        }
+        if (sOpen) {
+            if (sNet) build_net();
+            else build();
+        }
+        if (sQuit && PortQuit_Failed()) build_quit();
+        return finish_frame();
+    }
+    if(shop.active && !sOpen && !sQuit){shop_draw(shop);return finish_frame();}
+    if (startup) { mod_startup_draw(); return finish_frame(); }
     if (bars) {
         bars_draw();
     }
     if (modesOn) {
         modes_draw(modes);
     }
-    if(modSelect&&!sOpen&&!sQuit){mod_select_draw();ImGui::Render();return true;}
-    if(modernStage&&!sOpen&&!sQuit){mod_stage_draw();ImGui::Render();return true;}
+    if(modSelect&&!sOpen&&!sQuit){mod_select_draw();return finish_frame();}
+
+    const int refRow = characterRefCursor.load();
+    if (refRow >= 0 && !sOpen && !sQuit) character_ref_draw(refRow);
+    if(simDragon.screen && !sOpen && !sQuit) sim_dragon_draw(simDragon);
+    if(modernStage&&!sOpen&&!sQuit){mod_stage_draw();return finish_frame();}
     if (modMenu&&!sOpen&&!sQuit) { mod_menu_draw(); }
     if (tournament) { tournament_draw(); }
-    if(battleHud&&!modMenu&&!tournament&&!sOpen&&!Port_StoryPresentationView(nullptr,nullptr,nullptr)){mod_battle_hud_draw();mod_select_result_draw();}
+    if(battleHud&&!modMenu&&!tournament&&!sOpen&&!Port_StoryPresentationView(nullptr,nullptr,nullptr)){mod_battle_hud_draw();}
+    if(esenciaHud&&!sOpen&&!esenciaTitle&&!Port_StoryPresentationView(nullptr,nullptr,nullptr)){
+        esencia_battle_hud();
+    }
+    if(esenciaPause.count&&!sOpen&&!sQuit&&!esenciaTitle) esencia_pause_draw(esenciaPause);
+    if (!modMenu && !sOpen && !sQuit) esencia_wish_draw(esenciaWish);
     if(storySubtitle&&!modMenu&&!sOpen)mod_story_subtitle_draw();
     if (sOpen) {
         if (sNet) {
@@ -3050,8 +3264,7 @@ static bool frame_build(void) {
                          ImVec2(1.0f, (float)(gUiSongIdx + 1) / (float)sSongCount));
         }
     }
-    ImGui::Render();
-    return true;
+    return finish_frame();
 }
 
 void Ui_Draw(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target) {

@@ -68,7 +68,7 @@ extern int Port_Setting(const char*,int);
 extern void Port_SettingSave(const char*,int),Port_SettingsWrite(void);
 static int Port_ModSelectMusic(void){
  int id=Port_Setting("mod_select_bgm",-1),i;PortSongs_Init();
- if(id>=0&&id<20)return id;
+ if(id==TS_BGM_RANDOM||(id>=0&&id<20))return id;
  for(i=0;i<gPortSongCount;i++)if(gPortSongOffsets[i]==id)return id;
  return gPortSongCount?gPortSongOffsets[0]:8;
 }
@@ -77,25 +77,58 @@ static void Port_TeamSelPreviewBgm(void){
     if(id==TS_BGM_RANDOM) Bgm_Play(Rand_Range(9)+0x10B1E);
     else if(id!=TS_BGM_LOCKED) Bgm_Play(PORT_BGM_FILE(id));
 }
-/* The modern draft hands the final stage screen to the native loader, but the
-   PC overlay still needs a stable state signal so it can present the split
-   stage/BGM layout above that loader. */
-extern int Port_StagePreviewStep(int);extern void Port_StagePreviewEnd(void);
-static int sModernStageCursor,sModernStageMusic,sModernRandomBgm=-1,sModernPreviewReady;
+static int sModernStageCursor,sModernStageMusic,sModernRandomBgm,sModernPreviewReady;
+static int sModernAudibleSong,sModernWantedSong,sModernMusicVolume;
+static u32 sModernMusicSince;
+extern unsigned long long SDL_GetTicks(void);
+extern int Port_StagePreviewStep(int);
+extern void Port_StagePreviewEnd(void),Port_StagePreviewCancelPending(void);
+extern void Bgm_PlayEx(s32,s32,s32),Bgm_SetVolume(s32);
 static void Port_LogSelectionIds(int stage,int bgm){
     if(getenv("BT3_SELECT_IDS")!=NULL)
         fprintf(stderr,"bt3: selection ids stage_id=%d bgm_id=%d\n",stage,bgm);
 }
 static int Port_ModernRandomSong(void){int candidates[160],i,n=0;for(i=0;i<gTeamSel->bgmCount&&n<160;i++)if(gTeamSel->bgmIds[i]!=TS_BGM_RANDOM&&gTeamSel->bgmIds[i]!=TS_BGM_LOCKED)candidates[n++]=gTeamSel->bgmIds[i];return n?candidates[Rand_Range(n)]:8;}
 static s32 sModernStages[192],sModernSongs[160];
-static void Port_ModernStageLists(void){
- extern int gPortStageReplaceCount,gPortReplaceOld[16],gPortReplaceNew[16];int i,j,n=0;
- /* Local modded fights use all maps authored in this ISO, including both tournament arenas. */
- sModernStages[n++]=TS_STAGE_RANDOM;
- for(i=0;i<(int)(sizeof(sMsAuthoredStages)/sizeof(sMsAuthoredStages[0]));i++){
-  int id=sMsAuthoredStages[i];if(id==TS_STAGE_RANDOM)continue;for(j=0;j<gPortStageReplaceCount;j++)if(id==gPortReplaceOld[j]){id=gPortReplaceNew[j];break;}sModernStages[n++]=id;
+static int Port_ModernStageFileId(const char *file) {
+    for (int i = 0; i < gPortExtraStageCount; ++i) {
+        int id = gPortExtraStages[i];
+        if (!strcmp(PortStages_File(id), file)) return id;
+    }
+    return -1;
+}
+
+extern int Port_WishStageOpen(int);
+static void Port_ModernStageAdd(int id, int *count) {
+    if(id>=0&&!Port_WishStageOpen(id))return;
+    if (id < 0 || id == 39 || id == STGGRID_ID_LOCKED || id == STGGRID_ID_EMPTY || *count >= 192) return;
+    for (int i = 0; i < *count; ++i) if (sModernStages[i] == id) return;
+    sModernStages[(*count)++] = id;
+}
+
+static void Port_ModernStageLists(void) {
+ static const struct { int id; const char *file; } order[] = {
+  /* Terrain and settlements, with time-of-day variants together. */
+  {TS_STAGE_RANDOM}, {0}, {23}, {24}, {1}, {25}, {26}, {19}, {31}, {32},
+  {9}, {29}, {30}, {40}, {10}, {22}, {11}, {12},
+  /* Landmarks, enclosed venues and tournament grounds. */
+  {14}, {17}, {20}, {21}, {-1,"Laboratorio_Gero.unk"}, {-1,"Base_Patrulla_Roja.unk"},
+  {-1,"Inside_Buu_v2.unk"}, {5}, {8}, {15}, {6}, {28},
+  {4}, {27}, {-1,"Torneo_Antiguo_Dia.unk"}, {-1,"Torneo_Antiguo.unk"},
+  {33}, {-1,"Other_World_Tournament.unk"},
+  /* Other worlds, outer space and the underworld. */
+  {7}, {-1,"King_Kai_Planet.unk"}, {2}, {3}, {13}, {34}, {16}, {41},
+  {18}, {-1,"Infierno_Daima.unk"}
+ };
+ extern int gPortStageReplaceCount,gPortReplaceOld[16],gPortReplaceNew[16];
+ int i,j,n=0;
+ for (i=0;i<(int)(sizeof(order)/sizeof(order[0]));++i) {
+  int id=order[i].id;
+  if (order[i].file) id=Port_ModernStageFileId(order[i].file);
+  else for(j=0;j<gPortStageReplaceCount;j++)if(id==gPortReplaceOld[j]){id=gPortReplaceNew[j];break;}
+  Port_ModernStageAdd(id,&n);
  }
- for(i=0;i<gPortExtraStageCount&&n<192;i++){for(j=0;j<n&&sModernStages[j]!=gPortExtraStages[i];j++);if(j==n)sModernStages[n++]=gPortExtraStages[i];}
+ for(i=0;i<gPortExtraStageCount;i++)Port_ModernStageAdd(gPortExtraStages[i],&n);
  gTeamSel->stageIds=sModernStages;gTeamSel->stageCount=n;sPortStageRows=(n+5)/6;sPortStagesAdded=1;
  /* A Beta 8 soundtrack manifest supplies the ISO's replacement tracks. Mixing
     the stock twenty with that catalogue repeats music under stock titles. */
@@ -105,33 +138,125 @@ static void Port_ModernStageLists(void){
 }
 static void Port_ModernStageSnapshot(int active){
  MsStageView v;int i;memset(&v,0,sizeof(v));v.active=active;
- if(active){v.preview=sModernPreviewReady;v.music=sModernStageMusic;v.cursor=sModernStageCursor;v.count=gTeamSel->stageCount<192?gTeamSel->stageCount:192;v.bgmCursor=gTeamSel->stage->bgmCursor;v.bgmCount=gTeamSel->bgmCount<160?gTeamSel->bgmCount:160;
+ if(active){v.preview=sModernPreviewReady;v.music=sModernStageMusic;v.cursor=sModernStageCursor;v.count=gTeamSel->stageCount<192?gTeamSel->stageCount:192;v.bgmCursor=gTeamSel->stage->bgmCursor;v.bgmCount=gTeamSel->bgmCount<160?gTeamSel->bgmCount:160;v.confirmedSong=gTeamSel->bgmIds[gTeamSel->stage->bgm];v.playingSong=sModernAudibleSong;
  for(i=0;i<v.count;i++)v.stages[i]=gTeamSel->stageIds[i];for(i=0;i<v.bgmCount;i++)v.songs[i]=gTeamSel->bgmIds[i];}
  Port_ModernStagePublish(&v);
 }
-static void Port_ModernStageInput(void){
- Pad *p=Port_Pad(0);int delta=0,i,n,id;
- if(gTeamSel->flags&TEAMSEL_LEAVING)return;
- if(p->pressed&PAD_SQUARE){if(sModernStageMusic){sModernStageMusic=0;gTeamSel->stage->bgmCursor=gTeamSel->stage->bgm;Port_TeamSelPreviewBgm();}else sModernStageMusic=1;}
- if(sModernStageMusic){
-  n=gTeamSel->bgmCount;
-  if(p->repeat&(PAD_LEFT|PAD_LSTICK_LEFT))delta=-1;
-  else if(p->repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))delta=1;
-  else if(p->repeat&(PAD_UP|PAD_LSTICK_UP))delta=-4;
-  else if(p->repeat&(PAD_DOWN|PAD_LSTICK_DOWN))delta=4;
-  if(delta){i=MS_Move(gTeamSel->stage->bgmCursor,delta,n);if(gTeamSel->bgmIds[i]!=TS_BGM_LOCKED){gTeamSel->stage->bgmCursor=i;id=gTeamSel->bgmIds[i];if(id==TS_BGM_RANDOM)id=sModernRandomBgm=Port_ModernRandomSong();Bgm_Play(PORT_BGM_FILE(id));}}
-  if(p->pressed&PAD_TRIANGLE){sModernStageMusic=0;gTeamSel->stage->bgmCursor=gTeamSel->stage->bgm;Port_TeamSelPreviewBgm();}
-  if(p->pressed&PAD_CROSS){id=gTeamSel->bgmIds[gTeamSel->stage->bgmCursor];if(id!=TS_BGM_LOCKED){if(id==TS_BGM_RANDOM){id=sModernRandomBgm>=0?sModernRandomBgm:Port_ModernRandomSong();for(i=0;i<gTeamSel->bgmCount;i++)if(gTeamSel->bgmIds[i]==id){gTeamSel->stage->bgmCursor=i;break;}}gTeamSel->stage->bgm=gTeamSel->stage->bgmCursor;Port_SettingSave("mod_select_bgm",id);Port_SettingsWrite();Port_LogSelectionIds(gTeamSel->stage->stage,id);sModernStageMusic=0;}}
- }else{
-  n=gTeamSel->stageCount;
-  if(p->repeat&(PAD_LEFT|PAD_LSTICK_LEFT))delta=-1;
-  else if(p->repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))delta=1;
-  else if(p->repeat&(PAD_UP|PAD_LSTICK_UP))delta=-6;
-  else if(p->repeat&(PAD_DOWN|PAD_LSTICK_DOWN))delta=6;
-  if(delta){i=MS_Move(sModernStageCursor,delta,n);for(int tries=0;tries<n&&gTeamSel->stageIds[i]>=STGGRID_ID_LOCKED;tries++)i=MS_Move(i,delta<0?-1:1,n);if(gTeamSel->stageIds[i]<STGGRID_ID_LOCKED){sModernStageCursor=i;gTeamSel->stage->col=i%6;gTeamSel->stage->row=i/6;gTeamSel->stage->stage=gTeamSel->stageIds[i];TeamSel_RequestStage();}}
-  if(p->pressed&PAD_CROSS){Port_LogSelectionIds(gTeamSel->stage->stage,Port_ModSelectMusic());gTeamSel->flags|=TEAMSEL_DECIDED|TEAMSEL_LEAVING;gTeamSel->timer=12;}
- }
- Port_ModernStageSnapshot(1);
+/* Manifest order assigns runtime IDs. Persist the filename fingerprint separately. */
+static int Port_ModernStageKey(const char *file) {
+    u32 hash = 2166136261u;
+    for (; *file; ++file) hash = (hash ^ (unsigned char)*file) * 16777619u;
+    return (int)(hash & 0x7fffffffu);
+}
+
+static int Port_ModernStageRestore(int fallback) {
+    int key = Port_Setting("mod_select_stage_file", -1);
+    int saved = Port_Setting("mod_select_stage", fallback);
+    int found = -1;
+    if (key < 0 && saved == 39) saved = Port_ModernStageFileId("Infierno_Daima.unk");
+    for (int i = 0; i < gTeamSel->stageCount; ++i) {
+        int id = gTeamSel->stageIds[i];
+        const char *file = PortStages_File(id);
+        if (key < 0 && id == saved) return i;
+        if (key >= 0 && *file && Port_ModernStageKey(file) == key) {
+            if (found >= 0) return 0; /* ambiguous fingerprint */
+            found = i;
+        }
+    }
+    return found >= 0 ? found : 0;
+}
+
+static int Port_ModernStageMove(Pad *p, int cursor, int count, int cols, int pageSize) {
+    if (count < 1) return cursor;
+    if (p->pressed & (PAD_L2 | PAD_R2)) {
+        int pages = (count + pageSize - 1) / pageSize;
+        int page = MS_Move(cursor / pageSize, p->pressed & PAD_L2 ? -1 : 1, pages);
+        int target = page * pageSize + cursor % pageSize;
+        return target < count ? target : count - 1;
+    }
+    if (p->repeat & (PAD_LEFT | PAD_LSTICK_LEFT)) return MS_Move(cursor, -1, count);
+    if (p->repeat & (PAD_RIGHT | PAD_LSTICK_RIGHT)) return MS_Move(cursor, 1, count);
+    if (p->repeat & (PAD_UP | PAD_LSTICK_UP)) return MS_Move(cursor, -cols, count);
+    if (p->repeat & (PAD_DOWN | PAD_LSTICK_DOWN)) return MS_Move(cursor, cols, count);
+    return cursor;
+}
+
+static void Port_ModernMusicWant(int id, int settle) {
+    sModernWantedSong = id == TS_BGM_RANDOM ? sModernRandomBgm : id;
+    sModernMusicSince = (u32)SDL_GetTicks() - (settle ? 0 : 230);
+}
+
+static void Port_ModernMusicTick(void) {
+    int volume = sModernMusicVolume;
+    if (sModernWantedSong != sModernAudibleSong &&
+        (u32)((u32)SDL_GetTicks() - sModernMusicSince) >= 230) {
+        volume = volume > 8 ? volume - 8 : 0;
+        if (!volume) {
+            sModernAudibleSong = sModernWantedSong;
+            Bgm_PlayEx(PORT_BGM_FILE(sModernAudibleSong), 0, 0);
+        }
+    } else if (volume < 64) {
+        volume = volume < 56 ? volume + 8 : 64;
+    }
+    if (volume != sModernMusicVolume) Bgm_SetVolume(volume);
+    sModernMusicVolume = volume;
+}
+
+static void Port_ModernStageInput(void) {
+    Pad *p = Port_Pad(0);
+    int id;
+    if (gTeamSel->flags & TEAMSEL_LEAVING) return;
+    if (p->pressed & PAD_SQUARE) {
+        sModernPreviewReady = 0;
+        if (sModernStageMusic) {
+            gTeamSel->stage->bgmCursor = gTeamSel->stage->bgm;
+            Port_ModernMusicWant(gTeamSel->bgmIds[gTeamSel->stage->bgm], 0);
+        }
+        sModernStageMusic = !sModernStageMusic;
+    } else if (sModernStageMusic) {
+        int cursor = Port_ModernStageMove(p, gTeamSel->stage->bgmCursor, gTeamSel->bgmCount, 1, 10);
+        id = gTeamSel->bgmIds[cursor];
+        if (p->pressed & (PAD_TRIANGLE | PAD_L1)) {
+            gTeamSel->stage->bgmCursor = gTeamSel->stage->bgm;
+            Port_ModernMusicWant(gTeamSel->bgmIds[gTeamSel->stage->bgm], 0);
+            sModernStageMusic = 0;
+        } else if (id != TS_BGM_LOCKED) {
+            if (p->held & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT | PAD_LSTICK_UP |
+                PAD_LSTICK_DOWN | PAD_LSTICK_LEFT | PAD_LSTICK_RIGHT | PAD_L2 | PAD_R2))
+                sModernMusicSince = (u32)SDL_GetTicks();
+            if (cursor != gTeamSel->stage->bgmCursor) {
+                gTeamSel->stage->bgmCursor = cursor;
+                if (id == TS_BGM_RANDOM) sModernRandomBgm = Port_ModernRandomSong();
+                Port_ModernMusicWant(id, 1);
+            }
+            if (p->pressed & PAD_CROSS) {
+                gTeamSel->stage->bgm = cursor;
+                Port_ModernMusicWant(id, 0);
+                Port_SettingSave("mod_select_bgm", id);
+                Port_SettingsWrite();
+                sModernStageMusic = 0;
+            }
+        }
+    } else {
+        int cursor = Port_ModernStageMove(p, sModernStageCursor, gTeamSel->stageCount, 6, 18);
+        id = gTeamSel->stageIds[cursor];
+        if (id != STGGRID_ID_LOCKED && id != STGGRID_ID_EMPTY) {
+            if (sModernStageCursor != cursor) sModernPreviewReady = 0;
+            sModernStageCursor = cursor;
+            gTeamSel->stage->col = cursor % 6;
+            gTeamSel->stage->row = cursor / 6;
+            gTeamSel->stage->stage = id;
+        }
+        if (p->pressed & PAD_CROSS) {
+            const char *file = PortStages_File(gTeamSel->stage->stage);
+            Port_SettingSave("mod_select_stage", gTeamSel->stage->stage);
+            Port_SettingSave("mod_select_stage_file", *file ? Port_ModernStageKey(file) : -1);
+            Port_SettingsWrite();
+            gTeamSel->flags |= TEAMSEL_DECIDED | TEAMSEL_LEAVING;
+            gTeamSel->timer = 12;
+        }
+    }
+    Port_ModernStageSnapshot(1);
 }
 
 #endif
@@ -1025,20 +1150,26 @@ void TeamSel_Init(s32 section) {
         gTeamSel->side[i]->flags |= TEAMSEL_SIDE_FACE_READY;
     }
 #ifdef PORT
-    File_LoadSync(TS_STAGE_PICTURE(gTeamSel->stage->stage), gTeamSel->stageFile, 0x3B800);
-#else
-    File_LoadSync(gTeamSel->stage->stage + TS_STAGE_FILE, gTeamSel->stageFile, 0x3B800);
-#endif
-    Sprite_Unpack(gTeamSel->stageFile, gTeamSel->stageRes[gTeamSel->stageBuf], NULL);
-    res = gTeamSel->stageRes[gTeamSel->stageBuf];
-    Res_RelocateOffsets(&res, res, res);
-    gTeamSel->bg[0] = res;
-    gTeamSel->bg[1] = res;
     gTeamSel->stageState = TEAMSEL_LOAD_IDLE;
-    gTeamSel->flags |= TEAMSEL_STAGE_READY;
-    gTeamSel->bgAlpha[0] = 0x80;
-    gTeamSel->bgAlpha[1] = 0;
-    gTeamSel->stageBuf = 1;
+    if (!Port_ModSelectEnabled())
+#endif
+    {
+#ifdef PORT
+        File_LoadSync(TS_STAGE_PICTURE(gTeamSel->stage->stage), gTeamSel->stageFile, 0x3B800);
+#else
+        File_LoadSync(gTeamSel->stage->stage + TS_STAGE_FILE, gTeamSel->stageFile, 0x3B800);
+#endif
+        Sprite_Unpack(gTeamSel->stageFile, gTeamSel->stageRes[gTeamSel->stageBuf], NULL);
+        res = gTeamSel->stageRes[gTeamSel->stageBuf];
+        Res_RelocateOffsets(&res, res, res);
+        gTeamSel->bg[0] = res;
+        gTeamSel->bg[1] = res;
+        gTeamSel->stageState = TEAMSEL_LOAD_IDLE;
+        gTeamSel->flags |= TEAMSEL_STAGE_READY;
+        gTeamSel->bgAlpha[0] = 0x80;
+        gTeamSel->bgAlpha[1] = 0;
+        gTeamSel->stageBuf = 1;
+    }
     if (gTeamSel->bgmIds[gTeamSel->stage->bgm] == TS_BGM_RANDOM) {
         Bgm_Play(Rand_Range(9) + 0x10B1E);
     } else {
@@ -2539,7 +2670,8 @@ f32 TeamSel_Input(s32 *result) {
  */
 s32 TeamSel_Run(s32 section) {
 #ifdef PORT
-    s32 modern=Port_ModSelectEnabled(),scenarioLocked=0,retryDraft=0,previewLast=-1,previewSettle=0;
+    s32 modern=Port_ModSelectEnabled(),scenarioLocked=0,retryDraft=0,previewFocus;
+    u32 previewSince;
 #endif
     s32 result = 1;
     s32 i;
@@ -2550,7 +2682,7 @@ s32 TeamSel_Run(s32 section) {
 
 #ifdef PORT
 modern_restart:
-    retryDraft=0;previewLast=-1;previewSettle=0;sModernPreviewReady=0;
+    retryDraft=0;previewFocus=-1;previewSince=0;sModernPreviewReady=0;
     if(modern&&!Port_ModSelectRun())return 0;
     scenarioLocked=modern&&Port_ScenarioActive()&&Port_ScenarioStage()>=0;
 #endif
@@ -2573,13 +2705,24 @@ modern_restart:
         TeamSel_ClipGoto(0,0,TEAMSEL_CLIP_STAGE_CHIP,"fl_on_start");
         gTeamSel->flags|=TEAMSEL_STAGE;gTeamSel->faceMask=1;gTeamSel->stage->state=TEAMSEL_STAGE_GRID;
         Port_ModernStageLists();sModernStageMusic=0;sModernStageCursor=0;
-        if(scenarioLocked)gTeamSel->stage->stage=Port_ScenarioStage();
-        for(i=0;i<gTeamSel->stageCount;i++)if(gTeamSel->stageIds[i]==gTeamSel->stage->stage){sModernStageCursor=i;break;}
-        gTeamSel->stage->stage=gTeamSel->stageIds[sModernStageCursor];gTeamSel->stage->col=sModernStageCursor%6;gTeamSel->stage->row=sModernStageCursor/6;TeamSel_RequestStage();
+        if (scenarioLocked) {
+            gTeamSel->stage->stage = Port_ScenarioStage();
+        } else {
+            sModernStageCursor = Port_ModernStageRestore(gTeamSel->stage->stage);
+            gTeamSel->stage->stage = gTeamSel->stageIds[sModernStageCursor];
+            gTeamSel->stage->col = sModernStageCursor % 6;
+            gTeamSel->stage->row = sModernStageCursor / 6;
+        }
+        gTeamSel->stage->bgm = gTeamSel->stage->bgmCursor = gTeamSel->bgmCount > 1 ? 1 : 0;
         for(i=0;i<gTeamSel->bgmCount;i++)if(gTeamSel->bgmIds[i]==selectedMusic){gTeamSel->stage->bgm=gTeamSel->stage->bgmCursor=i;break;}
-        Bgm_Play(PORT_BGM_FILE(selectedMusic));
-        /* Keep native face/stage IO and its fade-out drain, but admit no
-           stage/music input for scenarios: their route already chose both. */
+        {
+            int initialSong = scenarioLocked ? selectedMusic : gTeamSel->bgmIds[gTeamSel->stage->bgm];
+            if (initialSong == TS_BGM_RANDOM) sModernRandomBgm = Port_ModernRandomSong();
+            sModernAudibleSong = sModernWantedSong = initialSong == TS_BGM_RANDOM ? sModernRandomBgm : initialSong;
+            sModernMusicVolume = 64;
+            Bgm_Play(PORT_BGM_FILE(sModernAudibleSong));
+        }
+        /* Scripted scenarios bypass the player selector. */
         if(scenarioLocked){gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);}
         else Port_ModernStageSnapshot(1);
     }
@@ -2588,7 +2731,7 @@ modern_restart:
     while (1) {
         Gfx_BeginFrame();
         TeamSel_UpdateFaceLoad();
-        TeamSel_UpdateStageLoad();
+        if (!modern) TeamSel_UpdateStageLoad();
 #ifdef PORT
         {extern void PortInput_KeyboardContext(u32);PortInput_KeyboardContext(TeamSel_KeyboardMask());}
 #endif
@@ -2598,10 +2741,24 @@ modern_restart:
         if (!(gProgress->flags & MPROG_FREEZE)) {
             TeamSel_Update();
         }
-        if(modern&&!scenarioLocked){
-            int id=gTeamSel->stage->stage;
-            if(id!=previewLast){previewLast=id;previewSettle=0;sModernPreviewReady=0;}else previewSettle++;
-            if(previewSettle>=12&&gTeamSel->faceState==TEAMSEL_LOAD_IDLE&&gTeamSel->stageState==TEAMSEL_LOAD_IDLE)sModernPreviewReady=Port_StagePreviewStep(id);
+        if (modern && !scenarioLocked) {
+            const int id = gTeamSel->stage->stage;
+            const u32 now = (u32)SDL_GetTicks();
+            Pad *pad = Port_Pad(0);
+            const u32 navigation = PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN |
+                PAD_LSTICK_LEFT | PAD_LSTICK_RIGHT | PAD_LSTICK_UP | PAD_LSTICK_DOWN |
+                PAD_L2 | PAD_R2;
+            const int busy = sModernStageMusic || id == TS_STAGE_RANDOM ||
+                (gTeamSel->flags & TEAMSEL_LEAVING) || (gProgress->flags & MPROG_FREEZE) ||
+                (pad->held & navigation) || (pad->pressed & (PAD_CROSS | PAD_SQUARE | PAD_TRIANGLE | PAD_L1));
+            if (busy || id != previewFocus) {
+                Port_StagePreviewCancelPending();
+                previewFocus = id;
+                previewSince = now;
+                sModernPreviewReady = 0;
+            } else if ((u32)(now - previewSince) >= 650 && gTeamSel->faceState == TEAMSEL_LOAD_IDLE) {
+                sModernPreviewReady = Port_StagePreviewStep(id);
+            }
             Port_ModernStageSnapshot(1);
         }
         /* The modern cards own presentation; do not draw the old Flash panels underneath. */
@@ -2620,7 +2777,7 @@ modern_restart:
         if (ColorFade_IsOutDone()) {
             if ((gTeamSel->faceState == TEAMSEL_LOAD_IDLE || gTeamSel->stageState == TEAMSEL_LOAD_IDLE)
 #ifdef PORT
-                && (!scenarioLocked || (gTeamSel->faceState == TEAMSEL_LOAD_IDLE && gTeamSel->stageState == TEAMSEL_LOAD_IDLE))
+                && (!modern || gTeamSel->faceState == TEAMSEL_LOAD_IDLE)
 #endif
             ) {
                 break;
@@ -2639,13 +2796,20 @@ modern_restart:
             continue;
         }
 #ifdef PORT
-        if(modern&&!sModernStageMusic&&(gPad[0].gamePressed&0x400)){
+        if (modern && !sModernStageMusic && (Port_Pad(0)->pressed & (PAD_TRIANGLE | PAD_L1))){
             {extern int Port_ScenarioActive(void);retryDraft=Port_ScenarioActive()?0:1;}result=0;break;
         }
 #endif
-        if(modern)Port_ModernStageInput();else TeamSel_Input(&result);
+        if (modern) {
+            Port_ModernStageInput();
+            Port_ModernMusicTick();
+        } else TeamSel_Input(&result);
     }
-    if(modern){Port_StagePreviewEnd();sModernPreviewReady=0;Port_ModernStageSnapshot(0);}
+    if (modern) {
+        Port_StagePreviewEnd();
+        sModernPreviewReady = 0;
+        Port_ModernStageSnapshot(0);
+    }
 
     if (result != 0) {
         s32 handicap[2] = { 1, 1 };
@@ -2655,7 +2819,8 @@ modern_restart:
         if (gTeamSel->stage->stage == TS_STAGE_RANDOM && sPortStagesAdded) {
             do {
                 gTeamSel->stage->stage = gTeamSel->stageIds[Rand_Range(gTeamSel->stageCount)];
-            } while (gTeamSel->stage->stage == TS_STAGE_RANDOM || gTeamSel->stage->stage >= STGGRID_ID_LOCKED);
+            } while (gTeamSel->stage->stage == TS_STAGE_RANDOM || gTeamSel->stage->stage == STGGRID_ID_LOCKED ||
+                     gTeamSel->stage->stage == STGGRID_ID_EMPTY || (!modern && gTeamSel->stage->stage >= STGGRID_ID_LOCKED));
         }
 #endif
         if (gTeamSel->stage->stage == TS_STAGE_RANDOM) {
@@ -2665,9 +2830,11 @@ modern_restart:
         }
         bgm = gTeamSel->bgmIds[gTeamSel->stage->bgm];
         if (bgm == TS_BGM_RANDOM) {
-            bgm = modern?Port_ModSelectMusic():TS_RANDOM_BGM();
+            bgm = TS_RANDOM_BGM();
         }
 #ifdef PORT
+        if (scenarioLocked && Port_ScenarioBgm() >= 0) bgm = Port_ScenarioBgm();
+        if (modern) Port_LogSelectionIds(gTeamSel->stage->stage, bgm);
         {extern void Port_NativeRulesApply(void);Port_NativeRulesApply();}
 #endif
         switch (gSaveData->rule[0]) {

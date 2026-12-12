@@ -55,6 +55,25 @@ static float se_gain(void) {
 extern int gPortSePercent, gPortVoicePercent, gPortStagePercent;
 #define SE_GAIN(slot) (se_gain() * (float)((slot) == 3 ? gPortStagePercent : (slot) == 4 || (slot) == 5 || (slot) == 8 ? gPortVoicePercent : gPortSePercent) / 100.0f)
 
+static float menu_se_gain(int slot, int id) {
+    /* Common menu cursor, confirm, back and denied; secondary title Start cue. */
+    if (!((slot == 0 && ((id >= 0 && id <= 2) || id == 7)) ||
+          (slot == 1 && id == 0x38))) {
+        return 1.0f;
+    }
+    static float gain = -1.0f;
+    if (gain < 0.0f) {
+        const char *setting = getenv("BT3_MENU_SE_GAIN");
+        char *end;
+        long percent = setting ? strtol(setting, &end, 10) : 100;
+        if (setting && (end == setting || *end != '\0' || percent < 0 || percent > 250)) {
+            percent = 100;
+        }
+        gain = (float)percent / 100.0f;
+    }
+    return gain;
+}
+
 typedef struct Bank {
     int set;
     uint32_t spu;          /* where the sample data is in sSpu */
@@ -296,11 +315,13 @@ static void play_slot(int slot, int id, int volume, int pan, int pitch, int hand
     v->frac = 0.0;
     v->fade = 1.0f;
     theta = (sMono ? 0.5 : (double)pan / 127.0) * 1.5707963267948966;
-    v->gl = (float)(cos(theta) * 1.41421356) * ((float)volume / 127.0f) * sBanks[slot].volume * SE_GAIN(slot);
-    v->gr = (float)(sin(theta) * 1.41421356) * ((float)volume / 127.0f) * sBanks[slot].volume * SE_GAIN(slot);
+    const float gain = ((float)volume / 127.0f) * sBanks[slot].volume *
+                       SE_GAIN(slot) * menu_se_gain(slot, id);
+    v->gl = (float)(cos(theta) * 1.41421356) * gain;
+    v->gr = (float)(sin(theta) * 1.41421356) * gain;
     v->on = 1;
     if (getenv("BT3_SND_VERBOSE") != NULL) {
-        fprintf(stderr, "se: play bank %d effect %d: %u Hz, volume %d, pan %d, pitch %d, handle %d\n", slot, id, rate, volume, pan, pitch, handle);
+        fprintf(stderr, "se: play bank %d effect %d: %u Hz, volume %d, pan %d, pitch %d, handle %d, gain %.4f\n", slot, id, rate, volume, pan, pitch, handle, gain);
     }
 }
 

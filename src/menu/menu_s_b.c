@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "menu/menu_a.h"
+#include "ultimate_text.inc"
+#endif
 #include "menu/menu_s.h"
 #include "sys/pad.h"
 
@@ -388,6 +392,20 @@ s32 SurvSel_Run(s32 section) {
         SurvSel_Update();
         SurvSel_UpdateVoice();
         SurvSel_Draw();
+#ifdef PORT
+        {
+            Mission100View v={0};
+            v.speaker=0;
+            if(Voice_GetStat(0)!=S_VOICE_IDLE)v.speech=1+gSurvSel->voiceLine;
+            v.screen=3;v.pages=1;v.count=SURV_COURSE_NUM;v.row=gSurvSel->cur[0];v.detail=gSurvSel->level;
+            for(int i=0;i<v.count;i++)mission100_line(v.names[i],sizeof v.names[i],gSurvSel->text,0x13c+i);
+            v.time[0]=S_SAVE->surv[v.row].hours;v.time[1]=S_SAVE->surv[v.row].minutes;v.time[2]=S_SAVE->surv[v.row].seconds;
+            v.score=S_SAVE->surv[v.row].score*100;v.rank[0]=S_SAVE->surv[v.row].defeated;
+            v.rank[1]=S_SAVE->surv[v.row].rank;
+            if(Voice_GetStat(0)!=S_VOICE_IDLE)v.speech=1+gSurvSel->voiceLine;
+            Port_Mission100Publish(&v);
+        }
+#endif
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -416,6 +434,9 @@ s32 SurvSel_Run(s32 section) {
     if (result) {
         SurvSel_SetupBattle();
     }
+#ifdef PORT
+    Port_Mission100Publish(NULL);
+#endif
     SurvSel_Term();
     Dma_ResetBuffers();
     return result;

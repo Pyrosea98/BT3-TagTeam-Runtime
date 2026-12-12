@@ -516,11 +516,13 @@ int PortInput_PlayerAvailable(int player) {
 /* BT3_PAD="frame:button,frame:button,...": scripted presses for player 1, each held for 4 frames from that frame
    (frame = the renderer's frame counter). Buttons: start select up down left right cross circle square triangle
    l1 r1 l2 r2. For tests without a person at the keyboard. */
+enum { SCRIPT_RS_LEFT=1u<<28, SCRIPT_RS_RIGHT=1u<<29 };
 static unsigned script_buttons(void) {
     static const struct { const char *name; unsigned bit; } names[] = {
         {"start", B_START}, {"select", B_SELECT}, {"up", B_UP}, {"down", B_DOWN}, {"left", B_LEFT}, {"right", B_RIGHT},
         {"cross", B_CROSS}, {"circle", B_CIRCLE}, {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"l1", B_L1}, {"r1", B_R1},
         {"l2", B_L2}, {"r2", B_R2}, {"r3", B_R3},
+        {"rsleft", SCRIPT_RS_LEFT}, {"rsright", SCRIPT_RS_RIGHT},
     };
     static struct { unsigned frame, bit; } ev[256];
     static int count = -1;
@@ -971,7 +973,10 @@ int Port_PadRead(int socket, unsigned char *data) {
 #undef KEY_DOWN
     }
     if (socket == 0) {
-        btn |= script_buttons();
+        const unsigned scripted=script_buttons();
+        btn |= scripted & ~(SCRIPT_RS_LEFT|SCRIPT_RS_RIGHT);
+        if(scripted&SCRIPT_RS_LEFT)rx=0x00;
+        if(scripted&SCRIPT_RS_RIGHT)rx=0xFF;
     }
     if (socket == 0 && getenv("BT3_STICK_TEST") != NULL) { /* the numbers, once: what was read, what was passed, what the game has */
         static const char *const dirs[5] = {"-", "up", "down", "left", "right"};

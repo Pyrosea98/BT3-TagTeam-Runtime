@@ -1527,6 +1527,19 @@ void EftAnimPart_Reset(EftAaTask *task) {
     BtlTask_SetDead(task);
 }
 
+#ifdef PORT
+#define EFT_ANIMPART_TERRAIN_SPHERE 0x20
+
+void Port_EftAnimPartSetTerrainSphere(void *raw, int technique) {
+    EftAaTask *task = raw;
+    if (task) {
+        EftAnimPart *part = task->work;
+        part->flags |= EFT_ANIMPART_TERRAIN_SPHERE;
+        part->localFloorTechnique = technique;
+    }
+}
+#endif
+
 /* Task update: delay, then steps the object until its animation or its life ends; then hold and fade. */
 void EftAnimPart_Update(EftAaTask *task) {
     EftAnimPart *w = task->work;
@@ -1537,6 +1550,14 @@ void EftAnimPart_Update(EftAaTask *task) {
         if (w->delay <= 0.0f) {
             EftSprAnim_Step(w);
             w->flags |= EFT_ANIMPART_STARTED;
+#ifdef PORT
+            if ((w->flags & (EFT_ANIMPART_TERRAIN_SPHERE | EFT_ANIMPART_ENDING)) ==
+                EFT_ANIMPART_TERRAIN_SPHERE) {
+                extern int Port_EftSprAnimTerrainContact(void *, int, int, float *, int *);
+                if (Port_EftSprAnimTerrainContact(w, w->arg.chr, w->localFloorTechnique, &w->localFloorOffset, &w->localFloorAge))
+                    w->flags &= ~EFT_ANIMPART_TERRAIN_SPHERE;
+            }
+#endif
             if (w->flags & EFT_ANIMPART_TIMED) {
                 w->life -= 1.0f;
                 if (w->life <= 0.0f) {
@@ -1638,7 +1659,18 @@ void EftAnimPart_Draw(EftAaTask *task) {
     }
     if (w->flags & EFT_ANIMPART_STARTED) {
         EftSprAnim_SetDrawFlags(w, layer);
+#ifdef PORT
+        {
+            /* The emitter still owns its base position. Apply the same offset as the contact test. */
+            Vec4 *position = (Vec4 *)(w->obj + 0x10);
+            f32 y = position->y;
+            position->y += w->localFloorOffset;
+            EftSprAnim_Draw(w);
+            position->y = y;
+        }
+#else
         EftSprAnim_Draw(w);
+#endif
     }
 }
 

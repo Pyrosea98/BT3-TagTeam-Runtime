@@ -12,6 +12,12 @@ static const ModTranslation sModTranslations[]={
  {"Rush finisher damage scales with confirmed winning participants, up to 10,000 per losing fighter. Joined losing helpers are knocked away too.","El daño final del choque cuerpo a cuerpo aumenta según los participantes confirmados del equipo ganador, con un máximo de 10.000 por luchador perdedor. Los ayudantes perdedores también salen despedidos."},
 
  {"Giant size","Tamaño de gigantes"},
+ {"Local attack cinematics","Cinemáticas de ataque locales"},
+ {"Use the attack's location in offline battles. Change this between attacks.","Usa la ubicación del ataque en combates sin conexión. Cambia esta opción entre ataques."},
+ {"External damage during attack cinematics","Daño externo durante cinemáticas de ataque"},
+ {"Interrupt attack cinematics","Interrumpir cinemáticas de ataque"},
+ {"Strong hits can interrupt Meteor Burst and Death Ball. Death Ball is protected once the sphere hits.","Los golpes fuertes pueden interrumpir Explosión meteórica y Bola mortal. Bola mortal queda protegida cuando la esfera impacta."},
+ {"Use the attack's location in offline battles. Change this between attacks.","Usa la ubicación del ataque en combates sin conexión. Cambia esta opción entre ataques."},
  {"Larger giants","Gigantes más grandes"},
  {"Giant size multiplier","Multiplicador de tamaño de gigantes"},
  {"Giant camera distance","Distancia de cámara de gigantes"},
@@ -467,6 +473,9 @@ static const ModTranslation sModTranslations[]={
  {"Tenkaichi Budokai Online: your opponent is here! The match begins.","Tenkaichi Budokai Online: ¡tu rival ha llegado! Empieza la partida."},
  {"Tenkaichi Budokai Online: the room was closed.","Tenkaichi Budokai Online: se cerró la sala."},
  {"Update available: 0.%d.%d. F1 for the download page.","Actualización disponible: 0.%d.%d. Pulsa F1 para abrir la página de descarga."},
+ {"Unlock characters, stages, music, items and wish codes. Keeps your Zeni, records and progress.","Desbloquea personajes, escenarios, música, objetos y códigos de deseos. Conserva tus zeni, récords y progreso."},
+ {"The choice is remembered when you reopen the game. Available from the main menu, outside online play.","La elección se conserva al reiniciar. Disponible desde el menú principal, fuera del juego en línea."},
+ {"Unlock this content? Your balance, records and progress are preserved.","¿Desbloquear este contenido? Se conservan tu saldo, récords y progreso."},
 };
 static const char *mod_l10n(const char *text){
  if(Port_Setting("mod_language",1)!=1)return text;

@@ -37,7 +37,11 @@ extern HudPromptIconDef gHudPromptCueDefs[4];
 /* The side's fighter object: only what HudPrompt_DrawNames reads. */
 typedef struct HudPromptObj {
     /* 0x00 */ u8 unk0[0xBC];
-    /* 0xBC */ s32 unkBC;        /* handed to BtlMenu_SetScript2 before the name is drawn */
+#ifdef PORT
+    /* 0xBC */ u16 *skillScript;
+#else
+    /* 0xBC */ s32 unkBC;
+#endif
 } HudPromptObj;
 
 /* Sprite / node library at 0x224B50.. (neighbouring ranges). */
@@ -47,6 +51,11 @@ extern void HudSprite_Show(HudESprite *spr, s32 show);
    and counters on the right. With the swap (gs/net.c) the two sides change places on THIS copy's screen only: a
    side's data is the same, where it is drawn is the other side's place. HUD_SCR(side) is the place of a side. */
 extern int Port_HudSwap(void);
+static s32 sHudPromptActionHint[2];
+
+void HudPrompt_SetActionHint(s32 side, s32 active) {
+    sHudPromptActionHint[side] = active;
+}
 #define HUD_SCR(side) ((side) ^ Port_HudSwap())
 #else
 #define HUD_SCR(side) (side)
@@ -65,6 +74,12 @@ extern void HudSprite_Draw(HudESprite *spr, HudERes *res, s32 additive);     /* 
 extern void HudNode_Show(HudENode *node, s32 show);                        /* HudNode_Show */
 extern void HudNode_SetPos(HudENode *node, s32 x, s32 y);                    /* HudNode_SetPos */
 extern void BtlMenu_SetScript2(s32 arg);
+#ifdef PORT
+#define HUD_PROMPT_NAME_UNITS 160
+static u16 sHudPromptName[2][HUD_PROMPT_NAME_UNITS];
+extern void BtlText_CopyName(u16 *, s32, const u16 *, s32);
+extern void BtlText_DrawName(s32, s32, u16 *, s32, f32);
+#endif
 extern HudPromptObj *BtlCtrl_GetObj(s32 side);
 extern HudERes *FontIcon_GetRes(void);
 extern HudPromptIconDef *FontIcon_GetDefs(void);
@@ -595,6 +610,17 @@ INCLUDE_ASM("asm/nonmatchings/battle/hud_e_b", HudPrompt_UpdateCue);
 void HudPrompt_DrawButton(void) {
     HudESprite *icon;
 
+#ifdef PORT
+    {
+        extern int Port_EsenciaCombatPrompt(s32,s32,s32,s32,s32);
+        extern s32 Battle_IsSplitScreen(void);
+        s32 side=gHudPrompt->side, kind=gHudPrompt->btn.kind[side];
+        HudESprite *active=&gHudPrompt->spr[1];
+        if (!Battle_IsSplitScreen() && !gHudPrompt->btnGroup[side] && kind>=0 && kind<=12 &&
+            Port_EsenciaCombatPrompt(HUD_SCR(side),kind,(active->flags&1)?0:active->a*2,
+                (s32)(gHudPrompt->btnPulse[side].value*255.f), sHudPromptActionHint[side])) return;
+    }
+#endif
     HudPrompt_ClearIconMarks();
     HudSprite_Draw(&gHudPrompt->spr[0], gHudPrompt->res, 0);
     icon = &gHudPrompt->spr[1];
@@ -842,6 +868,23 @@ void HudPrompt_UpdateCommand(HudENode *node) {
 void HudPrompt_DrawCommand(void) {
     s32 i;
 
+#ifdef PORT
+    {
+        const s32 side = gHudPrompt->side;
+        const HudPromptIcon *icon = &gHudPrompt->row.icon[side][0];
+        const HudESprite *sprite = &gHudPrompt->spr[6];
+        extern s32 Battle_IsSplitScreen(void);
+        extern int Port_EsenciaTechniqueBoost(int, int, int, int);
+        /* The native single-face command is the prompt for boosting the active technique. */
+        if (!Battle_IsSplitScreen() && gHudPrompt->row.count[side] == 1 &&
+            (u32)icon->icon < 4 && (icon->mode == 1 || icon->mode == 2) &&
+            Port_EsenciaTechniqueBoost(HUD_SCR(side), icon->icon,
+                (sprite->flags&1) ? 0 : sprite->a*2,
+                gHudPrompt->cmd.state[side] == 6))
+            return;
+    }
+#endif
+
     for (i = 0; i < 4; i++) {
         HudESprite *spr = &gHudPrompt->spr[6 + i];
 
@@ -989,7 +1032,12 @@ void HudPrompt_SetButton(s32 side, s32 button, s32 group) {
 /* Asks for a command row: `count` icons with their animation modes, and the entry of the name list to draw
    above it (-1: none; a name on show then fades out over 0.3 s). Ignored while the side's button prompt is
    active, and when the row on show is the same. An icon below 16 with mode 2 restarts its animation at once. */
+#ifdef PORT
+void Port_HudPromptSetCommand(s32 side, s32 actor, s32 count, s32 *icons, s32 *modes, s32 nameIdx) {
+    u16 name[HUD_PROMPT_NAME_UNITS] = { 0 };
+#else
 void HudPrompt_SetCommand(s32 side, s32 count, s32 *icons, s32 *modes, s32 nameIdx) {
+#endif
     s32 i;
 
     if (count <= 0) {
@@ -998,8 +1046,21 @@ void HudPrompt_SetCommand(s32 side, s32 count, s32 *icons, s32 *modes, s32 nameI
     if (gHudPrompt->btnState[side] > 0) {
         return;
     }
+#ifdef PORT
+    if (nameIdx >= 0) {
+        HudPromptObj *obj = BtlCtrl_GetObj(actor);
+        BtlText_CopyName(name, HUD_PROMPT_NAME_UNITS,
+                         obj ? obj->skillScript : NULL, nameIdx);
+        if (!name[0]) nameIdx = -1;
+    }
+#endif
     if (gHudPrompt->cmd.on[side] == 1) {
         s32 same = 1;
+#ifdef PORT
+        if (nameIdx >= 0 && memcmp(sHudPromptName[side], name, sizeof(name)) != 0) {
+            same = 0;
+        }
+#endif
 
         for (i = 0; i < count; i++) {
             if (icons[i] != gHudPrompt->row.icon[side][i].icon) {
@@ -1025,6 +1086,9 @@ void HudPrompt_SetCommand(s32 side, s32 count, s32 *icons, s32 *modes, s32 nameI
             gHudPrompt->nameIdx[side] = nameIdx;
         }
     } else {
+#ifdef PORT
+        memcpy(sHudPromptName[side], name, sizeof(name));
+#endif
         gHudPrompt->nameIdx[side] = nameIdx;
     }
     if (gHudPrompt->cmd.on[side] != 1) {
@@ -1123,15 +1187,13 @@ void HudPrompt_DrawNames(void) {
             Port_GsMarker(HUD_SCR(i) ? PORT_2D_RIGHT : PORT_2D_LEFT); /* (widescreen: each name with its side, as HudCombo_DrawText) */
 #endif
 #ifdef PORT
-            {
-                extern void *Port_StoryUltimateText(void *, void *, int);
-                HudPromptObj *obj = BtlCtrl_GetObj(i);
-                BtlMenu_SetScript2((s32)Port_StoryUltimateText(obj, obj ? (void *)obj->unkBC : NULL, 1));
+            if (sHudPromptName[i][0]) {
+                BtlText_DrawName(pos->x, pos->y, sHudPromptName[i], HUD_SCR(i), alpha);
             }
 #else
             BtlMenu_SetScript2(BtlCtrl_GetObj(i)->unkBC);
+            BtlText_DrawEntryName(pos->x, pos->y, idx, HUD_SCR(i), alpha);
 #endif
-            BtlText_DrawEntryName(pos->x, pos->y, idx, HUD_SCR(i), alpha); /* (the 4th: left or right aligned) */
         }
     }
 }

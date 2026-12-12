@@ -7,10 +7,6 @@
 
 #ifdef PORT
 extern int Port_FightVsyncs(void);   /* [fight-60] port/src/plat_sys.c */
-extern void *BtlChar_Get(s32 actor);
-extern s32 BtlChar_GetCount(void);
-extern s32 BtlInput_IsHeld(void *chr,u32 mask);
-extern void Port_StoryPowerShortcutTick(s32 actor,s32 comboHeld);
 #endif
 
 /*
@@ -242,22 +238,6 @@ s32 Battle_Update(void) {
     s32 singleView;
 
     BtlChars_UpdateInput();
-#ifdef PORT
-    if (getenv("BT3_STORY_POWER_TEST")) {
-        for (i = 0; i < BtlChar_GetCount(); i++) {
-            void *chr = BtlChar_Get(i);
-            if (chr) {
-                Port_StoryPowerShortcutTick(i,
-                    BtlInput_IsHeld(chr,0x00000200) && /* L2 */
-                    BtlInput_IsHeld(chr,0x00001000) && /* R2 */
-                    BtlInput_IsHeld(chr,0x00004000) && /* L1 */
-                    BtlInput_IsHeld(chr,0x00000800) && /* R1 */
-                    BtlInput_IsHeld(chr,0x00000020) && /* D-pad down */
-                    BtlInput_IsHeld(chr,0x10000000));   /* PlayStation Cross */
-            }
-        }
-    }
-#endif
 
     PORT_HEAPCHK("update: after BtlChars_UpdateInput");
     BtlChars_UpdateMain();

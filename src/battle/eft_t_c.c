@@ -44,7 +44,11 @@ EftTShotFxReq *EftShotFx_FindFree(void) {
 /* Starts the lines on a fighter. Kinds 0 / 1 start sequence A / B (limb lines plus a column, flags 0x21 /
    0x12), kinds 2 / 3 the same with the burst bit 0x80, kind 4 claims a slot and clears it at once. Returns 0
    only when the module is not loaded or both slots are busy. */
-s32 EftShotFx_Start(s32 objId, u8 kind) {
+#ifdef PORT
+#define CASE06_VANISH_VISUAL_RNG 0x200
+#endif
+
+static s32 eft_shot_fx_start(s32 objId, u8 kind, s32 extraFlags) {
     EftTShotFxReq *req;
 
     if (gEftShotFx == NULL) {
@@ -80,8 +84,19 @@ s32 EftShotFx_Start(s32 objId, u8 kind) {
             req->flags = 0;
             break;
     }
+    req->flags |= extraFlags;
     return 1;
 }
+
+s32 EftShotFx_Start(s32 objId, u8 kind) {
+    return eft_shot_fx_start(objId, kind, 0);
+}
+
+#ifdef PORT
+s32 Port_EftShotFx_StartCinematic(s32 objId, u8 kind) {
+    return eft_shot_fx_start(objId, kind, CASE06_VANISH_VISUAL_RNG);
+}
+#endif
 
 /* Init callback of the task class 0x2C3EC0: the work, two request slots, 200 lines and the texture set. Each
    block is only allocated when missing. */
@@ -426,6 +441,14 @@ void EftShotFx_UpdateReqs(void) {
             if (r->flags & EFT_SHOTFX_REQ_HOLD) {
                 continue;
             }
+#ifdef PORT
+            extern unsigned long long gPortRandNext;
+            extern unsigned int gGsFrame;
+            const int visual = (r->flags & CASE06_VANISH_VISUAL_RNG) != 0;
+            const unsigned long long simulationRand = gPortRandNext;
+            if (visual)
+                gPortRandNext = ((unsigned long long)gGsFrame << 32) ^ (unsigned int)r->objId ^ 0x5b31u;
+#endif
             if (r->flags & (EFT_SHOTFX_REQ_BODY_A | EFT_SHOTFX_REQ_BODY_B)) {
                 if (r->flags & EFT_SHOTFX_REQ_BURST) {
                     if (!(r->flags & EFT_SHOTFX_REQ_BURST_DONE)) {
@@ -477,6 +500,10 @@ void EftShotFx_UpdateReqs(void) {
                 }
                 r->frameB++;
             }
+#ifdef PORT
+            if (visual)
+                gPortRandNext = simulationRand;
+#endif
         }
     }
 }

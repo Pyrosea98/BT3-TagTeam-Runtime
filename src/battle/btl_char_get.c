@@ -1,5 +1,10 @@
 #include "common.h"
 #include "battle/btl_char_get.h"
+#ifdef PORT
+#include "plat_stages.h"
+extern f32 BtlStage_GetBottom(void);
+extern f32 BtlStage_GetRadius(void);
+#endif
 
 /*
  * Battle helpers and fighter accessors: 0x1DBF20..0x1DC9A0.
@@ -288,17 +293,65 @@ f32 BtlChar_RandF(void) {
     return (f32)(u32)BtlChar_Rand() / 150889.0f;
 }
 
-/* 1 on stages 4 and 27. */
+/* Stages using the native tournament movement, AI and Ring Out rules. */
 s32 BtlChar_IsStage4Or27(void) {
     s32 stage = Battle_GetStage();
 
     if (stage == 4 || stage == 27) {
         return 1;
     }
+#ifdef PORT
+    return PortStages_IsOtherWorldTournament(stage) || PortStages_ImportedArena(stage) == 1;
+#else
     return 0;
+#endif
 }
 
-/* On stages 4 and 27, adds time to the roster's stage timer (at most 150 frames). */
+/* The external platform sits at Y=3.17 and the paved rim reaches Y=-0.68.
+ * Use the package radius to derive the scale independently of the outer floor. */
+f32 BtlChar_RingOutHeight(void) {
+#ifdef PORT
+    if (PortStages_IsOtherWorldTournament(Battle_GetStage())) {
+        return BtlStage_GetRadius() * (4.0f / 768.0f);
+    }
+#endif
+#ifdef PORT
+    if (PortStages_ImportedArena(Battle_GetStage()) == 1)
+        return BtlStage_GetRadius() * (7.0f / 575.0f);
+#endif
+    return -10.0f;
+}
+
+/* Let the imported arena reach its lower grass collision. The native
+ * tournament arenas keep their original movement limit. */
+f32 BtlChar_RingOutFallLimit(f32 groundY, s32 groundFlags) {
+    f32 limit = BtlChar_RingOutHeight();
+#ifdef PORT
+    if (PortStages_IsOtherWorldTournament(Battle_GetStage()) &&
+        !(groundFlags & 0xC0) && groundY > limit &&
+        groundY < BtlStage_GetBottom()) {
+        return groundY + 1.0f;
+    }
+#endif
+#ifdef PORT
+    /* A crater in the paved area is safe even below the grass threshold. */
+    if (PortStages_ImportedArena(Battle_GetStage()) == 1 && groundY > limit &&
+        groundY < BtlStage_GetBottom())
+        return groundY + 1.0f;
+#endif
+    return limit;
+}
+
+f32 BtlChar_RingOutIntroHalfWidth(void) {
+#ifdef PORT
+    if (PortStages_IsOtherWorldTournament(Battle_GetStage())) {
+        return BtlStage_GetRadius() * (280.0f / 768.0f);
+    }
+#endif
+    return 185.0f;
+}
+
+/* In tournament arenas, adds time to the roster's stage timer (at most 150 frames). */
 void BtlChar_AddStageTimer(f32 seconds) {
     s32 frames = seconds * 30.0f;
 

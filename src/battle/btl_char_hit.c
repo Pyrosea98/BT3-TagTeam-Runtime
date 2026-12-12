@@ -7,6 +7,9 @@ int Port_PowerArmorTier(int,int);
 #endif
 #include "mod_damage_safe.h"
 #include "common.h"
+#ifdef PORT
+#include "mod_grab_interrupt.h"
+#endif
 #include "battle/btl_char_hit.h"
 
 /* Fighter hit resolution, 0x1C7B30-0x1CA6D0. The frame flow and the structures are in battle/btl_char_hit.h.
@@ -352,6 +355,53 @@ static inline s32 BtlHit_FormIndex(s32 n, HitGauge *g) {
 }
 
 #ifdef PORT
+extern int Port_PercentArmorActive(void), Port_PercentArmorTier(long long, long long);
+
+static int percent_armor_tier(int by, int at) {
+    extern long long Port_CharaPowerValue(int, int);
+    HitChr *attacker, *defender;
+    HitMember *a, *d;
+    if (by < 0 || at < 0 || by == at || by >= BtlChar_GetCount() || at >= BtlChar_GetCount())
+        return 0;
+    attacker = BtlChar_Get(by);
+    defender = BtlChar_Get(at);
+    a = attacker ? BtlMember_GetActive(attacker) : NULL;
+    d = defender ? BtlMember_GetActive(defender) : NULL;
+    if (!a || !d)
+        return 0;
+    return Port_PercentArmorTier(Port_CharaPowerValue(a->chara, a->costume),
+                                Port_CharaPowerValue(d->chara, d->costume));
+}
+
+int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
+    extern long long Port_CharaPowerValue(int, int);
+    if(amount <= 0 || !Port_PercentArmorActive() || by<0 || at<0 || by==at ||
+       by>=BtlChar_GetCount() || at>=BtlChar_GetCount()) return amount;
+    __typeof__(BtlChar_Get(0)) src=BtlChar_Get(by), dst=BtlChar_Get(at);
+    if(!src || !dst) return amount;
+    __typeof__(BtlMember_GetActive(src)) a=BtlMember_GetActive(src), b=BtlMember_GetActive(dst);
+    if(!a || !b) return amount;
+    long long attack=Port_CharaPowerValue(profile>=0?profile:a->chara,profile>=0?costume:a->costume);
+    long long defense=Port_CharaPowerValue(b->chara,b->costume);
+    if(attack<=0 || defense<=attack || Port_PercentArmorTier(attack,defense)!=2) return amount;
+    unsigned long long x=attack, y=defense, value=0;
+    if(x <= (~0ULL)/(unsigned)amount) value=x*(unsigned)amount/y;
+    else {
+        /* Long division of amount*x by y; signed input powers leave one carry bit. */
+        unsigned long long rem=0;
+        for(unsigned bit=1u<<30;bit;bit>>=1) {
+            value*=2; rem*=2;
+            if(rem>=y){rem-=y; ++value;}
+            if((unsigned)amount&bit){rem+=x; if(rem>=y){rem-=y; ++value;}}
+        }
+    }
+    return value?(int)value:1;
+}
+
+int Port_PowerArmorStopsDamage(int by, int at) {
+    return Port_PercentArmorActive() && percent_armor_tier(by, at) == 2;
+}
+
 /* Shared by body, grab, blast and technique contact paths. Actor indices, not team/view indices. */
 int Port_PowerArmorTier(int by,int at){
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int),Port_SequencePartner(int);
@@ -359,6 +409,7 @@ int Port_PowerArmorTier(int by,int at){
  HitChr *atk,*def;HitMember *a,*d;long long ap,dp;int eraA,eraD;
  if(by<0||at<0||by==at||by>=BtlChar_GetCount()||at>=BtlChar_GetCount()||Port_NetActive()||BattleReplay_IsActive())return 0;
  if(Port_StoryHeld(by)||Port_StoryHeld(at)||Port_SequencePartner(by)>=0||Port_SequencePartner(at)>=0)return 0;
+ if (Port_PercentArmorActive()) return percent_armor_tier(by, at);
  atk=BtlChar_Get(by);def=BtlChar_Get(at);if(!atk||!def)return 0;
  a=BtlMember_GetActive(atk);d=BtlMember_GetActive(def);if(!a||!d)return 0;
  ap=Port_CharaPowerValue(a->chara,a->costume);dp=Port_CharaPowerValue(d->chara,d->costume);
@@ -366,8 +417,21 @@ int Port_PowerArmorTier(int by,int at){
  {extern int Port_BattleScaleMode(void);int mode=Port_BattleScaleMode();if(mode<2)return 0;}
  return PA_Tier(ap,dp);
 }
+int Port_Case07PowerTier(int source, int target) {
+    if (Port_PercentArmorActive())
+        return percent_armor_tier(source, target);
+    extern int Port_BattleScaleMode(void);
+    extern long long Port_CharaPowerValue(int, int);
+    HitMember *a = BtlMember_GetActive(BtlChar_Get(source));
+    HitMember *d = BtlMember_GetActive(BtlChar_Get(target));
+    if (Port_BattleScaleMode() < 2 || !a || !d)
+        return 0;
+    return PA_Tier(Port_CharaPowerValue(a->chara, a->costume),
+                   Port_CharaPowerValue(d->chara, d->costume));
+}
+
 /* Sequences can suppress flinch handling, but still have an identifiable damage owner. */
-long long Port_CombatPowerGap(int by, int at) {
+long long Port_CombatPowerGapForProfile(int by, int at, int profile, int costume) {
     extern int Port_BattleScaleMode(void), Port_NetActive(void), BattleReplay_IsActive(void);
     extern int Port_StoryActive(void), Port_ScenarioActive(void);
     extern long long Port_CharaPowerValue(int, int);
@@ -378,7 +442,7 @@ long long Port_CombatPowerGap(int by, int at) {
     if (by < 0 || at < 0 || by == at || by >= BtlChar_GetCount() || at >= BtlChar_GetCount())
         return 0;
     if (Port_StoryActive() || Port_ScenarioActive() || Port_NetActive() || BattleReplay_IsActive() ||
-        Port_BattleScaleMode() < 2)
+        Port_BattleScaleMode() < 2 || Port_PercentArmorActive())
         return 0;
     attacker = BtlChar_Get(by);
     defender = BtlChar_Get(at);
@@ -386,11 +450,20 @@ long long Port_CombatPowerGap(int by, int at) {
     d = defender ? BtlMember_GetActive(defender) : NULL;
     if (!a || !d)
         return 0;
-    attackPower = Port_CharaPowerValue(a->chara, a->costume);
+    attackPower = profile>=0 ? Port_CharaPowerValue(profile,costume)
+                             : Port_CharaPowerValue(a->chara,a->costume);
     defensePower = Port_CharaPowerValue(d->chara, d->costume);
     return PA_Tier(attackPower, defensePower) == 2 ? defensePower / attackPower : 0;
 }
+long long Port_CombatPowerGap(int by,int at){
+    return Port_CombatPowerGapForProfile(by,at,-1,0);
+}
 
+/* A paired sequence suppresses the ordinary reaction tier, but may still
+ * resolve a protected clash or a source-attributed finishing effect. */
+int Port_PowerArmorProtectsFinish(int by, int at) {
+    return Port_PowerArmorStopsDamage(by, at) || Port_CombatPowerGap(by, at) != 0;
+}
 #endif
 
 /* Attacker flags 0x4C / 0x4D (direction 0 / 1): a grab attempt within 100 units. Fails against flag 0x42, a form
@@ -980,6 +1053,9 @@ s32 BtlHit_CheckRush(void) {
 #ifdef PORT
         {extern int Port_StoryAuthoredVictim(int,int,int);authored=Port_StoryAuthoredVictim(a->player,b->player,tech);}
 #endif
+#ifdef PORT
+
+#endif
         if (BtlChar_TestFlag(b, 0x42) || (st & 0x800)) {
             goto miss;
         }
@@ -1167,6 +1243,9 @@ void BtlHit_TestHit(HitChr *chr) {
 #endif
         if (ok) {
             BtlChar_SetHeldFlag(chr, 0x60);
+#ifdef PORT
+
+#endif
             if (BtlHit_IsVoid(chr, opp) || BtlHit_CheckDodge(chr, opp) || BtlHit_CheckArmor(chr, opp) ||
                 BtlHit_CheckRepel(chr, opp)) {
                 BtlChar_SetHeldFlag(chr, 0x5C);
@@ -1352,9 +1431,6 @@ void BtlHit_ApplyHit(HitChr *atk) {
     f32 yaw;
     s32 back;
     s32 react;
-#ifdef PORT
-    s32 blood_reaction;
-#endif
     f32 power;
     f32 time;
     f32 a;
@@ -1459,8 +1535,6 @@ void BtlHit_ApplyHit(HitChr *atk) {
         break;
     }
 #ifdef PORT
-    /* Story no-flinch changes motion, while blood uses the hit's native severity. */
-    blood_reaction = react;
     /* Story: some rivals take a listed ally's blows without reacting (mod_story.h stPunchArmor). Grabs and throws
        (0x55, 0x56) keep their paired native motions. Damage below is unchanged. */
     if (react != 2 && kind != 0x55 && kind != 0x56) {
@@ -1479,6 +1553,9 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
 #endif
     def->react.reaction = react;
+#ifdef PORT
+    Port_GrabRecoil(atk->player, def->player, react, BtlAtk_GetPushOnHit(atk));
+#endif
     if (react != 2) {
         def->react.unk4 = BtlAtk_GetReactionSub(atk);
         if (BtlChar_TestMemberUnk70(atk)) {
@@ -1522,7 +1599,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
         BtlChar_SetFxBit(atk, 0x1B);
     }
 #ifdef PORT
-    port_blood_arm(atk, blood_reaction, kind);
+    port_blood_arm(atk, react, kind);
 #endif
     if (af & 0x10000) {
         BtlChar_SetFxBit(atk, 0x25);

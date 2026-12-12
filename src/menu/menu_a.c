@@ -1,13 +1,54 @@
 #ifdef PORT
 #include "coop_selection.h"
-#include "plat_songs.h"
 #endif
 #include "common.h"
 #include "menu/menu_a.h"
 #ifdef PORT
 extern void Port_NetMenuOpen(void);
+extern void PrivateSession_Start(int mode,int idle); extern int PrivateSession_Tick(unsigned held,unsigned pressed);
 extern void Port_ModMenuDrawScene(MFlash *flash);
 extern int Port_ModMenuActive(void);
+extern void Voice_PlayDefault(s32 voice, s32 id);
+extern s32 Port_BardockAtHome(void);
+extern s32 Port_BardockMenuRoll(s32 choices);
+extern void Port_BardockCaption(s32 line);
+extern s32 Voice_IsStopped(s32);
+extern void Voice_Stop(s32);
+static s32 sBardockSpeaking, sBardockWait, sBardockUsed, sBardockLast=-1;
+
+static void Bardock_MenuVoice(s32 visible) {
+    static const s32 lines[]={1,4,40,42};
+    s32 choices[4], count=0, i, pick;
+    if (!visible) {
+        if (sBardockSpeaking) {
+            Voice_Stop(0);
+            Port_BardockCaption(-1);
+            sBardockSpeaking=0;
+        }
+        sBardockWait=24;
+        return;
+    }
+    if (sBardockSpeaking) {
+        if (Voice_IsStopped(0)) {
+            Port_BardockCaption(-1);
+            sBardockSpeaking=0;
+            sBardockWait=720+Rand_Range(360);
+        }
+        return;
+    }
+    if (sBardockWait>0) { --sBardockWait; return; }
+    if (!Voice_IsStopped(0)) return;
+    if (sBardockUsed==15) sBardockUsed=0;
+    for (i=0;i<4;++i)
+        if (!(sBardockUsed&(1<<i)) && (sBardockUsed || i!=sBardockLast))
+            choices[count++]=i;
+    pick=choices[Port_BardockMenuRoll(count)];
+    sBardockUsed|=1<<pick;
+    sBardockLast=pick;
+    Voice_PlayDefault(0,0x8D4E+73*100+lines[pick]);
+    Port_BardockCaption(lines[pick]);
+    sBardockSpeaking=1;
+}
 extern void Port_ModMenuReset(void);
 extern void Port_ModMenuEnterMain(void);
 extern void Port_ModMenuSetBalls(unsigned);
@@ -826,31 +867,15 @@ static void MainMenu_PortSceneAudio(s32 leaving) {
     extern s32 Port_ModMenuAtmosphere(void);
     extern void StreamSe_Play(s32,s32,s32,s32),StreamSe_Stop(s32);
     extern s32 StreamSe_IsStopped(s32);
-    s32 scene = leaving ? 0 : Port_ModMenuAtmosphere();
-    s32 ambience = scene == 3 ? 1 : scene;
-    s32 previousAmbience = sPortSceneAudio == 3 ? 1 : sPortSceneAudio;
-    s32 stream = ambience == 1 ? 0x10BDB : 0x10BDD;
-
-    if (scene != sPortSceneAudio) {
-        if (previousAmbience && ambience != previousAmbience) StreamSe_Stop(0);
-        if (scene) {
-            s32 track = scene == 2 ? 0x10B1C : 0x10B18;
-            if (scene == 3) {
-                s32 offset = PortSongs_FindOffsetByFile("story-saiyan-normalized.adx");
-                if (offset >= 0) track = PORT_BGM_FILE(offset);
-            }
-            Bgm_Play(track);
-            if (ambience != previousAmbience) StreamSe_Play(0, stream, 0x28, 0);
-        } else if (!leaving) {
-            Bgm_Play(0x10B16);
-        }
-        sPortSceneAudio = scene;
-        if (ambience != previousAmbience) sPortSceneRetry = 0;
+    s32 scene=leaving?0:Port_ModMenuAtmosphere();
+    s32 storyScene=scene==1||scene==3;
+    if(scene!=sPortSceneAudio){
+        if(sPortSceneAudio)StreamSe_Stop(0);
+        if(scene){Bgm_Play(scene==3?0xD48+65211:scene==1?0x10B18:0x10B1C);StreamSe_Play(0,storyScene?0x10BDB:0x10BDD,0x28,0);}
+        else if(!leaving&&sPortSceneAudio)Bgm_Play(0x10B16);
+        sPortSceneAudio=scene;sPortSceneRetry=0;
     }
-    if (scene && ++sPortSceneRetry >= 120) {
-        sPortSceneRetry = 0;
-        if (StreamSe_IsStopped(0)) StreamSe_Play(0, stream, 0x28, 0);
-    }
+    if(scene&&++sPortSceneRetry>=120){sPortSceneRetry=0;if(StreamSe_IsStopped(0))StreamSe_Play(0,storyScene?0x10BDB:0x10BDD,0x28,0);}
 }
 
 static s32 MainMenu_PortModes(void) {
@@ -859,6 +884,7 @@ static s32 MainMenu_PortModes(void) {
        Neutralising Flash input must not make our result wait on the hidden menu. */
     if (!Port_ModMenuActive() && (!(gMainMenu->flash[0].flags & MFLASH_PAD) || !(gMainMenu->flags & MAINMENU_STARTED))) return 0;
     if (Port_NetSession()) { MainMenu_PortSceneAudio(1);Port_ModMenuReset(); return 0; }
+    if(PrivateSession_Tick(gPad[0].held,gPad[0].pressed))return 1;
     Port_NativeOptionsTick();
     Port_ModMenuSetBalls(gSaveData->unlockFlags & 127);
     was = Port_ModMenuActive();
@@ -869,6 +895,7 @@ static s32 MainMenu_PortModes(void) {
         extern void Voice_StopWithLip(void);
         Voice_StopWithLip(); gMainMenu->voiceLine = -1;
     }
+    if(result>=220 && result<226){PrivateSession_Start(result-220,0);return 1;}
     if(result>=200){
         switch(result){
         case 200:MAINMENU_CHOOSE(49);break;
@@ -916,6 +943,7 @@ s32 MainMenu_Run(s32 section) {
     }
 #endif
 #ifdef PORT
+    Bardock_MenuVoice(0);
     sPortQuitToTitle=0;Port_ModMenuEnterMain();
 #endif
     MainMenu_Init(section);
@@ -944,15 +972,30 @@ s32 MainMenu_Run(s32 section) {
         if (ColorFade_IsInDone()) {
             if (!(gMainMenu->flags & MAINMENU_GREETED) && (gMainMenu->flash[0].flags & MFLASH_PAD)) {
                 gMainMenu->flags |= MAINMENU_GREETED;
-                gMainMenu->guide = Rand_Range(4);
-                if ((gSaveData->unlockFlags & 0x7F) == 0x7F) {
-                    gMainMenu->voiceLine = gMainMenu->guide + 0x3C;
-                } else {
-                    gMainMenu->voiceLine = gMainMenu->guide + 0xC;
+#ifdef PORT
+                if (Port_ModMenuActive() && getenv("BT3_ESENCIA_INTERFACE")) {
+                    /* The same Bardock voice used by Character Reference; leave the legacy subtitle unset. */
+                    gMainMenu->voiceLine = -1;
+                    /* The home-screen dialogue scheduler owns the voice channel. */
+                } else
+#endif
+                {
+                    gMainMenu->guide = Rand_Range(4);
+                    if ((gSaveData->unlockFlags & 0x7F) == 0x7F) {
+                        gMainMenu->voiceLine = gMainMenu->guide + 0x3C;
+                    } else {
+                        gMainMenu->voiceLine = gMainMenu->guide + 0xC;
+                    }
+                    Voice_PlayWithSubtitle(gMainMenu->subtitles, MAINMENU_VOICE_BASE, gMainMenu->voiceLine);
                 }
-                Voice_PlayWithSubtitle(gMainMenu->subtitles, MAINMENU_VOICE_BASE, gMainMenu->voiceLine);
             }
         }
+#ifdef PORT
+        Bardock_MenuVoice((gMainMenu->flags & MAINMENU_GREETED) &&
+                          !(gMainMenu->flags & MAINMENU_LEAVING) &&
+                          !ColorFade_IsFadingOut() && !ColorFade_IsOutDone() &&
+                          Port_BardockAtHome());
+#endif
         if (ColorFade_IsFadingOut()) {
             Voice_FadeOutStep(0);
             Bgm_FadeOutStep();
@@ -983,6 +1026,7 @@ s32 MainMenu_Run(s32 section) {
         Port_ModesShow(NULL);
     }
     sPortModes = 0;
+    Bardock_MenuVoice(0);
     MainMenu_PortSceneAudio(1);
     Port_ModMenuReset();
 #endif

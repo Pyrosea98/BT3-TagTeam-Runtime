@@ -324,17 +324,6 @@ void EftShot_Start(EftHStartArg *arg) {
     EftHSlot *s = EftShot_GetSlot(arg->chr, arg->slot);
     EftHTaskClass *cls;
     EftHTask *group;
-    s32 effectSlot = arg->slot;
-#ifdef PORT
-    {
-        extern int Port_StoryManualUltimateActive(int);
-        if (arg->slot == 4 && Port_StoryManualUltimateActive(arg->chr)) {
-            EftHChar *chr = &gEftShot->chars[arg->chr];
-            effectSlot = EFT_H_STORY_ULTIMATE_SLOT;
-            s = &chr->slot[effectSlot];
-        }
-    }
-#endif
 
     if (s == NULL) {
         return;
@@ -363,7 +352,7 @@ void EftShot_Start(EftHStartArg *arg) {
     if (s->param->kind == 0) {
         s->param->life = 60;
     }
-    EftShot_SetCurSlot(arg->chr, effectSlot);
+    EftShot_SetCurSlot(arg->chr, arg->slot);
     EftTechEvt_Start(s, EftShot_GetLeadTime(s), s->param->life);
     BtlTaskList_AddTail(group->children, cls, s);
 }
@@ -1889,6 +1878,34 @@ extern s32 EftAnimPart_SetDelay(void *obj, f32 v);
 extern s32 EftAnimPart_SetHold(void *obj, f32 v);
 extern s32 EftAnimPart_SetFade(void *obj, f32 v);
 
+#ifdef PORT
+/* Animated energy cores whose authored volume can deform ground. The emitter
+ * index refers to group 14 of that technique's effect pack. */
+static int terrain_sphere_emitter(EftSet *set, s32 actor, s32 emitter) {
+    static const struct {
+        s16 technique;
+        u8 slot;
+        u8 effectType;
+        u8 emitter;
+    } profiles[] = {
+        {614, 4, 2, 0}, /* Frieza: Death Ball */
+        {698, 4, 2, 3}, /* Turles: Meteor Burst */
+    };
+    const EftHSlot *owner = set->owner;
+    unsigned i;
+
+    if (!owner)
+        return 0;
+    for (i = 0; i < sizeof(profiles) / sizeof(profiles[0]); ++i) {
+        if (emitter == profiles[i].emitter && owner == EftShot_GetSlot(actor, profiles[i].slot) &&
+            owner->param && owner->param->id == profiles[i].technique &&
+            owner->param->type == profiles[i].effectType)
+            return profiles[i].technique;
+    }
+    return 0;
+}
+#endif
+
 /* Type 14. */
 /* Matching note: the resource pointer is built in two statements (`res = base; res += index * size;`), as in
    EftEmit_SpawnType16. Written as one expression the sum and the product exchange v1 / a2 (16 instructions). */
@@ -1918,6 +1935,14 @@ void EftEmit_SpawnType14(EftSet *set, EftSetHandles *handles, s32 flags, s32 typ
                 }
                 Vec4_Copy((Vec4 *)&arg.dir, dir);
                 H(n) = EftAnimPart_Create(&arg);
+#ifdef PORT
+                {
+                    const int technique = terrain_sphere_emitter(set, chr, idx);
+                    extern void Port_EftAnimPartSetTerrainSphere(void *, int);
+                    if (technique)
+                        Port_EftAnimPartSetTerrainSphere(H(n), technique);
+                }
+#endif
                 EftAnimPart_SetDelay(H(n), part->unk5);
                 EftAnimPart_SetHold(H(n), part->unk6);
                 EftAnimPart_SetFade(H(n), part->unk7);

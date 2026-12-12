@@ -1,6 +1,6 @@
 #include "common.h"
 #ifdef PORT
-extern void Port_StoryCh2KrillinFallTrace(void *, const char *);
+#include "mod_grab_interrupt.h"
 #endif
 #include "battle/btl_char_action.h"
 
@@ -1178,31 +1178,28 @@ void BtlAct_UpdateTimers(BtlActChr *chr) {
 void BtlAct_Update(BtlActChr *chr) {
     BtlActState *act = &chr->act;
     BtlActHandler *tbl = gBtlActHandlers;
-#ifdef PORT
-    extern int Port_StoryMoonLaunchPending(s32 obj);
-    s32 moonLaunch = -1;
-
-    if (BtlAct_IsTechniqueId(act->request) && Port_StoryMoonLaunchPending(chr->objId)) {
-        moonLaunch = act->request;
-    }
-#endif
 
     BtlChar_SetStage(chr, 4);
+#ifdef PORT
+    extern int Port_Case07ConsumeRelease(int, int);
+    extern int Port_FighterObjId(int);
+    if (Port_Case07ConsumeRelease(chr->player, Port_FighterObjId(chr->player)) ||
+        Port_GrabInterrupted(chr->player)) {
+        BtlAct_ClearQueue(chr);
+        BtlAct_Request(chr, 0xB);
+    } else
+#endif
     if (tbl[act->current] != NULL) {
         tbl[act->current](chr, BTLACT_PHASE_DECIDE);
     }
     BtlAct_CheckForced(chr);
-#ifdef PORT
-    if (moonLaunch != -1 && !BtlChar_IsDead(chr) && act->request != moonLaunch) {
-        extern void Port_Dbg3(const char*, int, int, int, int);
-        Port_Dbg3("story moon launch restored", chr->player, act->current, act->request, moonLaunch);
-        act->request = moonLaunch;
-    }
-#endif
     if (act->request != -1) {
         if (tbl[act->current] != NULL) {
             tbl[act->current](chr, BTLACT_PHASE_LEAVE);
         }
+#ifdef PORT
+        Port_GrabClearInterruption(chr->player);
+#endif
         BtlChar_ApplyRootYaw(chr);
         act->current = act->request;
         act->request = -1;
@@ -1235,18 +1232,9 @@ void BtlAct_Update(BtlActChr *chr) {
     chr->holdAction = 0;
     if (gBtlActHandlers[act->current] != NULL) {
         gBtlActHandlers[act->current](chr, BTLACT_PHASE_RUN);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "handler-return");
-#endif
     }
     BtlAct_UpdateGauges(chr);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-gauges");
-#endif
     BtlAct_UpdateTimers(chr);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-timers");
-#endif
 }
 
 /* Action 1 (forced by flag 0xEF): plays motions 0x180 -> 0x181 in place; flag 0xF0 ends it (to action 0xB). */

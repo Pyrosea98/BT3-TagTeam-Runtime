@@ -414,8 +414,14 @@ void Snd_SendBank(SndBank *bank, s32 sync) {
     Dma_SendToIop(bank->hdIop, bank->hd, bank->hdSize);
     Dma_SendToIop(bank->seqIop, bank->seq, bank->seqSize);
     if (sync) {
+#ifdef PORT
+        /* The PC driver reads host memory synchronously. A modded bank can exceed the
+           console's fixed IOP staging buffer, so send directly from its live body. */
+        Snd_SpuTransfer(bank->body, bank->spuAddr, bank->bodySize);
+#else
         Dma_SendToIop(gSndMgr->iopBuf, bank->body, bank->bodySize);
         Snd_SpuTransfer(gSndMgr->iopBuf, bank->spuAddr, bank->bodySize);
+#endif
         Snd_SpuTransferWait();
     } else {
         bank->uploading = 0;

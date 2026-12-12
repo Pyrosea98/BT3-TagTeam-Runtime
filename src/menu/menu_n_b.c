@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "ultimate_deck.h"
+#include "sys/color_fade.h"
+#endif
 #include "menu/menu_n.h"
 #include "sys/pad.h"
 
@@ -393,6 +397,33 @@ s32 UbzSel_Run(void) {
         UbzSel_UpdateVoice();
         UbzSel_Draw();
         ColorFade_Draw();
+#ifdef PORT
+        UltimateDeckList list = {0};
+        s32 row;
+
+        list.active = gUbzSel->step == 0;
+        list.selection = gUbzSel->cursor[0];
+        list.playerPlace = 0;
+        for (row = 0; row < N_COURSE_NUM; ++row) {
+            list.item[row] = gSaveData->course[row].cleared;
+            list.detail[row] = gSaveData->course[row].score * 100;
+        }
+        list.phase = gUbzSel->step;
+        if (Voice_GetStat(0) != N_VOICE_IDLE) list.speech = 1 + gUbzSel->voiceLine;
+        if (!list.active) {
+            NCourse *course = &gUbzSel->course[list.selection];
+            list.bestRank = gSaveData->course[list.selection].rank;
+            for (row = 0; row < 3; ++row) list.time[row] = gSaveData->course[list.selection].time[row];
+            for (row = 0; row < 8; ++row) {
+                NFoe *foe = &gUbzSel->foe[course->foe[row]];
+                if (foe->chara == N_NONE) break;
+                list.foes[list.foeCount] = foe->chara;
+                list.foeCostumes[list.foeCount++] = foe->color;
+            }
+        }
+        Port_UltimateDeckList(&list);
+        Port_UltimateDeckPublish(ULTIMATE_DISC_COURSES, gColorFade.a);
+#endif
         Gfx_EndFrame(1);
         Dma_Flush();
         File_Stub264D90();
@@ -420,6 +451,10 @@ s32 UbzSel_Run(void) {
     if (result) {
         UbzSel_SetupBattle();
     }
+#ifdef PORT
+    Port_UltimateDeckPublish(ULTIMATE_DECK_NONE, 0);
+    Port_UltimateDeckList(NULL);
+#endif
     UbzSel_Term();
     Dma_ResetBuffers();
     return result;

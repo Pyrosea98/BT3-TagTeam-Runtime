@@ -24,6 +24,9 @@ MisSel *gMisSel = NULL; /* 0x3B7360 */
  */
 s32 gMisSelFaceTex[MISSEL_ROWS] = { 19, 22, 23, 24, 25 }; /* 0x3B7368..0x3B737C */
 
+#ifdef PORT
+#include "mission100_publish.inc"
+#endif
 /* Shows a mission's rank letter on its row, and enlarged when the row is under the cursor. */
 void MisSel_SetRank(s32 row, s32 rank) {
     MFlashRef ref;
@@ -493,6 +496,9 @@ s32 MisSel_Run(s32 section) {
         MisSel_Update();
         MisSel_UpdateVoice();
         MisSel_Draw();
+#ifdef PORT
+        mission100_publish();
+#endif
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -521,6 +527,9 @@ s32 MisSel_Run(s32 section) {
     if (result) {
         MisSel_SetupBattle();
     }
+#ifdef PORT
+    Port_Mission100Publish(NULL);
+#endif
     MisSel_Term();
     Dma_ResetBuffers();
     return result;

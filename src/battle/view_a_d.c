@@ -7,6 +7,7 @@
 #include "sys/heap.h"
 #ifdef PORT
 #include "plat_beta8.h"
+#include "sys/pad.h"
 #include "mod_select.h"
 #include "mod_preview_frame.h"
 #include "plat_stages.h"
@@ -14,10 +15,15 @@
 static int sChrViewFitPending,sChrViewFitChara;
 static int sChrViewDynamic;
 static int sChrViewTournament;
+extern int Port_WorldStage(int final);
+extern unsigned Port_GameBigAlloc(int size);
+extern void Port_Dbg3(const char *,int,int,int,int);
 void Port_ChrViewTournament(int on){sChrViewTournament=on;}
-static s32 sStagePreviewSize;
+static s32 sStagePreviewSize,sStagePreviewLoading,sStagePreviewGero;
 static void *sStagePreviewBuffer; /* transferred to the viewer resource; Heap_Free owns cleanup */
 static int sStagePreviewFile=-1,sStagePreviewId=-1;static float sStagePreviewAngle,sStagePreviewPitch;
+extern int strcmp(const char *,const char *);
+extern f32 Mathf_Sin(f32);
 extern void BtlRes_FreeSingle(void *);
 extern void Port_StageSurfacePreviewInit(s32 size);
 extern void Port_StageSurfacePreviewDraw(void);
@@ -286,24 +292,41 @@ s32 ChrView_StepLoadStage(ChrViewJob *job) {
     ChrViewCommon *res = (ChrViewCommon *)gCommonRes->unk20;
 
     switch (job->state) {
-    case 0:
-        res->stage = File_Request3(
+    case 0: {
+        int file = CHRVIEW_FILE_STAGE;
+        void *buffer = NULL;
 #ifdef PORT
- sStagePreviewFile>=0?sStagePreviewFile:sChrViewTournament?
- (sChrViewTournament==4&&PortStages_Find("Other World Tournament")>=0?0xD48+70000+PortStages_Find("Other World Tournament")-PORT_STAGE_FIRST:1142+TT_ThemeStage(sChrViewTournament-1,-1)):
+        if (sStagePreviewFile >= 0) {
+            file = sStagePreviewFile;
+            buffer = sStagePreviewBuffer;
+            sStagePreviewBuffer = NULL;
+        } else if (sChrViewTournament) {
+            int stage = TT_ThemeStage(sChrViewTournament-1,-1);
+            if (sChrViewTournament == 1) {
+                stage = Port_WorldStage(0);
+            } else if (sChrViewTournament == 2) {
+                int island = PortStages_GrandTournamentIsland();
+                if (island >= 0) stage = island;
+            } else if (sChrViewTournament == 4) {
+                int other = PortStages_Find("Other World Tournament");
+                if (other >= 0) stage = other;
+            }
+            file = stage>=PORT_STAGE_FIRST ? 0xD48+70000+stage-PORT_STAGE_FIRST : 1142+stage;
+            if (stage >= PORT_STAGE_FIRST) {
+                int size = File_GetSize(file);
+                if (size > 0x6CB800) buffer = (void *)Port_GameBigAlloc(size);
+                if (size <= 8 || (size > 0x6CB800 && buffer == NULL)) {
+                    stage = TT_ThemeStage(sChrViewTournament-1,-1);
+                    file = 1142+stage;
+                }
+            }
+            Port_Dbg3("Tournament character select kind/stage/file",sChrViewTournament-1,stage,file,0);
+        }
 #endif
- CHRVIEW_FILE_STAGE,
-#ifdef PORT
- sStagePreviewBuffer,
-#else
- NULL,
-#endif
- 0);
-#ifdef PORT
-        sStagePreviewBuffer=NULL;
-#endif
+        res->stage = File_Request3(file,buffer,0);
         job->state++;
         break;
+    }
     case 1:
         return File_UpdateRequests() != 0;
     default:
@@ -390,6 +413,8 @@ static f32 ChrView_FootBottom(u8 *obj,u8 *part,s32 node,f32 bodyHeight){
 #endif
 
 /* One frame of the viewer: camera from pad 0, objects, then the stage, the model and the scene are drawn. */
+static int refStreetActive;
+static void refHostPose(void);
 void ChrView_Update(void) {
     View *view;
 
@@ -401,6 +426,7 @@ void ChrView_Update(void) {
         gBtlStage->flags |= 1;
     }
     BtlObj_UpdateAll();
+    if(refStreetActive)refHostPose();
 #ifdef PORT
     /* Bounds are meaningful only after the new model is visible and its pose was updated.
        Donor/voice ids cannot describe the dimensions of an added giant. Fit once, not every frame. */
@@ -464,15 +490,23 @@ void ChrView_Update(void) {
         Dbg_ProfMark(gBattleProf);
         Gfx_MarkPass(1);
         StgModel_Cull(view);
-        StgModel_Draw(view);
+        if (!refStreetActive) StgModel_Draw(view);
         Dbg_ProfColor(gBattleProf, 0x80FF4040);
         Dbg_ProfMark(gBattleProf);
         Gfx_MarkPass(3);
-        StgFx_DrawPreNoCheck();
+        if (!refStreetActive) StgFx_DrawPreNoCheck();
         Dbg_ProfColor(gBattleProf, 0x80FFFFFF);
         Dbg_ProfMark(gBattleProf);
         Gfx_MarkPass(2);
-        BtlObjDraw_Draw();
+        if (refStreetActive) {
+            extern void BtlObjLight_GetDir(Vec4*), BtlObjLight_GetColor(Vec4*);
+            extern void BtlObjLight_SetDir(Vec4*), BtlObjLight_SetColor(Vec4*);
+            Vec4 beforeDir,beforeColor,sun={-.63f,-.65f,.43f,1},highlight={3,3,4,12};
+            BtlObjLight_GetDir(&beforeDir);BtlObjLight_GetColor(&beforeColor);
+            BtlObjLight_SetDir(&sun);BtlObjLight_SetColor(&highlight);
+            BtlObjDraw_Draw();
+            BtlObjLight_SetDir(&beforeDir);BtlObjLight_SetColor(&beforeColor);
+        } else BtlObjDraw_Draw();
         Dbg_ProfColor(gBattleProf, 0x8040FF40);
         Gfx_MarkPass(0);
         Dbg_ProfMark(gBattleProf);
@@ -500,7 +534,7 @@ s32 ChrView_IsVisible(void) {
 }
 
 /* Starts the viewer: two model buffers, the battle object, stage and scene modules, the backdrop, a fade in. */
-void ChrView_Init(void) {
+static void ChrView_Begin(void) {
 #ifdef PORT
     sChrViewFitPending=0;
 #endif
@@ -533,7 +567,9 @@ void ChrView_Init(void) {
     memset(job, 0, sizeof(ChrViewJob));
     job->step = ChrView_StepLoadStage;
     Job_Push((Job *)job);
-    Load_RunBlocking();
+}
+
+static void ChrView_Finish(void) {
     StgModel_InitStage();
     StgAmb_Term();
     StgFx_Init();
@@ -546,7 +582,16 @@ void ChrView_Init(void) {
     {
         BtlScene_Init(8);
     }
+#ifdef PORT
+    if (sStagePreviewFile < 0)
+#endif
     Fade_Start(0, 1, 1.0f);
+}
+
+void ChrView_Init(void) {
+    ChrView_Begin();
+    Load_RunBlocking();
+    ChrView_Finish();
 }
 
 /* Ends the viewer and frees everything ChrView_Init set up, the backdrop file included. */
@@ -588,7 +633,28 @@ void ChrView_Term(void) {
 
 #ifdef PORT
 /* One real stage resource at a time; no fighter, AI, physics loop or per-card renderers. */
-void Port_StagePreviewEnd(void){if(sStagePreviewId>=0&&gChrView)ChrView_Term();sStagePreviewId=-1;sStagePreviewFile=-1;}
+void Port_StagePreviewCancelPending(void) {
+    if (!sStagePreviewLoading) return;
+    ChrViewCommon *res = (ChrViewCommon *)gCommonRes->unk20;
+    extern void Port_FileKeepRequestBuffer(void *);
+    Port_FileKeepRequestBuffer(res->stage);
+    File_CancelRequests();
+    Job_Clear();
+    Heap_Free(res->stage);
+    res->stage = NULL;
+    Heap_Free(gChrView);
+    gChrView = NULL;
+    BtlObj_Term();
+    OrbitCam_Term();
+    sStagePreviewLoading = 0;
+    sStagePreviewId = sStagePreviewFile = -1;
+}
+
+void Port_StagePreviewEnd(void) {
+    Port_StagePreviewCancelPending();
+    if (sStagePreviewId >= 0 && gChrView) ChrView_Term();
+    sStagePreviewId = sStagePreviewFile = -1;
+}
 int Port_StagePreviewStep(int stage){
  extern int Port_IsAddedStage(int);extern float BtlStage_GetRadius(void);extern unsigned Port_GameBigAlloc(int);int file,size;float radius;
  if(stage<0||stage==35){Port_StagePreviewEnd();return 0;}
@@ -604,11 +670,336 @@ int Port_StagePreviewStep(int stage){
    sStagePreviewBuffer=(void *)Port_GameBigAlloc(size);
    if(!sStagePreviewBuffer)return 0;
   }
-  sStagePreviewFile=file;sStagePreviewSize=size;ChrView_Init();sStagePreviewId=stage;sStagePreviewAngle=3.14159f;
-  gChrView->stageOn=1;gChrView->visible=1;
-  OrbitCam_SetFloorClamp(0);OrbitCam_SetPadLocked(1);radius=BtlStage_GetRadius();if(!(radius>50&&radius<100000))radius=400;radius*=.55f;sStagePreviewPitch=-.25f;if(stage==20||stage==21){radius*=1.6f;sStagePreviewPitch=-.45f;}
-  OrbitCam_SetTarget(0,-radius*((stage==20||stage==21)?.45f:.15f),0);OrbitCam_SetDist(radius);OrbitCam_SetDistRange(radius,radius);
+  sStagePreviewFile=file;
+  sStagePreviewSize=size;
+  sStagePreviewId=stage;
+  sStagePreviewLoading=1;
+  ChrView_Begin();
+  return 0;
  }
- sStagePreviewAngle+=.0015f;OrbitCam_SetAngles(sStagePreviewPitch,sStagePreviewAngle,0);ChrView_Update();return 1;
+ if (sStagePreviewLoading) {
+  if (Job_Run()) return 0;
+  ChrView_Finish();
+  sStagePreviewLoading=0;
+  sStagePreviewAngle=3.14159f;
+  gChrView->stageOn=1;gChrView->visible=1;
+  OrbitCam_SetFloorClamp(0);
+  OrbitCam_SetPadLocked(1);
+  radius=BtlStage_GetRadius();
+  if(!(radius>50&&radius<100000))radius=400;
+  sStagePreviewGero = strcmp(PortStages_File(stage), "Laboratorio_Gero.unk") == 0;
+  if (sStagePreviewGero) {
+   /* Frame the exterior entrance to the right of the selector cards, at every map scale. */
+   const float scale = radius / 1030.f;
+   sStagePreviewAngle = 0.f;
+   sStagePreviewPitch = 0.f;
+   OrbitCam_SetTarget(-115.f * scale,-144.f * scale,260.f * scale);
+   radius = 362.f * scale;
+  } else if (strcmp(PortStages_File(stage), "Grand_Tournament_Island.unk") == 0) {
+   sStagePreviewAngle = 2.48f;
+   sStagePreviewPitch = -.47f;
+   const float islandScale=radius/1030.f;
+   OrbitCam_SetTarget(-100.f*islandScale,-135.f*islandScale,75.f*islandScale);
+   radius = 1090.f*islandScale;
+  } else {
+   radius *= .55f;
+   sStagePreviewPitch = -.25f;
+   if (stage == 20 || stage == 21) {
+    radius *= 1.6f;
+    sStagePreviewPitch = -.45f;
+   }
+   OrbitCam_SetTarget(0,-radius*((stage==20||stage==21)?.45f:.15f),0);
+  }
+  OrbitCam_SetDist(radius);
+  OrbitCam_SetDistRange(radius,radius);
+ }
+ sStagePreviewAngle += sStagePreviewGero ? .009f : .0015f;
+ OrbitCam_SetAngles(sStagePreviewPitch,sStagePreviewGero ? Mathf_Sin(sStagePreviewAngle)*.065f : sStagePreviewAngle,0);
+ ChrView_Update();
+ return 1;
 }
 #endif
+
+
+#ifdef PORT
+/* Sim Dragon owns this viewer for one day screen. Load its stage and actor
+   before the menu starts its asynchronous round portraits. */
+static f32 simHeight;
+static int simActor = -1, simSlot = -1, simPose = -1, simTicks;
+static int visitFace = -1, visitObj = -1;
+static ChrViewFile visitFiles[3];
+static Vec4 visitCenter;
+static int visitFrames;
+static f32 visitSole;
+extern int Port_SimReadModel(int face, int *size);
+extern int Port_SimClock(void);
+extern void Port_SimTiming(int face,int stage,int elapsed);
+
+static void SimVisitClear(void) {
+    if (visitObj >= 0) BtlObj_Destroy(visitObj);
+    visitObj = -1;
+    BtlRes_FreeSingle(visitFiles);
+}
+
+enum { SIM_KARIN_TOWER = 0x7000, SIM_EARTH = 0x7001 };
+
+static int SimVisitStage(int face,int event) {
+    if (face == 0) {
+        for (int id=PORT_STAGE_FIRST; id<PORT_STAGE_FIRST+PortStages_Count(); ++id)
+            if (!strcmp(PortStages_File(id),"King_Kai_Planet.unk")) return id;
+        return 7;
+    }
+    if (face == 1) return SIM_KARIN_TOWER;
+    if (face == 5) return 5;
+    if (face == 4) return event == 33 ? 8 : 5;
+    if (face == 2 || face == 3 || face == 6) return 12;
+    if (face == 8) return 19;
+    if (face == 9) return 7;
+    return 22;
+}
+
+static int simEarthUnavailable;
+static f32 simOrbit;
+
+static void SimChangeMap(int stage) {
+    if (sStagePreviewId == stage) return;
+    int size = 0, file = SIM_EARTH;
+    void *next;
+    if (stage == SIM_EARTH) {
+        if (simEarthUnavailable) return;
+        next = (void *)Port_SimReadModel(-1,&size);
+        if (!next) { simEarthUnavailable = 1; return; }
+        simOrbit = 0.f;
+    } else {
+        file = stage == SIM_KARIN_TOWER ? CHRVIEW_FILE_STAGE :
+            stage >= PORT_STAGE_FIRST ? 0xD48+70000+stage-PORT_STAGE_FIRST : 1142+stage;
+        size = File_GetSize(file);
+        if (size <= 8) return;
+        next = (void *)Port_GameBigAlloc(size);
+        if (!next) return;
+        File_LoadSync(file,next,0);
+    }
+    ChrViewCommon *res = (ChrViewCommon *)gCommonRes->unk20;
+    StgAmb_Term();
+    Port_StageSurfacePreviewTerm();
+    StgFx_Term();
+    BtlStage_Term();
+    Dma_ResetBuffers();
+    Heap_Free(res->stage);
+    res->stage = next;
+    sStagePreviewId = stage;
+    sStagePreviewFile = file;
+    sStagePreviewSize = size;
+    StgModel_InitStage();
+    StgFx_Init();
+    Port_StageSurfacePreviewInit(size);
+    StgAmb_Init();
+}
+
+static void SimVisit(int face,int event,int action) {
+    int stage = face < 0 && action == 3 ? SIM_EARTH : SimVisitStage(face,event);
+    if (face == visitFace) {
+        SimChangeMap(stage);
+        return;
+    }
+    int start = Port_SimClock();
+    SimVisitClear();
+    visitFace = face;
+    SimChangeMap(stage);
+    visitCenter.x = visitCenter.z = 0;
+    visitFrames = 0;
+    visitSole = 0;
+    if (face >= 0 && sStagePreviewId == 8) {
+        extern int BtlStage_GetStartPlace(int,Vec4 *,Vec4 *,int);
+        Vec4 rot;
+        BtlStage_GetStartPlace(0,&visitCenter,&rot,0);
+    }
+    if (face >= 0) {
+        int chara = face == 0 ? 208 : face == 4 ? 187 : face == 5 ? 280 : face == 9 ? 58 : -1;
+        if (chara >= 0) {
+            BtlRes_LoadSingle(1,visitFiles,ChrView_GetModelFile(chara,0,0));
+            while (!File_UpdateRequests()) {}
+        } else {
+            visitFiles[0].buf = (void *)Port_SimReadModel(refStreetActive && face==6 ? 106 : face,&visitFiles[0].size);
+            visitFiles[0].id = 0x590;
+        }
+        if (visitFiles[0].buf) {
+            visitObj = BtlObj_Create(3,visitFiles,1);
+            if (visitObj >= 0) {
+                u8 *guest = BtlObj_Get(visitObj);
+                BTL_OBJ_FLAGS(guest) &= ~0x02000000;
+                BtlObjAnim_PlayModel(guest,7,face == 6 ? 1 : 2);
+            }
+        }
+    }
+    Port_SimTiming(face,sStagePreviewId,Port_SimClock()-start);
+}
+
+int Port_SimGuestVisible(void) { return visitObj >= 0 ? visitFace+1 : 0; }
+int Port_SimPaozBegin(int fighter, int costume) {
+    extern int BtlRes_Request(int,int,int,int), BtlObj_CreateChara(int);
+    extern unsigned Port_GameBigAlloc(int);
+    const int stage = 22, file = 1142 + stage;
+    const int size = File_GetSize(file);
+    if (size <= 8) return 0;
+    {
+        sStagePreviewBuffer = (void *)Port_GameBigAlloc(size);
+        if (!sStagePreviewBuffer) return 0;
+    }
+    sStagePreviewId = stage;
+    sStagePreviewFile = file;
+    sStagePreviewSize = size;
+    ChrView_Init();
+    simSlot = BtlRes_Request(0, ChrView_GetModelFile(fighter,costume,0),
+        Port_Beta8ResolveFile(fighter,costume,0,1,0x598+10*fighter),
+        Port_Beta8ResolveFile(fighter,costume,0,2,0x599+10*fighter));
+    if (simSlot >= 0) {
+        while (!File_UpdateRequests()) {}
+        simActor = BtlObj_CreateChara(simSlot);
+    }
+    if (simActor < 0) {
+        Port_StagePreviewEnd();
+        simSlot = -1;
+        return 0;
+    }
+    BTL_OBJ_FLAGS(BtlObj_Get(simActor)) &= ~0x02000000;
+    gChrView->stageOn = gChrView->visible = 1;
+    OrbitCam_SetFloorClamp(0);
+    OrbitCam_SetPadLocked(1);
+    StgAmb_Init();
+    simEarthUnavailable = 0;
+    simHeight = 0;
+    simPose = -1;
+    simTicks = 0;
+    return 1;
+}
+
+void Port_SimPaozDraw(int action,int face,int event) {
+    SimVisit(face,event,action);
+    if (face >= 0) action = -1;
+    extern void BtlObjAnim_PlayAuto(u8 *, int, int);
+    extern int BtlStage_ProbeGround(int,Vec4 *,void *);
+    extern f32 Port_WideFactor(void);
+    static int lastAction = -1;
+    u8 *obj = BtlObj_Get(simActor);
+    f32 *root = (f32 *)(obj+0x950);
+    f32 *bounds = (f32 *)(obj+0xAF4);
+    f32 height = bounds[4] - bounds[1];
+    if (!(height > 1 && height < 500)) height = 10;
+    if (action != lastAction) simTicks = 0;
+    lastAction = action;
+    int frame = simTicks++;
+    if (!simHeight && action < 0 && frame >= 4) simHeight = height;
+    if (simHeight) height = simHeight;
+    int motion = 0;
+    /* CH5 paired rush and Sonic Sway use the fighter's own motion bank. */
+    const int rush[] = {55,56,57}, sway[] = {403,404,405};
+    if (action == 0) motion = rush[(frame / 22) % 3];
+    if (action == 1) motion = sway[(frame / 22) % 3];
+    if (action == 2) motion = (frame / 38) % 2 ? 57 : 404;
+    if (action == 3) motion = 0x19;
+    if (action == 4) motion = 388;
+    if (action == 5) motion = frame < 38 ? 1 : 413;
+    if (simPose != motion) {
+        BtlObjAnim_PlayAuto(obj,motion,action==4?1:2);
+        simPose = motion;
+    }
+    extern int Port_Setting(const char *,int);
+    extern f32 BtlStage_GetRadius(void);
+    const int flying = action == 3;
+    const int reduced = flying && !Port_Setting("mod_title_motion",1);
+    const int lap = reduced ? 1440 : 840;
+    const f32 phase = (frame % lap) * (6.28318531f / lap);
+    f32 radius = BtlStage_GetRadius() * .32f;
+    if (!(radius > 80 && radius < 2000)) radius = 300;
+    root[0] = flying ? radius*Mathf_Sin(phase) : 0;
+    root[2] = flying ? radius*(1-Mathf_Sin(phase+1.5707963f)) : 0;
+    if (flying && sStagePreviewId == SIM_EARTH) {
+        unsigned held = Port_Pad(0)->held;
+        /* The central mainland stays in view for the whole circuit. */
+        f32 step = reduced ? .0028f : .0055f;
+        if (held & (PAD_UP|PAD_LSTICK_UP)) step *= 1.6f;
+        if (held & (PAD_DOWN|PAD_LSTICK_DOWN)) step *= .35f;
+        simOrbit += step;
+        if (simOrbit >= 6.28318531f) simOrbit -= 6.28318531f;
+        root[0] = 460.f*Mathf_Sin(simOrbit);
+        root[2] = 460.f*Mathf_Sin(simOrbit+1.5707963f);
+
+    }
+    if (visitObj >= 0) { root[0] = visitCenter.x+height*.78f; root[2] = visitCenter.z; }
+    Vec4 probe = {root[0],-1000,root[2],1};
+    struct {f32 x,y,z;u8 rest[0x24];} hit = {0};
+    BtlStage_ProbeGround(-1,&probe,&hit);
+    f32 ground = hit.y > -999 && hit.y < 10000 ? hit.y : 0;
+    root[1] = ground;
+    if (flying) {
+        /* Keep both the fighter and the chase camera above the stone spires. */
+        f32 ceiling = -radius*.85f;
+        root[1] = ground - height - 80.f;
+        if (sStagePreviewId == SIM_EARTH) ceiling = -120.f;
+        if (root[1] > ceiling) root[1] = ceiling;
+    }
+    *(f32 *)(obj+0x964) = action == 3 ? 1.5707963f-phase : -.45f;
+    if (flying && sStagePreviewId == SIM_EARTH) *(f32 *)(obj+0x964) = simOrbit+1.5707963f;
+    extern void BtlObjXf_Update(u8 *);
+    if (visitObj >= 0) {
+        u8 *guest = BtlObj_Get(visitObj);
+        f32 *p = (f32 *)(guest+0x950);
+        if ((visitFace == 1 || visitFace == 4) && visitFrames == 4) {
+            extern u8 *SimGuestNode(u8*,s32) __asm__("BtlObj_GetNode");
+            f32 *box = (f32 *)(guest+0xAF4);
+            f32 bottom = box[4];
+            if (visitFace == 4) {
+                u8 *left = SimGuestNode(guest,0xB), *right = SimGuestNode(guest,0xF);
+                if (left && right) {
+                    f32 lf = ChrView_FootBottom(guest,left,0xB,box[4]-box[1]);
+                    f32 rf = ChrView_FootBottom(guest,right,0xF,box[4]-box[1]);
+                    bottom = lf > rf ? lf : rf;
+                }
+            }
+            if (bottom < p[1] && bottom > p[1]-height*2) visitSole = p[1]-bottom;
+        }
+        ++visitFrames;
+        p[0] = visitCenter.x-height*.78f; p[2] = visitCenter.z;
+        probe.x = p[0]; probe.z = p[2]; probe.y = -1000;
+        BtlStage_ProbeGround(-1,&probe,&hit);
+        p[1] = (hit.y > -999 && hit.y < 10000 ? hit.y : ground) + visitSole;
+        if (visitFace == 8) p[1] -= 7.f;
+        *(f32 *)(guest+0x964) = 1.08f;
+        *(f32 *)(obj+0x964) = -1.08f;
+        BtlObjXf_Update(guest);
+    }
+    BtlObjXf_Update(obj);
+    f32 dist = height*2.8f;
+    /* Follow the tangent from above the canopy. Reduced motion keeps a
+       level, fixed bearing while the fighter still crosses the stage. */
+    if (flying) dist *= 1.45f;
+    f32 bearing = flying && !reduced ? 1.5707963f-phase+.32f : 3.14159265f;
+    if (flying && sStagePreviewId == SIM_EARTH) bearing = reduced ? 0.f : simOrbit+1.5707963f;
+    OrbitCam_SetAngles(flying ? -.24f : -.09f,bearing,0);
+    OrbitCam_SetTarget(root[0]+dist*.14f*Port_WideFactor(),root[1]-height*.52f,root[2]);
+    if (visitObj >= 0) {
+        f32 *box = (f32 *)(BtlObj_Get(visitObj)+0xAF4);
+        f32 h = box[4]-box[1];
+        if (h > height && h < 200) height = h;
+        dist = height*3.4f;
+        OrbitCam_SetTarget(visitCenter.x,ground-height*.36f,visitCenter.z);
+    }
+    OrbitCam_SetDistRange(dist,dist);
+    OrbitCam_SetDist(dist);
+    ChrView_Update();
+}
+
+#include "character_ref_scene.inc"
+
+void Port_SimPaozEnd(void) {
+    extern void BtlRes_Free(int);
+    SimVisitClear();
+    visitFace = -1;
+    if (simActor >= 0) BtlObj_Destroy(simActor);
+    if (simSlot >= 0) BtlRes_Free(simSlot);
+    simActor = simSlot = -1;
+    Port_StagePreviewEnd();
+}
+#endif
+

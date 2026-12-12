@@ -18,12 +18,20 @@ static void Port_GiantBodyDimensions(BobjObj*obj){
 }
 /* Keep unit OBB query axes and scaled half extents. World corners/bounds were
    already built by the scaled node matrix and must not be multiplied twice. */
+extern float Vec3_Length(Vec4*);extern void StgAabb_SetEmpty(BobjAabb*),ColBounds_AddSphere(BobjAabb*,Vec4*);
 static void Port_GiantBodyBoxes(BobjObj*obj){
  f32 f=Port_GiantScale(obj);BobjBodyPart*p;int i,j;
  if(f==1||!obj->body.parts)return;
+ StgAabb_SetEmpty(&obj->body.centerBox);
  for(p=obj->body.parts;;p++){
   p->box.unk10.x=p->box.local[0].x*f;p->box.unk10.y=p->box.local[0].y*f;p->box.unk10.z=p->box.local[0].z*f;
   for(i=0;i<3;i++)for(j=0;j<3;j++){((f32*)&p->box.axis[i])[j]/=f;p->box.mtx.m[i][j]/=f;}
+  /* Projectile tests read the sphere at part+0x20, independently of its OBB.
+     Rebuild from immutable local extents: never compound a previous frame's scale. */
+  {float x=p->box.unk10.x,y=p->box.unk10.y,z=p->box.unk10.z;
+   float radiusSq=(x*x+y*y)+z*z,radius=Vec3_Length(&p->box.unk10);
+   memcpy(p->unk30,&radius,4);memcpy(p->unk30+4,&radiusSq,4);}
+  ColBounds_AddSphere(&obj->body.centerBox,&p->center);
   if(p->flags&1)break;
  }
 }

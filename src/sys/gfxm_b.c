@@ -1138,7 +1138,8 @@ void GfxWater_Draw(void) {
     s32 hasLiquid = BtlStage_GetWaterLevel(&level);
 #ifdef PORT
     s32 stage = BtlStage_GetId();
-    hasLiquid = ENV_Liquid(stage, hasLiquid, level, &level);
+    extern f32 BtlStage_GetRadius(void);
+    hasLiquid = ENV_Liquid(stage, hasLiquid, level, BtlStage_GetRadius(), &level);
 #endif
     if (!hasLiquid) return;
     if (Battle_IsSplitScreen() && !DemoCam_IsActive() && gBtlCam->view->unk280 != 0) {

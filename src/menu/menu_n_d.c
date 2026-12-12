@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "ultimate_deck.h"
+#include "sys/color_fade.h"
+#endif
 #include "menu/menu_o.h"
 #include "sys/pad.h"
 
@@ -670,6 +674,52 @@ void UbResult_Input(s32 *result) {
     }
 }
 
+#ifdef PORT
+#include "ultimate_result_publish.inc"
+static void ultimate_publish_result(void) {
+    static const int phases[] = {ULTIMATE_INTRO, ULTIMATE_COUNT, ULTIMATE_PAGES, ULTIMATE_PAY, ULTIMATE_REWARD, ULTIMATE_LEAVE};
+    UltimateResultView v = {0};
+    s32 i;
+    v.phase = phases[gUbResult->step];
+    v.outcome = gUbResult->lose;
+    v.page = gUbResult->page;
+    v.pages = gUbResult->pageCount;
+    v.rank = gUbResult->score.rank;
+    v.rankVisible = v.phase != ULTIMATE_INTRO && (v.phase != ULTIMATE_COUNT || (gUbResult->pageDone != 0 && gUbResult->page >= gUbResult->pageCount));
+    v.record = gUbResult->newRecord;
+    v.choice = 0;
+    v.place = (gUbResult->kind == 0 ? UO_SAVE->rank + 1 : 0);
+    v.total = gUbResult->score.score * 100;
+    v.convert = gUbResult->score.points;
+    v.money = UO_SAVE->money;
+    v.time[0] = gUbResult->score.time[0]; v.time[1] = gUbResult->score.time[1]; v.time[2] = gUbResult->score.time[2];
+    if (Voice_GetStat(0) != UB_VOICE_IDLE_O) v.speech = 1 + gUbResult->voiceLine;
+    if (v.phase == ULTIMATE_REWARD) {
+        mission100_line(v.reward, sizeof v.reward, gUbResult->itemText, UbScore_GetRewardItem(gUbResult->kind ? 5 : 4));
+    }
+    if (v.page == 0) {
+        v.count = gUbResult->score.baseCount;
+        for (i = 0; i < v.count && i < 4; ++i) {
+            v.value[i] = gUbResult->score.base[i].value;
+            v.points[i] = gUbResult->score.base[i].pt * 100;
+        }
+    } else {
+        for (i = 0; i < 3 && (v.page - 1) * 3 + i < gUbResult->score.bonusCount; ++i) {
+            /* Same page offset as UbScore_SetPage, before the native Flash trigger. */
+            s32 index = (v.page - 1) * 3 + i;
+            mission100_line(v.bonus[i], sizeof v.bonus[i], gUbResult->text, gUbResult->score.bonus[index].value + 0x20);
+            v.points[i] = gUbResult->score.bonus[index].pt * 100;
+            ++v.count;
+        }
+    }
+    if (gUbResult->kind && v.outcome != 2)
+        v.foeCount = Port_UltimatePoolRoster(v.foes, v.costumes, 1);
+    else
+        ultimate_result_opponents(&v);
+    Port_UltimateResult(&v);
+}
+#endif
+
 /* The result screen of modes 27 and 30; always returns 1. */
 s32 UbResult_Run(s32 section) {
     s32 result = 1;
@@ -685,6 +735,10 @@ s32 UbResult_Run(s32 section) {
         UbResult_UpdateTalk();
         UbResult_Draw();
         ColorFade_Draw();
+#ifdef PORT
+        ultimate_publish_result();
+        Port_UltimateDeckPublish(gUbResult->kind == 0 ? ULTIMATE_DISC_RANK_RESULT : ULTIMATE_DISC_COURSE_RESULT, gColorFade.a);
+#endif
         Gfx_EndFrame(1);
         Dma_Flush();
         File_Stub264D90();
@@ -709,6 +763,10 @@ s32 UbResult_Run(s32 section) {
             UbResult_Input(&result);
         }
     }
+#ifdef PORT
+    Port_UltimateDeckPublish(ULTIMATE_DECK_NONE, 0);
+    Port_UltimateResult(NULL);
+#endif
     UbResult_Term();
     Dma_ResetBuffers();
     return result;

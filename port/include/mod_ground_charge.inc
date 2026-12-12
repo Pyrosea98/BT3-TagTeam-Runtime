@@ -1,6 +1,7 @@
 /* Owner: eft_a.c. Render actual solid octahedra and thin surface marks in native depth-sorted world space. */
 #include "mod_ground_charge.h"
 #include "mod_charge_atmosphere.h"
+#include "plat_stages.h"
 static GcaState sChargeAtmosphere;
 #include "mod_terrain_bridge.h"
 #include "mod_terrain_power.h"
@@ -21,12 +22,16 @@ extern void EftVram_GetCursor(int*,int*);
 extern void BtlStage_GetLightVecB(void*);
 extern float EftStage_GetTintScale(void);extern u8*BtlStage_GetLightColors(void);
 extern int Battle_GetStage(void);
+static int gc_atmosphere_stage(int stage) {
+ return GCA_StageAllowed(stage) || PortStages_ImportedArena(stage) == 1;
+}
+extern s32 Battle_GetRuleUnk10(void);
 extern void Port_EftGroundTriangle(s32*,s32*,s32*,EftVec*,EftVec*,EftVec*,EftVec*,EftVec*,EftVec*,s32,u64,int);
 /* Once before first-view upload, after gameplay effect allocations. No allocation during per-view drawing. */
 extern void Port_GroundTrace(const char*,int,int,int,int);
 void Port_GroundChargePrepare(void){int k,j,before,after,c,live=0;EftVec light;float len;static int trace;
  {extern void*Port_StoryStumpTexture(int);for(k=0;k<2;k++){void*entry=Port_StoryStumpTexture(k);sGcCapTex0[k]=0;if(entry){sGcCapTex[k].image=entry;sGcCapTex[k].tex0=*(u64*)((u8*)entry+0x30);sGcCapTex0[k]=EftVram_AddTex(sGcCapTex+k,1,0);}}}
- sGcTex0[0]=sGcTex0[1]=sGcTex0[2]=0;if(!sGroundCharge.quality)return;for(k=0;k<GC_MARKS;k++)live|=sGroundCharge.marks[k].live;if(!sGroundCharge.count&&!live&&!Port_TerrainStones(0))return;
+ sGcTex0[0]=sGcTex0[1]=sGcTex0[2]=0;if(!sGroundCharge.quality)return;for(k=0;k<GC_MARKS;k++)live|=sGroundCharge.marks[k].live;if(!sGroundCharge.count&&!live)return;
  BtlStage_GetLightVecB(&light);len=sqrtf(light.x*light.x+light.y*light.y+light.z*light.z);
  if(isfinite(len)&&len>.001f)sGcLight=(GcVec){light.x/len,light.y/len,light.z/len};
  {u8*colors=BtlStage_GetLightColors();sGcLightRgb=(GcVec){1,1,1};if(colors){sGcLightRgb=(GcVec){.65f+GC_Float(colors[8])/384.f,.65f+GC_Float(colors[9])/384.f,.65f+GC_Float(colors[10])/384.f};}}
@@ -47,10 +52,11 @@ static int sGcTickTrace,sGcDrawTrace,sGcTriangles,sGcClipped;
 extern void Vu0Cur_Push(void),Vu0Cur_Pop(void),Vu0Cur_LoadMtx(void*);
 extern void Port_EftSolidTriangle(s32*,s32*,s32*,EftVec*,EftVec*,EftVec*,EftVec*,EftVec*,EftVec*,s32);
 void Port_GroundChargeReset(void){GCA_Reset(&sChargeAtmosphere);Port_TerrainReset();memset(sTerrainCharged,0,sizeof(sTerrainCharged));memset(sTerrainChargePlan,0,sizeof(sTerrainChargePlan));memset(sTerrainChargePower,0,sizeof(sTerrainChargePower));GC_Reset(&sGroundCharge);Port_GroundMaterialReset();sGcTex0[0]=sGcTex0[1]=sGcTex0[2]=0;}
-void Port_GroundChargeTick(void){int q=Port_Setting("ground_charge_fx",0),stopped=BtlScene_IsTimeStopped();if(Port_NetActive()||BattleReplay_IsActive())q=0;GC_Step(&sGroundCharge,q,stopped);GCA_Step(&sChargeAtmosphere,q,stopped);
- Port_TerrainConfigure(Battle_GetStage(),q>0&&Port_GroundStageMaterial(Battle_GetStage())>=0);
+void Port_GroundChargeTick(void){int q=Port_Setting("ground_charge_fx",0),stopped=BtlScene_IsTimeStopped();int allowTerrain=!Port_NetActive()&&!BattleReplay_IsActive();
+ int local=Battle_GetMode()==0||Battle_GetMode()==6;
+ if(!allowTerrain)q=0;GC_Step(&sGroundCharge,q,stopped);GCA_Step(&sChargeAtmosphere,q,stopped);
+ Port_TerrainConfigure(Battle_GetStage(),allowTerrain&&(local?Battle_GetRuleUnk10()!=0:q>0)&&Port_GroundStageMaterial(Battle_GetStage())>=0);
  Port_TerrainSetMaterial(Battle_GetStage(),Port_GroundStageMaterial(Battle_GetStage()));
- if(q>0)Port_TerrainStonesTick(stopped);
  if(!stopped){int i;for(i=0;i<GC_ACTORS;i++){GcActor*a=sGroundCharge.actors+i;if(!a->live||a->fall){sTerrainCharged[i]=0;continue;}/* Small persistent pressure scar, then a gradual twelve-step excavation.
   * Keep Claude's surface/profile and the rising rocks; never a one-frame decal. */
  {extern long long Port_CharaPowerValue(int,int);float chargeRadius=TP_ChargeRadius(sTerrainChargePower[i],Port_CharaPowerValue(6,0));
@@ -99,7 +105,7 @@ static void gc_color_triangle(GcVec a,GcVec b,GcVec c,GcVec rgb,float light,floa
  plane=EftGfx_GetClipPlanes();for(i=0;i<5&&count;i++)count=ClipPoly_ClipPlane((EftGfxVert*)v,plane++,count);
  if(count<3){sGcClipped++;return;}ClipPoly_ProjectCur((void*)scr,stq,(EftGfxVert*)v,count);
  for(i=2;i<count;i++){int z=(int)(((long long)scr[0].z+scr[i-1].z+scr[i].z)/3)>>8;
- /* The Nimbus surface is closed. Avoid drawing its hidden back faces into the
+ /* Each Nimbus lobe is closed. Avoid drawing its hidden back faces into the
     effect order table and use opaque packets for the opaque surfaces. */
  if(sGcMaterialKind==-5){long long area=((long long)scr[i-1].x-scr[0].x)*(scr[i].y-scr[0].y)-((long long)scr[i-1].y-scr[0].y)*(scr[i].x-scr[0].x);if(area<=0)continue;}
  sGcTriangles++;Port_EftGroundTriangle((void*)scr,(void*)(scr+i-1),(void*)(scr+i),&v[0].col,&v[i-1].col,&v[i].col,stq,stq+i-1,stq+i,z,tex,sGcMaterialKind==-5&&alpha>=.999f);}
@@ -110,13 +116,10 @@ static void gc_triangle(GcVec a,GcVec b,GcVec c,float light,float alpha){gc_colo
 #define GC_DOMAIN(p,r) (sGcOrigin=(p),sGcRadius=(r))
 #include "mod_ground_mesh.h"
 void Port_GroundChargeAtmosphereTouch(int actor,long long power,int charging,int max,int eligible){
- extern int Port_StoryActive(void);
- static int seen[GC_ACTORS];
- if (Port_StoryActive() && power < GCA_STORY_THRESHOLD) power = 0;
- GCA_Touch(&sChargeAtmosphere,actor,power,charging,max,eligible&&GCA_StageAllowed(Battle_GetStage()));
+ static int seen[GC_ACTORS];GCA_Touch(&sChargeAtmosphere,actor,power,charging,max,eligible&&gc_atmosphere_stage(Battle_GetStage()));
  if(actor>=0&&actor<GC_ACTORS&&(charging||max)&&seen[actor]++<3)Port_GroundTrace("atmosphere(actor,strength,eligible,chargingMax)",actor,GCA_Power(power),eligible,charging+2*max);
 }
-int Port_GroundChargeSkyActive(void){if(!sGroundCharge.quality||!GCA_StageAllowed(Battle_GetStage())||Port_NetActive()||BattleReplay_IsActive())return 0;return GCA_Active(&sChargeAtmosphere);}
+int Port_GroundChargeSkyActive(void){if(!sGroundCharge.quality||!gc_atmosphere_stage(Battle_GetStage())||Port_NetActive()||BattleReplay_IsActive())return 0;return GCA_Active(&sChargeAtmosphere);}
 
 static void gc_story_tail_cap(void){extern int Port_StoryStumpInfo(int,float*);float q[7],len;GcVec c,u,v,n;int i,kind,old=sGcMaterialKind;
  for(kind=0;kind<2;kind++){
@@ -137,112 +140,52 @@ static void gc_story_tail_cap(void){extern int Port_StoryStumpInfo(int,float*);f
  gc_color_triangle(c,p,r,color,1,1);gc_color_triangle(c,r,p,color,1,1);}
  }sGcMaterialKind=old;
 }
-/* Trace the outside of the original body lobes along each ray from the centre.
-   One closed shell avoids overlapping depth-sorted faces and floating ribbons. */
-static GcVec gc_nimbus_vertex(GcVec center,float radius,float cy,float sy,float a,float b,int body)
-{
-    static const float lobes[][4]={
-        {-.65f,0,0,.65f},{.65f,0,0,.65f},{0,-.15f,.5f,.65f},
-        {0,-.1f,-.5f,.7f},{-.5f,-.1f,-.45f,.5f},{.5f,-.1f,-.45f,.5f}
-    };
-    float x=sinf(a)*cosf(b),y=-cosf(a),z=sinf(a)*sinf(b);
-    float outer=1.f;
-    int i;
-    for(i=0;body&&i<sizeof(lobes)/sizeof(lobes[0]);i++){
-        float lx=lobes[i][0],ly=lobes[i][1]/.38f,lz=lobes[i][2],lr=lobes[i][3];
-        float projection=x*lx+y*ly+z*lz;
-        float discriminant=projection*projection+lr*lr-lx*lx-ly*ly-lz*lz;
-        if(discriminant>0){
-            float exit=projection+sqrtf(discriminant);
-            if(exit>outer)outer=exit;
-        }
-    }
-    radius*=outer;
-    return (GcVec){center.x+radius*(cy*x+sy*z),center.y+radius*.38f*y,center.z+radius*(-sy*x+cy*z)};
+/* Closed cel-shaded lobes; surface spiral ribbons and bounded dissipating tail. */
+static void gc_cloud_lobe(GcVec center,float radius,float yaw,float alpha,int lat,int lon){
+ int row,j,k;float cy=cosf(yaw),sy=sinf(yaw);sGcNimbusCenter=center;sGcNimbusRadius=radius;
+ for(row=0;row<lat;row++)for(j=0;j<lon;j++){GcVec v[4],color={252,205,50};
+  for(k=0;k<4;k++){float a=(row+(k>=2))*3.14159265f/lat,b=(j+(k==1||k==2))*6.2831853f/lon,x=radius*sinf(a)*cosf(b),y=-radius*.38f*cosf(a),z=radius*sinf(a)*sinf(b);v[k]=(GcVec){center.x+cy*x+sy*z,center.y+y,center.z-sy*x+cy*z};}
+  gc_color_triangle(v[0],v[1],v[2],color,1,alpha);gc_color_triangle(v[0],v[2],v[3],color,1,alpha);
+ }
 }
-
-static void gc_nimbus_mesh(GcVec center,float radius,float cy,float sy,int body)
-{
-    enum { BODY_LON=24 };
-    const GcVec gold=body?(GcVec){252,205,50}:(GcVec){248,187,42};
-    GcVec rings[2][BODY_LON];
-    float latitude=0.f;
-    float lat_step=body?3.14159265f/10:3.14159265f/5;
-    float lon_step=body?6.2831853f/BODY_LON:6.2831853f/10;
-    int lat=body?10:5,lon=body?BODY_LON:10;
-    int row,j;
-
-    sGcNimbusCenter=center;
-    sGcNimbusRadius=radius;
-    for(row=0;row<=lat;row++,latitude+=lat_step){
-        GcVec *ring=rings[row&1],*prev=rings[(row+1)&1];
-        float longitude=0.f;
-        for(j=0;j<lon;j++,longitude+=lon_step)
-            ring[j]=gc_nimbus_vertex(center,radius,cy,sy,latitude,
-                row==0||row==lat?0.f:longitude,body);
-        if(!row)continue;
-        for(j=0;j<lon;j++){
-            int next=(j+1)%lon;
-            if(row>1)gc_color_triangle(prev[j],prev[next],ring[next],gold,1,1);
-            if(row<lat)gc_color_triangle(prev[j],ring[next],ring[j],gold,1,1);
-        }
-    }
+static GcVec gc_cloud_swirl_point(GcVec c,float radius,float yaw,float t,float edge){
+ float angle=t*8.5f,r=.035f+.61f*t,x,z,y,b;
+ angle+=edge*.025f/(r+.1f);x=r*cosf(angle);z=r*sinf(angle);b=sqrtf(1-r*r);
+ /* Tilt toward the rim so the spiral remains visible from the rescue lens. */
+ y=-b*.82f+z*.572f;z=b*.572f+z*.82f;
+ return (GcVec){c.x+radius*1.008f*(cosf(yaw)*x+sinf(yaw)*z),c.y+radius*.38f*1.008f*y,c.z+radius*1.008f*(-sinf(yaw)*x+cosf(yaw)*z)};
 }
-
-static void gc_story_nimbus(void)
-{
-    extern int Port_StoryNimbusInfo(float*),Port_StoryNimbusExhaustAge(void);
-    float q[5],cy,sy,age;
-    GcVec center;
-    int i,tick,old=sGcMaterialKind;
-    if(!Port_StoryNimbusInfo(q))return;
-    center=(GcVec){q[0],q[1],q[2]};
-    cy=cosf(q[4]);sy=sinf(q[4]);
-    sGcMaterialKind=-5;
-    gc_nimbus_mesh(center,q[3],cy,sy,1);
-
-    tick=Port_StoryNimbusExhaustAge();
-    age=(float)(tick&15)*.015625f;
-    for(i=0;i<4;i++,age+=.25f){
-        float back=q[3]*(1.12f+2.7f*age);
-        float side=q[3]*.30f*sinf(age*5.5f)*age;
-        float radius=q[3]*(.28f+.26f*age)*(1.f-age);
-        GcVec puff={center.x-sy*back+cy*side,center.y-q[3]*.6f*age,
-                    center.z-cy*back-sy*side};
-        gc_nimbus_mesh(puff,radius,cy,sy,0);
-    }
-    sGcMaterialKind=old;
+static void gc_story_nimbus(void){
+ extern int Port_StoryNimbusInfo(float*),Port_StoryRescueFxAge(void);float q[5];int l,j,old=sGcMaterialKind;GcVec center;
+ static const float lobes[7][4]={{0,0,0,1},{-.65f,0,0,.65f},{.65f,0,0,.65f},{0,-.15f,.5f,.65f},{0,-.1f,-.5f,.7f},{-.5f,-.1f,-.45f,.5f},{.5f,-.1f,-.45f,.5f}};
+ if(!Port_StoryNimbusInfo(q))return;sGcMaterialKind=-5;
+ for(l=0;l<7;l++){
+  center=(GcVec){q[0]+q[3]*(cosf(q[4])*lobes[l][0]+sinf(q[4])*lobes[l][2]),q[1]+q[3]*lobes[l][1],q[2]+q[3]*(-sinf(q[4])*lobes[l][0]+cosf(q[4])*lobes[l][2])};
+  gc_cloud_lobe(center,q[3]*lobes[l][3],q[4],1,8,16);
+  if(l<5){sGcMaterialKind=-3;for(j=0;j<28;j++){GcVec a=gc_cloud_swirl_point(center,q[3]*lobes[l][3],.982793723f,j/28.f,-1),b=gc_cloud_swirl_point(center,q[3]*lobes[l][3],.982793723f,j/28.f,1),c=gc_cloud_swirl_point(center,q[3]*lobes[l][3],.982793723f,(j+1)/28.f,1),d=gc_cloud_swirl_point(center,q[3]*lobes[l][3],.982793723f,(j+1)/28.f,-1),gold={181,119,19};gc_color_triangle(a,b,c,gold,1,1);gc_color_triangle(a,c,d,gold,1,1);}sGcMaterialKind=-5;}
+ }
+ for(l=0;l<5;l++){float age=((Port_StoryRescueFxAge()%18)+l*18)/90.f,back=q[3]*(1.1f+age*3.7f),size=q[3]*(.22f+.35f*age),alpha=(1-age)*(1-age);center=(GcVec){q[0]-sinf(q[4])*back,q[1]+q[3]*.06f*sinf(age*9),q[2]-cosf(q[4])*back};gc_cloud_lobe(center,size*sqrtf(alpha),q[4],1,5,10);}
+ sGcMaterialKind=old;
+}
+static void gc_story_hand_ki(void){
+ extern int Port_StoryHandKiInfo(float*);float q[5];int old=sGcMaterialKind,row,j,k;if(!Port_StoryHandKiInfo(q))return;q[3]*=.63f*sqrtf(q[4]);sGcMaterialKind=-3;
+ /* Emissive closed core remains depth-tested and attached to the actual hand. */
+ for(row=0;row<8;row++)for(j=0;j<16;j++){GcVec v[4],yellow={255,242,144};for(k=0;k<4;k++){float a=(row+(k>=2))*3.14159265f/8,b=(j+(k==1||k==2))*6.2831853f/16;v[k]=(GcVec){q[0]+q[3]*sinf(a)*cosf(b),q[1]-q[3]*cosf(a),q[2]+q[3]*sinf(a)*sinf(b)};}gc_color_triangle(v[0],v[1],v[2],yellow,1,1);gc_color_triangle(v[0],v[2],v[3],yellow,1,1);}
+ sGcMaterialKind=old;
 }
 static void gc_story_kienzan(void){extern int Port_StoryKienzanInfo(float*);float q[4];int i,old=sGcMaterialKind;GcVec center;if(!Port_StoryKienzanInfo(q))return;sGcMaterialKind=-3;center=(GcVec){q[0],q[1],q[2]};
  for(i=0;i<32;i++){float a=i*.19634954f,b=(i+1)*.19634954f;GcVec p={q[0]+q[3]*cosf(a),q[1],q[2]+q[3]*sinf(a)},r={q[0]+q[3]*cosf(b),q[1],q[2]+q[3]*sinf(b)},color={255,250,165};GcVec u={q[0]+q[3]*1.13f*cosf(a),q[1],q[2]+q[3]*1.13f*sinf(a)},v={q[0]+q[3]*1.13f*cosf(b),q[1],q[2]+q[3]*1.13f*sinf(b)},gold={255,205,20};
  gc_color_triangle(center,p,r,color,1,1);gc_color_triangle(center,r,p,color,1,1);gc_color_triangle(p,u,v,gold,1,.8f);gc_color_triangle(p,v,r,gold,1,.8f);gc_color_triangle(p,v,u,gold,1,.8f);gc_color_triangle(p,r,v,gold,1,.8f);
  }sGcMaterialKind=old;}
-static int gc_draw_impact_stones(void){
- TvaStone stones[TVA_CAPACITY];
- int i,n=Port_TerrainStones(stones),drawn=0;
- int surface=gc_surface(Battle_GetStage());
- if(surface<0)return 0;
- for(i=0;i<n&&drawn<GC_ROCKS;i++){
-  float p[5];GcRock rock;
-  TVA_Pose(stones+i,p);
-  if(p[4]<=.005f)continue;
-  rock=(GcRock){{p[0],p[1],p[2]},p[3],1.f,p[4],stones[i].seed,surface};
-  GC_RockMesh(&rock,1);drawn++;
- }
- return drawn;
-}
 void Port_GroundChargeDraw(void){int i,j,shown=0,maxMarks=sGroundCharge.quality==1?2:4;
  if(!gBtlCamView)return;
  sGcTriangles=sGcClipped=0;Vu0Cur_Push();Vu0Cur_LoadMtx(gBtlCamView+0x140);
- gc_story_kienzan();gc_story_nimbus();gc_story_tail_cap();if(!sGroundCharge.quality){Vu0Cur_Pop();return;}
- {int impacts=gc_draw_impact_stones();
-  for(i=0;i<sGroundCharge.count&&i+impacts<GC_ROCKS;i++)
-   if(sGroundCharge.rocks[i].alpha>.005f)GC_RockMesh(sGroundCharge.rocks+i,sGroundCharge.quality);
- }
+ gc_story_kienzan();gc_story_nimbus();gc_story_hand_ki();gc_story_tail_cap();if(!sGroundCharge.quality){Vu0Cur_Pop();return;}
+ for(i=0;i<sGroundCharge.count;i++)if(sGroundCharge.rocks[i].alpha>.005f)GC_RockMesh(sGroundCharge.rocks+i,sGroundCharge.quality);
  for(j=0;j<GC_MARKS&&shown<maxMarks;j++){i=(sGroundCharge.next+GC_MARKS-1-j)%GC_MARKS;if(sGroundCharge.marks[i].live&&!Port_TerrainEnabled()&&!Port_TerrainHasScar(&sGroundCharge.marks[i].p)){GC_MarkMesh(sGroundCharge.marks+i,sGroundCharge.quality);shown++;}}
  Vu0Cur_Pop();if(sGroundCharge.count>0&&sGcDrawTrace++<3)Port_GroundTrace("draw(rocks,triangles,clipped,marks)",sGroundCharge.count,sGcTriangles,sGcClipped,shown);
 }
 
-int Port_GroundChargeSkyLevel(void){if(!sGroundCharge.quality||!GCA_StageAllowed(Battle_GetStage())||Port_NetActive()||BattleReplay_IsActive())return 0;return sChargeAtmosphere.level;}
+int Port_GroundChargeSkyLevel(void){if(!sGroundCharge.quality||!gc_atmosphere_stage(Battle_GetStage())||Port_NetActive()||BattleReplay_IsActive())return 0;return sChargeAtmosphere.level;}
 
-int Port_GroundChargeStormLevel(void){if(!sGroundCharge.quality||!GCA_StageAllowed(Battle_GetStage())||Port_NetActive()||BattleReplay_IsActive())return 0;return GCA_Storm(&sChargeAtmosphere);}
+int Port_GroundChargeStormLevel(void){if(!sGroundCharge.quality||!gc_atmosphere_stage(Battle_GetStage())||Port_NetActive()||BattleReplay_IsActive())return 0;return GCA_Storm(&sChargeAtmosphere);}

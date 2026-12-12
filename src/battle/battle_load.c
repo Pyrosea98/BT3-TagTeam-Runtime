@@ -424,9 +424,19 @@ s32 BtlLoad_StepObject(BtlJob *job) {
             extern int Port_StorySbcObject(int,int);
             /* Original SBC object279 is a cinematic Goku, not added roster
                fighter279 (Drum). Keep the native object namespace for this beat. */
-            if(!Port_StorySbcObject(job->side,job->chara)){
+            if(job->modelOnly < 1 && !Port_StorySbcObject(job->side,job->chara)){
                 s32 bundle=Port_Beta8FileId(job->chara,job->animChara,job->unk1C!=0,0);
                 if(bundle>=0)id=bundle;
+            }
+            if (job->modelOnly == 2 && job->chara == 274) {
+                extern int Port_FilePath(int, int, const char *, char *, int);
+                char path[512];
+
+                /* The original projectile uses one 270-frame clip; the
+                   longer rush version needs the existing three-clip object. */
+                if (Port_FilePath(3, 6990, NULL, path, sizeof(path))) {
+                    id = 0x43001B4E;
+                }
             }
             if(Port_StorySbcObject(job->side,job->chara)){
                 extern char*getenv(const char*);
@@ -950,7 +960,8 @@ void BtlLoad_PollObjectRequest(void) {
     for (side = 0; side < 2; side++) {
 #endif
         if (BtlChange_IsPendingType1(side)) {
-            BtlChange_GetArgs(&id, &costume, &variant, NULL, NULL, NULL, &slot);
+            s32 nativeObject;
+            BtlChange_GetArgs(&id, &costume, &variant, &nativeObject, NULL, NULL, &slot);
             job = BtlJob_Alloc();
             memset(job, 0, sizeof(BtlJob));
             job->step = BtlLoad_StepObject;
@@ -960,6 +971,7 @@ void BtlLoad_PollObjectRequest(void) {
             job->chara = id;
             job->animChara = costume;
             job->unk1C = variant;
+            job->modelOnly = nativeObject;
             Job_Push((Job *)job);
             BtlChange_NotifyTaken();
         }

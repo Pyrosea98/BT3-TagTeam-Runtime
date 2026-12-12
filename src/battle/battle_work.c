@@ -108,7 +108,12 @@ s32 Battle_Load(void) {
     Gsc_InitDefault(gBtlScriptCommands);
     BtlScript_Init();
     BtlLoad_PushInitialJob();
+#ifdef PORT
+    extern void Load_RunBattleBlocking(void);
+    Load_RunBattleBlocking();
+#else
     Load_RunBlocking();
+#endif
 #ifdef PORT
     if(getenv("BT3_STORY_LOAD_TRACE"))printf("story load resources complete %u ms\n",Port_StoryPresentationClock()-loadStart);
 #endif
@@ -144,3 +149,23 @@ s32 Battle_Unload(void) {
     Gsc_Exit();
     return 1;
 }
+
+#ifdef PORT
+#include "ultimate_deck.h"
+
+/* The course queue keeps its original roster even after the active fighter changes. */
+int Port_UltimatePoolRoster(int *ids, int *costumes, int foughtOnly) {
+    const BattleMemberPool *pool = Battle_GetWork5A8();
+    int count = pool->count;
+    int i;
+    if (foughtOnly && pool->cur < count - 1)
+        count = pool->cur + 1;
+    if (count > ULTIMATE_ROSTER_MAX)
+        count = ULTIMATE_ROSTER_MAX;
+    for (i = 0; i < count; ++i) {
+        ids[i] = pool->members[i].chara;
+        costumes[i] = pool->members[i].costume;
+    }
+    return i;
+}
+#endif

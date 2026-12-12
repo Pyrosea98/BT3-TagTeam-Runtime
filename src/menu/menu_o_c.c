@@ -147,8 +147,9 @@ s32 Ub_Main(void) {
             break;
         case 20:
             Bgm_Play(UB_BGM);
-            if (SimTop_Run(5)) {
-                UO_PROG->mode = 21;
+            r = SimTop_Run(5);
+            if (r) {
+                UO_PROG->mode = r==2 ? 22 : 21;
             } else {
                 UO_PROG->mode = 13;
             }

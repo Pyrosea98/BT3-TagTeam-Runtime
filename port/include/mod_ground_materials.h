@@ -73,11 +73,19 @@ static const GcGroundProfile sGcGroundProfiles[]={
 {34,31,7,0x3f8badd1u,{18,14,18}},
 {39,16,6,0x29bdf925u,{12,12,12}},
 {40,36,2,0xe59c6c4fu,{1,1,1}},
+/* Final Gero pods and Daima basalt, identified by the selector alias. */
+{-3,22,1,0x9735a2deu,{18,18,18}},
+{-5,120,2,0x72ce29a1u,{119,119,119}},
+{-4,19,6,0xb05a6c81u,{16,16,16}},
 {42,26,1,0xa6cacb65u,{2,1,2}},
+{42,27,1,0x26993820u,{2,1,2}},
 {43,45,2,0x91a7ebf6u,{11,9,9}},
 /* Inside Buu v6: original opaque flesh floor, shared by crust/interior/debris. */
 {44,240,8,0x62973829u,{0,0,0}},
 /* Inside Buu v8: same original flesh roles, exact rebuilt bank. */
 {44,239,8,0x67d28536u,{0,0,0}},
+{-2,24,2,0x0970a322u,{0,0,2}},
+{-1,46,2,0x6fb04f1du,{2,2,7}},
+{-1,46,2,0xd12a2a26u,{2,2,7}},
 };
 #endif

@@ -79,7 +79,6 @@ static void st_shield_post_camera(void){
 
 static Vec4 rsRoot[3],rsRot[3];Vec4 rsCloud;
 static float rsH;
-static int rsExhaustAge;
 static const int rsCast[3]={4,8,6};
 static int st_rescue_role(int a){int i;for(i=0;i<3;i++)if(a==sStRun.cast[rsCast[i]])return i;return -1;}
 int Port_StoryNimbusInfo(float*q){if(!((sStRescueActive&&sStRescueFrame>=30)||(sStRescueDone&&sStRun.active&&sStRun.chapter==6&&sStRun.set==ST_SET_EVENT0+8&&sStEventPost)))return 0; /* stays under Gohan to the end */q[0]=rsCloud.x;q[1]=rsCloud.y;q[2]=rsCloud.z;q[3]=rsH*.7f;q[4]=rsRot[0].y+1.570796327f;return 1;}
@@ -99,7 +98,7 @@ static void st_rescue_begin(void){int i,g=sStRun.cast[4],n=sStRun.cast[8],hero=s
  p=spRoot[1];r=spRot[0];BtlCtrl_SetPos(g,&p);BtlCtrl_SetRot(g,&r);Port_StoryCommitSampledRoot(g);Port_StorySampleMotion(g,0,0);st_scene_ground_actor(g);Port_StoryCommitSampledRoot(g);BtlCharApi_GetPos(st_obj(g),&p);rsRoot[0]=p;rsRot[0]=r;
  BtlCtrl_SetPos(n,&ksPos[1]);Port_StoryCommitSampledRoot(n);st_face(n,g);st_scene_ground_actor(n);Port_StoryCommitSampledRoot(n);BtlCharApi_GetPos(st_obj(n),&rsRoot[1]);BtlCharApi_GetRot(st_obj(n),&rsRot[1]);
  st_place_near(hero,g,-2.5f,-3.0f,0);Port_StoryCommitSampledRoot(hero);st_scene_ground_actor(hero);Port_StoryCommitSampledRoot(hero);st_face(hero,n);BtlCharApi_GetPos(st_obj(hero),&rsRoot[2]);BtlCharApi_GetRot(st_obj(hero),&rsRot[2]);
- for(i=0;i<3;i++)st_scene_take(sStRun.cast[rsCast[i]],1);sStRescueFrame=rsExhaustAge=0;sStRescueActive=1;Port_Dbg3("story Nimbus rescue begins",g,n,hero,0);}
+ for(i=0;i<3;i++)st_scene_take(sStRun.cast[rsCast[i]],1);sStRescueFrame=0;sStRescueActive=1;Port_Dbg3("story Nimbus rescue begins",g,n,hero,0);}
 static void st_rescue_camera(void){int f=sStRescueFrame,a=sStRun.cast[f<90?4:6];Vec4 at,eye;float h=st_height(a);BtlCharApi_GetNodePos(st_obj(a),17,&at);eye=at;eye.x+=h*2.1f;eye.z+=h*1.4f;eye.y-=h*.3f;sStCamDrift=0;st_camera_finish(eye,at,h,a,5);}
 static int st_rescue_tick(void){int f=sStRescueFrame;st_rescue_pair();st_rescue_camera();if(f==40)Port_StoryImpactSound(sStRun.cast[4],ST_SE_DASH);if(f==142)Port_StoryBodyImpact(sStRun.cast[6]);sStRescueFrame++;if(sStRescueFrame>=160){int i;sStRescueActive=0;sStRescueDone=1;for(i=0;i<3;i++)BtlCtrl_StopMotion(sStRun.cast[rsCast[i]]);Port_Dbg3("story Nimbus rescue complete",6,8,sStRun.cast[6],0);return 1;}return 0;}
 
@@ -115,26 +114,7 @@ static void st_shield_reaction(int actor){int age=sStShieldHitAge;Vec4 d;
  if(age>0&&age<65){extern void Port_StoryOffsetVisual(int,const Vec4*);float h=st_height(actor);d=(Vec4){sinf(age*1.7f)*h*.008f,0,cosf(age*1.3f)*h*.008f,0};Port_StoryOffsetVisual(st_obj(actor),&d);}
 }
 int Port_StoryChargeDim(void){if(st_chapter()!=6)return 0;if(sStKienActive&&sStKienFrame<126){int f=sStKienFrame;return f<30?f:f<112?30:(126-f)*30/14;}if(sStPowerActive)return 25;return 0;}
-static int st_rescue_hand_charge(int actor)
-{
-    return sStRun.active && st_chapter()==6 && sStRescueActive &&
-           sStRescueFrame<72 && actor==sStRun.cast[8];
-}
-
-int Port_StoryChargeHandActive(int obj)
-{
-    if(st_chapter()!=6)return 0;
-    if(sStKienActive&&sStKienFrame<112&&obj==st_obj(sStRun.cast[2]))return 1;
-    return st_rescue_hand_charge(sStRun.cast[8])&&obj==st_obj(sStRun.cast[8]);
-}
-
-/* This clock keeps moving through the dialogue after the cloud stops. */
-int Port_StoryNimbusExhaustAge(void){return rsExhaustAge;}
-
-static void st_rescue_exhaust(void)
-{
-    if(sStRescueFrame>=30&&++rsExhaustAge>=64)rsExhaustAge=0;
-}
+int Port_StoryChargeHandActive(int obj){return st_chapter()==6&&sStKienActive&&sStKienFrame<112&&obj==st_obj(sStRun.cast[2]);}
 int Port_StoryRescueAura(int obj){return st_chapter()==6&&sStRescueActive&&obj==st_obj(sStRun.cast[8]);}
 static void st_power_tick(void){int g=sStRun.cast[6],v=sStRun.cast[9],f=sStPowerFrame++;Vec4 at,eye,rot;float h=st_height(g);
  Port_StorySampleMotion(g,52,f<40?f:40);Port_StoryCommitSampledRoot(g);st_scene_ground_actor(g);BtlCharApi_GetRot(st_obj(g),&rot);BtlCharApi_GetNodePos(st_obj(g),17,&at);eye=at;eye.x+=(sinf(rot.y)*2.2f+cosf(rot.y)*.7f)*h;eye.z+=(cosf(rot.y)*2.2f-sinf(rot.y)*.7f)*h;eye.y-=h*.7f;sStCamDrift=0;st_camera_finish(eye,at,h,g,5);
@@ -145,3 +125,18 @@ static void st_power_tick(void){int g=sStRun.cast[6],v=sStRun.cast[9],f=sStPower
  if(f==145){BtlCtrl_SetAuraOff(g);BtlFacade_ShakeCamera(0);sStPowerActive=0;sStPowerDone=1;Port_StorySubtitle(-1,0,0);Port_Dbg3("story CH8 over8000 complete",g,9,0,0);}
  (void)v;
 }
+
+
+/* Draw-only, bounded CH8 rescue effects; evaluated visible joints, no hit records. */
+int Port_StoryRescueFxAge(void){return sStRescueFrame;}
+int Port_StoryHandKiInfo(float*q){
+ int a;Vec4 hand,arm;float h,len,grow,fade;
+ if(st_chapter()!=6||!sStRescueActive||sStRescueFrame>=90)return 0;
+ a=sStRun.cast[8];h=st_height(a);st_vnode(a,21,&hand);st_vnode(a,20,&arm);
+ len=sqrtf((hand.x-arm.x)*(hand.x-arm.x)+(hand.y-arm.y)*(hand.y-arm.y)+(hand.z-arm.z)*(hand.z-arm.z));
+ if(len>.001f){hand.x+=(hand.x-arm.x)*h*.16f/len;hand.y+=(hand.y-arm.y)*h*.16f/len;hand.z+=(hand.z-arm.z)*h*.16f/len;}
+ grow=sStRescueFrame/12.f;if(grow>1)grow=1;fade=sStRescueFrame>72?(90-sStRescueFrame)/18.f:1;
+ {static int dbg;if(dbg++<3)Port_Dbg3("story hand ki draw",sStRescueFrame,(int)(hand.x*100),(int)(hand.y*100),(int)(hand.z*100));}
+ q[0]=hand.x;q[1]=hand.y;q[2]=hand.z;q[3]=h*.17f*grow*(.96f+.04f*sinf(sStRescueFrame*.65f));q[4]=fade;return grow>0;
+}
+

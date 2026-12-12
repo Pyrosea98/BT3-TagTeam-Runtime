@@ -2,6 +2,7 @@
 /* Dragon History chapters: game-thread state. Included by mod_scenarios_runtime.inc, whose
    fixed-draft fight path a chapter rides on (Port_ScenarioActive is true while one is chosen). */
 #include "mod_story.h"
+#include "mod_achievements.h"
 #include <stdio.h>
 extern void Save_AddMoney(int amount);
 extern int Save_GetStoryBits(void);
@@ -157,8 +158,16 @@ unsigned Port_StoryResult(int winner,int reason,int eligible){
  else if(outcome==ST_FAIL&&sStCheckChapter==sStChapter)sStCheckFailed=1; /* a retry resumes at the checkpoint */
  sStOutcome=outcome;sStOutcomeChapter=sStChapter;sStLaunched=-1;
  fprintf(stderr,"bt3: story result chapter %s winner%d reason%x eligible%d outcome%d zeni%d progress%x difficulty%d best_rank%d ball%d\n",stChapters[sStChapter].id,winner,reason,eligible,outcome,sStZeni,st_progress(sStChapter),sStDifficulty,Port_StoryClearRank(sStChapter),sStGrantedBall+1);
- /* IDs18/19 name chapter1 specifically; later chapters must not award them. */
- return !eligible||winner!=0||outcome==ST_FAIL?0:(sStChapter==0?((1u<<18)|(outcome==ST_ALT?(1u<<19):0)):0)|awards;
+ if(!eligible||winner!=0||outcome==ST_FAIL)return 0;
+ if(sStChapter==0)awards|=(1u<<18)|(outcome==ST_ALT?(1u<<19):0);
+ if(outcome==ST_ALT){
+  if(sStChapter==1)awards|=1u<<MA_KAME_ALTERNATIVE;
+  if(sStChapter==2)awards|=1u<<MA_ALLIANCE_ALTERNATIVE;
+  if(sStChapter==3)Port_AchievementSubmitId(MA_GOHAN_ALTERNATIVE);
+  if(sStChapter==6)Port_AchievementSubmitId(MA_NAPPA_ALTERNATIVE);
+  if(sStChapter==11)Port_AchievementSubmitId(MA_VEGETA_ALTERNATIVE);
+ }
+ return awards;
 }
 /* For the chapter page after a fight: the recorded outcome, or ST_FAIL when a launched fight
    came back without one (left from the pause menu), or ST_NONE. */

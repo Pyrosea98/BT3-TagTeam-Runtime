@@ -24,7 +24,7 @@ static void st_ch8_end_pair(void){
 }
 static void st_ch8_end_tick(void){
  int n=sStRun.cast[8],v=sStRun.cast[9],f=sStRun.frames;
- if(f==1){extern int Port_StoryVoicePrepare(int);ceReady=1;ceReleased=0;sStEndingExecutionHit=sStEndingFall=0;if(st_hp(n)<=0)Port_StoryReviveActor(n,1);if(st_hp(v)<=0)Port_StoryReviveActor(v,Port_StoryReserveHealth(v));Port_StoryVoicePrepare(80);
+ if(f==1){extern int Port_StoryVoicePrepare(int);ceReady=1;ceReleased=0;sStEndingExecutionHit=sStEndingFall=0;if(st_hp(n)<=0)Port_StoryReviveActor(n,1);if(st_hp(v)<=0)Port_StoryReviveActor(v,1);Port_StoryVoicePrepare(80);
   ceV=sStEndingDrawAnchor[0];ceN=sStEndingDrawAnchor[1];BtlCtrl_SetPos(v,&ceV);BtlCtrl_SetPos(n,&ceN);st_face(v,n);BtlCharApi_GetRot(st_obj(v),&ceVR);ceNR=ceVR;st_ch8_end_pair();Port_Dbg3("story ending pickup begins",v,n,392,0);}
  if(f==64){ceRelease=sStEndingDrawAnchor[1];ceReleased=1;}
  st_ch8_end_pair();

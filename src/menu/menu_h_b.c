@@ -963,7 +963,39 @@ static void Port_RefText(void){Port_RosterReferenceText(sPortRefCid,sPortRefProf
 void Port_ReferenceBegin(void){sPortRefOwn=gMenuArc9==NULL;if(sPortRefOwn)gMenuArc9=File_LoadSync(gProgress->baseFile+15,NULL,0);CharRef_Init(1);sPortRefEntry=sPortRefLine=-1;sPortRefMode=sPortRefIdle=0;sPortRefProfile[0]=sPortRefComment[0]=0;Port_RefText();}
 void Port_ReferenceSelect(s32 chara){int i;sPortRefCid=chara;Voice_StopWithLip();sPortRefEntry=-1;sPortRefLine=-1;sPortRefMode=sPortRefIdle=0;sPortRefProfile[0]=sPortRefComment[0]=0;for(i=0;i<gCharRef->count;i++)if(gCharRef->entry[i].chara==chara){sPortRefEntry=i;break;}if(sPortRefEntry>=0&&chara>=0&&chara<=160)PortA11y_Utf8(sPortRefProfile,sizeof(sPortRefProfile),(u16*)MPACK_AT(gCharRef->text[3],chara*2+2));Port_RefText();}
 static void Port_ReferenceSay(int line){PortA11y_Utf8(sPortRefComment,sizeof(sPortRefComment),(u16*)MPACK_AT(gCharRef->msgText,line+1));Voice_PlayWithSubtitle(gCharRef->subtitles,CHARREF_VOICE_BASE,line);Port_RefText();}
-void Port_ReferenceAction(int action,int chara){sPortRefIdle=0;sPortRefMode=action;Voice_StopWithLip();if(action==1){Voice_PlayChara(0,chara,Rand_Range(2));sPortRefLine=-1;}else if(action==2){sPortRefLine=0;if(sPortRefEntry>=0&&gCharRef->entry[sPortRefEntry].commentNum>0)Port_ReferenceSay(9+gCharRef->entry[sPortRefEntry].commentLine);}}
-void Port_ReferenceTick(void){LipSync_Update();if(sPortRefMode==2&&sPortRefEntry>=0&&Voice_GetStat(0)==MVOICE_IDLE&&sPortRefLine>=0){if(++sPortRefLine<gCharRef->entry[sPortRefEntry].commentNum)Port_ReferenceSay(9+gCharRef->entry[sPortRefEntry].commentLine+sPortRefLine);else sPortRefLine=-1;}if(sPortRefMode!=2&&Voice_GetStat(0)==MVOICE_IDLE&&++sPortRefIdle>720){sPortRefIdle=0;Port_ReferenceSay(2+Rand_Range(7));}Port_RosterReferenceState(sPortRefMode,LipSync_IsOpen(),sPortRefEntry>=0);}
+extern void Adx_PlayFilePaused(s32, char *, s32, s32);
+extern void Voice_Resume(s32);
+enum { MILK_VOICE_CHANNEL = 4 };
+#include "milk_lips.inc"
+extern void LipSync_Start(u8 *);
+
+static void Port_ReferenceMilk(int id) {
+    char filename[32];
+    if (id < 0 || id >= (int)(sizeof(milkLips)/sizeof(milkLips[0])) || !milkLips[id]) return;
+    sprintf(filename, "MILK/%03d.ADX", id);
+    Adx_PlayFilePaused(MILK_VOICE_CHANNEL, filename, 0x80, 0);
+    LipSync_Start((u8 *)milkLips[id]);
+    Voice_Resume(0);
+}
+
+void Port_ReferenceAction(int action, int chara) {
+    sPortRefComment[0]=0;
+    sPortRefLine=-1;
+    Port_RefText();
+    sPortRefIdle=0;
+    sPortRefMode=action;
+    Voice_StopWithLip();
+    if (action==1) Voice_PlayChara(0,chara,Rand_Range(2));
+    else if (action==4) Port_ReferenceMilk(chara);
+}
+
+void Port_ReferenceTick(void) {
+    LipSync_Update();
+    if (sPortRefMode!=4 && Voice_GetStat(0)==MVOICE_IDLE && ++sPortRefIdle>720) {
+        sPortRefIdle=0;
+        Port_ReferenceSay(2+Rand_Range(7));
+    }
+    Port_RosterReferenceState(sPortRefMode,Voice_GetStat(0)!=MVOICE_IDLE && LipSync_IsOpen(),0);
+}
 void Port_ReferenceEnd(void){Voice_StopWithLip();CharRef_Term();if(sPortRefOwn){Heap_Free(gMenuArc9);gMenuArc9=NULL;}sPortRefEntry=-1;}
 #endif

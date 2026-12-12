@@ -20,7 +20,6 @@
                                                                                     : PORT_SONG_BGM_FIRST + (n))
 
 void PortSongs_Init(void);
-int PortSongs_FindOffsetByFile(const char *file); /* -1 when the catalog has no such file */
 int PortSongs_StoryBattleBgm(const char *chapter); /* optional chapter|filename in songs/story-battle.txt */
 int PortSongs_StoryDurationMs(const char *chapter,int saga,int title);
 int PortSongs_StoryBgm(const char *chapter,int saga,int title); /* private presentation resource, chapter override then saga */

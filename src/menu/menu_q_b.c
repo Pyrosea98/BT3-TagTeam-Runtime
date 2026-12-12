@@ -3,6 +3,15 @@
 #include "sys/pad.h"
 #ifdef PORT
 #include "plat_beta8.h"
+#include "sim_dragon_view.h"
+#include "ultimate_text.inc"
+extern int Port_SimPaozBegin(int,int);
+extern int Port_SimGuestVisible(void);
+extern void Port_SimPaozDraw(int,int,int), Port_SimPaozEnd(void);
+extern int Port_SimDialogCursor(void);
+static int sPaozReady;
+static int sChangeLine = -1, sChangeKind, sChangeAmount;
+#include "menu/sim_train_table.h"
 extern MTexRes *Port_MenuChip(s32,s32);
 #endif
 
@@ -93,6 +102,11 @@ void SimDay_SetFaceB(s32 n) {
  * The battle hand-off of the round's fight: the rule from the round table, the player's fighter with the
  * board's attack and defence as two items and the carried items, the opponent from the enemy table.
  */
+void Port_DragonBattleResult(int won,int final,int points){
+    SimState saved=QPROG->sim; saved.stat[SIM_STAT_POINT]=points;
+    extern void Port_DragonResult(int,int,void*,void*,int);
+    Port_DragonResult(won,final,&QPROG->member,&saved,(int)BattleResult_GetPtr()->health[0]);
+}
 void SimDay_SetupBattle(void) {
     u16 items[8];
     u16 enemyItems[8];
@@ -148,6 +162,16 @@ void SimDay_SetupBattle(void) {
     memset(items, 0, sizeof(items));
     items[0] = QPROG->sim.stat[SIM_STAT_ATK] + 0xC4;
     items[1] = QPROG->sim.stat[SIM_STAT_DEF] + 0x110;
+    if(Port_DragonLevel()){
+        extern void Port_DragonPrepareFight(void);
+        int bonus=Port_DragonTrain(gSimDay->event,QPROG->sim.stat);
+        int attack=QPROG->sim.stat[0]+bonus, defense=QPROG->sim.stat[1]+bonus;
+        items[0]=0xC4+(attack>30?30:attack);
+        items[1]=0x110+(defense>30?30:defense);
+        gSimDay->enemyChara=Port_DragonOpponent();
+        Port_DragonPrepareFight();
+        unk14=1;
+    }
     for (i = 0; i < SIM_ITEM_NUM; i++) {
         s32 slot = (QPROG->sim.itemHead + i) % SIM_ITEM_NUM;
 
@@ -172,13 +196,13 @@ void SimDay_SetupBattle(void) {
     BattleSetup_SetSide(0, 0, 0, 1, 1, 1, 0, 0);
     BattleSetup_SetSide(1, 2, 1, 1, unk14, 1, 0, 0);
     BattleSetup_SetMember(0, 0, QPROG->member.chara, QPROG->member.color, 0, 0, QPROG->sim.stat[SIM_STAT_HP], items);
-    color = en->color;
+    color = Port_DragonLevel()?0:en->color;
     if (gSimDay->enemyChara == QPROG->member.chara) {
         if (QPROG->member.color == color) {
             color = color == 0;
         }
     }
-    BattleSetup_SetMember(1, 0, gSimDay->enemyChara, color, 0, en->cpuLevel, 100.0f, enemyItems);
+    BattleSetup_SetMember(1, 0, gSimDay->enemyChara, color, 0, Port_DragonLevel()? 5+(Port_DragonLevel()-1)*19/99 : en->cpuLevel, 100.0f, enemyItems);
     BattleSetup_FinishEx(1);
 }
 
@@ -440,6 +464,16 @@ void SimDay_Cmd(s32 cmd) {
     s32 day;
     s32 i;
 
+#ifdef PORT
+    if (cmd == 27 || cmd == 29 || cmd == 31) {
+        int stat = gSimDay->chg.stat;
+        sChangeLine = gSimDay->msgLine;
+        sChangeKind = stat+1;
+        sChangeAmount = gSimDay->chg.shown;
+        if (stat <= SIM_STAT_DEF) sChangeAmount -= 2;
+        if (stat == SIM_STAT_POINT) sChangeAmount *= 100;
+    }
+#endif
     flash = &gSimDay->flash[SIMDAY_FL_SHOT];
     day = gSimDay->day;
     if (cmd < 0x36) {
@@ -667,7 +701,7 @@ void SimDay_Cmd(s32 cmd) {
             do {
                 QPROG->sim.level++;
                 i++;
-            } while (gSimDay->level[i].need < QPROG->sim.stat[SIM_STAT_POINT] && QPROG->sim.level < SIM_LEVEL_MAX);
+            } while (QPROG->sim.level < SIM_LEVEL_MAX && gSimDay->level[i].need < QPROG->sim.stat[SIM_STAT_POINT]);
             gSimDay->chg.mask |= 0x10;
             Flash_FindLabel(flash, NULL, "mc_level_up", &ref);
             Flash_ClipGotoLabel(flash, &ref, "fl_start");
@@ -861,7 +895,7 @@ void SimDay_RefreshBoard(void) {
         }
     }
     gSimDay->msgLine = gSimDay->cur[gSimDay->state] + 0x50;
-    if (QPROG->sim.level < SIM_LEVEL_MAX + 1) {
+    if (QPROG->sim.level < SIM_LEVEL_MAX) {
         if (gSimDay->level[QPROG->sim.level + 1].need < QPROG->sim.stat[SIM_STAT_POINT]) {
             gSimDay->levelUp = 1;
             SimDay_Cmd(0x21);
@@ -900,7 +934,13 @@ void SimDay_Init(s32 section) {
      */
     gSimDay->pack = File_LoadSync(QPROG->baseFile + 0x1A, NULL, 0);
     check = gSimDay->pack;
+#ifdef PORT
+    extern unsigned Port_GameBigAlloc(int);
+    void *decoded = (void *)Port_GameBigAlloc(*(u32 *)gSimDay->pack);
+    gSimDay->res = Sprite_Unpack(gSimDay->pack, decoded, NULL);
+#else
     gSimDay->res = Sprite_Unpack(gSimDay->pack, NULL, NULL);
+#endif
     check = gSimDay->res;
     gSimDay->faceFile[0] = Heap_Alloc(SIMDAY_FACE_SIZE, 0x40, 0, 2);
     gSimDay->faceFile[1] = Heap_Alloc(SIMDAY_FACE_SIZE, 0x40, 0, 2);
@@ -1033,6 +1073,14 @@ void SimDay_Init(s32 section) {
     gSimDay->tex3[9] = MTEX(res, 25);
     gSimDay->tex3[10] = MTEX(res, 26);
     gSimDay->tex4[6] = MTEX(res, 0);
+#ifdef PORT
+    /* Keep the interactive Flash layers over the real meeting place. */
+    if (sPaozReady) {
+        gSimDay->tex2[15] = NULL;
+        gSimDay->tex3[6] = NULL;
+        gSimDay->tex4[6] = NULL;
+    }
+#endif
     gSimDay->tex4[0] = MTEX(res, 2);
     gSimDay->tex4[9] = MTEX(res, 4);
     gSimDay->tex4[12] = MTEX(res, 11);
@@ -1105,15 +1153,19 @@ void SimDay_Init(s32 section) {
     gSimDay->msgLine = -1;
     gSimDay->lastEvent = -1;
     gSimDay->menuText = 0;
-    if (QPROG->sim.turn != 0) {
-        s32 hp = BattleResult_GetPtr()->health[0];
+    if (QPROG->sim.turn != 0 || Port_DragonLevel()) {
+        s32 hp = Port_DragonLevel()? QPROG->sim.stat[2] : BattleResult_GetPtr()->health[0];
 
         if (hp == 0) {
             hp = 1;
         }
         QPROG->sim.stat[SIM_STAT_HP] = hp;
+        if(Port_DragonLevel()){
+            extern void Port_DragonHistory(int*,int*);
+            Port_DragonHistory(&gSimDay->lastEvent,&gSimDay->repeat);
+        }
         gSimDay->day = QPROG->sim.turn % SIM_TURNS;
-        SimDay_PassWait(1);
+        if(!Port_DragonLevel())SimDay_PassWait(1);
         if (QPROG->sim.wait != 0) {
             SimDay_SetButton(0, 3);
         } else {
@@ -1182,6 +1234,27 @@ void SimDay_Draw(void) {
     s32 n;
     s32 done;
 
+#ifdef PORT
+    if (sPaozReady) {
+        int state = gSimDay->state, action = -1;
+        if (state == SIMDAY_ST_SCRIPT || state == SIMDAY_ST_WAIT || state == SIMDAY_ST_SELECT)
+            action = gSimDay->event <= 2 ? gSimDay->event : gSimDay->event == 3 ? 4 : gSimDay->event == 4 ? 5 : 3;
+        /* Hold one location through the guest's replies, choice and reward. */
+        int face = -1, ev = gSimDay->event;
+        if (action == 3 && ev >= 8 && ev <= 36 && gSimDay->unkB68[0] >= 4) {
+            if (ev <= 12) face = 7;
+            else if (ev <= 17) face = 6;
+            else if (ev <= 22) face = 5;
+            else if (ev <= 24) face = 8;
+            else if (ev <= 28) face = 1;
+            else if (ev == 29) face = 9;
+            else if (ev == 32) face = 0;
+            else if (ev == 33 || ev == 34) face = 4;
+            else face = gSimDay->faceB == 2 || ev == 35 ? 2 : 3;
+        }
+        Port_SimPaozDraw(action,face,ev);
+    } else
+#endif
     Sprite_DrawPicture(gSimDay->bg, 0, 0, 0x80);
     flash = &gSimDay->flash[SIMDAY_FL_BOARD];
     Flash_FindLabel(flash, NULL, "mc_icon_timer", &ref);
@@ -1339,13 +1412,32 @@ void SimDay_Draw(void) {
     /* the message window goes between the fifth movie and the window's */
     done = 0;
     for (i = 0; i < SIMDAY_FLASH_NUM; i++) {
+#ifdef PORT
+        if (sPaozReady && i == SIMDAY_FL_BOARD) continue;
+#endif
+#ifdef PORT
+        if (sPaozReady && i == SIMDAY_FL_EVENT && sChangeLine >= 87 &&
+            sChangeLine == gSimDay->msgLine && gSimDay->state == SIMDAY_ST_WAIT) continue;
+        if (sPaozReady && i == SIMDAY_FL_ROUND &&
+            (gSimDay->state == SIMDAY_ST_ROUND || gSimDay->state == SIMDAY_ST_ROUND_WAIT)) continue;
+        if (sPaozReady && i == SIMDAY_FL_MENU &&
+            (gSimDay->state == SIMDAY_ST_WINDOW || gSimDay->state == SIMDAY_ST_WINDOW_ITEMS)) continue;
+#endif
         Flash_Draw(&gSimDay->flash[i]);
         if (i == 4 && !done) {
             done = 1;
+#ifdef PORT
+            if (!sPaozReady ||
+                (gSimDay->msgLine >= 0 && (gSimDay->msgLine < 80 || gSimDay->msgLine > 215)))
+#endif
             MsgWin_Draw(0, 0, gSimDay->msgLine);
         }
     }
+#ifdef PORT
+    Dialog_Draw(sPaozReady && gSimDay->state == SIMDAY_ST_CONFIRM ? -1 : 1);
+#else
     Dialog_Draw(1);
+#endif
 }
 
 /*
@@ -1372,6 +1464,7 @@ void SimDay_Update(void) {
             if (QPROG->sim.wait == 30) {
                 SimDay_SetButton(0, 3);
             }
+            int previousTurn=QPROG->sim.turn;
             if (gSimDay->flags & SIMDAY_SAME_TURN) {
                 gSimDay->flags &= ~SIMDAY_SAME_TURN;
             } else if (gSimDay->flags & SIMDAY_SKIP_TURNS) {
@@ -1386,6 +1479,11 @@ void SimDay_Update(void) {
             } else {
                 QPROG->sim.turn++;
                 SimDay_PassWait(1);
+            }
+            if(Port_DragonLevel() && previousTurn!=QPROG->sim.turn){
+                extern void Port_DragonDay(void*,void*,int,int);
+                Port_DragonTrain(gSimDay->event,QPROG->sim.stat);
+                Port_DragonDay(&QPROG->member,&QPROG->sim,gSimDay->lastEvent,gSimDay->repeat);
             }
             gSimDay->day = QPROG->sim.turn % SIM_TURNS;
             SimDay_Cmd(8);
@@ -1537,7 +1635,7 @@ void SimDay_Update(void) {
                 break;
             }
             if (stat == SIM_STAT_POINT) {
-                if (QPROG->sim.level < SIM_LEVEL_MAX + 1) {
+                if (QPROG->sim.level < SIM_LEVEL_MAX) {
                     if (gSimDay->level[QPROG->sim.level + 1].need < QPROG->sim.stat[SIM_STAT_POINT]) {
                         SimDay_Cmd(0x21);
                     }
@@ -1993,10 +2091,98 @@ void SimDay_UpdateFaceLoad(void) {
  * The board screen (mode 22). Returns 1 when the round's fight was set up (the handler then sets mode 23 and
  * leaves the overlay for the battle), 0 when the ladder was quit from the window (mode 13).
  */
+#ifdef PORT
+static void SimDay_PublishBoard(void) {
+    SimDragonView view = {0};
+    const s32 state = gSimDay->state;
+    if (sPaozReady && (state == SIMDAY_ST_BOARD || state == SIMDAY_ST_TRAIN) &&
+        (gSimDay->flags & SIMDAY_STARTED) &&
+        !(gSimDay->flags & (SIMDAY_BUSY | SIMDAY_LEAVING | SIMDAY_LEVEL_UP)) &&
+        !gSimDay->talk[0] && ColorFade_IsInDone() && !ColorFade_IsFadingOut() &&
+        (gSimDay->flash[SIMDAY_FL_BOARD].flags & MFLASH_PAD)) {
+        view.screen = state == SIMDAY_ST_TRAIN ? SIM_DRAGON_TRAINING : SIM_DRAGON_BOARD;
+        view.selected = gSimDay->cur[state];
+        view.disabled = QPROG->sim.off;
+        view.fighter = QPROG->member.chara;
+        view.costume = QPROG->member.color;
+        view.round = QPROG->sim.turn / SIM_TURNS + 1;
+        view.day = QPROG->sim.turn % SIM_TURNS + 1;
+        view.daysPerRound = SIM_TURNS;
+        view.limit = gSimDay->level[QPROG->sim.level].max;
+        view.health = QPROG->sim.stat[SIM_STAT_HP];
+        view.attack = QPROG->sim.stat[SIM_STAT_ATK];
+        view.defense = QPROG->sim.stat[SIM_STAT_DEF];
+        view.points = QPROG->sim.stat[SIM_STAT_POINT] * 100;
+        view.items = SimDay_CountItems();
+        if (view.screen == SIM_DRAGON_TRAINING && gSimDay->unkB5C &&
+            view.selected >= 0 && view.selected < SIMDAY_TRAIN_KINDS) {
+            const SimTrainTbl *training = gSimDay->unkB5C;
+            const s32 *change = training[view.selected].hp;
+            view.healthPreview = 1;
+            view.minHealthChange = change[0];
+            view.maxHealthChange = change[0];
+            for (s32 outcome = 1; outcome < SIMTRAIN_OUTCOMES; ++outcome) {
+                if (change[outcome] < view.minHealthChange) view.minHealthChange = change[outcome];
+                if (change[outcome] > view.maxHealthChange) view.maxHealthChange = change[outcome];
+            }
+        }
+    }
+    if (sPaozReady && !view.screen && gSimDay->msgLine >= 87 && gSimDay->msgLine <= 215 &&
+        (state == SIMDAY_ST_SCRIPT || state == SIMDAY_ST_WAIT || state == SIMDAY_ST_SELECT ||
+         state == SIMDAY_ST_VERSUS || state == SIMDAY_ST_BOARD)) {
+        view.screen = SIM_DRAGON_EVENT;
+        view.line = gSimDay->msgLine;
+        if (state == SIMDAY_ST_WAIT && sChangeLine == view.line) {
+            view.changeKind = sChangeKind;
+            view.changeAmount = sChangeAmount;
+        }
+        view.hasFace = !!(gSimDay->flags & SIMDAY_FACE_ON);
+        view.face = gSimDay->faceB;
+        view.guest3d = Port_SimGuestVisible();
+        view.levelUp = !!(gSimDay->flags & SIMDAY_LEVEL_UP);
+        view.waitKey = !!(gSimDay->flags & SIMDAY_WAIT_KEY);
+        view.choice = state == SIMDAY_ST_SELECT ? 1 + gSimDay->cur[state] : 0;
+        mission100_line(view.message,sizeof(view.message),gSimDay->msgText,view.line);
+    }
+    if (sPaozReady && (state == SIMDAY_ST_WINDOW || state == SIMDAY_ST_WINDOW_ITEMS)) {
+        view.screen = state == SIMDAY_ST_WINDOW ? SIM_DRAGON_MENU : SIM_DRAGON_ITEMS;
+        view.selected = gSimDay->cur[SIMDAY_ST_WINDOW];
+        for (int i = 0; i < SIM_ITEM_NUM; ++i) {
+            int id = QPROG->sim.item[(QPROG->sim.itemHead+i)%SIM_ITEM_NUM];
+            if (id >= 0 && view.items < 3) {
+                mission100_line(view.carried[view.items], sizeof(view.carried[0]), gSimDay->text, id);
+                view.items++;
+            }
+        }
+    }
+    if (sPaozReady && state == SIMDAY_ST_CONFIRM) {
+        view.screen = SIM_DRAGON_CONFIRM;
+        view.choice = 1 + Port_SimDialogCursor();
+    }
+    if (sPaozReady && (state == SIMDAY_ST_ROUND || state == SIMDAY_ST_ROUND_WAIT)) {
+        view.screen = SIM_DRAGON_ROUND;
+        view.round = QPROG->sim.turn / SIM_TURNS + 1;
+        view.opponent = gSimDay->enemyChara;
+        view.fighter = QPROG->member.chara;
+    }
+    if(Port_DragonLevel()){
+        view.campaign=1;view.opponent=Port_DragonOpponent();view.round=Port_DragonLevel();view.day=gSimDay->day+1;view.daysPerRound=10;
+    }
+    Port_SimDragonPublish(&view);
+}
+#endif
+
 s32 SimDay_Run(s32 section) {
     s32 result = 1;
 
+#ifdef PORT
+    Port_DragonEnter(&QPROG->member,&QPROG->sim);
+    sPaozReady = Port_SimPaozBegin(QPROG->member.chara,QPROG->member.color);
+#endif
     SimDay_Init(section);
+#ifdef PORT
+    sChangeLine = -1;
+#endif
     ColorFade_StartIn(0, 0, 0, 0x14);
     while (1) {
         Gfx_BeginFrame();
@@ -2007,6 +2193,9 @@ s32 SimDay_Run(s32 section) {
         SimDay_Update();
         SimDay_UpdateTalk();
         SimDay_Draw();
+#ifdef PORT
+        SimDay_PublishBoard();
+#endif
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -2035,8 +2224,15 @@ s32 SimDay_Run(s32 section) {
             SimDay_Input(&result);
         }
     }
+#ifdef PORT
+    Port_SimDragonPublish(NULL);
+#endif
     QPROG->sim.off = 0;
     SimDay_Term();
+#ifdef PORT
+    if (sPaozReady) Port_SimPaozEnd();
+    sPaozReady = 0;
+#endif
     Dma_ResetBuffers();
     return result;
 }

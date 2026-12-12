@@ -530,7 +530,12 @@ s32 DcMenu_CheckLeave(DcMenu *menu) {
 }
 
 /* Runs the top menu (progress mode 53) with its own frame loop; returns the mode chosen, 0 = leave. */
+#include "character_ref_menu.inc"
+
 s32 DcMenu_Run(s32 section) {
+#ifdef PORT
+    return RefMenu_Run(section);
+#endif
     DcMenu menu;
 
     memset(&menu, 0, sizeof(DcMenu));

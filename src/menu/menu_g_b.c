@@ -31,6 +31,14 @@ s32 Duel_Main(void) {
     do {
         switch (gProgress->mode) {
         case 38:
+#ifdef PORT
+            Port_ModMenuReturnFromSelect();
+            Adx_StopAll();
+            gProgress->mode = 4;
+            result = 0;
+            done = 1;
+            break;
+#else
             if (!bgm) {
                 bgm = 1;
                 Bgm_Play(DUEL_BGM);
@@ -46,6 +54,7 @@ s32 Duel_Main(void) {
                 done = 1;
             }
             break;
+#endif
         case 39:
             if (CharSel_Run(2)) {
                 Adx_StopAll();

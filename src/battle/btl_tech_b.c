@@ -3,6 +3,7 @@
 #include <string.h>
 #include "mod_damage_safe.h"
 #include "mod_melee_profiles.h"
+#include "mod_battle_scale.h"
 
 /*
  * Character data accessors, 0x20F0E8..0x2129C8 (the continuation of btl_tech_a.c; see include/battle/btl_tech_b.h
@@ -1357,11 +1358,13 @@ s32 BtlSuper_GetFrames238(BtlTechBChr *chr, s32 slot) {
  *   slot 4      + 1 / 5 with ability 0x6F
  *   ability 0x77  replaces everything by 999999 / hit count, also when `total` (not rounded)
  */
-s32 BtlSuper_GetDamage(BtlTechBChr *chr, s32 slot, s32 guard, s32 total) {
+static s32 super_damage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total,int directBase) {
     u32 flags = BtlSuper_GetFlags(chr, slot);
     s32 damage;
 
-    if (guard) {
+    if (directBase>=0) {
+        damage=directBase;
+    } else if (guard) {
         damage = BtlSuper_GetBaseGuardDamage(chr, slot, total);
     } else {
         damage = BtlSuper_GetBaseDamage(chr, slot, total);
@@ -1407,12 +1410,12 @@ s32 BtlSuper_GetDamage(BtlTechBChr *chr, s32 slot, s32 guard, s32 total) {
         damage = MD_Round10(MD_FloatScale(damage,BtlOpp_GetUnk20F318(chr)));
         break;
     }
-    if (slot == 4) {
+    if (slot == 4 && directBase<0) {
         if (BtlMember_HasAbility(chr, 0x6F)) {
             damage = MD_Round10(MD_Add(damage,damage/5));
         }
     }
-    if (!Port_StoryActive() && BtlMember_HasAbility(chr, 0x77)) {
+    if (directBase<0 && !Port_StoryActive() && BtlMember_HasAbility(chr, 0x77)) {
         damage = Port_CombatScaleDamage(chr,999999) / BtlSuper_GetHitCount(chr, slot);
     }
 #ifdef PORT
@@ -1421,9 +1424,40 @@ s32 BtlSuper_GetDamage(BtlTechBChr *chr, s32 slot, s32 guard, s32 total) {
     return damage;
 }
 
+s32 BtlSuper_GetDamage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total){
+    return super_damage(chr,slot,guard,total,-1);
+}
+
+#ifdef PORT
+/* ID740 keeps its authored total and hit weights. Apply the assisting
+   character's profile before the rush distributes and rounds that total. */
+int Port_SatanBuuRushTotal(void *fighter,int costume){
+    BtlTechBChr *chr=fighter;
+    BtlTechBMember *member=BtlMember_GetActive(chr);
+    int mode=Port_BattleScaleMode();
+    int base;
+    extern long long Port_CharaPowerValue(int,int);
+    if(!Port_CombatLocal()||Port_StoryActive()||!member||member->chara!=55)return -1;
+    base=BtlChar_GetObj(chr)->super->damage[2];
+    if(mode==3)base=MD_Offense(112,costume,base);
+    else if(base>0)base=MD_FloatScale(12000,PS_Strength(Port_CharaPowerValue(112,costume),mode));
+    return super_damage(chr,4,0,1,base);
+}
+int Port_SatanBuuRushCap(int costume){
+    return Port_BattleScaleMode()==3?MD_Offense(112,costume,15000):15000;
+}
+#endif
+
 /* Position and yaw of the technique's cutscene on the current stage, entry n of 5. */
 void BtlSuper_GetStagePlacement(BtlTechBChr *chr, s32 slot, s32 n, Vec4 *pos, Vec4 *rot) {
     s32 stage = Battle_GetStage();
+    extern int Port_IsAddedStage(int);
+    /* Added maps do not add rows to the character's native technique files.
+       Their own stage placement is applied by BtlChar_PlaceRelative. */
+    if(Port_IsAddedStage(stage))stage=0;
+    Vec4_Set(pos,0.f,0.f,0.f,1.f);
+    Vec4_Set(rot,0.f,0.f,0.f,0.f);
+    if((u32)n>=5)return;
     BtlTechPlaceTbl *tbl;
 
     if ((u32)(slot - 2) < 3 && (tbl = chr->place[slot - 2]) != NULL) {

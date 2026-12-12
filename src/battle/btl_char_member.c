@@ -163,15 +163,7 @@ void BtlMember_LoadParams(BtlMemberChr *chr, s32 member, s32 init, f32 healthPct
         g->healthMax = BtlUtil_Max(g->healthMax, 10000);
 #ifdef PORT
         {extern int Port_ScenarioHealthMax(int,int);g->healthMax=Port_ScenarioHealthMax(chr->side,g->healthMax);}
-        {
-            extern int Port_PotaraHealthBars(int), Port_ModesFight(void), Port_ScenarioActive(void);
-            if (Port_ModesFight() && !Port_ScenarioActive()) {
-                int bars = Port_PotaraHealthBars(m->chara);
-                if (bars > 0) {
-                    g->healthMax = bars * BTL_HEALTH_BAR;
-                }
-            }
-        }
+        {extern int Port_PotaraHealthBars(int);int bars=Port_PotaraHealthBars(m->chara);if(bars>0&&g->healthMax>bars*10000)g->healthMax=bars*10000;}
 #endif
     }
     g->kiMax = 100000;
@@ -398,7 +390,7 @@ void BtlMember_PrevSwitchTarget(BtlMemberChr *chr) {
  * and +0x1C gauges are emptied.
  */
 /* Only matches with BtlColl_NextPoolMember defined above in this file (bgtz, not bgtzl, after BtlMember_CountAlive). */
-s32 BtlMember_Damage(BtlMemberChr *chr, s32 amount, s32 flags) {
+static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int profile,int costume) {
 #ifdef PORT
     {extern int Port_ReviveProtected(int);if(Port_ReviveProtected(chr->side))return 0;}
     /* BtlMemberChr.side is the actor ID at offset 0 (BtlChar_Init: side=i).
@@ -481,6 +473,8 @@ s32 BtlMember_Damage(BtlMemberChr *chr, s32 amount, s32 flags) {
         }
     }
 #ifdef PORT
+    extern int Port_PercentImpact(int,int,int,int,int);
+    amount=Port_PercentImpact(owner,chr->side,profile,costume,amount);
     extern int Port_TrainingNoKO(int);
 #endif
     if (Battle_GetMode() == 5 || Battle_GetMode() == 6
@@ -577,6 +571,7 @@ s32 BtlMember_Damage(BtlMemberChr *chr, s32 amount, s32 flags) {
     }
     return before - health;
 }
+s32 BtlMember_Damage(BtlMemberChr *chr, s32 amount, s32 flags) {return damage_from(chr,amount,flags,-1,-1,0);}
 
 /* Gives health to the active member, up to its maximum. */
 void BtlMember_AddHealth(BtlMemberChr *chr, s32 amount) {
@@ -829,22 +824,14 @@ static s32 Port_AssistQueuedDamage(BtlMemberChr*source,s32 damage,s32 flags){
 #endif
 #ifdef PORT
 /* Only damage with an identified combat source inherits that fighter's power gap. */
-int Port_CombatDamageFrom(void *victim, int amount, int flags, int attacker) {
-    extern long long Port_CombatPowerGap(int, int);
-    extern int Port_StoryPowerMultiplier(int);
+static int combat_damage_with_profile(void *victim,int amount,int flags,int attacker,int profile,int costume){
+    extern long long Port_CombatPowerGapForProfile(int,int,int,int);
     BtlMemberChr *chr = victim;
-    long long gap = amount > 0 ? Port_CombatPowerGap(attacker, chr->side) : 0;
+    extern int Port_PowerArmorStopsDamage(int, int);
+    long long gap;
 
-    /* Private Historia test only: the shortcut changes real outgoing damage at the
-       common damage sink, after the round's combat tables have been cached. */
-    if (amount > 0) {
-        int mult = Port_StoryPowerMultiplier(attacker);
-        if (mult > 1) {
-            long long boosted = (long long)amount * mult;
-            amount = boosted > 0x7fffffffLL ? 0x7fffffff : (int)boosted;
-        }
-    }
 
+    gap = amount > 0 ? Port_CombatPowerGapForProfile(attacker,chr->side,profile,costume) : 0;
     if (gap) {
         if (BtlMember_GetActiveGauge(chr)->health <= 1)
             return 0;
@@ -852,12 +839,23 @@ int Port_CombatDamageFrom(void *victim, int amount, int flags, int attacker) {
         amount = gap > amount ? 1 : amount / (int)gap;
         flags |= BTL_DMG_NO_KILL;
     }
-    return BtlMember_Damage(chr, amount, flags);
+    return damage_from(chr,amount,flags,attacker,profile,costume);
+}
+
+int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){
+    return combat_damage_with_profile(victim,amount,flags,attacker,-1,0);
 }
 
 /* Rush-cinematic hits bypass projectile collision. Notify Story only AFTER actual native damage. */
 static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damage,s32 flags){
-    s32 lost=Port_CombatDamageFrom(victim,Port_AssistQueuedDamage(source,damage,flags),flags,source->side);
+    extern int Port_SatanBuuRushHit(void*,int*);
+    int costume=0,profile=-1;
+    if((flags&0x2000000)&&BtlMember_GetActive(source)->chara==55){
+        int assist=Port_SatanBuuRushHit(source,&costume);
+        if(assist>=0){profile=112;damage=assist;}
+    }
+    int amount=Port_AssistQueuedDamage(source,damage,flags);
+    s32 lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);
     s32 slot=(flags&0x2000000)?4:(flags&0x1000000)?3:(flags&0x800000)?2:-1;
     if(slot>=2){extern int Port_StoryGenkiCinematicHit(int,int,int);if(lost>0||Port_StoryGenkiCinematicHit(source->side,victim->side,slot)){extern void Port_StoryAttackContact(int,int,int);Port_StoryAttackContact(source->side,victim->side,0x100+slot);}}
     return lost;
@@ -870,20 +868,30 @@ static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damag
 static void member_environment(BtlMemberChr *chr){
  extern int Battle_GetStage(void),BtlStage_IsReady(void),BtlScene_IsTimeStopped(void);
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int);
- extern int BtlCharApi_IsHidden(int),BtlCharApi_GetChara(int),BtlStage_GetWaterLevel(float*);
+ extern int BtlCharApi_IsHidden(int),BtlCharApi_GetChara(int);
+ extern float BtlStage_GetRadius(void);
  BtlMemberGauge*g;BtlMemberPose*p;float level;int stage,lava=0,amount;
  if(BtlChar_FrameMod(30)||BtlScene_IsTimeStopped()||!BtlStage_IsReady()||Port_NetActive()||BattleReplay_IsActive())return;
  if(!BtlChar_TestFlag(chr,3)||Port_StoryHeld(chr->side)||BtlCharApi_IsHidden(chr->objId))return;
  g=BtlMember_GetActiveGauge(chr);if(g->health<=0)return;
  stage=Battle_GetStage();p=BtlChar_GetPos(chr);
  /* Dying Namek is the reviewed native lava stage. Y increases downward. */
- if(stage==3&&ENV_Liquid(stage,0,0,&level)&&p)lava=p->pos.y>=level-.5f;
+ if(stage==3&&ENV_Liquid(stage,0,0,BtlStage_GetRadius(),&level)&&p)lava=p->pos.y>=level-.5f;
  amount=ENV_Amount(g->healthMax,lava,stage==44,ENV_Buu(BtlCharApi_GetChara(chr->objId)));
  {extern void Port_GroundTrace(const char*,int,int,int,int);static int last[16],seen[16];if(stage==3&&chr->side>=0&&chr->side<16&&(!seen[chr->side]||last[chr->side]!=lava)){seen[chr->side]=1;last[chr->side]=lava;Port_GroundTrace("lava(actor,feetYx100,levelYx100,contact)",chr->side,p?(int)(p->pos.y*100):0,(int)(level*100),lava);}}
  if(amount<0){int heal=-amount,room=g->healthMax-g->health;if(heal>room)heal=room;if(heal>0)BtlMember_AddHealth(chr,heal);}
  else if(amount>0)BtlMember_Damage(chr,amount,BTL_DMG_NO_DEFENSE|BTL_DMG_EXACT|BTL_DMG_NO_HIT|BTL_DMG_NO_TOTAL|BTL_DMG_NO_TIMER|BTL_DMG_NO_HALVE|BTL_DMG_NO_SCALING|BTL_DMG_FORCE);
 }
 #endif
+#ifdef PORT
+void Port_GrabDiscardDamage(int actor) {
+    BtlMemberChr *chr = BtlChar_Get(actor);
+
+    memset(&chr->queue, 0, sizeof(chr->queue));
+    chr->queue.drainFrom = -1;
+}
+#endif
+
 /* Per frame: deals the damage each fighter has queued against its opponent, and runs its health / ki drain. */
 void BtlMembers_UpdateQueuedDamage(void) {
     s32 i;

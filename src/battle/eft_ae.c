@@ -2,6 +2,10 @@
 #include "battle/eft_owner.h"
 #include "battle/eft_ae.h"
 #include "sys/gfx_ot.h"
+#ifdef PORT
+#include "battle/eft_det_b.h"
+#include "mod_terrain_bridge.h"
+#endif
 
 /*
  * 0x1AA7E8..0x1AE2A8: the end of the effect code. See include/battle/eft_ae.h for the layouts.
@@ -574,6 +578,176 @@ s32 EftSprAnim_BuildMatrices(EftSprAnim *anim, EftAeMtx *oriented, EftAeMtx *bil
     Mtx_Mul(billboard, billboard, &scaleM);
     return 1;
 }
+
+#ifdef PORT
+/* Sample the core's authored center and inscribed radius in world space.
+ * Only the nominated cinematic emitter calls this during simulation. */
+int Port_EftSprAnimTerrainContact(void *raw, int owner, int technique, float *floorOffset, int *floorAge) {
+    EftSprAnim *anim = raw;
+    EftSprLayer *layer;
+    EftSprLayerDef *def;
+    EftAeMtx orientation, scaleMatrix, scaledOrientation;
+    Vec4 offset, center, size;
+    StgColSeg segment;
+    StgColHit *hit;
+    TdEvent event = {0};
+    float t, radius, water;
+    int turlesScenery = 0;
+    int mountainRoad = 0;
+    int key;
+    extern int BtlStage_GetWaterLevel(float *);
+
+    if (!Port_TerrainEnabled() || !anim->slot)
+        return 0;
+    layer = &anim->slot->layer[0];
+    def = layer->def;
+    if (!def || layer->alpha <= 0.0f || (layer->flags & 1))
+        return 0;
+    key = EftSprPack_FindKey(def, (int)layer->frame);
+    if (key < 0)
+        return 0;
+    t = EftSprPack_GetKeyT(def, (int)layer->frame, key);
+    Vec3_Lerp(&offset, &def->keys[key + 1].pos, &def->keys[key].pos, t);
+    Vec3_Lerp(&size, &def->keys[key + 1].scale, &def->keys[key].scale, t);
+    radius = 5.0f * td_min(size.x * anim->scale.x, size.y * anim->scale.y);
+    if (!isfinite(radius) || radius < 1.0f)
+        return 0;
+    Mtx_StoreIdentity(&orientation);
+    EftSprAnim_BuildDirMtx(&orientation, &anim->dir);
+    Mtx_StoreIdentity(&scaleMatrix);
+    Mtx_ScaleDiag(&scaleMatrix, &scaleMatrix, &anim->scale);
+    Mtx_Mul(&scaledOrientation, &orientation, &scaleMatrix);
+    Mtx_MulVec4(&center, &scaledOrientation, &offset);
+    Vec3_Add(&center, &center, &anim->pos);
+    segment.a = (StgColVec){center.x, center.y, center.z, 1.f};
+    segment.b = segment.a;
+    segment.b.y += radius;
+    {
+        extern int Battle_GetStage(void), EftShot_TestBits(int, unsigned int);
+        extern int Port_LocalCinematicsEnabled(void);
+        extern float BtlStage_GetBottom(void);
+        const int stage = Battle_GetStage();
+        const int local = Port_LocalCinematicsEnabled();
+        if (local && technique == 614 && *floorAge == 0 && EftShot_TestBits(owner, 0x10))
+            *floorAge = 1;
+        if (local && (technique == 698 || *floorAge > 0) &&
+            (stage == 1 || stage == 5 || (stage == 10 && technique == 698))) {
+            StgColSeg below = segment;
+            float desired = 0.f;
+            int found = 0;
+            float gap = 0.f;
+            extern void Port_Dbg3(const char *, int, int, int, int);
+            extern unsigned int gGsFrame;
+            turlesScenery = technique == 698;
+            mountainRoad = stage == 10;
+            below.b.y = BtlStage_GetBottom();
+            if (below.b.y > below.a.y && StgCol_TraceSegment(&below)) {
+                const StgColHit *floor = StgCol_GetHit();
+                if ((floor->obj < 0 || technique == 698) && floor->poly.nrm.y < -.82f &&
+                    !(BtlStage_GetWaterLevel(&water) && floor->pos.y >= water)) {
+                    found = 1;
+                    gap = floor->pos.y - center.y - radius;
+                    if (gap > 0.f)
+                        desired = gap + .25f;
+                }
+            }
+            {
+                /* This core is kept by the author for frames 2, 4, 6 and 8. */
+                const float t = td_clamp((technique == 698 ? layer->frame : (float)(*floorAge)++) / 8.f, 0.f, 1.f);
+                *floorOffset = found ? desired * t * t * (3.f - 2.f * t) : 0.f;
+            }
+            Port_Dbg3("case06 floor frame layer/last/found", gGsFrame,
+                      (int)layer->frame, (int)layer->lastFrame, found);
+            Port_Dbg3("case06 floor gap/offset/centerY/radius x100", (int)(gap*100.f),
+                      (int)(*floorOffset*100.f), (int)(center.y*100.f), (int)(radius*100.f));
+            segment.a.y += *floorOffset;
+            segment.b.y += *floorOffset;
+            center.y += *floorOffset;
+        }
+    }
+    if (turlesScenery) {
+        extern int Port_Case06BreakSphere(const StgColSphere *);
+        StgColSphere sphere = {segment.a, radius, radius * radius, {0.f, 0.f}};
+        Port_Case06BreakSphere(&sphere);
+    }
+    if (!StgCol_TraceSegment(&segment)) {
+        StgColSeg upper = segment;
+        if (!mountainRoad)
+            return 0;
+        /* On a slope the center can start just below a surface already inside the sphere. */
+        upper.a.y -= radius;
+        upper.b.y = segment.a.y;
+        if (!StgCol_TraceSegment(&upper))
+            return 0;
+    }
+    hit = StgCol_GetHit();
+    if (hit->obj >= 0 || hit->poly.nrm.y >= -.82f ||
+        (BtlStage_GetWaterLevel(&water) && hit->pos.y >= water))
+        return 0;
+    event.owner = owner;
+    event.fx = 12;
+    event.ax = event.bx = hit->pos.x;
+    event.az = event.bz = hit->pos.z;
+    event.ay = hit->pos.y;
+    event.sx = -hit->poly.nrm.x / hit->poly.nrm.y;
+    event.sz = -hit->poly.nrm.z / hit->poly.nrm.y;
+    event.r = td_clamp(radius * .55f, 10.f, 180.f);
+    event.depth = event.r * .35f;
+    {
+        extern void Port_Dbg3(const char *, int, int, int, int);
+        extern unsigned int gGsFrame;
+        extern void Port_Case06TurlesFloorImpact(unsigned int);
+        extern u64 Port_Case06SphereObjectMask(const StgColSphere *);
+        if (technique == 698) {
+            StgColSphere sphere = {segment.a, radius, radius * radius, {0.f, 0.f}};
+            const u64 touching = Port_Case06SphereObjectMask(&sphere);
+            sphere.radius += 24.f;
+            sphere.radiusSq = sphere.radius * sphere.radius;
+            const u64 nearby = Port_Case06SphereObjectMask(&sphere);
+            Port_Dbg3("case06 sphere objects touchingLo/Hi nearby24Lo/Hi", (int)touching,
+                      (int)(touching >> 32), (int)nearby, (int)(nearby >> 32));
+        }
+        int result = Port_TerrainImpact(&event);
+        if (technique == 698) {
+            Port_Case06TurlesFloorImpact(gGsFrame);
+        }
+        Port_Dbg3("cinematic sphere floor frame centerY100 radius100 result", gGsFrame,
+                  (int)(center.y * 100.f), (int)(radius * 100.f), result);
+    }
+    return 1;
+}
+#endif
+
+#ifdef PORT
+int Port_Case06Support(const f32 *pos, f32 referenceY, f32 *floorY, int *object) {
+    extern f32 BtlStage_GetBottom(void);
+    StgColSeg ray = {{pos[0], referenceY - 8.f, pos[2], 1.f},
+                     {pos[0], BtlStage_GetBottom(), pos[2], 1.f}};
+    const StgColHit *hit;
+    f32 water;
+    if (ray.b.y <= ray.a.y || !StgCol_TraceSegment(&ray))
+        return 0;
+    hit = StgCol_GetHit();
+    if (hit->poly.nrm.y >= -.82f || (BtlStage_GetWaterLevel(&water) && hit->pos.y >= water))
+        return 0;
+    *floorY = hit->pos.y;
+    if (object)
+        *object = hit->obj;
+    return 1;
+}
+
+int Port_Case06BreakSupport(const f32 *pos, f32 previous, f32 proposed, int object) {
+    extern int Port_Case06BreakObject(int, const StgColVec *);
+    StgColSeg segment = {{pos[0], previous - .25f, pos[2], 1.f},
+                         {pos[0], proposed + .25f, pos[2], 1.f}};
+    StgColHit hit;
+    if (object < 0 || proposed <= previous || !StgCol_TraceSegment(&segment))
+        return 0;
+    hit = *StgCol_GetHit();
+    return hit.obj == object && Port_Case06BreakObject(object, &hit.pos);
+}
+
+#endif
 
 /* Draws one layer (argument order of the caller's loop). */
 void EftSprAnim_DrawLayer(EftSprLayerDef *def, s32 frame, s32 time, EftAeTexSet32 *tex, EftAeMtx *m,

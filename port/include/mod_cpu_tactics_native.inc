@@ -49,6 +49,17 @@ static int ct_deficit(int ownMax,int preset){
  if(preset<=0)d=ownMax/10;else if(preset==1)d=ownMax/20;else return 0;
  return d>10000?d:10000;
 }
+/* Return to base only if this family still has a stronger branch to try.
+   A terminal form does not become useful by abandoning it against a stronger foe. */
+static int ct_has_stronger_branch(int current,int costume,long long power){
+ int id,family,tier,f,t;ct_tier(current,&family,&tier);
+ if(family<=0)return 0;
+ for(id=0;id<330;id++){
+  ct_tier(id,&f,&t);
+  if(id!=current&&f==family&&t>0&&Port_CharaPowerValue(id,costume)>power)return 1;
+ }
+ return 0;
+}
 static int Port_CpuTransformSlot(BtlActJChr *c){
  static const int queues[]={0x94c,0x954,0x958,0x95c,0x960};
  CpuTacticsState *s;BtlActJChr *enemy;BtlActJMember *m,*em;BtlActJGauge *g,*eg;
@@ -113,7 +124,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
      Tiempo de prueba: 48 evaluaciones (~16 s a 3 Hz); si el rival saca mucha ventaja de vida, 16 (~5 s). */
   int spent=48;
   if(enemyHp-ownHp>=ownHpMax/3)spent=16;
-  if(s->formAge>=spent&&s->reverts<3){
+  if(s->formAge>=spent&&s->reverts<3&&ct_has_stronger_branch(current,m->costume,ownPow)){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
     if((current>=291&&current<=299)||current==95||current==97)dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);

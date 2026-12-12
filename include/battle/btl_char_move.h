@@ -51,9 +51,9 @@ typedef struct BtlMovePose {
     /* 0xA4 [0x0B4] */ f32 unkA4;      /* model lean about z (BtlMove_SetLeanZ) */
     /* 0xA8 [0x0B8] */ f32 unkA8;      /* hover bob phase */
     /* 0xAC [0x0BC] */ f32 unkAC;
-    /* 0xB0 [0x0C0] */ Vec4 unkB0;     /* ground point below the fighter (other) */
+    /* 0xB0 [0x0C0] */ Vec4 groundPos; /* ground point below the fighter */
     /* 0xC0 [0x0D0] */ Vec4 unkC0;     /* ground normal, valid with flag 0xF */
-    /* 0xD0 [0x0E0] */ f32 unkD0;
+    /* 0xD0 [0x0E0] */ s32 groundFlags; /* stage polygon flags */
     /* 0xD4 [0x0E4] */ f32 unkD4;      /* yaw steering offset of the homing dash */
     /* 0xD8 [0x0E8] */ f32 unkD8;      /* pitch steering offset of the homing dash */
     /* 0xDC [0x0EC] */ f32 orbitNear;  /* BtlMove_RequestOrbit */

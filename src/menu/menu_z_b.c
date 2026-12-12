@@ -7,6 +7,10 @@
  * file cannot be told from the layout.
  */
 
+#ifdef PORT
+extern s32 CharRefMode_Main(void);
+#endif
+
 #define DC_BGM 0x10B18
 
 /*
@@ -30,6 +34,15 @@ s32 Dc_Main(void) {
         case 53:
             Bgm_Play(DC_BGM);
             next = DcMenu_Run(1);
+#ifdef PORT
+            if (next == 60) {
+                Adx_StopAll();
+                gProgress->mode = 60;
+                CharRefMode_Main();
+                gProgress->mode = 53;
+                break;
+            }
+#endif
             if (next != 0) {
                 Adx_StopAll();
                 gProgress->mode = next;

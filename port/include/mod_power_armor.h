@@ -16,4 +16,21 @@ static int PA_Tier(long long attacker,long long defender){
  if(attacker<=0||defender<=0)return 0;
  return attacker<=defender/50?2:PA_Outclassed(attacker,defender)?1:0;
 }
+/* Sliders share these bounds in the menu and the round snapshot. */
+enum { PA_ZERO_DEFAULT = 70, PA_PHYSICAL_DEFAULT = 80 };
+static inline int PA_ValidThresholds(int zero, int physical) {
+    return zero >= 1 && zero < physical && physical <= 100;
+}
+static inline int PA_BelowPercent(long long attacker, long long defender, int percent) {
+    /* ceil(defender * percent / 100), without overflowing the power type. */
+    long long limit = (defender / 100) * percent + ((defender % 100) * percent + 99) / 100;
+    return attacker < limit;
+}
+static inline int PA_PercentTier(long long attacker, long long defender, int zero, int physical) {
+    if (attacker <= 0 || defender <= 0)
+        return 0;
+    if (PA_BelowPercent(attacker, defender, zero))
+        return 2;
+    return PA_BelowPercent(attacker, defender, physical);
+}
 #endif

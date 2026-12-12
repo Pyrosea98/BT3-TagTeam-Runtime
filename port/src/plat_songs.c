@@ -206,15 +206,6 @@ int PortSongs_Offset(int index) {
     return gPortSongOffsets[index];
 }
 
-int PortSongs_FindOffsetByFile(const char *file) {
-    if (!file || !*file) return -1;
-    PortSongs_Init();
-    for (int i = 0; i < gPortSongCount; i++) {
-        if (strcmp(sFiles[i], file) == 0) return gPortSongOffsets[i];
-    }
-    return -1;
-}
-
 /* Battle cues are keyed by stable chapter and file names, independent of list
    order and display-title corrections. Missing/invalid rows retain old defaults. */
 int PortSongs_StoryBattleBgm(const char *chapter){
@@ -225,8 +216,7 @@ int PortSongs_StoryBattleBgm(const char *chapter){
  while(fgets(line,sizeof(line),f)){char*bar;if(line[0]=='#')continue;bar=strchr(line,'|');if(!bar)continue;*bar++=0;
   if(strcmp(trim(line),chapter))continue;
   bar=trim(bar);
-  i=PortSongs_FindOffsetByFile(bar);
-  if(i>=0){fclose(f);return i;}
+  for(i=0;i<gPortSongCount;i++)if(!strcmp(sFiles[i],bar)){fclose(f);return gPortSongOffsets[i];}
  }
  fclose(f);return -1;
 }

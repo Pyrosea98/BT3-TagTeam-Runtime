@@ -276,6 +276,10 @@ void Dialog_Term(void) {
 
 
 /* Per frame: advances the animation, shows / hides the choice plates, prints the texts and draws the window. */
+#ifdef PORT
+s32 Port_SimDialogCursor(void) { return gDialog->cursor; }
+#endif
+
 void Dialog_Draw(s32 visible) {
     DialogFlashRef ref;
     DialogRect rect;
@@ -292,6 +296,10 @@ void Dialog_Draw(s32 visible) {
         Dialog_PlayCursorPlate(0, "fl_on_start");
         gDialog->flags |= DIALOG_FLAG_CURSOR_ON;
     }
+#ifdef PORT
+    /* An HD client draws this dialog from the cursor advanced by native input. */
+    if (visible < 0) return;
+#endif
     flash = gDialog->flash;
     for (i = 0; i < 2; i++) {
         sprintf(name, "mc_menu_plate_%d", i + 1);
