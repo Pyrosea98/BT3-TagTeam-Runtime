@@ -146,6 +146,7 @@ typedef struct CtBrain{
  int foeEvade[4];
  int persChara,aggr,caution,baseAggr,baseCaution;
  int plan,planUntil,comboAt,comboHp; /* Round 10: game plan; combo being taken (start tick / HP) */
+ int hurtBy[3],lastHp; /* Round 11: what has hurt us this fight (0 melee/rush, 1 technique/beam, 2 other) */
  int defenseCd,punishCd,spacingCd,breathCd,maxPowerCd,tagCd,charCd,backoffPhase,backoffAt,hitDue,tfWait,fuWait,enemyTfUntil,beamSide,sideStep;
 } CtBrain;
 static CtBrain sCtB[CT_N];
@@ -1307,6 +1308,13 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  }
  la=s->eAct;s->eLastAct=la;s->eAct=ea;s->lastD=s->d;s->d=d;s->closing=s->lastD-d;
  if(ct_is_down(ea)&&!ct_is_down(la))s->eDownAt=now;
+ /* Round 11: fight memory. Each chunk of health we lose (>=1%) is booked to what the foe was doing; the counts
+    halve when they grow large so recent habits weigh more. */
+ if(s->lastHp>g->health&&max>0&&(long long)(s->lastHp-g->health)*100>=max){
+  int cls=(ct_melee_act(ea)||ct_melee_act(la))?0:(BtlAct_IsTechniqueId(ea)||BtlAct_IsTechniqueId(la))?1:2,j;
+  if(++s->hurtBy[cls]>40)for(j=0;j<3;j++)s->hurtBy[j]/=2;
+ }
+ s->lastHp=g->health;
  /* punish windows */
  if(BtlAct_IsTechniqueId(la)&&!BtlAct_IsTechniqueId(ea)&&!ct_in_hitstun(ea))ct_open_window(s,1,24);       /* technique end */
  else if(ea>=0xE1&&ea<=0xE5&&!(la>=0xE1&&la<=0xE5))ct_open_window(s,2,24);                               /* getting up */
@@ -1342,12 +1350,14 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
    if(ct_is_bergamo(cid)&&Port_ActorBergamoStacks(i)<40)pct=pct*3/10;                    /* Bergamo eats hits early */
    if(ct_is_gomah(cid)&&Port_ActorGomahAdapt(i)<120&&s->hpPct>40)pct=pct*4/10;          /* Gomah adapts by taking hits */
   }
+  pct+=s->hurtBy[0]>s->hurtBy[1]?(s->hurtBy[0]>12?20:s->hurtBy[0]):0; /* Round 11: rushes keep landing: guard them more */
   if(!ct_chance(i,0xDE1u,pct))return;
   delay=ct_reaction_delay(i,&miss);if(miss){s->defenseCd=ct_now()+delay;return;}
   s->reactKind=1;s->reactDue=ct_now()+delay;return;
  }
  if(BtlAct_IsTechniqueId(ea)&&!BtlAct_IsTechniqueId(la)){
   pct=ct_md(i)?100:ct_band_pct(i)*(60+s->caution)/100;
+  pct+=s->hurtBy[1]>s->hurtBy[0]?(s->hurtBy[1]>12?20:s->hurtBy[1]):0; /* Round 11: beams keep landing: dodge them more */
   if(!ct_chance(i,0xDE2u,pct))return;
   delay=ct_reaction_delay(i,&miss);if(miss){s->defenseCd=ct_now()+delay;return;}
   s->reactKind=2;s->reactDue=ct_now()+delay;
@@ -1463,6 +1473,8 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
   if(ct_is_bergamo(s->eChara)&&arch==CT_ZONER)arch=CT_BALANCED;         /* no chip war against Bergamo */
  }
  if(s->plan==2)arch=CT_ZONER;                                    /* make the drained foe chase */
+ else if(s->plan!=3&&s->hurtBy[1]>=s->hurtBy[0]+6&&arch==CT_ZONER)arch=CT_BALANCED; /* Round 11: losing the beam war: close in */
+ else if(s->plan!=3&&s->hurtBy[0]>=s->hurtBy[1]+6&&arch==CT_RUSHER&&s->hpPct<60)arch=CT_BALANCED; /* losing the brawl: stop trading */
  else if((s->plan==1||s->plan==3)&&arch==CT_BALANCED)arch=CT_RUSHER; /* press / finish */
  if(s->aggr>=70){lo*=0.85f;hi*=0.85f;}
  if(arch!=CT_ZONER&&d>=10.0f&&d<=30.0f&&(s->eAct==0x37||BtlAct_IsTechniqueId(s->eAct))){
@@ -1532,6 +1544,16 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
  else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&s->hpPct>=35&&!ct_can_reach_power(c,ep))plan=2; /* bait only when no form reaches the foe */
  else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||s->hpPct>=s->eHpPct+20)plan=1;
+ /* Round 11: team play. An ally that is charging, or badly hurt, under the same foe's pressure: press that foe so
+    the ally gets room (cover). */
+ if(plan==0&&tgt>=0){int a,n=BtlChar_GetCount();
+  for(a=0;a<n&&a<CT_N;a++){BtlActJChr *ac;BtlActJGauge *ag;int amax,act;
+   if(a==i||Port_IsEnemy(i,a)||Port_CamTarget(tgt)!=a)continue;
+   ac=BtlChar_Get(a);if(!ac||BtlChar_IsDead(ac))continue;ag=BtlMember_GetActiveGauge(ac);if(!ag||ag->health<=0)continue;
+   amax=ct_read(ag,4);act=BtlAct_GetCurrent(ac);
+   if(act==0x37||(amax>0&&(long long)ag->health*100<(long long)amax*30)){plan=1;break;}
+  }
+ }
  switch(plan){case 1:da=20;dc=-10;break;case 2:da=-25;dc=30;break;case 3:da=30;dc=-15;break;case 4:da=-10;dc=25;break;}
  s->aggr=s->baseAggr+da;if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;
  s->caution=s->baseCaution+dc;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;

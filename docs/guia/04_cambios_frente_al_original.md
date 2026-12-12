@@ -510,3 +510,7 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
 - **Ki tras el propio colapso:** usa la distancia para recargar ki y tener lista la retransformación.
 - **Gomah:** la CPU Gomah encaja golpes al principio para adaptarse y luego pasa a presionar. Contra él, la CPU busca tumbarlo con supers.
 - **Errores bajo presión** (idea de la CPU de Street Fighter 6): en el plan sobrevivir y por debajo de Muy Difícil reacciona algo más tarde y falla más.
+
+## Ronda 11: memoria de la pelea y juego en equipo
+- **Memoria:** la CPU apunta qué le quita vida (rush y cuerpo a cuerpo, rayos y técnicas, u otros), dando más peso a lo reciente. Si los rushes le entran, defiende más contra ellos y, si va baja de vida, deja de intercambiar golpes. Si son los rayos, esquiva más y, si es de distancia, se acerca para cortar el duelo de rayos.
+- **Equipo:** si un aliado está cargando ki o por debajo del 30 % de vida y el rival va a por él, la CPU presiona a ese rival para cubrirlo.
