@@ -12,3 +12,9 @@ Includes the current native gameplay, fusion/defusion/revival, CPU behavior, tea
 See `README.upstream.md`, `docs/port/README.md`, `port/release/Dockerfile` and `port/release/inside.sh` for the engine build. Supply your own supported game data for runtime tests. No ISO, BIOS, AFS archives or extracted game data is included in this source tree. Release binaries fetch game data from the user's authenticated import.
 
 Preserve the AGPL-3.0 license and all upstream notices. The installer includes attribution and component licenses. See `SOURCE_REVISION.json` for the exact upstream base and modified-source manifest.
+
+## Mega Roster (fork)
+
+Branch `feature/mega-roster-b8-b25`, based on `v0.5.alpha.esencia.nightly-20261211`. It adds the Beta 8 / Beta 2.5 / Multiverse Tribute / Super Expansion / What-If roster (600+ fighter and form IDs), form exhaustion, the Very Hard CPU, per-character mechanics, and many fixes. Guides (Spanish) are in [`docs/guia/`](docs/guia/00_indice.md). Per-round integration notes are in [`docs/guia/04_cambios_frente_al_original.md`](docs/guia/04_cambios_frente_al_original.md).
+
+The models, portraits and animations of the added characters come from the community mods' ISOs and are **not** in this repository. They ship separately as the *BT3-Assets-MegaRoster* pack (`tools/install_assets.py --check / --parts mod,beta25`). Without it the added characters fall back to stock or donor models.
