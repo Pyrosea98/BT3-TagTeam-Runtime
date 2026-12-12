@@ -101,6 +101,8 @@ extern s32 BtlParam_GetFlags2(BtlMoveChr *chr);
 extern s32 BtlChar_IsDead(BtlMoveChr *chr);
 extern s32 BtlChar_IsFree(BtlMoveChr *chr);
 extern s32 BtlChar_IsStage4Or27(void);
+extern f32 BtlChar_RingOutFallLimit(f32 groundY, s32 groundFlags);
+extern f32 BtlChar_RingOutIntroHalfWidth(void);
 extern void ColSeg_Set(BtlMoveSeg *seg, Vec4 *a, Vec4 *b);
 extern s32 StgCol_TraceSegment(BtlMoveSeg *seg);
 extern void StgCol_GetHitPos(Vec4 *out);
@@ -1261,12 +1263,13 @@ void BtlMove_ClampToStage(BtlMoveChr *chr) {
     }
     BtlChar_ClearFlag(chr, 0x17);
     if (BtlChar_IsStage4Or27()) {
-        if (BtlChar_IsFree(chr) && !BtlChar_TestFlag(chr, 0x2A) && !BtlChar_TestFlag(chr, 7) && -10.0f < pose->pos.y) {
-            pose->pos.y = -10.0f;
+        f32 ringHeight = BtlChar_RingOutFallLimit(pose->groundPos.y - pose->unk20.y, pose->groundFlags);
+        if (BtlChar_IsFree(chr) && !BtlChar_TestFlag(chr, 0x2A) && !BtlChar_TestFlag(chr, 7) && ringHeight < pose->pos.y) {
+            pose->pos.y = ringHeight;
             BtlChar_SetHeldFlag(chr, 0x17);
         }
         if (BtlChar_TestFlag(chr, 2)) {
-            f32 half = 185.0f;
+            f32 half = BtlChar_RingOutIntroHalfWidth();
 
             pose->pos.x = BtlUtil_ClampF(pose->pos.x, -half, half);
             pose->pos.z = BtlUtil_ClampF(pose->pos.z, -half, half);

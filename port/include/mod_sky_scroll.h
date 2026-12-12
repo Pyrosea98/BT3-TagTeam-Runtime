@@ -19,6 +19,7 @@ static const SsProfile sSkyProfiles[]={
  {7,66944u,3776u,0xddce1aadu,0xc1bad585u},
  {9,66944u,3776u,0x831d963fu,0xb6d9600eu},
  {10,66944u,3776u,0x5af68a6au,0x9bc6f4adu},
+ {39,66944u,3776u,0x5af68a6au,0x9bc6f4adu},
  {11,66944u,3776u,0x3aecaa80u,0x02c278e4u},
  {12,66944u,3776u,0x3aecaa80u,0x9a36bc26u},
  {13,66944u,3776u,0x3aecaa80u,0x3cede1f7u},
@@ -44,3 +45,4 @@ static int SS_Verified(int stage,const void*tex,unsigned tn,const void*scroll,un
  for(i=0;i<sizeof(sSkyProfiles)/sizeof(*sSkyProfiles);i++){const SsProfile*p=sSkyProfiles+i;if(p->stage==stage&&p->textureBytes==tn&&p->scrollBytes==sn)return SS_TexHash(tex,tn)==p->textureHash&&SS_Hash(scroll,sn)==p->scrollHash;}return 0;
 }
 #endif
+

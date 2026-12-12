@@ -768,6 +768,9 @@ void StgTint_Release(void) {
 }
 
 /* Draws slots 0 and 1 over the scene and publishes slot 0's colour as integers. */
+#ifdef PORT
+extern int Battle_GetStage(void), PortStages_ImportedArena(int);
+#endif
 void StgTint_DrawBack(void) {
     StgTint *tint = &gStgTint.slot[0];
 
@@ -778,7 +781,7 @@ void StgTint_DrawBack(void) {
      float alpha=(float)level*.09f;
      if(alpha>color.w)color=(Vec4){0,0,0,alpha};
      if(color.w>0)GfxPost_DrawTintRect(0x44,&color);
-     {extern int Port_GroundChargeStormLevel(void),BtlChar_FrameMod(int),Port_StoryActive(void);int storm=Port_StoryActive()?Port_GroundChargeStormLevel():0,tick=BtlChar_FrameMod(240);if(storm>0&&(tick==0||tick==1||tick==5)){Vec4 flash={255,255,255,tick==5?18:38};GfxPost_DrawTintRect(0x44,&flash);}}
+     {extern int Port_GroundChargeStormLevel(void),BtlChar_FrameMod(int);int storm=Port_GroundChargeStormLevel(),tick=BtlChar_FrameMod(240);if(storm>0&&(tick==0||tick==1||tick==5)&&!PortStages_ImportedArena(Battle_GetStage())&&Battle_GetStage()!=42){Vec4 flash={255,255,255,tick==5?18:38};GfxPost_DrawTintRect(0x44,&flash);}}
 
      gStgTintColor0[0]=color.x;gStgTintColor0[1]=color.y;gStgTintColor0[2]=color.z;gStgTintColor0[3]=color.w;
     }

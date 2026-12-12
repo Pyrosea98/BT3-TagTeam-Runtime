@@ -165,11 +165,27 @@ void HudNotice_DrawSpin(void) {
 
 /* Draw callback of announcement 0: the band (rotated by node 2's angle) is the mask of the word; the twelve
    fragments are drawn plain on top. */
+#ifdef PORT
+extern char *getenv(const char *name);
+extern void Port_EsenciaRoundCue(s32 cue,s32 alpha);
+extern int Port_EsenciaFinishCue(s32 cue,s32 alpha);
+#endif
 void HudNotice_DrawReady(void) {
     HudDMtx m;
     HudDNode *node;
     s32 i;
 
+#ifdef PORT
+    if (getenv("BT3_ESENCIA_INTERFACE")) {
+        const s32 state=gHudNotice->state;
+        const f32 ramp=gHudNotice->rampA.value;
+        const s32 alpha=state<2?(s32)(ramp*120.0f):state==2?
+                        120+(s32)(ramp*135.0f):state==3?255:state==4?
+                        gHudNotice->spr[HUD_NOTICE_SPR_WORD].a*2:0;
+        Port_EsenciaRoundCue(1,alpha);
+        return;
+    }
+#endif
     HudGfx_ClearAlpha();
     HudGfx_CallBegin(HudNotice_GsBeginMask);
     Vu0Cur_Push();
@@ -297,6 +313,15 @@ void HudNotice_UpdateReady(void) {
 void HudNotice_DrawFight(void) {
     s32 i;
 
+#ifdef PORT
+    if (getenv("BT3_ESENCIA_INTERFACE")) {
+        const s32 state=gHudNotice->state;
+        const s32 alpha=state<2?gHudNotice->spr[HUD_NOTICE_SPR_WORD].a*2:
+                        state<5?255:state==5?(s32)(gHudNotice->rampB.value*255.0f):0;
+        Port_EsenciaRoundCue(2,alpha);
+        return;
+    }
+#endif
     HudGfx_ClearAlpha();
     HudGfx_CallBegin(HudNotice_GsBeginMask);
     HudSprite_Draw(&gHudNotice->spr[HUD_NOTICE_SPR_BAND], gHudNotice->res, 0);
@@ -467,6 +492,9 @@ void HudNotice_UpdateFight(void) {
 
 /* Draw callback of announcement 2: as HudNotice_DrawFight with four sprites behind the word. */
 void HudNotice_DrawKo(void) {
+#ifdef PORT
+    if (Port_EsenciaFinishCue(2,(gHudNotice->spr[0].flags&1) ? 0 : gHudNotice->spr[0].a*2)) return;
+#endif
     s32 i;
 
     HudGfx_ClearAlpha();
@@ -670,6 +698,12 @@ void HudNotice_UpdateKo(void) {
 
 /* Draw callback of announcement 3: the word masked by the band, its copy plain on top. */
 void HudNotice_DrawBandA(void) {
+#ifdef PORT
+    s32 state=gHudNotice->state;
+    s32 alpha=state==2||state==6 ? (s32)(gHudNotice->rampA.value*255.f) :
+        state>=3&&state<=5 ? 255 : 0;
+    if (Port_EsenciaFinishCue(3,alpha)) return;
+#endif
     HudGfx_ClearAlpha();
     HudGfx_CallBegin(HudNotice_GsBeginMask);
     HudSprite_Draw(&gHudNotice->spr[HUD_NOTICE_SPR_BAND], gHudNotice->res, 0);
@@ -1042,6 +1076,11 @@ void HudNotice_UpdateSpinB(HudDNode *node) {
 
 /* Draw callback of announcement 6: the word and its eight copies plain, then the word and the streak added. */
 void HudNotice_DrawTrail(void) {
+#ifdef PORT
+    s32 alpha=(gHudNotice->spr[0].flags&1) ? 0 : gHudNotice->spr[0].a*2;
+    if (!alpha && gHudNotice->state==1 && !(gHudNotice->spr[1].flags&1)) alpha=gHudNotice->spr[1].a*2;
+    if (Port_EsenciaFinishCue(6,alpha)) return;
+#endif
     s32 i;
 
     HudGfx_ClearAlpha();

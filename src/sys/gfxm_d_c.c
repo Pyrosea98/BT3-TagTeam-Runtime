@@ -787,6 +787,7 @@ u32 ObjDraw_SetLight(ObjDrawObj *obj, ObjDrawView *view) {
 }
 
 /* Draws one object in the current view: texture uploads, the CLUT pass, the lit model and its seams. */
+#include "vidrio.inc"
 void BtlObjDraw_DrawModel(ObjDrawObj *obj) {
     ObjDrawState *state;
     ObjDrawView *view;
@@ -805,6 +806,9 @@ void BtlObjDraw_DrawModel(ObjDrawObj *obj) {
     BtlObjDraw_SetEnv();
     ObjGs_AddTexEnv();
     mask = ObjDraw_SetLight(obj, view);
+#ifdef PORT
+    SpaceWish_AmberBlend(obj);
+#endif
     Vu1Pkt_LoadProg0();
     ObjSeam_Transform(obj, view);
     ObjDraw_DrawParts(obj, view, 0, 0, mask, (view->flags >> 21) & 1);

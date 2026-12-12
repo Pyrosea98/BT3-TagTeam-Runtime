@@ -13,9 +13,6 @@
 extern "C" {
 #endif
 typedef struct MsPick {int chara,costume,team,pad;int items[8];} MsPick;
-/* Pointer commands above 100 leave 1–100 available for slider values. */
-enum MsPotaraPointer { MS_POTARA_OPEN = 101, MS_POTARA_DEFAULT, MS_POTARA_APPLY, MS_POTARA_CANCEL };
-int Port_ModSelectTakePotaraPointer(void);
 int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
@@ -27,7 +24,7 @@ typedef struct MsView {
  int team_count; /* 0 retains the original two-team/FFA layout. */
  int potara_available, potara_red, potara_bars, potara_draft;
 } MsView;
-typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160];} MsStageView;
+typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);
 int Port_ModernStageActive(void);
 void Port_ModSelectPublish(const MsView *view);
@@ -100,10 +97,4 @@ static int MS_TournamentValid(const MsView *s){
  }return 1;
 }
 static int MS_Move(int cursor,int delta,int count){if(count<1)return 0;return (cursor+delta%count+count)%count;}
-static int MS_PageMove(int cursor,int direction,int count){
- if(count<1)return 0;
- int page=MS_Move(cursor/MS_PAGE,direction,1+(count-1)/MS_PAGE);
- int target=page*MS_PAGE+cursor%MS_PAGE;
- return target<count?target:count-1;
-}
 #endif

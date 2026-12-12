@@ -50,7 +50,7 @@ def link_mac(objs, extra):
 def link(objs, extra):
     if MAC:
         return link_mac(objs, extra)
-    common = ["-Wl,--defsym=D_3BE71C=0x3BE71C", "-Wl,--wrap=Progress_Main", f"-Wl,-Map={EXE}.map"]
+    common = ["-Wl,--defsym=D_3BE71C=0x3BE71C", "-Wl,--wrap=Progress_Main","-Wl,--wrap=Port_ExtraSetup","-Wl,--wrap=Port_FightExtras","-Wl,--wrap=Port_FightTeam","-Wl,--wrap=Port_FightChara","-Wl,--wrap=Port_FightCostume","-Wl,--wrap=Port_FightLevel","-Wl,--wrap=Port_FightMember","-Wl,--wrap=Port_StoryTeam","-Wl,--wrap=Port_IsEnemy","-Wl,--wrap=Port_StoryAttackContact","-Wl,--wrap=Port_BeamLog","-Wl,--wrap=Port_ReviveCpuHold","-Wl,--wrap=BtlCtrl_UseTechnique", f"-Wl,-Map={EXE}.map"]
     if WIN:
         # Windows: the program at a fixed address below 4 GB (no relocation: the game's 4-byte pointers and the
         # 32-bit addresses in its data tables depend on it), the game's main() wrapped for a low stack (plat_mem.c),

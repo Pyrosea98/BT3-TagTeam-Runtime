@@ -1,3 +1,4 @@
+#include "ultimate_deck.h"
 /*
  * Graphics Synthesizer, OpenGL back end (GL 3.3 core: SDL3 window + a core context).
  *
@@ -784,6 +785,21 @@ unsigned GsGl_StripTexture(const void *rgba, int w, int h) {
     return (unsigned)id;
 }
 
+unsigned GsGl_StripTextureBC1(const void *data, int w, int h, uint32_t bytes) {
+    if (!SDL_GL_ExtensionSupported("GL_EXT_texture_compression_s3tc") &&
+        !SDL_GL_ExtensionSupported("GL_EXT_texture_compression_dxt1")) return 0;
+    GLuint texture;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT,
+                           w, h, 0, (GLsizei)bytes, data);
+    return texture;
+}
+
 void GsGl_StripTextureFree(unsigned id) {
     GLuint t = (GLuint)id;
     glDeleteTextures(1, &t);
@@ -880,10 +896,37 @@ static void frame_end(void) {
     /* The present draws its full-screen triangle with the scissor test off (see the end of this function); turn it
        back on for the frame's own draws, or every partial scissor (the split screen's halves, the HUD, the
        fighters' shadows) is ignored and the two views overlap across the whole screen. */
+    int refDrawn=0;
+    extern void *BulmaStreetTexture(void),*BulmaCloudTexture(void);
+    GLuint plate=(GLuint)(uintptr_t)BulmaStreetTexture();
     glEnable(GL_SCISSOR_TEST);
     for (n = 0; n < gsDrawCount; n++) {
         const GsDraw *d = &gsDraws[n];
         int shadowStart;
+        if(plate&&!refDrawn&&d->vu&&d->target==GsDraw_TargetGet((uint32_t)gGsMainFbp,0)){
+            static GLuint srcFbo;
+            extern int Port_PageAspectMilli(void);
+            int width=SDL_clamp(824*Port_PageAspectMilli()/1000,1,1920),left=(1920-width)/5;
+            GLuint sky=(GLuint)(uintptr_t)BulmaCloudTexture();
+            GLenum one[1]={GL_COLOR_ATTACHMENT0};
+            if(!srcFbo)glGenFramebuffers(1,&srcFbo);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER,srcFbo);
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,plate,0);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER,sTgFbo[d->target]);
+            glDrawBuffers(1,one);glDisable(GL_SCISSOR_TEST);
+            glBlitFramebuffer(left,0,left+width,824,0,0,512*SCALE,448*SCALE,GL_COLOR_BUFFER_BIT,GL_LINEAR);
+            extern int Port_RefWindStep(void);
+            int frame=Port_RefWindStep()/120;
+            for(int part=0;sky && part<2;part++){
+                int start=SDL_max(left,part?870:0),end=SDL_min(left+width,part?1920:620);
+                if(end<=start)continue;
+                int bottom=part?554:460,x=(frame%8)*964+2,y=(frame/8)*284+2;
+                glFramebufferTexture2D(GL_READ_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,sky,0);
+                glBlitFramebuffer(x+start/2,y,x+end/2,y+bottom/2,(start-left)*512*SCALE/width,0,(end-left)*512*SCALE/width,bottom*448*SCALE/824,GL_COLOR_BUFFER_BIT,GL_LINEAR);
+            }
+            glEnable(GL_SCISSOR_TEST);haveScissor=0;cur=-1;refDrawn=1;
+            gsTargets[d->target].cleared=1;
+        }
         if (d->native >= 100) {
             GLenum one[1] = {GL_COLOR_ATTACHMENT0};
             if (sFbTex[d->native - 100] == 0) { continue; }
@@ -937,6 +980,7 @@ static void frame_end(void) {
             glDrawArrays(GL_TRIANGLES, 0, 3);
             continue;
         }
+        if (plate && d->native == 1) continue;
         if (d->native) {
             float params[4];
             if (!gsTargets[d->target].cleared) { continue; }
@@ -1022,6 +1066,9 @@ static void frame_end(void) {
             if ((float)sw > (float)sh * want) { w = (int)((float)sh * want + 0.5f); } else { h = (int)((float)sw / want + 0.5f); }
             dx = (sw - w) / 2;
             dy = (sh - h) / 2;
+            int top = sh - dy - h;
+            Ui_UltimateDeckPresent(sw, sh, want, &dx, &top, &w, &h);
+            dy = sh - top - h;
             if (getenv("BT3_GS_VERBOSE") != NULL) {
                 int ww, wh;
                 SDL_GetWindowSize(sWindow, &ww, &wh);

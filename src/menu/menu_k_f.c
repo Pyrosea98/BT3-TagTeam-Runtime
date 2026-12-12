@@ -1,4 +1,5 @@
 #ifdef PORT
+#include "grand_individual.h"
 #include "tag_tournament_port.h"
 #include "plat_beta8.h"
 #include "plat_stages.h"
@@ -564,6 +565,12 @@ s32 Bracket_IsPlayerOut(LBracket *b) {
  * fits the level (level 0: below 4, level 1: below 8, level 2: 7 or more; given up after 15 misses in a row), no
  * character twice and never the boss. The boss (entrant 16) depends on the tournament.
  */
+#ifdef PORT
+extern unsigned Port_TagTourRandomIndex(unsigned);
+extern int Port_TournamentEligible(int,int);
+extern void Port_WorldFinalSeed(int team);
+extern int Port_TournamentCompose(const int *,int);
+#endif
 void Bracket_FillEntrants(LBracket *b) {
     s32 miss = 0;
     s32 boss = -1;
@@ -574,6 +581,7 @@ void Bracket_FillEntrants(LBracket *b) {
         int used[17]={0},id;for(i=0;i<LTOUR_PROG->entryNum;i++){memcpy(&b->entrant[i],&LTOUR_PROG->entrant[i],sizeof(LTourEntrant));if((b->entrant[i].unk2&0xFF00)==0x5400)used[b->entrant[i].unk2&255]=1;}
         if(!Port_TagTourSeed(NULL,0,0x59414d43u+(unsigned)Rand_Range(65536))){Port_TagTourCancel();return;}
         for(i=0;i<17;i++){struct TTTeam team;if(i<LTOUR_PROG->entryNum)id=b->entrant[i].unk2-0x5400;else{for(id=0;id<17&&used[id];id++);if(id>=17){Port_TagTourCancel();return;}used[id]=1;memset(&b->entrant[i],0,sizeof(b->entrant[i]));}
+            if(i==16)Port_WorldFinalSeed(id);
             if(!Port_TagTourTeam(id,&team)){Port_TagTourCancel();return;}b->entrant[i].unk2=0x5400+id;b->entrant[i].chara=team.fighter[0].character;b->entrant[i].costume=team.fighter[0].costume;memcpy(b->entrant[i].item.id,team.fighter[0].items,sizeof(team.fighter[0].items));}
         b->entrant[16].pos=30;b->entrant[16].flags|=LTOUR_ENT_BOSS;return;
     }
@@ -661,10 +669,48 @@ void Bracket_FillEntrants(LBracket *b) {
         struct TTFighter roster[17];int used[17]={0},n;
         for(n=0;n<17;n++){memset(&roster[n],0,sizeof(roster[n]));roster[n].character=b->entrant[n].chara;roster[n].costume=b->entrant[n].costume;
             if((b->entrant[n].unk2&0xFF00)==0x5400)used[b->entrant[n].unk2&255]=1;}
-        if(!Port_TagTourSeed(roster,17,0x54540000u+(unsigned)Rand_Range(65536))){Port_TagTourCancel();return;}
+        if(Grand_Count()){
+            extern int Port_ExtraCharaOk(int,char *,int);
+            int catalog[1024],usedChara[1024]={0},total=0; /* merge: our roster ids reach past 330 */
+            char why[160];
+            if((unsigned)b->entrant[0].chara<1024u)usedChara[b->entrant[0].chara]=1;
+            for(int cell=0;cell<b->gridCount && total<1024;cell++){
+                LChrCell *entry=&b->grid[cell];
+                for(int form=-1;form<entry->formCount && form<7;form++){
+                    int id=form<0?entry->id:entry->form[form];
+                    if(id<0||id>=1024||usedChara[id]||(id>LCHR_ID_MAX&&!Port_Beta8HasEntry(id)))continue;
+                    usedChara[id]=1;
+                    if(Port_ExtraCharaOk(id,why,sizeof(why)))catalog[total++]=id;
+                }
+            }
+            Grand_Seed(catalog,total,1+Port_TagTourRandomIndex(0xfffffffeu));
+            if(!Grand_Count()){Port_TagTourCancel();return;}
+        }
+        if(!Port_TagTourSeed(roster,17,1+Port_TagTourRandomIndex(0xfffffffeu))){Port_TagTourCancel();return;}
+        if(!Grand_Count()){
+            extern int Port_ExtraCharaOk(int,char *,int);
+            int catalog[1024],total=0,seen[1024]={0}; /* merge: our roster ids reach past 330 */
+            char why[160];
+            for(int i=0;i<b->gridCount && total<330;i++){ /* count cap: Port_TournamentCompose rejects >330 entries */
+                LChrCell *family=&b->grid[i];
+                if(family->id<0 || family->id>=1024)continue;
+                int forms=family->formCount<7?family->formCount:7;
+                int first=Port_TagTourRandomIndex(forms+1);
+                for(int k=0;k<=forms;k++){
+                    int index=(first+k)%(forms+1);
+                    int id=index?family->form[index-1]:family->id;
+                    if(id<0 || id>=1024 || seen[id] || id==boss)continue;
+                    if(id>LCHR_ID_MAX && !Port_Beta8HasEntry(id))continue;
+                    if(!Port_ExtraCharaOk(id,why,sizeof(why)))continue;
+                    seen[id]=1;catalog[total++]=id;
+                }
+            }
+            if(!Port_TournamentCompose(catalog,total)){Port_TagTourCancel();return;}
+        }
         for(n=0;n<17;n++){struct TTTeam team;int id;
             if((b->entrant[n].unk2&0xFF00)==0x5400)id=b->entrant[n].unk2&255;
             else{for(id=0;id<17&&used[id];id++);if(id>=17){Port_TagTourCancel();return;}used[id]=1;}
+            if(n==16)Port_WorldFinalSeed(id);
             Port_TagTourTeam(id,&team);b->entrant[n].unk2=0x5400+id;b->entrant[n].chara=team.fighter[0].character;b->entrant[n].costume=team.fighter[0].costume;
             memcpy(b->entrant[n].item.id,team.fighter[0].items,sizeof(team.fighter[0].items));
         }
@@ -1001,6 +1047,20 @@ void Bracket_SetupBattle(LBracket *b) {
     s32 i;
 
     Battle_ClearWork();
+#ifdef PORT
+    if(Grand_Count()){
+        int arena=PortStages_GrandTournamentIsland();
+        BattleSetup_SetRule(0,4,Rand_Range(9)+8,0,5,arena>=0?arena:Bracket_PickStage(0),1);
+        for(int side=0;side<2;side++){
+            struct TTFighter fighter;
+            Grand_Fighter(side,&fighter);
+            BattleSetup_SetSide(side,Grand_Human(side)?0:2,side,1,1,1,0,0);
+            BattleSetup_SetMember(side,0,fighter.character,fighter.costume,0,
+                b->cpu[LTOUR_PROG->level*LTOUR_ROUND_NUM+b->round].cpuLevel,100.f,fighter.items);
+        }
+        BattleSetup_Finish();return;
+    }
+#endif
     if (b->entrant[b->match_[b->match].ent[0]].flags & LTOUR_ENT_PLAYER) {
         if (b->entrant[b->match_[b->match].ent[1]].flags & LTOUR_ENT_PLAYER) {
             BattleSetup_SetSide(0, 0, 0, 1, 1, 1, 0, 0);
@@ -1079,6 +1139,14 @@ void Bracket_SetupBattle(LBracket *b) {
     switch (LTOUR_PROG->tour) {
     case LTOUR_WORLD:
         stage = b->round == 4 ? 0x1B : 4;
+#ifdef PORT
+        if(Port_TagTourActive()){
+            extern int Port_WorldStage(int);
+            stage=Port_WorldStage(b->round==4);
+            extern void Port_Dbg3(const char*,int,int,int,int);
+            Port_Dbg3("World Tournament battle stage/round",stage,b->round,0,0);
+        }
+#endif
         announcer = 4;
         bgm = 0x12;
         break;
@@ -1113,6 +1181,16 @@ void Bracket_SetupBattle(LBracket *b) {
 #endif
 #ifdef PORT
     if(Port_TagTourActive()&&LTOUR_PROG->tour==LTOUR_OTHERWORLD){int other=PortStages_Find("Other World Tournament");if(other>=0)stage=other;}
+#endif
+#ifdef PORT
+    if (LTOUR_PROG->tour == LTOUR_BIG) {
+        int island = PortStages_GrandTournamentIsland();
+        if (island >= 0)
+            stage = island;
+    }
+#endif
+#ifdef PORT
+    if(Port_TagTourActive() && LTOUR_PROG->tour==LTOUR_YAMCHA)stage=19;
 #endif
     BattleSetup_SetRule(screenMode, 4, bgm, 0, announcer, stage, 1);
     for (i = 0; i < 2; i++) {

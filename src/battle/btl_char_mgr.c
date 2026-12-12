@@ -1,7 +1,6 @@
 #include "common.h"
 #ifdef PORT
 extern int Port_StoryHeld(int);
-extern void Port_StoryCh2KrillinFallTrace(void *, const char *);
 #endif
 #include "battle/battle.h"
 #include "battle/battle_setup.h"
@@ -561,6 +560,11 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
         g = &m->gauge;
         m->costume = chr->newCostume;
         g->unk20 = chr->new20;
+#ifdef PORT
+        s32 scenarioHp = 0;
+        {extern int Port_ScenarioWeak(int);
+         if(Port_ScenarioWeak(chr->side))scenarioHp=g->health;}
+#endif
         ratio = BtlMember_GetHealthRatio(chr);
         BtlMember_LoadParams(chr, BtlMember_GetActiveIndex(chr), 0, 0.0f, 0);
         g->health = (f32)g->healthMax * ratio + 0.5f;
@@ -574,6 +578,10 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
             g->ki = g->kiMax;
         }
         g->health = BtlUtil_Clamp(g->health, 1, g->healthMax);
+#ifdef PORT
+        /* A weakened Scenario donor keeps actual HP when changing form. */
+        if(scenarioHp>0&&g->health>scenarioHp)g->health=scenarioHp;
+#endif
         g->blast = BtlUtil_Clamp(g->blast, 0, g->blastMax);
         break;
     case 0xF3:
@@ -976,7 +984,16 @@ void BtlChars_UpdateObjFlag2(void) {
             }
         }
         for (i = 0; i < BtlChar_GetCount(); i++) {
+            extern s32 Port_TeamShotVisibility(s32 actor);
+            extern int Port_FusionPresentationPartner(int);
+            s32 visible = Port_TeamShotVisibility(i);
+            if(Port_FusionPresentationPartner(i))visible=0;
             chr = BtlChar_Get(i);
+            if (visible >= 0) {
+                if (visible) BtlChar_GetObj(chr)->flags |= 2;
+                else BtlChar_GetObj(chr)->flags &= ~2;
+                continue;
+            }
             if ((i < 16 && hide[i]) || BtlChar_TestFlag(chr, 0x30) || BtlChar_TestFlag(chr, 0xB)) {
                 BtlChar_GetObj(chr)->flags &= ~2;
             } else {
@@ -1506,9 +1523,7 @@ void BtlChar_UpdateMotion(BtlMgrChr *chr) {
       if(held)memcpy(at,BtlChar_GetPos(chr),sizeof(at));
       {extern float Port_StoryAnimRate(int);float r=Port_StoryAnimRate(chr->side);if(r>0){BtlAnim_SetObjRate(chr,r); /* +0x988 is also body scale: slow only the object animation. */}}
       BtlMove_UpdateAction(chr);
-      Port_StoryCh2KrillinFallTrace(chr, "after-update-action");
       if(held)memcpy(BtlChar_GetPos(chr),at,sizeof(at));
-      Port_StoryCh2KrillinFallTrace(chr, held ? "after-held-restore" : "no-held-restore");
       {static int trace=-1,tick[16];extern char*getenv(const char*);extern void Port_Dbg3(const char*,int,int,int,int);extern float BtlAnim_GetProgress(BtlMgrChr*);
        if(trace<0)trace=getenv("BT3_STORY_SCENE_LOG")!=0;
        if(trace&&held&&chr->side>=0&&chr->side<16&&++tick[chr->side]%15==0)
@@ -1530,15 +1545,9 @@ void BtlChar_UpdateMotion(BtlMgrChr *chr) {
     BtlChar_PlaceSaved(chr);
     BtlChar_PlaceWarp(chr);
 #ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-native-place");
-#endif
-#ifdef PORT
     {extern void Port_StoryRestoreEndingPlacement(int);Port_StoryRestoreEndingPlacement(chr->side);}
 #endif
     BtlChar_PoseToObj(chr, 1);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-pose-to-obj");
-#endif
     BtlObjAnim_SamplePose(obj);
     BtlObjAnim_UpdateEvents(obj);
     BtlChar_UpdateLean(chr);
@@ -1546,23 +1555,14 @@ void BtlChar_UpdateMotion(BtlMgrChr *chr) {
     BtlObjPose_CalcMatrices(obj);
     BtlChar_ObjToPose(chr);
     BtlChar_UpdateLookOffset(chr);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-motion");
-#endif
 }
 
 /* Phase 4 body 2 (stage 6). */
 void BtlChar_UpdateStage6(BtlMgrChr *chr) {
     if (!BtlChar_IsFrozen(chr)) {
         BtlChar_SetStage(chr, BTL_CHR_STAGE_6);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "before-stage6");
-#endif
         BtlOpp_MirrorFlags(chr);
         BtlPartner_Update(chr);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "after-stage6");
-#endif
     }
 }
 
@@ -1576,20 +1576,11 @@ void BtlChar_UpdateStage7(BtlMgrChr *chr) {
 #endif
     ) {
         BtlChar_SetStage(chr, BTL_CHR_STAGE_7);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "before-stage7");
-#endif
         BtlMove_PushOut(chr);
         BtlMove_ApplyOrbit(chr);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "after-push-orbit");
-#endif
         BtlChar_PoseToObj(chr, 0);
         BtlObjPose_CalcMatrices(obj);
         BtlChar_ObjToPose(chr);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "after-stage7");
-#endif
     }
 }
 
@@ -1609,18 +1600,11 @@ void BtlChar_UpdateStage8(BtlMgrChr *chr) {
       BtlChar_SetStage(chr,BTL_CHR_STAGE_8);
       BtlChar_PoseToObj(chr,0);BtlObjPose_CalcMatrices(obj);
       Port_StorySyncHeldBody(obj);
-      Port_StoryCh2KrillinFallTrace(chr, "stage8-held");
       return; /* keep staged root; synchronize physics without stage push-out */
     }
 #endif
     BtlChar_SetStage(chr, BTL_CHR_STAGE_8);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "before-stage8");
-#endif
     BtlMove_ClampToStage(chr);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-stage-clamp");
-#endif
     BtlChar_PoseToObj(chr, 0);
     BtlObjPose_CalcMatrices(obj);
     if (BtlChar_TestFlag(chr, 0x55)) {
@@ -1636,16 +1620,269 @@ void BtlChar_UpdateStage8(BtlMgrChr *chr) {
     }
     StgCol_UpdateFighter(obj, flag, BtlCharApi_IsChanging(chr->objId) ? 0 : started);
     StgGround_UpdateFighter(obj);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "before-stage8-obj-to-pose");
-#endif
     BtlChar_ObjToPose(chr);
-#ifdef PORT
-    Port_StoryCh2KrillinFallTrace(chr, "after-stage8");
-#endif
 }
 
 /* Phase 4 body 5 (stage 9). */
+#ifdef PORT
+/* Keep a measured world root across asset phase changes during cinematic phases. */
+static struct {
+    f32 pos[3];
+    unsigned int frame;
+    unsigned int until;
+    unsigned int fxAt;
+    unsigned int impactAt;
+    int phase;
+    int technique;
+    int landing;
+    int rising;
+    int followingDown;
+    int supportObject;
+    f32 launchClearance;
+    f32 rawY;
+    int fxStage;
+    int valid;
+} sCase06Root[16];
+
+extern int Port_Case06Support(const f32 *pos, f32 referenceY, f32 *floorY, int *object);
+extern int Port_LocalCinematicsEnabled(void);
+
+void Port_Case06BlendPhase(int object, unsigned int frame, int technique, int phase, int attacker) {
+    if (Port_LocalCinematicsEnabled() && (u32)object < 16 && sCase06Root[object].valid &&
+        frame - sCase06Root[object].frame <= 1 &&
+        sCase06Root[object].until != frame + 18) {
+        sCase06Root[object].until = frame + 18;
+        sCase06Root[object].fxStage = 0;
+        sCase06Root[object].technique = technique;
+        sCase06Root[object].phase = phase;
+        if (phase <= 1) {
+            f32 floorY;
+            const f32 *pos = sCase06Root[object].pos;
+            sCase06Root[object].landing = 0;
+            sCase06Root[object].rising = 0;
+            sCase06Root[object].followingDown = 0;
+            sCase06Root[object].supportObject = -1;
+            sCase06Root[object].impactAt = 0;
+            sCase06Root[object].launchClearance = -1.f;
+            if (technique == 698 && attacker && Port_Case06Support(pos, pos[1], &floorY, NULL))
+                sCase06Root[object].launchClearance = floorY - pos[1];
+        }
+    }
+}
+
+void Port_Case06TurlesFloorImpact(unsigned int frame) {
+    int object;
+    for (object = 0; object < 16; object++) {
+        if (sCase06Root[object].technique == 698 && sCase06Root[object].phase == 4 &&
+            frame - sCase06Root[object].frame <= 1 && !sCase06Root[object].impactAt)
+            sCase06Root[object].impactAt = frame;
+    }
+}
+
+int Port_Case06TurlesBodyContact(int object) {
+    extern BtlMgrChr *BtlChar_FindByObjId(s32);
+    BtlMgrChr *chr;
+    int action, stage;
+    if ((u32)object >= 16 || sCase06Root[object].technique != 698 ||
+        !Port_LocalCinematicsEnabled())
+        return 0;
+    stage = Battle_GetStage();
+    if (stage != 1 && stage != 5 && stage != 10)
+        return 0;
+    chr = BtlChar_FindByObjId(object);
+    if (!chr)
+        return 0;
+    action = BtlAct_GetCurrent(chr);
+    return action >= 0x12D && action <= 0x12F;
+}
+
+static void case06_continue_turles_height(BtlMgrChr *chr, int object, int action, f32 *pos) {
+    extern unsigned int gGsFrame;
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    const int phase = sCase06Root[object].phase;
+    const f32 previous = sCase06Root[object].pos[1];
+    const f32 raw = pos[1];
+    f32 floorY;
+    int supportObject;
+    if (!Port_Case06Support(pos, raw < previous ? raw : previous, &floorY, &supportObject)) {
+        sCase06Root[object].landing = 0;
+        return;
+    }
+    if (action >= 0x139 && action <= 0x13B && phase >= 2) {
+        if (!sCase06Root[object].landing && phase == 2 && raw > previous + 2.f) {
+            sCase06Root[object].landing = 1;
+            Port_Dbg3("case06 continuous descent frame object y100 floor100",
+                      gGsFrame, object, (int)(raw * 100.f), (int)(floorY * 100.f));
+        }
+        if (sCase06Root[object].landing) {
+            const f32 change = raw - sCase06Root[object].rawY;
+            if (sCase06Root[object].impactAt && gGsFrame > sCase06Root[object].impactAt) {
+                /* Keep the remate's upward impulse relative to the actual landing position. */
+                pos[1] = previous + (change < -18.f ? -18.f : change);
+            } else if (raw < previous) {
+                pos[1] = previous;
+            }
+            if (pos[1] > floorY)
+                pos[1] = floorY;
+        }
+    }
+    if (action >= 0x12D && action <= 0x12F && phase >= 2) {
+        const f32 launchClearance = sCase06Root[object].launchClearance;
+        f32 goalY = floorY;
+        int followsFall = 0;
+        if (!sCase06Root[object].followingDown && (launchClearance > 8.f || phase == 4)) {
+            BtlMgrChr *target = BtlChar_Get(BtlOpp_GetPlayer(chr));
+            if (target && target != chr) {
+                const f32 *targetPos = (const f32 *)BtlChar_GetPos(target);
+                const f32 dx = targetPos[0] - pos[0];
+                const f32 dz = targetPos[2] - pos[2];
+                const int targetId = target->objId;
+                f32 targetFloor;
+                if ((u32)targetId < 16 && dx * dx + dz * dz <= 120.f * 120.f &&
+                    (phase == 4 || (sCase06Root[targetId].technique == 698 &&
+                                    sCase06Root[targetId].landing)) &&
+                    Port_Case06Support(targetPos, targetPos[1], &targetFloor, NULL)) {
+                    const f32 clearance = targetFloor - targetPos[1];
+                    if (clearance >= -2.f && clearance <= 48.f) {
+                        sCase06Root[object].followingDown = 1;
+                        Port_Dbg3("case06 follows target down frame actor y100 floor100",
+                                  gGsFrame, object, (int)(previous * 100.f), (int)(floorY * 100.f));
+                    } else if (clearance > 48.f && launchClearance > 8.f && phase < 4) {
+                        /* Advance alongside the fall before the next authored hit. */
+                        goalY = targetPos[1] - 6.f;
+                        followsFall = 1;
+                    }
+                }
+            }
+        }
+        if (sCase06Root[object].supportObject != supportObject) {
+            sCase06Root[object].supportObject = supportObject;
+            Port_Dbg3("case06 caster support frame object surfaceY100 prop",
+                      gGsFrame, object, (int)(floorY * 100.f), supportObject);
+        }
+        if (sCase06Root[object].followingDown ||
+            (phase == 4 && launchClearance >= 0.f && launchClearance <= 8.f)) {
+            extern int Port_Case06BreakSupport(const f32 *, f32, f32, int);
+            /* Approach the floor over several frames and follow the crater as it forms. */
+            pos[1] = previous + 6.f;
+            if (supportObject >= 0 && pos[1] >= floorY &&
+                Port_Case06BreakSupport(pos, previous, pos[1], supportObject) &&
+                !Port_Case06Support(pos, previous, &floorY, NULL))
+                floorY = previous;
+            if (pos[1] > floorY)
+                pos[1] = floorY;
+            if (pos[1] == floorY && (previous < floorY - .1f || previous > floorY + .1f))
+                Port_Dbg3("case06 attacker support frame object floor100 previous100",
+                          gGsFrame, object, (int)(floorY * 100.f), (int)(previous * 100.f));
+        } else if (followsFall) {
+            pos[1] = previous;
+            if (goalY > previous)
+                pos[1] = goalY < previous + 8.f ? goalY : previous + 8.f;
+            if (pos[1] > floorY)
+                pos[1] = floorY;
+        } else if (launchClearance > 8.f) {
+            /* The victim's corrected fall no longer pulls an airborne caster down with it. */
+            const f32 limit = floorY - .90f * launchClearance;
+            if (pos[1] > limit) {
+                if (previous > limit + 6.f)
+                    pos[1] = previous - 6.f;
+                else
+                    pos[1] = limit;
+            }
+            if (pos[1] > previous + 12.f)
+                pos[1] = previous + 12.f;
+        }
+    }
+    sCase06Root[object].rawY = raw;
+}
+
+static void case06_show_fast_step(int object, unsigned int frame, int accelerated) {
+    extern s32 Port_EftShotFx_StartCinematic(s32, u8);
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    if (sCase06Root[object].technique != 698)
+        return;
+    if (accelerated && sCase06Root[object].fxStage == 0) {
+        if (Port_EftShotFx_StartCinematic(object, 0)) {
+            sCase06Root[object].fxStage = 1;
+            sCase06Root[object].fxAt = frame;
+            Port_Dbg3("case06 native vanish frame object kind accelerated", frame, object, 0, accelerated);
+        }
+    } else if (sCase06Root[object].fxStage == 1) {
+        unsigned int age = frame - sCase06Root[object].fxAt;
+        if (age >= 4 && (!accelerated || age >= 8) && Port_EftShotFx_StartCinematic(object, 1)) {
+            sCase06Root[object].fxStage = 2;
+            Port_Dbg3("case06 native vanish frame object kind accelerated", frame, object, 1, accelerated);
+        }
+    }
+}
+
+static void case06_update_phase_root(BtlMgrChr *chr) {
+    extern unsigned int gGsFrame;
+    extern f32 sqrtf(f32);
+    const int object = chr->objId;
+    f32 *pos;
+    int axis;
+    if (!Port_LocalCinematicsEnabled() || (u32)object >= 16)
+        return;
+    pos = (f32 *)BtlChar_GetPos(chr);
+    if (sCase06Root[object].valid && gGsFrame - sCase06Root[object].frame <= 1 &&
+        sCase06Root[object].until >= gGsFrame) {
+        f32 delta[3];
+        f32 length2 = 0.f;
+        int action = BtlAct_GetCurrent(chr);
+        if ((action >= 0x12D && action <= 0x12F) || (action >= 0x139 && action <= 0x13B)) {
+            for (axis = 0; axis < 3; axis++) {
+                delta[axis] = pos[axis] - sCase06Root[object].pos[axis];
+                length2 += delta[axis] * delta[axis];
+            }
+            /* Visual effect from direction + Circle. Do not run that action or hide the victim. */
+            if (action >= 0x12D && action <= 0x12F)
+                case06_show_fast_step(object, gGsFrame, length2 > 324.f);
+            if (length2 > 324.f) {
+                const f32 rate = 18.f / sqrtf(length2);
+                for (axis = 0; axis < 3; axis++)
+                    pos[axis] = sCase06Root[object].pos[axis] + delta[axis] * rate;
+            }
+        } else {
+            sCase06Root[object].until = 0;
+        }
+    }
+    if (sCase06Root[object].technique == 616 &&
+        gGsFrame - sCase06Root[object].frame <= 1) {
+        const int action = BtlAct_GetCurrent(chr);
+        if (action >= 0x139 && action <= 0x13B) {
+            const f32 previous = sCase06Root[object].pos[1];
+            if (pos[1] < previous - 2.f)
+                sCase06Root[object].rising = 1;
+            if (sCase06Root[object].rising && pos[1] > previous)
+                pos[1] = previous;
+        } else if (action >= 0x12D && action <= 0x12F) {
+            f32 floorY;
+            /* The lift belongs to the defender. The hold node can push the caster up
+               when the defender's clip comes back to a lower reference. */
+            pos[1] = sCase06Root[object].pos[1];
+            if (Port_Case06Support(pos, pos[1], &floorY, NULL) && pos[1] > floorY)
+                pos[1] = floorY;
+        } else {
+            sCase06Root[object].technique = 0;
+        }
+    }
+    if (sCase06Root[object].technique == 698 &&
+        gGsFrame - sCase06Root[object].frame <= 1 &&
+        (Battle_GetStage() == 1 || Battle_GetStage() == 5 || Battle_GetStage() == 10)) {
+        const int action = BtlAct_GetCurrent(chr);
+        if ((action >= 0x12D && action <= 0x12F) || (action >= 0x139 && action <= 0x13B))
+            case06_continue_turles_height(chr, object, action, pos);
+        else
+            sCase06Root[object].technique = 0;
+    }
+    for (axis = 0; axis < 3; axis++)
+        sCase06Root[object].pos[axis] = pos[axis];
+    sCase06Root[object].frame = gGsFrame;
+    sCase06Root[object].valid = 1;
+}
+#endif
+
 void BtlChar_UpdateStage9(BtlMgrChr *chr) {
     BtlMgrObj *obj = BtlChar_GetObj(chr);
 
@@ -1655,12 +1892,7 @@ void BtlChar_UpdateStage9(BtlMgrChr *chr) {
         /* A staged/held actor has not run Stage8's ground query at its new
            location. Do not snap it onto the cached floor of its old location. */
         {extern int Port_StoryScenePlacementOwned(int);
-         if (!Port_StoryScenePlacementOwned(chr->side)) {
-             BtlColl_UpdateGround(chr);
-             Port_StoryCh2KrillinFallTrace(chr, "after-ground");
-         } else {
-             Port_StoryCh2KrillinFallTrace(chr, "ground-skipped");
-         }}
+         if(!Port_StoryScenePlacementOwned(chr->side))BtlColl_UpdateGround(chr);}
 #else
         BtlColl_UpdateGround(chr);
 #endif
@@ -1669,11 +1901,11 @@ void BtlChar_UpdateStage9(BtlMgrChr *chr) {
           extern void Port_StoryRestoreEndingPlacement(int);Port_StoryRestoreEndingPlacement(chr->side);
 #endif
         }
+#ifdef PORT
+        case06_update_phase_root(chr);
+#endif
         BtlChar_PoseToObj(chr, 0);
         BtlObjPose_CalcMatrices(obj);
-#ifdef PORT
-        Port_StoryCh2KrillinFallTrace(chr, "after-stage9");
-#endif
     }
 }
 

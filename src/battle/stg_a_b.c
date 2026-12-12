@@ -885,15 +885,25 @@ extern f32 Mathf_Cos(f32 angle);
 #define PORT_START_APART 22.0f    /* no two fighters start nearer to each other than this */
 static f32 sPortStart[16][2];     /* where the extra fighters of this start were placed: x, z by roster index */
 
+/* The island's authored upper deck is above the stock start ray at 4x. */
+static f32 IslandStartRayY(void) {
+    extern int Battle_GetStage(void), PortStages_GrandTournamentIsland(void);
+    int island = PortStages_GrandTournamentIsland();
+    if (island >= 0 && Battle_GetStage() == island) {
+        f32 y = gBtlStage->data->starts[0].pos.y - 60.0f;
+        if (y < -700.0f) return y;
+    }
+    return -700.0f;
+}
 static s32 Port_StartGround(Vec4 *pos, f32 leaderY, StgGroundHit *hit) {
     s32 zone;
 
-    pos->y = -700.0f;
+    pos->y = IslandStartRayY();
     pos->w = 1.0f;
     zone = BtlStage_ProbeGround(-1, pos, hit);
     /* (no ground: the answer is still the height asked from; a pit or a roof far from the leader's ground is
        not a place to start on either) */
-    if (hit->y <= -699.0f || hit->y - leaderY > 60.0f || leaderY - hit->y > 60.0f) {
+    if (hit->y <= IslandStartRayY() + 1.0f || hit->y - leaderY > 60.0f || leaderY - hit->y > 60.0f) {
         return -2;
     }
     return zone;
@@ -924,7 +934,7 @@ static s32 Port_StartPlace(s32 side, Vec4 *pos, Vec4 *rot) {
     cz = (starts[0].pos.z + starts[1].pos.z) * 0.5f;
     lead.x = starts[team < 2 ? team : 0].pos.x;
     lead.z = starts[team < 2 ? team : 0].pos.z;
-    lead.y = -700.0f;
+    lead.y = IslandStartRayY();
     lead.w = 1.0f;
     BtlStage_ProbeGround(-1, &lead, &hit);
     leaderY = hit.y;
@@ -979,7 +989,7 @@ static s32 Port_StartPlace(s32 side, Vec4 *pos, Vec4 *rot) {
     if (zone == -2) { /* nowhere found: the leader's own point (the two stand in each other for a moment) */
         pos->x = lead.x;
         pos->z = lead.z;
-        pos->y = -700.0f;
+        pos->y = IslandStartRayY();
         zone = BtlStage_ProbeGround(-1, pos, &hit);
     }
     pos->y = hit.y;
@@ -1021,14 +1031,14 @@ s32 BtlStage_GetStartPlace(s32 side, Vec4 *pos, Vec4 *rot, s32 alt) {
     if (alt == 1) {
         yaw = Stg_CalcYaw(p->pos.x, p->pos.z, p->target.x, p->target.z);
         pos->x = p->pos.x;
-        pos->y = -700.0f;
+        pos->y = IslandStartRayY();
         pos->z = p->pos.z;
         pos->w = 1.0f;
     } else {
         p = (StgPlace *)(side * (s32)sizeof(StgPlace) + (s32)starts);
         yaw = Stg_CalcYaw(p->pos.x, p->pos.z, p->target.x, p->target.z);
         pos->x = p->pos.x;
-        pos->y = -700.0f;
+        pos->y = IslandStartRayY();
         pos->z = p->pos.z;
         pos->w = 1.0f;
     }
@@ -1053,7 +1063,7 @@ s32 BtlStage_GetPlace(Vec4 *pos, Vec4 *rot) {
     p = gBtlStage->data->places;
     yaw = Stg_CalcYaw(p->pos.x, p->pos.z, p->target.x, p->target.z);
     pos->x = p->pos.x;
-    pos->y = -700.0f;
+    pos->y = IslandStartRayY();
     pos->z = p->pos.z;
     pos->w = 1.0f;
     rot->w = 1.0f;

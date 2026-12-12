@@ -33,10 +33,13 @@ extern f32 Mathf_Sin(f32 angle);                   /* sine */
 extern void Num_ToDigits(u8 *digits, s32 value, s32 count, s32 zeroPad); /* decimal digits, 10 = blank */
 extern s32 Num_CountDigits(s32 value);                   /* number of decimal digits */
 
-/* The one pad field read here. sys/pad.h describes the whole struct but was still changing while this file was
-   written, so the field is declared by offset. */
+/* Input fields read here, at the offsets documented in sys/pad.h. */
 typedef struct LoadPad {
-    /* 0x000 */ u8 unk0[0x18C];
+    /* 0x000 */ u8 unk0[0x148];
+    /* 0x148 */ u32 held;
+    /* 0x14C */ u8 unk14C[4];
+    /* 0x150 */ u32 pressed;
+    /* 0x154 */ u8 unk154[0x38];
     /* 0x18C */ u32 gamePressed; /* game-layout buttons that went down this frame */
     /* 0x190 */ u8 unk190[0x30];
 } LoadPad; /* 0x1C0 */
@@ -64,7 +67,86 @@ extern void Pad_Update(void);
 #define SPRITE_END(p) SPRITE(p, LOAD_SPR_END, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 /* Shows the loading screen and runs the queued jobs until they are done and the fade-out has finished. */
+#ifdef PORT
+extern void PrivateLoad_Begin(void),PrivateLoad_Tick(u32 held,u32 pressed),PrivateLoad_End(void);
+extern void PrivatePad_Release(void),PrivateLoad_State(int state);
+#include "ultimate_deck.h"
+extern s32 BattleSide_GetMemberCount(s32 side);
+extern s32 BattleSide_GetMemberChara(s32 side, s32 member);
+extern s32 BattleSide_GetMemberCostume(s32 side, s32 member);
+
+static void Load_UltimateMatchRoster(int side, UltimateMatchRoster *roster) {
+    int i;
+    const int count = BattleSide_GetMemberCount(side);
+    for (i = 0; i < count && i < ULTIMATE_ROSTER_MAX; ++i) {
+        const int id = BattleSide_GetMemberChara(side, i);
+        if (id >= 0 && id != 255) {
+            roster->ids[roster->count] = id;
+            roster->costumes[roster->count++] = BattleSide_GetMemberCostume(side, i);
+        }
+    }
+}
+
+static void Load_UltimateMatch(int mode) {
+    UltimateMatchRoster teams[2] = {{0}};
+    Load_UltimateMatchRoster(0, &teams[0]);
+    if (mode == 30)
+        teams[1].count = Port_UltimatePoolRoster(teams[1].ids, teams[1].costumes, 0);
+    else
+        Load_UltimateMatchRoster(1, &teams[1]);
+    Port_UltimateMatch(mode, teams);
+}
+
+static void Load_PrivateBlocking(int battle){
+    const int mode = gProgress->mode;
+    const int match = battle && (mode == 16 || mode == 30);
+    int requested=0;
+    PadWatch_SetEnabled(0);
+    Dma_ResetBuffers();
+    Fade_ResetAll();
+    gProgress->flags |= PROGRESS_FLAG_LOADING;
+    if(battle){
+        PrivatePad_Release();
+        if (match)
+            Load_UltimateMatch(mode);
+        else
+            PrivateLoad_Begin();
+    }
+    PrivateLoad_State(battle?1:3);
+    while(Job_GetCount()>0 || (battle&&!requested)){
+        const int readyBeforeJobs = Job_GetCount() == 0;
+        Snd_Update();
+        Gfx_BeginFrame();
+        Pad_Update();
+        if (!readyBeforeJobs) Job_Run();
+        if (battle) {
+            if ((!match || readyBeforeJobs) && (gPad[0].pressed & 0x0008 /* raw START */))
+                requested = 1;
+            PrivateLoad_State(Job_GetCount()>0?1:2);
+            if (!match) PrivateLoad_Tick(gPad[0].held,gPad[0].pressed);
+        }
+        Gfx_EndFrame(1);
+        Dma_Flush();
+    }
+    if(battle){
+        if (match)
+            Port_UltimateMatch(0, NULL);
+        else
+            PrivateLoad_End();
+        PrivatePad_Release();
+    }
+    PrivateLoad_State(0);
+    Dma_ResetBuffers();
+    gProgress->flags &= ~PROGRESS_FLAG_LOADING;
+    PadWatch_SetEnabled(1);
+}
+void Load_RunBattleBlocking(void){Load_PrivateBlocking(1);}
+#endif
 void Load_RunBlocking(void) {
+#ifdef PORT
+    Load_PrivateBlocking(0);
+    return;
+#endif
     s32 busy = 1;
     s32 done = 0;
     s32 prev;
@@ -432,3 +514,4 @@ void Load_RunFileQueue(void) {
     Dma_ResetBuffers();
     PadWatch_SetEnabled(1);
 }
+

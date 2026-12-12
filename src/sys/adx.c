@@ -280,6 +280,7 @@ void Bgm_Play(s32 id) {
     Bgm_PlayEx(id, 0x40, 0);
 }
 
+
 /* Stops the BGM player. */
 void Bgm_Stop(void) {
     Adx_Stop(ADX_CH_BGM);

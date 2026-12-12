@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "ultimate_deck.h"
+#include "sys/color_fade.h"
+#endif
 #include "menu/menu_p.h"
 #include "sys/pad.h"
 
@@ -721,6 +725,51 @@ void MisResult_Input(s32 *result) {
     }
 }
 
+#ifdef PORT
+#include "ultimate_result_publish.inc"
+static void ultimate_publish_result(void) {
+    static const int phases[] = {ULTIMATE_INTRO, ULTIMATE_COUNT, ULTIMATE_PAGES, ULTIMATE_PAY, ULTIMATE_COMPLETE, ULTIMATE_REWARD, ULTIMATE_LEAVE};
+    UltimateResultView v = {0};
+    s32 i;
+    v.phase = phases[MR->state];
+    v.outcome = MR->outcome;
+    v.page = MR->page;
+    v.pages = MR->pages;
+    v.rank = MR->score.rank;
+    v.rankVisible = v.phase != ULTIMATE_INTRO && (v.phase != ULTIMATE_COUNT || (MR->page >= MR->pages && MR->step > MR->score.lineCount + MR->score.bonusCount));
+    v.record = MR->newRecord;
+    v.choice = 0;
+    v.place = 0;
+    v.total = MR->score.total * 100;
+    v.convert = MR->score.convert;
+    v.money = P_SAVE->money;
+    v.time[0] = MR->score.clock.hours; v.time[1] = MR->score.clock.minutes; v.time[2] = MR->score.clock.seconds;
+    if (Voice_GetStat(0) != P_VOICE_IDLE) v.speech = 1 + MR->voiceLine;
+    mission100_line(v.title, sizeof v.title, MR->text, 0xD8 + MR->mission);
+    if (v.phase == ULTIMATE_REWARD) {
+        if (MR->reward == 1) mission100_line(v.reward, sizeof v.reward, MR->text, 0x13);
+        else if (MR->reward >= 2) mission100_line(v.reward, sizeof v.reward, MR->itemText, MR->rewardItem);
+    }
+    if (v.page == 0) {
+        v.count = MR->score.lineCount;
+        for (i = 0; i < v.count && i < 4; ++i) {
+            v.value[i] = MR->score.line[i].value;
+            v.points[i] = MR->score.line[i].points * 100;
+        }
+    } else {
+        for (i = 0; i < 3 && (v.page - 1) * 3 + i < MR->score.bonusCount; ++i) {
+            /* Same page offset as UbScore_SetPage, before the native Flash trigger. */
+            s32 index = (v.page - 1) * 3 + i;
+            mission100_line(v.bonus[i], sizeof v.bonus[i], MR->text, MR->score.bonus[index].value + 0x20);
+            v.points[i] = MR->score.bonus[index].points * 100;
+            ++v.count;
+        }
+    }
+    ultimate_result_opponents(&v);
+    Port_UltimateResult(&v);
+}
+#endif
+
 /* The mission result screen (mode 16). The return value is not used. */
 s32 MisResult_Run(s32 section) {
     s32 result = 1;
@@ -736,6 +785,10 @@ s32 MisResult_Run(s32 section) {
         MisResult_UpdateVoice();
         MisResult_Draw();
         ColorFade_Draw();
+#ifdef PORT
+        ultimate_publish_result();
+        Port_UltimateDeckPublish(ULTIMATE_MISSION, gColorFade.a);
+#endif
         Gfx_EndFrame(1);
         Dma_Flush();
         File_Stub264D90();
@@ -760,6 +813,10 @@ s32 MisResult_Run(s32 section) {
             MisResult_Input(&result);
         }
     }
+#ifdef PORT
+    Port_UltimateDeckPublish(ULTIMATE_DECK_NONE, 0);
+    Port_UltimateResult(NULL);
+#endif
     MisResult_Term();
     Dma_ResetBuffers();
     return result;

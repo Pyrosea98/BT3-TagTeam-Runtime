@@ -445,13 +445,29 @@ extern unsigned Port_TerrainProfNow(void);extern void Port_TerrainProfAdd(int,un
 /* The original walk is non-reentrant. Remeshing calls its leaf callback, never another tree walk. */
 static void td_collision_emit(const float*v,void*user){
  ColNode node;ColVec*a=sTdCollisionVertices,*b=a+1,*c=a+2;void*old=gStgColMesh;float x,y,z,l;int j;
+
+ extern int Port_TerrainPreparedGet(const void*,void*);extern void Port_TerrainPreparedPut(const void*,const void*,int);
+ float prepared[10]={0};int preparedState;int skipRay;extern int StgCol_SegCb(void*,void*),Port_TerrainSegmentMaySkip(void*,const void*,const void*);
  for(j=0;j<3;j++){a[j].x=v[j*12];a[j].y=v[j*12+1];a[j].z=v[j*12+2];a[j].w=1;}
+
+ int fastBox;float earlyBounds[6];extern int Port_TerrainNativeBoxAdmit(const void*,const void*,void*);fastBox=Port_TerrainNativeBoxAdmit(v,sTdQueryBox,earlyBounds);
+ if(!fastBox)return;
+ skipRay=fastBox&&((void*)sTdCollisionCb==(void*)StgCol_SegCb)&&Port_TerrainSegmentMaySkip(sTdCollisionCtx,v,earlyBounds);
+ if(skipRay)return;
+ preparedState=Port_TerrainPreparedGet(v,prepared);
+ if(preparedState){for(j=0;j<3;j++){node.box.min[j]=prepared[j];node.box.max[j]=prepared[j+3];}}else{
  for(j=0;j<3;j++){node.box.min[j]=td_min(((float*)a)[j],td_min(((float*)b)[j],((float*)c)[j]));node.box.max[j]=td_max(((float*)a)[j],td_max(((float*)b)[j],((float*)c)[j]));}
  /* Match the native tree broad phase in all three axes before normalizing
     or dispatching a replacement triangle. XZ-only cache filtering is not enough. */
+
+ for(j=0;j<3;j++){prepared[j]=node.box.min[j];prepared[j+3]=node.box.max[j];}Port_TerrainPreparedPut(v,prepared,1);}
  if(sTdQueryBox&&!ColNode_TestBox(&node,sTdQueryBox))return;
- x=(b->y-a->y)*(c->z-a->z)-(b->z-a->z)*(c->y-a->y);y=(b->z-a->z)*(c->x-a->x)-(b->x-a->x)*(c->z-a->z);z=(b->x-a->x)*(c->y-a->y)-(b->y-a->y)*(c->x-a->x);l=sqrtf(x*x+y*y+z*z);if(l<.000001f)return;
- sTdCollisionPoly.nrm=(ColVec){x/l,y/l,z/l,(x*a->x+y*a->y+z*a->z)/l};node.left=0;node.right=-1;
+ if(preparedState==3)return;
+ if(preparedState==2)sTdCollisionPoly.nrm=(ColVec){prepared[6],prepared[7],prepared[8],prepared[9]};else{
+ x=(b->y-a->y)*(c->z-a->z)-(b->z-a->z)*(c->y-a->y);y=(b->z-a->z)*(c->x-a->x)-(b->x-a->x)*(c->z-a->z);z=(b->x-a->x)*(c->y-a->y)-(b->y-a->y)*(c->x-a->x);l=sqrtf(x*x+y*y+z*z);if(l<.000001f){Port_TerrainPreparedPut(v,prepared,3);return;}
+ sTdCollisionPoly.nrm=(ColVec){x/l,y/l,z/l,(x*a->x+y*a->y+z*a->z)/l};
+ prepared[6]=sTdCollisionPoly.nrm.x;prepared[7]=sTdCollisionPoly.nrm.y;prepared[8]=sTdCollisionPoly.nrm.z;prepared[9]=sTdCollisionPoly.nrm.w;Port_TerrainPreparedPut(v,prepared,2);}
+ node.left=0;node.right=-1;
  gStgColMesh=&sTdCollisionMesh;{unsigned t0=Port_TerrainProfNow();sTdCollisionHit|=sTdCollisionCb(&node,sTdCollisionCtx);Port_TerrainProfAdd(8,t0);}gStgColMesh=old;
 }
 /* Source topology comes exclusively from solid static collision polygons. Objects
@@ -468,11 +484,20 @@ int Port_TerrainMeshIntersects(void*state,void*ptr){
  for(i=0;i<mesh->unk4;i++){ColPoly*p=ColMesh_GetPoly(mesh,i);ColVec v[3];float tri[9];if(p->flags&0x08000000)continue;ColMesh_GetPolyVerts(mesh,p,v,v+1,v+2);for(j=0;j<3;j++){tri[3*j]=v[j].x;tri[3*j+1]=v[j].y;tri[3*j+2]=v[j].z;}if(TS_Triangle(state,tri))return 1;}return 0;
 }
 extern void Port_TerrainProfValue(int,unsigned);extern int Port_TerrainProfOn(void);extern unsigned Port_TerrainProfNow(void);extern void Port_TerrainProfAdd(int,unsigned);extern void Port_TerrainProfCount(int);
+static void td_ring_wall_emit(const float*v,void*ctx){
+ extern int Battle_GetStage(void), PortStages_ImportedArena(int);
+ extern float BtlStage_GetRadius(void);
+ int i,safe=PortStages_ImportedArena(Battle_GetStage())==1;
+ float edge=safe?BtlStage_GetRadius()*(198.f/575.f):0.f;
+ for(i=0;safe&&i<3;i++) safe=fabsf(v[12*i])<=edge&&fabsf(v[12*i+2])<=edge;
+ sTdCollisionPoly.flags=safe?0x90:0x10;
+ td_collision_emit(v,ctx);
+}
 s32 ColMesh_TerrainWalls(ColBox*box,void*ctx,ColMeshCb cb){
  float b[4]={box->min[0],box->min[2],box->max[0],box->max[2]};unsigned t0;
  if(!Port_TerrainSnapshot(&sTdCollisionState))return 0;
  sTdQueryBox=box;sTdCollisionCb=cb;sTdCollisionCtx=ctx;sTdCollisionHit=0;sTdCollisionPoly.flags=0x10;
- t0=Port_TerrainProfNow();Port_TerrainWalls(&sTdCollisionState,b,td_collision_emit,0);Port_TerrainProfAdd(3,t0);return sTdCollisionHit;
+ t0=Port_TerrainProfNow();Port_TerrainWalls(&sTdCollisionState,b,td_ring_wall_emit,0);Port_TerrainProfAdd(3,t0);return sTdCollisionHit;
 }
 static s32 td_collision_leaf(ColNode*node,void*ctx){
  ColMesh*mesh=gStgColMesh;ColPoly*p=ColMesh_GetPoly(mesh,node->left);ColVec v[3];float tri[36]={0};int j;Port_TerrainProfCount(7);
@@ -492,9 +517,8 @@ s32 ColMesh_WalkBox(ColMesh *mesh, ColBox *box, void *ctx, ColMeshCb cb) {
     nodes = (ColNode *)(gColMeshBase + mesh->nodeOfs);
 #ifdef PORT
     ColBox extended;unsigned profT0=0;int prof=0;
-    float depth = 0;
-    if (gPortTerrainStaticWalk && gStgColMesh == mesh &&
-        Port_TerrainSnapshotNearBox(&sTdCollisionState,box->min,box->max,&depth)) {
+    if(gPortTerrainStaticWalk&&gStgColMesh==mesh&&Port_TerrainSnapshot(&sTdCollisionState)){
+        int i;float depth=0;for(i=0;i<sTdCollisionState.count;i++)if(sTdCollisionState.scars[i].depth>depth)depth=sTdCollisionState.scars[i].depth;
         sTdQueryBox=box;extended=*box;extended.min[1]-=depth+2;extended.max[1]+=depth+2;box=&extended;
         sTdCollisionCb=cb;sTdCollisionCtx=ctx;cb=td_collision_leaf;prof=1;profT0=Port_TerrainProfNow();Port_TerrainProfValue(9,(unsigned)td_max(sTdQueryBox->max[0]-sTdQueryBox->min[0],sTdQueryBox->max[2]-sTdQueryBox->min[2]));
     }

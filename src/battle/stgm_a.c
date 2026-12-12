@@ -30,6 +30,8 @@ typedef struct StgMWork {
 typedef struct StgMView {
     /* 0x000 */ u8 unk0[0x100];
     /* 0x100 */ f32 mtx100[16]; /* the matrix VU1 program 4 is loaded with */
+    /* 0x140 */ u8 pad140[0xE0];
+    /* 0x220 */ f32 camera[4];
 } StgMView;
 
 typedef struct StgMFrustum {
@@ -190,6 +192,38 @@ void StgModel_CullCell(StgMCell *cell, f32 size, s32 vis, struct StgFrustum *fr)
     }
 }
 
+#ifdef PORT
+/* Keep the room readable when a rush camera moves outside a wall or above the roof.
+ * Only hide the near section of the shell. Its collision remains active. */
+static void StgModel_CullRedRibbonShell(const StgMView *view, u8 *vis) {
+    extern int Battle_GetStage(void), PortStages_ImportedArena(int);
+    extern float BtlStage_GetRadius(void);
+    static const u16 shellTextures[] = {17,18,19,20,21,22,23};
+    const StgMGroup *group;
+    const float *eye = view->camera;
+    float scale;
+    int i, j, k;
+    if (PortStages_ImportedArena(Battle_GetStage()) != 2) {
+        return;
+    }
+    group = &gBtlStage->mdl->grp[STGM_GRP_MAIN];
+    scale = BtlStage_GetRadius() / 860.0f;
+    for (i = 0; i < group->count; ++i) {
+        const StgMMat *mat = &group->mats[i];
+        for (k = 0; k < 7 && mat->tex != shellTextures[k]; ++k) {}
+        if (((k == 0 || k == 5) && eye[0] < -720.0f * scale)
+            || ((k == 1 || k == 6) && eye[0] > 720.0f * scale)
+            || (k == 2 && eye[2] < -1220.0f * scale)
+            || (k == 3 && eye[2] > 1220.0f * scale)
+            || (k == 4 && eye[1] < -1060.0f * scale)) {
+            for (j = 0; j < mat->count; ++j) {
+                vis[mat->meshes[j].visIdx] = 0;
+            }
+        }
+    }
+}
+#endif
+
 /* Builds the visibility table for one view: the culling tree, the always-drawn parts, then the debris. */
 void StgModel_Cull(void *view) {
     StgMFrustum fr;
@@ -222,6 +256,9 @@ void StgModel_Cull(void *view) {
             }
         }
     }
+#ifdef PORT
+    StgModel_CullRedRibbonShell((const StgMView *)view, tbl);
+#endif
     StgModel_FadeDebris();
 }
 
@@ -275,62 +312,25 @@ void StgModel_FadeDebris(void) {
 #include "mod_terrain_bridge.h"
 #include "mod_environment_rules.h"
 static int sLiquidActive;
-static float sTdScarBounds[TD_MAX][4];
+static int sLiquidLavaTexture;
+
+static int td_lava_material(int group, unsigned texture) {
+    return group == STGM_GRP_MAIN && texture == (unsigned)sLiquidLavaTexture;
+}
+
 static unsigned char sTdVisible[8192],sTdEligible[8192];static TdState sTdVisibility;
 /* Object part records are not all resolved renderer mesh lists. Compare ownership only;
    enumerate meshes exclusively through the lists consumed by the original culler. */
 static int td_object_part(StgMPart*p){int i,j;for(i=0;i<gBtlStage->objCount;i++){StgMObj*o=gBtlStage->objs+i;for(j=0;j<6;j++)if(o->parts[j]==p)return !(o->state&1)||!(j&1)||p->node!=0;if(o->state&2)for(j=0;j<o->pieceCount;j++)if(o->pieces[j]==p)return 1;}return 0;}
 /* Static opaque ground and its blended dirt/grass/shadow layers use the same
  * displaced sheet. Sky/backdrop, water-scroll and animated object lists stay native. */
-/* Rebuild the membership index for the current view: destruction may have
-   replaced material lists since the last one. Collisions fall back to the
-   original range check without dereferencing an unverified pointer. */
-static StgMMesh *sTdMember[16384];
-static unsigned td_member_slot(StgMMesh *mesh) {
-    unsigned long long key = (unsigned long long)mesh / sizeof(StgMMesh);
-    return (unsigned)(key ^ (key >> 14)) & 16383;
-}
-static void td_index_meshes(void) {
-    memset(sTdMember,0,sizeof(sTdMember));
-    for (int k=STGM_GRP_MAIN;k<=STGM_GRP_BLEND_C;++k) {
-        StgMGroup *group=&gBtlStage->mdl->grp[k];
-        for (int i=0;i<group->count;++i) {
-            StgMMat *mat=&group->mats[i];
-            for (int j=0;j<mat->count;++j) {
-                StgMMesh *mesh=mat->meshes+j;
-                sTdMember[td_member_slot(mesh)]=mesh;
-            }
-        }
-    }
-}
-static int td_main_mesh(StgMMesh*m){int i,k;if(sTdMember[td_member_slot(m)]==m)return 1;for(k=STGM_GRP_MAIN;k<=STGM_GRP_BLEND_C;k++){StgMGroup*g=&gBtlStage->mdl->grp[k];for(i=0;i<g->count;i++){unsigned long long a=(unsigned long long)m,b=(unsigned long long)g->mats[i].meshes,n=(unsigned long long)g->mats[i].count*sizeof(StgMMesh);if(a>=b&&a-b<n&&(a-b)%sizeof(StgMMesh)==0)return 1;}}return 0;}
-/* A part may belong to several native culling cells. Membership is stable
-   during one view, even when stage destruction changes it between views. */
-static StgMPart *sTdVisited[4096];
-static int sTdClosurePending;
-static void td_static_part(StgMPart *p) {
-    if (!p || !(p->flags & 1)) return;
-    unsigned slot = ((unsigned long long)p >> 4) & 4095;
-    if (sTdVisited[slot] == p) return;
-    sTdVisited[slot] = p;
-    int overlap = Port_TerrainPartOverlap(&sTdVisibility,sTdScarBounds,&p->x,&p->radius);
-    if (td_object_part(p)) return;
-    for (int j = 0; j < p->count; ++j) {
-        StgMMesh *m = p->meshes[j];
-        if (m && td_main_mesh(m) && m->prog == 0 && m->visIdx < 8192) {
-            unsigned char *eligible = &sTdEligible[m->visIdx];
-            if (overlap) *eligible = 2;
-            else if (!*eligible) *eligible = 1;
-            if (overlap == 2) sTdVisible[m->visIdx] = 1;
-        }
-    }
+static int td_main_mesh(StgMMesh*m){int i,k;for(k=STGM_GRP_MAIN;k<=STGM_GRP_BLEND_C;k++){StgMGroup*g=&gBtlStage->mdl->grp[k];for(i=0;i<g->count;i++){unsigned long long a=(unsigned long long)m,b=(unsigned long long)g->mats[i].meshes,n=(unsigned long long)g->mats[i].count*sizeof(StgMMesh);if(a>=b&&a-b<n&&(a-b)%sizeof(StgMMesh)==0)return 1;}}return 0;}
+static void td_static_part(StgMPart*p){int j,k,hit=0;if(!p||!(p->flags&1)||td_object_part(p))return;
+ for(k=0;k<sTdVisibility.count;k++){TdScar*t=sTdVisibility.scars+k;float bb[4];td_bounds(t,bb);if(p->x+p->radius>=bb[0]&&p->x-p->radius<=bb[2]&&p->z+p->radius>=bb[1]&&p->z-p->radius<=bb[3]&&fabsf(p->y-t->ay)<p->radius+t->r*1.2f+t->depth+8){hit=1;break;}}
+ for(j=0;j<p->count;j++){StgMMesh*m=p->meshes[j];if(m&&td_main_mesh(m)&&m->prog==0&&m->visIdx<8192){sTdEligible[m->visIdx]=1;if(hit)sTdVisible[m->visIdx]=1;}}
 }
 static void td_static_cell(StgMCell*c,int depth){int i,a,b,d;if(!c||depth>20)return;for(i=0;i<c->partCount;i++)td_static_part(c->parts[i]);for(a=0;a<2;a++)for(b=0;b<2;b++)for(d=0;d<2;d++)td_static_cell(c->child[a][b][d],depth+1);}
 static void td_visibility_prepare(void){int i;memset(sTdVisible,0,sizeof(sTdVisible));memset(sTdEligible,0,sizeof(sTdEligible));if(!Port_TerrainSnapshot(&sTdVisibility))return;
- for (i = 0; i < sTdVisibility.count; ++i) td_bounds(&sTdVisibility.scars[i], sTdScarBounds[i]);
- td_index_meshes();
- memset(sTdVisited,0,sizeof(sTdVisited));
- sTdClosurePending=1;
  td_static_cell(gBtlStage->root,0);if(gBtlStage->always)for(i=0;i<gBtlStage->always->count;i++)td_static_part(gBtlStage->always->parts+i);
 }
 static void td_stage_call4(u32 chain){extern void Port_GsMarker(int);Port_GsMarker(0x7D00);Vu1Pkt_CallProg4(chain);Port_GsMarker(0x7D01);}
@@ -339,38 +339,27 @@ static void td_stage_call4(u32 chain){extern void Port_GsMarker(int);Port_GsMark
 #endif
 
 #ifdef PORT
-/* The beach and sea at Kame House are separate, nearly coplanar materials. */
-static int td_liquid_material(int stage, int texture) {
-    switch (stage) {
-    case 12: return texture == 27;
-    case 3: return texture == 10;
-    case 2: return texture == 32 || texture == 33;
-    default: return 1;
-    }
-}
-static void td_group_call4(u32 chain, unsigned index, int texture) {
+static void td_group_call4(u32 chain, unsigned index, int group, unsigned texture) {
     extern void Port_GsMarker(int);
-    int liquid = sLiquidActive && td_liquid_material(BtlStage_GetId(), texture);
+    int liquid = sLiquidActive && (sLiquidLavaTexture < 0 || td_lava_material(group, texture));
     if (liquid) Port_GsMarker(0x7D02);
-    if (index < 8192 && sTdEligible[index] &&
-        (sTdEligible[index] == 2 || sTdClosurePending)) {
-        if (!liquid) sTdClosurePending = 0;
-        td_stage_call4(chain);
-    }
+    if (index < 8192 && sTdEligible[index]) td_stage_call4(chain);
     else Vu1Pkt_CallProg4(chain);
     if (liquid) Port_GsMarker(0x7D03);
 }
 #else
-#define td_group_call4(chain,index,texture) Vu1Pkt_CallProg4(chain)
+#define td_group_call4(chain,index,group,texture) Vu1Pkt_CallProg4(chain)
 #endif
 
 /* Uploads one texture of the stage texture file to the stage's work block and selects it. */
 void StgModel_SetTexture(s32 index) {
 #ifdef PORT
-    /* In the original Dying Namek atlas the level-60 sheet uses a dark
-       distant surface; slot 19 is the horizontal glowing lava material. */
-    if (index == 10 && BtlStage_GetId() == 3 && gBtlStage->tex->count == 25)
-        index = 19;
+    /* Dying Namek uses a dark horizon material for the liquid sheet.
+       Select the matching close lava material in each verified atlas. */
+    if (BtlStage_GetId() == 3) {
+        if (gBtlStage->tex->count == 25 && index == 10) index = 19;
+        else if (gBtlStage->tex->count == 22 && index == 8) index = 18;
+    }
 #endif
     Dma_AddTexFlush();
     TexFile_UploadOne(gBtlStage->tex, index, 0x2A00, 0x32C0);
@@ -423,7 +412,7 @@ s32 StgModel_DrawDebris(s32 drawn, u8 *vis) {
                     StgModel_SetTexture(mats[i].tex);                           \
                 }                                                               \
                 chain = mesh[j].chain;                                          \
-                td_group_call4(chain,mesh[j].visIdx,mats[i].tex);                           \
+                td_group_call4(chain, mesh[j].visIdx, g, mats[i].tex);          \
             }                                                                   \
         }                                                                       \
     }
@@ -465,23 +454,15 @@ void StgModel_Draw(void *view) {
 #ifdef PORT
     td_visibility_prepare();
     {extern int BtlStage_GetWaterLevel(float*);extern void Port_GsMarker(int);float level;
-     {float native=0;int has=BtlStage_GetWaterLevel(&native);sLiquidActive=ENV_Liquid(BtlStage_GetId(),has,native,&level)&&isfinite(level)&&fabsf(level)<1000000.f;}
-     if(sLiquidActive){int g,m,j; if(BtlStage_GetId()==12)level=3.0f;Port_GsMarker(0x60000000|((int)(level*100.f)&0x0fffffff));
+     {extern float BtlStage_GetRadius(void);float native=0;int has=BtlStage_GetWaterLevel(&native);sLiquidActive=ENV_Liquid(BtlStage_GetId(),has,native,BtlStage_GetRadius(),&level)&&isfinite(level)&&fabsf(level)<1000000.f;}
+     sLiquidLavaTexture = BtlStage_GetId() == 3 ? (Battle_IsSplitScreen() ? 8 : 10) : -1;
+     if(sLiquidActive){int g,m,j;Port_GsMarker(0x60000000|((int)(level*100.f)&0x0fffffff));
       /* Keep the original small liquid sheet available when a distant crater opens. */
-      /* A charge on dry land must not uncull the whole ocean. */
-      int needsSheet = 0;
-      for (j = 0; sTdVisibility.enabled && j < sTdVisibility.count; ++j) {
-          TdScar *scar = &sTdVisibility.scars[j];
-          if (scar->ay < level && scar->ay + scar->depth >= level) { needsSheet = 1; break; }
-      }
-      int stage = BtlStage_GetId();
-      if (needsSheet) {
-          for (g = STGM_GRP_MAIN; g <= STGM_GRP_BLEND_C; ++g) {
-              for (m = 0; m < mdl->grp[g].count; ++m) {
-                  StgMMat *mat = &mdl->grp[g].mats[m];
-                  if (!(mat->anim || stage == 2 || stage == 3 || stage == 12)) continue;
-                  if (!td_liquid_material(stage, mat->tex)) continue;
-                  for (j = 0; j < mat->count; ++j) vis[mat->meshes[j].visIdx] = 1;
+      for (g=STGM_GRP_MAIN;g<=STGM_GRP_BLEND_C;g++) {
+          for (m=0;m<mdl->grp[g].count;m++) {
+              StgMMat *material = &mdl->grp[g].mats[m];
+              if (material->anim || (sTdVisibility.count && td_lava_material(g, material->tex))) {
+                  for (j=0;j<material->count;j++) vis[material->meshes[j].visIdx]=1;
               }
           }
       }
@@ -588,7 +569,7 @@ void StgModel_Draw(void *view) {
                 }
                 if (mesh[j].prog == 0) {
 #ifdef PORT
-                    td_group_call4(chain,mesh[j].visIdx,mats[i].tex);
+                    td_group_call4(chain, mesh[j].visIdx, STGM_GRP_MAIN, mats[i].tex);
 #else
                     Vu1Pkt_CallProg4(chain);
 #endif
@@ -757,6 +738,7 @@ void StgModel_SetAnimDrawEnv(void) {
 
 #ifdef PORT
 #include "mod_ground_materials.h"
+#include "plat_stages.h"
 static TexFile*sGcProfileTex;static int sGcProfileStage=-1,sGcProfileCount;static const GcGroundProfile*sGcProfile;
 void Port_GroundMaterialReset(void){sGcProfileTex=NULL;sGcProfileStage=-1;sGcProfileCount=0;sGcProfile=NULL;}
 static u32 gc_material_mix(u32 h,u32 v){return (h^v)*16777619u;}
@@ -767,12 +749,12 @@ static u32 gc_material_signature(TexFile*t){u32 h=gc_material_mix(2166136261u,t-
  if(e->pixOfs&&e->pix&&e->pixSize>=0x70){p=(u8*)e->pix+0x60;for(j=0;j<4;j++)h=gc_material_mix(h,(u32)p[j*4]|((u32)p[j*4+1]<<8)|((u32)p[j*4+2]<<16)|((u32)p[j*4+3]<<24));}
  }return h;
 }
-static const GcGroundProfile*gc_material_profile(int stage){TexFile*t;u32 sig;int i;extern void Port_GroundTrace(const char*,int,int,int,int);
+static const GcGroundProfile*gc_material_profile(int stage){TexFile*t;u32 sig;int i,arena;extern void Port_GroundTrace(const char*,int,int,int,int);
  if(!gBtlStage||(gBtlStage->flags&1)||!gBtlStage->tex||!gBtlStage->tex->ent)return NULL;
  t=gBtlStage->tex;if(t->count<1||t->count>255)return NULL;
  if(sGcProfileTex==t&&sGcProfileStage==stage&&sGcProfileCount==t->count)return sGcProfile;
- sGcProfileTex=t;sGcProfileStage=stage;sGcProfileCount=t->count;sGcProfile=NULL;sig=gc_material_signature(t);
- for(i=0;i<sizeof(sGcGroundProfiles)/sizeof(sGcGroundProfiles[0]);i++){const GcGroundProfile*p=&sGcGroundProfiles[i];if(p->stage==stage&&p->count==t->count&&p->signature==sig){sGcProfile=p;break;}}
+ sGcProfileTex=t;sGcProfileStage=stage;sGcProfileCount=t->count;sGcProfile=NULL;sig=gc_material_signature(t);arena=PortStages_ImportedArena(stage);
+ for(i=0;i<sizeof(sGcGroundProfiles)/sizeof(sGcGroundProfiles[0]);i++){const GcGroundProfile*p=&sGcGroundProfiles[i];if((p->stage==stage||(arena&&p->stage==-arena))&&p->count==t->count&&p->signature==sig){sGcProfile=p;break;}}
  Port_GroundTrace("profile(stage,count,signature,materialMinus1Unsupported)",stage,t->count,(int)sig,sGcProfile?sGcProfile->material:-1);return sGcProfile;
 }
 int Port_GroundStageMaterial(int stage){const GcGroundProfile*p=gc_material_profile(stage);return p?p->material:-1;}

@@ -15,7 +15,6 @@
 #ifndef MOD_TERRAIN_DYNAMIC_H
 #define MOD_TERRAIN_DYNAMIC_H
 #include <math.h>
-#include "mod_terrain_appearance.h"
 
 #define TD_MAX 64
 #define TD_SMALL_MAX 48
@@ -76,6 +75,9 @@ static int TD_Add(TdState*t,const TdEvent*e){
  t->scars[t->count++]=s;t->serial++;return 1;
 }
 /* Depth (positive is down, negative is the raised rim) and vertex shade at a point of the footprint. */
+#ifdef PC_PROFILE_LANE
+#define td_profile td_profile_uncached
+#endif
 static float td_profile(const TdScar*s,float x,float z,float*shade,float*cover){
  float q=sqrtf(td_dist2(s,x,z))/s->r,k=5.3f/s->r,ph=s->ax*.37f+s->az*.61f,n,f,lip,scorch=0,p;
  if(shade)*shade=1;
@@ -98,6 +100,30 @@ static float td_profile(const TdScar*s,float x,float z,float*shade,float*cover){
  if(shade)*shade=1-scorch-.55f*p;
  return s->depth*p;
 }
+#ifdef PC_PROFILE_LANE
+#undef td_profile
+static float td_profile(const TdScar*s,float x,float z,float*shade,float*cover){
+ unsigned key[15];float result[3]={0},expected[3]={0};int hit;
+ extern int Port_TerrainProfileGet(int,const void*,void*);
+ extern void Port_TerrainProfilePut(int,const void*,const void*);
+ td_copy(key,s,48);td_copy(key+12,&x,4);td_copy(key+13,&z,4);key[14]=(shade?1:0)|(cover?2:0);
+ hit=Port_TerrainProfileGet(PC_PROFILE_LANE,key,result);
+ if(!hit){
+  result[0]=td_profile_uncached(s,x,z,shade?result+1:0,cover?result+2:0);
+  Port_TerrainProfilePut(PC_PROFILE_LANE,key,result);
+ }
+#ifdef PC_PROFILE_QA
+ else if(hit==2){
+  extern void Port_TerrainProfileVerify(int,const void*,const void*);
+  expected[0]=td_profile_uncached(s,x,z,shade?expected+1:0,cover?expected+2:0);
+  Port_TerrainProfileVerify(PC_PROFILE_LANE,result,expected);
+ }
+#endif
+ if(shade)*shade=result[1];if(cover)*cover=result[2];return result[0];
+}
+
+#endif
+
 static float TD_Depth(const TdScar*s,float x,float z){return td_profile(s,x,z,0,0);}
 /* How much of the depth a vertex takes, from its height against the scar's own ground plane: all of it near
    the ground, fading to nothing above and below, so ceilings, bridges and lower floors are left alone. */
@@ -139,9 +165,7 @@ static void td_fan(float p[TD_POLY][TD_ATTR],int n,const TdScar*s,const float*h,
  if(s)for(i=0;i<n;i++){
   float w=td_weight(s,p[i][0],p[i][1],p[i][2]),k=1-(1-shade[i])*w;
   p[i][1]+=h[i]*w;
-  if(soil){float l=.62f+.38f*k,a=128*cover[i]*w;
-   if(!s->kind)TVA_FacetedSoil((int)(s->ax*.31f+s->az*.17f),p[i][0]-s->ax,p[i][2]-s->az,s->r,&l,&a);
-   p[i][4]=soil->rgb[0]*l;p[i][5]=soil->rgb[1]*l;p[i][6]=soil->rgb[2]*l;p[i][7]=a;td_soil_uv(s,p[i][0],p[i][2],&p[i][8],&p[i][9]);}
+  if(soil){float l=.62f+.38f*k;p[i][4]=soil->rgb[0]*l;p[i][5]=soil->rgb[1]*l;p[i][6]=soil->rgb[2]*l;p[i][7]=128*cover[i]*w;td_soil_uv(s,p[i][0],p[i][2],&p[i][8],&p[i][9]);}
   else{p[i][4]*=k;p[i][5]*=k;p[i][6]*=k;}
  }
  if(s&&soil){for(i=0;i<n;i++)if(p[i][7]>.5f)break;if(i==n)return;}

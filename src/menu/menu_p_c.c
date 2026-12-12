@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "menu/menu_a.h"
+#include "ultimate_text.inc"
+#endif
 #include "menu/menu_p.h"
 #include "sys/pad.h"
 
@@ -391,6 +395,16 @@ s32 UbMenu_Run(s32 section) {
         UbMenu_Update();
         UbMenu_UpdateVoice();
         UbMenu_Draw();
+#ifdef PORT
+        {
+            Mission100View v={0};
+            v.screen=1;v.pages=1;v.count=4;v.row=gUbMenu->cur[0];
+            v.locked=!gUbMenuPlate3Open;
+            v.speaker=gUbMenu->talker;
+            if(Voice_GetStat(0)!=P_VOICE_IDLE)v.speech=1+gUbMenu->voiceLine;
+            Port_Mission100Publish(&v);
+        }
+#endif
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -417,6 +431,9 @@ s32 UbMenu_Run(s32 section) {
             UbMenu_Input(&result);
         }
     }
+#ifdef PORT
+    Port_Mission100Publish(NULL);
+#endif
     UbMenu_Term();
     Dma_ResetBuffers();
     return result;

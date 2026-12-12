@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef PORT
+#include "mod_grab_interrupt.h"
+#endif
 #include "battle/btl_char_ctl.h"
 #include "sys/mathf.h"
 
@@ -204,6 +207,10 @@ void BtlChar_PlaceRestart(BtlCtlChr *chr) {
     Vec4 pos;
     Vec4 rot;
 
+#ifdef PORT
+    extern s32 Port_TeamShotVisibility(s32 actor);
+    if (Port_TeamShotVisibility(chr->player) == 1) return;
+#endif
     if (BtlChar_TestFlag(chr, 0xF3)) {
         BtlChar_Place(chr, &pos, &rot, BtlStage_GetStartPlace(chr->player, &pos, &rot, 1));
     }
@@ -220,6 +227,59 @@ void BtlChar_PlaceCenter(BtlCtlChr *chr) {
 }
 
 /* Flag 0xF6: the same position plus the offsets stored by BtlChar_RequestPlaceRelative. */
+#ifdef PORT
+static struct {
+    Vec4 origin;
+    Vec4 shift;
+    int initialized;
+    int anchored;
+} sLocalCinematic[16];
+static Vec4 sLocalPlacementShift[16];
+static unsigned int sLocalPlacementFrame[16];
+static unsigned char sLocalPlacementPending[16];
+
+int Port_LocalCinematicsEnabled(void) {
+    extern int Port_Setting(const char *, int);
+    extern int Battle_GetMode(void), Port_NetActive(void), BattleReplay_IsActive(void);
+    return Port_Setting("local_cinematics", 0) == 1 && Battle_GetMode() != 1 &&
+           !Port_NetActive() && !BattleReplay_IsActive();
+}
+
+void Port_LocalCinematicBegin(BtlCtlChr *chr) {
+    const int object = chr->objId;
+    if ((u32)object >= 16)
+        return;
+    sLocalCinematic[object].initialized = Port_LocalCinematicsEnabled();
+    sLocalCinematic[object].anchored = 0;
+    sLocalPlacementPending[object] = 0;
+    if (sLocalCinematic[object].initialized)
+        sLocalCinematic[object].origin = BtlChar_GetPos(chr)->pos;
+}
+
+static void local_cinematic_queue(BtlCtlChr *chr, BtlCtlChr *caster, int level) {
+    extern unsigned int gGsFrame;
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    const int object = chr->objId;
+    const int owner = caster->objId;
+    Vec4 anchor, rotation;
+    if ((u32)object >= 16 || (u32)owner >= 16 || (u32)level >= 5)
+        return;
+    if (!sLocalCinematic[owner].initialized)
+        return;
+    if (!sLocalCinematic[owner].anchored) {
+        BtlStage_GetPlace(&anchor, &rotation);
+        Vec4_Add(&anchor, &anchor, &chr->relPos);
+        Vec4_Sub(&sLocalCinematic[owner].shift, &sLocalCinematic[owner].origin, &anchor);
+        sLocalCinematic[owner].shift.w = 0.f;
+        sLocalCinematic[owner].anchored = 1;
+        Port_Dbg3("local cinematic anchor frame caster step", gGsFrame, owner, level, 0);
+    }
+    sLocalPlacementShift[object] = sLocalCinematic[owner].shift;
+    sLocalPlacementFrame[object] = gGsFrame;
+    sLocalPlacementPending[object] = 1;
+}
+#endif
+
 void BtlChar_PlaceRelative(BtlCtlChr *chr) {
     Vec4 pos;
     Vec4 rot;
@@ -228,8 +288,39 @@ void BtlChar_PlaceRelative(BtlCtlChr *chr) {
         s32 area = BtlStage_GetPlace(&pos, &rot);
 
         Vec4_Add(&pos, &pos, &chr->relPos);
+#ifdef PORT
+        {
+            extern unsigned int gGsFrame;
+            const int object = chr->objId;
+            if ((u32)object < 16 && sLocalPlacementPending[object]) {
+                sLocalPlacementPending[object] = 0;
+                if (gGsFrame - sLocalPlacementFrame[object] <= 1) {
+                    s32 localArea;
+                    Vec4_Add(&pos, &pos, &sLocalPlacementShift[object]);
+                    localArea = BtlStage_FindZoneNear(-1, &pos);
+                    if (localArea >= 0)
+                        area = localArea;
+                }
+            }
+        }
+#endif
         Vec4_Add(&rot, &rot, &chr->relRot);
         BtlUtil_WrapAngles(&rot, &rot);
+#ifdef PORT
+        {
+            static int trace = -1;
+            extern char *getenv(const char *);
+            extern void Port_Dbg3(const char *, int, int, int, int);
+            if (trace < 0)
+                trace = getenv("BT3_CINEMATIC_POSITION_TRACE") != 0;
+            if (trace) {
+                const Vec4 *before = &BtlChar_GetPos(chr)->pos;
+                Port_Dbg3("relative before", chr->side, before->x * 100, before->y * 100, before->z * 100);
+                union { f32 f; s32 bits; } x = {pos.x}, y = {pos.y}, z = {pos.z};
+                Port_Dbg3("relative destination xyz bits", chr->side, x.bits, y.bits, z.bits);
+            }
+        }
+#endif
         BtlChar_Place(chr, &pos, &rot, area);
     }
 }
@@ -387,6 +478,78 @@ f32 BtlChar_GetSpacing(BtlCtlChr *chr, s32 mode) {
     return r;
 }
 
+#ifdef PORT
+#define GRAB_ACTORS 16
+static unsigned char sGrabPartner[GRAB_ACTORS]; /* actor index + 1 */
+static unsigned char sGrabInterrupted[GRAB_ACTORS];
+
+static int grab_victim_action(int action) {
+    return action == 0xB8 || action == 0xBA || action == 0xBC;
+}
+
+static void grab_snapshot(void) {
+    extern int Port_StoryHeld(int);
+    int i;
+
+    for (i = 0; i < GRAB_ACTORS; ++i)
+        sGrabPartner[i] = 0;
+    for (i = 0; i < BtlChar_GetCount() && i < GRAB_ACTORS; ++i) {
+        BtlCtlChr *chr = BtlChar_Get(i);
+        int action = BtlAct_GetCurrent(chr);
+        int victim;
+
+        if (action != 0xB7 && action != 0xB9 && action != 0xBB)
+            continue;
+        victim = BtlOpp_GetPlayer(chr);
+        if (victim < 0 || victim >= BtlChar_GetCount() || victim >= GRAB_ACTORS ||
+            Port_StoryHeld(i) || Port_StoryHeld(victim))
+            continue;
+        if (BtlAct_GetCurrent(BtlChar_Get(victim)) != action + 1 ||
+            BtlOpp_GetPlayer(BtlChar_Get(victim)) != i)
+            continue;
+        if (!BtlChar_TestFlag(chr, 0x8B) ||
+            !BtlChar_TestFlag(BtlChar_Get(victim), 0x97))
+            continue;
+        sGrabPartner[i] = victim + 1;
+        sGrabPartner[victim] = i + 1;
+    }
+}
+
+int Port_GrabThirdParty(int source, int target) {
+    return source >= 0 && source < BtlChar_GetCount() &&
+           target >= 0 && target < GRAB_ACTORS && source != target &&
+           sGrabPartner[target] && sGrabPartner[target] != source + 1;
+}
+
+int Port_GrabInterrupted(int actor) {
+    return (unsigned)actor < GRAB_ACTORS && sGrabInterrupted[actor];
+}
+
+void Port_GrabClearInterruption(int actor) {
+    if ((unsigned)actor < GRAB_ACTORS)
+        sGrabInterrupted[actor] = 0;
+}
+
+void Port_GrabRecoil(int source, int target, int reaction, float push) {
+    extern void Port_GrabDiscardDamage(int);
+    int other, thrower;
+
+    if (!Port_GrabThirdParty(source, target) || Port_GrabInterrupted(target) ||
+        reaction <= 2)
+        return;
+    /* C4 (reaction 7) steps back in its hit motion even with zero impulse. */
+    if (push == 0.0f &&
+        !(reaction == 7 || (reaction >= 10 && reaction <= 19) || (reaction >= 31 && reaction <= 33) ||
+          reaction == 37 || reaction == 38 || reaction == 39 || reaction == 40))
+        return;
+    other = sGrabPartner[target] - 1;
+    thrower = grab_victim_action(BtlAct_GetCurrent(BtlChar_Get(target))) ? other : target;
+    Port_GrabDiscardDamage(thrower);
+    sGrabInterrupted[target] = 1;
+    sGrabInterrupted[other] = 1;
+}
+#endif
+
 /* Keeps a held fighter (flag 0x97) attached to its holder (flag 0x8B): moves one so that the two hold nodes meet. */
 void BtlChars_UpdateHold(void) {
     Vec4 holderPos;
@@ -396,6 +559,9 @@ void BtlChars_UpdateHold(void) {
     BtlCtlChr *holder = NULL;
     s32 i;
 
+#ifdef PORT
+    grab_snapshot();
+#endif
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlCtlChr *chr = BtlChar_Get(i);
 
@@ -480,7 +646,45 @@ void BtlChar_RequestPlaceRelative(BtlCtlChr *chr, s32 arg1, s32 arg2, s32 self) 
     if (!self) {
         target = BtlChar_Get(BtlOpp_GetPlayer(chr));
     }
+#ifdef PORT
+    {
+        extern s32 BtlSuper_GetId(BtlCtlChr *, s32);
+        extern void Port_Dbg3(const char *, int, int, int, int);
+        const int local = Port_LocalCinematicsEnabled();
+        const int id = (local && target && (u32)(arg1 - 2) < 3)
+                     ? BtlSuper_GetId(target, arg1) : -1;
+        const int global = id >= 0 && local;
+        const int profile = global && (id == 698 || id == 614 || id == 616);
+        if ((u32)arg2 < 5 && profile) {
+            extern void Port_Case06BlendPhase(int, unsigned int, int, int, int);
+            extern unsigned int gGsFrame;
+            Port_Case06BlendPhase(chr->objId, gGsFrame, id, arg2, self);
+            Port_Dbg3("case06 bypass stage placement", chr->side, target->side, arg1, arg2);
+            return;
+        }
+        BtlSuper_GetStagePlacement(target, arg1, arg2, &chr->relPos, &chr->relRot);
+        {
+            extern int Battle_GetStage(void), PortStages_ImportedArena(int);
+            /* Move the entire Dragon Fist cut above the hangar deck. Keep
+               the first contact and the release at their authored height. */
+            if (target && (u32)(arg1 - 2) < 3 && (arg2 == 1 || arg2 == 2) &&
+                PortStages_ImportedArena(Battle_GetStage()) == 2 &&
+                BtlSuper_GetId(target, arg1) == 710) {
+                extern unsigned int gGsFrame;
+                chr->relPos.y -= 65.0f;
+                Port_Dbg3("red ribbon dragon fist placement", gGsFrame, chr->side, arg2, 65);
+            }
+        }
+        if (global && (u32)arg2 < 5) {
+            extern void Port_Case06BlendPhase(int, unsigned int, int, int, int);
+            extern unsigned int gGsFrame;
+            local_cinematic_queue(chr, target, arg2);
+            Port_Case06BlendPhase(chr->objId, gGsFrame, id, arg2, self);
+        }
+    }
+#else
     BtlSuper_GetStagePlacement(target, arg1, arg2, &chr->relPos, &chr->relRot);
+#endif
     BtlChar_SetFlag(chr, 0xF6);
 }
 

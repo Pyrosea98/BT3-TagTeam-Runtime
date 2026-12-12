@@ -69,6 +69,114 @@ extern void BtlText_DrawList(u64 **pkt, s32 x0, s32 x1, s32 y0, s32 y1, s32 mode
 extern void BtlText_DrawScrollBar(u64 **pkt, s32 unused, s32 x, s32 y0, s32 y1);
 extern void BtlText_CountEntries(void);
 
+#ifdef PORT
+#include "esencia_pause_view.h"
+extern char *getenv(const char *name);
+extern s32 gPauseMenuWhich;
+extern s32 Port_Setting(const char *name, s32 fallback);
+extern void Font_PrintAsciiAt(s32 x, s32 y, char *text);
+static s32 sEsenciaPauseSkin;
+extern s32 BtlText_CheckLineMask(u16 **cursor, s32 side);
+extern s32 BtlText_CheckUnlock(u16 **cursor);
+static void BtlText_EsenciaLine(char *out, const u16 *text) {
+    extern int PortA11y_Utf8(char *, int, const u16 *);
+    u16 buffer[ESENCIA_PAUSE_TEXT];
+    s32 n = 0;
+    while (*text && *text != '\n' && *text != '\r' && n + 1 < ESENCIA_PAUSE_TEXT) {
+        if (*text == '<') {
+            const u16 *end = text + 1;
+            while (*end && *end != '>' && *end != '\n' && *end != '\r') end++;
+            if (*end == '>') {
+                text = end + 1;
+                continue;
+            }
+        }
+        if (*text >= 0x2190 && *text <= 0x2193) {
+            extern int Port_Setting(const char *, int);
+            static const char *const labels[2][4] = {
+                {"Left", "Up", "Right", "Down"}, {"Izq.", "Arriba", "Der.", "Abajo"}
+            };
+            const char *label = labels[Port_Setting("mod_language",1)==1][*text++ - 0x2190];
+            while (*label && n + 1 < ESENCIA_PAUSE_TEXT) buffer[n++] = (u8)*label++;
+        } else {
+            buffer[n++] = *text++;
+        }
+    }
+    buffer[n] = 0;
+    PortA11y_Utf8(out, ESENCIA_PAUSE_TEXT, buffer);
+}
+
+static s32 BtlText_PublishEsencia(s32 x, s32 y, s32 width) {
+    BtlMenuWork *work = BtlMenu_GetWork();
+    BtlMenuList *list = &work->list[work->pad];
+    u16 *script = BtlMenu_GetScript();
+    EsenciaSkillPage view = {0};
+    s32 page = -1, entry = -1;
+    u16 *line;
+
+    if (script == NULL || list->pages <= 0 || (u32)list->page >= 10) return 0;
+    view.x = x; view.y = y; view.width = width;
+    view.page = list->page; view.pages = list->pages;
+    view.scroll = list->scroll[list->page]; view.total = list->count[list->page];
+    view.selected = list->cursor[list->page] - view.scroll;
+    for (line = script + 1; *line; line = BtlText_NextLine(line)) {
+        u16 *p = line;
+        s32 unlocked;
+        if (!BtlText_CheckLineMask(&p, work->pad)) continue;
+        unlocked = BtlText_CheckUnlock(&p);
+        if (*p == '@') break;
+        if (*p == '$') {
+            page = p[1] - '0';
+            entry = -1;
+            if (page == view.page) BtlText_EsenciaLine(view.category, p + 2);
+            continue;
+        }
+        if (page != view.page) continue;
+        if ((*p == '#' || *p == '%') && entry == list->cursor[list->page] &&
+            view.detailCount < ESENCIA_SKILL_DETAIL_ROWS) {
+            extern int PortA11y_Utf8(char *, int, const u16 *);
+            const u16 *start = p + (*p == '#' ? 1 : 2);
+            u16 detail[ESENCIA_PAUSE_TEXT];
+            s32 n = 0;
+            while (start[n] && start[n] != '\n' && start[n] != '\r' && n+1 < ESENCIA_PAUSE_TEXT) {
+                detail[n] = start[n];
+                n++;
+            }
+            detail[n]=0;
+            if (*p == '%') BtlText_EsenciaLine(view.details[view.detailCount],detail);
+            else PortA11y_Utf8(view.details[view.detailCount],ESENCIA_PAUSE_TEXT,detail);
+            if (view.details[view.detailCount][0])
+                view.detailCount++;
+        }
+        if (*p != '*') continue;
+        entry++;
+        if (entry < view.scroll || view.count >= ESENCIA_SKILL_ROWS) continue;
+        if (!unlocked) view.disabled |= 1u << view.count;
+        view.kind[view.count] = p[1] > '0' ? 3 : p[2] > '0' ? 2 : p[3] > '0' ? 1 : 0;
+        view.cost[view.count] = (p[3] > '0' ? p[3] : p[2]) - '0';
+        BtlText_EsenciaLine(view.names[view.count], p + 4);
+        view.count++;
+    }
+    if (!view.category[0]) return 0;
+    Port_EsenciaSkillPublish(&view);
+    return 1;
+}
+extern s32 PortA11y_Utf8(char *out,s32 cap,const u16 *text);
+
+/* Untextured 2D sprite in the same packet and coordinate space as the pause tree. */
+static void BtlMenu_PauseFill(u64 **pkt, s32 x0, s32 y0, s32 x1, s32 y1, u32 color) {
+    u64 *p = *pkt;
+    if (x1 <= x0 || y1 <= y0) return;
+    p[0] = 0x4400000000008001ull;
+    p[1] = 0x5510;
+    p[2] = 0x46;
+    p[3] = 0x3F80000000000000ull | color;
+    p[4] = ((u64)(x0+0x700)<<4) | ((u64)(y0+0x720)<<20) | 0xFFFFFFF000000000ull;
+    p[5] = ((u64)(x1+0x700)<<4) | ((u64)(y1+0x720)<<20) | 0xFFFFFFF000000000ull;
+    *pkt = p + 6;
+}
+#endif
+
 /* Starts a direct packet with the default 2D state, then two A+D registers: TEST_1 = 0 (no alpha / depth
    test) and ZBUF_1 = 0x1310000E0 (depth writes masked). */
 void BtlMenu_BeginDraw(u64 **pkt) {
@@ -380,6 +488,72 @@ s32 BtlMenu_HasOpenSub(BtlMenu *menu) {
     return found;
 }
 
+#ifdef PORT
+/* Indices in the battle menu resource. The Esencia disc resource has Spanish strings
+   regardless of the PC UI language. Keep unknown and mod-added indices on the original path. */
+static const char *BtlMenu_EnglishLabel(s32 index) {
+    static const char *const labels[] = {
+        [0]="Yes", [1]="No", [2]="Resume", [3]="Fight again", [4]="Skills",
+        [5]="Return to character select", [6]="Return to main menu",
+        [7]="Return to versus menu", [8]="Give up", [9]="Controls",
+        [10]="Resume training", [12]="CPU level",
+        [19]="Reset positions", [20]="Exit battle", [21]="Save replay",
+        [22]="View replay", [23]="Resume replay", [24]="Exit replay",
+        [25]="Replay again",
+    };
+    return (u32)index < sizeof(labels)/sizeof(labels[0]) ? labels[index] : NULL;
+}
+
+static s32 BtlMenu_DrawPauseHd(BtlMenu *menu,s32 pad) {
+    char rows[ESENCIA_PAUSE_ROWS][ESENCIA_PAUSE_TEXT];
+    s32 count=0,i,selected=-1;
+    u32 disabled=0;
+    const BtlMenu *top=PauseMenu_GetMenu(gPauseMenuWhich);
+    extern int Port_StoryActive(void);
+    extern s32 gPauseMenuCpuLevelCursor[];
+    const s32 english=Port_Setting("mod_language",1)!=1;
+    const s32 root=menu==top;
+    const s32 cpu=&menu->cursor==gPauseMenuCpuLevelCursor;
+    extern int Port_TagTourActive(void),Port_TagTourObserving(void);
+    const s32 tournament=Port_TagTourActive();
+    const s32 surrender=!root && (Port_StoryActive() || tournament) && top->open>=0 && top->open<top->count &&
+        top->items[top->open].id==0x14 && top->items[top->open].sub==menu &&
+        menu->count==3 && menu->items[0].disabled;
+    const s32 confirmation=!root && (u32)pad<2 && menu->count==3 && menu->items[0].disabled &&
+        menu->items[0].text[pad]<0 && menu->items[1].text[pad]>=0 && menu->items[2].text[pad]>=0;
+    if ((u32)pad>1 || menu->count<1 || menu->count>ESENCIA_PAUSE_ROWS) return 0;
+    memset(rows,0,sizeof(rows));
+    for(i=0;i<menu->count;i++){
+        const s32 text=menu->items[i].text[pad];
+        if (text<0) {
+            if(i==0&&(root||confirmation||cpu)) continue;
+            return 0;
+        }
+        const char *label=english ? BtlMenu_EnglishLabel(text) : NULL;
+        if(tournament && root && gPauseMenuWhich==0){
+            if(menu->items[i].type==BTL_MENU_ITEM_BACK)label=english?"Continue":"Continuar";
+            else if(menu->items[i].func==PauseMenu_SkillListFunc)label=english?"View skills":"Ver habilidades";
+            else if(menu->items[i].id==0x14)label=Port_TagTourObserving()?(english?"Leave tournament":"Salir del torneo"):(english?"Surrender and leave":"Rendirse y salir");
+        }
+        if (!label && gPauseMenuWhich==1 && root && menu->items[i].id==0x17) {
+            label="Guardar repetici\xC3\xB3n";
+        }
+        if (label) {
+            s32 c;
+            for (c=0; label[c] && c+1<ESENCIA_PAUSE_TEXT; c++) rows[count][c]=label[c];
+        } else if (PortA11y_Utf8(rows[count],ESENCIA_PAUSE_TEXT,BtlMenu_GetItemText(text))<=0) {
+            return 0;
+        }
+        if (menu->cursor==i) selected=count;
+        if (menu->items[i].disabled) disabled|=1u<<count;
+        count++;
+    }
+    if (!count) return 0;
+    Port_EsenciaPausePublish(rows[0],count,disabled,selected,surrender ? (tournament && Port_TagTourObserving()?6:2) : cpu ? 3 : confirmation ? 4 : gPauseMenuWhich ? 5 : root);
+    return 1;
+}
+#endif
+
 /* Draws row `part` (h texels high) of sheet entry `tex`, w x h pixels, with (x, y) its top-left corner or,
    when `centered`, its centre. */
 void BtlMenu_DrawPart(u64 **pkt, s32 x, s32 y, s32 w, s32 h, s32 tex, s32 part, s32 centered) {
@@ -404,6 +578,17 @@ void BtlMenu_DrawPart(u64 **pkt, s32 x, s32 y, s32 w, s32 h, s32 tex, s32 part, 
 
 /* Draws a box with sheet entry kind + 1. */
 void BtlMenu_DrawFrame(u64 **pkt, s32 x0, s32 x1, s32 y0, s32 y1, s32 kind) {
+#ifdef PORT
+    if (sEsenciaPauseSkin) {
+        BtlMenu_PauseFill(pkt,x0,y0,x1,y1,0x801D0E12);
+        BtlMenu_PauseFill(pkt,x0+2,y0+2,x1-2,y1-2,kind?0x8036202A:0x802A1720);
+        BtlMenu_PauseFill(pkt,x0+1,y0+1,x1-1,y0+2,0x8078BFE0);
+        BtlMenu_PauseFill(pkt,x0+1,y1-2,x1-1,y1-1,0x80654D79);
+        BtlMenu_PauseFill(pkt,x0,y0+1,x0+1,y1-1,0x8059466A);
+        BtlMenu_PauseFill(pkt,x1-1,y0+1,x1,y1-1,0x8059466A);
+        return;
+    }
+#endif
     BtlMenu_PutMirrored(pkt, x0, x1, y0, y1, 0x80808080, kind + 1, kind + 1, 0);
 }
 
@@ -454,19 +639,48 @@ void BtlMenu_Draw(u64 **pkt, BtlMenu *menu) {
         return;
     case BTL_MENU_STATE_ACTIVE:
         if (!BtlMenu_HasOpenSub(menu)) {
+#ifdef PORT
+            if (sEsenciaPauseSkin && skills) {
+                Port_EsenciaPauseClear();
+            }
+            if (sEsenciaPauseSkin && !skills && !BtlMenu_IsControls(menu) && BtlMenu_DrawPauseHd(menu,pad)) {
+                return;
+            }
+#endif
             w = BtlMenu_GetWidth(menu);
             h = BtlMenu_GetHeight(menu);
             x = (0x200 - BtlMenu_GetWidth(menu)) >> 1;
             y = (0x1C0 - BtlMenu_GetHeight(menu)) >> 1;
+#ifdef PORT
+            if (skills && sEsenciaPauseSkin && BtlText_PublishEsencia(x,y,w)) {
+                return;
+            }
+#endif
             if (skills) {
                 s32 x1 = x + w;
 
-                BtlMenu_DrawFrame(pkt, x, x1, y + 0x10C, y + h, 1);
-                BtlMenu_DrawFrame(pkt, x, x1, y, y + 0x111, 1);
+#ifdef PORT
+                if (list->pages <= 0) {
+                    BtlMenu_DrawFrame(pkt, x, x1, y, y + h, 1);
+                    return;
+                }
+                if (sEsenciaPauseSkin) {
+                    BtlMenu_DrawFrame(pkt, x, x1, y, y + h, 0);
+                    BtlMenu_PauseFill(pkt, x + 10, y + 0x39, x1 - 10, y + 0x3A, 0x80795285);
+                    BtlMenu_PauseFill(pkt, x + 10, y + 0x10C, x1 - 10, y + 0x10D, 0x80795285);
+                } else
+#endif
+                {
+                    BtlMenu_DrawFrame(pkt, x, x1, y + 0x10C, y + h, 1);
+                    BtlMenu_DrawFrame(pkt, x, x1, y, y + 0x111, 1);
+                }
                 for (i = list->pages - 1; i >= 0; i--) {
                     BtlMenu_DrawPageTab(pkt, x, y, i);
                 }
-                BtlMenu_DrawPageBar(pkt, x, x1, y + 0x14, y + 0x39, list->page);
+#ifdef PORT
+                if (!sEsenciaPauseSkin)
+#endif
+                    BtlMenu_DrawPageBar(pkt, x, x1, y + 0x14, y + 0x39, list->page);
                 BtlMenu_DrawPageTab(pkt, x, y, list->page);
             } else {
                 BtlMenu_DrawFrame(pkt, x, x + w, y, y + h, 0);
@@ -479,12 +693,17 @@ void BtlMenu_Draw(u64 **pkt, BtlMenu *menu) {
                 BtlText_DrawControls(pkt, x + padX, x - padX + w, y + padY, y - padY + h);
             } else {
                 s32 ty = y + padY;
+#ifdef PORT
+                extern int Port_StoryActive(void);
+                const s32 headOffset=Port_StoryActive()&&menu==PauseMenu_GetMenu(0) ? 14 : 0x2A;
+                s32 textRow=0;
+#endif
 
                 i = 0;
                 Font_PushStyle();
                 Font_PushCursor();
                 #ifdef PORT
-                {extern int Port_StoryActive(void);Font_SetHome(0x100, ty + (Port_StoryActive()&&menu==PauseMenu_GetMenu(0) ? 14 : 0x2A));}
+                Font_SetHome(0x100,ty+headOffset);
 #else
                 Font_SetHome(0x100, ty + 0x2A);
 #endif
@@ -494,9 +713,28 @@ void BtlMenu_Draw(u64 **pkt, BtlMenu *menu) {
                 Font_SetShadowMode(2);
                 Font_SetShadowColorRGBA(0, 0, 0, 0x40);
                 Font_SetShadowOffset(1, 2);
+#ifdef PORT
+                if (sEsenciaPauseSkin && menu==PauseMenu_GetMenu(0) && menu->items[0].text[pad]>=0) {
+                    Font_PushCursor();
+                    Font_SetColorRGBA(240,194,117,128);
+                    Font_PrintAsciiAt(0x100,y+6,Port_Setting("mod_language",1)==1?"PAUSA":"PAUSED");
+                    Font_PopCursor();
+                }
+#endif
                 for (; i < menu->count; i++) {
                     s32 text;
 
+#ifdef PORT
+                    if (sEsenciaPauseSkin) {
+                        Font_SetColorRGBA(menu->cursor==i?252:238,menu->cursor==i?211:225,
+                                          menu->cursor==i?141:247,0x80);
+                        if (menu->cursor==i && menu->items[i].text[pad]>=0) {
+                            const s32 row = ty+headOffset-3+(s32)(textRow*28*menu->scale);
+                            BtlMenu_PauseFill(pkt,x+7,row,x+w-7,row+(s32)(24*menu->scale),0x8063384A);
+                            BtlMenu_PauseFill(pkt,x+8,row+2,x+10,row+(s32)(24*menu->scale)-2,0x8078BFE0);
+                        }
+                    } else
+#endif
                     if (menu->cursor == i) {
                         Font_SetColorRGBA(0xF4, 0xFF, 0x3F, 0x80);
                     } else {
@@ -506,7 +744,18 @@ void BtlMenu_Draw(u64 **pkt, BtlMenu *menu) {
                     if (text >= 0) {
                         Font_Print(BtlMenu_GetItemText(text));
                         Font_NewLine();
+#ifdef PORT
+                        textRow++;
+#endif
                     } else {
+#ifdef PORT
+                        if (i==0 && sEsenciaPauseSkin && menu==PauseMenu_GetMenu(0)) {
+                            Font_PushCursor();
+                            Font_SetColorRGBA(240,194,117,128);
+                            Font_PrintAsciiAt(0x100,ty+4,Port_Setting("mod_language",1)==1?"PAUSA":"PAUSED");
+                            Font_PopCursor();
+                        } else
+#endif
                         BtlMenu_DrawPart(pkt, x + w / 2, ty + 0xE, 0x100, 0x20, 0, ~text, 1);
                     }
                 }
@@ -615,12 +864,19 @@ void BtlMenu_DrawAll(void) {
     s32 first;
 
     if (gBtlMenu->active && gBtlMenu->top != NULL) {
+#ifdef PORT
+        sEsenciaPauseSkin = getenv("BT3_ESENCIA_INTERFACE") &&
+                            gBtlMenu->top==PauseMenu_GetMenu(gPauseMenuWhich);
+#endif
         BtlMenu_UploadTex();
         first = Font_GetCmdCount();
         BtlMenu_BeginDraw(&pkt);
         BtlMenu_Draw(&pkt, gBtlMenu->top);
         BtlMenu_EndDraw(&pkt);
         Font_Flush(first);
+#ifdef PORT
+        sEsenciaPauseSkin = 0;
+#endif
     }
 }
 
@@ -680,7 +936,12 @@ s32 BtlMenu_Update(s32 which, BtlMenu *parent, BtlMenu *menu, s32 pad) {
     }
     switch (menu->state) {
     case BTL_MENU_STATE_OPEN:
+#ifdef PORT
+        /* Entering a submenu confirms a choice. Opening the top panel has its own cue. */
+        Snd_PlaySe(1, parent != NULL ? 1 : 4);
+#else
         Snd_PlaySe(1, 4);
+#endif
         menu->state = BTL_MENU_STATE_OPENING;
         pw = BtlMenu_GetWidth(parent);
         ph = BtlMenu_GetHeight(parent);
@@ -703,7 +964,11 @@ s32 BtlMenu_Update(s32 which, BtlMenu *parent, BtlMenu *menu, s32 pad) {
         }
         break;
     case BTL_MENU_STATE_CLOSE:
+#ifdef PORT
+        Snd_PlaySe(1, 2);
+#else
         Snd_PlaySe(1, 5);
+#endif
         menu->state = BTL_MENU_STATE_CLOSING;
         pw = BtlMenu_GetWidth(parent);
         ph = BtlMenu_GetHeight(parent);
@@ -944,6 +1209,11 @@ s32 BtlMenu_IsSubOpen(BtlMenu *menu, s32 id) {
 
 /* Sets the skill-list script. */
 void BtlMenu_SetScript(u16 *text) {
+#ifdef PORT
+    if (gBtlMenu->text != text || text == NULL) {
+        memset(gBtlMenu->list, 0, sizeof(gBtlMenu->list));
+    }
+#endif
     gBtlMenu->text = text;
 }
 
@@ -966,3 +1236,5 @@ u16 *BtlMenu_GetScript2(void) {
 s32 BtlMenu_IsActive(void) {
     return gBtlMenu->active;
 }
+
+

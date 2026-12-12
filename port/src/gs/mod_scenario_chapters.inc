@@ -16,7 +16,6 @@ static void mod_scenario_chapters(int page,int cursor,int family,int variant){
   d->AddText(f,fs,ImVec2(x,y),col,t,nullptr,wrap?width:0);
  };
  auto name=[&](int id,char*out,size_t size){const char*n=id<0?(es?"Tu elección":"Your choice"):Port_CharaName(id);snprintf(out,size,"%s",n?n:"");char*p=strchr(out,'[');if(!p)p=strchr(out,',');if(p)*p=0;};
- static const int bosses[]={105,129,114,255,146,291};
  auto stageForRoute=[](int r){char key[40];snprintf(key,sizeof(key),"scenario_stage_%d",r);return Port_Setting(key,SC_DefaultStage(r));};
  if(auto*t=ms_art(stageForRoute(route),true))d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(0,0),screen);
  d->AddRectFilledMultiColor(ImVec2(0,0),screen,IM_COL32(29,10,39,245),IM_COL32(42,17,42,220),IM_COL32(12,14,30,245),IM_COL32(22,10,36,250));
@@ -34,7 +33,7 @@ static void mod_scenario_chapters(int page,int cursor,int family,int variant){
    d->AddRectFilled(ImVec2(x,y),ImVec2(x+cw,y+ch),IM_COL32(55,25,59,240),7*k);
    if(auto*t=ms_art(stageForRoute(a),true))d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(x+2*k,y+2*k),ImVec2(x+cw-2*k,y+ch*.61f),ImVec2(0,0),ImVec2(1,1),IM_COL32(255,255,255,150));
    d->AddRectFilledMultiColor(ImVec2(x,y),ImVec2(x+cw,y+ch*.65f),IM_COL32(30,10,30,20),IM_COL32(30,10,30,20),IM_COL32(30,10,30,200),IM_COL32(30,10,30,200));
-   if(auto*t=ms_art(bosses[n],false)){float side=ch*.44f;d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(x+cw-side-6*k,y+6*k),ImVec2(x+cw-6*k,y+side+6*k));}
+   if(auto*t=ms_art(scenario_boss_art(a),false)){float side=ch*.44f;d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(x+cw-side-6*k,y+6*k),ImVec2(x+cw-6*k,y+side+6*k));}
    char chapter[32];snprintf(chapter,sizeof(chapter),es?"CAPÍTULO %02d":"CHAPTER %02d",n+1);text(chapter,x+8*k,y+9*k,11,white,cw-16*k);
    text(scFamilies[es][n],x+9*k,y+ch*.66f,15,selected?gold:white,cw-18*k);
    char status[64];snprintf(status,sizeof(status),es?"Trofeos %d / %d":"Trophies %d / %d",done,nn);text(status,x+9*k,y+ch-23*k,12,done?green:muted,cw-18*k);

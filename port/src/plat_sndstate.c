@@ -24,6 +24,8 @@ PortAdxView gPortAdxView[PORT_ADX_PLAYERS];
 
 /* One vertical blank has passed (Port_VBlank). */
 void Port_AdxTick(void) {
+    extern void Port_NarrationMixTick(void);
+    Port_NarrationMixTick();
     int i;
     for (i = 0; i < PORT_ADX_PLAYERS; i++) {
         PortAdxView *v = &gPortAdxView[i];

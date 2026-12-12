@@ -4,7 +4,7 @@
 #define MOD_TERRAIN_COLLISION_CACHE_H
 #include <stdlib.h>
 #include <string.h>
-#include "mod_terrain_cache_bounds.h"
+#include "mod_terrain_dynamic.h"
 #ifdef __ANDROID__
 #define TCC_ENTRIES 256
 #define TCC_BUDGET (1024u*1024u)
@@ -24,42 +24,17 @@ static void tcc_collect(const float*v,void*user){TccBuild*b=user;if(b->failed)re
 static int tcc_box_hit(const float*v,const float*b){return td_min(v[0],td_min(v[12],v[24]))<=b[2]&&td_max(v[0],td_max(v[12],v[24]))>=b[0]&&td_min(v[2],td_min(v[14],v[26]))<=b[3]&&td_max(v[2],td_max(v[14],v[26]))>=b[1];}
 /* Four-way set associative lookup: bounded key work, not a full pool scan
    for every leaf. Keep exact key equality and the same tile/geometry semantics. */
-/* Positions and tile coordinates select the bucket. The lookup below still
-   compares every vertex attribute and tile bound before reusing geometry. */
-static unsigned tcc_key(const float *triangle, const float *tile) {
-    unsigned hash = 2166136261u;
-    for (int i = 0; i < 3; ++i) {
-        for (int axis = 0; axis < 3; ++axis) {
-            unsigned word;
-            memcpy(&word, triangle + i * TD_ATTR + axis, sizeof(word));
-            hash = (hash ^ word) * 16777619u;
-        }
-    }
-    for (int i = 0; i < 4; ++i) {
-        unsigned word;
-        memcpy(&word, tile + i, sizeof(word));
-        hash = (hash ^ word) * 16777619u;
-    }
-    hash ^= hash >> 16;
-    hash *= 0x85ebca6bu;
-    return (hash ^ (hash >> 13)) & (TCC_ENTRIES / TCC_WAYS - 1);
+static unsigned tcc_key(const void*tri,const void*box){
+ const unsigned char*p=tri;unsigned h=2166136261u;int i;
+ for(i=0;i<144;i++)h=(h^p[i])*16777619u;p=box;
+ for(i=0;i<16;i++)h=(h^p[i])*16777619u;
+ return (h^(h>>16))&(TCC_ENTRIES/TCC_WAYS-1);
 }
 static int TCC_Remesh(TccCache*c,const TdState*t,const float*v,const float*b,TdEmit cb,void*u){
  float tile[4];int i,slot=-1;unsigned oldest=~0u;TccEntry*e;TccBuild build={0};
  if(!t||!t->enabled||!t->count)return 0;
  if(!b)return TD_Remesh(t,v,cb,u);
- if (!c->valid || c->state.stage != t->stage || c->state.enabled != t->enabled) {
-     TCC_Clear(c); c->state=*t; c->valid=1;
- } else if (memcmp(&c->state,t,sizeof(*t))) {
-     float bounds[4];
-     if (td_edit_bounds(&c->state,t,bounds)) for (int k=0;k<TCC_ENTRIES;++k) {
-         TccEntry *entry=&c->e[k];
-         if (entry->used && td_input_hits_edit(entry->input,3,bounds)) {
-             c->bytes-=entry->bytes; free(entry->v); memset(entry,0,sizeof(*entry));
-         }
-     }
-     c->state=*t;
- }
+ if(!c->valid||memcmp(&c->state,t,sizeof(*t))){TCC_Clear(c);c->state=*t;c->valid=1;}
  tile[0]=floorf(b[0]/TCC_TILE)*TCC_TILE;tile[1]=floorf(b[1]/TCC_TILE)*TCC_TILE;tile[2]=(floorf(b[2]/TCC_TILE)+1)*TCC_TILE;tile[3]=(floorf(b[3]/TCC_TILE)+1)*TCC_TILE;
  unsigned bucket=tcc_key(v,tile)*TCC_WAYS;
  for(i=(int)bucket;i<(int)bucket+TCC_WAYS;i++){

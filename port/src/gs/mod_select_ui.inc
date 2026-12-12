@@ -11,16 +11,13 @@ extern "C" int Port_ModernStageActive(void);
 static std::atomic<unsigned> sMsSequence{0};
 static std::atomic<int> sMsWords[sizeof(MsView)/sizeof(int)];
 static std::atomic<int> sMsMouse{0};
-static std::atomic<int> sMsPotaraPointer{0};
 extern "C" void Port_ModSelectPublish(const MsView *view){
- if(!view->active)sMsPotaraPointer.store(0,std::memory_order_release);
  sMsSequence.fetch_add(1,std::memory_order_acq_rel);
  int words[sizeof(MsView)/sizeof(int)];memcpy(words,view,sizeof(*view));for(unsigned i=0;i<sizeof(MsView)/sizeof(int);i++)sMsWords[i].store(words[i],std::memory_order_relaxed);
  sMsSequence.fetch_add(1,std::memory_order_release);
 }
 extern "C" int Port_ModSelectActive(void){return sMsWords[0].load(std::memory_order_acquire);}
 extern "C" int Port_ModSelectTakeMouse(void){return sMsMouse.exchange(0,std::memory_order_acq_rel);}
-extern "C" int Port_ModSelectTakePotaraPointer(void){return sMsPotaraPointer.exchange(0,std::memory_order_acq_rel);}
 static bool ms_snapshot(MsView &v){
  for(int attempt=0;attempt<3;attempt++){
   unsigned seq=sMsSequence.load(std::memory_order_acquire);if(seq&1)continue;
@@ -29,14 +26,30 @@ static bool ms_snapshot(MsView &v){
  }return false;
 }
 // Render-thread caches use original selection chips, never cropped overhead faces.
+extern "C" const char *PortStages_File(int);
 struct MsArt {int key,stamp;SDL_GPUTexture *tex;};
-static MsArt sMsArt[512];static int sMsArtStamp;
-static SDL_GPUTexture *ms_art(int cid,bool stage=false){
+static MsArt sMsArt[512];static int sMsArtStamp,sMsStageUploads;
+
+static void ms_stage_art_path(char *path,size_t n,const char *directory,const char *filename) {
+ const char *root=getenv("BT3_STAGE_ART");
+ if(root&&*root)snprintf(path,n,"%s/%s/%s.rgba",root,directory,filename);
+ else snprintf(path,n,"%s/beta8/mod-select/stages/%s/%s.rgba",Port_FileRoot(),directory,filename);
+}
+static SDL_GPUTexture *ms_art_lookup(int cid,bool stage,bool *pending){
  if(!stage&&(cid==445||cid==446))cid=(cid==445)?39:40;
- int key=cid+1+(stage?10000:0),slot=0;char path[700];uint32_t wh[2];
+ const char *file = stage && pending ? PortStages_File(cid) : "";
+ int key=cid+1+(*file?20000:stage?10000:0) /* ids reach 1024: keep chip/stage/external keys apart */,slot=0;char path[700];uint32_t wh[2];
  for(int i=0;i<512;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
+ if(stage&&pending){
+  if(sMsStageUploads<=0){*pending=true;return nullptr;}
+  --sMsStageUploads;
+ }
  if(sMsArt[slot].tex)Ui_TextureFree(sMsArt[slot].tex);sMsArt[slot]={key,++sMsArtStamp,nullptr};
- snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);FILE*f=fopen(path,"rb");
+ if (*file)
+  ms_stage_art_path(path,sizeof(path),"external",file);
+ else
+  snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);
+ FILE*f=fopen(path,"rb");
  if(!f&&!stage&&cid>=330&&cid<1024){
   int pid=Port_Beta8PortraitFileId(cid,0);
   if(pid>=0){
@@ -70,6 +83,7 @@ static SDL_GPUTexture *ms_art(int cid,bool stage=false){
  if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);return nullptr;}fclose(f);
  sMsArt[slot].tex=Ui_Texture(rgba,wh[0],wh[1]);return sMsArt[slot].tex;
 }
+static SDL_GPUTexture *ms_art(int id,bool stage=false){return ms_art_lookup(id,stage,nullptr);}
 static std::atomic<unsigned> sMsStageSequence{0};static std::atomic<int> sMsStageWords[sizeof(MsStageView)/sizeof(int)];
 extern "C" void Port_ModernStagePublish(const MsStageView *v){sMsStageSequence.fetch_add(1,std::memory_order_acq_rel);int w[sizeof(*v)/4];memcpy(w,v,sizeof(*v));for(unsigned i=0;i<sizeof(*v)/4;i++)sMsStageWords[i].store(w[i],std::memory_order_relaxed);sMsStageSequence.fetch_add(1,std::memory_order_release);}
 extern "C" int Port_ModernStageActive(void){return sMsStageWords[0].load(std::memory_order_acquire);}
@@ -90,7 +104,7 @@ static const char* const sMsStageNamesEs[]={
  "Páramo - Mediodía", "Área rocosa - Mediodía", "Planeta Namek", "Planeta Namek agonizante",
  "Torneo de Artes Marciales", "Templo de Kamisama", "Juegos de Cell - Tarde", "Planeta Supremo",
  "Habitación del tiempo", "Ciudad en ruinas - Mediodía", "Camino de montaña - Mediodía", "Islas",
- "Kame House", "Planeta - Noche", "Glaciar", "Tierra en ruinas", "Espacio exterior", "Aldea Pingüino",
+ "Casa de Kame", "Planeta - Noche", "Glaciar", "Tierra en ruinas", "Espacio exterior", "Aldea Pingüino",
  "Infierno", "Desierto - Mediodía", "Castillo del Rey", "Torre Muscle", "Montaña Paoz", "Yermos - Tarde",
  "Yermos - Noche", "Área rocosa - Tarde", "Área rocosa - Noche", "Torneo de Artes Marciales - Tarde",
  "Juegos de Cell - Mediodía", "Ciudad en ruinas GT", "Ciudad en ruinas - Noche", "Desierto - Tarde",
@@ -102,6 +116,25 @@ static const char* const sMsSongNames[]={
     "Dynamite Battle", "Burnin' Up", "Wild Rush", "Evolution", "********", "********", "********", "********",
 };
 static const char *ms_song_name(int id,char *buf,size_t n,bool es){for(int i=0;i<PortSongs_Count();i++)if(PortSongs_Offset(i)==id)return PortSongs_Name(i);if(id>=0&&id<20)return sMsSongNames[id];if(id==24)return es?"Aleatorio":"Random";if(id==25)return es?"Bloqueado":"Locked";snprintf(buf,n,es?"Pista original %02d":"Original track %02d",id+1);return buf;}
+static const char *ms_song_parts(int id,char *title,size_t size,char *source,size_t sourceSize,bool es){
+ const char *full=ms_song_name(id,title,size,es);char copy[180];
+ snprintf(copy,sizeof(copy),"%s",full);
+ source[0]=0;
+ const char *sep=strstr(copy," - ");
+ if(sep&&(!strncmp(copy,"Budokai ",8)||!strncmp(copy,"Tenkaichi ",10)||!strncmp(copy,"Sparking",8) || (sep-copy==11&&!strncmp(copy,"Saga Saiyan",11)))){
+  snprintf(source,sourceSize,"%.*s",(int)(sep-copy),copy);
+  snprintf(title,size,"%s",sep+3);
+ }else{
+  const size_t length=strlen(copy);
+  char *tag=length>=10?copy+length-10:nullptr;
+  if(tag&&!strncmp(tag," (DBZ BT",8)&&tag[8]>='1'&&tag[8]<='4'&&tag[9]==')'){
+   snprintf(source,sourceSize,"Dragon Ball Z: Budokai Tenkaichi %c",tag[8]);
+   *tag=0;
+  }else if(id>=0&&id<20)snprintf(source,sourceSize,"%s","Dragon Ball Z: Budokai Tenkaichi 3");
+  snprintf(title,size,"%s",copy);
+ }
+ return title;
+}
 static const char *ms_stage_name(int id,char*buf,size_t n,bool es){
  // Beta 8 replaces these stages; stock English labels describe different scenery.
  if(id==39)return "Infierno AF";
@@ -110,11 +143,23 @@ static const char *ms_stage_name(int id,char*buf,size_t n,bool es){
  if(id==29)return es?"Ciudad en ruinas GT":"City Ruins GT";
  if(id==33&&!es)return "Multiverse Tournament";
  if(id>=0&&id<36)return es?sMsStageNamesEs[id]:sMsStageNames[id];
- if(id>=42&&id<42+PortStages_Count())return PortStages_Name(id-42);
+ if(id>=42&&id<42+PortStages_Count()){
+  static const struct {const char *file,*es,*en;} names[]={
+   {"King_Kai_Planet.unk","Planeta de Kaio","King Kai's Planet"},
+   {"Other_World_Tournament.unk","Torneo del Otro Mundo","Other World Tournament"},
+   {"Inside_Buu_v2.unk","Interior de Buu","Inside Buu"},
+   {"Torneo_Antiguo.unk","Torneo de Artes Marciales antiguo (Atardecer)","Old World Tournament (Sunset)"},
+   {"Base_Patrulla_Roja.unk","Base de la Patrulla Roja","Red Ribbon Army Base"},
+   {"Torneo_Antiguo_Dia.unk","Torneo de Artes Marciales antiguo (Día)","Old World Tournament (Day)"},
+   {"Laboratorio_Gero.unk","Laboratorio de Gero","Dr. Gero's Laboratory"},
+   {"Infierno_Daima.unk","Infierno de Daima","Daima Hell"}
+  };
+  const char *file=PortStages_File(id);
+  for(const auto &entry:names)if(!strcmp(file,entry.file))return es?entry.es:entry.en;
+  return PortStages_Name(id-42);
+ }
  snprintf(buf,n,es?"Escenario extra %02d":"Extra stage %02d",id);return buf;
 }
-// Resolution-independent PlayStation geometry; never relies on font coverage.
-static void ms_button(ImDrawList*d,int button,float x,float y,float k){mod_pad_glyph(d,button==0?MP_CROSS:button==1?MP_TRIANGLE:button==2?MP_SQUARE:MP_DPAD,ImVec2(x,y),k);}
 static void ms_random_icon(ImDrawList*d,ImVec2 c,float r){
  if(auto*t=mod_reward_art(1)){d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(c.x-r,c.y-r),ImVec2(c.x+r,c.y+r));return;}
  const ImU32 gold=IM_COL32(255,207,74,255),dark=IM_COL32(80,38,55,220),white=IM_COL32(255,245,222,255);
@@ -131,29 +176,128 @@ static void mod_stage_draw(){
  ImVec2 sz=ImGui::GetIO().DisplaySize;float k=sz.y/720.f,edge=24*k;auto*d=ImGui::GetForegroundDrawList();auto*font=Ui_FontBold();if(!font)font=ImGui::GetFont();
  const ImU32 gold=IM_COL32(255,209,83,255),white=IM_COL32(249,241,230,255),pink=IM_COL32(234,119,177,255);
  auto text=[&](const char*s,float x,float y,float fs,ImU32 c,float fit){fs*=k;float w=font->CalcTextSizeA(fs,10000,0,s).x;if(w>fit)fs*=fit/w;d->AddText(font,fs,ImVec2(x,y),c,s);};
- if(v.preview)d->AddRectFilledMultiColor(ImVec2(0,0),sz,IM_COL32(22,10,31,220),IM_COL32(22,10,31,115),IM_COL32(22,10,31,150),IM_COL32(22,10,31,230));
- else d->AddRectFilled(ImVec2(0,0),sz,IM_COL32(29,15,37,252));
- d->AddRectFilled(ImVec2(0,sz.y-66*k),sz,IM_COL32(22,10,31,205));
- text(v.music?(es?"ELIGE LA MÚSICA":"CHOOSE YOUR MUSIC"):(es?"ELIGE EL ESCENARIO":"CHOOSE YOUR STAGE"),edge,25*k,27,gold,sz.x-edge*2);
- text(v.music?(es?"La música seleccionada también sonará durante el combate.":"The selected music also plays during the match."):(es?"Elige el lugar del combate.":"Choose your battlefield."),edge,69*k,15,white,sz.x-edge*2);
- int count=v.music?v.bgmCount:v.count,cursor=v.music?v.bgmCursor:v.cursor,cols=v.music?4:6,pageSize=v.music?16:18,first=cursor/pageSize*pageSize;
- float gridW=sz.x*.66f-edge*2,gap=10*k,cw=(gridW-(cols-1)*gap)/cols,ch=v.music?100*k:145*k,top=118*k;
+ // The native preview is rendered below this overlay once the focus settles.
+ sMsStageUploads=3;
+ const int focusedStage=v.cursor>=0&&v.cursor<v.count?v.stages[v.cursor]:35;
+ const uint64_t now=SDL_GetTicksNS();
+ static uint64_t lastDraw=0, liveSince=0;
+ static int liveStage=-1;
+ const uint64_t priorDraw=lastDraw;
+ lastDraw=now;
+ if(!v.preview||v.music)liveStage=-1;
+ else if(liveStage!=focusedStage||now-priorDraw>500000000){
+  liveStage=focusedStage;
+  liveSince=now;
+ }
+ const float cover=liveStage<0?1.f:1.f-SDL_min(1.f,(float)(now-liveSince)/170000000.f);
+ bool backgroundPending=false;
+ auto *background=focusedStage==35?nullptr:ms_art_lookup(focusedStage,true,&backgroundPending);
+ if(cover>0){
+  const int alpha=(int)(cover*255.f+.5f);
+  if(background){
+   const float aspect=sz.x/sz.y, photo=16.f/9.f;
+   const ImVec2 lo(aspect<photo?(1-aspect/photo)*.5f:0,aspect>photo?(1-photo/aspect)*.5f:0);
+   d->AddImage(ImTextureRef((ImTextureID)(intptr_t)background),ImVec2(0,0),sz,lo,
+       ImVec2(1-lo.x,1-lo.y),IM_COL32(255,255,255,alpha));
+  }else d->AddRectFilled(ImVec2(0,0),sz,IM_COL32(17,14,26,alpha));
+ }
+ if(getenv("BT3_STAGE_TIMING")){
+  static FILE *log=fopen("stage-timing.csv","w");
+  if(log)fprintf(log,"%llu,%llu,%d,%d,%d,%llu\n",(unsigned long long)now,
+      (unsigned long long)(priorDraw?now-priorDraw:0),v.cursor,focusedStage,v.preview?1:-1,
+      (unsigned long long)(SDL_GetTicksNS()-now));
+ }
+ const float seam=sz.x*.61f;
+ d->AddRectFilledMultiColor(ImVec2(0,0),sz,IM_COL32(17,14,26,250),IM_COL32(17,14,26,0),IM_COL32(17,14,26,0),IM_COL32(17,14,26,250));
+ d->AddRectFilledMultiColor(ImVec2(0,sz.y-375*k),sz,IM_COL32(17,14,26,0),IM_COL32(17,14,26,0),IM_COL32(17,14,26,255),IM_COL32(17,14,26,255));
+ d->AddRectFilled(ImVec2(0,sz.y-61*k),sz,IM_COL32(14,11,23,243));
+ text(v.music?(es?"Música":"Music"):(es?"Escenarios":"Stages"),edge,24*k,34,white,sz.x-edge*2);
+
+ if(v.music){
+  constexpr int rows=10;
+  const int first=(v.bgmCursor/rows)*rows;
+  const float width=seam-edge, top=89*k, step=48*k, px=seam+34*k, pw=sz.x-px-edge;
+  char song[180], source[120], page[40];
+  for(int j=0;j<rows&&first+j<v.bgmCount;++j){
+   const int index=first+j,id=v.songs[index];
+   const bool focus=index==v.bgmCursor,confirmed=id==v.confirmedSong,playing=id==v.playingSong;
+   const float y=top+j*step;
+   d->AddRectFilled(ImVec2(edge,y),ImVec2(edge+width,y+step-4*k),focus?IM_COL32(66,45,63,245):IM_COL32(21,17,30,225),7*k);
+   if(focus)d->AddRect(ImVec2(edge,y),ImVec2(edge+width,y+step-4*k),gold,7*k,0,2*k);
+   ms_song_parts(id,song,sizeof(song),source,sizeof(source),es);
+   text(song,edge+12*k,y+(source[0]?3:10)*k,16,white,width-52*k);
+   if(source[0])text(source,edge+12*k,y+23*k,11,pink,width-52*k);
+   if(confirmed)d->AddCircleFilled(ImVec2(edge+width-16*k,y+20*k),4*k,gold);
+   if(playing)d->AddTriangleFilled(ImVec2(edge+width-36*k,y+15*k),ImVec2(edge+width-36*k,y+25*k),ImVec2(edge+width-28*k,y+20*k),white);
+  }
+  text(es?"Sonando":"Now playing",px,395*k,15,pink,pw);
+  text(ms_song_parts(v.playingSong,song,sizeof(song),source,sizeof(source),es),px,419*k,22,white,pw);
+  text(es?"Para el combate":"For the match",px,488*k,15,gold,pw);
+  text(ms_song_parts(v.confirmedSong,song,sizeof(song),source,sizeof(source),es),px,512*k,22,white,pw);
+  snprintf(page,sizeof(page),es?"Página %d / %d":"Page %d / %d",first/rows+1,(v.bgmCount+rows-1)/rows);
+  text(page,edge,592*k,16,white,width);
+  ModPadHint hints[]={{MP_DPAD,es?"Mover":"Move"},{MP_L2R2,es?"Página":"Page"},
+   {MP_CROSS,es?"Confirmar":"Confirm"},{MP_TRIANGLE,es?"Volver":"Back"}};
+  mod_pad_hints(d,ImVec2(edge,679*k),sz.x-edge*2,k,hints,4);
+  return;
+ }
+ const int count=v.count,cursor=v.cursor,cols=6,pageSize=18,first=cursor/pageSize*pageSize;
+ if(count<1||cursor<0||cursor>=count)return;
+ float gridW=seam-edge,gap=8*k,cw=(gridW-(cols-1)*gap)/cols,ch=145*k,top=106*k;
+ auto picture=[&](int id,float x,float y,float w,float h){
+  d->AddRectFilled(ImVec2(x,y),ImVec2(x+w,y+h),IM_COL32(34,20,39,255),3*k);
+  if(id==35){ms_random_icon(d,ImVec2(x+w*.5f,y+h*.5f),SDL_min(w,h)*.30f);return;}
+  bool pending=false;
+  if(auto*t=ms_art_lookup(id,true,&pending)){
+   float iw=SDL_min(w,h*16/9),ih=iw*9/16;
+   d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(x+(w-iw)*.5f,y+(h-ih)*.5f),ImVec2(x+(w+iw)*.5f,y+(h+ih)*.5f));
+  }else if(!pending)text(es?"Sin imagen":"No image",x+6*k,y+h*.5f-8*k,14,white,w-12*k);
+ };
  char line[180];
  for(int j=0;j<pageSize&&first+j<count;j++){
-  int idx=first+j,id=v.music?v.songs[idx]:v.stages[idx];float x=edge+(j%cols)*(cw+gap),y=top+(j/cols)*(ch+gap);bool selected=idx==cursor;
-  d->AddRectFilled(ImVec2(x,y),ImVec2(x+cw,y+ch),selected?IM_COL32(135,73,76,225):IM_COL32(43,25,48,180),6*k);
-  if(v.music){char name[160];text(ms_song_name(id,name,sizeof(name),es),x+10*k,y+15*k,16,white,cw-20*k);if(id==24)ms_random_icon(d,ImVec2(x+cw*.5f,y+ch*.65f),ch*.22f);else for(int b=0;b<9;b++){float h=(selected?18+12*sinf((float)ImGui::GetTime()*4+b):12+b%3*5)*k;d->AddRectFilled(ImVec2(x+(12+b*8)*k,y+ch-14*k-h),ImVec2(x+(16+b*8)*k,y+ch-14*k),selected?gold:pink,1*k);}}
-  else {if(id==35)ms_random_icon(d,ImVec2(x+cw*.5f,y+(ch-30*k)*.5f),SDL_min(cw,ch-30*k)*.35f);else if(auto*t=ms_art(id,true)){float iw=SDL_min(cw-12*k,(ch-36*k)*16/9),ih=iw*9/16;d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(x+(cw-iw)*.5f,y+6*k),ImVec2(x+(cw+iw)*.5f,y+6*k+ih));}text(ms_stage_name(id,line,sizeof(line),es),x+6*k,y+ch-25*k,15,white,cw-12*k);}
+  int idx=first+j,id=v.stages[idx];float x=edge+(j%cols)*(cw+gap),y=top+(j/cols)*(ch+gap);bool selected=idx==cursor;
+  d->AddRectFilled(ImVec2(x,y),ImVec2(x+cw,y+ch),selected?IM_COL32(67,49,61,240):IM_COL32(21,17,30,218),8*k);
+  {
+   picture(id,x+5*k,y+5*k,cw-10*k,ch-54*k);
+   const char *name=ms_stage_name(id,line,sizeof(line),es);
+   float size=14*k,wrap=cw-12*k;
+   while(size>9*k&&font->CalcTextSizeA(size,10000,wrap,name).y>43*k)size-=k;
+   d->AddText(font,size,ImVec2(x+6*k,y+ch-48*k),white,name,nullptr,wrap);
+  }
   if(selected)d->AddRect(ImVec2(x,y),ImVec2(x+cw,y+ch),gold,6*k,0,2*k);
  }
- float px=sz.x*.69f,pw=sz.x-px-edge;
- if(!v.music&&cursor>=0&&cursor<v.count)text(ms_stage_name(v.stages[cursor],line,sizeof(line),es),px,170*k,27,gold,pw);
- char name[160];int song=v.bgmCursor>=0&&v.bgmCursor<v.bgmCount?v.songs[v.bgmCursor]:0;text(es?"BANDA SONORA":"SOUNDTRACK",px,490*k,16,pink,pw);text(ms_song_name(song,name,sizeof(name),es),px,520*k,20,gold,pw);
- snprintf(line,sizeof(line),es?"Página %d / %d":"Page %d / %d",cursor/pageSize+1,(count+pageSize-1)/pageSize);text(line,edge,620*k,14,white,sz.x-edge*2);
- {float y=684*k,x=edge+7*k,step=SDL_min(240*k,(sz.x-edge*2)/4);const char*labels[]={v.music?(es?"Pista":"Track"):(es?"Escenario":"Stage"),v.music?(es?"Guardar":"Save"):(es?"Combatir":"Fight"),v.music?(es?"Volver":"Back"):(es?"Equipo":"Team"),es?"Música":"Music"};int buttons[]={3,0,1,2};for(int j=0;j<(v.music?3:4);j++){ms_button(d,buttons[j],x+j*step,y,k);text(labels[j],x+j*step+15*k,y-10*k,16,white,step-26*k);}}
+ float px=seam+36*k,pw=sz.x-px-edge;
+ if(!v.music){
+  const char *name=ms_stage_name(focusedStage,line,sizeof(line),es);
+  float size=36*k;
+  while(size>20*k&&font->CalcTextSizeA(size,10000,pw,name).y>120*k)size-=k;
+  d->AddText(font,size,ImVec2(px,432*k),white,name,nullptr,pw);
+  if(liveStage>=0)text(es?"Vista en directo":"Live preview",px,410*k,14,gold,pw);
+ }
+ char name[160];int song=v.confirmedSong;
+ text(es?"Banda sonora":"Soundtrack",px,567*k,14,pink,pw);
+ text(ms_song_name(song,name,sizeof(name),es),px,588*k,20,white,pw);
+ int page=cursor/pageSize, pages=(count+pageSize-1)/pageSize;
+ snprintf(line,sizeof(line),es?"Página %d / %d":"Page %d / %d",page+1,pages);
+ text(line,edge,592*k,16,white,gridW);
+ for(int i=0;i<pages;++i){
+  float x=edge+115*k+i*19*k;
+  d->AddRectFilled(ImVec2(x,601*k),ImVec2(x+13*k,605*k),i==page?gold:IM_COL32(255,255,255,80),2*k);
+ }
+ ModPadHint hints[]={
+  {MP_DPAD,es?"Mover":"Move"},
+  {MP_L2R2,es?"Página":"Page"},
+  {MP_CROSS,v.music?(es?"Guardar":"Save"):(es?"Combatir":"Fight")},
+  {MP_TRIANGLE,v.music?(es?"Volver":"Back"):(es?"Equipo":"Team")},
+  {MP_SQUARE,es?"Música":"Music"}
+ };
+ mod_pad_hints(d,ImVec2(edge,679*k),sz.x-edge*2,k,hints,v.music?4:5);
 }
-static void mod_select_result_draw(){MsView v;if(sOpen||!ms_snapshot(v)||v.active)return;
- if(v.result_team>0){char label[96];snprintf(label,sizeof(label),Port_Setting("mod_language",1)==1?"VICTORIA DEL EQUIPO %d":"TEAM %d WINS",v.result_team);ImVec2 sz=ImGui::GetIO().DisplaySize;ImFont*f=Ui_FontBold();if(!f)f=ImGui::GetFont();float fs=sz.y*.036f,w=f->CalcTextSizeA(fs,10000,0,label).x;ImGui::GetForegroundDrawList()->AddText(f,fs,ImVec2((sz.x-w)*.5f,sz.y*.12f),IM_COL32(255,209,83,255),label);}}
+static bool ms_is_favorite(int cid){
+ if(cid<0)return false;
+ char key[40];snprintf(key,sizeof(key),"mod_favorite_%d",cid);
+ return Port_Setting(key,0)!=0;
+}
 #include "mod_roster_library.inc"
 static void mod_select_draw(){
  MsView v;if(sOpen||!ms_snapshot(v))return;
@@ -163,6 +307,8 @@ static void mod_select_draw(){
  ++sMhStamp;
  ImVec2 sz=ImGui::GetIO().DisplaySize;float k=sz.y/720.f,edge=24*k,left=sz.x*.44f;
  bool es=Port_Setting("mod_language",1)==1;bool yamcha=v.mode==4&&Port_TagTourConfig(2)==4;ImDrawList *dl=ImGui::GetForegroundDrawList();
+ const bool world=v.mode==4&&Port_WorldSceneEnabled();
+ const bool ancient=world&&Port_WorldAncient()!=0;
  ImFont *font=Ui_FontBold();if(!font)font=ImGui::GetFont();
  auto text=[&](const char *s,float x,float y,float fs,ImU32 color,float fit){
   fs*=k;float w=font->CalcTextSizeA(fs,10000,0,s).x;if(w>fit&&w>0)fs*=fit/w;
@@ -170,13 +316,25 @@ static void mod_select_draw(){
   dl->AddText(font,fs,ImVec2(x,y),color,s);
  };
  const ImU32 white=IM_COL32(249,241,230,255),gold=IM_COL32(255,209,83,255),pink=IM_COL32(234,119,177,255);
+ // Team size has no character preview. Cover the previous scene before drawing its panels.
+ if(v.phase==0)dl->AddRectFilled(ImVec2(0,0),sz,IM_COL32(0,0,0,255));
  dl->AddRectFilled(ImVec2(0,0),ImVec2(sz.x,82*k),IM_COL32(28,13,35,235));
  dl->AddRectFilledMultiColor(ImVec2(0,82*k),ImVec2(left,sz.y-180*k),IM_COL32(29,16,38,170),IM_COL32(29,16,38,112),IM_COL32(29,16,38,120),IM_COL32(29,16,38,185));
  dl->AddRectFilled(ImVec2(0,sz.y-180*k),sz,IM_COL32(27,13,34,200));
  dl->AddLine(ImVec2(edge,82*k),ImVec2(sz.x-edge,82*k),gold,1.3f*k);
- text(es?"ELIGE TU EQUIPO":"BUILD YOUR TEAM",edge,18*k,27,gold,left-edge);
+ const bool individual=v.mode==4 && Grand_Count()>0;
+ text(individual?(es?"ELIGE TU LUCHADOR":"CHOOSE YOUR FIGHTER"):(es?"ELIGE TU EQUIPO":"BUILD YOUR TEAM"),edge,18*k,27,gold,left-edge);
  char line[180];snprintf(line,sizeof(line),v.mode==2?(es?"Todos contra todos  /  %d luchadores":"Free-for-All  /  %d fighters"):(es?"Tag Team  /  %d vs %d":"Tag Team  /  %d vs %d"),v.mode==2?v.total:v.a,v.total-v.a);
- if(v.mode==4)snprintf(line,sizeof(line),es?"TORNEO TAG TEAM  /  EQUIPO %d  /  %d luchadores":"TAG TEAM TOURNAMENT  /  TEAM %d  /  %d fighters",v.stage+1,v.total);
+ if(v.mode==4){
+  if(Grand_Count()){snprintf(line,sizeof(line),es?"ONE FOR ALL  /  %d rivales":"ONE FOR ALL  /  %d opponents",Grand_Count()-1);}
+  else if(world){
+   const char *venue=ancient?(es?"TORNEO ANTIGUO":"OLD TOURNAMENT"):(es?"TORNEO MUNDIAL":"WORLD TOURNAMENT");
+   snprintf(line,sizeof(line),es?"%s  /  EQUIPO %d  /  %d luchadores":"%s  /  TEAM %d  /  %d fighters",venue,v.stage+1,v.total);
+
+  }else{
+   snprintf(line,sizeof(line),es?"TORNEO TAG TEAM  /  EQUIPO %d  /  %d luchadores":"TAG TEAM TOURNAMENT  /  TEAM %d  /  %d fighters",v.stage+1,v.total);
+  }
+ }
  if(v.mode!=4&&v.mode!=2&&MS_Teams(&v)>2)snprintf(line,sizeof(line),es?"%d equipos / %d luchadores":"%d teams / %d fighters",MS_Teams(&v),v.total);
  text(line,sz.x*.48f,27*k,18,white,sz.x*.48f-edge);
  ms_kit_sprite(dl,15,ImVec2(left-74*k,84*k),ImVec2(65*k,45*k),IM_COL32(255,255,255,165));
@@ -187,7 +345,9 @@ static void mod_select_draw(){
   float rowH=SDL_min(32*k,(sz.y-271*k-(by+76*k))/SDL_max(1,v.total));
   for(int i=0;i<v.total;i++){
    float y=by+76*k+i*rowH;char label[200];
-   snprintf(label,sizeof(label),es?"Equipo %d: %s":"Team %d: %s",(v.mode==4?v.stage:MS_Side(&v,i))+1,Port_CharaName(v.pick[i].chara));
+   snprintf(label,sizeof(label),es?"Equipo %d · %s · Traje %d":"Team %d · %s · Costume %d",
+            (v.mode==4?v.stage:MS_Side(&v,i))+1,Port_CharaName(v.pick[i].chara),
+            B8CostumeDisplayNumber(v.pick[i].chara,v.pick[i].costume));
    dl->AddRectFilled(ImVec2(bx,y),ImVec2(bx+bw,y+rowH-2*k),IM_COL32(71,35,66,130),3*k);
    if(auto*t=ms_art(Port_Beta8CostumeIdentity(v.pick[i].chara,v.pick[i].costume)))dl->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(bx+2*k,y),ImVec2(bx+rowH,y+rowH));
    text(label,bx+rowH+5*k,y+5*k,14,white,bw-rowH-8*k);
@@ -236,9 +396,24 @@ static void mod_select_draw(){
     float side=cell-6*k;float cx=(a.x+b.x)*.5f;
     dl->AddImage(ImTextureRef((ImTextureID)(intptr_t)tex),ImVec2(cx-side*.5f,y+3*k),ImVec2(cx+side*.5f,y+3*k+side));
    }else{snprintf(line,sizeof(line),cid<0?"?":"%d",cid);text(line,x+5*k,y+8*k,15,white,cell-10*k);}
+   if(ms_is_favorite(cid))dl->AddCircleFilled(ImVec2(b.x-7*k,a.y+7*k),3.4f*k,gold);
    if(v.disabled[idx]){dl->AddRectFilled(a,b,IM_COL32(20,12,26,180),4*k);text(es?"EN EL EQUIPO":"IN TEAM",x+3*k,y+cell*.45f,12,pink,cell-6*k);}
    if(selected){dl->AddRect(a,b,gold,4*k,0,2*k);ms_kit_sprite(dl,13,ImVec2(x-4*k,y-9*k),ImVec2(cell*.49f,cell*.31f));}
-   if(v.phase==1&&!v.potara_draft&&ImGui::IsMouseClicked(0)&&ImGui::IsMouseHoveringRect(a,b))sMsMouse.store(idx+1,std::memory_order_release);
+   if(v.phase==1&&ImGui::IsMouseClicked(0)&&ImGui::IsMouseHoveringRect(a,b))sMsMouse.store(idx+1,std::memory_order_release);
+  }
+  if(v.phase==1){
+   const int cid=v.roster[v.cursor];
+   const float x=edge,y=492*k,w=SDL_min(150*k,(left-3*edge)*.5f);
+   const char *labels[]={ms_is_favorite(cid)?(es?"Quitar favorito":"Remove favorite"):(es?"Marcar favorito":"Add favorite"),
+                         es?"Siguiente favorito":"Next favorite"};
+   for(int i=0;i<2;i++){
+    ImVec2 a(x+i*(w+8*k),y),b(a.x+w,y+31*k);
+    bool hovered=ImGui::IsMouseHoveringRect(a,b);
+    dl->AddRectFilled(a,b,hovered?IM_COL32(112,71,76,238):IM_COL32(36,24,44,218),5*k);
+    text(labels[i],a.x+8*k,a.y+7*k,14,white,w-16*k);
+    if((i||cid>=0)&&hovered&&ImGui::IsMouseClicked(0))sMsMouse.store(-3-i,std::memory_order_release);
+   }
+   text(es?"L3 + X marca · L3 + L1/R1 salta":"L3 + X marks · L3 + L1/R1 jumps",x,527*k,12,gold,2*w+8*k);
   }
   int cid=v.phase==2?v.forms[v.form_cursor]:v.roster[v.cursor];const char *name=cid<0?(es?"Aleatorio":"Random"):Port_CharaName(cid);
   if(!name||!*name){snprintf(line,sizeof(line),es?"Personaje %d":"Fighter %d",cid);name=line;}
@@ -260,20 +435,14 @@ static void mod_select_draw(){
   }
   if(v.potara_available){
    const float x=sz.x*.48f, width=sz.x*.48f-edge;
-   const float glyphWidth=mod_pad_width(MP_L3_PLUS_R3)*k;
    const char *red=v.potara_red?(es?"Sí":"On"):(es?"No":"Off");
-   mod_pad_glyph(dl,MP_L3_PLUS_R3,ImVec2(x+glyphWidth*.5f,224*k),k);
-   snprintf(line,sizeof(line),es?"Pótara roja: %s":"Red Potara: %s",red);
-   text(line,x+glyphWidth+7*k,217*k,14,v.potara_red?pink:white,width-glyphWidth-7*k);
-   mod_pad_glyph(dl,MP_L2_PLUS_R2,ImVec2(x+glyphWidth*.5f,246*k),k);
+   snprintf(line,sizeof(line),es?"L3 + R3  Pótara roja: %s":"L3 + R3  Red Potara: %s",red);
+   text(line,x,217*k,14,v.potara_red?pink:white,width);
    if(v.potara_bars)
-    snprintf(line,sizeof(line),es?"Vida: %d barras":"Life: %d bars",v.potara_bars);
+    snprintf(line,sizeof(line),es?"L2 + R2  Tope de vida: %d barras":"L2 + R2  Life cap: %d bars",v.potara_bars);
    else
-    snprintf(line,sizeof(line),"%s",es?"Vida: normal":"Life: normal");
-   text(line,x+glyphWidth+7*k,239*k,14,white,width-glyphWidth-7*k);
-   if(!v.potara_draft&&ImGui::IsMouseClicked(0)&&
-      ImGui::IsMouseHoveringRect(ImVec2(x,235*k),ImVec2(x+width,258*k)))
-    sMsPotaraPointer.store(MS_POTARA_OPEN,std::memory_order_release);
+    snprintf(line,sizeof(line),"%s",es?"L2 + R2  Tope de vida: sin tope":"L2 + R2  Life cap: none");
+   text(line,x,239*k,14,white,width);
   }
   // Ownership lives next to the team roster, away from the model.
   int activeTeam=v.mode==4?v.stage:(v.slot>=0&&v.slot<v.total)?MS_Side(&v,v.slot):0;
@@ -300,7 +469,8 @@ static void mod_select_draw(){
  for(int team=0;team<teams;team++){
   int count=MS_Count(&v,team),start=0;while(start<v.total&&MS_Side(&v,start)!=team)start++;
   float cw=usable/cols,x=edge+(team%cols)*cw,y=base+(team/cols)*63*k;
-  snprintf(line,sizeof(line),es?"EQUIPO %d":"TEAM %d",v.mode==4?v.stage+1:team+1);text(line,x,y,12,team&1?pink:gold,cw-8*k);
+  if(individual)snprintf(line,sizeof(line),"%s",es?"TU LUCHADOR":"YOUR FIGHTER");
+  else snprintf(line,sizeof(line),es?"EQUIPO %d":"TEAM %d",v.mode==4?v.stage+1:team+1);text(line,x,y,12,team&1?pink:gold,cw-8*k);
   float w=SDL_min(39*k,(cw-8*k-(count-1)*3*k)/count);
   for(int j=0;j<count;j++){int slot=start+j;MsPick&p=v.pick[slot];float px=x+j*(w+3*k),py=y+17*k;
    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+w,py+w),IM_COL32(80,45,74,170),3*k);
@@ -325,40 +495,22 @@ static void mod_select_draw(){
    text(labels[es][n],x+12*k,yy-9*k,14,white,step-20*k);
   }
  }
- static bool draggingLife = false;
- if(!ImGui::IsMouseDown(ImGuiMouseButton_Left)||!v.potara_draft)draggingLife=false;
  if(v.potara_draft){
   const float width=SDL_min(380*k,sz.x-2*edge);
-  const float x=(sz.x-width)*.5f, y=(sz.y-176*k)*.5f;
+  const float x=(sz.x-width)*.5f, y=(sz.y-144*k)*.5f;
   dl->AddRectFilled(ImVec2(0,0),sz,IM_COL32(0,0,0,100));
-  dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+176*k),IM_COL32(32,20,43,255),8*k);
-  dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+176*k),gold,8*k);
-  snprintf(line,sizeof(line),es?"Vida: %d barras":"Life: %d bars",v.potara_draft);
+  dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+144*k),IM_COL32(32,20,43,255),8*k);
+  dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+144*k),gold,8*k);
+  snprintf(line,sizeof(line),es?"Tope de vida: %d barras":"Life cap: %d bars",v.potara_draft);
   text(line,x+20*k,y+16*k,20,gold,width-40*k);
-  const float start=x+20*k, end=x+width-20*k, track=y+72*k;
-  if(ImGui::IsMouseClicked(0)&&ImGui::IsMouseHoveringRect(
-       ImVec2(start-8*k,track-16*k),ImVec2(end+8*k,track+16*k)))draggingLife=true;
-  if(draggingLife&&end>start){
-   const float t=SDL_clamp((ImGui::GetMousePos().x-start)/(end-start),0.f,1.f);
-   sMsPotaraPointer.store(1+(int)(t*99.f+.5f),std::memory_order_release);
-  }
+  const float start=x+20*k, end=x+width-20*k, track=y+79*k;
   const float thumb=start+(end-start)*(v.potara_draft-1)/99.f;
   dl->AddLine(ImVec2(start,track),ImVec2(end,track),white,2*k);
   dl->AddCircleFilled(ImVec2(thumb,track),6*k,gold);
-  const ModPadHint hints[]={{MP_LR,es?"Ajustar":"Adjust"}};
-  mod_pad_hints(dl,ImVec2(start,y+99*k),end-start,k,hints,1,13);
-  const float buttonWidth=(end-start-12*k)/3;
-  const auto button=[&](int index,int glyph,const char*label,int command){
-   const float bx=start+index*(buttonWidth+6*k), by=y+134*k;
-   const ImVec2 lo(bx,by), hi(bx+buttonWidth,by+29*k);
-   const bool hover=ImGui::IsMouseHoveringRect(lo,hi);
-   dl->AddRectFilled(lo,hi,hover?IM_COL32(78,53,98,255):IM_COL32(49,32,65,255),4*k);
-   mod_pad_glyph(dl,glyph,ImVec2(bx+13*k,by+14*k),.8f*k);
-   text(label,bx+25*k,by+7*k,13,white,buttonWidth-28*k);
-   if(hover&&ImGui::IsMouseClicked(0))sMsPotaraPointer.store(command,std::memory_order_release);
-  };
-  button(0,MP_SQUARE,es?"Vida normal":"Default",MS_POTARA_DEFAULT);
-  button(1,MP_CROSS,es?"Aplicar":"Apply",MS_POTARA_APPLY);
-  button(2,MP_TRIANGLE,es?"Cancelar":"Cancel",MS_POTARA_CANCEL);
+  text(es?"Izq. / der. Ajustar   X Aplicar   △ Cancelar":"Left / right Adjust   X Apply   △ Cancel",
+       start,y+105*k,13,white,end-start);
  }
+ if(v.mode==4&&Port_WorldSceneEnabled())world_selection_caption();
+ if(v.mode==4 && Port_SeriesKind())series_caption(dl,sz,Port_SeriesKind(),es,true);
+ if(v.mode==4&&Port_BigTournamentHostEnabled()) big_tournament_caption(dl,sz,font,es,true);
 }

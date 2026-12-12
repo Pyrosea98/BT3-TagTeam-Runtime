@@ -6,14 +6,21 @@
 static void *sPortTournamentGrid;
 extern int BattleResult_GetFlags(void);
 extern int Port_Setting(const char *name, int def);
+extern int Port_TagTourLeaveRequested(void);
 #define IS_TOUR_YAMCHA_LOCKED (TOUR_PROG->t.tour == TOUR_YAMCHA && !Port_TagTourActive())
 #else
 #define IS_TOUR_YAMCHA_LOCKED (TOUR_PROG->t.tour == TOUR_YAMCHA)
 #endif
+#include "tournament_series.h"
 #include "common.h"
 #ifdef PORT
 extern void Port_TournamentDraw(void *flash, const char *selected);
 extern void Port_TournamentFrame(int stage,int level,int cursor,int round);
+extern int Port_WorldSceneEnabled(void);
+extern void Port_WorldAnnounce(int);
+extern void Port_BigTournamentVoice(int,const void *);
+extern void Port_BigTournamentCue(int,const char *);
+extern void Port_WorldSceneReset(void);
 #endif
 #include "menu/menu_i.h"
 #include "menu/menu_j.h"
@@ -1146,7 +1153,12 @@ s32 EntrySel_Run(s32 section) {
         /* Retain the native announcer resources/voice bank; our selector owns
            models, input, family forms, costumes and saved Potara sets. */
         EntrySel_Init(section);
-        Voice_PlayWithSubtitle(gEntrySel->subtitles,TOUR_VOICE_BASE,TOUR_PROG->t.tour==TOUR_WORLD?0x22:TOUR_PROG->t.tour==TOUR_BIG?0x7A:TOUR_PROG->t.tour==TOUR_CELL?0x4D:TOUR_PROG->t.tour==TOUR_OTHERWORLD?0x9F:0xCA);
+        if (Port_WorldSceneEnabled()) Port_WorldAnnounce(0x22);
+        else if (TOUR_PROG->t.tour == TOUR_BIG) Port_BigTournamentVoice(0x7A,gEntrySel->msgText);
+        else if(Port_SeriesKind()){
+            int kind=Port_SeriesKind();
+            Port_SeriesSay(kind==2?0x22:kind==3?0x9f:0xca,kind==4?SERIES_HOST:SERIES_ARENA);
+        } else Voice_PlayWithSubtitle(gEntrySel->subtitles,TOUR_VOICE_BASE,TOUR_PROG->t.tour==TOUR_WORLD?0x22:TOUR_PROG->t.tour==TOUR_BIG?0x7A:TOUR_PROG->t.tour==TOUR_CELL?0x4D:TOUR_PROG->t.tour==TOUR_OTHERWORLD?0x9F:0xCA);
         ok=Port_ModSelectTournamentRun(picks,n);
         if(ok>0){
             if(ok<=n)TOUR_PROG->t.entryNum=ok;
@@ -1156,6 +1168,9 @@ s32 EntrySel_Run(s32 section) {
                 for(j=0;j<8;j++)e->item[j]=(u16)picks[i].items[j];
             }
         }
+        if (Port_WorldSceneEnabled()) Port_WorldSceneReset();
+        if (TOUR_PROG->t.tour == TOUR_BIG) Port_BigTournamentCue(0,NULL);
+        if(Port_SeriesKind())Port_SeriesCue(-1,SERIES_ARENA);
         EntrySel_Term();Dma_ResetBuffers();return ok>0?1:0;
     }
 #endif
@@ -1361,7 +1376,7 @@ s32 Tour_Main(void) {
         case 35:
 #ifdef PORT
             /* Aborted fights must not fabricate a bracket winner or keep remapped input alive. */
-            if(Port_TagTourActive()&&(gProgress->flags&PORT_TT_PROGRESS_RUNNING)&&!(BattleResult_GetFlags()&3)){
+            if(Port_TagTourActive()&&(gProgress->flags&PORT_TT_PROGRESS_RUNNING)&&(Port_TagTourLeaveRequested()||!(BattleResult_GetFlags()&3))){
                 gProgress->flags&=~(PORT_TT_PROGRESS_RUNNING|PORT_TT_PROGRESS_GREETED);
                 Port_ModMenuReturnFromTournament();Port_TagTourCancel();gProgress->mode=4;result=0;done=1;break;
             }

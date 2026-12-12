@@ -2,11 +2,12 @@
 #ifndef MOD_SCENARIOS_H
 #define MOD_SCENARIOS_H
 #include "mod_select.h"
-#define SC_COUNT 18
-#define SC_FAMILIES 6
+#define SC_COUNT 22
+#define SC_FAMILIES 7
+#define SC_DAIMAO_FAMILY 6
 typedef struct ScRoute {int family,rank,player,achievement;const char *name[2],*brief[2];} ScRoute;
 static const ScRoute scRoutes[SC_COUNT]={
- {0,0,-1,2,{"Protect the androids","Protege a los androides"},{"Cell hunts Androids 17 and 18 while you seek an opening. Three sides share one battlefield. Defeat Cell, even if he manages to become perfect.","Cell acecha a los androides 17 y 18 mientras buscas una oportunidad. Tres bandos comparten el campo de batalla. Derrota a Cell, aunque alcance la perfecci\303\263n."}},
+ {0,0,-1,2,{"Protect the androids","Protege a los androides"},{"Cell hunts Androids 17 and 18 while you seek an opening. Three sides share one battlefield. Defeat Cell while both Android 17 and Android 18 are still alive.","Cell acecha a los androides 17 y 18 mientras buscas una oportunidad. Tres bandos comparten el campo de batalla. Derrota a Cell con los androides 17 y 18 todav\303\255a con vida."}},
  {0,1,100,3,{"Android 16","Androide 16"},{"Cell has unleashed a terrifying power. Android 16 stands with 17 and 18 against him. Defeat this fearsome enemy, even if he manages to absorb your friends.","Cell ha desatado un poder aterrador. El androide 16 une fuerzas con 17 y 18 para enfrentarlo. Vence a este enemigo, aunque consiga absorber a tus amigos."}},
  {0,2,23,4,{"Piccolo (End)","Piccoro (Fin)"},{"Piccolo stands between Cell and his perfect form. Use his strength and cunning to win, even if Cell fulfills his ambition.","Piccoro se interpone entre Cell y su forma perfecta. Usa su fuerza y su astucia para vencer, aunque Cell cumpla su ambici\303\263n."}},
  {0,3,33,5,{"A perfect opponent","Un rival perfecto"},{"Vegeta wants a worthy opponent. Let Cell absorb 17 and 18, then prove that even perfection is no match for Super Vegeta.","Vegeta quiere un rival a su altura. Deja que Cell absorba a 17 y 18 y demuestra que ni la perfecci\303\263n puede con Super Vegeta."}},
@@ -23,11 +24,15 @@ static const ScRoute scRoutes[SC_COUNT]={
  {4,3,10,1,{"Legend of Super Saiyan 4","Leyenda del Super Saiyan 4"},{"One last battle for the fate of the Dragon Balls. Defeat all seven Shadow Dragons and claim victory as Super Saiyan 4 Goku.","Una \303\272ltima batalla por el destino de las esferas del drag\303\263n. Derrota a los siete dragones oscuros y alcanza la victoria como Goku Super Saiyan 4."}},
  {5,1,-1,15,{"Multiverse Buu","Buu Multiverso"},{"Goku and Vegeta are weakened and drained. Stand beside them against this strange Buu, whose hunger seeks Vegeta first, then Goku. Find a way to win.","Goku y Vegeta est\303\241n debilitados y sin fuerzas. Lucha a su lado contra este extra\303\261o Buu, cuyo apetito busca primero a Vegeta y despu\303\251s a Goku. Encuentra la forma de vencer."}},
  {5,2,7,16,{"The GT answer","La respuesta GT"},{"Buu seeks the strength of the exhausted Goku and Vegeta. Let him absorb them and reach Full Power, then unite the GT warriors as Vegetto. Win without becoming a Super Saiyan.","Buu ans\303\255a la fuerza de Goku y Vegeta, ya agotados. Deja que los absorba y alcance su m\303\241ximo poder; despu\303\251s une a los guerreros GT en Vegetto. Vence sin recurrir al Super Saiyan."}},
- {5,3,21,17,{"Gohan's last stand","La \303\272ltima batalla de Gohan"},{"Goku and Vegeta have little strength left, but Gohan, Gotenks and Piccolo refuse to surrender. Lead them against Multiverse Buu and end his hunger for Saiyan power.","A Goku y Vegeta les quedan pocas fuerzas, pero Gohan, Gotenks y Piccoro no piensan rendirse. Gu\303\255alos contra Buu Multiverso y acaba con su hambre de poder Saiyan."}}
+ {5,3,21,17,{"Gohan's last stand","La \303\272ltima batalla de Gohan"},{"Goku and Vegeta have little strength left, but Gohan, Gotenks and Piccolo refuse to surrender. Lead them against Multiverse Buu and end his hunger for Saiyan power.","A Goku y Vegeta les quedan pocas fuerzas, pero Gohan, Gotenks y Piccoro no piensan rendirse. Gu\303\255alos contra Buu Multiverso y acaba con su hambre de poder Saiyan."}},
+ {6,0,-1,26,{"Demon King's return","El regreso del rey demonio"},{"Defeat Demon King Piccolo and the two sons he summons as he loses health.","Derrota al Rey Demonio Piccoro y a los dos hijos que invoca al perder vida."}},
+ {6,1,11,27,{"Goku against the Demon King","Goku contra el rey demonio"},{"Defeat the Demon King, Tambourine and Drum as Kid Goku.","Vence al rey demonio, Tambourine y Drum con Goku ni\303\261o."}},
+ {6,2,189,28,{"Mutaito's challenge","El desaf\303\255o de Mutaito"},{"Defeat the Demon King and his sons as Mutaito. Mafuba is available as his ultimate.","Vence al rey demonio y a sus hijos con Mutaito. Puedes usar Mafuba como ataque definitivo."}},
+ {6,3,66,29,{"Roshi against the Demon King","Roshi contra el rey demonio"},{"Defeat the Demon King and his sons as Master Roshi.","Vence al rey demonio y a sus hijos con el Maestro Roshi."}}
 };
-static const char *scFamilies[2][SC_FAMILIES]={{"Prevent Perfection","Android Assault","Stop Buu's Feast","Baby's Invasion","Seven Shadow Dragons","Multiverse Buu"},{"Impide la perfecci\303\263n","Asalto androide","Det\303\251n el fest\303\255n de Buu","La invasi\303\263n de Baby","Los siete dragones","Buu Multiverso"}};
+static const char *scFamilies[2][SC_FAMILIES]={{"Prevent Perfection","Android Assault","Stop Buu's Feast","Baby's Invasion","Seven Shadow Dragons","Multiverse Buu","Demon King Piccolo"},{"Impide la perfecci\303\263n","Asalto androide","Det\303\251n el fest\303\255n de Buu","La invasi\303\263n de Baby","Los siete dragones","Buu Multiverso","Rey Demonio Piccoro"}};
 static int SC_First(int family){int i;for(i=0;i<SC_COUNT;i++)if(scRoutes[i].family==family)return i;return 0;}
-static int SC_DefaultStage(int route){static const int stages[SC_FAMILIES]={11,14,1,29,29,1};return route>=0&&route<SC_COUNT?stages[scRoutes[route].family]:-1;}
+static int SC_DefaultStage(int route){static const int stages[SC_FAMILIES]={11,14,1,29,29,1,17};return route>=0&&route<SC_COUNT?stages[scRoutes[route].family]:-1;}
 static int SC_Count(int family){int i,n=0;for(i=0;i<SC_COUNT;i++)if(scRoutes[i].family==family)n++;return n;}
 static void SC_Add(MsView*v,int id,int costume,int team){MsPick*p=&v->pick[v->total++];MsPick empty={0};*p=empty;p->chara=id;p->costume=costume;p->team=team;p->pad=-1;}
 static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
@@ -57,6 +62,7 @@ static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
  case 3:SC_Add(v,255,0,1);if(route==10)SC_Add(v,255,0,1);SC_Add(v,72,2,1);SC_Add(v,81,2,1);SC_Add(v,74,0,1); /* GT Trunks: costume2 was promoted to a different roster form. */break;
  case 4:{static const int dragons[]={146,261,76,145,275,213,276};for(i=0;i<7;i++)SC_Add(v,dragons[i],0,1);}break;
  case 5:SC_Add(v,291,0,1);break;
+ case SC_DAIMAO_FAMILY:SC_Add(v,155,0,1);SC_Add(v,154,0,1);SC_Add(v,279,0,1);break;
  }
  if(weak)*weak=weakSlots;
  v->slot=player<0?0:-1;return player<0?1:2;

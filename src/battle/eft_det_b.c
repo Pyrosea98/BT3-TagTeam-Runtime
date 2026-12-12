@@ -349,6 +349,57 @@ s32 StgCol_PushCb(StgColNode *node, StgColPushCtx *ctx) {
    up again each step when crossZones is set) and breaking the first unbroken object touched in a step. When
    anything pushed the sphere: contact bit 0x20, the polygon into the work buffer, the object's position moved by
    the correction. Returns 1 when pushed. */
+#ifdef PORT
+static int case06_slide_fixed(StgColPushCtx *resolved, const StgColPushCtx *before,
+                              const StgColVec *step) {
+    const StgColPoly contact = resolved->poly;
+    const StgColVec normal = contact.nrm;
+    const f32 horizontal = sqrtf(step->x * step->x + step->z * step->z);
+    const f32 normalXZ = sqrtf(normal.x * normal.x + normal.z * normal.z);
+    const f32 actualX = resolved->sphere.pos.x - before->sphere.pos.x;
+    const f32 actualZ = resolved->sphere.pos.z - before->sphere.pos.z;
+    f32 tx, tz, distance;
+    int side;
+    if (horizontal < .25f || normalXZ < .57f ||
+        actualX * step->x + actualZ * step->z >= .5f * horizontal * horizontal)
+        return 0;
+    tx = -normal.z / normalXZ;
+    tz = normal.x / normalXZ;
+    if (tx * step->x + tz * step->z < -.1f) {
+        tx = -tx;
+        tz = -tz;
+    }
+    distance = horizontal < 6.f ? horizontal : 6.f;
+    for (side = 0; side < 2; side++) {
+        StgColPushCtx trial = *before;
+        StgColResult result;
+        StgColVec sideways = {tx * distance, step->y, tz * distance, 0.f};
+        s32 zone;
+        StgCol_StepSphere(&trial.sphere, &trial.box, &sideways);
+        zone = BtlStage_FindZoneNear(-1, &trial.sphere.pos);
+        if (zone >= 0) {
+            f32 dx, dz;
+            StgCol_SetModeAll();
+            StgCol_QueryZone(&result, BtlStage_GetZone(zone), &trial.box, &trial,
+                             (StgColCb)StgCol_PushCb);
+            dx = trial.sphere.pos.x - before->sphere.pos.x;
+            dz = trial.sphere.pos.z - before->sphere.pos.z;
+            if (!result.obj && dx * tx + dz * tz >= .75f * distance &&
+                dx * dx + dz * dz <= (distance + 1.f) * (distance + 1.f)) {
+                *resolved = trial;
+                resolved->poly = contact;
+                resolved->hit = 1;
+                return 1;
+            }
+        }
+        tx = -tx;
+        tz = -tz;
+    }
+    return 0;
+}
+
+#endif
+
 s32 StgCol_MoveFighter(StgColFighter *obj, StgColPushCtx *ctx, s32 zoneIdx, s32 steps, StgColVec *step,
                        StgColVec *delta, s32 crossZones, s32 keepSphere) {
     StgColResult res;
@@ -358,6 +409,13 @@ s32 StgCol_MoveFighter(StgColFighter *obj, StgColPushCtx *ctx, s32 zoneIdx, s32 
     StgColSphere *sphere = body->cur;
     StgColZone *zone;
     s32 cur;
+#ifdef PORT
+    extern int Port_Case06TurlesBodyContact(int);
+    extern int Port_Case06BreakObject(int, const StgColVec *);
+    extern unsigned int gGsFrame;
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    const int cinematicBody = Port_Case06TurlesBodyContact(obj->objId);
+#endif
 
     if (!crossZones) {
         zone = BtlStage_GetZone(zoneIdx);
@@ -367,11 +425,42 @@ s32 StgCol_MoveFighter(StgColFighter *obj, StgColPushCtx *ctx, s32 zoneIdx, s32 
         zone = NULL;
     }
     do {
+#ifdef PORT
+        const StgColPushCtx before = *ctx;
+#endif
         StgCol_StepSphere(&ctx->sphere, &ctx->box, step);
         if (crossZones) {
             cur = BtlStage_FindZoneNear(cur, &ctx->sphere.pos);
             zone = BtlStage_GetZone(cur);
         }
+#ifdef PORT
+        if (cinematicBody) {
+            const StgColPushCtx original = *ctx;
+            int changed = 0;
+            StgCol_SetModeAll();
+            if (StgCol_QueryZone(&res, zone, &ctx->box, ctx, (StgColCb)StgCol_PushCb)) {
+                u64 touched = res.objMask;
+                int idx;
+                for (idx = 0; touched; idx++, touched >>= 1) {
+                    if (touched & 1)
+                        changed |= Port_Case06BreakObject(idx, &original.sphere.pos);
+                }
+            }
+            if (changed) {
+                Port_Dbg3("case06 caster sweep break frame actor zone", gGsFrame, obj->objId, cur, 0);
+                *ctx = original;
+                StgCol_SetModeAll();
+                StgCol_QueryZone(&res, zone, &ctx->box, ctx, (StgColCb)StgCol_PushCb);
+            }
+            if (ctx->hit && res.ground && !res.obj && ctx->poly.nrm.y >= -.82f &&
+                case06_slide_fixed(ctx, &before, step))
+                Port_Dbg3("case06 caster static slide frame actor zone", gGsFrame, obj->objId, cur, 0);
+            else if (!original.hit && ctx->hit && res.ground && ctx->poly.nrm.y >= -.82f)
+                Port_Dbg3("case06 caster static push frame actor normalY100 zone",
+                          gGsFrame, obj->objId, (int)(ctx->poly.nrm.y * 100.f), cur);
+            continue;
+        }
+#endif
         StgCol_SetModeAll();
         if (StgCol_QueryZone(&res, zone, &ctx->box, ctx, (StgColCb)StgCol_PushCb)) {
             if (res.obj) {
@@ -752,6 +841,60 @@ StgColHit *StgCol_GetHit(void) {
 }
 
 /* Collects the solid triangles touching a sphere, in the sphere's zone only. Used by the stage rigid bodies. */
+#ifdef PORT
+int Port_Case06BreakObject(int object, const StgColVec *contact) {
+    extern s32 BtlStage_DamageObj(s32, s32);
+    extern unsigned int gGsFrame;
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    StgColVec point = *contact;
+    if (!BtlStage_IsReady() || (u32)object >= gBtlStage->objCount ||
+        !BtlStage_DamageObj(object, 999999))
+        return 0;
+    BtlStage_DestroyObj(-1, object, &point);
+    Port_Dbg3("case06 structure break frame object y100 state", gGsFrame, object,
+              (int)(point.y * 100.f), BtlStage_IsObjBroken(object));
+    return BtlStage_IsObjBroken(object);
+}
+
+u64 Port_Case06SphereObjectMask(const StgColSphere *sphere) {
+    StgColCtx ctx;
+    StgColResult result;
+    StgColSphere query = *sphere;
+    u64 mask = 0;
+    u32 index, count;
+    const int mode = gStgColMode;
+    void *const mesh = gStgColMesh;
+    if (!BtlStage_IsReady())
+        return 0;
+    count = *((u32 *)((u8 *)gBtlStage + 0x38));
+    StgCol_InitSphereCtx(&ctx, &query, NULL);
+    StgCol_SetModeObjects();
+    for (index = 0; index < count; index++) {
+        StgColZone *zone = &gBtlStage->zones[index];
+        if (query.pos.x + query.radius < zone->center.x - zone->half.x ||
+            query.pos.x - query.radius > zone->center.x + zone->half.x ||
+            query.pos.z + query.radius < zone->center.z - zone->half.z ||
+            query.pos.z - query.radius > zone->center.z + zone->half.z)
+            continue;
+        if (StgCol_QueryZone(&result, zone, &ctx.box, &ctx, (StgColCb)StgCol_CollectCb))
+            mask |= result.objMask;
+    }
+    gStgColMode = mode;
+    gStgColMesh = mesh;
+    return mask;
+}
+
+int Port_Case06BreakSphere(const StgColSphere *sphere) {
+    u64 touching = Port_Case06SphereObjectMask(sphere);
+    int object, broken = 0;
+    for (object = 0; touching; object++, touching >>= 1) {
+        if (touching & 1)
+            broken += Port_Case06BreakObject(object, &sphere->pos);
+    }
+    return broken;
+}
+#endif
+
 s32 StgCol_CollectSphere(StgColSphere *sphere, StgColTriList *list) {
     s32 zone;
     StgColCtx *ctx;
@@ -914,3 +1057,12 @@ s32 StgShadow_Collect(s32 zoneIdx, StgColBox *box, s32 max, StgColTri *buf) {
 StgShadowOut *StgShadow_GetOut(void) {
     return &gStgShadow;
 }
+
+#ifdef PORT
+
+int Port_TerrainSegmentMaySkip(void*context,const void*tri,const void*bounds){
+ extern int Port_TerrainRayReject(const void*,const void*,const void*);
+ StgColCtx*ctx=context;return Port_TerrainRayReject(tri,&ctx->seg,bounds);
+}
+
+#endif

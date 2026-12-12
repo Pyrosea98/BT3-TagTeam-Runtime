@@ -2667,9 +2667,16 @@ void McFlow_Term(void) {
     }
 }
 
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+#include "pc_autosave_flow.inc"
+#endif
+
 /* Starts flow `mode`. */
 void McFlow_Start(s32 mode) {
     gMcFlow->mode = mode;
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+    if (McFlow_PcStart(mode)) return;
+#endif
     switch (mode) {
     case MCFLOW_MODE_SAVE:
         gMcFlow->flow = McFlow_UpdateSave;

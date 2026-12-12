@@ -9,7 +9,7 @@ static NativeRevive sRevive[16];
 static int rv_read(const void *p,int off){return *(const int*)((const unsigned char*)p+off);}
 extern int Port_TagTourActive(void),BtlCtrl_TestFlag7(int);
 static int rv_ringout(int who){return Port_TagTourActive()&&BtlCtrl_TestFlag7(who);}
-static int rv_gate(void){void *w=Battle_GetWork();return !Port_NetActive()&&!BattleReplay_IsActive()&&Port_Setting("revive_enabled",1)&&BtlChar_GetCount()>2&&BtlSeq_GetState()==3&&w&&!(rv_read(w,0x19f0)&0x100);}
+static int rv_gate(void){void *w=Battle_GetWork();return !Grand_Count()&&!Port_NetActive()&&!BattleReplay_IsActive()&&Port_Setting("revive_enabled",1)&&BtlChar_GetCount()>2&&BtlSeq_GetState()==3&&w&&!(rv_read(w,0x19f0)&0x100);}
 void Port_ReviveReset(void){memset(sRevive,0,sizeof(sRevive));}
 /* A story fighter joins the fight (a reserve leaving the sidelines, the next of a wave): health set as the native
    revival sets it (hp <= 0: full), then the native get-up. */
@@ -33,7 +33,7 @@ static int rv_eligible(void *c,int dead){
 }
 void Port_ReviveTick(void){
  int i,j,n=BtlChar_GetCount(),cost,channel,recovery,health,radius;
- if(!rv_gate()){void *w=Battle_GetWork();if(Port_NetActive()||BattleReplay_IsActive()||!w||BtlSeq_GetState()!=3||!Port_Setting("revive_enabled",1))Port_ReviveReset();return;}
+ if(!rv_gate()){void *w=Battle_GetWork();if(Grand_Count()||Port_NetActive()||BattleReplay_IsActive()||!w||BtlSeq_GetState()!=3||!Port_Setting("revive_enabled",1))Port_ReviveReset();return;}
  if(n>16)n=16;cost=Port_Setting("revive_stock_cost",1);if(cost<0)cost=0;if(cost>10)cost=10;cost*=100000;
  channel=Port_Setting("revive_channel_ms",1500);if(channel<250)channel=250;if(channel>10000)channel=10000;channel=(channel*30+999)/1000;
  recovery=Port_Setting("revive_recovery_ms",1000);if(recovery<250)recovery=250;if(recovery>10000)recovery=10000;recovery=(recovery*30+999)/1000;

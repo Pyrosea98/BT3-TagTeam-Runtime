@@ -298,6 +298,7 @@ static void fight_log(void) {
    Returns 0 when the fight's extra fighters are decided (none, or the table is filled), or PORT_MODE_TEAM /
    PORT_MODE_FFA when they are the sides' own members: the loader then hands those over with Port_ExtraAdd and
    ends with Port_ExtraDone. */
+#include "grand_individual.h"
 int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay, int script) {
     static const char *const kWhy[] = {"", "", "this mode's fights are left as the game's own", "a side has more than one member",
                                        "the picture is split for two players", "a replay is being played",
@@ -321,6 +322,16 @@ int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay,
             fprintf(stderr, "bt3: extra fighter: not in this fight (%s)\n", kWhy[EXTRA_ONLINE]);
         }
         return 0;
+    }
+    if(mode==4 && Grand_Count() && !replay && !script){
+        struct TTFighter fighter;
+        sFightFrom="Gran Torneo One for all";
+        for(int slot=2;slot<Grand_Count();slot++){
+            Grand_Fighter(slot,&fighter);
+            if(fight_add(fighter.character,fighter.costume,slot,-1,-1))
+                sFight[sFightCount-1].pad=-1;
+        }
+        fight_log();return 0;
     }
     if (list == NULL && env == NULL && ms_fight_setup(mode,replay,script)) return 0;
     if (list != NULL) {
@@ -1182,14 +1193,14 @@ static int chara_power_format(int chara, int costume, char *out, size_t cap) {
         snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
         return 1;
     }
-    const char *label = B8PowerText(chara);
     long long power = Port_CharaPowerValue(chara, costume);
-    if (label && strcmp(label, "MAX") == 0) {
-        snprintf(out, cap, "%s", label);
-        return 1;
-    }
     if (power <= 0)
         return 0;
+    /* merge: upstream dropped the per-character "MAX" label check; keep "MAX" only for a parsed PU_MAX value. */
+    if (power >= PU_MAX) {
+        snprintf(out, cap, "%s", "MAX");
+        return 1;
+    }
     PU_Format(power, out, cap, Port_Setting("mod_language", 1) == 1);
     return 1;
 }
@@ -1538,6 +1549,7 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
     int entryCount = 0, overflow = 0, page = -1, pages = 0, lastPage = -1;
     int endLine = -1, prevEntry = -1;
     int liveTrans = 0, liveFusion = 0, tp = -1;
+    int formSlots[4], recipeSlots[3], newFormPage = 0;
     int transOnPage = 0, fusionOnPage = 0, firstFusion = -1;
     int injectTrans = -1, injectFusion = -1, prevSlot = -1, tail = -1;
     int transRenamed = 0, transIndex = 0;
@@ -1713,12 +1725,12 @@ if (chara == 29 && costume == 4) {
     }
     for (i = 0; i < 4; i++) {
         if (p[0x98 + i] != 0xFF) {
-            liveTrans++;
+            formSlots[liveTrans++] = i;
         }
     }
     for (i = 0; i < 3; i++) {
         if (p[0xB4 + i] != 0xFF && p[0xBA + 4 * i] != 0xFF) {
-            liveFusion++;
+            recipeSlots[liveFusion++] = i;
         }
     }
     if (!rewriteForms && liveTrans == 0 && liveFusion == 0) {
@@ -1809,8 +1821,9 @@ if (chara == 29 && costume == 4) {
                     tp = i;
                 }
             }
-            if (tp < 0) {
-                tp = lastPage;
+            if (tp < 0 && (liveTrans || liveFusion || rewriteForms) && lastPage < 9) {
+                tp = lastPage + 1;
+                newFormPage = 1;
             }
         }
         for (i = 0; i < entryCount; i++) {
@@ -1845,6 +1858,9 @@ if (chara == 29 && costume == 4) {
         if (liveFusion > fusionOnPage) {
             injectFusion = tail;
         }
+        if (newFormPage && injectTrans < 0 && injectFusion >= 0) {
+            injectTrans = tail;
+        }
     }
 
     /* Flat skill scripts also need a newly added third recipe (Gokhan). */
@@ -1870,6 +1886,13 @@ if (chara == 29 && costume == 4) {
         }
         end = i;
         if (lineStart == injectTrans) {
+            if (newFormPage) {
+                at += skill_name_units(out+at, cap-at-2, "!F$");
+                out[at++] = (uint16_t)('0' + tp);
+                at += skill_name_units(out+at, cap-at-2,
+                    Port_Setting("mod_language", 1) == 1 ? "Transformaci\xC3\xB3n y fusi\xC3\xB3n" : "Transformation and fusion");
+                out[at++] = '\n';
+            }
             if(rewriteForms){
                 static const char*dirs[]={"←＋Ｒ３","↑＋Ｒ３","→＋Ｒ３","↓＋Ｒ３"};
                 for(j=0;j<5&&at+1024<cap;j++){
@@ -1884,16 +1907,17 @@ if (chara == 29 && costume == 4) {
                 }
             }else
             for (j = transOnPage; j < liveTrans && at + 1024 < cap; j++) {
-                int cost = p[0x9C + j];
-                int target = Port_Beta8CostumeFormTarget(chara,costume, p[0x98 + j]);
+                int formSlot = formSlots[j];
+                int cost = p[0x9C + formSlot];
+                int target = Port_Beta8CostumeFormTarget(chara,costume, p[0x98 + formSlot]);
                 const char *nm = Port_CharaName(target);
 
                 if (nm[0] != '\0' && cost <= 9) {
                     at += skill_emit_entry(out + at, cap - at - 2, 0, cost, nm);
-                    if ((target == 224 || target == 234 || (chara == 244 && target == 29)) && j < 4) {
+                    {
                         static const char *hint[] = { " (R3 + \xE2\x86\x90)", " (R3 + \xE2\x86\x91)",
                                                       " (R3 + \xE2\x86\x92)", " (R3 + \xE2\x86\x93)" };
-                        at += skill_name_units(out+at, cap-at-2, hint[j]);
+                        at += skill_name_units(out+at, cap-at-2, p[0xAC] == formSlot ? " (R3)" : hint[formSlot]);
                     }
                     out[at++] = '\n';
                 }
@@ -1901,7 +1925,9 @@ if (chara == 29 && costume == 4) {
             injectTrans = -1;
         }
         if (lineStart == injectFusion) {
-            for (j = fusionOnPage; j < liveFusion && at + 1024 < cap; j++) {
+            int ordinal;
+            for (ordinal = fusionOnPage; ordinal < liveFusion && at + 1024 < cap; ordinal++) {
+                int j = recipeSlots[ordinal];
                 int cost = p[0xAE + j];
                 int ids[4];
                 int n = skill_partners(p, j, ids);
@@ -1929,7 +1955,9 @@ if (chara == 29 && costume == 4) {
                 out[at++] = '0';
                 out[at++] = '0';
                 out[at++] = (uint16_t)('0' + cost);
-                at += skill_name_units(out + at, cap - at - 2, "Fusi\xC3\xB3n [");
+                at += skill_name_units(out + at, cap - at - 2,
+                    p[0xB1 + j] == 2 ? "Potara [" :
+                    Port_Setting("mod_language", 1) == 1 ? "Fusi\xC3\xB3n [" : "Fusion [");
                 at += skill_name_units(out + at, cap - at - 2, nm);
                 out[at++] = ']';
                 out[at++] = '\n';
@@ -1965,7 +1993,8 @@ if (chara == 29 && costume == 4) {
             }
         }
         if (idx >= 0) {
-            slot = eSlot[idx];
+            int ordinal = eSlot[idx];
+            if (ordinal >= 0 && ordinal < liveFusion) slot = recipeSlots[ordinal];
         }
         if(rewriteForms&&tp>=0){
             if(idx>=0){skipFormDetails=!eFusion[idx]&&ePage[idx]==tp;}
@@ -1991,7 +2020,7 @@ if (chara == 29 && costume == 4) {
                 nm = "Gogetto Potara SSJ";
             }
             for (k = lineStart + 3; k < end; k++) {
-                if (src[k] == '[') {
+                if (src[k] == '[' && lb < 0) {
                     lb = k;
                 }
                 if (src[k] == ']') {
@@ -1999,8 +2028,14 @@ if (chara == 29 && costume == 4) {
                 }
             }
             if (nm[0] != '\0' && lb >= 0 && rb > lb) {
-                for (k = lineStart; k <= lb; k++) {
-                    out[at++] = src[k]; /* !F*, the icon/cost digits and '[' */
+                int kind = p[0xB1 + slot];
+                if (kind == 1 || kind == 2) {
+                    for (k = lineStart; k < lineStart + 6; k++) out[at++] = src[k];
+                    at += skill_name_units(out + at, cap - at - 2,
+                        kind == 2 ? "Potara [" :
+                        Port_Setting("mod_language", 1) == 1 ? "Fusi\xC3\xB3n [" : "Fusion [");
+                } else {
+                    for (k = lineStart; k <= lb; k++) out[at++] = src[k];
                 }
                 at += skill_name_units(out + at, cap - at - 2, nm);
                 for (k = rb; k < end; k++) {
@@ -2079,13 +2114,14 @@ if (chara == 29 && costume == 4) {
                    (chara == 225 || chara == 226 || chara == 229 || chara == 230 ||
                     chara == 235 || chara == 238 || chara == 239 || chara == 241 || chara == 244) &&
                    transIndex < liveTrans) {
-            int t = p[0x98 + transIndex];
+            int formSlot = formSlots[transIndex];
+            int t = p[0x98 + formSlot];
             int icon = end - lineStart >= 5 ? (src[lineStart+3]-'0')*10+src[lineStart+4]-'0' : 0;
-            at += skill_emit_entry(out+at, cap-at-2, icon, p[0x9C+transIndex], Port_CharaName(t));
+            at += skill_emit_entry(out+at, cap-at-2, icon, p[0x9C+formSlot], Port_CharaName(t));
             if(t == 224 || t == 234 || (chara == 244 && t == 29)) {
                 static const char *hint[] = { " (R3 + \xE2\x86\x90)", " (R3 + \xE2\x86\x91)",
                                               " (R3 + \xE2\x86\x92)", " (R3 + \xE2\x86\x93)" };
-                at += skill_name_units(out+at, cap-at-2, hint[transIndex]);
+                at += skill_name_units(out+at, cap-at-2, hint[formSlot]);
             }
             transIndex++;
             if(i < len)out[at++]='\n';

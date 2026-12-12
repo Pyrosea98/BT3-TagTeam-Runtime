@@ -162,6 +162,22 @@ static inline void ShenScene_SetBlur(u8 a3, u8 a0, u8 a1, u8 a2) {
     StgBlur_SetColor2Rgba(0, 0x80, 0x80, 0x80, a2);
 }
 
+#ifdef PORT
+#include <stdio.h>
+extern char *getenv(const char *);
+extern int Port_SpaceWishChosen(void);
+static int farewellFrame=-1,orbitFrame=-1,launchFrame=-1;
+void SpaceWish_StartFarewell(void){
+    if(gShenScene)farewellFrame=gShenScene->frame;
+}
+static int SpaceWish_Active(void);
+static int spaceCueFrame=-1, entranceSlot=-1;
+static u8 *entranceObj;
+static void SpaceWish_RevealCue(void) {
+    spaceCueFrame=gShenScene->frame;
+    if(getenv("BT3_SND_VERBOSE")) fprintf(stderr,"space wish: reveal cue and close-up at scene frame %d\n",spaceCueFrame);
+}
+#endif
 s32 ShenScene_StepSeq(ShenSeq *seq) {
     Mtx44 m;
     ShenVec center;
@@ -183,12 +199,19 @@ s32 ShenScene_StepSeq(ShenSeq *seq) {
         ShenActor *balls;
         ShenScene *w;
 
+        if(SpaceWish_Active()){spaceCueFrame= farewellFrame= orbitFrame= launchFrame= -1;}
         Mtx_StoreIdentity(&m);
         ShenScene_NextCam(seq);
         dragon = &gShenScene->actor[SHENSCENE_ACTOR_DRAGON];
         SHEN_OBJ_FLAGS(dragon->obj) &= ~0x02000000;
         BtlObjXf_SetMtx(dragon->obj, &m);
         BtlObjAnim_PlayModel(dragon->obj, 0, 2);
+        if(entranceObj){
+            SHEN_OBJ_FLAGS(entranceObj)&=~0x02000002u;
+            BtlObjXf_SetMtx(entranceObj,&m);
+            BtlObjAnim_PlayModel(entranceObj,0,2);
+            BtlObj_SetUnkB30(entranceObj,0x40);
+        }
         BtlObj_SetUnkB30(dragon->obj, 0x40);
         w = gShenScene;
         balls = &w->actor[SHENSCENE_ACTOR_BALLS];
@@ -213,7 +236,7 @@ s32 ShenScene_StepSeq(ShenSeq *seq) {
         lo = 0.0f;
         hi = 1.0f;
         BtlObj_SetUnkB30(actor->obj, (u8)(u32)SHEN_RAMP(actor)->value);
-        if (DemoCam_GetTime() >= 354.0f) {
+        if (!SpaceWish_Active() && DemoCam_GetTime() >= 354.0f) {
             static const ShenVec c = {0.0f, 0.0f, 1.0f, 1.0f};
 
             center = c;
@@ -226,6 +249,11 @@ s32 ShenScene_StepSeq(ShenSeq *seq) {
         seq->step++;
         /* fall through */
     case 2: {
+        if(SpaceWish_Active() && spaceCueFrame<0) {
+            ShenScene_PlaySe(0x3E,0x7F);
+            SpaceWish_RevealCue();
+            seq->seStep=1;
+        }
         work = gShenScene;
         zero = 0.0f;
         half = 0.5f;
@@ -295,13 +323,13 @@ s32 ShenScene_StepSeq(ShenSeq *seq) {
             ShenActor *balls = &gShenScene->actor[SHENSCENE_ACTOR_BALLS];
 
             SHEN_OBJ_FLAGS(balls->obj) |= 2;
-            BtlObjAnim_PlayModel(balls->obj, 1, 1);
+            if(!SpaceWish_Active())BtlObjAnim_PlayModel(balls->obj, 1, 1);
             BtlObj_SetUnkB30(balls->obj, 0x7F);
         }
         seq->step++;
         /* fall through */
     case 5:
-        if (ShenScene_IsCamEnd()) {
+        if (SpaceWish_Active()?(launchFrame>=0 && gShenScene->frame-launchFrame>=58):ShenScene_IsCamEnd()) {
             Fade_Start(0, 0, 1.0f);
             seq->step++;
         }
@@ -329,17 +357,28 @@ s32 ShenScene_StepSeq(ShenSeq *seq) {
             }
         } else {
             ShenScene_PlaySe(0x3E, 0x7F);
+            if(SpaceWish_Active()) SpaceWish_RevealCue();
             seq->seStep++;
         }
         break;
     case 1:
         if (seq->step == 4) {
+            if(SpaceWish_Active()){
+                orbitFrame=frame;
+                if(getenv("BT3_SND_VERBOSE"))fprintf(stderr,"space farewell orbit %d, voice %d\n",frame,farewellFrame);
+            }
             ShenScene_PlaySe(0x3F, 0x7F);
             seq->seStep++;
         }
         break;
     case 2:
-        if (DemoCam_GetTime() >= 322.0f) {
+        if (SpaceWish_Active() ?
+            (orbitFrame>=0 && seq->step>=5 && (DemoCam_GetLength()>=322.f && seq->camIdx>=2 ?
+                DemoCam_GetTime()>=322.f : frame-orbitFrame>=161)) : DemoCam_GetTime()>=322.f) {
+            if(SpaceWish_Active()){
+                launchFrame=frame;
+                if(getenv("BT3_SND_VERBOSE"))fprintf(stderr,"space farewell launch %d, camera %.1f\n",frame,DemoCam_GetTime());
+            }
             ShenScene_PlaySe(0x40, 0x7F);
             seq->seStep++;
         }
@@ -357,6 +396,12 @@ INCLUDE_ASM("asm/nonmatchings/battle/view_b_d", ShenScene_StepSeq);
 #endif
 
 /* Load job: requests the backdrop and the two models of this dragon, then creates their objects. */
+#ifdef PORT
+extern char *getenv(const char *);
+static int SpaceWish_Active(void) {
+    return !gPortStoryWishFilm && gShenScene && gShenScene->dragon==2 && Port_SpaceWishChosen();
+}
+#endif
 s32 ShenScene_StepLoad(ShenJob *job) {
     ShenCommon *res = (ShenCommon *)gCommonRes->unk20;
     ShenActor *actor;
@@ -369,12 +414,17 @@ s32 ShenScene_StepLoad(ShenJob *job) {
         s32 files[3][SHENSCENE_ACTOR_COUNT] = {{0xD3C, 0xD46}, {0xD3D, 0xD46}, {0xD45, 0xD47}};
 
 #ifdef PORT
+        if(!gPortStoryWishFilm && getenv("BT3_ESENCIA_INTERFACE")){
+            files[0][0]=0x43001af4; files[0][1]=0x43001af5;
+            files[1][0]=0x43001ef4; files[2][0]=0x43001ef5;
+        }
+        if(SpaceWish_Active()) {files[2][0]=0x43001ef1;files[2][1]=0x43001ef2;}
         if(gPortStoryWishFilm&&gShenScene->dragon==0){files[0][0]=0x43001AF4;files[0][1]=0x43001AF5;} /* original Shenlong / balls, scene-only imported IDs6900/6901 */
 #endif
 #ifdef PORT
         /* The mod replaces the old summon backdrop with a battlefield. Story's
            Roshi/balls/dragon sequence belongs at Kame House (normal stage12). */
-        res->stage = File_Request3(gPortStoryWishFilm ? 0x171 + 12 : gShenScene->dragon + SHENSCENE_FILE_STAGE, NULL, 0);
+        res->stage = File_Request3(SpaceWish_Active() ? 0x43001ef0 : (gPortStoryWishFilm ? 0x171 + 12 : gShenScene->dragon + SHENSCENE_FILE_STAGE), NULL, 0);
 #else
         res->stage = File_Request3(gShenScene->dragon + SHENSCENE_FILE_STAGE, NULL, 0);
 #endif
@@ -383,6 +433,8 @@ s32 ShenScene_StepLoad(ShenJob *job) {
 
             a->id = BtlRes_Request(0, files[gShenScene->dragon][i], -1, -1);
         }
+        entranceObj=NULL;
+        entranceSlot=SpaceWish_Active()?BtlRes_Request(0,0x43001ef3,-1,-1):-1;
         job->state++;
         break;
     }
@@ -400,6 +452,13 @@ s32 ShenScene_StepLoad(ShenJob *job) {
             }
             actor->obj = BtlObj_Get(actor->id);
         }
+        if(entranceSlot>=0) {
+            void *entranceRes=BtlRes_GetSlot(entranceSlot);
+            if(entranceRes){
+                int id=BtlObj_Create(1,entranceRes,1);
+                if(id>=0)entranceObj=BtlObj_Get(id);
+            }
+        }
         return 1;
     default:
         return 1;
@@ -415,7 +474,7 @@ void ShenScene_InitCams(ShenSeq *seq) {
 
     for (i = 0; i < 2; i++) {
 #ifdef PORT
-        {void**cams=SHEN_OBJ_CAMS(actor->obj);if(gPortStoryWishFilm&&!cams[0])cams=(void**)(actor->obj+0xB0);seq->cams[i]=cams[i];}
+        {void**cams=SHEN_OBJ_CAMS(actor->obj);if(!cams[0] && (gPortStoryWishFilm || getenv("BT3_ESENCIA_INTERFACE")))cams=(void**)(actor->obj+0xB0);seq->cams[i]=cams[i];}
 #else
         seq->cams[i] = SHEN_OBJ_CAMS(actor->obj)[i];
 #endif
@@ -497,29 +556,10 @@ void ShenScene_Nop2(void) {
 }
 
 /* One frame of the scene: the sequence and the camera, the objects, then everything is drawn. */
-s32 ShenScene_Update(void) {
-    void *view;
-
-    if (!(Battle_GetWork()->flags & 0x100)) {
-        if (ShenScene_RunSeq()) {
-            ShenScene_SetState(SHENSCENE_STATE_ENDED);
-        }
-    }
-    if (DemoCam_IsActive()) {
-        DemoCam_Update();
-    }
-    if (!(Battle_GetWork()->flags & 0x100)) {
-        Dbg_ProfMark(gBattleProf);
-        BtlObj_UpdateAll();
-        BtlObj_UpdateVisibility(0);
-        BtlObj_FinishVisibility(0);
-        BtlStage_Update();
-        BtlScene_Update();
-        gShenScene->time += 2.0f;
-        gShenScene->frame++;
-        Dbg_ProfColor(gBattleProf, 0x80FFFFFF);
-    }
-    view = gBtlCamView;
+#include "shen_glint.inc"
+#include "scene.inc"
+static void ShenScene_DrawFrame(void){
+    void *view = gBtlCamView;
     Dbg_ProfMark(gBattleProf);
     Gfx_MarkPass(1);
     StgModel_Cull(view);
@@ -552,7 +592,47 @@ s32 ShenScene_Update(void) {
     StgFx_DrawOverlay();
     Dbg_ProfColor(gBattleProf, 0x80FFFFFF);
     Gfx_MarkPass(0);
+}
+s32 ShenScene_Update(void) {
+
+
+    if (!(Battle_GetWork()->flags & 0x100)) {
+        if (ShenScene_RunSeq()) {
+            ShenScene_SetState(SHENSCENE_STATE_ENDED);
+        }
+    }
+    if (DemoCam_IsActive()) {
+        DemoCam_Update();
+    }
+    if (!(Battle_GetWork()->flags & 0x100)) {
+        Dbg_ProfMark(gBattleProf);
+        BtlObj_UpdateAll();
+#ifdef PORT
+        if(SpaceWish_Active()) SpaceWish_Direct(gShenScene->frame); else Shen_UpdateGlints();
+#endif
+        BtlObj_UpdateVisibility(0);
+        BtlObj_FinishVisibility(0);
+        BtlStage_Update();
+        BtlScene_Update();
+        gShenScene->time += 2.0f;
+        gShenScene->frame++;
+        Dbg_ProfColor(gBattleProf, 0x80FFFFFF);
+    }
+    ShenScene_DrawFrame();
     return 0;
+}
+
+/* Keep voice, sequence, controllers and rewards on the native game clock.
+   The orbit alone gets a second world pose between simulation updates. */
+int SpaceWish_HasHalfFrame(void){
+    return SpaceWish_Active() && orbitFrame>=0 && launchFrame<0 &&
+           !(Battle_GetWork()->flags & 0x100) && Port_Setting("mod_title_motion",1);
+}
+void SpaceWish_DrawHalfFrame(void){
+    SpaceWish_Direct(gShenScene->frame-.5f);
+    BtlObj_UpdateVisibility(0);
+    BtlObj_FinishVisibility(0);
+    ShenScene_DrawFrame();
 }
 
 /* Starts the scene for a dragon (0..2): loads the backdrop and the models (blocking), sets up the battle
@@ -589,6 +669,7 @@ void ShenScene_Init(s32 dragon) {
 /* Ends the scene and frees everything ShenScene_Init set up, the backdrop file included. */
 void ShenScene_Term(void) {
     ShenScene_Nop();
+    entranceObj=NULL; entranceSlot=-1;
     Heap_Free(gShenScene);
     File_CancelRequests();
     Job_Clear();

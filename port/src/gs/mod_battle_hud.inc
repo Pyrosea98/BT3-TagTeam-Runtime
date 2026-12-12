@@ -95,66 +95,6 @@ static void mh_target(ImDrawList *d,ImVec2 c,float r){
   d->AddLine(b,e,IM_COL32(255,219,120,210),1.1f*k);
  }
 }
-static void mh_potara_icons(ImDrawList *d, unsigned flags, ImVec2 center, float radius, bool hex) {
- // Leave the life number at the crest and trace the inner shoulders on the hex.
- const float circleOffsets[] = {.37f, .64f, .88f};
- const float hexOffsets[] = {.32f, .57f, .76f};
- const float badgeRadius = radius * (hex ? .118f : .135f);
- const float stroke = fmaxf(1.f, radius * .04f);
- int slot = 0;
- // Red permission comes first and remains visible with an empty custom set.
- for (int position = 0; position < 6; ++position) {
-  const int icon = (position + 5) % 6;
-  if (!(flags & (1u << icon))) continue;
-  const float x = (hex ? hexOffsets : circleOffsets)[slot / 2];
-  const float rim = hex ? .866f * fminf(1.f, 2.f * (1.f - x)) : sqrtf(1.f - x * x);
-  // A sloped hex edge needs more vertical inset to clear the same stroke.
-  const float offset = hex ? (x <= .5f ? -.23f : -.40f) : .255f;
-  const ImVec2 badge(center.x + (slot % 2 ? x : -x) * radius,
-                     center.y - (rim + offset) * radius);
-  ++slot;
-  const bool bonus = (flags & (1u << (8 + icon))) != 0;
-  const ImU32 ink = icon == 5 ? IM_COL32(255, 65, 80, 255) :
-                    bonus ? (icon == 4 ? IM_COL32(117, 224, 155, 235) : IM_COL32(240, 204, 112, 235))
-                           : IM_COL32(241, 129, 120, 235);
-  d->AddCircleFilled(badge, badgeRadius, IM_COL32(18, 31, 46, 205), hex ? 6 : 16);
-  const float s = badgeRadius * .58f;
-  const auto point = [badge, s](float px, float py) { return ImVec2(badge.x + s * px, badge.y + s * py); };
-  const auto line = [&](float ax, float ay, float bx, float by) {
-   d->AddLine(point(ax, ay), point(bx, by), ink, stroke);
-  };
-  switch (icon) {
-   case 0: // Melee: blade and crossguard.
-    line(-.8f, .8f, .8f, -.8f);
-    line(-.85f, 0.f, 0.f, .85f);
-    break;
-   case 1: // Blast: projectile and trail.
-    d->AddCircleFilled(point(.45f, 0.f), s * .5f, ink, 8);
-    line(-1.f, 0.f, 0.f, 0.f);
-    break;
-   case 2: { // Defense: shield.
-    const ImVec2 shield[] = {point(-.8f, -.75f), point(.8f, -.75f), point(.65f, .25f),
-                             point(0.f, .95f), point(-.65f, .25f)};
-    d->AddPolyline(shield, 5, ink, stroke, ImDrawFlags_Closed);
-    break;
-   }
-   case 3: // Ki: lightning.
-    line(.25f, -.95f, -.55f, .08f);
-    line(-.55f, .08f, .55f, -.08f);
-    line(.55f, -.08f, -.25f, .95f);
-    break;
-   case 4: // Regeneration.
-    line(-.85f, 0.f, .85f, 0.f);
-    line(0.f, -.85f, 0.f, .85f);
-    break;
-   case 5: // Red Potara permission: hook and gem.
-    line(0.f, -.1f, 0.f, -.85f);
-    line(0.f, -.85f, .55f, -1.05f);
-    d->AddCircleFilled(point(0.f, .45f), s * .62f, ink, 12);
-    break;
-  }
- }
-}
 static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bool layered,float t,bool effects,bool label,int actor){
  float hp=layered?(a.hp>0?(float)((a.hp-1)%10000+1)/10000:0):a.hpMax>0?(float)a.hp/a.hpMax:0;
  int layers=a.hp>0?(a.hp-1)/10000:0;float ki=a.kiMax>0?(float)a.ki/a.kiMax:0;
@@ -230,7 +170,6 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   if(bolts)for(int j=0;j<2;j++){int frame=((int)(t*12)+a.chara+j*2)&3;float u=(frame&1)*.5f,v=(frame>>1)*.5f,angle=j?-.38f:2.76f,sz=r*1.04f;ImVec2 pos(c.x+cosf(angle)*r*1.1f-sz*.5f,c.y+sinf(angle)*r*1.1f-sz*.5f);d->AddImage(ImTextureRef((ImTextureID)(intptr_t)bolts),pos,ImVec2(pos.x+sz,pos.y+sz),ImVec2(j?u+.5f:u,v),ImVec2(j?u:u+.5f,v+.5f),IM_COL32(255,255,255,240));}
 
  }
- if (a.potaraIcons) mh_potara_icons(d, a.potaraIcons, c, r, hex);
 }
 // The defuse cinematic's crack: lightning down the front of the body, three glow layers as in tools/defuse-previewer.
 static bool mh_defuse_any(const FpState &st){for(int i=0;i<FP_CRACKS;i++)if(st.defuse[i].active)return true;return false;}
@@ -247,7 +186,7 @@ static void mh_defuse_lights(ImDrawList *d,const FpState &st,float sx,float sy){
   d->PopClipRect();
  }
 }
-static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;if(mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
+static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;if(bulmaHudOn.load()||mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
 static void mod_battle_hud_draw(){
  MhTiming timing;
  static FpState st;static float phase;int mode=Port_Setting("mod_hud_style",1);if(!PortPanels_Read(&st)||!st.battle||gUiPresentW<=0||gUiPresentH<=0)return;
@@ -261,6 +200,11 @@ static void mod_battle_hud_draw(){
  ImDrawList *d=ImGui::GetBackgroundDrawList();++sMhStamp;
  for(int q=0;q<st.viewCount;q++){
   const FpView &v=st.view[q];ImVec2 lo(gUiPresentX+v.x*sx,gUiPresentY+v.y*sy),hi(lo.x+v.w*sx,lo.y+v.h*sy);d->PushClipRect(lo,hi,true);int vertexStart=d->VtxBuffer.Size;
+  if(bulmaHudOn.load()){
+    float u=ImMin(sy,(hi.x-lo.x)/270.f);
+    bulmaClocks(d,lo,hi,u,mode==0);
+    if(mode==0){bulmaReserveBadge(d,lo,hi,u,v.me,v.target);bulmaMarked(d,v.me,ImVec2(lo.x+62*u,lo.y+48*u),8*u);bulmaMarked(d,v.target,ImVec2(hi.x-62*u,lo.y+48*u),8*u);}
+  }
   if(Port_Setting("show_revive_ring",1))for(int i=0;i<st.actorCount;i++){
    const FpReviveRing&ring=st.reviveRing[i];if(!ring.active||v.me<0||v.me>=st.actorCount||ring.team!=st.actor[v.me].team)continue;
    int opacity=Port_Setting("revive_ring_opacity_percent",45);opacity=opacity<0?0:opacity>100?100:opacity;
@@ -284,6 +228,7 @@ static void mod_battle_hud_draw(){
    ImVec2 c(roundf(mh_clamp(head.x,lo.x+r*1.8f,hi.x-r*1.8f)),roundf(head.y-below-22*sy*scale));
    if(c.y-above<lo.y||c.y+below>hi.y)continue;
    mh_gauge(d,a,c,r,hex,layered,phase,fx,true,i);
+   bulmaMarked(d,i,ImVec2(c.x-r*1.36f,c.y+r*.36f),r*.44f);
    if(i==v.target&&a.hp>0)mh_target(d,c,r);
    if(names)mh_text(d,ImVec2(c.x,c.y+r+(a.fusionSeconds>0&&sMhConfig.timer?25:17)*(r/17)),6*(r/17),IM_COL32(232,244,255,245),a.name,true,110*(r/17));
   }
@@ -292,6 +237,7 @@ static void mod_battle_hud_draw(){
    float k=sy*scale*(st.viewCount>2?.65f:.85f),w=fminf(118*k,(hi.x-lo.x)*.46f),h=50*k,x=role?hi.x-w-5*k:lo.x+5*k,y=lo.y+6*k;
    d->AddRectFilled(ImVec2(x,y),ImVec2(x+w,y+h),IM_COL32(10,24,42,(int)(118*sMhConfig.background)),8*k);d->AddLine(ImVec2(x+6*k,y+h),ImVec2(x+w-6*k,y+h),IM_COL32(225,182,80,165),k);
    mh_gauge(d,a,ImVec2(x+24*k,y+24*k),17*k,hex,layered,phase,fx,false,who);
+   bulmaMarked(d,who,ImVec2(x+9*k,y+41*k),7*k);
    if(names)mh_text(d,ImVec2(x+46*k,y+8*k),8*k,IM_COL32(237,246,255,255),a.name,false,w-50*k);
    char hp[32],maxHp[32],value[80];
    Port_FormatPowerInteger(a.hp,hp,sizeof(hp));

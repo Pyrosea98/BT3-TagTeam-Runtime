@@ -41,6 +41,7 @@ extern void *BtlChar_GetObj(BtlActDChr *chr);
 extern BtlActDPose *BtlChar_GetPos(BtlActDChr *chr);
 extern s32 BtlChar_TestMemberUnk70(BtlActDChr *chr);
 extern s32 BtlChar_IsStage4Or27(void);
+extern f32 BtlChar_RingOutHeight(void);
 extern void BtlChar_PlayVoice(BtlActDChr *chr, s32 kind);
 extern void BtlChar_SetVibration(BtlActDChr *chr, f32 power, f32 seconds);
 extern void BtlChar_Vibrate(BtlActDChr *chr, f32 power, f32 seconds);
@@ -966,7 +967,7 @@ s32 BtlAct_JumpAirHandler(BtlActDChr *chr, s32 phase) {
             case 0x21:
                 BtlAnim_AdvanceLoop(chr, 0);
                 if (BtlAct_GetFramesToGround(chr) < 3.0f) {
-                    if (!BtlChar_IsStage4Or27() || BtlChar_TestFlag(chr, 7) || BtlAct_GetGroundY(chr) < -10.0f) {
+                    if (!BtlChar_IsStage4Or27() || BtlChar_TestFlag(chr, 7) || BtlAct_GetGroundY(chr) < BtlChar_RingOutHeight()) {
                         BtlAnim_Request(chr, 0x22, 0.1f);
                     }
                 }
@@ -1123,7 +1124,7 @@ s32 BtlAct_DescendHandler(BtlActDChr *chr, s32 phase) {
                 }
                 BtlAnim_AdvanceLoop(chr, 0);
                 if (BtlAct_GetFramesToGround(chr) < 1.0f) {
-                    if (!BtlChar_IsStage4Or27() || BtlChar_TestFlag(chr, 7) || BtlAct_GetGroundY(chr) < -10.0f) {
+                    if (!BtlChar_IsStage4Or27() || BtlChar_TestFlag(chr, 7) || BtlAct_GetGroundY(chr) < BtlChar_RingOutHeight()) {
                         if (!(BtlChar_GetPos(chr)->unkD0 & 0x40)) {
                             BtlAnim_Request(chr, 0x2D, 0.0f);
                             BtlAct_PlayLandFx(chr, 1);

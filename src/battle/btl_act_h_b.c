@@ -2,6 +2,9 @@
 extern int Port_EggTransformPay(void*,int);
 #endif
 #include "common.h"
+#ifdef PORT
+#include "mod_grab_interrupt.h"
+#endif
 #include "battle/btl_act_h.h"
 
 /*
@@ -138,6 +141,10 @@ s32 BtlAct_Thrown(BtlActHChr *chr, s32 phase) {
     }
     if (phase == 3) {
         BtlChar_SetFlag(chr, 0x33);
+#ifdef PORT
+        if (Port_GrabInterrupted(chr->player))
+            return;
+#endif
         if (!(chr->work[0] & 1)) {
             BtlActThrow_SetReleaseHeading(chr);
             return;

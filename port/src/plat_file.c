@@ -43,6 +43,19 @@ static const char *root(void) {
 }
 const char *Port_FileRoot(void) { return root(); }
 
+/* CH8 uses Piccolo's authored rush. Give these resources distinct cache keys
+   so that entering or leaving History cannot reuse the other move set. */
+static void partition_entry(int ptid, int flid, char *rel, size_t size) {
+    extern int Port_StoryChapter(void);
+    const char *dir = sPartDir[ptid & 7];
+    if ((flid == 880 || flid == 896 || flid == 904) && strcmp(dir, "pak3us3") == 0 &&
+        Port_StoryChapter() == 6) {
+        snprintf(rel, size, "story-clips/ch8/piccolo/%05d.bin", flid);
+        return;
+    }
+    snprintf(rel, size, "%s/%05d.bin", dir, flid);
+}
+
 /* BT3_FILE_ALIAS="rel=target;rel=target": a file the game asks for (its path under the data root) served from
    somewhere else. A missing archive entry (a new id) gets a host file this way. The manifest of added stages
    (port/plat_stages.c) is checked first. */
@@ -108,7 +121,7 @@ int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size) {
         }
         rel[n] = '\0';
     } else {
-        snprintf(rel, sizeof(rel), "%s/%05d.bin", sPartDir[ptid & 7], flid);
+        partition_entry(ptid, flid, rel, sizeof(rel));
     }
     {
         /* The streamed audio (a song added from outside the disc) reads through this path, so the manifest's
@@ -182,7 +195,7 @@ int ADXF_GetPtStat(int ptid) {
 void *ADXF_OpenAfs(int ptid, int flid) {
     char rel[128];
 
-    snprintf(rel, sizeof(rel), "%s/%05d.bin", sPartDir[ptid & 7], flid);
+    partition_entry(ptid, flid, rel, sizeof(rel));
     return open_rel(rel);
 }
 

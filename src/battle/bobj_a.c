@@ -3344,7 +3344,7 @@ int Port_StoryDetachedCapture(int source,int dest,float floor,float h){
  extern void*BtlObj_Get(int);BobjObj*a=BtlObj_Get(source),*b=BtlObj_Get(dest);BobjBone*bone;int guard=0;if(!a||!b)return 0;
  b->xf=a->xf;b->look=a->look;bone=a->mdl.nodes;
  while(bone&&guard++<71){BobjPart*x=(BobjPart*)BtlObj_GetNode((void*)a,bone->id),*y=(BobjPart*)BtlObj_GetNode((void*)b,bone->id);if(x&&y){y->pos=x->pos;y->rot=x->rot;y->mtx=x->mtx;y->parent=x->parent;}if(bone->last||bone->next<=0)break;bone=(BobjBone*)((u8*)bone+bone->next);}
- sStoryForearm=b;sStoryForearmGrounded=0;sStoryForearmThickness=h*.035f;sStoryForearmFloor=floor;sStoryForearmGravity=h*.008f;sStoryForearmVelocity=(Vec4){h*.018f,h*.02f,h*.01f,0};return 1;
+ sStoryForearm=b;sStoryForearmGrounded=0;sStoryForearmThickness=h*.035f;sStoryForearmFloor=floor;sStoryForearmGravity=h*.003f;sStoryForearmVelocity=(Vec4){h*.018f,-h*.04f,h*.01f,0};return 1;
 }
 /* Native arm bounds include a broad body envelope. Ground the isolated chain
    with its own wrist/finger joints and a small skin clearance instead. */
@@ -3353,10 +3353,7 @@ static void story_arm_rotate_vec(float*v,const Vec4*a,float c,float sn){float x=
 static void story_arm_lie_flat(BobjObj*o){BobjPart*elbow=(BobjPart*)BtlObj_GetNode((void*)o,34),*hand=(BobjPart*)BtlObj_GetNode((void*)o,35);BobjBone*b=o->mdl.nodes;Vec4 pivot,v,target,axis;float len,flat,c,sn;int guard=0,i,j;if(!elbow||!hand)return;pivot=*(Vec4*)elbow->mtx.m[3];v.x=hand->mtx.m[3][0]-pivot.x;v.y=hand->mtx.m[3][1]-pivot.y;v.z=hand->mtx.m[3][2]-pivot.z;len=sqrtf(v.x*v.x+v.y*v.y+v.z*v.z);flat=sqrtf(v.x*v.x+v.z*v.z);if(len<.001f)return;v.x/=len;v.y/=len;v.z/=len;target=(Vec4){flat>.001f?v.x*len/flat:1,0,flat>.001f?v.z*len/flat:0,0};axis=(Vec4){v.y*target.z,v.z*target.x-v.x*target.z,-v.y*target.x,0};sn=sqrtf(axis.x*axis.x+axis.y*axis.y+axis.z*axis.z);if(sn<.001f)return;axis.x/=sn;axis.y/=sn;axis.z/=sn;c=v.x*target.x+v.z*target.z;
  while(b&&guard++<71){BobjPart*p=(BobjPart*)BtlObj_GetNode((void*)o,b->id);if(p){Mtx44*m[2]={&p->mtx,&p->parent};for(j=0;j<2;j++){for(i=0;i<3;i++)story_arm_rotate_vec(m[j]->m[i],&axis,c,sn);for(i=0;i<3;i++)m[j]->m[3][i]-=((float*)&pivot)[i];story_arm_rotate_vec(m[j]->m[3],&axis,c,sn);for(i=0;i<3;i++)m[j]->m[3][i]+=((float*)&pivot)[i];}}if(b->last||b->next<=0)break;b=(void*)((u8*)b+b->next);}}
 void Port_StoryDetachedMove(void){BobjObj*o=sStoryForearm;BobjBone*bone;BobjPart*p;float low;int k,guard=0;if(!o||sStoryForearmGrounded)return;low=story_arm_bottom(o);if(low<-1e19f)return;sStoryForearmVelocity.y+=sStoryForearmGravity;
- if(low+sStoryForearmVelocity.y>=sStoryForearmFloor-.08f){story_arm_lie_flat(o);low=story_arm_bottom(o);sStoryForearmVelocity.y=sStoryForearmFloor-.08f-low;sStoryForearmGravity=0;sStoryForearmVelocity.x=0;sStoryForearmVelocity.z=0;sStoryForearmGrounded=1;
-  {extern void Port_Dbg3(const char*,int,int,int,int);
-   Port_Dbg3("story Tien forearm landed",(int)(sStoryForearmFloor*100),(int)(low*100),0,0);}
- }
+ if(low+sStoryForearmVelocity.y>=sStoryForearmFloor-.08f){story_arm_lie_flat(o);low=story_arm_bottom(o);sStoryForearmVelocity.y=sStoryForearmFloor-.08f-low;sStoryForearmGravity=0;sStoryForearmVelocity.x=0;sStoryForearmVelocity.z=0;sStoryForearmGrounded=1;}
  bone=o->mdl.nodes;while(bone&&guard++<71){p=(BobjPart*)(BobjPart*)BtlObj_GetNode((void*)o,bone->id);if(p)for(k=0;k<3;k++){p->mtx.m[3][k]+=((float*)&sStoryForearmVelocity)[k];p->parent.m[3][k]+=((float*)&sStoryForearmVelocity)[k];}if(bone->last||bone->next<=0)break;bone=(void*)((u8*)bone+bone->next);}for(k=0;k<3;k++){o->xf.mtx.m[3][k]+=((float*)&sStoryForearmVelocity)[k];((float*)&o->xf.rootPos)[k]+=((float*)&sStoryForearmVelocity)[k];}
 }
 

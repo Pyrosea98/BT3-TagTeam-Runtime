@@ -2,6 +2,9 @@
 #include "battle/hud_e.h"
 #include "battle/battle.h"
 #include "sys/heap.h"
+#ifdef PORT
+#include <stdlib.h>
+#endif
 
 /*
  * Battle HUD, timer part, 0x22EC08-0x22F998: the clock at the top of the screen (or mode 3's counter).
@@ -158,6 +161,18 @@ void HudTimer_UpdateDigits(void) {
 void HudTimer_Draw(HudENode *node) {
     u32 i;
 
+#ifdef PORT
+    if (getenv("BT3_ESENCIA_INTERFACE")) {
+        extern void Port_EsenciaClock(s32 seconds, s32 yOffset, s32 pulse, s32 opponents);
+        s32 seconds = gHudTimer->value;
+        s32 pulse = seconds >= 0 && seconds < 4 ? (s32)(gHudTimer->pulse.value * 255.0f) : 0;
+        Port_EsenciaClock(seconds, gHudTimer->node[0].y, pulse, !gHudTimer->isClock);
+        for (i = 5; i < node->sprCount; i++) {
+            HudSprite_Draw(node->sprList[i], gHudTimer->res, 0);
+        }
+        return;
+    }
+#endif
     for (i = 0; i < node->sprCount; i++) {
         HudSprite_Draw(node->sprList[i], gHudTimer->res, 0);
     }

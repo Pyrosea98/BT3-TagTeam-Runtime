@@ -1762,7 +1762,7 @@ void Port_TerrainTechniqueContact(void*raw,void*point,int stageHit){EftDetRec*r=
   e.ax=e.bx=p->x;e.az=e.bz=p->z;e.ay=g.y;e.r=sqrtf(radius*radius-clearance*clearance);e.depth=td_min(240,(radius-clearance)*(fx==6||fx==12?.4f:.3f));if(e.r<3||e.depth<.1f)return;
  }else return;
  e.sx=-g.nrm.x/g.nrm.y;e.sz=-g.nrm.z/g.nrm.y;if(e.kind==1){float lx=e.bx-e.ax,lz=e.bz-e.az,ll=sqrtf(lx*lx+lz*lz),m=ll>1?(beamEndY-g.y)/ll:0;if(ll<=1||fabsf(m)>.5f)return;e.sx=lx/ll*m;e.sz=lz/ll*m;}
- Port_TerrainImpactVisual(&e);
+ Port_TerrainImpact(&e);
 }
 
 #endif

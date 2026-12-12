@@ -333,6 +333,11 @@ typedef struct EftAnimPart {
     /* 0xA4 */ f32 fadeTime;    /* fade length in frames */
     /* 0xA8 */ f32 fade;        /* frames of fade left */
     /* 0xAC */ f32 life;        /* frames left when EFT_ANIMPART_TIMED */
+#ifdef PORT
+    f32 localFloorOffset;
+    s32 localFloorTechnique;
+    s32 localFloorAge;
+#endif
 } EftAnimPart; /* size 0xB0 */
 
 /* ---- next module's manager ------------------------------------------------------------------------------ */

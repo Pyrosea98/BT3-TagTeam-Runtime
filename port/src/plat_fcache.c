@@ -9,8 +9,10 @@
  * is closed when another is needed.
  * (Its variables must NOT be part of the saved state: port/tools/make_state.py leaves this file out.)
  */
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 extern void Port_StateTouch(void *p, unsigned long n); /* gs/state.c */
 
@@ -21,6 +23,55 @@ static struct { char rel[128]; FILE *fp; long size; unsigned long used; } sSlot[
 static unsigned long sClock;
 static volatile int sLock;
 
+static pthread_once_t sMapProfileOnce = PTHREAD_ONCE_INIT;
+static const char *sMapProfileRoot;
+static const char *sMapProfile;
+
+static void map_profile_init(void) {
+    extern int Port_Setting(const char *, int);
+    static const char *profiles[] = {"base", "1x", "2x", "4x"};
+    const char *root = getenv("BT3_MAP_PROFILES");
+    if (root != NULL && *root != '\0') {
+        int selected = Port_Setting("map_scale_profile", 0);
+        sMapProfileRoot = root;
+        if (selected < 0 || selected >= (int)(sizeof(profiles) / sizeof(profiles[0]))) selected = 0;
+        sMapProfile = profiles[selected];
+    }
+}
+
+int Port_MapProfilesAvailable(void) {
+    pthread_once(&sMapProfileOnce, map_profile_init);
+    return sMapProfileRoot != NULL;
+}
+
+const char *Port_MapProfileActive(void) {
+    Port_MapProfilesAvailable();
+    return sMapProfile;
+}
+
+static FILE *map_profile_open(const char *rel, const char *stage, char *path, size_t n) {
+    const char *leaf;
+    int id, length = 0, written;
+
+    if (!Port_MapProfilesAvailable() || sMapProfile == NULL) return NULL;
+    if (stage != NULL) {
+        if (strcmp(sMapProfile, "base") == 0) return NULL;
+        leaf = strrchr(stage, '/');
+        leaf = leaf == NULL ? stage : leaf + 1;
+        const char *backslash = strrchr(leaf, '\\');
+        if (backslash != NULL) leaf = backslash + 1;
+        written = snprintf(path, n, "%s/%s/stages/%s", sMapProfileRoot, sMapProfile, leaf);
+    } else {
+        if (strncmp(rel, "pak3us1/", 8) != 0 && strncmp(rel, "pzs3us1/", 8) != 0) return NULL;
+        leaf = rel + 8;
+        if (strlen(leaf) != 9 || sscanf(leaf, "%5d.bin%n", &id, &length) != 1 || length != 9) return NULL;
+        if (!((id >= 1141 && id <= 1175) || (id >= 1180 && id <= 1182) ||
+              (id >= 1203 && id <= 1237) || (id >= 1242 && id <= 1244))) return NULL;
+        written = snprintf(path, n, "%s/%s/mods/pak3us1/%s", sMapProfileRoot, sMapProfile, leaf);
+    }
+    return written >= 0 && (size_t)written < n ? fopen(path, "rb") : NULL;
+}
+
 /* Opens the host file the game gets for `rel` (its path under the data root) and says which it is: a stage or a
    song added from outside the disc (the stage / song list names the file), else the file under mods/, else the
    original. NULL if there is none; `path` then holds the last place looked at. This is the ONE place that
@@ -29,11 +80,13 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
     extern int PortStages_Alias(const char *rel, char *out, unsigned n); /* plat_stages.c */
     extern int PortSongs_Alias(const char *rel, char *out, unsigned n);  /* plat_songs.c: the same for a song */
     char target[256];
-    FILE *fp = NULL;
+    int external_stage = PortStages_Alias(rel, target, (unsigned)sizeof(target));
+    FILE *fp = map_profile_open(rel, external_stage ? target : NULL, path, n);
+    if (fp != NULL) return fp;
 
     /* a stage added from outside the disc: the game asks for a file id past the disc's own, and the file is
        the one the stage list names (plat_stages.c), under the data folder */
-    if (PortStages_Alias(rel, target, (unsigned)sizeof(target)) || PortSongs_Alias(rel, target, (unsigned)sizeof(target))) {
+    if (external_stage || PortSongs_Alias(rel, target, (unsigned)sizeof(target))) {
         snprintf(path, n, "%s", target); /* as it is (the stages / songs folder), or in the data */
         fp = fopen(path, "rb");
         if (fp == NULL) {

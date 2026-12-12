@@ -1,6 +1,8 @@
 #include "common.h"
 #include "menu/menu_r.h"
 #include "sys/pad.h"
+#include "sim_dragon_view.h"
+#include "ultimate_text.inc"
 
 /*
  * SimTop, 0x387880..0x388EE0: the entry screen of the "sim" ladder (mode 20, run by SimTop_Run 0x388D70): three
@@ -357,6 +359,12 @@ void SimTop_UpdateVoice(void) {
  * Pad 0. Level 0: up / down the plate, confirm opens it (plate 0 starts a run), cancel leaves; level 1 scrolls
  * the ranking; level 2 pages through the "how to play" text.
  */
+static int SimTop_RecordCount(void){
+    int n=0;
+    while(n<10 && SIM_SAVE->rank[n].score>0)++n;
+    return n;
+}
+
 void SimTop_Input(s32 *result) {
     s32 up = gPad[0].gameRepeat & PADG_UP;
     s32 down = gPad[0].gameRepeat & PADG_DOWN;
@@ -431,7 +439,7 @@ void SimTop_Input(s32 *result) {
             gSimTop->top--;
             gSimTop->cursor = gSimTop->top + 5;
             Snd_PlaySe(1, 0);
-        } else if (down && (u32)gSimTop->top < SIMTOP_RANK_TOP_MAX) {
+        } else if (down && gSimTop->top+5 < SimTop_RecordCount()) {
             Flash_GotoLabel(&gSimTop->flash[0], "fl_senreki_plate_up", 1);
             gSimTop->top++;
             gSimTop->cursor = gSimTop->top - 1;
@@ -479,15 +487,55 @@ s32 SimTop_Run(s32 section) {
     s32 result = 1;
 
     SimTop_Init(section);
+    Port_DragonHub(SIM_SAVE->simCleared);
+    int cursor=Port_DragonHasSave()?0:1, page=0, scroll=0, classic=0, release=1;
+
     ColorFade_StartIn(0, 0, 0, 0x14);
     while (1) {
         Gfx_BeginFrame();
         Pad_Update();
         Snd_Update();
         ColorFade_Update();
+        if(!classic){
+            SimDragonView view={0};view.screen=SIM_DRAGON_HUB;view.day=page;view.selected=page==2?scroll:cursor;
+            Port_SimDragonPublish(&view);
+            Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
+            if(release){if(!(gPad[0].gamePressed & PADG_CROSS))release=0;continue;}
+            int keys=gPad[0].gamePressed, repeat=gPad[0].gameRepeat;
+            int delta=(repeat&PADG_UP)?-1:(repeat&PADG_DOWN)?1:0;
+            if(page==0 && delta){Snd_PlaySe(1,0);cursor=(cursor+delta+5)%5;if(cursor==0&&!Port_DragonHasSave())cursor=(cursor+delta+5)%5;}
+            if(page==2 && delta){scroll+=delta;if(scroll<0)scroll=0;extern int Port_DragonLastRow(void);if(scroll>Port_DragonLastRow())scroll=Port_DragonLastRow();}
+            if(keys&PADG_TRIANGLE){Snd_PlaySe(1,2);if(page){page=0;continue;}result=0;break;}
+            if(!(keys&PADG_CROSS))continue;
+            if(page==1 || page==2)continue;
+            Snd_PlaySe(1,1);
+            if(!page && cursor>=3){page=cursor-2;scroll=0;continue;}
+            if(!page && cursor==2){classic=1;Port_DragonMode(0);Port_SimDragonPublish(NULL);continue;}
+            if(!page && cursor==1 && Port_DragonHasSave()){page=3;continue;}
+            Port_DragonMode(cursor==0?2:1);result=cursor==0?2:1;break;
+        }
         SimTop_Update();
         SimTop_UpdateVoice();
         SimTop_Draw();
+        {
+            Mission100View v={0};
+            v.speaker=1;
+            if(Voice_GetStat(0)!=SIM_VOICE_IDLE)v.speech=1+gSimTop->voiceLine;
+            v.screen=2;v.pages=1;v.count=3;v.row=gSimTop->cur[0];
+            v.detail=gSimTop->level;
+            if(v.detail==SIMTOP_LV_RANKING){
+                int available=SimTop_RecordCount()-gSimTop->top;
+                v.count=available<5?available:5;v.page=gSimTop->top;v.pages=available>5?2:1;
+                for(int i=0;i<v.count;i++){
+                    SimRankRec *rec=&SIM_SAVE->rank[gSimTop->top+i];
+                    v.opponents[i]=rec->chara;v.rank[i]=rec->score*100;v.cleared[i]=rec->cleared;
+                }
+            }else if(v.detail==SIMTOP_LV_HELP){
+                v.count=0;v.page=gSimTop->page;
+                mission100_line(v.help,sizeof v.help,gSimTop->text,gSimTop->page);
+            }
+            Port_Mission100Publish(&v);
+        }
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -513,6 +561,8 @@ s32 SimTop_Run(s32 section) {
             SimTop_Input(&result);
         }
     }
+    Port_SimDragonPublish(NULL);
+    Port_Mission100Publish(NULL);
     SimTop_Term();
     Dma_ResetBuffers();
     return result;

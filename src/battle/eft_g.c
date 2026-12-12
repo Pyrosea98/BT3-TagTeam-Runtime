@@ -458,6 +458,9 @@ static EftStorm sChargeBolts;
 static u32 sChargeBoltRng;
 static int sChargeBoltsBound;
 static int sChargeBoltsLive;
+extern unsigned gGsFrame;
+extern void Port_GroundTrace(const char *, int, int, int, int);
+static int sChargeBoltTrace;
 
 /* Cosmetic draws must not advance the battle's shared random stream. */
 static s32 storm_random(u32 *state) {
@@ -627,6 +630,11 @@ static void storm_draw_bolts(EftStorm *work, EftStormBolt *bolt, int opacity) {
         if (j != 4) {
             continue;
         }
+        if (work == &sChargeBolts && sChargeBoltTrace < 12) {
+            sChargeBoltTrace++;
+            Port_GroundTrace("ruined-bolt(frame,life,opacity,texture)",
+                             gGsFrame, bolt->life, opacity, bolt->texB);
+        }
         if (bolt->kind != 0) {
             EFT_STORM_SPRITE(bolt, &xyz[2], &xyz[3], work->tex.entry[bolt->texB].tex0, col, tag, vif);
         } else {
@@ -644,6 +652,7 @@ void Port_ChargeBoltsBind(void *pack) {
     memset(&sChargeBolts, 0, sizeof(sChargeBolts));
     sChargeBoltRng = 0x94ac21feu;
     sChargeBoltsLive = 0;
+    sChargeBoltTrace = 0;
     sChargeBoltsBound = pack != NULL;
     if (pack) EftTexSet_Load32(&sChargeBolts, pack);
 }
@@ -674,6 +683,32 @@ void Port_ChargeBoltsDraw(int level) {
     if (opacity > 128) opacity = 128;
     storm_draw_bolts(&sChargeBolts, sChargeBolts.bolt, opacity);
 }
+
+#include <stdio.h>
+extern int PortStages_GrandTournamentIsland(void), Battle_GetStage(void), Port_GroundChargeSkyLevel(void);
+extern const char *Port_FileRoot(void);
+static unsigned char islandBoltSheet[100672] __attribute__((aligned(16)));
+static int islandBoltsBound;
+void IslandBoltsStart(void){
+    FILE *f;
+    char path[1024];
+    unsigned h=2166136261u;
+    int stage=Battle_GetStage();
+    islandBoltsBound=0;
+    if(stage<0 || stage!=PortStages_GrandTournamentIsland())return;
+    snprintf(path,sizeof(path),"%s/pak3us1/01156.bin",Port_FileRoot());
+    f=fopen(path,"rb");if(!f)return;
+    int ok=fseek(f,3139968,SEEK_SET)==0 && fread(islandBoltSheet,1,sizeof(islandBoltSheet),f)==sizeof(islandBoltSheet);
+    fclose(f);if(!ok)return;
+    for(unsigned i=0;i<sizeof(islandBoltSheet);i++)h=(h^islandBoltSheet[i])*16777619u;
+    if(h!=0x6d3426ecu)return;
+    Port_ChargeBoltsBind(islandBoltSheet);
+    islandBoltsBound=1;
+    Port_GroundTrace("isla-bolts(stage,bytes,bound,pad)",stage,sizeof(islandBoltSheet),1,0);
+}
+void IslandBoltsTick(void){if(islandBoltsBound)Port_ChargeBoltsUpdate(Port_GroundChargeSkyLevel(),0);}
+void IslandBoltsRender(void){if(islandBoltsBound)Port_ChargeBoltsDraw(Port_GroundChargeSkyLevel());}
+void IslandBoltsStop(void){if(islandBoltsBound)Port_ChargeBoltsBind(NULL);islandBoltsBound=0;}
 #else
 INCLUDE_ASM("asm/nonmatchings/battle/eft_g", EftStorm_DrawBolts);
 #endif
@@ -1667,9 +1702,7 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
 s32 EftShot_IsSlotFlag2000(s32 chr, s32 slot) {
     EftShotChar *c = &gEftShot->chr[chr];
     EftShotSlot *s = &c->slot[slot];
-#ifdef PORT
-    if (slot == 4 && c->curSlot == EFT_SHOT_STORY_ULTIMATE) s = &c->storyUltimate;
-#endif
+
     if (s->def->flags & 0x2000) {
         return 1;
     }
@@ -1757,9 +1790,6 @@ void EftShot_SetCurSlot(s32 chr, s32 slot) {
 s32 EftShot_GetCurSlot(s32 chr) {
     EftShotChar *c = &gEftShot->chr[chr];
 
-#ifdef PORT
-    if (c->curSlot == EFT_SHOT_STORY_ULTIMATE) return 4;
-#endif
     return c->curSlot;
 }
 
@@ -1862,37 +1892,7 @@ void EftShotChar_Init(EftTask *task, s32 *arg) {
             EftShot_CreateSlotTask(*arg, i);
         }
     }
-#ifdef PORT
-    {
-        extern int Port_StoryManualUltimateProfile(int);
-        extern const void *Port_StoryGameplaySuper(int), *Port_StoryUltimateEffectPack(int);
-        extern void Port_StoryBuildUltimateFx(s32, void *, const void *);
-        int profile = Port_StoryManualUltimateProfile(*arg);
-        EftShotSlot *slot = &chr->storyUltimate;
-        EftShotDef *def = &chr->storyUltimateDef;
-
-        memset(slot, 0, sizeof(*slot));
-        if (profile) {
-            slot->pack = (void *)Port_StoryUltimateEffectPack(profile);
-            slot->def = def;
-            Port_StoryBuildUltimateFx(*arg, def, Port_StoryGameplaySuper(profile));
-            EftShot_CreateSlotTask(*arg, EFT_SHOT_STORY_ULTIMATE);
-        }
-    }
-#endif
 }
-
-#ifdef PORT
-int Port_StoryUltimateFxReady(s32 actor)
-{
-    EftShotChar *chr;
-    EftShotSlot *slot;
-    if (!gEftShot || actor < 0 || actor >= gEftShot->count) return 0;
-    chr = &gEftShot->chr[actor];
-    slot = &chr->storyUltimate;
-    return chr->task && slot->task;
-}
-#endif
 
 /* Character task term callback: empties the character's pool. */
 void EftShotChar_Term(EftTask *task) {

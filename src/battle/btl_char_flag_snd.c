@@ -113,13 +113,6 @@ void BtlCharSnd_Request(Vec4 *pos, s32 owner, s32 kind, f32 near, f32 far, s32 i
     BtlFlagSndReq *req;
     s32 ok;
 
-#ifdef PORT
-    extern int Port_StoryTienArmBeatActive(void);
-    /* The sampled arm-cut motion replays movement cues. The scene owns its impact cue. */
-    if (kind == 0 && (id == 0 || id == 1) && Port_StoryTienArmBeatActive()) {
-        return;
-    }
-#endif
     if (gBtlChars != NULL) {
         ok = list->count < 4;
         req = &list->req[list->count];

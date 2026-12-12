@@ -1953,7 +1953,54 @@ extern int Port_StoryPresentationInput(void);
 extern void Bgm_Play(int);
 static int sStPreludePhase,sStPreludeChapter=-1,sStPreludeElapsed,sStPreludeJustFinished,sStPreludeDuration;
 static unsigned sStPreludePrevious;
+
+
+static int sStNarrationPlaying, sStNarrationPending, sStSpeechLead, sStSpeechMs;
+static void st_narration_stop(void) {
+    if (sStNarrationPlaying || sStNarrationPending) Voice_Stop(0);
+    sStNarrationPlaying = sStNarrationPending = sStSpeechMs = 0;
+}
+static int st_narration_start(int chapter, int title, int fallbackMs) {
+    static const struct {char id[80]; int recapMs, recapLead, titleMs, titleLead;} chapters[] = {
+        {"saiyan_01_raditz_wasteland",31340,1310,1480,790},
+        {"saiyan_02_kame_house",30400,1250,2280,810},
+        {"saiyan_03_unlikely_alliance",34900,1350,1880,790},
+        {"saiyan_04_gohans_power",34540,1280,1380,850},
+        {"saiyan_05_one_year",32980,1330,2280,790},
+        {"saiyan_06_lookout",37280,1030,1880,860},
+        {"saiyan_06d_pendulum_saiyans",31580,1350,2180,770},
+        {"saiyan_07_saiyans_arrive",31700,1310,2400,800},
+        {"saiyan_12_kaioken",32060,1320,2320,790},
+    };
+    unsigned i;
+    char file[128];
+    st_narration_stop();
+    for (i = 0; i < sizeof(chapters)/sizeof(chapters[0]); ++i) {
+        int duration;
+        if (strcmp(stChapters[chapter].id, chapters[i].id)) continue;
+        sprintf(file,"NARRATOR/%s-%s-voice.adx",chapters[i].id,title ? "title" : "recap");
+        Adx_PlayFilePaused(4,file,0x80,0);
+        sStNarrationPending = 1;
+        sStSpeechLead = title ? chapters[i].titleLead : chapters[i].recapLead;
+        sStSpeechMs = title ? chapters[i].titleMs : chapters[i].recapMs;
+        duration = sStSpeechLead + sStSpeechMs + (title ? 850 : 1150);
+        return title && fallbackMs > duration ? fallbackMs : duration;
+    }
+    return fallbackMs;
+}
+static int st_narration_progress(int elapsed, int duration) {
+    /* Bring the first line into the clipping rectangle, read, then let the last line clear. */
+    if (sStPreludePhase == 1 && sStSpeechMs > 0) {
+        int tail = elapsed - sStSpeechLead - sStSpeechMs;
+        if (elapsed < sStSpeechLead) return (int)((long long)elapsed*8500/sStSpeechLead);
+        if (tail < 0) return 8500+(int)((long long)(elapsed-sStSpeechLead)*47500/sStSpeechMs);
+        return 56000+(int)((long long)tail*9535/(duration-sStSpeechLead-sStSpeechMs));
+    }
+    return (int)((long long)elapsed*65535/duration);
+}
+
 static void st_prefight_stop(int restore){
+ st_narration_stop();
  if(sStPreludePhase&&restore)Bgm_Play(PORT_BGM_FILE(Battle_GetBgm()));
  sStPreludePhase=0;sStPreludeChapter=-1;sStPreludeElapsed=0;
  Port_StoryPresentation(-1,0,0);
@@ -1962,7 +2009,8 @@ static int st_prefight_begin(BtlSeqTalkCtx*ctx,int chapter){
  if(ST_Interlude(chapter)||!Port_Setting("story_presentation",1)||Port_NetActive()||BattleReplay_IsActive())return 0;
  sStPreludePhase=1;sStPreludeChapter=chapter;sStPreludeElapsed=0;sStPreludeJustFinished=0;sStPreludePrevious=Port_StoryPresentationClock();sStPreludeDuration=STP_RecapMs(chapter);
  Port_StorySubtitle(-1,0,0);Port_StoryPresentation(chapter,1,0);ctx->step=ST_STEP_PREFIGHT;ctx->side[0]=0;ctx->side[1]=1;
- Bgm_Play(PortSongs_StoryBgm(stChapters[chapter].id,stChapters[chapter].saga,0));return 1;
+ Bgm_Play(PortSongs_StoryBgm(stChapters[chapter].id,stChapters[chapter].saga,0));
+ sStPreludeDuration=st_narration_start(chapter,0,sStPreludeDuration);return 1;
 }
 static void st_prefight_tick(BtlSeqTalkCtx*ctx){
  unsigned now=Port_StoryPresentationClock(),delta=now-sStPreludePrevious;int pressed=Port_StoryPresentationInput(),duration,ch=sStPreludeChapter;
@@ -1973,6 +2021,7 @@ static void st_prefight_tick(BtlSeqTalkCtx*ctx){
   if(sStPreludePhase==1&&!(pressed&0x1000)){
    sStPreludePhase=2;sStPreludeElapsed=0;sStPreludeDuration=PortSongs_StoryDurationMs(stChapters[ch].id,stChapters[ch].saga,1);if(sStPreludeDuration<=0||sStPreludeDuration>30000)sStPreludeDuration=STP_TitleMs(stChapters[ch].saga);
    Bgm_Play(PortSongs_StoryBgm(stChapters[ch].id,stChapters[ch].saga,1));
+   sStPreludeDuration=st_narration_start(ch,1,sStPreludeDuration);
   }else{
    st_prefight_stop(1);st_scene_begin(ctx,ch,ST_SET_INTRO,0,stChapters[ch].introCount,-1,0);
    st_scene_beat(ctx); /* frame the first shot before the opaque presentation disappears */
@@ -1980,7 +2029,12 @@ static void st_prefight_tick(BtlSeqTalkCtx*ctx){
   }
  }
  duration=sStPreludeDuration;
- Port_StoryPresentation(ch,sStPreludePhase,(int)((long long)sStPreludeElapsed*65535/duration));
+ Port_StoryPresentation(ch,sStPreludePhase,st_narration_progress(sStPreludeElapsed,duration));
+ if(sStNarrationPending && sStPreludeElapsed>=sStSpeechLead){
+    Voice_Resume(0);
+    sStNarrationPending=0;
+    sStNarrationPlaying=1;
+ }
 }
 
 /* Ready cannot release chapter4's controls while its opening form is pending. */
@@ -2313,33 +2367,14 @@ static void st_ch8_arm_pose(int actor){
  else if(actor==t){BtlCtrl_SetPos(t,&sStArmAt);st_face(t,n);Port_StorySampleMotion(t,f<18?241:0xAE,f<18?6:f-18<20?f-18:19);st_ch5_ground_pose(t,sStArmAt.y);}
 }
 static int st_ch8_arm_tick(void){
- int n=sStRun.cast[8],t=sStRun.cast[0],f=sStArmFrame;Vec4 at,eye;float h=st_height(t),yaw=sStArmRot.y;
+ int n=sStRun.cast[8],t=sStRun.cast[0],f=sStArmFrame;Vec4 at,eye,hand,arm;float h=st_height(t),yaw=sStArmRot.y;
  extern int Port_StoryDetachedReady(void),Port_StoryDetachedSpawn(int,int,float);extern void Port_StoryTienArmOutfit(int),Port_Fx_WorldSpit(const Vec4*,const Vec4*,int);
  st_ch8_arm_pose(n);st_ch8_arm_pose(t);
  if(!Port_StoryDetachedReady()&&sStArmFrame==0){if(++sStArmWait<120)return 0;Port_Dbg3("story forearm resource unavailable",n,t,0,0);return 1;}
- if(f==18){
-  Vec4 arm,hand,dir,probe;
-  StgGroundHit hit;
-  float floor=sStArmAt.y,len;
-  int spawned;
-  BtlCharApi_GetNodePos(st_obj(n),21,&hand);
-  BtlCharApi_GetNodePos(st_obj(t),34,&arm);
-  probe=arm;probe.y-=h*4.f;hit.y=3.4e38f;
-  if(BtlStage_IsReady()&&BtlStage_ProbeGround(-1,&probe,&hit)>=0&&
-     fabsf(hit.y-floor)<h*2.f)floor=hit.y;
-  dir=(Vec4){arm.x-hand.x,h*.18f,arm.z-hand.z,floor};
-  len=sqrtf(dir.x*dir.x+dir.y*dir.y+dir.z*dir.z);
-  if(len>.001f){dir.x/=len;dir.y/=len;dir.z/=len;}
-  arm.w=1.f;
-  spawned=Port_StoryDetachedSpawn(st_obj(t),34,floor);
-  if(st_finite_pos(&arm)){
-   extern void Port_Fx_WorldMouthSpit(const Vec4*,const Vec4*,int);
-   Port_Fx_WorldSpit(&arm,&dir,(int)(h*320));
-   Port_Fx_WorldMouthSpit(&arm,&dir,(int)(h*256));
-  }
-  Port_StoryBodyImpact(t);st_presentation_queue(t,16u);
-  sStArmCut=1;sStArmBloodAge=0;Port_StoryTienArmOutfit(t);BtlFacade_ShakeCamera(.55f);
-  Port_Dbg3("story Tien arm contact",n,t,f,spawned);
+ if(f==18){Vec4 d;float len;BtlCharApi_GetNodePos(st_obj(n),21,&hand);BtlCharApi_GetNodePos(st_obj(t),34,&arm);
+  d.x=arm.x-hand.x;d.y=-.3f;d.z=arm.z-hand.z;len=sqrtf(d.x*d.x+d.y*d.y+d.z*d.z);if(len<.001f)len=1;d.x/=len;d.y/=len;d.z/=len;d.w=BtlCharApi_GetGroundY(st_obj(t));
+  Port_StoryDetachedSpawn(st_obj(t),34,BtlCharApi_GetGroundY(st_obj(t)));Port_StoryBodyImpact(t);Port_StoryImpactSound(n,ST_SE_STRIKE);sStArmCut=1;sStArmBloodAge=0;Port_StoryTienArmOutfit(t);BtlFacade_ShakeCamera(.55f);
+  Port_Dbg3("story Tien arm contact",n,t,f,0);
  }
  BtlCharApi_GetNodePos(st_obj(t),34,&at);eye=at;eye.x+=sinf(yaw+1.2f)*h*1.7f;eye.z+=cosf(yaw+1.2f)*h*1.7f;eye.y-=h*.15f;if(eye.y>sStArmAt.y-h*.6f)eye.y=sStArmAt.y-h*.6f;if(at.y>sStArmAt.y-h*.4f)at.y=sStArmAt.y-h*.4f;sStCamDrift=0;st_camera_finish(eye,at,h,t,3);
  if(f%12==0)Port_Dbg3("story arm camera Y",f,(int)(eye.y*100),(int)(at.y*100),(int)(sStRun.cameraFloor*100));
@@ -2853,7 +2888,7 @@ static void st_attack_begin(s32 chapter, s32 k, s32 rival) {
     if(sStAtkBy<0||sStAtkAt<0){sStAtkFrames=0;st_attack_restore_down();Port_Dbg3("story authored attack missing participant",chapter,k,0,0);BattleResult_Set(2,1);return;}
 
     if(chapter==6&&k==7){
-      st_stage_actor(sStAtkAt);Port_StoryResetSceneOffset(sStAtkAt);if(sStKienDone){BtlCtrl_SetPos(sStAtkAt,&ksPos[4]);BtlCtrl_SetRot(sStAtkAt,&ksRot[4]);Port_StoryCommitSampledRoot(sStAtkAt);}st_scene_ground_actor(sStAtkAt);Port_StoryCommitSampledRoot(sStAtkAt);BtlCharApi_GetPos(st_obj(sStAtkAt),&sStShieldGohanAnchor);
+      st_stage_actor(sStAtkAt);if(sStKienDone){BtlCtrl_SetPos(sStAtkAt,&ksPos[4]);BtlCtrl_SetRot(sStAtkAt,&ksRot[4]);Port_StoryCommitSampledRoot(sStAtkAt);}st_scene_ground_actor(sStAtkAt);Port_StoryCommitSampledRoot(sStAtkAt);BtlCharApi_GetPos(st_obj(sStAtkAt),&sStShieldGohanAnchor);
       st_place_near(sStAtkBy,sStAtkAt,10.f,0,0);st_scene_ground_actor(sStAtkBy);st_face(sStAtkAt,sStAtkBy);st_face(sStAtkBy,sStAtkAt);
     }
     {   /* a fighter the attack will cost his life steps in front of its target (Piccolo shields Gohan) */
@@ -3566,7 +3601,12 @@ static void st_event_finish(s32 chapter) {
     s32 rival = sStRun.rival;
     if(chapter==6&&sStEventPost&&sStEventRun==7&&!sStEventAlt){int p=Port_StoryCastActor(3);extern void Port_StoryCaptureStillBodyPose(void*,int);st_shield_post_pose(p);Port_StoryCaptureStillBodyPose(BtlObj_Get(st_obj(p)),p);BtlCharApi_GetPos(st_obj(p),&sStStillPos[p]);BtlCharApi_GetRot(st_obj(p),&sStStillRot[p]);sStStillActors|=1u<<p;sStEventRun=-1;sStEventPost=0;st_scene_end();st_event_start(6,8);st_event_finish(6);Port_StorySubtitle(6,ST_SET_EVENT0+8,1);Port_Dbg3("story shield joins immediate Masenko",6,7,8,0);return;}
     if(sStEventPost){
+        const s32 observer = chapter==6&&sStEventRun==0 ? Port_StoryCastActor(9) : -1;
+        /* Vegeta stays visible for the post-explosion shots, then returns to the
+           scene-only cast before AI and targeting resume. */
+        if(observer>=0)Port_StoryExitActor(observer,st_hp(observer));
         sStEventRun=-1;sStEventPost=0;st_scene_end();
+        if(observer>=0)Port_Dbg3("story Vegeta observer restored",observer,Port_StorySceneParked(observer),0,0);
         Battle_GetWork()->flags&=~BATTLE_FLAG_DEMO;Hud_SlideIn(.5f);if(ev->canon)BattleResult_Set(1,1);return;
     }
     if(chapter==2&&sStEventRun==2&&sStTailActive){
@@ -4216,7 +4256,7 @@ int Port_StoryJawQ12(int actor){
  return 0;
 }
 void Port_StoryFxFrame(int actor){
- int charge=0,beamCharge=0,handCharge,kid=-1;unsigned pending;void*c;
+ int charge=0,beamCharge=0,kid=-1;unsigned pending;void*c;
  if(actor<0||actor>=16)return;
  c=BtlChar_Get(actor);if(!c)return;
  {int mode=-1;
@@ -4298,12 +4338,12 @@ void Port_StoryFxFrame(int actor){
  if(sStAssaultActive){charge=actor==sStRun.cast[0]&&sStAssaultFrame>=264;beamCharge=0;}
  if(sStRun.active&&sStRun.chapter==6&&sStRun.set==ST_SET_EVENT0+4&&sStEventPost)charge=beamCharge=0;
  if((sStAssaultActive&&sStAssaultFrame>=264&&actor==sStRun.cast[0])||st_assault_charge_owns(actor)){charge=1;beamCharge=0;}
- /* The rescue uses only Nappa's native hand charge. The full aura obscures the cloud. */
- handCharge=st_rescue_hand_charge(actor);
- if(handCharge)BtlCharSnd_PlayCommonFar(c,BtlParam_GetChargeLoopSound(c));
+ /* The rescue draws its own joint-bound ki. Native charge particles can
+    fill the lens as Nappa crosses the cloud, so keep only their sound. */
+ if(sStRescueActive&&actor==sStRun.cast[8]&&sStRescueFrame<72)
+    BtlCharSnd_PlayCommonFar(c,BtlParam_GetChargeLoopSound(c));
  if(beamCharge){BtlChar_SetFxBit(c,0x12);}
- handCharge|=beamCharge;
- if(handCharge!=sStBeamChargeActive[actor]){Port_StoryChargeSpark(actor,handCharge);sStBeamChargeActive[actor]=handCharge;}
+ if(beamCharge!=sStBeamChargeActive[actor]){Port_StoryChargeSpark(actor,beamCharge);sStBeamChargeActive[actor]=beamCharge;}
  if(sStRun.active&&sStRun.chapter==1&&sStRun.set==ST_SET_INTRO&&sStKameArrival==1&&sStKameFrames<36&&actor==sStRun.cast[2]){BtlChar_SetFxBit(c,4);BtlChar_SetFxBit(c,0x3A);}
  if(sStRun.active&&sStRun.arriving==actor&&sStRun.frames<=40&&(sStRun.bridge||(sStRun.chapter==6&&sStEventPost&&sStRun.set==ST_SET_EVENT0+8&&sStRun.index==2))){BtlChar_SetFxBit(c,4);BtlChar_SetFxBit(c,0x3A);charge=1;}
  if(sStRun.active&&sStRun.departing&&!st_ch9_pod_scene()&&actor==sStRun.rival&&
@@ -4318,10 +4358,6 @@ void Port_StoryFxFrame(int actor){
  if(pending&2u)BtlCharSnd_PlayCommonFar(c,ST_SE_STRIKE);
  if(pending&8u){BtlCharSnd_PlayCommonFar(c,0x22); /* native level3 body impact, not a swing/evade */
   Port_Dbg3("story CH2 knee landed sound",actor,0x22,sStCh2DrawQ8,sStCh2Contact);}
- if(pending&16u){
-  BtlCharSnd_PlayCommonFar(c,0x22);
-  Port_Dbg3("story Tien arm landed sound",actor,0x22,sStArmFrame,0);
- }
 
  if(pending&4u)Port_StoryHitFx(actor);
 }
@@ -4759,18 +4795,6 @@ static void st_fight_update(void) {
     }
     {extern char*getenv(const char*);extern void Port_StoryActorProbe(s32,s32);static int al=-1;if(al<0)al=getenv("BT3_STORY_ACTOR_LOG")!=0;
      if(al&&sStFightFrames%30==0){int i,a;for(i=0;i<stCasts[chapter].count;i++){a=Port_StoryCastActor(i);if(a>=0)Port_StoryActorProbe(a,(sStFightFrames/30)&0xFFFF);}}}
-    /* Private verification fixture: start within the native revive radius after
-       Krillin settles on his own. Health, action and the revival remain native. */
-    {extern char *getenv(const char *);extern s32 BtlCharApi_GetAction(s32);static int positioned;
-     if(chapter==1&&!positioned&&getenv("BT3_CH2_REVIVE_PROBE")){
-       int hero=Port_StoryCastActor(0),krillin=Port_StoryCastActor(1);
-       if(hero>=0&&krillin>=0&&st_hp(hero)>0&&st_hp(krillin)<=0&&
-          BtlCharApi_GetAction(st_obj(krillin))==0xD8){
-         Vec4 p;BtlCharApi_GetPos(st_obj(krillin),&p);p.x+=8.0f;
-         BtlCtrl_SetPos(hero,&p);positioned=1;
-         Port_Dbg3("story CH2 revive probe positioned helper",hero,krillin,sStFightFrames,0);
-       }
-     }}
     {extern char*getenv(const char*);if(chapter==6&&getenv("BT3_STORY_NAPPA_END_PROBE")&&(sStEventsDone&(1u<<8))&&!(sStEventsDone&(1u<<9))&&sStEventRun<0&&sStAtkFrames<=0){int n=Port_StoryCastActor(8);st_set_hp(n,BtlCharApi_GetHpMax(st_obj(n))*20/100);}}
     if(chapter==6&&sStFightFrames%30==0&&sStEventRun<0&&sStAtkFrames<=0){int n=Port_StoryCastActor(8),v[9];
       if(n>=0&&!Port_StorySceneParked(n)&&st_hp(n)>0&&Port_StoryResourceIO(n,0,v)){v[4]+=4000;if(v[4]>v[5])v[4]=v[5];Port_StoryResourceIO(n,1,v);}}
@@ -4841,18 +4865,6 @@ static void st_scene_end(void) {
     st_attack_restore_down(); /* also closes the borrowed native-contact slot on surrender/abort */
     st_prefight_stop(st_chapter()>=0);sStPreludeJustFinished=0;
     if(sStRun.active){
-        if(sStRun.chapter==6&&sStRun.set>=ST_SET_EVENT0&&
-           sStRun.set<ST_SET_EVENT0+stEvents[6].count){
-            int observer=Port_StoryCastActor(9);
-            /* The execution and the Kienzan can both admit the observer. */
-            if(observer>=0&&!Port_StorySceneActor(observer)){
-                extern void Port_StoryReleaseActor(int);
-                BtlCtrl_StopMotion(observer);Port_StoryReleaseActor(observer);
-                Port_StoryExitActor(observer,st_hp(observer));
-                st_scene_take(observer,0);
-                Port_Dbg3("story Vegeta observer restored",observer,Port_StorySceneParked(observer),sStRun.set-ST_SET_EVENT0,0);
-            }
-        }
         for(i=0;i<32;i++)if(sStRun.actors>>i&1u){
             if(st_chapter()==2&&sStHoldPair&&sStBeamFrames>0&&!sStBeamLanded&&
                (i==sStBeamLead||i==sStBeamRival))continue;
@@ -4893,12 +4905,6 @@ static void st_scene_end(void) {
 /* The moon blast is scenery choreography, not an attack against the captured child.
    Keep the native beam/effects, suppress only its transient collision record. */
 s32 Port_StorySkyShot(s32 obj){return st_chapter()==3&&sStMoonFrames>0&&sStMoonShooter>=0&&obj==st_obj(sStMoonShooter);}
-
-/* The moon shot queues its native technique on frame two. Give that one
-   request priority over the outgoing combat action's decision. */
-int Port_StoryMoonLaunchPending(s32 obj) {
-    return sStMoonFrames == 2 && Port_StorySkyShot(obj);
-}
 
 s32 Port_StoryOwnAttackCamera(s32 obj){
  if(st_chapter()==6&&sStRun.active&&sStRun.set==ST_SET_CANON&&sStRun.index==1&&obj==st_obj(sStRun.cast[9]))return 1;
@@ -5012,11 +5018,6 @@ void Port_StoryFinalizePairs(void){
 }
 
 /* Last geometry writer, after native BtlObj_UpdateAll and before visibility. */
-int Port_StoryTienArmBeatActive(void)
-{
-    return sStRun.active && sStRun.chapter == 6 && sStArmBeat;
-}
-
 int Port_StoryTienArmSceneActive(void){return sStRun.active&&sStRun.chapter==6&&sStRun.set==ST_SET_EVENT0+2&&sStArmCut;}
 void Port_StoryFinalizeGeometry(void){
  if(st_chapter()==11&&sStAtkFrames>0&&sStAtkEvent==13){
@@ -5029,23 +5030,9 @@ void Port_StoryFinalizeGeometry(void){
  if(sStSv>=0){int j;Port_StoryRestoreEndingPlacement(sStSv);st_scene_camera();for(j=0;j<stCasts[6].count;j++){int a=sStRun.cast[j];void*o=a>=0?BtlObj_Get(st_obj(a)):0;if(a>=0&&a!=sStSv&&o)BtlObj_SetPartVisible(o,0,0);}return;}
  if(sStRun.active&&sStRun.set==ST_SET_CANON&&sStRun.index==1){st_ch8_end_pair();st_ch8_end_camera();}
  if(st_shield_spread(sStRun.cast[3])){st_shield_reaction(sStRun.cast[3]);}
- /* Match the grounded gameplay anchor in the last model pass as well. */
- if(sStAtkFrames>0&&sStAtkEvent==7){
-  int gohan=Port_StoryCastActor(4);
-  if(gohan>=0&&gohan!=sStAtkAt){
-   BtlCtrl_SetPos(gohan,&sStShieldGohanAnchor);
-   st_face(gohan,sStAtkBy);
-   Port_StoryCommitSampledRoot(gohan);
-   Port_StorySampleMotion(gohan,ST_MOTION_IDLE,0);
-   st_ch5_ground_pose(gohan,sStShieldGohanAnchor.y);
-  }
- }
  st_shield_observers();
  if(st_shield_post_owned(-1)){st_shield_post_pose(sStRun.cast[3]);st_shield_post_pose(sStRun.cast[4]);}
- if(sStRescueActive||(sStRescueDone&&sStRun.active&&sStRun.chapter==6&&sStEventPost&&sStRun.set==ST_SET_EVENT0+8)){
-   st_rescue_pair();
-   st_rescue_exhaust();
- }
+ if(sStRescueActive||(sStRescueDone&&sStRun.active&&sStRun.chapter==6&&sStEventPost&&sStRun.set==ST_SET_EVENT0+8))st_rescue_pair();
  if(sStKienActive)st_kien_geometry();
  if(sStAssaultActive){st_assault_pair();st_assault_shots();}
  if(sStElbowActive){st_ch8_elbow_pair();if((sStElbowFrame==171||sStElbowFrame==179)&&sStElbowBloodFrame!=sStElbowFrame){sStElbowBloodFrame=sStElbowFrame;Port_StoryMouthBlood(sStRun.cast[3],sStElbowFrame==171?384:192);Port_StoryFaceFrame(sStRun.cast[3],21);}}
@@ -5054,17 +5041,14 @@ void Port_StoryFinalizeGeometry(void){
     particles follow the wound, never the centre of the screen. */
  if(Port_StoryTienArmSceneActive()){
   int age=sStArmBloodAge++,t=sStRun.cast[0];
-  if(age>=9&&age%9==0){
-   extern int Port_StoryVisualObjectId(int,int);extern void Port_Fx_WorldSpit(const Vec4*,const Vec4*,int);
+  if(age==0||age%9==0){
+   extern int Port_StoryVisualObjectId(int,int);extern void Port_Fx_WorldSpit(const Vec4*,const Vec4*,int),Port_Fx_WorldMouthSpit(const Vec4*,const Vec4*,int);
    int obj=Port_StoryVisualObjectId(t,st_obj(t));Vec4 p,upper,d;float h=st_height(t),len;
    BtlCharApi_GetNodePos(obj,34,&p);BtlCharApi_GetNodePos(obj,33,&upper);
-   d=(Vec4){p.x-upper.x,h*.35f,p.z-upper.z,sStArmAt.y};
-   len=sqrtf(d.x*d.x+d.y*d.y+d.z*d.z);
-   if(st_finite_pos(&p)&&len>.001f){
-    d.x/=len;d.y/=len;d.z/=len;p.w=1.f;
-    Port_Fx_WorldSpit(&p,&d,(int)(h*192));
-    if(age==9)Port_Dbg3("story Tien wound bleeding",t,obj,(int)(p.y*100),age);
-   }
+   d.x=p.x-upper.x;d.y=h*.35f;d.z=p.z-upper.z;len=sqrtf(d.x*d.x+d.y*d.y+d.z*d.z);if(len<.001f)len=1;d.x/=len;d.y/=len;d.z/=len;d.w=BtlCharApi_GetGroundY(st_obj(t));
+   if(age==0){Port_Fx_WorldSpit(&p,&d,(int)(h*320));Port_Fx_WorldMouthSpit(&p,&d,(int)(h*256));}
+   else Port_Fx_WorldSpit(&p,&d,(int)(h*(age<84?192:128)));
+   if(age==0)Port_Dbg3("story Tien wound bleeding",t,obj,(int)(p.y*100),0);
   }
  }
  if(sStAtkFrames>0&&sStAtkEvent==0){int i;for(i=0;i<6;i++){int a=Port_StoryCastActor(i);BtlCtrl_SetPos(a,&sStFireGroup[i]);BtlCtrl_SetRot(a,&sStFireGroupRot[i]);Port_StorySampleMotion(a,0,0);st_ch5_ground_pose(a,sStFireGroupFloor[i]);}}
@@ -5080,123 +5064,9 @@ void Port_StoryYamchaWarning(int actor){if(st_chapter()!=6||sStAtkFrames<=0||sSt
 int Port_StoryTechniqueActor(void){if(st_chapter()!=6)return -1;if(sStAtkFrames>0&&sStAtkBy>=0)return sStAtkBy;if(sStRun.active&&sStRun.set==ST_SET_CANON&&sStRun.index==1)return Port_StoryCastActor(9);return -1;}
 
 int Port_StorySbcProfileActor(int actor){return st_chapter()==2&&sStBeamFrames>0&&actor==sStBeamPartner;}
-static int st_manual_ultimate_profile(int ch, int role)
-{
-    const StActor *cast = &stCasts[ch].actor[role];
-    if (cast->chara == 22 && cast->costume == 0 && (ch == 2 || ch == 6)) return 880;
-    if (cast->chara == 25 && cast->costume == 1 &&
-        (ch == 1 || ch == 5 || ch == 6 || ch == 11 || ch == 21)) return 1000;
-    return 0;
-}
-
-int Port_StoryManualUltimateProfile(int actor)
-{
-    int ch = st_chapter(), role, profile;
-    extern const void *Port_StoryGameplaySuper(int), *Port_StoryUltimateEffectPack(int);
-    extern const void *Port_StoryGameplayClipBytes(int, int);
-
-    if (ch < 0 || actor < 0) return 0;
-    for (role = 0; role < stCasts[ch].count; ++role) {
-        if (Port_StoryCastActor(role) != actor) continue;
-        profile = st_manual_ultimate_profile(ch, role);
-        if (profile && Port_StoryGameplaySuper(profile) && Port_StoryUltimateEffectPack(profile) &&
-            Port_StoryGameplayClipBytes(profile == 880 ? (ch == 2 ? 897 : 896) : 1016, 329)) return profile;
-        break;
-    }
-    return 0;
-}
-
-static int st_manual_ultimate_free(void)
-{
-    return !sStRun.active && sStEventRun < 0 && sStAtkFrames <= 0 &&
-        sStBeamFrames <= 0 && sStMoonFrames <= 0;
-}
-
-int Port_StoryManualUltimateActive(int actor)
-{
-    extern int Port_StoryUltimateFxReady(int);
-    return st_manual_ultimate_free() && Port_StoryManualUltimateProfile(actor) &&
-        Port_StoryUltimateFxReady(actor);
-}
-
-static int st_manual_ultimate_object(void *obj)
-{
-    int ch = st_chapter(), role, actor;
-    if (!obj || ch < 0 || !st_manual_ultimate_free()) return 0;
-    for (role = 0; role < stCasts[ch].count; ++role) {
-        if (!st_manual_ultimate_profile(ch, role)) continue;
-        actor = Port_StoryCastActor(role);
-        if (actor >= 0 && obj == BtlObj_Get(st_obj(actor))) {
-            return Port_StoryManualUltimateActive(actor) ? Port_StoryManualUltimateProfile(actor) : 0;
-        }
-    }
-    return 0;
-}
-
-int Port_StoryGameplayBankForObject(void *obj, int motion)
-{
-    int profile, actor, ch = st_chapter();
-    /* Keep the accepted CH3 manual bank for all of its existing slots.
-       897 resolves its historical overlay when present, or the base bank. */
-    if (ch == 2 && obj && motion >= 261 && motion < 363 &&
-        st_manual_ultimate_free()) {
-        actor = Port_StoryCastActor(1);
-        if (actor >= 0 && obj == BtlObj_Get(st_obj(actor))) return 897;
-    }
-    if (motion < 329 || motion >= 363) return 0;
-    profile = st_manual_ultimate_object(obj);
-    return profile == 880 ? 896 : profile == 1000 ? 1016 : 0;
-}
-
-/* Keep the native description, button masks and every row except the ultimate title. */
-void *Port_StoryUltimateText(void *obj, void *original, int caption)
-{
-    enum { TEXT_CAP = 8192 };
-    static u16 buffers[2][TEXT_CAP];
-    const u16 *text = original;
-    const char *name;
-    int profile = st_manual_ultimate_object(obj);
-    int n = 0, i, row = 0, tag, rowTag = -1, nameStart = 0, nameEnd = 0, len = 0;
-    u16 *out;
-    extern int Port_Setting(const char *, int);
-    extern const void *Port_StoryUltimateFallbackText(int);
-
-    if (!profile) return original;
-    if (!text) text = Port_StoryUltimateFallbackText(profile);
-    if (!text) return original;
-    /* The native script ends at its @ line. Some model sections have no NUL
-       before the next section, so stop at the same marker as the native reader. */
-    for (i = 1; i < TEXT_CAP;) {
-        int end = i;
-        while (end < TEXT_CAP && text[end] && text[end] != '\n') ++end;
-        if (end == TEXT_CAP) return original;
-        if (end == i && !text[end]) break;
-        tag = i;
-        if (text[tag] == '!' && tag + 2 < end) tag += 2;
-        if (text[tag] == '&' && tag + 4 < end) tag += 4;
-        if (tag < end && text[tag] == '@') {
-            n = end;
-            break;
-        }
-        if (tag + 4 < end && text[tag] == '*' && ++row == 5) {
-            rowTag = tag;
-            nameStart = tag + 4;
-            nameEnd = end;
-            if (text[nameEnd - 1] == '\r') --nameEnd;
-        }
-        if (!text[end]) break;
-        i = end + 1;
-    }
-    if (rowTag < 0 || n <= nameEnd) return original;
-    if (Port_Setting("mod_language", 1) == 1) name = profile == 880 ? "Makankosappo" : "Kienzan";
-    else name = profile == 880 ? "Special Beam Cannon" : "Destructo Disc";
-    while (name[len]) ++len;
-    if (nameStart + len + n - nameEnd >= TEXT_CAP) return original;
-    out = buffers[caption != 0];
-    memcpy(out, text, nameStart * sizeof(*out));
-    out[rowTag + 2] = profile == 880 ? '5' : '4';
-    for (i = 0; i < len; ++i) out[nameStart + i] = (u16)name[i];
-    memcpy(out + nameStart + len, text + nameEnd, (n - nameEnd) * sizeof(*out));
-    out[nameStart + len + n - nameEnd] = 0;
-    return out;
+int Port_StoryGameplayBankForObject(void*obj,int motion){int a,ch=st_chapter();
+ if(!obj||sStRun.active||sStEventRun>=0||sStAtkFrames>0||sStBeamFrames>0)return 0;
+ if(ch==2&&motion>=261&&motion<363){a=Port_StoryCastActor(1);if(a>=0&&obj==BtlObj_Get(st_obj(a)))return 897;}
+ if(ch==1&&motion>=329&&motion<363){a=Port_StoryCastActor(1);if(a>=0&&obj==BtlObj_Get(st_obj(a)))return 1016;}
+ return 0;
 }

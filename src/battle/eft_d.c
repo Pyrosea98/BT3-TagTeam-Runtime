@@ -177,6 +177,15 @@ static inline void EftSurf_QueueTri(EftScrPos *scr0, EftScrPos *scr1, EftScrPos 
     OtEntry *entry;
     u64 abe = 1;
 
+    EftScrPos portDepth[3];
+    {extern int Battle_GetStage(void),PortStages_GrandTournamentIsland(void);
+     if(Battle_GetStage()==PortStages_GrandTournamentIsland()){
+      int j;
+      portDepth[0]=*scr0;portDepth[1]=*scr1;portDepth[2]=*scr2;
+      for(j=0;j<3;j++){if(portDepth[j].z<0){portDepth[j].z=0;}else if(portDepth[j].z>0xffffff){portDepth[j].z=0xffffff;}}
+      scr0=&portDepth[0];scr1=&portDepth[1];scr2=&portDepth[2];
+     }
+    }
     if (col0->w <= 0.0f && col1->w <= 0.0f && col2->w <= 0.0f) {
         return;
     }

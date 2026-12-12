@@ -728,11 +728,23 @@ void BtlScene_CheckStageChange(void) {
         rec = &list->rec[i];
         hit = 0;
         target = BtlCharApi_GetOpponentObjId(rec->objId);
+#ifdef PORT
+        {
+            extern int Port_Case07ExternalFinish(int, int);
+            if (Port_Case07ExternalFinish(rec->objId, target))
+                continue;
+        }
+#endif
         attr = EftHit_GetTaskFlags(i);
         if (rec->active != 0) {
             if (Battle_GetRuleUnk10() && EftHit_HasDefFlag200000(rec) && BtlCharApi_IsTargetBelowHalfHp(rec->objId, target)) {
                 hit = 1;
             } else if (BtlCharApi_CanTechniqueFinish(rec->objId, target)) {
+#ifdef PORT
+                extern int Port_PowerArmorProtectsObjectFinish(int, int);
+                if (Port_PowerArmorProtectsObjectFinish(rec->objId, target))
+                    continue;
+#endif
                 hit = 2;
             } else {
                 hit = 0;

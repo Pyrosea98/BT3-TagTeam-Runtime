@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "ultimate_deck.h"
+#include "sys/color_fade.h"
+#endif
 #include "menu/menu_n.h"
 #include "sys/pad.h"
 #ifdef PORT
@@ -753,6 +757,41 @@ s32 UbRank_Run(void) {
         UbRank_UpdateVoice();
         UbRank_Draw();
         ColorFade_Draw();
+#ifdef PORT
+        UltimateDeckList list = {0};
+        s32 row;
+
+        list.active = gUbRank->state == UBRANK_ST_LIST;
+        list.selection = gUbRank->cursor[UBRANK_ST_LIST];
+        list.playerPlace = gSaveData->rank + 1;
+        if (list.active) {
+            for (row = 0; row < UBRANK_ROWS; ++row) {
+                s32 place = gUbRank->top + row;
+                list.item[row] = place == gSaveData->rank
+                    ? NPROG->chara : gUbRank->foe[gUbRank->rule[UbRank_PlaceToRule(place)].foe].chara;
+                list.foeCostumes[row] = place == gSaveData->rank ? NPROG->color
+                    : gUbRank->foe[gUbRank->rule[UbRank_PlaceToRule(place)].foe].color;
+                list.detail[row] = place + 1;
+            }
+        } else {
+            s32 place = NPROG->ubChoice;
+            if ((unsigned)place < UBRANK_PLACES) {
+                NFoe *foe = gUbRank->curFoe;
+                if (foe == NULL) foe = &gUbRank->foe[gUbRank->rule[UbRank_PlaceToRule(place)].foe];
+                list.foeCount = 2;
+                list.foes[0] = NPROG->chara;
+                list.foeCostumes[0] = NPROG->color;
+                list.foes[1] = foe->chara;
+                list.foeCostumes[1] = foe->color;
+                list.rivalPlace = place + 1;
+            }
+        }
+        list.phase = gUbRank->state;
+        list.won = gUbRank->won;
+        if (Voice_GetStat(0) != N_VOICE_IDLE) list.speech = 1 + gUbRank->voiceLine;
+        Port_UltimateDeckList(&list);
+        Port_UltimateDeckPublish(ULTIMATE_DISC_RANK, gColorFade.a);
+#endif
         Gfx_EndFrame(1);
         Dma_Flush();
         File_Stub264D90();
@@ -780,6 +819,10 @@ s32 UbRank_Run(void) {
     if (result) {
         UbRank_SetupBattle();
     }
+#ifdef PORT
+    Port_UltimateDeckPublish(ULTIMATE_DECK_NONE, 0);
+    Port_UltimateDeckList(NULL);
+#endif
     UbRank_Term();
     Dma_ResetBuffers();
     return result;

@@ -24,6 +24,9 @@ int Port_StoryPresentationInput(void){return gPad[0].gamePressed;}
  * - BtlText_IsLineDimmed was `static`: DrawList keeps the text pointer in a register across the call, which the
  *   compiler only does for a function it has marked `const` itself, and it only does that for static ones. */
 
+#ifdef PORT
+#include "esencia_pause_view.h"
+#endif
 extern f32 gBtlTextAlpha;
 extern u64 *gSaveData; /* local view: only charaBits (+0xC10) is used here */
 
@@ -278,7 +281,11 @@ void BtlText_DrawList(void *pkt, s32 x0, s32 x1, s32 y0, s32 y1, s32 mode) {
                         Font_SetColorRGBA(BTLTEXT_COL(255.0f), BTLTEXT_COL(255.0f), BTLTEXT_COL(255.0f), 0x80);
                         Font_SetShadowColorRGBA(BTLTEXT_COL(32.0f), BTLTEXT_COL(43.0f), BTLTEXT_COL(94.0f), 0x40);
                     }
+#ifdef PORT
+                    fit = Font_FitScale(p + 4, (x1 - x0) - 0x44);
+#else
                     fit = Font_FitScale(p + 2, (x1 - x0) - 0x44);
+#endif
                     if (fit < 1.0f) {
                         Font_PushStyle();
                         Font_GetScaleXY(&sx, &sy);
@@ -377,6 +384,92 @@ void BtlText_DrawList(void *pkt, s32 x0, s32 x1, s32 y0, s32 y1, s32 mode) {
     BtlText_PutScissor(pkt, 0, 0, 0x1FF, 0x1BF);
 }
 
+#ifdef PORT
+static void BtlText_EsenciaLine(char *out, const u16 *text) {
+    extern int PortA11y_Utf8(char *, int, const u16 *);
+    u16 buffer[ESENCIA_PAUSE_TEXT];
+    s32 n = 0;
+    while (*text && *text != '\n' && *text != '\r' && n + 1 < ESENCIA_PAUSE_TEXT) {
+        if (*text == '<') {
+            const u16 *end = text + 1;
+            while (*end && *end != '>' && *end != '\n' && *end != '\r') end++;
+            if (*end == '>') {
+                text = end + 1;
+                continue;
+            }
+        }
+        if (*text >= 0x2190 && *text <= 0x2193) {
+            extern int Port_Setting(const char *, int);
+            static const char *const labels[2][4] = {
+                {"Left", "Up", "Right", "Down"}, {"Izq.", "Arriba", "Der.", "Abajo"}
+            };
+            const char *label = labels[Port_Setting("mod_language",1)==1][*text++ - 0x2190];
+            while (*label && n + 1 < ESENCIA_PAUSE_TEXT) buffer[n++] = (u8)*label++;
+        } else {
+            buffer[n++] = *text++;
+        }
+    }
+    buffer[n] = 0;
+    PortA11y_Utf8(out, ESENCIA_PAUSE_TEXT, buffer);
+}
+
+s32 BtlText_PublishEsencia(s32 x, s32 y, s32 width) {
+    BtlTextWork *work = BtlMenu_GetWork();
+    BtlTextList *list = &work->list[work->side];
+    u16 *script = BtlMenu_GetScript();
+    EsenciaSkillPage view = {0};
+    s32 page = -1, entry = -1;
+    u16 *line;
+
+    if (script == NULL || list->pages <= 0 || (u32)list->page >= 10) return 0;
+    view.x = x; view.y = y; view.width = width;
+    view.page = list->page; view.pages = list->pages;
+    view.scroll = list->scroll[list->page]; view.total = list->count[list->page];
+    view.selected = list->cursor[list->page] - view.scroll;
+    for (line = script + 1; *line; line = BtlText_NextLine(line)) {
+        u16 *p = line;
+        s32 unlocked;
+        if (!BtlText_CheckLineMask(&p, work->side)) continue;
+        unlocked = BtlText_CheckUnlock(&p);
+        if (*p == '@') break;
+        if (*p == '$') {
+            page = p[1] - '0';
+            entry = -1;
+            if (page == view.page) BtlText_EsenciaLine(view.category, p + 2);
+            continue;
+        }
+        if (page != view.page) continue;
+        if ((*p == '#' || *p == '%') && entry == list->cursor[list->page] &&
+            view.detailCount < ESENCIA_SKILL_DETAIL_ROWS) {
+            extern int PortA11y_Utf8(char *, int, const u16 *);
+            const u16 *start = p + (*p == '#' ? 1 : 2);
+            u16 detail[ESENCIA_PAUSE_TEXT];
+            s32 n = 0;
+            while (start[n] && start[n] != '\n' && start[n] != '\r' && n+1 < ESENCIA_PAUSE_TEXT) {
+                detail[n] = start[n];
+                n++;
+            }
+            detail[n]=0;
+            if (*p == '%') BtlText_EsenciaLine(view.details[view.detailCount],detail);
+            else PortA11y_Utf8(view.details[view.detailCount],ESENCIA_PAUSE_TEXT,detail);
+            if (view.details[view.detailCount][0])
+                view.detailCount++;
+        }
+        if (*p != '*') continue;
+        entry++;
+        if (entry < view.scroll || view.count >= ESENCIA_SKILL_ROWS) continue;
+        if (!unlocked) view.disabled |= 1u << view.count;
+        view.kind[view.count] = p[1] > '0' ? 3 : p[2] > '0' ? 2 : p[3] > '0' ? 1 : 0;
+        view.cost[view.count] = (p[3] > '0' ? p[3] : p[2]) - '0';
+        BtlText_EsenciaLine(view.names[view.count], p + 4);
+        view.count++;
+    }
+    if (!view.category[0]) return 0;
+    Port_EsenciaSkillPublish(&view);
+    return 1;
+}
+#endif
+
 /* Draws the scroll bar of the current page: the frame, then the thumb (always drawn; with more than 7 entries it
  * is shortened and moved, otherwise it fills the frame).
  * Matched in cleanup 4. Two things were needed. (1) A BEHAVIOURAL FIX: the earlier attempt drew the thumb's upper
@@ -469,15 +562,15 @@ void BtlText_CountEntries(void) {
 
 /* Returns the name of the n-th entry of the second script (8 characters into its line), NULL when it has none.
  * The bare `return;` is what the original does when there is no script: v0 is left as the NULL just returned. */
-u16 *BtlText_FindEntry(s32 n) {
+u16 *BtlText_FindInScript(u16 *script, s32 n) {
     u16 *p;
     s32 go = 1;
     u16 *ret = NULL;
 
 
-    p = BtlMenu_GetScript2();
-    if (p == NULL) {
-        return;
+    p = script;
+    if (p == NULL || n < 0) {
+        return NULL;
     }
     p += 1;
     while (go && *p != 0) {
@@ -500,35 +593,14 @@ u16 *BtlText_FindEntry(s32 n) {
     return ret;
 }
 
-/* Draws the name of entry n at (x, y); align 0 / 1 / other picks the font alignment 0 / 2 / 1. */
+u16 *BtlText_FindEntry(s32 n) {
+    return BtlText_FindInScript(BtlMenu_GetScript2(), n);
+}
+
+extern void BtlText_DrawName(s32 x, s32 y, u16 *str, s32 align, f32 alpha);
+
 void BtlText_DrawEntryName(s32 x, s32 y, s32 n, s32 align, f32 alpha) {
-    u16 *str = BtlText_FindEntry(n);
-
-    if (str != NULL) {
-        s32 font = Font_GetCmdCount();
-
-        Font_PushStyle();
-        Font_SetFlags(1);
-        Font_SetScale(0.9f);
-        Font_SetScaleXY(0.95f, 1.0f);
-        Font_SetColorRGBA(0xFF, 0xFF, 0xFF, (u8)(u32)(alpha * 128.0f));
-        Font_SetShadowMode(2);
-        Font_SetShadowColorRGBA(0x20, 0x20, 0xFF, (u8)(u32)(alpha * 64.0f));
-        switch (align) {
-        case 0:
-            Font_SetAlign(0);
-            break;
-        case 1:
-            Font_SetAlign(2);
-            break;
-        default:
-            Font_SetAlign(1);
-            break;
-        }
-        Font_PrintAt(x, y, str);
-        Font_PopStyle();
-        Font_Flush(font);
-    }
+    BtlText_DrawName(x, y, BtlText_FindEntry(n), align, alpha);
 }
 
 /* Battle sequence state machine, 0x216AC0-0x2187E0. See battle/btl_seq.h for the state list.
@@ -612,6 +684,10 @@ s32 BtlSeq_CanDraw(void);
 void BtlSeq_JudgeByHealth(BattleResult *result);
 void BtlSeq_SetResultPad(void);
 s32 BtlSeq_IsModeZero(void);
+#ifdef PORT
+static s32 sPortTeamShotCount;
+static void Port_TeamShotEnd(void);
+#endif
 
 /* Returns the first state of a table that has an enter handler (0 when none has). */
 s32 BtlSeq_FirstState(BtlSeqState *table) {
@@ -636,6 +712,9 @@ s32 BtlSeq_Call(BtlSeqFunc func, s32 state) {
 
 /* Clears the sequence, picks the state table for the battle mode and enters its first state. */
 s32 BtlSeq_Reset(void) {
+#ifdef PORT
+    Port_TeamShotEnd();
+#endif
     memset(gBtlSeq, 0, sizeof(BtlSeq));
     BtlSeq_ResetClocks();
     switch (Battle_GetMode()) {
@@ -666,6 +745,10 @@ s32 BtlSeq_Init(void) {
 
 /* Frees the sequence. */
 void BtlSeq_Term(void) {
+#ifdef PORT
+    /* Camera and fighters have already been released by Battle_Term. */
+    sPortTeamShotCount = 0;
+#endif
     Heap_Free(gBtlSeq);
     gBtlSeq = NULL;
 }
@@ -896,12 +979,107 @@ s32 BtlSeqIntroTalk_Enter(BtlSeqTalkCtx *ctx) {
 }
 
 #ifdef PORT
-/* More than two fighters: an intro for every member (the user). The two leads' turns are the game's (their pair
-   lines, voices and camera cuts); each other fighter gets a turn of its own the same way, with a generic line
-   (0 or 1, as the game picks when the pair has no special dialogue): the first lead, its teammates, the second
-   lead, then everybody else. A member's turn is taken between the game's steps (step 2: before the second lead;
-   step 4: before the end) as steps 20 / 21, and goes back to the step it was taken from. There are two voice
-   players: a member speaks on its lead's, whose line has ended by then. Start skips the whole intro as before. */
+/* Group shots own the formation until the next cut, then return the actors
+   to their battle positions. Roster indices and model object IDs differ. */
+extern s32 BtlChar_GetCount(void), Port_FusionConsumedActor(s32 actor);
+extern void Port_TeamShotPlace(int actor, Vec4 *pos, Vec4 *rot);
+#define PORT_TEAM_SHOT_MAX 16
+static struct {
+    s32 actor;
+    Vec4 pos, rot;
+} sPortTeamShot[PORT_TEAM_SHOT_MAX];
+
+/* The draw pass owns the model visibility bit and applies this only during
+   the group shot. KO and other simulation flags retain their combat values. */
+s32 Port_TeamShotVisibility(s32 actor) {
+    s32 i;
+    if (!sPortTeamShotCount) return -1;
+    for (i = 0; i < sPortTeamShotCount; i++) {
+        if (sPortTeamShot[i].actor == actor) return 1;
+    }
+    return 0;
+}
+
+static int Port_TeamShotEnabled(void) {
+    extern int Port_NetActive(void), BattleReplay_IsActive(void);
+    extern int Port_TagTourActive(void),BtlSeq_GetState(void);
+    return (Battle_GetMode() == 0 || (Port_TagTourActive() && BtlSeq_GetState()==1)) && !Port_StoryActive() &&
+           !Port_NetActive() && !BattleReplay_IsActive();
+}
+
+static void Port_TeamShotEnd(void) {
+    s32 i;
+    if (!sPortTeamShotCount) return;
+    for (i = 0; i < sPortTeamShotCount; i++) {
+        s32 actor = sPortTeamShot[i].actor;
+        Port_TeamShotPlace(actor, &sPortTeamShot[i].pos, &sPortTeamShot[i].rot);
+        Port_StoryCommitSampledRoot(actor);
+    }
+    sPortTeamShotCount = 0;
+    BtlFacade_ClearFixedCamera();
+}
+
+static int Port_TeamShotStart(s32 team, s32 lead, int victory) {
+    s32 actors[PORT_TEAM_SHOT_MAX], n = 0, i;
+    f32 height = 1.f, width = 0.f, offset, baseY, distance;
+    Vec4 center, facing, eye, rot = {0, 0, 0, 1};
+    Port_TeamShotEnd();
+    if (!Port_TeamShotEnabled()) return 0;
+    for (i = 0; i < BtlChar_GetCount() && n < PORT_TEAM_SHOT_MAX; i++) {
+        s32 obj = Port_FighterObjId(i);
+        if (obj >= 0 && Port_Team(i) == team && !Port_FusionConsumedActor(i)) {
+            f32 h = BtlCharApi_GetHeight(obj);
+            actors[n++] = i;
+            width += h;
+            if (h > height) height = h;
+        }
+    }
+    if (n < 2) return 0;
+
+    if (BtlStage_GetStartPlace(Port_Team(lead) == 0 ? 0 : 1,
+                              &center, &facing, 0) < 0) {
+        BtlCharApi_GetPos(Port_FighterObjId(lead), &center);
+        BtlCharApi_GetRot(Port_FighterObjId(lead), &facing);
+    }
+    baseY = center.y;
+    offset = -width * .5f;
+    for (i = 0; i < n; i++) {
+        s32 actor = actors[i], obj = Port_FighterObjId(actor);
+        f32 h = BtlCharApi_GetHeight(obj);
+        Vec4 pos = center;
+        sPortTeamShot[i].actor = actor;
+        BtlCharApi_GetPos(obj, &sPortTeamShot[i].pos);
+        BtlCharApi_GetRot(obj, &sPortTeamShot[i].rot);
+        offset += h * .5f;
+        pos.x += cosf(facing.y) * offset;
+        pos.z -= sinf(facing.y) * offset;
+        offset += h * .5f;
+        if (BtlStage_IsReady()) {
+            StgGroundHit hit;
+            Vec4 probe = pos;
+            probe.y -= height * 12.f + 100.f;
+            if (BtlStage_ProbeGround(-1, &probe, &hit) >= 0 &&
+                hit.y > probe.y + 1.f && fabsf(hit.y - baseY) < height * 1.5f)
+                pos.y = hit.y;
+        }
+        Port_TeamShotPlace(actor, &pos, &facing);
+        Port_StoryCommitSampledRoot(actor);
+        if (victory) BtlCtrl_StartWinPose(actor);
+        else BtlCtrl_StartEntrance(actor);
+    }
+    sPortTeamShotCount = n;
+    eye = center;
+    distance = width * .65f + height * .8f;
+    eye.x += sinf(facing.y) * distance;
+    eye.z += cosf(facing.y) * distance;
+    eye.y = baseY - height * .68f;
+    rot.y = atan2f(center.x - eye.x, center.z - eye.z);
+    rot.x = atan2f(eye.y - (baseY - height * .48f), distance);
+    BtlFacade_SetFixedCamera(&eye, &rot);
+    return 1;
+}
+
+/* Additional teams get one turn each. The two native speakers keep their lines. */
 #define PORT_INTRO_TURN 20
 static s32 sPortIntroQ[16], sPortIntroN, sPortIntroSplit, sPortIntroAt, sPortIntroCur, sPortIntroBack, sPortIntroLine,
     sPortIntroVoice;
@@ -916,8 +1094,21 @@ static void Port_IntroQueue(BtlSeqTalkCtx *ctx) {
     extern s32 BtlChar_GetCount(void);
     extern s32 Port_Team(s32 i);
     s32 k, pass;
+    unsigned seen = 0;
 
     sPortIntroN = sPortIntroAt = 0;
+    if (Port_TeamShotEnabled()) {
+        seen = (1u << Port_Team(ctx->side[0])) | (1u << Port_Team(ctx->side[1]));
+        sPortIntroSplit = 0;
+        for (k = 2; k < BtlChar_GetCount() && sPortIntroN < 16; k++) {
+            s32 team = Port_Team(k);
+            if ((u32)team < 16 && !(seen & (1u << team))) {
+                seen |= 1u << team;
+                sPortIntroQ[sPortIntroN++] = k;
+            }
+        }
+        return;
+    }
     for (pass = 0; pass < 2; pass++) {
         for (k = 2; k < BtlChar_GetCount() && sPortIntroN < 16; k++) {
             if ((Port_Team(k) == Port_Team(ctx->side[0])) == (pass == 0)) {
@@ -950,7 +1141,7 @@ static void Port_IntroEnd(void) {
 
     for (k = 2; k < BtlChar_GetCount(); k++) {
         BtlCtrl_EndEntrance(k);
-        BtlObj_SetSubState(BtlObj_Get(k), 0, -1);
+        BtlObj_SetSubState(BtlObj_Get(Port_FighterObjId(k)), 0, -1);
     }
 }
 #endif
@@ -970,12 +1161,13 @@ s32 BtlSeqIntroTalk_PreUpdate(BtlSeqTalkCtx *ctx) {
     }
     Port_IntroDivert(ctx);
     if (ctx->step == PORT_INTRO_TURN) {
-        BtlSeqObj *obj = BtlObj_Get(sPortIntroCur);
+        BtlSeqObj *obj = BtlObj_Get(Port_FighterObjId(sPortIntroCur));
 
         sPortIntroLine = rand() % 2;
         BtlCtrl_StartEntrance(sPortIntroCur);
         Ramp_Start(&ctx->timer, 10.0f, 0.0f, 1.0f);
-        DemoCam_PlayObjAnim(sPortIntroCur, 0);
+        if (!Port_TeamShotStart(Port_Team(sPortIntroCur), sPortIntroCur, 0))
+            DemoCam_PlayObjAnim(Port_FighterObjId(sPortIntroCur), 0);
         Voice_PlayChara(sPortIntroVoice, obj->chara, sPortIntroLine);
         BtlObj_SetSubState(obj, 2, sPortIntroLine);
         ctx->step = PORT_INTRO_TURN + 1;
@@ -986,6 +1178,9 @@ s32 BtlSeqIntroTalk_PreUpdate(BtlSeqTalkCtx *ctx) {
     case 0:
         BtlCtrl_StartEntrance(ctx->side[0]);
         Ramp_Start(&ctx->timer, 10.0f, 0.0f, 1.0f);
+#ifdef PORT
+        if (!Port_TeamShotStart(Port_Team(ctx->side[0]), ctx->side[0], 0))
+#endif
         DemoCam_PlayObjAnim(ctx->side[0], 0);
         Voice_PlayChara(ctx->side[0], ctx->chara[0], ctx->line[0]);
         BtlObj_SetSubState(BtlObj_Get(BattleSide_GetObjId(ctx->side[0])), 2, ctx->line[0]);
@@ -994,6 +1189,9 @@ s32 BtlSeqIntroTalk_PreUpdate(BtlSeqTalkCtx *ctx) {
     case 2:
         BtlCtrl_StartEntrance(ctx->side[1]);
         Ramp_Start(&ctx->timer, 10.0f, 0.0f, 1.0f);
+#ifdef PORT
+        if (!Port_TeamShotStart(Port_Team(ctx->side[1]), ctx->side[1], 0))
+#endif
         DemoCam_PlayObjAnim(ctx->side[1], 0);
         Voice_PlayChara(ctx->side[1], ctx->chara[1], ctx->line[1]);
         BtlObj_SetSubState(BtlObj_Get(BattleSide_GetObjId(ctx->side[1])), 2, ctx->line[1]);
@@ -1037,7 +1235,7 @@ s32 BtlSeqIntroTalk_Update(BtlSeqTalkCtx *ctx) {
         if (Voice_IsStopped(sPortIntroVoice) || Ramp_Step(&ctx->timer)) {
             ScrXfade_RequestCapture();
             ScrXfade_Start(1, 1.0f);
-            BtlObj_SetSubState(BtlObj_Get(sPortIntroCur), 0, -1);
+            BtlObj_SetSubState(BtlObj_Get(Port_FighterObjId(sPortIntroCur)), 0, -1);
             ctx->step = sPortIntroBack;
             Port_IntroDivert(ctx); /* (the next member's turn, if one is due) */
         }
@@ -1103,6 +1301,7 @@ s32 BtlSeqIntroTalk_Exit(BtlSeqTalkCtx *ctx) {
     if (Battle_GetMode() != 1) {
 #ifdef PORT
         st_scene_end();
+        Port_TeamShotEnd();
 #endif
         DemoCam_Stop();
         BtlCtrl_EndEntrance(ctx->side[0]);
@@ -1129,6 +1328,14 @@ s32 BtlSeqIntroTalk_Skip(BtlSeqTalkCtx *ctx) {
 #ifdef PORT
 /* An ordinary team ending must frame a real remaining actor, not a partner
    hidden by fusion. Keep native/Story/network casting and voice channels. */
+static int Port_EndingIsVictory(void) {
+    extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
+    if (Port_ModSelectMulti() && Port_ModSelectWinningTeam() >= 0)
+        return 1;
+    if (Port_TeamShotEnabled() && BtlChar_GetCount() > 2)
+        return 1;
+    return BattleResult_IsPlayerWin();
+}
 static int sPortEndingVoice;
 static int Port_EndingActor(int side,int winner){
  extern int BtlChar_GetCount(void),Port_Team(int),Port_FusionConsumedActor(int),BtlCharApi_GetHp(int),Port_ModSelectMulti(void),Port_ModSelectWinningTeam(void),Port_NetActive(void),BattleReplay_IsActive(void),Port_FighterObjId(int);
@@ -1141,29 +1348,6 @@ static int Port_EndingActor(int side,int winner){
  for(i=0;i<n;i++)if(Port_Team(i)==team&&!Port_FusionConsumedActor(i))return i;
  return side;
 }
-static int Port_TeamVictoryPose(void) {
-    extern int Port_ModSelectPlanCount(void), Port_Team(int);
-    int count = Port_ModSelectPlanCount();
-    if (count <= 2 || Port_StoryActive() || Port_NetActive() || BattleReplay_IsActive()) return 0;
-    if (Port_ModSelectMulti()) return Port_ModSelectWinningTeam() >= 0;
-    int team = Port_Team(BattleResult_GetWinnerSide());
-    int members = 0;
-    for (int i = 0; i < BtlChar_GetCount(); ++i)
-        if (Port_Team(i) == team) ++members;
-    return members > 2;
-}
-static int Port_ShowWinner(void) {
-    return BattleResult_IsPlayerWin() || Port_TeamVictoryPose();
-}
-static void Port_StartVictoryPoses(int lead) {
-    extern int Port_Team(int), Port_FusionConsumedActor(int), Port_FighterObjId(int);
-    BtlCtrl_StartWinPose(lead);
-    if (!Port_TeamVictoryPose()) return;
-    for (int i = 0; i < BtlChar_GetCount(); ++i)
-        if (i != lead && Port_Team(i) == Port_Team(lead) && !Port_FusionConsumedActor(i)
-            && BtlCharApi_GetHp(Port_FighterObjId(i)) > 0)
-            BtlCtrl_StartWinPose(i);
-}
 static int Port_EndingObject(int actor){extern int Port_FighterObjId(int);return actor>=2?Port_FighterObjId(actor):BattleSide_GetObjId(actor);}
 #endif
 
@@ -1175,7 +1359,7 @@ s32 BtlSeqWinTalk_Setup(BtlSeqTalkCtx *ctx) {
     {extern int Port_StoryHumanActor(void);if(Port_StoryActive()&&!BattleResult_IsPlayerWin()){int human=Port_StoryHumanActor();if(human>=0)loser=human;}}
 #endif
 #ifdef PORT
-    sPortEndingVoice=Port_ShowWinner()?winner:loser;
+    sPortEndingVoice=Port_EndingIsVictory()?winner:loser;
     {int original=winner;winner=Port_EndingActor(winner,original);loser=Port_EndingActor(loser,original);}
 #endif
     BtlSeqObj *winObj = BtlObj_Get(
@@ -1195,11 +1379,13 @@ s32 BtlSeqWinTalk_Setup(BtlSeqTalkCtx *ctx) {
 );
     u8 *loseTbl = loseObj->talkTbl;
 
-    #ifdef PORT
-        if (Port_ShowWinner()) {
+    if (
+#ifdef PORT
+        Port_EndingIsVictory()
 #else
-        if (BattleResult_IsPlayerWin()) {
+        BattleResult_IsPlayerWin()
 #endif
+    ) {
         if (winTbl == NULL || loseTbl == NULL || BtlCharApi_HasMemberUnk70(
 #ifdef PORT
  Port_EndingObject(winner)
@@ -1302,23 +1488,25 @@ s32 BtlSeqWinTalk_PreUpdate(BtlSeqTalkCtx *ctx) {
 #endif
     switch (ctx->step) {
     case 0:
-        #ifdef PORT
-        if (Port_ShowWinner()) {
-#else
-        if (BattleResult_IsPlayerWin()) {
-#endif
-            #ifdef PORT
-            Port_StartVictoryPoses(ctx->side[0]);
-#else
-            BtlCtrl_StartWinPose(ctx->side[0]);
-#endif
-            DemoCam_PlayObjAnim(
+        if (
 #ifdef PORT
- Port_EndingObject(ctx->side[0]),
+            Port_EndingIsVictory()
 #else
- ctx->side[0],
+            BattleResult_IsPlayerWin()
 #endif
- 1);
+        ) {
+            BtlCtrl_StartWinPose(ctx->side[0]);
+#ifdef PORT
+            {
+                extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
+                s32 team = Port_ModSelectMulti() ? Port_ModSelectWinningTeam() : -1;
+                if (team < 0) team = Port_Team(ctx->side[0]);
+                if (!Port_TeamShotStart(team, ctx->side[0], 1))
+                    DemoCam_PlayObjAnim(Port_EndingObject(ctx->side[0]), 1);
+            }
+#else
+            DemoCam_PlayObjAnim(ctx->side[0], 1);
+#endif
             DemoCam_SetScaleHeight(1);
         } else {
             BtlCtrl_StartLosePose(ctx->side[0]);
@@ -1557,6 +1745,7 @@ extern s32 BtlSeq_TickClocksExt(void) __asm__("BtlSeq_TickClocks");
 extern void Port_Dbg2(const char *what, int a, int b); /* port/src/plat_stub.c (the experiment's tool) */
 extern s32 BtlChar_GetCount(void);
 extern s32 Port_Team(s32 i); /* btl_char_flag_opp.c */
+#include "grand_individual.h"
 extern int Port_TagTourActive(void);
 #define PORT_ENDDBG(n) (Port_Dbg2("the fight ends by rule", n, (int)result->reason), Port_Dbg2("the fight ends: winner (1 player 1, 2 player 2) / fighters", (int)result->winner, BtlChar_GetCount()))
 #include "mod_select.h"
@@ -1620,10 +1809,21 @@ s32 BtlSeq_CheckBattleEnd(void) {
         return 0;
     }
 #ifdef PORT
+    {extern void Port_ScenarioDaimaoTick(int,int);extern int Port_ScenarioDaimaoPending(void),BtlCharApi_GetHpMax(int);
+     if(Port_ScenarioDaimaoPending()&&BtlCharApi_GetHp(0)>0){
+        Port_ScenarioDaimaoTick(BtlCharApi_GetHp(1),BtlCharApi_GetHpMax(1));
+     }}
     {extern int Port_ScenarioIndependentTeams(void),Port_ScenarioObjectiveEnd(const int*,int);
      if(Port_ScenarioIndependentTeams()){int hp[16],i,n=BtlChar_GetCount(),verdict;if(n>0&&n<=16){for(i=0;i<n;i++)hp[i]=BtlCharApi_GetHp(i);verdict=Port_ScenarioObjectiveEnd(hp,n);if(verdict){result->winner=verdict;result->reason=BTL_REASON_KO;return 1;}}}}
 #endif
     timeUp = BtlSeq_TickClocksExt();
+#ifdef PORT
+    if(Grand_Count())timeUp=0;
+#endif
+#ifdef PORT
+    {extern int Port_ScenarioDaimaoPending(void);
+     if(!timeUp&&Port_ScenarioDaimaoPending()&&BtlCharApi_GetHp(0)>0&&BtlCharApi_GetHp(1)<=0)return 0;}
+#endif
 #ifdef PORT
     if(Port_StoryEndPending()&&!timeUp)return 0;
 #endif
@@ -1646,6 +1846,16 @@ s32 BtlSeq_CheckBattleEnd(void) {
         for(i=0;i<BtlChar_GetCount();i++)if(BtlCtrl_TestFlag7(i)&&BtlCharApi_GetHp(i)>0){
             BtlCtrl_LowerHp(i,BtlCtrl_GetActiveMember(i),0.0f);
             Port_Dbg2("tag tournament: ring-out fighter / team",i,Port_Team(i));
+        }
+        if(Grand_Count()){
+            int alive=0,count=BtlChar_GetCount();
+            if(count!=Grand_Count())return 0;
+            for(i=0;i<count;i++)if(!BtlCtrl_TestFlag7(i) && BtlCharApi_GetHp(i)>0)alive|=1<<i;
+            int verdict=Grand_CheckAlive(alive);
+            if(!verdict)return 0;
+            result->winner=verdict;
+            result->reason=BTL_REASON_KO;
+            return 1;
         }
      } else {
 #endif
@@ -1947,6 +2157,8 @@ s32 BtlSeqEnd_Update(BtlSeqWaitCtx *ctx) {
 s32 BtlSeqEnd_Exit(BtlSeqWaitCtx *ctx) {
 #ifdef PORT
     st_scene_end(); /* Native1.2s wait has finished; its1s fade is opaque. */
+    /* Keep the winning lineup and camera underneath the result menu. */
+    Port_TeamShotEnd();
 #endif
     if (DemoCam_IsInUse()) {
         DemoCam_Stop();
@@ -1990,9 +2202,6 @@ s32 BtlSeqFinish_PreUpdate(BtlSeqWaitCtx *ctx) {
 s32 BtlSeqFinish_Update(BtlSeqWaitCtx *ctx) {
     if (Ramp_Step(&ctx->timer)) {
         if (Battle_GetMode() != 8 && BattleResult_HasWinner()) {
-#ifdef PORT
-            if (Port_ModSelectMulti() && !Port_TeamVictoryPose()) return 6;
-#endif
             return 5;
         }
         return 6;

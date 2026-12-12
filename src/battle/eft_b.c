@@ -1265,7 +1265,19 @@ static void charge_storm_load(void){
  fclose(f);
 }
 extern int Port_GroundChargeSkyLevel(void),Battle_GetStage(void);
+extern void IslandBoltsStart(void), IslandBoltsStop(void), IslandBoltsTick(void), IslandBoltsRender(void);
+extern int PortStages_GrandTournamentIsland(void);
+#define Port_ChargeBoltsBind IslandPrivate_Port_ChargeBoltsBind
+#define Port_ChargeBoltsUpdate IslandPrivate_Port_ChargeBoltsUpdate
+#define Port_ChargeBoltsDraw IslandPrivate_Port_ChargeBoltsDraw
 extern int Port_StoryActive(void);
+extern int Port_GroundStageMaterial(int);
+extern int PortStages_ImportedArena(int);
+int Port_GeroUsesRuinedLightning(void) {
+    int stage = Battle_GetStage();
+    return stage == 42 || ((stage == 39 || PortStages_ImportedArena(stage) == 3) &&
+                           Port_GroundStageMaterial(stage) == 1);
+}
 extern const char *Port_FileRoot(void);
 extern void EftMesh_SetColor(void *, u8, u8, u8, u8);
 extern void Port_ChargeBoltsBind(void *);
@@ -1281,6 +1293,9 @@ static u8 sRuinedSkyData[CHARGE_SKY_BYTES] __attribute__((aligned(16)));
 static u8 sRuinedMeshData[CHARGE_MESH_BYTES] __attribute__((aligned(16)));
 static u8 sRuinedBoltData[CHARGE_BOLT_BYTES] __attribute__((aligned(16)));
 static EftStageScroll sRuinedSky __attribute__((aligned(16)));
+extern unsigned gGsFrame;
+extern void Port_GroundTrace(const char *, int, int, int, int);
+static int sRuinedWasVisible;
 
 /* Read only the three authenticated blocks from the original local stage.
    Both effects share this result and the same intensity ramp. */
@@ -1291,8 +1306,9 @@ static void charge_ruined_load(void) {
 
     sRuinedSky.enabled = 0;
     Port_ChargeBoltsBind(NULL);
-    if (!sChargeSkySheet || Port_StoryActive() || Battle_GetStage() == 15 ||
-        BtlScene_GetPackEntrySize(BtlScene_GetStageData(), 0xE) > 0) {
+    if (Battle_GetStage()==PortStages_GrandTournamentIsland()) { IslandBoltsStart(); return; }
+    if ((!sChargeSkySheet && Battle_GetStage()!=42) || Port_StoryActive() || Battle_GetStage() == 15 ||
+        (Battle_GetStage()!=42 && BtlScene_GetPackEntrySize(BtlScene_GetStageData(), 0xE) > 0)) {
         return;
     }
     written = snprintf(path, sizeof(path), "%s/pak3us1/01156.bin", Port_FileRoot());
@@ -1326,6 +1342,8 @@ static void charge_ruined_load(void) {
     EftMesh_SetClip(sRuinedSky.model, 1);
     Port_ChargeBoltsBind(sRuinedBoltData);
     sRuinedSky.enabled = 1;
+    Port_GroundTrace("ruined-bind(stage,sky,mesh,bolts)", Battle_GetStage(),
+                     CHARGE_SKY_BYTES, CHARGE_MESH_BYTES, CHARGE_BOLT_BYTES);
 }
 
 static int charge_ruined_level(void) {
@@ -1345,6 +1363,9 @@ void EftStageScroll_Init(void) {
 /* Task term. */
 void EftStageScroll_Term(void) {
 #ifdef PORT
+    IslandBoltsStop();
+#endif
+#ifdef PORT
     sRuinedSky.enabled = 0;
     Port_ChargeBoltsBind(NULL);
     sChargeSkySheet=0;if(sChargeStormData){BtlPool_Free(BtlPool_GetCurrent(),sChargeStormData);sChargeStormData=0;}memset(&sChargeStormTex,0,sizeof(sChargeStormTex));
@@ -1358,9 +1379,15 @@ void EftStageScroll_Update(void) {
 #ifdef PORT
     int ruined = BtlStage_IsReady() ? charge_ruined_level() : 0;
     int stopped = BtlScene_IsTimeStopped() || (Battle_GetWork()->flags & EFTB_BATTLE_PAUSE);
-    Port_ChargeBoltsUpdate(ruined, stopped);
+    if ((ruined > 0) != sRuinedWasVisible) {
+        sRuinedWasVisible = ruined > 0;
+        Port_GroundTrace("ruined-ramp(stage,frame,level,max)", Battle_GetStage(),
+                         gGsFrame, ruined, Port_GroundChargeStormLevel());
+    }
+    if (Battle_GetStage()==PortStages_GrandTournamentIsland()) { if(!stopped) IslandBoltsTick(); }
+    else Port_ChargeBoltsUpdate(ruined, stopped);
     if (ruined && !stopped) {
-        sRuinedSky.offX += sRuinedSky.speed * (1.f + 0.015f * ruined);
+        sRuinedSky.offX += sRuinedSky.speed * (1.f + (Battle_GetStage()==42?.09f:.015f) * ruined);
         if (sRuinedSky.offX >= sRuinedSky.size) sRuinedSky.offX -= sRuinedSky.size;
     }
 #endif
@@ -1374,8 +1401,8 @@ void EftStageScroll_Update(void) {
         return;
     }
 #ifdef PORT
-    {int level=sChargeSkySheet && (Port_StoryActive() || Battle_GetStage() == 15)
-                   ? Port_GroundChargeSkyLevel() : 0;float speed=gEftStageScroll->speed*(1.f+(float)level*.015f);
+    {int level=sChargeSkySheet && (Port_StoryActive() || Battle_GetStage() == 15 || Battle_GetStage()==42)
+                   ? Port_GroundChargeSkyLevel() : 0;float speed=gEftStageScroll->speed*(1.f+(float)level*(Battle_GetStage()==42?.09f:.015f));
      /* A uniform sheet has no moving detail: preserve its native appearance. */
      {static int lastStage=-1,lastLevel=-1;int stage=Battle_GetStage();if(stage!=lastStage||(level>0)!=(lastLevel>0)){extern void Port_GroundTrace(const char*,int,int,int,int);Port_GroundTrace("sky(stage,verified,level,speedx10000)",stage,sChargeSkySheet,Port_GroundChargeSkyLevel(),(int)(speed*10000.f));lastStage=stage;lastLevel=level;}}
      gEftStageScroll->offX+=gEftStageScroll->dirX*speed;
@@ -1412,7 +1439,8 @@ void EftStageScroll_DrawStub(void) {
 #ifdef PORT
     if (gBtlCamView && EftStage_IsDrawOn() &&
         !(Battle_GetWork()->flags & 0x0080000000000000ULL)) {
-        Port_ChargeBoltsDraw(charge_ruined_level());
+        if (Battle_GetStage()==PortStages_GrandTournamentIsland()) IslandBoltsRender();
+        else Port_ChargeBoltsDraw(charge_ruined_level());
     }
 #endif
 }
@@ -1466,7 +1494,8 @@ void EftStageScroll_Draw(void) {
             int alpha = level * 128 / 225;
             if (alpha > 128) alpha = 128;
             stage_scroll_upload(&sRuinedSky.tex, 1, 0);
-            EftMesh_SetColor(sRuinedSky.model, 128, 128, 128, (u8)alpha);
+            if (Battle_GetStage()==42) EftMesh_SetColor(sRuinedSky.model, 128, 112, 62, (u8)(alpha*3/4));
+            else EftMesh_SetColor(sRuinedSky.model, 128, 128, 128, (u8)alpha);
             EftMesh_SetUvScale(sRuinedSky.model, sRuinedSky.size);
             EftMesh_SetUvOfs(sRuinedSky.model, sRuinedSky.offX, 0.f);
             EftMesh_SetMtx(sRuinedSky.model, &m);
@@ -1521,9 +1550,10 @@ void EftStageScroll_Load(void) {
     texPack = file + (*(u32 *)(file + 0x18) / 4) * 4;
 #ifdef PORT
     {u32 t=*(u32*)(file+0x18),a=*(u32*)(file+0x1C),b=*(u32*)(file+0x20);
+     extern int PortStages_ImportedArena(int);
      int stage = Battle_GetStage();
      sChargeSkySheet = !(stage == 15 && Port_StoryActive()) && t<=a && a<=b && b<=16777216u
-         ? SS_Verified(stage,texPack,a-t,p,b-a) : 0;}
+         ? SS_Verified(PortStages_ImportedArena(stage)==1 ? 10 : (PortStages_ImportedArena(stage)==3 ? 39 : PortStages_ImportedArena(stage)==5 ? 11 : stage),texPack,a-t,p,b-a) : 0;}
 #endif
     gEftStageScroll->enabled = 1;
     EFTB_READ_INT(v, p);
@@ -1952,3 +1982,4 @@ void Port_EftGroundTriangle(EftBIVec*a,EftBIVec*b,EftBIVec*c,Vec4*ca,Vec4*cb,Vec
  EftMesh_QueueTri(a,b,c,ca,cb,cc,ua,ub,uc,opaque?0:1,0,tex!=0,opaque?-1:0,z,tex);
 }
 #endif
+

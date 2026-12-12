@@ -82,6 +82,10 @@ static int host_path(int port, const char *name, char *out, size_t size) {
     return 1;
 }
 
+#if defined(_WIN32) && !defined(__ANDROID__)
+#include "pc_autosave_storage.inc"
+#endif
+
 int func_002A1A48(void) { return 0; } /* sceMcInit */
 
 /* sceMcGetInfo: the outputs are filled when the request completes. */

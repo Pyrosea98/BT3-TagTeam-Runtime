@@ -47,6 +47,13 @@ static long sLargest; /* the largest added stage file */
 static char sDir[256]; /* the folder the stages are in (plat_extras.c) */
 static char sFiles[PORT_STAGE_MAX][128];
 
+int PortStages_IsOtherWorldTournament(int id) {
+    int index = id - PORT_STAGE_FIRST;
+
+    return index >= 0 && index < gPortExtraStageCount &&
+           strcmp(sFiles[index], "Other_World_Tournament.unk") == 0;
+}
+
 extern int PortExtras_Dir(const char *kind, const char *env, char *out, unsigned size);
 extern int PortExtras_Scan(const char *dir, const char *ext, char names[][128], int max);
 extern void PortExtras_NameFromFile(const char *file, char *name, unsigned size);
@@ -196,6 +203,32 @@ void PortStages_Init(void) {
     }
 }
 
+int PortStages_ImportedArena(int stage) {
+    int i;
+    for (i = 0; i < gPortExtraStageCount; ++i) {
+        const char *file = sFiles[i];
+        if (gPortExtraStages[i] != stage) {
+            continue;
+        }
+        if (strcmp(file, "Torneo_Antiguo.unk") == 0 || strcmp(file, "Torneo_Antiguo_Dia.unk") == 0) {
+            return 1;
+        }
+        if (strcmp(file, "Base_Patrulla_Roja.unk") == 0) return 2;
+        if (strcmp(file, "Laboratorio_Gero.unk") == 0) return 3;
+        if (strcmp(file, "Grand_Tournament_Island.unk") == 0) return 5;
+        if (strcmp(file, "Infierno_Daima.unk") == 0) return 4;
+        return 0;
+    }
+    return 0;
+}
+
+const char *PortStages_File(int stage) {
+    for (int i = 0; i < gPortExtraStageCount; ++i) {
+        if (gPortExtraStages[i] == stage) return sFiles[i];
+    }
+    return "";
+}
+
 int PortStages_Count(void) {
     return gPortExtraStageCount;
 }
@@ -220,6 +253,14 @@ static int same_part2_file(const char *alias, const char *rel) {
 }
 
 /* The id of the added stage shown as `name` (its file name with spaces), or -1 when no such file is installed. */
+int PortStages_GrandTournamentIsland(void) {
+    for (int i = 0; i < gPortExtraStageCount; ++i) {
+        if (strcmp(sFiles[i], "Grand_Tournament_Island.unk") == 0)
+            return gPortExtraStages[i];
+    }
+    return -1;
+}
+
 int PortStages_Find(const char *name) {
     int i;
     for (i = 0; name != NULL && i < gPortExtraStageCount; i++) {
@@ -290,4 +331,31 @@ int Port_TestStage(void) {
 int Port_TestScreen(void) {
     const char *e = getenv("BT3_TEST_SCREEN");
     return e != NULL ? (int)strtol(e, NULL, 0) : -1;
+}
+
+/* The two imported tournament versions and the island share the World
+ * Tournament's launch physics. Arena contact is decided separately. */
+int PortStages_TournamentRecovery(void) {
+    extern int Battle_GetStage(void), BtlChar_IsStage4Or27(void);
+    int arena = PortStages_ImportedArena(Battle_GetStage());
+    return arena == 1 || arena == 5 || BtlChar_IsStage4Or27();
+}
+
+/* Return the native contact action. During the ready countdown a CPU may
+ * already move off its starting deck. Restore its own spawn before the bell. */
+int PortStages_IslandWaterAction(void) {
+    extern int Battle_GetStage(void), Battle_GetMode(void), Battle_GetAnnouncer(void);
+    extern int Port_Setting(const char *, int), BattleReplay_IsActive(void), Port_NetActive(void);
+    extern int Port_StoryActive(void), Port_ScenarioActive(void), BtlSeq_GetState(void);
+    extern unsigned int gBtlSeq;
+    int mode, enabled, state;
+    if (PortStages_ImportedArena(Battle_GetStage()) != 5 || !gBtlSeq) return 0;
+    mode = Battle_GetMode();
+    if (mode == 4) enabled = Battle_GetAnnouncer() == 5;
+    else if ((mode == 0 || mode == 6) && !BattleReplay_IsActive() && !Port_NetActive() &&
+             !Port_StoryActive() && !Port_ScenarioActive()) enabled = Port_Setting("match_ring_out",1);
+    else return 0;
+    if (!enabled) return 0;
+    state = BtlSeq_GetState();
+    return state == 3 ? 1 : state == 2 ? 2 : 0;
 }

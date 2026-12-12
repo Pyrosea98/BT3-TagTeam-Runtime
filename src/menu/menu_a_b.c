@@ -4,6 +4,7 @@
 #include "plat_beta8.h"
 #include "coop_selection.h"
 
+
 /* Small model-face portraits for the mod's added characters, used instead of the stock chip atlas (which
    carries a placeholder face/name for the added ids). Shared by every menu chip reel; the cache owns the
    relocated texture bundles for the life of the process. */
@@ -211,7 +212,14 @@ s32 Progress_Main(s32 arg) {
             gProgress->mode = 1;
             break;
         case 1:
+#if defined(PORT) && defined(_WIN32) && !defined(__ANDROID__)
+            {
+                extern int Port_EsenciaTitleMusic(void);
+                if (!Port_EsenciaTitleMusic()) Bgm_Play(MENU_BGM_TITLE);
+            }
+#else
             Bgm_Play(MENU_BGM_TITLE);
+#endif
             ret = Title_Run(1);
             Adx_StopAll();
             switch (ret) {

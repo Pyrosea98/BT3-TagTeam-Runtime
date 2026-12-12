@@ -630,6 +630,12 @@ s32 EftWater_AddBlastTrail(s32 objId, EftWaterBlast *rec) {
    technique (height * 0.05 * 1.2). Returns 0 and does nothing in split-screen or without the water task.
    The square root is assigned to the parameter itself (`speed`, which is why it lives in $f12, the register the
    parameter arrived in) and the scaled value to a second variable. */
+extern int PortStages_GrandTournamentIsland(void);
+extern int Battle_GetStage(void);
+static int IslandWaterStage(void) {
+    int id = PortStages_GrandTournamentIsland();
+    return id >= 0 && Battle_GetStage() == id;
+}
 s32 EftWater_AddSplashFor(s32 objId, EftEVec pos, u8 kind, f32 speed) {
     Vec4 at;
     f32 level;
@@ -639,12 +645,16 @@ s32 EftWater_AddSplashFor(s32 objId, EftEVec pos, u8 kind, f32 speed) {
     if (gEftDust == NULL) {
         return 0;
     }
-    if (Battle_IsSplitScreen()) {
+    if (Battle_IsSplitScreen() && !IslandWaterStage()) {
         return 0;
     }
     Vec4_Copy(&at, (Vec4 *)&pos);
     if (EftWater_GetSurfaceY(&level)) {
         at.y = level + -1.0f;
+    }
+    if (IslandWaterStage()) {
+        raw = fabsf(raw);
+        if (raw < 2.0f) raw = 2.0f;
     }
     speed = sqrtf(raw);
     scale = speed * 0.33f;
@@ -664,6 +674,12 @@ s32 EftWater_AddSplashFor(s32 objId, EftEVec pos, u8 kind, f32 speed) {
     return 1;
 }
 
+
+/* The tournament ends the bout at foot contact, before the body immersion flag can rise. */
+void IslandWaterRingSplash(int actor, float x, float y, float z, float speed) {
+    EftEVec at = {x, y, z, 1.0f};
+    EftWater_AddSplashFor(actor, at, EFT_WATER_SPLASH_CHAR, speed);
+}
 /* A full-size splash at a point (called by the stage code, 0x241DB4). Does nothing in split-screen. */
 s32 EftWater_AddSplashAt(EftEVec pos, f32 scale) {
     Vec4 at;

@@ -91,17 +91,15 @@ s32 BtlGame_IsReplay(void) {
 }
 
 /* Returns the menu tree for the battle: which = 0 the pause menu, 1 the result menu (modes 0 and 1 only). */
-#ifdef PORT
-static BtlMenu sTeamResult;
-static BtlMenuItem sTeamItems[6];
-#endif
-
 BtlMenu *PauseMenu_GetMenu(s32 which) {
     BtlMenu *menu = NULL;
 
 #ifdef PORT
     {extern int Port_StoryActive(void);
-     if(Port_StoryActive()&&which==0){
+     extern int Port_TagTourActive(void);
+     const int tournament=Port_TagTourActive() || Battle_GetMode()==4;
+     if(tournament && which==1)return NULL;
+     if((Port_StoryActive() || tournament) && which==0){
       static BtlMenu tree;static BtlMenuItem items[3];int n=0,i;
       if(tree.items==NULL){tree=gPauseMenuMode1;
        for(i=0;i<gPauseMenuMode1.count&&n<3;i++){BtlMenuItem it=gPauseMenuMode1.items[i];
@@ -150,11 +148,6 @@ BtlMenu *PauseMenu_GetMenu(s32 which) {
         case 0:
             if (!BattleReplay_IsActive()) {
                 menu = &gPauseMenuResultVersus;
-#ifdef PORT
-                extern int Port_ModSelectPlanCount(void);
-                if (sTeamResult.items && Port_ModSelectPlanCount() > 0)
-                    menu = &sTeamResult;
-#endif
             } else if (!BattleReplay_IsLoaded()) {
                 menu = &gPauseMenuResultReplayRec;
             } else {
@@ -191,6 +184,11 @@ s32 PauseMenu_SkillListFunc(BtlMenuEvent *ev) {
     if (ev->menu->state == BTL_MENU_STATE_ACTIVE) {
         BtlMenuList *list = &work->list[work->pad];
         u32 pad = gPad[work->pad].gameRepeat;
+#ifdef PORT
+        if (list->pages <= 0) {
+            return 0;
+        }
+#endif
         s32 last = list->pages - 1;
         s32 page = list->page;
         s32 move;
@@ -313,6 +311,9 @@ void PauseMenu_Reset(void) {
     BtlMenu_Reset(PauseMenu_GetMenu(0));
     BtlMenu_Reset(PauseMenu_GetMenu(1));
     gPauseMenuWhich = 0;
+#ifdef PORT
+    BtlMenu_SetScript(NULL);
+#endif
 }
 
 #ifdef PORT
@@ -343,8 +344,13 @@ void PauseMenu_Init(void) {
            "View Replay Data" (id 0x18) and "Save Replay Data" (id 0x17). Done on both copies at every battle start (the first time takes them
            out, later ones find nothing); the program is started afresh after a session, so offline has them. */
         extern int Port_NetActive(void);
-        if (Port_NetActive()) {
+        extern char *getenv(const char *);
+        const char *skin = getenv("BT3_ESENCIA_INTERFACE");
+        int online = Port_NetActive();
+        if (online || (skin && skin[0] == '1' && !skin[1])) {
             PauseMenu_PortRemove(&gPauseMenuResultVersus, 0xE);
+        }
+        if (online) {
             PauseMenu_PortRemove(&gPauseMenuResultVersus, 0x18);
             PauseMenu_PortRemove(&gPauseMenuResultVersus, 0x17);
         }
@@ -367,16 +373,6 @@ void PauseMenu_Init(void) {
         }
     }
 #endif
-#ifdef PORT
-    sTeamResult = gPauseMenuResultVersus;
-    sTeamResult.items = NULL;
-    if (sTeamResult.count <= 6) {
-        sTeamResult.items = sTeamItems;
-        for (int i = 0; i < sTeamResult.count; ++i)
-            sTeamItems[i] = gPauseMenuResultVersus.items[i];
-        PauseMenu_PortRemove(&sTeamResult, 0xE);
-    }
-#endif
     BtlMenu_Init();
 }
 
@@ -395,23 +391,24 @@ s32 PauseMenu_Update(s32 pad, s32 which) {
     gPauseMenuWhich = which;
     menu = PauseMenu_GetMenu(which);
 #ifdef PORT
+    if(menu==NULL){
+        Battle_GetWork()->flags &= ~BATTLE_FLAG_PAUSE;
+        BtlMenu_ClearActive();
+        BtlMenu_SetScript(NULL);
+        Adx_ResumeSeVoice();
+        return 0;
+    }
     {
-        extern void *Port_StoryUltimateText(void *, void *, int);
-        extern int Port_StoryActive(void);
-        extern int Port_StoryHumanActor(void);
-        extern s32 Port_FighterObjId(s32 actor);
-        s32 objId = BattleSide_GetObjId(pad);
-        PauseMenuObj *obj;
-
-        if (which == 0 && pad == 0 && Port_StoryActive()) {
-            s32 actor = Port_StoryHumanActor();
-            if (actor >= 0) {
-                s32 controlled = Port_FighterObjId(actor);
-                if (controlled >= 0) objId = controlled;
-            }
+        extern s32 Port_PauseFighterObjId(s32 pad);
+        s32 id = which == 0 && !BattleReplay_IsActive()
+            ? Port_PauseFighterObjId(pad) : BattleSide_GetObjId(pad);
+        extern int Port_TagTourObserving(void),Port_Spectated(int),Port_FighterObjId(int);
+        if(which==0 && Port_TagTourObserving()){
+            id=Port_FighterObjId(Port_Spectated(0));
+            if(id<0) id=BattleSide_GetObjId(0);
         }
-        obj = BtlObj_Get(objId);
-        BtlMenu_SetScript(Port_StoryUltimateText(obj, obj ? obj->skillText : NULL, 0));
+        PauseMenuObj *obj = id >= 0 ? BtlObj_Get(id) : NULL;
+        BtlMenu_SetScript(obj ? obj->skillText : NULL);
     }
 #else
     BtlMenu_SetScript(BtlObj_Get(BattleSide_GetObjId(pad))->skillText);
@@ -420,6 +417,9 @@ s32 PauseMenu_Update(s32 pad, s32 which) {
     if (BtlMenu_Update(which, NULL, menu, pad)) {
         Battle_GetWork()->flags &= ~BATTLE_FLAG_PAUSE;
         BtlMenu_ClearActive();
+#ifdef PORT
+        BtlMenu_SetScript(NULL);
+#endif
         Adx_ResumeSeVoice();
         return 0;
     }
@@ -453,6 +453,9 @@ s32 PauseMenu_Update(s32 pad, s32 which) {
             set(BTL_RESULT_ABORT, 0x400);
             break;
         case 0x14:
+#ifdef PORT
+            {extern void Port_TagTourSurrender(void);Port_TagTourSurrender();}
+#endif
             if (pad == 0) {
                 set(BTL_RESULT_ABORT, 0x20);
             } else {

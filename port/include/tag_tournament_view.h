@@ -1,9 +1,11 @@
 #ifndef TAG_TOURNAMENT_VIEW_H
 #define TAG_TOURNAMENT_VIEW_H
 /* Immutable game-to-render snapshot; no native pointers or gameplay mutation. */
+#include "grand_individual.h"
 struct TTBracketView {
  int active,round,match,flags,win_side;
  int sequence;
+ struct GrandGroupView individual;
  int team[17],entry_flags[17],count[17],human[17];
  int character[17][5],costume[17][5];
  int match_flags[16],entrant[16][2],next[16];

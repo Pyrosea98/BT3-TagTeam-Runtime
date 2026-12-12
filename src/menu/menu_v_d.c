@@ -758,6 +758,10 @@ void Shop_Update(void) {
                          : ((gPad[0].gameRepeat & PADG_DOWN) && (gPad[0].gameHeld & PADG_SQUARE)))
 
 /* Reads pad 0 for the current level. Leaving the shop writes 0 to *result. */
+#ifdef PORT
+static int shopNotice;
+static int shop_commit(int);
+#endif
 void Shop_Input(s32 *result) {
     if (!(gShop->flash[SHOP_FL_MAIN].flags & MFLASH_PAD)) {
         return;
@@ -932,6 +936,9 @@ void Shop_Input(s32 *result) {
         } else if (gPad[0].gamePressed & PADG_CROSS) {
             Shop_SetPlate(1, 1, 0, "fl_ok");
             if (Shop_CanBuy(SHOP_CUR_ITEM(0), gShop->items)) {
+                #ifdef PORT
+                shopNotice=0;
+#endif
                 gShop->cursor[SHOP_LV_CONFIRM] = 1;
                 Shop_SetPlate(4, 4, 0, "fl_on_start");
                 Flash_GotoLabel(&gShop->flash[SHOP_FL_CONFIRM], "fl_window_in", 1);
@@ -1103,21 +1110,33 @@ void Shop_Input(s32 *result) {
             switch (gShop->cursor[gShop->level]) {
             case 0:
                 if ((u32)gSaveData->money < (u32)gShop->items[SHOP_CUR_ITEM(0)].price) {
+                    #ifdef PORT
+                    shopNotice=2;
+#endif
                     SHOP_SAY(SHOP_LINE_NO_MONEY);
                     Snd_PlaySe(1, 7);
                 } else {
+#ifdef PORT
+                    if(!shop_commit(SHOP_CUR_ITEM(0))){Snd_PlaySe(1,7);break;}
+#endif
                     Shop_SetPlate(4, 4, 0, "fl_ok");
                     Flash_GotoLabel(&gShop->flash[SHOP_FL_BUY], "fl_get_in", 1);
                     Flash_GotoLabel(&gShop->flash[SHOP_FL_CONFIRM], "fl_window_out", 1);
                     gShop->item = SHOP_CUR_ITEM(0);
+#ifndef PORT
                     Save_AddItem(gShop->item);
                     gSaveData->money -= gShop->items[gShop->item].price;
+#endif
                     gShop->owned++;
                     gShop->percent = (f32)gShop->owned / (f32)gShop->total * 100.0f;
                     if (gShop->owned != 0 && gShop->percent == 0) {
                         gShop->percent = 1;
                     }
+#ifdef PORT
+                    gProgress->flags &= ~1; /* The current profile is already on disk. */
+#else
                     gProgress->flags |= 1;
+#endif
                     gShop->level = SHOP_LV_BOUGHT;
                     Snd_PlaySe(1, 1);
                 }
@@ -1281,11 +1300,76 @@ void Shop_UpdateSeq(void) {
     }
 }
 
+#ifdef PORT
+#include "shop_view.h"
+extern int PortA11y_Utf8(char *,int,const u16 *);
+extern int Port_PcSaveCommit(const void *);
+extern void Port_PcSaveSetView(int);
+extern s32 McCard_Checksum(u32 *,s32,s32);
+static int shopNotice;
+static int shop_commit(int id) {
+    SaveData next;
+    if (!Shop_CanBuy(id,gShop->items) || gShop->items[id].price<0 ||
+        gSaveData->money<gShop->items[id].price) return 0;
+    next=*gSaveData;
+    next.item[id]|=SAVE_ITEM_OWNED|SAVE_ITEM_NEW;
+    next.money-=gShop->items[id].price;
+    McCard_Checksum((u32 *)&next,SAVE_SIZE,1);
+    if (!Port_PcSaveCommit(&next)) { shopNotice=3; Port_PcSaveSetView(3); return 0; }
+    *gSaveData=next;
+    shopNotice=0;
+    Port_PcSaveSetView(6);
+    return 1;
+}
+static void shop_string(char *dst,int cap,u32 *pack,int index) {
+    if(pack && index>=0 && index+1<(int)(pack[1]>>2)) {
+        const u16 *line=(const u16 *)MPACK_AT(pack,index+1);
+        if(line && *line==0xfeff) PortA11y_Utf8(dst,cap,line);
+    }
+}
+static void shop_publish(void) {
+    ShopView v={0};
+    int collection=gShop->level==SHOP_LV_ALL || (gShop->level==SHOP_LV_HELP && gShop->cursor[3]==SHOP_LV_ALL);
+    ShopList *list=&gShop->list[collection];
+    int tab=list->tab,i,id=-1;
+    v.voice=-1;
+    if ((unsigned)gShop->voiceLine<2*SHOP_GUIDE_LINES && Voice_GetStat(0)!=MVOICE_IDLE) {
+        v.voice=gShop->voiceLine;
+        shop_string(v.speech,sizeof v.speech,gShop->msgText,v.voice);
+        for(char *p=v.speech;*p;p++)if(*p=='\n'||*p=='\r')*p=' ';
+    }
+    v.active=1;v.guide=gShop->guide;v.level=gShop->level;v.menu=gShop->cursor[0];v.choice=gShop->cursor[4];
+    v.pageWithSquare=(gPad[0].status==1); v.money=gSaveData->money;v.owned=gShop->owned;v.total=gShop->total;v.status=shopNotice;
+    if (tab>=0 && tab<4) {
+        v.tab=tab; v.count=list->count[tab];v.first=list->top[tab];v.selected=list->cur[tab];
+        for(i=v.first;i>=0 && i<v.count && i<v.first+list->rows && v.rows<7;i++){
+            int item=list->ids[tab][i],row=v.rows++;
+            v.has[row]=(gSaveData->item[item]&SAVE_ITEM_OWNED)!=0;
+            shop_string(v.labels[row],sizeof(v.labels[row]),gShop->itemText,collection&&!v.has[row]?350:item);
+            v.prices[row]=gShop->items[item].price;
+        }
+        if(v.selected>=0 && v.selected<v.count) id=list->ids[tab][v.selected];
+    }
+    if(v.level==SHOP_LV_HELP)id=gShop->helpItem;
+    if(v.level==SHOP_LV_BOUGHT)id=gShop->item;
+    if(id>=0 && id<SHOP_ITEM_MAX && (!collection || (gSaveData->item[id]&SAVE_ITEM_OWNED))){
+        u32 *help=(u32 *)MPACK_AT(gShop->res,25);
+        shop_string(v.item,sizeof(v.item),gShop->itemText,id);
+        shop_string(v.detail,sizeof(v.detail),(u32 *)MPACK_AT(help,5),id);
+        v.price=gShop->items[id].price;
+    }
+    Port_ShopPublish(&v);
+}
+#endif
+
 /* Runs the shop until its fade out is over. Returns 1, or 0 when the player left with the cancel button. */
 s32 Shop_Run(s32 section) {
     s32 result = 1;
 
     Shop_Init(section);
+#ifdef PORT
+    shopNotice=0; Bgm_Play(0xD48+65219);
+#endif
     ColorFade_StartIn(0, 0, 0, 0x14);
     while (1) {
         Gfx_BeginFrame();
@@ -1297,6 +1381,9 @@ s32 Shop_Run(s32 section) {
             Shop_UpdateSeq();
         }
         Shop_Draw();
+#ifdef PORT
+        shop_publish();
+#endif
         ColorFade_Draw();
         Gfx_EndFrame(1);
         Dma_Flush();
@@ -1331,6 +1418,9 @@ s32 Shop_Run(s32 section) {
             Shop_Input(&result);
         }
     }
+    #ifdef PORT
+    Port_ShopPublish(NULL);
+    #endif
     Shop_Term();
     Dma_ResetBuffers();
     return result;

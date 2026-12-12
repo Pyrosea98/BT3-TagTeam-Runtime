@@ -10,6 +10,8 @@
  * The fighter is read at its offsets (include/battle/btl_char_member.h: BtlMemberChr, BtlMember, BtlMemberGauge);
  * the port's files do not include the game's headers.
  */
+#include "grand_individual.h"
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -45,7 +47,6 @@ extern FpHud GAME_PTR gHud; /* include/battle/hud_a.h; read only while this batt
 extern void GAME_PTR BtlChar_FindBySide(int side);
 extern int BtlCharApi_GetChara(int objId);
 extern int BtlChar_TestFlag(void GAME_PTR chr, unsigned n);
-extern unsigned Port_HudPotaraFlags(int actor);
 #define CHR_POWERED_UP 6
 
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size); /* plat_file.c */
@@ -175,7 +176,7 @@ static void read_revive_rings(FpState*st){
  extern float BtlCharApi_GetGroundY(int);extern void*BtlChar_GetPos(void*);
  static float circle[25][2];static int made;int i,j,q,radius,height,speed;float phase,wave;
  {extern int Port_StoryActive(void);if(Port_StoryActive())return;}
- if(!Port_Setting("revive_enabled",1)||!Port_Setting("show_revive_ring",1)||Port_NetActive()||BattleReplay_IsActive())return;
+ if(Grand_Count()||!Port_Setting("revive_enabled",1)||!Port_Setting("show_revive_ring",1)||Port_NetActive()||BattleReplay_IsActive())return;
  if(!made){for(j=0;j<25;j++){float angle=j*6.283185307f/24;circle[j][0]=cosf(angle);circle[j][1]=sinf(angle);}made=1;}
  radius=Port_Setting("revive_radius",80);if(radius<5)radius=5;if(radius>400)radius=400;
  height=Port_Setting("revive_ring_wave_height",8);if(height<0)height=0;if(height>40)height=40;
@@ -205,7 +206,6 @@ static void read_actors(FpState *st){
   a->team=Port_Team(i);
   if(!c||(i>=2&&Port_FightConsumed(i-2)))continue;m=(uint8_t GAME_PTR)BtlMember_GetActive(c);if(!m||!rd(m,8)||rd(m,0x40)<=0)continue;
   a->present=1;a->chara=rd(m,0);a->costume=rd(m,4);a->hp=rd(m,0x40);a->hpMax=rd(m,0x44);a->ki=rd(m,0x4c);a->kiMax=rd(m,0x50);
-  a->potaraIcons=Port_HudPotaraFlags(i);
   a->blast=rd(m,0x54);a->blastMax=rd(m,0x58);a->maxPower=rd(m,0x5c);a->poweredUp=BtlChar_TestFlag(c,6);a->player=Port_TargetHuman(i)?rd(c,4)+1:0;a->team=Port_Team(i);a->fusionSeconds=Port_FusionClockSeconds(i);a->fusionMove=a->fusionAttack=-1;a->fusionSwap=0;
   {extern int Port_FusionControlPads(int,int*,int*),Port_FusionControlSeconds(int);if(Port_FusionControlPads(i,&a->fusionMove,&a->fusionAttack)){a->player=a->fusionAttack+1;a->fusionSwap=Port_FusionControlSeconds(i);}}
 
@@ -297,3 +297,4 @@ int PortPanels_Read(FpState *out) {
     }
     return 0;
 }
+

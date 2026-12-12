@@ -1475,6 +1475,11 @@ void PortFp_Run(int detail) {
         put64be(&all, sComp[c]);
         compDiffers[c] = sComp[c] != kFpComp[c];
     }
+    {
+        extern const char *Port_MapProfileActive(void); /* plat_fcache.c */
+        const char *profile = Port_MapProfileActive();
+        if (profile != NULL) sha_put(&all, profile, strlen(profile));
+    }
     sMain = sha_end(&all);
     sOriginal = sMain == kFpMain;
     if (changed) {

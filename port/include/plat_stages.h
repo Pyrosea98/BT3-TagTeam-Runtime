@@ -11,11 +11,15 @@
 #define PORT_STAGE_MAX 128    /* recomp: manifest-backed maps; no legacy 64-bit/unlock ceiling */
 
 void PortStages_Init(void); /* reads the manifest (or the BT3_EXTRA_STAGES fallback); once */
+int PortStages_ImportedArena(int stage); /* 1 ancient tournament, 2 Red Ribbon base */
 int PortStages_Count(void);
+const char *PortStages_File(int stage); /* manifest filename, or an empty string */
 const char *PortStages_Name(int index); /* the display name of the index-th added map */
 /* 1 if `id` is one of the stages added from outside the disc (not one of the disc's own, which in the Beta8
    image include 0x27..0x29). */
 int Port_IsAddedStage(int id);
+int PortStages_IsOtherWorldTournament(int id);
+int PortStages_GrandTournamentIsland(void);
 /* 1 if the file the game asks for (its path under the data root, e.g. "pzs3us1/00404.bin") is served from
    somewhere else; `out` gets the replacement path (under the data root, or absolute). */
 int PortStages_Alias(const char *rel, char *out, unsigned n);

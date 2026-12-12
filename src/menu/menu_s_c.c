@@ -1,4 +1,8 @@
 #include "common.h"
+#ifdef PORT
+#include "ultimate_deck.h"
+#include "sys/color_fade.h"
+#endif
 #include "menu/menu_s.h"
 #include "sys/pad.h"
 
@@ -627,6 +631,49 @@ void SurvResult_Input(s32 *result) {
     }
 }
 
+#ifdef PORT
+#include "ultimate_result_publish.inc"
+static void ultimate_publish_result(void) {
+    static const int phases[] = {ULTIMATE_INTRO, ULTIMATE_COUNT, ULTIMATE_PAGES, ULTIMATE_PAY, ULTIMATE_REWARD, ULTIMATE_LEAVE};
+    UltimateResultView v = {0};
+    s32 i;
+    v.phase = phases[gSurvResult->state];
+    v.outcome = gSurvResult->outcome;
+    v.page = gSurvResult->page;
+    v.pages = gSurvResult->pages;
+    v.rank = gSurvResult->score.rank;
+    v.rankVisible = v.phase != ULTIMATE_INTRO && (v.phase != ULTIMATE_COUNT || 0);
+    v.record = gSurvResult->newRecord;
+    v.choice = 0;
+    v.place = 0;
+    v.total = gSurvResult->score.total * 100;
+    v.convert = gSurvResult->score.convert;
+    v.money = S_SAVE->money;
+    v.time[0] = gSurvResult->score.hours; v.time[1] = gSurvResult->score.minutes; v.time[2] = gSurvResult->score.seconds;
+    if (Voice_GetStat(0) != S_VOICE_IDLE) v.speech = 1 + gSurvResult->voiceLine;
+    if (v.phase == ULTIMATE_REWARD) {
+        mission100_line(v.reward, sizeof v.reward, gSurvResult->itemText, UbScore_GetRewardItem(3));
+    }
+    if (v.page == 0) {
+        v.count = gSurvResult->score.lineCount;
+        for (i = 0; i < v.count && i < 4; ++i) {
+            v.value[i] = gSurvResult->score.line[i].value;
+            v.points[i] = gSurvResult->score.line[i].points * 100;
+        }
+    } else {
+        for (i = 0; i < 3 && (v.page - 1) * 3 + i < gSurvResult->score.bonusCount; ++i) {
+            /* Same page offset as UbScore_SetPage, before the native Flash trigger. */
+            s32 index = (v.page - 1) * 3 + i;
+            mission100_line(v.bonus[i], sizeof v.bonus[i], gSurvResult->text, gSurvResult->score.bonus[index].value + 0x20);
+            v.points[i] = gSurvResult->score.bonus[index].points * 100;
+            ++v.count;
+        }
+    }
+    ultimate_result_opponents(&v);
+    Port_UltimateResult(&v);
+}
+#endif
+
 /* The survival result screen (mode 19). Always returns 1; Ub_Main goes back to the course select. */
 s32 SurvResult_Run(s32 section) {
     s32 result = 1;
@@ -642,6 +689,10 @@ s32 SurvResult_Run(s32 section) {
         SurvResult_UpdateVoice();
         SurvResult_Draw();
         ColorFade_Draw();
+#ifdef PORT
+        ultimate_publish_result();
+        Port_UltimateDeckPublish(ULTIMATE_SURVIVAL, gColorFade.a);
+#endif
         Gfx_EndFrame(1);
         Dma_Flush();
         File_Stub264D90();
@@ -666,6 +717,10 @@ s32 SurvResult_Run(s32 section) {
             SurvResult_Input(&result);
         }
     }
+#ifdef PORT
+    Port_UltimateDeckPublish(ULTIMATE_DECK_NONE, 0);
+    Port_UltimateResult(NULL);
+#endif
     SurvResult_Term();
     Dma_ResetBuffers();
     return result;

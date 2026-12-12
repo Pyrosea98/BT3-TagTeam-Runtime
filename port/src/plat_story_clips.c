@@ -32,71 +32,16 @@ const void*Port_StoryGameplayClipBytes(int bank,int motion){
  fclose(f);}cache[n].bank=bank;cache[n].motion=motion;cache[n++].data=p;
  if(!p)fprintf(stderr,"bt3: missing Story gameplay clip bank%d motion%d\n",bank,motion);return p;
 }
-/* Read one entry from a stock donor bundle, separately from the loaded model. */
-static const void *story_ultimate_entry(int file, int entry, size_t min, size_t max)
-{
-    FILE *f = story_base_file(file);
-    uint32_t offset[2];
-    size_t size;
-    void *data = NULL;
-
-    if (!f) return NULL;
-    if (!fseek(f, entry * 4, SEEK_SET) && fread(offset, 4, 2, f) == 2) {
-        offset[0] &= ~3u;
-        offset[1] &= ~3u;
-        size = offset[1] > offset[0] ? offset[1] - offset[0] : 0;
-        if (size >= min && size <= max && !fseek(f, offset[0], SEEK_SET)) {
-            data = Port_LowAlloc(size);
-            if (data && fread(data, 1, size, f) != size) {
-                Port_LowFree(data);
-                data = NULL;
-            }
-        }
-    }
-    fclose(f);
-    return data;
-}
-
-const void *Port_StoryGameplaySuper(int profile)
-{
-    static const void *table[2];
-    int i = profile == 880 ? 0 : profile == 1000 ? 1 : -1;
-    if (i < 0) return NULL;
-    if (!table[i]) table[i] = story_ultimate_entry(profile, 24, 640, 640);
-    return table[i];
-}
-
-const void *Port_StoryUltimateEffectPack(int profile)
-{
-    static const void *pack[2];
-    int i = profile == 880 ? 0 : profile == 1000 ? 1 : -1;
-    if (i < 0) return NULL;
-    if (!pack[i]) pack[i] = story_ultimate_entry(i ? 1024 : 904, 5, 32, 262144);
-    return pack[i];
-}
-
-const void *Port_StoryUltimateFallbackText(int profile)
-{
-    static const void *text[2];
-    int i = profile == 880 ? 0 : profile == 1000 ? 1 : -1;
-    if (i < 0) return NULL;
-    /* Some legacy bundles have only the base Latin-American script. */
-    if (!text[i]) text[i] = story_ultimate_entry(i ? 1001 : 880, 45, 2, 16384);
-    return text[i];
-}
-
-void Port_StoryCopyUltimate(void *dst, const void *src)
-{
-    /* Three-slot property arrays, skipping alignment padding. Copy only slot 4. */
-    static const unsigned int fields[][3] = {
-        {0,0x18,4}, {0x18,0x24,2}, {0x24,0x90,4}, {0x90,0x16b,1},
-        {0x16c,0x208,4}, {0x208,0x214,2}, {0x214,0x22c,1}, {0x22c,0x280,4}
-    };
-    unsigned int r, j;
-    for (r = 0; r < sizeof(fields) / sizeof(fields[0]); ++r) {
-        unsigned int width = fields[r][2];
-        for (j = fields[r][0] + 2 * width; j < fields[r][1]; j += 3 * width) {
-            memcpy((unsigned char *)dst + j, (const unsigned char *)src + j, width);
-        }
-    }
+static int story_super_part(int entry,unsigned char*out){FILE*f=story_base_file(entry);uint32_t offsets[26];int ok=0;if(!f)return 0;
+ if(fread(offsets,4,26,f)==26&&offsets[25]-offsets[24]==640&&!fseek(f,offsets[24],SEEK_SET)&&fread(out,1,640,f)==640)ok=1;fclose(f);return ok;}
+const void*Port_StoryGameplaySuper(int profile){static void*data[2];unsigned char donor[640];int k=profile==880?0:profile==1001?1:-1;
+ if(k<0)return 0;if(data[k])return data[k];data[k]=Port_LowAlloc(640);if(!data[k])return 0;
+ if(!story_super_part(profile,data[k])){Port_LowFree(data[k]);data[k]=0;return 0;}
+ if(profile==1001){
+  /* Native table is property arrays of three slots. Replace slot4 only, preserving slots2/3 and alignment padding. */
+  static const int ranges[][3]={{0,0x18,4},{0x18,0x24,2},{0x24,0x90,4},{0x90,0x16b,1},{0x16c,0x208,4},{0x208,0x214,2},{0x214,0x22c,1},{0x22c,0x280,4}};int r,j;
+  if(!story_super_part(1000,donor)){Port_LowFree(data[k]);data[k]=0;return 0;}
+  for(r=0;r<8;r++)for(j=ranges[r][0];j<ranges[r][1];j+=3*ranges[r][2])memcpy((unsigned char*)data[k]+j+2*ranges[r][2],donor+j+2*ranges[r][2],ranges[r][2]);
+ }
+ return data[k];
 }

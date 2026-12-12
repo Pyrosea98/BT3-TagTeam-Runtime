@@ -1,9 +1,6 @@
 #include "common.h"
 #include "battle/hud_a.h"
 #include "battle/battle.h"
-#ifdef PORT
-#include "battle/btl_char_member.h"
-#endif
 #include "sys/heap.h"
 
 /*
@@ -50,66 +47,6 @@ extern s32 BtlCtrl_GetStatMod0(s32 side);
 extern s32 BtlCtrl_GetStatMod1(s32 side);
 extern s32 BtlCtrl_GetStatMod2(s32 side);
 extern s32 BtlCtrl_GetStatMod3(s32 side);
-#ifdef PORT
-extern BtlMemberChr *BtlChar_FindBySide(s32 side);
-extern BtlMemberChr *BtlChar_Get(s32 index);
-extern int Port_ModesFight(void);
-extern int Port_ScenarioActive(void);
-extern int Port_PotaraRedEnabled(int chara);
-extern s32 BtlChar_TestFlag(BtlMemberChr *fighter, s32 flag);
-
-static int Hud_GetPotaraIconLevels(BtlMemberChr *fighter, s32 levels[4]) {
-    BtlMember *member;
-    if (!fighter) {
-        return 0;
-    }
-    member = BtlMember_GetActive(fighter);
-    if (!member || !member->present || !Port_PotaraRedEnabled(member->chara)) {
-        return 0;
-    }
-
-    /* Same order as the native HUD: melee, blasts, defense and Ki. */
-    levels[0] = member->bonus[1];
-    levels[1] = member->bonus[5] ? member->bonus[5] : member->bonus[6];
-    levels[2] = member->bonus[2];
-    levels[3] = member->bonus[0];
-    if (levels[3] == 0 && BtlMember_HasAbility(fighter, 0x2B)) {
-        levels[3] = 1; /* Reduced Ki cost for the active fighter's techniques. */
-    }
-    return 1;
-}
-
-/* Bits 0–4 mark effects, bit 5 marks red permission, and bits 8–12 mark positive effects. */
-u32 Port_HudPotaraFlags(s32 actor) {
-    BtlMemberChr *fighter;
-    s32 levels[4];
-    u32 flags = 0;
-    s32 i;
-    if (!Port_ModesFight()) {
-        return 0;
-    }
-    fighter = BtlChar_Get(actor);
-    if (!Hud_GetPotaraIconLevels(fighter, levels)) {
-        return 0;
-    }
-    if (!Port_ScenarioActive()) {
-        flags |= 1u << 5;
-    }
-    for (i = 0; i < 4; ++i) {
-        if (levels[i] != 0) {
-            flags |= 1u << i;
-            if (levels[i] > 0) {
-                flags |= 1u << (8 + i);
-            }
-        }
-    }
-    if (BtlMember_HasAbility(fighter, 0x1C) || BtlMember_HasAbility(fighter, 0x1D) ||
-        (BtlMember_HasAbility(fighter, 0x5C) && BtlChar_TestFlag(fighter, 0x11))) {
-        flags |= (1u << 4) | (1u << 12);
-    }
-    return flags;
-}
-#endif
 extern s32 BtlSide_GetBlast(s32 side);
 extern s32 BtlSide_GetMaxPower(s32 side);
 extern void *BtlCtrl_GetObj(s32 side);
@@ -180,7 +117,11 @@ extern void HudCombo_Reset(void);
 extern void HudCombo_SelectSide(s32 side);                    /* select the side */
 extern void HudCombo_SetHits(s32 side, s32 hits);
 extern void HudCombo_SetDamage(s32 side, s32 damage, s32 isNew);
+#ifdef PORT
+extern void Port_HudComboSetTechnique(s32 side, s32 actor, s32 entry);
+#else
 extern void HudCombo_SetText(s32 side, s32 value);
+#endif
 extern void HudCombo_SetMessage(s32 side, s32 message);
 extern void HudCombo_SlideOut(f32 seconds);
 extern void HudCombo_SlideIn(f32 seconds);
@@ -192,7 +133,23 @@ extern void HudPrompt_Reset(void);
 extern void HudPrompt_SelectSide(s32 side);                    /* select the side */
 extern void HudPrompt_SetButton(s32 side, s32 button, s32 arg);
 #ifdef PORT
+extern void HudPrompt_SetActionHint(s32 side, s32 active);
 extern int Port_ClashSquare(void), Port_NetActive(void), Port_NetMe(void); /* port/src/gs */
+
+extern void *BtlChar_FindBySide(s32);
+static int Port_EsenciaButtonStruggle(s32 actor) {
+    extern int Port_Setting(const char *, int);
+    extern int Port_TargetHuman(s32);
+    extern s32 BtlAct_GetCurrent(void *);
+    void *fighter;
+    s32 action;
+
+    if (Port_NetActive() || !Port_Setting("mod_clash_buttons",0) || !Port_TargetHuman(actor)) return 0;
+    fighter=BtlChar_FindBySide(actor);
+    if (!fighter) return 0;
+    action=BtlAct_GetCurrent(fighter);
+    return action==0xFA || (action>=0x130 && action<=0x132);
+}
 extern int Port_DemoHud(void); /* port/src/plat_stub.c */
 extern void HudGauge_DrawExtras(void), HudGauge_ResetExtras(void); /* hud_b.c */
 extern int Port_FightExtras(void);
@@ -200,7 +157,14 @@ extern int Port_Setting(const char*,int);
 extern s32 Port_MultiHud(void); /* hud_b.c: a split screen with more than two fighters (each part its own HUD) */
 extern void HudCombo_DrawParts(HudNode *root), HudCombo_ResetParts(void); /* hud_c_b.c */
 #endif
+#ifdef PORT
+extern void Port_HudPromptSetCommand(s32 side, s32 actor, s32 count, s32 *buttons, s32 *kinds, s32 idx);
+#define HUD_SET_COMMAND(side, count, buttons, kinds, idx) \
+    Port_HudPromptSetCommand(side, HUD_WHO(side), count, buttons, kinds, idx)
+#else
 extern void HudPrompt_SetCommand(s32 side, s32 count, s32 *buttons, s32 *kinds, s32 idx);
+#define HUD_SET_COMMAND HudPrompt_SetCommand
+#endif
 extern void HudPrompt_ClearCommand(s32 side);
 extern void HudPrompt_AcceptCommand(s32 side);
 extern void HudPrompt_ClearButton(s32 side);
@@ -420,12 +384,6 @@ void Hud_PreUpdate(void) {
         s32 mask;
         s32 up;
         s32 isNew;
-#ifdef PORT
-        s32 potaraLevels[4] = {0};
-        if (Port_ModesFight()) {
-            Hud_GetPotaraIconLevels(BtlChar_FindBySide(HUD_WHO(side)), potaraLevels);
-        }
-#endif
 
         HudGauge_SetHp(side, BtlSide_GetHp(HUD_WHO(side)));
         HudGauge_SetKi(side, BtlSide_GetKi(HUD_WHO(side)));
@@ -454,12 +412,6 @@ void Hud_PreUpdate(void) {
                 default:
                     continue;
             }
-#ifdef PORT
-            /* Preserve priority for temporary effects already shown by the native HUD. */
-            if (v == 0) {
-                v = potaraLevels[i];
-            }
-#endif
             if (v != 0) {
                 mask |= 1 << i;
                 if (v > 0) {
@@ -499,9 +451,16 @@ void Hud_PreUpdate(void) {
                 HudCombo_SetDamage(side, -1, isNew);
             }
         }
-        v = BtlCtrl_GetFlagDEtoE2(HUD_WHO(side));
-        if (v >= 0) {
-            HudCombo_SetText(side, v);
+        {
+            s32 actor = HUD_WHO(side);
+            v = BtlCtrl_GetFlagDEtoE2(actor);
+            if (v >= 0) {
+#ifdef PORT
+                Port_HudComboSetTechnique(side, actor, v);
+#else
+                HudCombo_SetText(side, v);
+#endif
+            }
         }
         if (BtlCtrl_IsFlag6Raised(HUD_WHO(side))) {
             HudCombo_SetMessage(side, 1);
@@ -529,6 +488,9 @@ void Hud_PreUpdate(void) {
             s32 kind;
             s32 pad;
 
+#ifdef PORT
+            HudPrompt_SetActionHint(side, 0);
+#endif
             if (BtlCtrl_GetChangePrompt(HUD_WHO(side), &button, &kind, &pad)) {
                 s32 n = button;
 
@@ -536,12 +498,22 @@ void Hud_PreUpdate(void) {
                 button += kindOfs[kind] * 4;
                 HudPrompt_SetButton(side, button, n / 4);
 #ifdef PORT
-            /* PC build, "Clashes: Square counts as a direction": the prompt of a clash is then the game's own
-               "press this button again and again" (as when ki has run out) with Square, not the turning stick.
-               In an online match only on this player's own side. */
-            } else if (Port_Setting("mod_clash_buttons", 0) && (!Port_NetActive() || Port_NetMe() == side) &&
+                /* The exhausted recovery action also mashes its configured button. */
+                if (kind==1) {
+                    extern s32 BtlChar_TestFlag(void *, s32);
+                    void *actor=BtlChar_FindBySide(HUD_WHO(side));
+                    if (actor && BtlChar_TestFlag(actor, 0xE7) && !BtlChar_TestFlag(actor, 0xE8))
+                        HudPrompt_SetActionHint(side, 1);
+                } else if (kind==2) {
+                    // Clash C scores the timing of a single requested face button.
+                    HudPrompt_SetActionHint(side, 2);
+                }
+#endif
+#ifdef PORT
+            } else if (Port_EsenciaButtonStruggle(HUD_WHO(side)) &&
                        (BtlCtrl_TestFlagE6Pad1(HUD_WHO(side)) || BtlCtrl_TestFlagE6Pad(HUD_WHO(side), &pad))) {
-                HudPrompt_SetButton(side, 1, 0); /* icon 1 = Square, style 0 = pressed and released */
+                HudPrompt_SetButton(side, 1, 0);
+                HudPrompt_SetActionHint(side, 1);
 #endif
             } else if (BtlCtrl_TestFlagE6Pad1(HUD_WHO(side))) {
                 HudPrompt_SetButton(side, 12, 1);
@@ -555,7 +527,7 @@ void Hud_PreUpdate(void) {
            one icon: 5 for kind 3, else the row + 0x47. Otherwise the 1 or 2 button icons are spread to the
            even slots with icon 0x20 (kind 2) between them; icons 0x10..0x13 are moved by 4 * pad status, and
            icons below 0x10 get the kind map[kind]. */
-        if (BtlCtrl_IsFlag9ERaised(side)) {
+        if (BtlCtrl_IsFlag9ERaised(HUD_WHO(side))) {
             HudPrompt_AcceptCommand(side);
         } else {
             s32 buttons[4];
@@ -579,7 +551,7 @@ void Hud_PreUpdate(void) {
                 if (kind == 3) {
                     idx = -1;
                 }
-                HudPrompt_SetCommand(side, 1, buttons, kinds, idx);
+                HUD_SET_COMMAND(side, 1, buttons, kinds, idx);
             } else if (BtlCtrl_GetSwitchPrompt(HUD_WHO(side), buttons, &count, &kind, &pad, &idx)) {
                 s32 map[4] = { 3, 2, 1, 0 };
 
@@ -599,7 +571,7 @@ void Hud_PreUpdate(void) {
                         kinds[i] = 2;
                     }
                 }
-                HudPrompt_SetCommand(side, count * 2 - 1, buttons, kinds, -1);
+                HUD_SET_COMMAND(side, count * 2 - 1, buttons, kinds, -1);
             } else if (!(Battle_GetWork()->flags & BATTLE_FLAG_PAUSE)) {
                 HudPrompt_ClearCommand(side);
             }
@@ -653,7 +625,7 @@ void Port_HudComboFeed(s32 side, s32 who) {
     }
     v = BtlCtrl_GetFlagDEtoE2(who);
     if (v >= 0) {
-        HudCombo_SetText(side, v);
+        Port_HudComboSetTechnique(side, who, v);
     }
     if (BtlCtrl_IsFlag6Raised(who)) {
         HudCombo_SetMessage(side, 1);
@@ -709,6 +681,9 @@ void Hud_SlideIn(f32 seconds) {
    gHud->replayMode picks what happens: 0 updates everything and draws only the caption part, 1 draws everything
    but the caption part, 2 only updates. */
 void Hud_Draw(void) {
+#ifdef PORT
+    {extern void Port_EsenciaHudBegin(void); Port_EsenciaHudBegin();}
+#endif
     Vu0Cur_ResetStack();
     Vu0Cur_LoadIdentity();
     HudGfx_SetEnv();

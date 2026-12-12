@@ -166,6 +166,18 @@ void Port_DemoCamHold(s32 on) {
     }
 }
 #endif
+#ifdef PORT
+static int DemoCam_KeepRedRibbonEyeAboveFloor(Vec4 *eye) {
+    extern int Battle_GetStage(void), PortStages_ImportedArena(int);
+    if (!BtlStage_IsReady() || PortStages_ImportedArena(Battle_GetStage()) != 2
+        || eye->y <= -8.0f) {
+        return 0;
+    }
+    /* All three hangar profiles share the Y=0 deck. */
+    eye->y = -8.0f;
+    return 1;
+}
+#endif
 s32 DemoCam_Update(void) {
 #ifdef PORT
     if (sPortHold) {
@@ -198,6 +210,9 @@ s32 DemoCam_Update(void) {
         rot.y += rotOfs.y;
         rot.z += rotOfs.z;
         CamShake_Tick(&gDemoCam->shake);
+#ifdef PORT
+        DemoCam_KeepRedRibbonEyeAboveFloor(&pos);
+#endif
         View_SetTransform(&gDemoCam->view.world2view, &gDemoCam->view.world2view2, &pos, &rot);
         View_UpdateMatrices(&gDemoCam->view, &pos);
         View_Apply(&gDemoCam->view, 1);
@@ -310,6 +325,12 @@ s32 DemoCam_Update(void) {
                 }
             }
         }
+#ifdef PORT
+        if (DemoCam_KeepRedRibbonEyeAboveFloor((Vec4 *)inv.m[3])) {
+            Mtx_InverseRT(&gDemoCam->view.world2view2, &inv);
+            Vu0View_LoadMtx(&gDemoCam->view.world2view2);
+        }
+#endif
         View_UpdateMatrices(&gDemoCam->view, (Vec4 *)inv.m[3]);
         View_Apply(&gDemoCam->view, 1);
         return 0;
@@ -558,3 +579,20 @@ s32 DemoCam_PlayStageAnim(s32 idx) {
     }
     return 0;
 }
+#ifdef PORT
+extern int Port_PageAspectMilli(void);
+void SpaceWish_ApplyCamera(float x,float y,float z,float pitch,float yaw) {
+    View *view=&gDemoCam->view;
+    Vec4 eye={x,y,z,1}, rot={pitch,yaw,0,1};
+    int row, aspect=Port_PageAspectMilli();
+    float horizontal=aspect>0 ? 1333.3333f/aspect : 1.0f;
+    View_SetTransform(&view->world2view,&view->world2view2,&eye,&rot);
+    /* Summons are presented on the menu canvas. Preserve circular silhouettes. */
+    for(row=0; row<4; ++row) {
+        view->world2view.m[row][0]*=horizontal;
+        view->world2view2.m[row][0]*=horizontal;
+    }
+    View_UpdateMatrices(view,&eye);
+    View_Apply(view,1);
+}
+#endif

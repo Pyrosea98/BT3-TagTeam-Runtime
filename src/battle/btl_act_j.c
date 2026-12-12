@@ -250,6 +250,14 @@ static int Port_CpuFormAllowed(BtlActJChr*,int);
 #include "mod_eggs_native.inc"
 #include "mod_scenarios.h"
 #endif
+#ifdef PORT
+#include "mod_irreversible_forms.inc"
+#endif
+#ifdef PORT
+/* Merge note: upstream's irreversible-form rule (Frieza/Cell/Buu keep attained forms) must not block our
+   form-exhaustion collapse, which is a forced drop queued by mod_exhaustion_native.inc (defined below). */
+static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index);
+#endif
 s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllowed) {
 #ifdef PORT
     {extern int Port_MatchTransformsAllowed(int);if(!Port_MatchTransformsAllowed(chr->player))return 0;}
@@ -304,6 +312,9 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
     }
 #endif
     cost = BtlParam_GetSlotCost(chr, index);
+#ifdef PORT
+if(Port_IrreversibleFormDrop(chr,chara))return 0;
+#endif
     kind = BtlParam_GetSlotA4(chr, index);
 #ifdef PORT
     if(!Port_ScenarioFormAllowed(chr->player,chara))return 0;
@@ -458,6 +469,7 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
     }
 #endif
     #ifdef PORT
+    if(!Port_ExhaustionCollapseQueued(chr,index)&&Port_IrreversibleFormDrop(chr,chara))return 0;
     cost=eg_queue(chr,chara,cost);if(cost<0)return 0;
     #endif
     chr->form.index = index;
@@ -1789,3 +1801,10 @@ s32 BtlAct_GetAction11or15(BtlActJChr *chr) {
 #include "mod_cpu_tactics_native.inc"
 
 #include "mod_exhaustion_native.inc"
+#ifdef PORT
+static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index) {
+    int i = chr ? chr->player : -1;
+    if (i < 0 || i >= 12 || sExhaustionPendingSlot[i] != index + 1) return 0;
+    return sExhaustionPendingChara[i] == BtlMember_GetActive(chr)->chara;
+}
+#endif

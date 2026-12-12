@@ -147,8 +147,7 @@ def take_tbo_art(out, lic):
     if soil.exists():
         target = out / "assets/terrain"
         target.mkdir(parents=True, exist_ok=True)
-        for name in ("soil", "urban", "rock", "ice", "alien", "desert",
-                     "wasteland", "wasteland_night", "rocky", "namek", "namek_dying", "glacier", "canyon", "rocky_evening", "rocky_night", "canyon_evening", "canyon_night"):
+        for name in ("soil", "urban", "rock", "ice", "alien", "desert"):
             asset = soil.parent / ("crater_" + name + ".rgba")
             if not asset.is_file() or asset.stat().st_size != 256 * 256 * 4:
                 raise RuntimeError("Missing or invalid crater material: " + str(asset))
