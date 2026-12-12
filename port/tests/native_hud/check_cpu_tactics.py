@@ -84,7 +84,7 @@ int Port_ActorEgo(int a){(void)a;return 0;}int Port_ActorZenkai(int a){(void)a;r
 int Port_ActorMoroStacks(int a){(void)a;return 0;}int Port_HitTimeSkipReady(int a){(void)a;return 0;}
 int Port_CpuSkillRegenWant(int a){(void)a;return 0;}int Port_CpuGohanRageWant(int a){(void)a;return 0;}int Port_ActorNeedsGrabCopy(int a){(void)a;return 0;}
 int Port_WasActorExhausted(int a){(void)a;return 0;}int Port_CpuAggressiveBoost(int a){(void)a;return 0;}int Port_SpecialCopiedChara(int a){(void)a;return 0;}
-int Port_ActorBergamoStacks(int a){(void)a;return 0;}int Port_ActorGanosGrowth(int a){(void)a;return 0;}int Port_ActorIsGiant(int a){(void)a;return 0;}
+int Port_ActorBergamoStacks(int a){(void)a;return 0;}int Port_ActorGomahAdapt(int a){(void)a;return 0;}int Port_ActorGanosGrowth(int a){(void)a;return 0;}int Port_ActorIsGiant(int a){(void)a;return 0;}
 static int Port_CpuTransformSlot(BtlActJChr*c);static void Port_CpuTacticsQueued(BtlActJChr*c,int slot,int success);
 """
 foot=r"""

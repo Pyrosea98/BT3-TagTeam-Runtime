@@ -132,6 +132,7 @@ int Port_WasActorExhausted(int a) { (void)a; return 0; }
 int Port_CpuAggressiveBoost(int a) { (void)a; return 0; }
 int Port_SpecialCopiedChara(int a) { (void)a; return 0; }
 int Port_ActorBergamoStacks(int a) { (void)a; return 0; }
+int Port_ActorGomahAdapt(int a) { (void)a; return 0; }
 int Port_ActorGanosGrowth(int a) { (void)a; return 0; }
 int Port_ActorIsGiant(int a) { (void)a; return 0; }
 static int Port_CpuTransformSlot(BtlActJChr *c);

@@ -33,3 +33,5 @@ Cada forma tiene un poder (`"75M"`, `"7.5MM"`, `"25MM"`…). La diferencia de po
   - Si la forma elegida aún se queda corta, encadena el siguiente paso con espera corta.
   - Con el rival tres veces más fuerte o más, no espera a un momento seguro.
   - Si le saca cinco veces de poder al rival, baja una forma para ahorrar estamina. Tras colapsar por desgaste, vuelve a la forma justa cuando acaba el enfriamiento.
+
+- **Plan de combate (ronda 10):** cada CPU elige cada pocos segundos entre neutral, presionar, cebar, rematar o sobrevivir según la vida, el poder, el desgaste y las mecánicas del rival. Ese plan cambia cómo pelea: distancia, agresividad, defensa, si se transforma y cuándo usa supers. Escapa de los combos como una persona (no al primer golpe), castiga tus colapsos de forma y recarga ki tras los suyos.

@@ -135,7 +135,7 @@ extern int Port_IsFormExhausted(int);
 extern int Port_SpecialCopiedChara(int);
 /* New-character getters (mod_exhaustion_native.inc / new-character work): Bergamo's stacks from hits received,
    Ganos True Form's percent growth, whether the actor is a giant. */
-extern int Port_ActorBergamoStacks(int),Port_ActorGanosGrowth(int),Port_ActorIsGiant(int);
+extern int Port_ActorBergamoStacks(int),Port_ActorGanosGrowth(int),Port_ActorIsGiant(int),Port_ActorGomahAdapt(int),Port_WasActorExhausted(int);
 typedef struct CtBrain{
  unsigned holdButtons,press;int holdStart,holdUntil,holdFlags,holdHp,holdTgt,pressStart,pressEnd;
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
@@ -144,7 +144,8 @@ typedef struct CtBrain{
  int hpMark,hpMarkAt,adrenUntil;
  int histAct[4],histAt[4],histPos,lastEvade,evadeRun;
  int foeEvade[4];
- int persChara,aggr,caution;
+ int persChara,aggr,caution,baseAggr,baseCaution;
+ int plan,planUntil,comboAt,comboHp; /* Round 10: game plan; combo being taken (start tick / HP) */
  int defenseCd,punishCd,spacingCd,breathCd,maxPowerCd,tagCd,charCd,backoffPhase,backoffAt,hitDue,tfWait,fuWait,enemyTfUntil,beamSide,sideStep;
 } CtBrain;
 static CtBrain sCtB[CT_N];
@@ -180,14 +181,16 @@ static int ct_legacy_allow(int i,unsigned salt){return ct_band(i)>=2||ct_allow(i
 static void ct_personality(int who,int cid){
  CtBrain *s=&sCtB[who];unsigned h;int f=0,t=0;
  if(s->persChara==cid+1)return;s->persChara=cid+1;
- if(!Port_Setting("cpu_personality",1)){s->aggr=60;s->caution=40;return;}
+ if(!Port_Setting("cpu_personality",1)){s->aggr=s->baseAggr=60;s->caution=s->baseCaution=40;return;}
  h=ct_mix(ct_mix((unsigned)(cid+1)*0x2545F491u^(unsigned)(who+1)*0x9E3779B1u^0x5bd1e995u));
  s->aggr=40+(int)(h%41u);h=ct_mix(h);s->caution=20+(int)(h%41u);
  ct_tier(cid,&f,&t);if(ct_is_proud(f)){s->aggr+=10;if(s->aggr>90)s->aggr=90;}
+ s->baseAggr=s->aggr;s->baseCaution=s->caution;s->plan=0;s->planUntil=0;
 }
 /* ---- archetypes ---- */
 static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||cid==600);}
 static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(cid==607||cid==608);}
+static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==260||cid==287||cid==289);}
 static int ct_arch_of(int cid){
  if(ct_broly_kind(cid))return CT_RUSHER;
  if(Port_IsBeta25())return CT_BALANCED;
@@ -201,6 +204,7 @@ static int ct_arch(int who,int cid){
  if(ct_is_moro(cid))return Port_ActorMoroStacks(who)>=200?CT_RUSHER:CT_BALANCED;
  if(cid==545){int cc=Port_SpecialCopiedChara(who);if(cc>0&&cc!=545)return ct_arch_of(cc);}
  if(ct_is_bergamo(cid))return Port_ActorBergamoStacks(who)>=40?CT_RUSHER:CT_BALANCED;
+ if(ct_is_gomah(cid))return Port_ActorGomahAdapt(who)>=120?CT_RUSHER:CT_BALANCED; /* adapted Gomah walks through hits */
  if(!Port_IsBeta25()&&cid==606){int gr=Port_ActorGanosGrowth(who);return gr<30?CT_ZONER:gr>=60?CT_RUSHER:CT_BALANCED;}
  if(cid==425&&Port_ActorEgo(who)>=80)return CT_RUSHER;
  if((cid==426||cid==355||cid==357)&&Port_ActorZenkai(who)>=50)return CT_RUSHER;
@@ -226,6 +230,7 @@ static int ct_reaction_delay(int who,int *miss){
  if(s->adrenUntil&&!ct_due(s->adrenUntil)){l=3;h=6;}
  d=l+ct_rand(who,0x7E1u,h-l+1);
  if(s->hpPct<50)d+=(50-s->hpPct)/10;
+ if(s->plan==4&&b<4){d+=2;m+=10;} /* Round 10: under pressure (survive plan) people slip, except at max difficulty */
  if(miss)*miss=ct_chance(who,0x7E2u,m);
  return d;
 }
@@ -561,12 +566,21 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
    if(sCpuComboRescueCooldown[i]>0) sCpuComboRescueCooldown[i]--;
    else if(act>=193 && act<=235 && ki>=25000 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
+    /* Round 10: a person does not vanish on the first touch. Escape once the combo is real (>=6% HP lost or ~0.7 s
+       of hitstun), sooner when the hits are heavy or HP is low; lower bands sometimes eat the whole combo. */
+    CtBrain *rb=&sCtB[i];int now=ct_now(),lost,need;
+    if(!rb->comboAt||now-rb->comboAt>60||now<rb->comboAt){rb->comboAt=now;rb->comboHp=g->health;}
+    lost=rb->comboHp-g->health;need=maxHp>0?maxHp*6/100:1;if(rb->hpPct<30)need/=2;
+    if(lost<need&&now-rb->comboAt<20)goto ct_no_rescue;
+    rb->comboAt=0;
     sCpuComboRescueCooldown[i]=ct_jit(i,0xC51u,ct_md(i)?360:600);
-    if(ct_legacy_allow(i,0xC52u)){
+    if(ct_legacy_allow(i,0xC52u)&&ct_chance(i,0xC53u,ct_md(i)?90:ct_band_pct(i))){
     *(int*)((unsigned char*)g+12)-=5000;
     BtlAct_Request(c, 36); /* 0x24: BtlAct_VanishBehindHandler */
-    ct_note(i,36);fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape\n", i);}
+    ct_note(i,36);fprintf(stderr, "bt3: cpu combo rescue: actor%d vanish escape (combo -%d HP)\n", i, lost);}
+    ct_no_rescue:;
    }
+   else if(!(act>=193&&act<=235))sCtB[i].comboAt=0;
   }
  }
  /* Stamina care: a CPU in a draining form with low stamina or ki recovers ki (charges when far, steps back then
@@ -997,6 +1011,17 @@ static int ct_has_stronger_branch(int current,int costume,long long power){
  }
  return 0;
 }
+/* Round 10: can any form this fighter can take right now (allowed, not exhausted, affordable) match `threat`? */
+static int ct_can_reach_power(BtlActJChr *c,long long threat){
+ int k;BtlActJMember *m=BtlMember_GetActive(c);
+ if(!m||threat<=0)return 0;
+ for(k=0;k<4;k++){int dest=Port_Beta8FormSlotTargetForCostume(m->chara,m->costume,k,BtlParam_GetSlotId(c,k));
+  if(dest<0||dest>=1024||dest==255||dest==m->chara)continue;
+  if(!Port_IsFormAllowed(m->chara,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,1,1))continue;
+  if(Port_CharaPowerValue(dest,m->costume)>=threat)return 1;
+ }
+ return 0;
+}
 static int Port_CpuTransformSlot(BtlActJChr *c){
  static const int queues[]={0x94c,0x954,0x958,0x95c,0x960};
  CpuTacticsState *s;BtlActJChr *enemy;BtlActJMember *m,*em;BtlActJGauge *g,*eg;
@@ -1116,6 +1141,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Far stronger opponent (or heavy swarm / massive burst DPS): jump straight to strongest form. */
  jump=PU_AtLeastPercent(maxEnemyPow,ownPow,150)||(swarmed&&ownHpPct<=50)||(hpDropPct5s>=30)||(outnumbered&&PU_AtLeastPercent(sumEnemyPow,ownPow,200)&&ownHpPct<=70);
  if(!jump&&!wasExhausted&&ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))return -1; /* LSSJ Broly stays in LSSJ */
+ /* Round 10: the game plan drives the form too. Baiting a draining foe: no transformation race while healthy. */
+ if(!jump&&!wasExhausted&&!swarmed&&sCtB[who].plan==2&&ownHpPct>50&&!ct_can_reach_power(c,threatPow))return -1; /* a form that matches the foe always wins over baiting */
  /* Round 9: a clearly stronger rival (>=110%) is answered at once on Normal/Very Hard instead of waiting to lose health. */
  outclassed=preset>=1&&PU_AtLeastPercent(threatPow,ownPow,110);
  if(!jump&&!swarmed&&!battered&&!wasExhausted&&!outclassed){
@@ -1285,6 +1312,7 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  else if(ea>=0xE1&&ea<=0xE5&&!(la>=0xE1&&la<=0xE5))ct_open_window(s,2,24);                               /* getting up */
  else if(la==0x34&&ea!=0x34&&ct_idle_act(ea)&&d<=20.0f)ct_open_window(s,3,18);                         /* whiffed rush dash */
  else if(ea==0xEA&&la!=0xEA)ct_open_window(s,5,30);                                                    /* guard crash */
+ else if(em->chara!=s->eChara&&Port_WasActorExhausted(tgt))ct_open_window(s,6,45);                     /* foe collapsed out of a form */
  else if(ea==0x37&&d>35.0f){if(s->winKind!=4||now>=s->winClose)ct_open_window(s,4,45);else s->winClose=now+10;} /* charging far */
  /* learning: which way this opponent evades */
  if(ea!=la){if(ea==0x21||ea==0x1C)s->foeEvade[0]++;else if(ea==0x22||ea==0x1D)s->foeEvade[1]++;else if(ea==0x20||ea==0x1B)s->foeEvade[2]++;else if(ea==0x23)s->foeEvade[3]++;
@@ -1312,6 +1340,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
   if(charAi){
    if(cid==425){int ego=Port_ActorEgo(i);if(ego<50)pct/=2;else if(ego>=80)pct=pct*6/10;} /* UE Vegeta: tanks for ego, then trades */
    if(ct_is_bergamo(cid)&&Port_ActorBergamoStacks(i)<40)pct=pct*3/10;                    /* Bergamo eats hits early */
+   if(ct_is_gomah(cid)&&Port_ActorGomahAdapt(i)<120&&s->hpPct>40)pct=pct*4/10;          /* Gomah adapts by taking hits */
   }
   if(!ct_chance(i,0xDE1u,pct))return;
   delay=ct_reaction_delay(i,&miss);if(miss){s->defenseCd=ct_now()+delay;return;}
@@ -1339,9 +1368,10 @@ static void ct_punish(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int k
  if(charAi){
   if(ct_is_hakai(cid)&&(s->eAct==0xEA||s->eHpPct<20)&&ct_super(c,i,1)){fprintf(stderr,"bt3: cpu brain: actor%d hakai finisher\n",i);return;}
   if(ct_is_bergamo(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return;   /* burst Bergamo down before he stacks */
+  if(ct_is_gomah(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return;     /* and Gomah before he adapts */
   if(!Port_IsBeta25()&&cid==599&&kind==4&&s->d>35.0f&&ct_hold(i,CT_BTN_BLAST,20,35,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT))return; /* Granolah snipes a charging foe */
  }
- if(ct_md(i)&&s->eHpPct<25&&ct_super(c,i,0)){fprintf(stderr,"bt3: cpu brain: actor%d super into window%d\n",i,kind);return;}
+ if((ct_md(i)&&s->eHpPct<25)||(ct_band(i)>=2&&(s->plan==3||kind==6)&&s->eHpPct<40)){if(ct_super(c,i,0)){fprintf(stderr,"bt3: cpu brain: actor%d super into window%d\n",i,kind);return;}}
  ct_attack(c,i,s->d*s->d);
 }
 static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,int kind){
@@ -1432,6 +1462,8 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
   if(s->eChara==606&&Port_ActorGanosGrowth(s->tgt)<60)arch=CT_RUSHER;   /* press Ganos before he grows */
   if(ct_is_bergamo(s->eChara)&&arch==CT_ZONER)arch=CT_BALANCED;         /* no chip war against Bergamo */
  }
+ if(s->plan==2)arch=CT_ZONER;                                    /* make the drained foe chase */
+ else if((s->plan==1||s->plan==3)&&arch==CT_BALANCED)arch=CT_RUSHER; /* press / finish */
  if(s->aggr>=70){lo*=0.85f;hi*=0.85f;}
  if(arch!=CT_ZONER&&d>=10.0f&&d<=30.0f&&(s->eAct==0x37||BtlAct_IsTechniqueId(s->eAct))){
   if(ct_queue(c,i,0x33)){ct_press_after(i,CT_BTN_RUSH,3,10);s->spacingCd=now+ct_jit(i,0x5A3u,90);return;}
@@ -1458,6 +1490,12 @@ static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
   if(ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER\n",i);
   return;
  }
+ /* Round 10: after a collapse, use the distance to rebuild ki so the retransformation is ready when the cooldown ends. */
+ if(ct_band(i)>=2&&Port_WasActorExhausted(i)&&!kiFull&&ct_read(g,12)<60000&&s->d>35.0f&&ct_due(s->breathCd)&&ct_charge_safe(i)){
+  s->breathCd=now+ct_jit(i,0xEC4u,180);
+  if(ct_charge(c,i,40,90,CT_HOLD_UNTIL_KI_FULL|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d recharges ki after collapse\n",i);
+  return;
+ }
  if(Port_Setting("cpu_personality",1)&&!kiFull&&s->d>50.0f&&s->hpPct-s->eHpPct>=15&&ct_due(s->breathCd)&&ct_charge_safe(i)){
   s->breathCd=now+ct_jit(i,0xEC2u,240);
   if(ct_chance(i,0xEC3u,30+s->caution))ct_charge(c,i,30,60,CT_HOLD_UNTIL_KI_FULL|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0);
@@ -1479,6 +1517,26 @@ static void ct_smart_tag(int i,BtlActJChr *c,BtlActJMember *m){
  if(want>=0&&BtlMember_SetSwitchTarget(c,want)&&BtlAct_QueueSwitch(c)){s->tagCd=now+ct_jit(i,0x7A61u,600);s->enemyTfUntil=0;fprintf(stderr,"bt3: cpu brain: actor%d tags member%d in (%s)\n",i,want,s->hpPct<35?"hurt":"counter-pick");}
  else s->tagCd=now+30;
 }
+/* Round 10: game plan. Every ~3 s each CPU reads the fight and picks a plan that shapes its aggression, caution
+   and spacing (the per-character personality is the baseline): 0 neutral, 1 press (ahead or foe exhausted /
+   adapting), 2 bait (foe in a draining form clearly stronger than us: stay out and let the form burn), 3 finish
+   (foe low), 4 survive (we are low and behind: play safe, wait for punishes). */
+static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
+ static const char *names[5]={"neutral","press","bait","finish","survive"};
+ CtBrain *s=&sCtB[i];int now=ct_now(),plan=0,da=0,dc=0,tgt=s->tgt;long long mp,ep;
+ if(!Port_Setting("cpu_personality",1)||ct_band(i)<2){s->aggr=s->baseAggr;s->caution=s->baseCaution;return;}
+ if(!ct_due(s->planUntil))return;
+ s->planUntil=now+ct_jit(i,0x91Au,90);
+ mp=Port_ActorEffectivePower(i);ep=(tgt>=0&&tgt<CT_N)?Port_ActorEffectivePower(tgt):0;
+ if(s->eHpPct<=25&&s->hpPct>=s->eHpPct)plan=3;
+ else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
+ else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&s->hpPct>=35&&!ct_can_reach_power(c,ep))plan=2; /* bait only when no form reaches the foe */
+ else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||s->hpPct>=s->eHpPct+20)plan=1;
+ switch(plan){case 1:da=20;dc=-10;break;case 2:da=-25;dc=30;break;case 3:da=30;dc=-15;break;case 4:da=-10;dc=25;break;}
+ s->aggr=s->baseAggr+da;if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;
+ s->caution=s->baseCaution+dc;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
+ if(plan!=s->plan){s->plan=plan;fprintf(stderr,"bt3: cpu plan: actor%d -> %s (hp %d%% vs %d%%)\n",i,names[plan],s->hpPct,s->eHpPct);}
+}
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){
@@ -1490,6 +1548,7 @@ static void ct_brain_tick(void){
   ct_sense(i,c,g);
   if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i)){s->reactKind=0;continue;}
   if(!s->sensed)continue;
+  ct_plan(i,c,g,m);
   ct_react_detect(i,c,m);
   if(s->reactKind&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
   ct_char_ai(i,c,g,m);

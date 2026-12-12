@@ -495,3 +495,18 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
 - **Goku (GT) SSJ2 (615) retirado:** fuera de la lista de formas, de los huecos de transformación y de las formas permitidas, tanto en el selector como en combate.
 - **Gomah:** traje 2 sin forma gigante (etiquetas "Con / Sin forma gigante"). Adaptación al daño nueva para 260/287/289 con ajuste `gomah_adaptation` (ver 03). Interruptores en la UI para `gomah_adaptation` y `tapion_hildegarn_seal`.
 - **IA de transformación:** elige la forma que iguala el poder del rival en vez de subir de una en una, no espera a ir perdiendo vida si el rival es claramente más fuerte, encadena pasos si aún se queda corta y no espera momento seguro con el rival 3× más fuerte. Revisados en los logs el desgaste, los colapsos (todos ejecutados) y la retransformación.
+
+## Ronda 10: CPU "viva" (cerebro con plan de combate)
+- **Plan de combate por luchador** (`ct_plan`, cada ~3 s, desde Normal). Lee vida, poder efectivo, desgaste y mecánicas del rival y elige un plan:
+  - *neutral*;
+  - *presionar*: va ganando, el rival ha colapsado, o es Gomah o Bergamo y hay que tumbarlo antes de que se adapte;
+  - *cebar*: el rival está en una forma que desgasta y es al menos un 33 % más fuerte, así que lo hace perseguir y no se transforma para igualarlo mientras tenga más del 50 % de vida;
+  - *rematar*: rival por debajo del 25 %;
+  - *sobrevivir*: va muy por detrás con poca vida.
+
+  El plan ajusta agresividad, prudencia y distancia sobre la personalidad del personaje, y se registra como `cpu plan:` en el log.
+- **Rescate de combo humano:** escapa con vanish cuando el combo ya es serio (−6 % de vida o unos 0,7 s de golpes encadenados; la mitad de umbral con poca vida), no al primer golpe. Por debajo de Muy Difícil a veces se come el combo.
+- **Castigo del colapso:** cuando el rival cae de forma por desgaste se abre una ventana de castigo, con super si le queda menos del 40 % de vida.
+- **Ki tras el propio colapso:** usa la distancia para recargar ki y tener lista la retransformación.
+- **Gomah:** la CPU Gomah encaja golpes al principio para adaptarse y luego pasa a presionar. Contra él, la CPU busca tumbarlo con supers.
+- **Errores bajo presión** (idea de la CPU de Street Fighter 6): en el plan sobrevivir y por debajo de Muy Difícil reacciona algo más tarde y falla más.
