@@ -346,12 +346,11 @@ void Port_Trace(unsigned vblanks) {
     }
     if (gPortUnlockAll) {
         gPortUnlockAll = 0;
-        if (gSaveData != NULL) {
-            Save_UnlockAll(gSaveData);
+        {extern int Port_UnlockContentAll(void);if (Port_UnlockContentAll()) {
             gPortUnlockDone = 1;
-            printf("bt3: everything unlocked (Save_UnlockAll)\n");
+            printf("bt3: content unlocked; progress preserved\n");
             fflush(stdout);
-        }
+        }}
     }
     if (every < 0) {
         every = getenv("BT3_TRACE") != NULL ? atoi(getenv("BT3_TRACE")) : 0;

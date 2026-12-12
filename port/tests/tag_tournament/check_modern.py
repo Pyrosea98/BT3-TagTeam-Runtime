@@ -16,6 +16,12 @@ code=r"""
 #include "tag_tournament_view.h"
 static MsPick *sMsTourOutput;static int sMsTourSize,normalCommits;
 extern "C" int Port_NetActive(){return 0;}
+/* Nightly 20261211: tag_tournament.cpp now draws World venues, seeds from the clock and reads team/power data. */
+extern "C" const char *PortStages_File(int){return "";}
+extern "C" {int gPortExtraStageCount;int gPortExtraStages[128];}
+extern "C" unsigned long long SDL_GetPerformanceCounter(void){return 1;}
+extern "C" int Port_Team(int actor){return actor&1;}
+extern "C" long long Port_CharaPowerValue(int c,int){return 1000+c;}
 extern "C" int Port_Setting(const char*,int); /* file-scope extern in mod_select_game.inc; weak default in tag_tournament_core.c */
 extern "C" void Port_TagTourHudState(int,int,int,int){}
 extern "C" int Port_ModSelectCostumeOk(int c,int k){return c>=0&&c<TT_CHARACTERS&&k>=0&&k<8;}

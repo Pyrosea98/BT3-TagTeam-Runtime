@@ -10,6 +10,7 @@ static int sExhaustionCollapsedInThisKnockdown[12];
 static int sExhaustionRollCooldown[12];
 static int sExhaustionPendingSlot[12];
 static int sExhaustionPendingChara[12];
+static int sExhaustionPendingRefusals[12]; /* consecutive BtlAct_QueueTransform refusals of the pending collapse */
 static int sFormStamina[12];
 static int sFormStaminaChara[12];
 static int sRecentShock[12];
@@ -191,7 +192,7 @@ static int r6_clamp_damage(long long v) {
     return v > R6_DAMAGE_MAX ? R6_DAMAGE_MAX : (int)v;
 }
 static int r6_is_bergamo(int cid) { return cid == 607 || cid == 608; }
-static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496; /* 496: MT Tapion Modo Hildegarn */ }
+static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496 || cid == 289; /* 496: MT Tapion Modo Hildegarn; 289: Super Gomah (giant) */ }
 
 long long Port_ActorEffectivePower(int actor) {
     if (actor < 0 || actor >= 12) return 0;
@@ -327,6 +328,7 @@ void Port_FormExhaustionReset(void) {
         sExhaustionRollCooldown[i] = 0;
         sExhaustionPendingSlot[i] = 0;
         sExhaustionPendingChara[i] = -1;
+        sExhaustionPendingRefusals[i] = 0;
         sFormStamina[i] = 100000;
         sFormStaminaChara[i] = -1;
         sRecentShock[i] = 0;
@@ -590,8 +592,14 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
                ap, dp, isBlast, kiAmount, sMoroAbsorbed[ap], Port_ActorEffectivePower(ap), dMax);
 }
 
+/* Garlic Jr. immortality: base 118, Super 119 (movie) and 173 (Beta 8 / saga Super), every costume except
+   costume 5 (UI 6) "Saga Garlick Jr" (the mortal saga version). */
+static int garlic_immortal(int cid, int costume) {
+    return (cid == 118 || cid == 119 || cid == 173) && costume != 5;
+}
+
 static int roster_regen_rate10(int cid, int costume) {
-    if ((cid == 359 && (costume == 0 || costume == 2)) || cid == 118 || cid == 119) return 35; /* Zamas Inmortal & Garlic Jr.: 3.5%/s */
+    if ((cid == 359 && (costume == 0 || costume == 2)) || garlic_immortal(cid, costume)) return 35; /* Zamas Inmortal & Garlic Jr.: 3.5%/s */
     if (cid == 360) return (costume == 1 || costume == 3) ? 20 : 25; /* Zamas Fusion: 2.5%/s Manga, 2.0%/s Anime */
     if (cid == 114 || cid == 115 || cid == 116 || cid == 117 ||
         (cid >= 291 && cid <= 294)) return 15; /* Super/Kid/Zen Buu: 1.5%/s */
@@ -698,7 +706,9 @@ static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int 
             if (costume != 0 && costume != 2) return 0;
             c = 4; p = 18; break;
         case 360: c = 4; p = 16; break;
-        case 118: case 119: c = 4; p = 18; break;
+        case 118: case 119: case 173:
+            if (!garlic_immortal(cid, costume)) return 0;
+            c = 4; p = 18; break;
         default: return 0;
     }
     if (cost) *cost = c;
@@ -1526,11 +1536,11 @@ void Port_FormExhaustionTick(void) {
             sZamasLastHp[i] = g->health;
             sZamasRegenAcc[i] = 0;
         }
-        /* Zamas Inmortal (359 T1/T3=35%), Garlic Jr. (118/119=35%) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
-        if (((cid == 359 && (m->costume == 0 || m->costume == 2)) || cid == 118 || cid == 119 || cid == 360) && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
+        /* Zamas Inmortal (359 T1/T3=35%), Garlic Jr. (garlic_immortal: 118/119/173 except costume 5 = 35%) & Zamas Fusion (360 T1/T3=30%, T2/T4=25%): reduccion en golpes normales (<20% maxHp) */
+        if (((cid == 359 && (m->costume == 0 || m->costume == 2)) || garlic_immortal(cid, m->costume) || cid == 360) && maxHp > 0 && sZamasLastHp[i] > 0 && g->health < sZamasLastHp[i]) {
             int dmg = sZamasLastHp[i] - g->health;
             if (dmg > 0 && dmg < (maxHp / 5)) {
-                int pctBack = (cid == 359 || cid == 118 || cid == 119) ? 35 : ((cid == 360 && (m->costume == 1 || m->costume == 3)) ? 25 : 30);
+                int pctBack = (cid == 359 || garlic_immortal(cid, m->costume)) ? 35 : ((cid == 360 && (m->costume == 1 || m->costume == 3)) ? 25 : 30);
                 int newHp = g->health + (dmg * pctBack) / 100;
                 if (newHp > maxHp) newHp = maxHp;
                 if (newHp > 0) g->health = newHp;
@@ -1721,11 +1731,16 @@ void Port_FormExhaustionTick(void) {
            Through norm they would hit 2.5 raw entries (226/234 Blue, 238 100%, 239 UI/Ue, 229 exp. SSJ3). */
         case 224: case 225: case 226: case 229: case 230:
         case 234: case 235: case 238: case 239: case 241:
-        case 201: case 212: case 213: norm = -1; break;
+        /* 217 Broly SSJ4, 233 Goku GT SSJ4 alt, 236 Vegeta GT SSJ2, 246 Gohan GT alt: 2.5 raw collisions
+           (Broly FP / Vegetto UE / UI Definitivo / Gohan Bestia). Their real flags are set explicitly below. */
+        case 201: case 212: case 213: case 217: case 233: case 236: case 246: norm = -1; break;
         default: break;
         }
         int fam = 0, tier = -1;
         ct_tier(cid, &fam, &tier);
+        /* Mega (2.5-in-Beta 8) forms with no CPU tier family stand alone in Beta 8 (no base to fall back to):
+           never flag them, or they would drain forever without a collapse target. */
+        if (!Port_IsBeta25() && cid >= 330 && cid <= 417 && fam == 0) norm = -1;
         int ki = ct_read(g, 12);
         int act = BtlAct_GetCurrent(chr);
 
@@ -1735,13 +1750,13 @@ void Port_FormExhaustionTick(void) {
                        cid == 304 || cid == 308 || cid == 623 ||
                        cid == 281 || cid == 310 || cid == 313 || cid == 315 || cid == 421 || cid == 432 || cid == 598 ||
                        cid == 454 || cid == 460 || cid == 473 || cid == 488 || cid == 502 || cid == 564);
-        int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 331 || cid == 431);
+        int is_ssj_god = (cid == 332 || cid == 347 || cid == 348 || cid == 342 || cid == 433); /* 342/433 Vegetto/Gogeta SSJ Dios */
         int is_dbs_branch_ui_ue = (((cid == 422 || cid == 377 || cid == 401 || cid == 425) && (m->costume == 5 || m->costume == 6)) || norm == 239);
         int is_blue_divine = (!is_dbs_branch_ui_ue && cid != 422 && cid != 377 && cid != 401 && cid != 425 &&
                               (norm == 83 || norm == 212 || norm == 226 || norm == 233 || norm == 234 || norm == 236 ||
-                               norm == 246 || cid == 329 || cid == 342 || cid == 344 || cid == 349 || cid == 358 ||
+                               norm == 246 || cid == 329 || cid == 344 || cid == 349 || cid == 358 ||
                                cid == 365 || cid == 366 || cid == 384 || cid == 407 ||
-                               cid == 411 || cid == 430 || cid == 433 || cid == 534));
+                               cid == 411 || cid == 430 || cid == 534));
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
@@ -1755,13 +1770,14 @@ void Port_FormExhaustionTick(void) {
         int is_oozaru = (norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 ||
                          norm == 180 || norm == 188 || norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509 ||
                          cid == 592 || cid == 594);
-        int is_cell_sp = (norm == 107 || norm == 108 || norm == 251);
+        int is_cell_sp = (norm == 108 || norm == 251); /* 107 Perfect Cell is a biological form, not Super Perfect */
         int is_ssj2 = (norm == 5 || norm == 16 || norm == 19 || norm == 36 || norm == 163 || norm == 166 || norm == 182 || norm == 189 ||
                        norm == 221 || cid == 312 || cid == 420 || cid == 424 || cid == 442 || cid == 417 ||
-                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 481 || cid == 494 || cid == 501 || cid == 508 ||
+                       cid == 331 || cid == 431 || /* Vegetto / Gogeta SSJ2 (Mega) */
+                       cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
                        cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307 || cid == 622 || cid == 615 ||
-                       (!Port_IsBeta25() && (cid == 226 || cid == 238))); /* Beta 8 Gogetto / Gogetto Potara SSJ2 */
+                       (!Port_IsBeta25() && (cid == 226 || cid == 238 || cid == 236))); /* Beta 8 Gogetto / Gogetto Potara SSJ2, Vegeta GT SSJ2 */
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
                        norm == 187 || norm == 203 || norm == 216 || cid == 302 || cid == 306 || cid == 621 || cid == 309 || cid == 311 || cid == 316 || cid == 314 || cid == 330 || cid == 346 ||
@@ -1794,7 +1810,7 @@ void Port_FormExhaustionTick(void) {
                                       cid == 557 || cid == 558 || cid == 559);
         int is_full_control = (norm == 21 || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
-                               cid == 348 || cid == 431 || cid == 127 || cid == 588 ||
+                               cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
         int is_biological_form = ((cid >= 92 && cid <= 94) || (cid >= 436 && cid <= 438) ||
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
@@ -1857,6 +1873,7 @@ void Port_FormExhaustionTick(void) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
+                        sExhaustionPendingRefusals[i] = 0;
                         sExhaustionCharaCooldown[cid] = 1800; /* 30 segundos antes de poder volver a la forma desgastada */
                         sExhaustedActor[i] = 1;
                         sExhaustedFrom[i] = cid;
@@ -1865,6 +1882,14 @@ void Port_FormExhaustionTick(void) {
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
                         battle_log("COLLAPSE actor=%d from=%d toSlot=%d", i, cid, pSlot);
+                    } else if (++sExhaustionPendingRefusals[i] >= 90) {
+                        /* The slot keeps being refused (form not allowed / unavailable): drop the pending collapse so
+                           the fighter is not stuck with it forever (and can roll again later). */
+                        battle_log("COLLAPSE-DROP actor=%d from=%d toSlot=%d refused", i, cid, pSlot);
+                        sExhaustionPendingSlot[i] = 0;
+                        sExhaustionPendingChara[i] = -1;
+                        sExhaustionPendingRefusals[i] = 0;
+                        sExhaustionRollCooldown[i] = 180;
                     }
                 }
             }
@@ -2066,7 +2091,7 @@ void Port_FormExhaustionTick(void) {
             }
             else if (is_cell_sp) {
                 /* Cell Super Perfecto / Cell Max Perfecto */
-                if (cid == 251) targetDest = 245;
+                if (norm == 251) targetDest = 245; /* Cell Max Perfecto -> Cell Max (Beta 8 Mega: remapped 245 -> 410 below) */
                 else targetDest = (hpPct >= 40) ? 106 : 105;
             }
             else if (is_oozaru) {
@@ -2124,6 +2149,8 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 575) targetDest = (hpPct >= 40) ? 574 : 131; /* Broly LSSJ4 -> LSSJ3 o Base */
                 else if (cid == 577) targetDest = 576; /* Hildegarn Forma Final -> Primera Forma */
                 else if (cid == 597) targetDest = (hpPct >= 40) ? 596 : 91; /* Freezer 50% -> 4a Forma o 1a Forma */
+                else if (cid == 609) targetDest = 407;                  /* Piccolo Orange Gigante -> Orange */
+                else if (cid == 611) targetDest = 610;                  /* Gas DB -> Gas */
             }
             else if (is_ssj2 && (hpPct < 45 || guaranteed || bigHit >= 18)) {
                 /* Standard SSJ2 collapses when battered (< 40% HP) */
@@ -2154,6 +2181,9 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 552) { toSsj1 = 368; toBase = 367; }
                 else if (cid == 553) { toSsj1 = 400; toBase = 369; } /* Kale SSJ2 -> Controlada (370 = Legendaria, stronger) */
                 else if (cid == 554) { toSsj1 = 372; toBase = 371; }
+                else if (cid == 615) { toSsj1 = 8;   toBase = 7;   } /* Goku GT SSJ2 */
+                else if (cid == 622) { toSsj1 = 621; toBase = 620; } /* Vegeta Majin SSJ2 */
+                else if (!Port_IsBeta25() && cid == 236) { toSsj1 = 240; toBase = 122; } /* Vegeta GT SSJ2 */
                 if (toSsj1 >= 0) targetDest = (rand() % 100 < 75) ? toSsj1 : toBase;
             }
             else if (is_ssj1 && (hpPct < 35 || guaranteed || bigHit >= 18)) {
@@ -2171,6 +2201,7 @@ void Port_FormExhaustionTick(void) {
                 else if (norm == 203) targetDest = 202;
                 else if (norm == 216) targetDest = 214;
                 else if (cid == 309) targetDest = 29;
+                else if (cid == 316) targetDest = 12;  /* Vegeta (Inicio) SSJ -> Vegeta (Inicio) */
                 else if (cid == 314) targetDest = 73;
                 else if (cid == 419) targetDest = 418;
                 else if (cid == 441) targetDest = 440;
@@ -2214,13 +2245,14 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 604) targetDest = (hpPct >= 40) ? 603 : 602;
                 else if (cid == 606) targetDest = 605;
                 else if (cid == 608) targetDest = 607;
-                else if (cid == 609) targetDest = 407;
-                else if (cid == 611) targetDest = 610;
-                else if (cid == 613) targetDest = (hpPct >= 40) ? 564 : 17;
-                else if (cid == 614) targetDest = 306;
-                else if (cid == 615) targetDest = (hpPct >= 40) ? 8 : 7;
                 else if (cid == 617) targetDest = 616;
                 else if (cid == 619) targetDest = 618;
+            }
+            /* Forms with no category branch above (extreme / Dai San Dankai only): explicit targets. */
+            if (targetDest < 0) {
+                if (cid == 613) targetDest = (hpPct >= 40) ? 564 : 17;          /* Gohan AF SSJ4 -> SSJ3 o Base */
+                else if (cid == 614) targetDest = 306;                           /* Vegeta Daima SSJ4 -> SSJ */
+                else if (cid == 589) targetDest = (hpPct >= 40) ? 33 : 31;      /* Vegeta Dai San Dankai -> Super Vegeta o Base */
             }
 
             if (targetDest >= 0 || is_extreme_tier || is_unique_control || is_dai_ni_dankai || is_dbs_branch_ui_ue || ((is_ssj_god || is_ssj2) && hpPct < 40) || (fam > 0 && tier >= 1 && hpPct < 30)) {
@@ -2293,7 +2325,12 @@ void Port_FormExhaustionTick(void) {
                     if (def >= 0 && def < 4) {
                         int dest = BtlParam_GetSlotId(chr, def);
                         if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, def, dest);
+                        int df2 = 0, dt2 = -1;
+                        if (dest >= 0 && dest != 255) ct_tier(dest, &df2, &dt2);
+                        /* Never "collapse" upward or into another character: with a tier family the default slot
+                           must be a lower tier of the same family; without one, only an untiered/base form. */
                         if (dest >= 0 && dest != 255 && dest != cid &&
+                            (curFam > 0 ? (df2 == curFam && dt2 >= 0 && dt2 < curTier) : (dt2 <= 0)) &&
                             !(isFreezerUpper && ((dest >= 91 && dest <= 93) || (dest >= 435 && dest <= 437)))) {
                             foundSlot = def;
                             targetDest = dest;
@@ -2305,6 +2342,7 @@ void Port_FormExhaustionTick(void) {
                     sExhaustionCollapsedInThisKnockdown[i] = 1;
                     sExhaustionPendingSlot[i] = foundSlot + 1;
                     sExhaustionPendingChara[i] = cid;
+                    sExhaustionPendingRefusals[i] = 0;
                     fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) queued collapse to slot %d (chara %d) [HP: %d%%]\n",
                             i, cid, foundSlot, targetDest, hpPct);
                 } else {

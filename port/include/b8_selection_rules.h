@@ -16,6 +16,7 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 20:n=3;break; /* Movie-only black-haired C3, with its own Kaioken branch. */
     case 39:case 40:case 312:case 313:case 314:case 315:case 199:case 329:n=5;break;
     case 74:case 193:n=3;break;
+    case 118:case 173:n=6;break; /* Garlic Jr.: c3 = Gomah (hidden), c4/c5 = Saga Garlick Jr (Inmortal / mortal) */
     case 186:n=2;break;
     case 110:n=3;break; /* physical3 is now Gokoro; retain0,1,2 */
     case 180:n=3;break;
@@ -43,7 +44,9 @@ static const B8PowerTextCandidate b8PowerTextCandidate[]={
  {51,"100.000M"},{52,"5B"},{166,"10B"},{149,"40B"},
  {59,"80.000B-80.000B"},{53,"2.25B"},{249,"4.5B"},{172,"18B"},
  {54,"40.000B-40.000B"},{29,"18K-18K-24K-30K-18K"},{244,"320M"},
- {155,"320-260-310-364"} /* King Piccolo: c0 rejuvenated 320, c1 old 260 (official), c2 Kami 280, c3 hidden */
+ {155,"320-260-310-364"}, /* King Piccolo: c0 rejuvenated 320, c1 old 260 (official), c2 Kami 280, c3 hidden */
+ {67,"132-30.000-132-180"}, /* Roshi MAX form: disc "Max Power" parsed as PU_MAX; mirrors 191 (c1 Super ISO 30.000, c3 = 191 c3) */
+ {335,"40"}                 /* Babidi: no power anywhere */
 };
 /* The modern selector uses the same promoted roster identities as the native
    form-text patch.  Keep this lookup tiny and data-only so the preview can

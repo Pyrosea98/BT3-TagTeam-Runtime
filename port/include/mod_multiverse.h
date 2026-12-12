@@ -123,6 +123,8 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
     if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
     if (kind < 0 || kind > 3) return -1;
     sub = (kind == 0) ? (damaged ? 4 + c : c) : (kind == 1 ? 8 : 9);
+    /* 07924/07925 (Raditz U.13 c0/c1) collide with the nightly-20261211 island stage files; they live at 08896/08897. */
+    if (7000 + s * 12 + sub == 7924 || 7000 + s * 12 + sub == 7925) return (int)(0x43000000u + (unsigned)(8896 + (7000 + s * 12 + sub - 7924)));
     return (int)(0x43000000u + (unsigned)(7000 + s * 12 + sub));
 }
 
@@ -160,7 +162,9 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     if (mt_find(source) == NULL) return;
     for (j = 0; j < 3; j++) { p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255; for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255; }
     if (costume == 4 && source >= 451 && source <= 461) {
-        int prt = (source <= 456) ? 73 : 3;
+        /* No raw partner id: 73 (Bardock) / 3 (Goku Fin) would let those teammates answer the recipe. The
+           costume-checked matcher in BtlAct_CanFuse / BtlAct_QueueFusion finds the U.18 partner. */
+        int prt = 255;
         p[0xB4] = 110; p[0xAE] = 4; p[0xB1] = 1; p[0xB7] = (unsigned char)prt; p[0xBA] = (unsigned char)prt;
     }
     switch (source) {

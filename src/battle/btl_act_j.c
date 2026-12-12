@@ -257,6 +257,20 @@ static int Port_CpuFormAllowed(BtlActJChr*,int);
 /* Merge note: upstream's irreversible-form rule (Frieza/Cell/Buu keep attained forms) must not block our
    form-exhaustion collapse, which is a forced drop queued by mod_exhaustion_native.inc (defined below). */
 static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index);
+/* The real character a raw u8 fusion partner token names for this source, or -1 to skip the raw scan:
+   - Beta 8 Mega / 2.5 stock sources (330..450) author 2.5 raw ids: 165..252 are Mega 330..417 (else
+     Zamas + Toma 190 -> Pumbukin, Caulifla + a Beta 8 native 204, ...).
+   - Multiverse / Super Expansion sources whose recipes are found by the costume-checked matcher
+     (Port_Beta8FusionPartnerMatches): their MT_R/SX_R tokens collide with stock ids (MT_R(484) = 34 Vegeta,
+     SX_R(566) = 166 Vegetto SSJ2, ...), so the raw ids are never taken as partners. */
+static s32 Port_FusionPartnerToken(s32 source, s32 token) {
+    if (Port_IsBeta25()) return token;
+    if ((source >= 451 && source <= 461) || (source >= 482 && source <= 485) || source == 552 || source == 553 ||
+        source == 562 || source == 563 || source == 565 || source == 566 || source == 578 || source == 579)
+        return -1;
+    if (source >= 330 && source <= 450 && token >= 165 && token <= 252) return token + 165;
+    return token;
+}
 #endif
 s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllowed) {
 #ifdef PORT
@@ -562,7 +576,12 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     member = -1;
     i = 0;
     while (i < 4) {
+#ifdef PORT
+        s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i++));
+        member = (tok >= 0) ? BtlMember_FindPresentIndex(chr, tok) : -1;
+#else
         member = BtlMember_FindPresentIndex(chr, BtlParam_GetUnkBA(chr, index, i++));
+#endif
         if (member >= 0) {
             break;
         }
@@ -571,7 +590,8 @@ s32 BtlAct_CanFuse(BtlActJChr *chr, s32 index, s32 needBlast, s32 needAllowed, s
     /* Alias fighters answer to their stock recipe partner id (Vegeta Majin 620..623 for 34/35/36/237). */
     for (i = 0; member < 0 && i < 4; i++) {
         extern int Port_Beta8FusionPartnerAlias(int);
-        s32 alias = Port_Beta8FusionPartnerAlias(BtlParam_GetUnkBA(chr, index, i));
+        s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i));
+        s32 alias = (tok >= 0) ? Port_Beta8FusionPartnerAlias(tok) : -1;
         if (alias >= 0) member = BtlMember_FindPresentIndex(chr, alias);
     }
     if (member < 0) {
@@ -829,7 +849,12 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
     if (partner < 0) {
         i = 0;
         while (i < 4) {
+#ifdef PORT
+            s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i++));
+            partner = (tok >= 0) ? BtlMember_FindPresentIndex(chr, tok) : -1;
+#else
             partner = BtlMember_FindPresentIndex(chr, BtlParam_GetUnkBA(chr, index, i++));
+#endif
             if (partner >= 0) {
                 break;
             }
@@ -838,7 +863,8 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
         /* Alias fighters answer to their stock recipe partner id (Vegeta Majin 620..623 for 34/35/36/237). */
         for (i = 0; partner < 0 && i < 4; i++) {
             extern int Port_Beta8FusionPartnerAlias(int);
-            s32 alias = Port_Beta8FusionPartnerAlias(BtlParam_GetUnkBA(chr, index, i));
+            s32 tok = Port_FusionPartnerToken(BtlMember_GetActive(chr)->chara, BtlParam_GetUnkBA(chr, index, i));
+            s32 alias = (tok >= 0) ? Port_Beta8FusionPartnerAlias(tok) : -1;
             if (alias >= 0) partner = BtlMember_FindPresentIndex(chr, alias);
         }
         if (partner < 0) {

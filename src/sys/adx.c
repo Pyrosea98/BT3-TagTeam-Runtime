@@ -350,6 +350,15 @@ void Voice_PlayCharaEx(s32 voice, s32 chara, s32 line, s32 vol, s32 pan) {
 #endif
     s32 id;
 
+#ifdef PORT
+    /* The streamed lines exist only for the stock roster (0..160): an added fighter's id would address another
+       character's lines or other data. The callers pass the logical id's donor (Port_StreamVoiceForActor); this
+       catches any other path (story scenes, menus). Beta 2.5 mode: the donor returns the id unchanged. */
+    if (chara < 0 || chara > 160) {
+        extern int Port_StreamVoiceDonor(int logical); /* plat_beta8.c */
+        chara = Port_StreamVoiceDonor(chara);
+    }
+#endif
     if (gSaveData->flags & SAVE_FLAG_ALT_VOICE) {
         id = VOICE_CHARA_BASE_ALT + (chara * VOICE_CHARA_LINES + line);
     } else {

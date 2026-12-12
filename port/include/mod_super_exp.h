@@ -98,9 +98,9 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 589,  31, 3, "Vegeta (Cell) Dai San Dankai",               "15.5MM",   290000, 100000, 100000, 7,  31 },
     { 590,  75, 3, "Fasha Super Saiyajin",                       "150M",     160000,  80000, 100000, 6,  75 },
     { 591,  71, 3, "Toma Super Saiyajin",                        "175M",     160000,  80000, 100000, 6, 190 },
-    { 592, 174, 3, "Pumbukin Ozaru",                             "8K",        60000, 100000, 100000, 5, 195 },
+    { 592, 174, 3, "Pumbukin Ozaru",                             "8K",       100000,  60000, 100000, 5, 195 }, /* stats review B8 */
     { 593,  77, 3, "Pumbukin Super Saiyajin",                    "135M",     155000,  80000, 100000, 6, 195 },
-    { 594, 174, 3, "Tottepo Ozaru",                              "8K",        60000, 100000, 100000, 5, 197 },
+    { 594, 174, 3, "Tottepo Ozaru",                              "8K",       100000,  60000, 100000, 5, 197 }, /* stats review B8 */
     { 595,  71, 3, "Tottepo Super Saiyajin",                     "155M",     160000,  80000, 100000, 6, 197 },
     /* 596..597: Freezer (Z) Traje 1 & 5 What-If 4a Forma (30M) y 50% de Poder (60M) */
     { 596,  94, 5, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
@@ -222,7 +222,7 @@ static inline int sx_resolve(int source, int target) {
         if (source == 195 && (target == SX_R(592) || target == SX_R(593))) return SX_FIRST_ID + (target - 129);
         if (source == 197 && (target == SX_R(594) || target == SX_R(595))) return SX_FIRST_ID + (target - 129);
         if ((source == 93 || source == 94 || source == 95) && target == SX_R(596)) return 596;
-        if ((source == 94 || source == 95) && target == SX_R(597)) return 597;
+        if ((source == 93 || source == 94 || source == 95) && target == SX_R(597)) return 597;
         if (source == 331 && target == SX_R(598)) return 598;
         /* Round 6: costume-gated entries (the gate itself lives in FormAllowed / Port_IsFormAllowed) */
         if ((source == 17 || source == 18 || source == 19) && target == SX_R(613)) return 613; /* Gohan (AF) costume 4 */
@@ -413,13 +413,16 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 562: {
         const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
         sx_set_slots(p,t,c,d,s,255);
-        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=254;p[0xBA+4*j]=254;p[0xBA+4*j+1]=253;}}
+        /* Partner tokens 255: 253/254 are real Beta 8 native ids (a teammate with that id would be taken as the
+           partner). The costume-checked matcher (Port_Beta8FusionPartnerMatches) finds 484/485/563; results 250..252
+           are resolved by Port_Beta8FusionResult. */
+        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=255;p[0xBA+4*j]=255;p[0xBA+4*j+1]=255;}}
         break;
     }
     case 563: {
         const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
         sx_set_slots(p,t,c,d,s,255);
-        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=254;p[0xBA+4*j]=254;p[0xBA+4*j+1]=253;}}
+        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=255;p[0xBA+4*j]=255;p[0xBA+4*j+1]=255;}}
         break;
     }
     case 564: {

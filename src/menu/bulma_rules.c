@@ -74,7 +74,7 @@ int __wrap_Port_IsEnemy(int a,int b){
     return __real_Port_IsEnemy(a,b);
 }
 static void transfer(int by,int to){
-    if((rules&1) && initialized && !castTicks && marked==by && to>=0 && to<count && to!=by && team[to]!=team[by]){
+    if((rules&1) && initialized && !castTicks && by>=0 && by<count && marked==by && to>=0 && to<count && to!=by && team[to]!=team[by]){
         marked=to;
         Port_Dbg3("Bills transfer: from/to/remaining/tick",by,to,billTime,stamp);
         publish();
@@ -87,11 +87,11 @@ void __wrap_Port_StoryAttackContact(int by,int to,int kind){
     __real_Port_StoryAttackContact(by,to,kind);
 }
 void __wrap_Port_BeamLog(int owner,int victim,int primary){
-    if(initialized && (rules&1)){
-        for(int i=0;i<count;i++)if(Port_FighterObjId(i)==victim){transfer(owner,i);break;}
-    }
+    /* Candidate intersection is logged before dodge/guard resolution; it is not a confirmed hit. */
     __real_Port_BeamLog(owner,victim,primary);
 }
+/* Confirmed health loss (BtlMember_Damage): the mark passes to the fighter who was hit. */
+void BulmaCombatContact(int by,int to){transfer(by,to);}
 int __wrap_Port_ReviveCpuHold(int i){return BulmaGuest(i) || __real_Port_ReviveCpuHold(i);}
 int __wrap_BtlCtrl_UseTechnique(int i,int slot){
     if(BulmaGuest(i) && !(castTicks==120 && slot==4))return 0;

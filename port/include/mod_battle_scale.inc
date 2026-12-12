@@ -35,10 +35,11 @@ void Port_BattleScaleReset(void) {
     }
 }
 static int bt_scale_positive(int value,int top,int old){int n=st_combat_scale(value,top,old);return value>0&&top>0&&old>0&&n<1?1:n;}
-extern unsigned Port_DragonFormFactorBits(int,int,int);
+/* Nightly: Sim Dragon strength is sqrt(effective run power / reference), from port/abi/sim_power_runtime.cpp. */
+extern unsigned Port_DragonCombatStrengthBits(int,int,int);
 static float bt_dragon_form_factor(int actor,int chara,int costume){
  union {unsigned bits;float value;} result;
- result.bits=Port_DragonFormFactorBits(actor,chara,costume);return result.value;
+ result.bits=Port_DragonCombatStrengthBits(actor,chara,costume);return result.value;
 }
 /* The saved/effective power is not capped here. Only native signed damage
    fields saturate at their representable maximum, instead of wrapping. */
@@ -66,15 +67,17 @@ static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativ
  s->param.damageTaken=(nativeYajirobe?15.f:1.f)/strength;s->param.hitReactScale=1.f;
  {unsigned short cls=0;unsigned flags;memcpy(s->param.unk0,&cls,2);memcpy(&flags,s->param.unk0+0x10,4);flags&=~12u;memcpy(s->param.unk0+0x10,&flags,4);}
 }
+#include "world_final_combat.inc"
 static int bt_reference_power(int c){return c==301?970:c==323||c==324?800:c==326||c==327?8000:0;}
 static void *bt_combat_table(void*fighter,int kind,void*original){
- BtlTechBChr*c=fighter;BtlTechBMember*m;BtlTechBObj*o;StCombatData*s;int a,mode;float strength;
+ BtlTechBChr*c=fighter;BtlTechBMember*m;BtlTechBObj*o;StCombatData*s;int a,mode,rank,cacheKey;float strength;
  if(!c||Port_StoryActive()||Port_NetActive()||BattleReplay_IsActive())return original;
- mode=Port_BattleScaleMode();m=BtlMember_GetActive(c);if(!m||(mode==3&&!bt_reference_power(m->chara)))return original;
+ mode=Port_BattleScaleMode();m=BtlMember_GetActive(c);rank=Port_WorldFinalRank(*(int*)fighter);cacheKey=mode+4*rank;if(!m||(mode==3&&!rank&&!bt_reference_power(m->chara)))return original;
  a=*(int*)fighter;if(a<0||a>=16)return original;o=BtlChar_GetObj(c);if(!o||!o->param||!o->atk||!o->kiBlast||!o->super||!o->skill)return original;
- s=&sBtCombat[a];if(!s->valid||sBtObjects[a]!=o||s->chara!=m->chara||sBtCostume[a]!=m->costume||sBtMode[a]!=mode){
+ s=&sBtCombat[a];if(!s->valid||sBtObjects[a]!=o||s->chara!=m->chara||sBtCostume[a]!=m->costume||sBtMode[a]!=cacheKey){
  memcpy(&s->param,o->param,sizeof(s->param));memcpy(s->atk,o->atk,sizeof(s->atk));memcpy(s->ki,o->kiBlast,sizeof(s->ki));memcpy(&s->super,o->super,sizeof(s->super));memcpy(&s->skill,o->skill,sizeof(s->skill));
- strength=mode==-1?(Port_DragonStrength(a&1)*.001f*bt_dragon_form_factor(a,m->chara,m->costume)):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_CharaPowerValue(m->chara,m->costume),mode);
+ if(mode!=3||bt_reference_power(m->chara)){
+ strength=mode==-1?bt_dragon_form_factor(a,m->chara,m->costume):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_WorldFinalPower(rank,Port_CharaPowerValue(m->chara,m->costume)),mode);
  {
   float hpScale=1.f;
   if(mode==2){
@@ -83,7 +86,9 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
   }
   bt_scale_table(s,strength,hpScale,mode==3&&bt_reference_power(m->chara)>0);
  }
- s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=mode;
+ }
+ if(rank)world_final_strength(s,world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),mode));
+ s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=cacheKey;
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}
 }

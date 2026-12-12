@@ -73,6 +73,7 @@ s32 Port_Team(s32 i) {
     return Port_StoryTeam(i, i < 2 ? i : Port_FightTeam(i - 2));
 }
 s32 Port_IsEnemy(s32 a, s32 b) {
+    extern int BulmaGuest(int),BulmaGuestOpponent(int,int); if(BulmaGuest(a)||BulmaGuest(b))return BulmaGuestOpponent(a,b);
     return a != b && Port_Team(a) != Port_Team(b);
 }
 /* While a fighter is busy with one of its enemies the target stays: a rush or a throw is a sequence between the
@@ -468,7 +469,9 @@ static void Port_UpdateSpectate(void) {
             {extern int Port_StoryActive(void);if(t>=0&&Port_StoryActive()){Port_StoryHandControl(t);continue;}}
             if(t>=0&&(u32)pad<4&&(Port_Pad(pad)->held&PAD_L2)&&(Port_PadPressed(pad)&PAD_SQUARE)){
              int seconds=Port_Setting("takeover_confirmation_seconds",3);if(seconds<1)seconds=1;if(seconds>10)seconds=10;
-             sControlOwner[p]=1;sControlOwner[t]=pad+2;sControlTarget[p]=t+1;sControlNotice[t]=seconds*30;
+             sControlOwner[p]=1;sControlOwner[t]=pad+2;
+             {int q;for(q=0;q<PORT_FIGHTERS;q++)if(sControlTarget[q]==p+1)sControlTarget[q]=t+1;}
+             sControlTarget[p]=t+1;sControlTarget[t]=0;sPortWatch[t]=-1;sPortWatchWait[t]=0;sControlNotice[p]=0;sControlNotice[t]=seconds*30;
              Port_TakeoverApply(BtlChar_Get(p));Port_TakeoverApply(BtlChar_Get(t));
              {extern void BtlInput_Init(void*),BtlAct_ClearQueue(void*);BtlInput_Init(BtlChar_Get(t));BtlAct_ClearQueue(BtlChar_Get(t));}
              Port_SpectateLog(p,t,3);continue;
@@ -486,8 +489,10 @@ s32 Port_Spectated(s32 p) {
 
     extern int Port_AssistView(int);s32 subject=p,assist;
     if(p==0&&sComView>=0&&sComView<BtlChar_GetCount())subject=sComView;
-    else if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
-    else if((u32)p<PORT_FIGHTERS&&sPortWatch[p]>=0&&sPortWatch[p]<BtlChar_GetCount())subject=sPortWatch[p];
+    else{
+        if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
+        if((u32)subject<PORT_FIGHTERS&&sPortWatch[subject]>=0&&sPortWatch[subject]<BtlChar_GetCount())subject=sPortWatch[subject];
+    }
     assist=Port_AssistView(subject);return assist>=0?assist:subject;
 }
 /* The fighter the gauge of HUD side `side` (0 left, 1 right) shows (hud_a.c, hud_b.c; asked for by the user: "the

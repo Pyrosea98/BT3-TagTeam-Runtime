@@ -109,6 +109,12 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     /* King Piccolo (155): Traje 1 = rejuvenated (young model), Traje 2 = old King Piccolo (official 260) */
     { 155, 0, -1, "320",  80000 },
     { 155, 1, -1, "260",  70000 },
+    /* Garlic Jr. saga costumes (models premapped to 118 c1/c2 and 173 c0/c1): c4 immortal, c5 mortal */
+    { 118, 4, -1, "1M", 90000 },
+    { 118, 5, -1, "1M", 90000 },
+    { 173, 4, -1, "3M", 0 },      /* HP = 173 row 120000 (stats review B1) */
+    { 173, 5, -1, "3M", 0 },
+    { 173, 2, -1, "371", 0 },     /* Garlic Jr. c2 -> Super c2 (model premapped to c0); disc label slot 2 is Cacao's 6.500 */
     { 323, 2, 77, "2.7M", 100000 },
     { 324, 2, 78, "3.1M", 100000 },
     /* Moro (389): Trajes 3..7 = Moro Envejecido (v28) ordenados de menor a mayor, Traje 8 = Young Form (v29) */
@@ -131,9 +137,27 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 406, 3, 88, NULL,           0 },
     /* idx 89: What-If Future Gohan T1 (moved off idx 31, which is Goku SSJ3 421 c2). Not referenced: 159 c4 keeps -1. */
     /* Round 6: Gohan (AF) = new costume 4 of Gohan (Adulto) 17/18/19 (base model, ~+35% power), the only route to SSJ4 613 */
-    {  17, 4, -1, "101M",         0 },
-    {  18, 4, -1, "5.060M",       0 },
-    {  19, 4, -1, "10.125M",      0 },
+    {  17, 4, -1, "101M",    150000 }, /* stats review D4: HP like costume 3 (same power) */
+    {  18, 4, -1, "5.060M",  260000 },
+    {  19, 4, -1, "10.125M", 280000 },
+    /* Round 8 stats review: power strings that leaked from other slots (A) and costume HP (D) */
+    {  62, 3, -1, "1MM",   140000 }, /* P3 Tapion c3: label slot 3 inherited Android 17 GT's 200MM */
+    {  27, 2, -1, "90M",   150000 }, /* P4 Tenshinhan c2 (Cell saga) */
+    { 110, 1, -1, "45MM",       0 }, /* P5 Gogeta c1 = c0 (was 10B, above its SSJ forms) */
+    {  66, 3, -1, "139",        0 }, /* P6 Roshi c3: 288 was Mr. Popo's label */
+    { 191, 3, -1, "180",        0 }, /* P6 Roshi Max Power c3 */
+    { 260, 0, -1, "28MM",       0 }, /* P7 Gomah (320 was Garlic Jr.'s label) */
+    { 211, 3, -1, "30.000",     0 }, /* B10 Zarbon transformed c3 = Zarbon c3 */
+    { 113, 0, -1, "25MM",       0 }, /* B15 Majin Buu (Pura Maldad) >= Majin Buu c0 */
+    { 113, 1, -1, "25MM",       0 },
+    { 113, 2, -1, "100MM", 440000 }, /* B15 from Majin Buu c2 (100MM, 440000) */
+    {  13, 4, -1, NULL,     90000 }, /* D1 Gohan (Nino) c4 1.2M */
+    { 167, 2, -1, NULL,    155000 }, /* D6 Piccolo (Medio) Saga Namek 100M costumes */
+    { 167, 3, -1, NULL,    155000 },
+    { 409, 2, -1, NULL,    155000 },
+    {   3, 2, -1, NULL,    150000 }, /* D8 Goku (Fin) c2 250M */
+    {   7, 2, -1, NULL,    150000 }, /* D8 Goku (GT) c2/c3 1.25MM */
+    {   7, 3, -1, NULL,    150000 },
 };
 
 static inline const CostumeVariantEntry *cv_find(int chara, int costume) {

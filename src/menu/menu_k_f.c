@@ -691,7 +691,7 @@ void Bracket_FillEntrants(LBracket *b) {
             extern int Port_ExtraCharaOk(int,char *,int);
             int catalog[1024],total=0,seen[1024]={0}; /* merge: our roster ids reach past 330 */
             char why[160];
-            for(int i=0;i<b->gridCount && total<330;i++){ /* count cap: Port_TournamentCompose rejects >330 entries */
+            for(int i=0;i<b->gridCount && total<TT_CHARACTERS;i++){ /* Port_TournamentCompose accepts up to TT_CHARACTERS entries */
                 LChrCell *family=&b->grid[i];
                 if(family->id<0 || family->id>=1024)continue;
                 int forms=family->formCount<7?family->formCount:7;

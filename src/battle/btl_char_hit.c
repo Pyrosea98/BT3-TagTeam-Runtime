@@ -356,6 +356,14 @@ static inline s32 BtlHit_FormIndex(s32 n, HitGauge *g) {
 
 #ifdef PORT
 extern int Port_PercentArmorActive(void), Port_PercentArmorTier(long long, long long);
+/* Nightly: World/series tournament finals raise the finalists' power to the rank's floor. */
+extern int Port_WorldFinalRank(int);
+extern long long Port_WorldFinalPower(int,long long),Port_CharaPowerValue(int,int);
+static long long tournament_actor_power(int actor,int character,int costume){
+ return Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+}
+/* Nightly: Sim Dragon runs compare live effective powers (-1 when not in a Sim Dragon fight). */
+extern int Port_DragonPowerTier(int,int);
 
 static int percent_armor_tier(int by, int at) {
     extern long long Port_CharaPowerValue(int, int);
@@ -369,8 +377,8 @@ static int percent_armor_tier(int by, int at) {
     d = defender ? BtlMember_GetActive(defender) : NULL;
     if (!a || !d)
         return 0;
-    return Port_PercentArmorTier(Port_CharaPowerValue(a->chara, a->costume),
-                                Port_CharaPowerValue(d->chara, d->costume));
+    return Port_PercentArmorTier(tournament_actor_power(by, a->chara, a->costume),
+                                tournament_actor_power(at, d->chara, d->costume));
 }
 
 int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
@@ -381,8 +389,8 @@ int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
     if(!src || !dst) return amount;
     __typeof__(BtlMember_GetActive(src)) a=BtlMember_GetActive(src), b=BtlMember_GetActive(dst);
     if(!a || !b) return amount;
-    long long attack=Port_CharaPowerValue(profile>=0?profile:a->chara,profile>=0?costume:a->costume);
-    long long defense=Port_CharaPowerValue(b->chara,b->costume);
+    long long attack=tournament_actor_power(by,profile>=0?profile:a->chara,profile>=0?costume:a->costume);
+    long long defense=tournament_actor_power(at,b->chara,b->costume);
     if(attack<=0 || defense<=attack || Port_PercentArmorTier(attack,defense)!=2) return amount;
     unsigned long long x=attack, y=defense, value=0;
     if(x <= (~0ULL)/(unsigned)amount) value=x*(unsigned)amount/y;
@@ -399,6 +407,7 @@ int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
 }
 
 int Port_PowerArmorStopsDamage(int by, int at) {
+    {int tier=Port_DragonPowerTier(by,at);if(tier>=0)return tier>=2;}
     return Port_PercentArmorActive() && percent_armor_tier(by, at) == 2;
 }
 
@@ -409,6 +418,8 @@ int Port_PowerArmorTier(int by,int at){
  HitChr *atk,*def;HitMember *a,*d;long long ap,dp,eap,edp;int eraA,eraD;
  if(by<0||at<0||by==at||by>=BtlChar_GetCount()||at>=BtlChar_GetCount()||Port_NetActive()||BattleReplay_IsActive())return 0;
  if(Port_StoryHeld(by)||Port_StoryHeld(at)||Port_SequencePartner(by)>=0||Port_SequencePartner(at)>=0)return 0;
+ /* Dragon tiers are upstream's 0..2 scale: lift all-contact (2) to our 4. */
+ {int tier=Port_DragonPowerTier(by,at);if(tier>=0)return tier>=2?4:tier;}
  if (Port_PercentArmorActive()) {
   /* Merge note: upstream's percent armor returns 0..2 (1 = physical, 2 = all contact); callers here use our
      0..4 PA_Tier scale (4 = all contact), so the all-contact tier is lifted to 4. Tier 1 keeps meaning physical. */
@@ -418,6 +429,7 @@ int Port_PowerArmorTier(int by,int at){
  atk=BtlChar_Get(by);def=BtlChar_Get(at);if(!atk||!def)return 0;
  a=BtlMember_GetActive(atk);d=BtlMember_GetActive(def);if(!a||!d)return 0;
  ap=Port_CharaPowerValue(a->chara,a->costume);dp=Port_CharaPowerValue(d->chara,d->costume);
+ ap=Port_WorldFinalPower(Port_WorldFinalRank(by),ap);dp=Port_WorldFinalPower(Port_WorldFinalRank(at),dp);
  eap=Port_ActorEffectivePower(by);edp=Port_ActorEffectivePower(at);
  if(eap>ap)ap=eap;if(edp>dp)dp=edp;
  eraA=Port_StoryActorPower(by,a->chara);eraD=Port_StoryActorPower(at,d->chara);if(eraA>0)ap=eraA;if(eraD>0)dp=eraD;
@@ -429,6 +441,7 @@ int Port_PowerArmorTier(int by,int at){
  }
 }
 int Port_Case07PowerTier(int source, int target) {
+    {int tier=Port_DragonPowerTier(source,target);if(tier>=0)return tier;}
     if (Port_PercentArmorActive())
         return percent_armor_tier(source, target);
     extern int Port_BattleScaleMode(void);
@@ -439,8 +452,8 @@ int Port_Case07PowerTier(int source, int target) {
         return 0;
     {
         /* Merge note: callers expect upstream's 0..2 scale (2 = all contact); our PA_Tier is 0..4. */
-        int t = PA_Tier(Port_CharaPowerValue(a->chara, a->costume),
-                        Port_CharaPowerValue(d->chara, d->costume));
+        int t = PA_Tier(tournament_actor_power(source, a->chara, a->costume),
+                        tournament_actor_power(target, d->chara, d->costume));
         return t >= 4 ? 2 : t >= 2 ? 1 : 0;
     }
 }
@@ -465,9 +478,8 @@ long long Port_CombatPowerGapForProfile(int by, int at, int profile, int costume
     d = defender ? BtlMember_GetActive(defender) : NULL;
     if (!a || !d)
         return 0;
-    attackPower = profile>=0 ? Port_CharaPowerValue(profile,costume)
-                             : Port_CharaPowerValue(a->chara,a->costume);
-    defensePower = Port_CharaPowerValue(d->chara, d->costume);
+    attackPower = tournament_actor_power(by, profile>=0 ? profile : a->chara, profile>=0 ? costume : a->costume);
+    defensePower = tournament_actor_power(at, d->chara, d->costume);
     {
         long long eap = Port_ActorEffectivePower(by), edp = Port_ActorEffectivePower(at);
         if (eap > attackPower) attackPower = eap;

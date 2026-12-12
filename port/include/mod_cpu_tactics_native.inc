@@ -973,6 +973,12 @@ int Port_CpuFormTier(int chara,int *family,int *tier){ct_tier(chara,family,tier)
    shows; when it is missing or unreadable the per-form health ceiling stands in. The engine itself carries no
    numeric battle power. */
 extern long long Port_CharaPowerValue(int,int);
+/* Nightly: tournament finalists fight at their final rank's power floor. */
+extern int Port_WorldFinalRank(int);
+extern long long Port_WorldFinalPower(int,long long);
+static long long ct_battle_power(int actor,int character,int costume){
+ return Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+}
 /* Lead in current HP the opponent needs before the CPU transforms: a tenth of the form's bars, never below the
    10000 of a stock health bar. `cpu_tactics_preset` 1 halves the lead, 2 transforms on any lost hit point. */
 static int ct_deficit(int ownMax,int preset){
@@ -1013,8 +1019,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  enemy=BtlChar_Get(target);if(!enemy)return -1;eg=BtlMember_GetActiveGauge(enemy);em=BtlMember_GetActive(enemy);
  ct_tier(current,&family,&tier);
  preset=Port_Setting("cpu_tactics_preset",1);if(preset<0||preset>2)preset=1;
- ownPow=Port_CharaPowerValue(m->chara,m->costume);
- enemyPow=Port_CharaPowerValue(em->chara,em->costume);
+ ownPow=ct_battle_power(who,m->chara,m->costume);
+ enemyPow=ct_battle_power(target,em->chara,em->costume);
  {extern int Port_StoryActorPower(int,int);int a=Port_StoryActorPower(who,m->chara),b=Port_StoryActorPower(target,em->chara);if(a>0)ownPow=a;if(b>0)enemyPow=b;}
  if(ownPow<=0||enemyPow<=0){ownPow=ct_read(g,4);enemyPow=ct_read(eg,4);}   /* one scale for both sides */
  ownHpMax=ct_read(g,4);ownHp=g->health;enemyHp=eg->health;
@@ -1510,7 +1516,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  target=Port_CamTarget(who);if(target<0||target>=BtlChar_GetCount()||Port_Team(target)==Port_Team(who))return 0;
  enemy=BtlChar_Get(target);if(!enemy)return 0;g=BtlMember_GetActiveGauge(c);eg=BtlMember_GetActiveGauge(enemy);
  ct_tier(cid,&family,&tier);ct_tier(BtlMember_GetActive(enemy)->chara,&ef,&et);
- score=ct_pressure(g->health,ct_read(g,4),ct_read(g,12),eg->health,ct_read(eg,4),ct_read(eg,12),sCpuTactics[who].lastHp,et>tier);
+ score=ct_pressure(g->health,ct_read(g,4),ct_read(g,12),eg->health,ct_read(eg,4),ct_read(eg,12),sCpuTactics[who].lastHp,et>tier||((Port_WorldFinalRank(who)||Port_WorldFinalRank(target))&&PU_AtLeastPercent(ct_battle_power(target,BtlMember_GetActive(enemy)->chara,BtlMember_GetActive(enemy)->costume),ct_battle_power(who,cid,BtlMember_GetActive(c)->costume),150)));
  int isEmergency = 0;
  if(Port_Setting("cpu_fury_pride_fusion",1)){
   int maxHp = ct_read(g,4);

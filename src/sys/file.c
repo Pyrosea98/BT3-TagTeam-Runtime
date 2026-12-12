@@ -516,6 +516,13 @@ ADXF File_OpenById(s32 id) {
 
 /* Starts streaming file `id` on an ADXT player, with the same id translation as File_OpenById. */
 void File_StartAdxById(ADXT_HN adxt, s32 id) {
+#ifdef PORT
+    /* The same Beta8 volume id File_OpenById accepts (0x40000000 | volume << 24 | AFS entry). */
+    if (((u32)id & 0xF0000000u) == 0x40000000u) {
+        ADXT_StartAfs(adxt, (id >> 24) & 0x0F, id & 0xFFFFFF);
+        return;
+    }
+#endif
     ADXT_StartAfs(adxt, id <= 0 ? 0 : id < FILE_PT2_FIRST_ID ? 1 : 2,
                   id <= 0 ? id : id < FILE_PT2_FIRST_ID ? id - FILE_PT1_FIRST_ID : id - FILE_PT2_FIRST_ID);
 }

@@ -37,6 +37,10 @@ extern "C" void *Port_LowAlloc(size_t n){return calloc(1,n);}
 extern "C" void Port_LowFree(void *p){free(p);}
 extern "C" int Port_TagTourMemberPad(int, int) { return -1; }
 extern "C" int Port_TagTourConfig(int) { return 0; }
+// Nightly 20261211: Port_ExtraSetup reads the Grand Individual draw (tag_tournament.cpp, not linked here).
+struct TTFighter;
+extern "C" int Grand_Count(void) { return 0; }
+extern "C" int Grand_Fighter(int, struct TTFighter *) { return 0; }
 
 static int sMockMode = 0;
 extern "C" int Battle_GetMode(void) { return sMockMode; }

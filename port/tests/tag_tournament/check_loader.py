@@ -43,6 +43,13 @@ extern "C" int Port_FilePath(int,int,const char*,char *out,int size){snprintf(ou
 extern "C" void *Port_LowAlloc(size_t n){return calloc(1,n);}
 extern "C" void Port_LowFree(void *p){free(p);}
 extern "C" void Port_TagTourHudState(int,int,int,int){}
+/* Nightly 20261211: tag_tournament.cpp now draws World venues, seeds from the clock and reads team/power data. */
+extern "C" const char *PortStages_File(int){return "";}
+extern "C" {int gPortExtraStageCount;int gPortExtraStages[128];}
+extern "C" unsigned long long SDL_GetPerformanceCounter(void){return 1;}
+extern "C" int Port_Team(int actor){return actor&1;}
+extern "C" long MenuLabels_Unpack(const unsigned char*,size_t,unsigned char*,size_t){return -1;}
+extern "C" int PortA11y_Utf8(char *out,int cap,const uint16_t*){if(cap>0)*out=0;return 0;}
 """
 body=r"""
 int main(){

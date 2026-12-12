@@ -10,7 +10,7 @@ static long long PU_Parse(const char*s,long long bunit){
  const char*p,*q;long long whole=0,fraction=0,scale=1,mult=1,answer;int digits=0,frac=0,k;char suffix[6];
  if(!s)return 0;while(*s==' ')s++;
  if(!strcmp(s,"\xe2\x88\x9e"))return PU_MAX;
- if((s[0]=='M'||s[0]=='m')&&(s[1]=='A'||s[1]=='a')&&(s[2]=='X'||s[2]=='x'))return PU_MAX;
+ if((s[0]=='M'||s[0]=='m')&&(s[1]=='A'||s[1]=='a')&&(s[2]=='X'||s[2]=='x')){const char*t=s+3;while(*t==' ')t++;if(!*t)return PU_MAX;} /* exact "MAX" only ("Max Power" is not a value) */
  for(p=s;*p;p++){
   if(*p>='0'&&*p<='9'){
    int v=*p-'0';digits++;

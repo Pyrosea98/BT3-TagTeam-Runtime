@@ -159,6 +159,12 @@ static int b8_costume_alias(int chara, int costume) {
     }
     return costume;
 }
+/* b8_costume_alias after b8_profile_route: a costume routed INTO Trunks GT 74/193 (Trunks (Espada) 39 c4 -> 74 c1,
+   312 c1 -> 193 c1) wants that physical slot (long-hair Future Trunks); the 74/193 -> c0 alias is only for 74/193's own costumes. */
+static int b8_routed_costume_alias(int requested, int chara, int costume) {
+    if (requested != chara && (chara == 74 || chara == 193)) return costume;
+    return b8_costume_alias(chara, costume);
+}
 
 /* The transform target an entry asks for, translated to the entry that owns that form. The stock
    target ids are kept when the source has no split form (every other character). */
@@ -379,6 +385,11 @@ static int b8_model_costume_premap(int chara, int costume) {
     if ((chara == 122 || chara == 240 || chara == 236 || chara == 38) && costume == 2) costume = 0;
     if ((chara == 81 || chara == 243) && costume == 3) costume = 0;
     if ((chara == 74 || chara == 193) && costume >= 1) costume = 0;
+    if (chara == 113 && costume == 2) costume = 0; /* physical 113 c2 is Majin Duu 259 (alias path, unaffected) */
+    if (chara == 173 && costume == 2) costume = 0; /* physical 173 c2 is Cacao 325: Garlic Jr. c2 -> Super Garlic c0 model */
+    if (chara == 119 && (costume == 2 || costume == 3)) costume -= 2; /* Super Garlic Jr. (movie) has 2 physical costumes */
+    if (chara == 118 && (costume == 4 || costume == 5)) costume -= 3; /* Saga Garlick Jr: Beta 8 Garlic models c1 / c2 */
+    if (chara == 173 && (costume == 4 || costume == 5)) costume -= 4; /* saga Super Garlic Jr.: Beta 8 Super Garlic c0 / c1 */
     return costume;
 }
 
@@ -389,6 +400,7 @@ int Port_Beta8HudCostume(int chara, int costume) {
     if (cv_file_id(chara, costume, 0, 4) >= 0 || mt_file_id(chara, costume, 0, 4) >= 0 ||
         sx_file_id(chara, costume, 0, 4) >= 0) return -1;
     if (b8_alias(chara) != NULL) return costume;
+    if (chara == 39 && costume == 4) return -1; /* routed to Trunks GT 74 c1: no own small chip, use the large portrait */
     costume = b8_model_costume_premap(chara, costume);
     return b8_costume_alias(chara, costume);
 }
@@ -450,6 +462,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
             return ov;
         }
     }
+    { int requested = chara;
     b8_profile_route(&chara,&costume);
     /* The separated entries use the stock costume's model bundle (the select costume is not used). */
     alias = b8_alias(chara);
@@ -457,8 +470,8 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
         chara = alias->chara;
         costume = alias->id==186 ? costume : alias->costume;
     } else {
-        costume = b8_costume_alias(chara, costume);
-    }
+        costume = b8_routed_costume_alias(requested, chara, costume);
+    } }
     load_map();
     transport = 0;
     for (i = 0; i < sCount; i++) {
@@ -485,7 +498,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
 
 /* The mod's Spopovich cell (210) keeps only its base costume; every separated entry has one costume too.
    -1 leaves the stock table alone. */
-int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324 || chara == 326 || chara == 327) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Shorty / Scarface: costume 1 = no Great Ape, costume 2 (index 1) = with Great Ape; same alias model */ /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
+int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } /* costume 2 (UI 3): variant model idx 77/78, no Great Ape */ if (chara == 326 || chara == 327) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Shorty / Scarface: costume 1 = no Great Ape, costume 2 (index 1) = with Great Ape; same alias model */ /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
@@ -534,6 +547,131 @@ int Port_Beta8VoiceDonor(int chara){
  sx = sx_find(chara);
  return sx != NULL ? sx->voiceDonor : -1;
 }
+/* Corrected voice donors for Multiverse / Super Expansion entries whose table voiceDonor names the wrong stock
+   character (the table value also drives portraits, chips and outfits, so it is not changed there). Used for the
+   streamed lines (Port_StreamVoiceDonor) and the battle voice bank (battle_load.c). -1: keep the table value. */
+int Port_VoiceDonorOverride(int chara) {
+    if (Port_IsBeta25()) return -1;
+    switch (chara) {
+    case 457: case 458: case 459: case 460: case 461: return 34;  /* Vegeta U.18 (table: Bardock) */
+    case 469: return 56;                                          /* Videl (table: Kid Buu) */
+    case 489: case 557: return 25;                                /* Krillin U.9 */
+    case 490: case 558: return 26;                                /* Yamcha U.9 */
+    case 491: case 559: return 27;                                /* Tien U.9 */
+    case 492: case 493: case 494: return 73;                      /* Bardock U.3 (table: King Vegeta) */
+    case 495: case 496: return 62;                                /* Tapion U.3 */
+    case 497: case 498: return 155;                               /* Piccolo Daimaoh U.3 */
+    case 503: return 80;                                          /* Nappa U.13 */
+    case 514: case 515: return 118;                               /* Kogu (one voice for both forms) */
+    case 525: return 87;                                          /* Shisame */
+    case 526: return 99;                                          /* Jaco */
+    case 540: return 84;                                          /* Botamo */
+    case 544: return 88;                                          /* Dyspo */
+    case 552: case 554: return 102;                               /* Caulifla / Kefla SSJ2: Android 18 (closest female) */
+    case 561: return 160;                                         /* Future Gohan Definitivo */
+    case 571: case 572: return 80;                                /* Paragus (table: Saibamen) */
+    case 576: return 139;                                         /* Hildegarn first form */
+    case 580: return 109;                                         /* Abokado */
+    case 592: return 78;                                          /* Pumbukin Great Ape (table 174: no stock bank) */
+    case 594: case 595: return 80;                                /* Tottepo Great Ape / SSJ */
+    case 610: case 611: return 135;                               /* Gas */
+    case 620: return 34; case 621: return 35; case 622: case 623: return 36; /* Vegeta Majin */
+    default: return -1;
+    }
+}
+
+/* The stock character (0..160) whose streamed lines (intro / win / lose / call-outs: file 0x8D4E or 0xCC32 +
+   chara * 100 + line) a fighter speaks with. The stream table only has the original roster's banks: an added
+   fighter's id would address another character's lines or other data. Beta 2.5 mode is left as it is. */
+int Port_StreamVoiceDonor(int logical) {
+    int depth;
+    if (Port_IsBeta25()) return logical;
+    for (depth = 0; depth < 4; depth++) {
+        int d;
+        if (logical < 0) return 0;
+        if (logical <= 160) return logical;
+        d = Port_VoiceDonorOverride(logical);
+        if (d >= 0) return d;
+        { const MultiverseCharInfo *mt = mt_find(logical); if (mt != NULL) { logical = mt->voiceDonor; continue; } }
+        { const SuperExpCharInfo *sx = sx_find(logical); if (sx != NULL) { logical = sx->voiceDonor; continue; } }
+        switch (logical) {
+        /* Beta 8 natives and separated entries (explicit where the model host is not the right voice) */
+        case 161: case 302: case 303: case 304: case 305: return 0;    /* Goku Daima: the child voice */
+        case 162: return 0;
+        case 165: return 4;   case 166: return 52;  case 167: return 23;  case 168: return 152;
+        case 169: return 30;  case 171: return 58;  case 172: return 110; case 173: return 118;
+        case 174: return 75;  case 175: return 80;  case 176: return 73;  case 180: return 11;
+        case 188: return 78;  case 191: return 67;  case 193: return 74;  case 196: return 121;
+        case 199: return 73;  /* Bardock SSJ4 (model host Goten GT) */
+        case 200: return 10;  case 201: return 144; case 202: return 38;  case 210: return 158;
+        case 211: return 83;  case 213: case 245: return 134; case 217: case 248: return 133;
+        case 224: case 225: case 226: case 229: case 230: return 110; /* Gogetto (dance) */
+        case 234: return 51;  case 235: case 238: case 239: case 241: return 52; /* Gogetto Potara (GV_StreamDonor) */
+        case 227: return 65;  case 228: return 71;
+        case 231: case 232: return 3; case 233: return 10;
+        case 236: case 240: return 122; case 237: return 36;
+        case 243: return 81;  case 246: return 72;  case 249: return 110; case 250: return 19;
+        case 255: case 272: case 285: case 311: return 140; /* Baby */
+        case 256: return 112; /* Majin Kuu */
+        case 281: return 160; /* Future Gohan SSJ3 */
+        case 296: case 297: case 298: case 299: return 97; /* King Cold forms */
+        case 301: return 60;
+        case 312: case 313: return 39;
+        case 314: case 315: case 329: return 73;
+        case 316: return 12;
+        case 317: return 139;
+        case 318: case 327: return 30; /* Great Apes */
+        case 319: return 128; /* Luud */
+        case 320: return 58;  /* North Supreme Kai */
+        case 321: case 322: return 101;
+        case 324: case 325: return 118;
+        /* Mega (2.5 characters in Beta 8, 330..417) */
+        case 330: case 408: return 1;
+        case 331: case 342: case 362: case 398: case 430: case 448: return 52;
+        case 332: case 344: case 363: case 364: case 377: case 401: case 422: return 57;
+        case 333: return 152; case 334: return 30; case 335: return 111;
+        case 336: case 337: case 343: case 359: case 360: case 414: case 417: return 58;
+        case 338: return 119; case 339: return 75; case 340: return 80; case 341: return 73;
+        case 345: return 30;
+        case 346: case 348: case 349: case 365: case 366: case 425: return 35;
+        case 347: case 424: case 434: return 36;
+        case 350: case 404: return 95;
+        case 351: return 31; case 352: return 32;
+        case 353: return 77;
+        case 354: case 358: return 40;
+        case 355: case 357: return 4;
+        case 356: return 67; case 361: return 121;
+        case 367: case 368: case 371: case 372: return 102; /* Caulifla / Kefla */
+        case 369: case 370: case 400: return 56;            /* Kale */
+        case 373: case 374: return 100;
+        case 375: return 87; case 376: return 83;
+        case 378: case 427: return 135;
+        case 379: return 131; case 380: return 132; case 381: case 382: case 385: case 386: return 133;
+        case 383: return 62;
+        case 384: case 399: case 431: case 432: case 433: case 450: return 53;
+        case 387: case 388: case 415: case 428: return 126;
+        case 389: case 390: case 391: return 155;
+        case 392: return 56; case 393: return 71;
+        case 394: case 403: case 405: return 121;
+        case 395: return 144;
+        case 396: case 397: return 3;
+        case 402: return 59;
+        case 406: case 407: case 409: case 444: return 23;
+        case 410: return 105; case 411: return 19; case 412: return 63; case 413: return 101; case 416: return 107;
+        /* Beta 2.5 stock (418..450) */
+        case 418: case 426: return 3; case 419: return 4; case 420: return 5; case 421: return 6;
+        case 423: return 34; case 429: return 60;
+        case 435: case 436: case 437: case 438: case 439: return 91 + (logical - 435);
+        case 440: return 17; case 441: return 18; case 442: return 19; case 443: return 21;
+        case 445: return 39; case 446: return 40; case 447: return 51; case 449: return 110;
+        default: break;
+        }
+        { const B8Alias *a = b8_alias(logical); if (a != NULL && a->chara != logical) { logical = a->chara; continue; } }
+        break;
+    }
+    return (logical >= 0 && logical <= 160) ? logical : 3;
+}
+
 int Port_AiDonorChara(int chara) {
     int dummy = 0;
     const MultiverseCharInfo *mt;
@@ -652,6 +790,8 @@ if(Port_IsBeta25()){
  }
  /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
  { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
+ /* Same model premap for costumes whose physical portrait slot is another fighter (28 c3 = Zeno) or missing (Garlic). */
+ if((chara==28&&costume==3)||(chara==118&&costume>=4)||(chara==119&&costume>=2)||(chara==173&&(costume==2||costume>=4))||(chara==113&&costume==2))costume=b8_model_costume_premap(chara,costume);
  { int mtId = mt_file_id(chara, costume, 0, 4); if (mtId >= 0) return mtId; }
  { int sxId = sx_file_id(chara, costume, 0, 4); if (sxId >= 0) return sxId; }
  if(chara>=330&&chara<=417){
@@ -682,6 +822,7 @@ if(Port_IsBeta25()){
  }
  if(chara==20&&costume==2)chara=231;else if(chara==231&&costume==2)costume=0;
  if(chara==301)return (int)(0x43000000u+6804u);
+ int requested=chara;
  b8_profile_route(&chara,&costume);
  /* Pan's promoted roster id owns the model, but her large portrait is the
     stock Pan face. Keep this mapping here so every consumer (entry select,
@@ -694,7 +835,7 @@ if(Port_IsBeta25()){
  if(chara==59&&costume==0&&b8_mod_resource(6551,1))return (int)(0x43000000u+6551u);
  if(chara==598){chara=149;costume=0;}
  int custom=b8_custom_portrait(chara);if(custom>=0)return custom;
- int i,fallback=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}if(chara<0||chara>290||costume<0||costume>7)return -1;load_portraits();
+ int i,fallback=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_routed_costume_alias(requested,chara,costume);}if(chara<0||chara>290||costume<0||costume>7)return -1;load_portraits();
  for(i=0;i<sPortraitCount;i++)if((int)sPortraits[i].chara==chara){if((int)sPortraits[i].costume==costume)return (int)(0x40000000u|sPortraits[i].transport);if(!sPortraits[i].costume)fallback=i;}
  return fallback>=0?(int)(0x40000000u|sPortraits[fallback].transport):-1;
 }
@@ -754,8 +895,9 @@ static void load_params(void) {
 
 int Port_Beta8SizeClass(int chara,int costume){
  if(Port_IsBeta25())return -1;
+ int requested=chara;
  b8_profile_route(&chara,&costume);
- int i,pass;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}load_map();load_params();
+ int i,pass;const B8Alias *a=b8_alias(chara);if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_routed_costume_alias(requested,chara,costume);}load_map();load_params();
  for(pass=0;pass<2;pass++)for(i=0;i<sCount;i++)if((int)sRows[i].chara==chara&&sRows[i].costume==(pass?0:costume)&&!sRows[i].damaged&&(int)sRows[i].param<sParamCount)return (signed char)sParams[sRows[i].param*256+2];
  return -1;
 }
@@ -896,6 +1038,7 @@ void *Port_Beta8LoadSmallPortrait(int chara,int costume){
    b8_game_bundle_free(b);fclose(fp);
   }
  }
+ if(a==NULL&&((chara==28&&costume==3)||(chara==118&&costume>=4)||(chara==119&&costume>=2)||(chara==173&&(costume==2||costume>=4))||(chara==113&&costume==2)))costume=b8_model_costume_premap(chara,costume); /* 28 c3 chip is Zeno's */
  if(a!=NULL){costume=a->id==186?costume:a->costume;chara=a->chara;}else{costume=b8_costume_alias(chara,costume);}
  { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { chara = mt->voiceDonor; costume = 0; } }
  { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { chara = sx->voiceDonor; costume = 0; } }
@@ -1179,7 +1322,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         }
     } else if (id >= 330 && id <= 450 && Port_HasBeta25DLC()) {
         /* Complete Beta 2.5 Latino roster blocks matching the video order (never mixed into Beta 8 cells) */
-        static const int b25_goku_z[]     = { 408, 396, 397, 330 };
+        static const int b25_goku_z[]     = { 408, 397, 330 }; /* 396 Kaioken x3 belongs to Saiyan-saga Goku (0 -> 231) */
         static const int b25_goku_dbs[]   = { 418, 419, 420, 421, 332, 344, 363, 364 };
         static const int b25_goku_ui[]    = { 422, 377, 401 };
         static const int b25_vegeta_dbs[] = { 423, 346, 424, 348, 349, 366, 425 }; /* 425 UE: costume 6 only */
@@ -1207,7 +1350,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int b25_kaioshin[]   = { 337, 336 };
         static const int b25_apes[]       = { 345, 334, 339, 340, 341, 353, 361 };
         switch (id) {
-        case 408: src = b25_goku_z;     n = 4; break;
+        case 408: src = b25_goku_z;     n = 3; break;
         case 418: src = b25_goku_dbs;   n = 8; break;
         case 422: src = b25_goku_ui;    n = 3; break;
         case 423: src = b25_vegeta_dbs; n = 7; break;
@@ -1519,8 +1662,10 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
         ((source == 484 || source == 485 || source == 563) && (partner == 482 || partner == 483 || partner == 562)) ||
         ((source == 81 || source == 243) && (partner == 74 || partner == 193)) ||
         ((source == 74 || source == 193) && (partner == 81 || partner == 243))) {
-        if (result == 487 || result == 49) return 487;
-        if (result == 488 || result == 50) return 488;
+        /* Result tokens: stock Gotenks ids (48/49/50), MT_R(486..488) from the Multiverse recipes (482..485)
+           and the raw 250..252 tokens of the Super Expansion SSJ2 entries (562/563). */
+        if (result == 487 || result == 49 || result == MT_R(487) || result == 251) return 487;
+        if (result == 488 || result == 50 || result == MT_R(488) || result == 252) return 488;
         return 486;
     }
     if ((b25_is_goku_dbs(source) && b25_is_vegeta_dbs(partner)) ||
@@ -1536,6 +1681,7 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
         (partner == 359 && (source == 426 || source == 355 || source == 357))) {
         if (result == 195 || result == 360) return 360;
     }
+    if (((source == 578 && partner == 579) || (source == 579 && partner == 578)) && result == SX_R(580)) return 580; /* Abo + Kado -> Aka */
     if (((source==3 && partner==23)||(source==23 && partner==3)) && result==51) return 247;
     (void)scost;
     (void)pcost;
@@ -1667,6 +1813,75 @@ static const B8MemberStats sRound2Stats[]={
  {321,{260000,90000,100000,6}},  /* Androide 17 GT Tierra */
  {322,{280000,100000,100000,6}}, /* Androide 17 GT Infierno */
  {329,{400000,100000,100000,7}}, /* Bardock Super Saiyajin Dios */
+ /* Round 8 stats review (forms no weaker than their base; DLC rows that kept the Beta 8 default 3-4 bars) */
+ {173,{120000,80000,100000,7}},  /* B1 Super Garlic Jr.[3] (= 119) */
+ {325,{40000,40000,100000,4}},   /* Cacao keeps its old row (its donor row is 173) */
+ {191,{60000,40000,100000,4}},   /* B2 Maestro Roshi Maximo Poder (ki 0 -> Kamehameha) */
+ {356,{60000,40000,100000,4}},   /* B2 Maestro Roshi Maximo Poder (Beta 2.5 copy) */
+ {188,{90000,50000,100000,4}},   /* B3 Gran Mono Raditz */
+ {175,{100000,60000,100000,4}},  /* B4 Gran Mono Nappa */
+ {174,{90000,50000,100000,4}},   /* B5 Gran Mono Fasha */
+ {228,{90000,50000,100000,5}},   /* B6 Gran Mono Rey Vegeta */
+ {196,{100000,60000,100000,5}},  /* B7 Gran Mono Turles */
+ {195,{70000,50000,100000,4}},   /* B8 Pumbukin */
+ {197,{80000,60000,100000,4}},   /* B8 Tottepo */
+ {190,{70000,50000,100000,4}},   /* B9 Toma */
+ {328,{90000,50000,100000,4}},   /* B9 Toma Great Ape */
+ {211,{100000,60000,100000,5}},  /* B10 Zarbon Post-Transformacion */
+ {231,{70000,50000,100000,5}},   /* B11 Goku Kaioken X3 */
+ {232,{110000,70000,100000,5}},  /* B12 Goku Kaioken X20 */
+ {165,{150000,80000,100000,6}},  /* B13 Goku SSJ Falso */
+ {330,{150000,80000,100000,6}},  /* B13 Goku SSJ Falso (Beta 2.5 copy) */
+ {284,{150000,80000,100000,5}},  /* B14 Gohan nino SSJ */
+ {113,{260000,90000,100000,6}},  /* B15 Majin Buu (Pura Maldad) */
+ {319,{220000,90000,100000,6}},  /* B16 Luud */
+ {266,{260000,100000,100000,7}}, /* B16 Luud (Poder completo) */
+ {331,{1050000,100000,100000,7}},/* B18 Vegetto SSJ2 (Super chain) */
+ {408,{120000,60000,100000,4}},  /* B20/D5 Goku (Medio Peliculas Z) HP = cell 20 */
+ {397,{120000,70000,100000,5}},  /* B20 its Kaioken x20 (Beta 2.5 copy of 232): not below the 408 base after the HP alignment */
+ {171,{240000,90000,100000,7}},  /* B21 Kibitoshin blast 7 (>= Supremo Kaiosama) */
+ {352,{150000,80000,100000,6}},  /* B21 Cabba SSJ blast 6 */
+ {8,{180000,80000,100000,6}},    /* B22 Goku GT SSJ ki */
+ {236,{350000,100000,100000,6}}, /* B22 Vegeta GT SSJ2 ki */
+ {193,{150000,80000,100000,6}},  /* B22 Trunks GT SSJ ki */
+ {163,{40000,90000,100000,6}},   /* B22 Future Gohan SSJ2 ki (hp is costume-overridden) */
+ {281,{40000,100000,100000,6}},  /* B22 Future Gohan SSJ3 ki */
+ {64,{250000,90000,100000,6}},   /* D9 Uub ki */
+ {252,{140000,80000,100000,6}},  /* C Android 14 */
+ {253,{140000,80000,100000,6}},  /* C Android 15 */
+ {267,{180000,80000,100000,6}},  /* C Bio Broly */
+ {265,{130000,80000,100000,6}},  /* C Bido */
+ {254,{130000,80000,100000,6}},  /* C Bujin */
+ {270,{240000,90000,100000,6}},  /* C South Kai */
+ {184,{230000,90000,100000,6}},  /* C Grand Kaioshin */
+ {262,{130000,70000,100000,5}},  /* C Yakon */
+ {179,{130000,70000,100000,5}},  /* C Minotia */
+ {181,{160000,80000,100000,6}},  /* C Uub (end of Z) */
+ {186,{120000,60000,100000,5}},  /* C Pan */
+ {257,{200000,90000,100000,6}},  /* C Kogu */
+ {264,{160000,80000,100000,6}},  /* C Redict */
+ {258,{200000,90000,100000,6}},  /* C Super Sigma */
+ {285,{100000,70000,100000,5}},  /* C Baby (1st stage) */
+ {255,{140000,80000,100000,6}},  /* C Baby */
+ {272,{350000,100000,100000,6}}, /* C Baby Goku */
+ {161,{130000,80000,100000,6}},  /* C Daima Goku */
+ {170,{130000,80000,100000,6}},  /* C Daima Vegeta */
+ {177,{120000,70000,100000,5}},  /* C Glorio */
+ {260,{240000,90000,100000,6}},  /* C Gomah */
+ {287,{380000,100000,100000,7}}, /* C Super Gomah */
+ {289,{420000,100000,100000,7}}, /* C/E Super Gomah (giant) */
+ {256,{200000,90000,100000,6}},  /* C Majin Kuu */
+ {259,{240000,90000,100000,6}},  /* C Majin Duu */
+ {271,{240000,90000,100000,6}},  /* C Tamagami 1 */
+ {185,{225000,90000,100000,6}},  /* C Tamagami 2 */
+ {278,{220000,90000,100000,6}},  /* C Tamagami 3 */
+ {178,{160000,80000,100000,6}},  /* C Shallot */
+ {282,{220000,90000,100000,6}},  /* C Shallot SSJ */
+ {283,{320000,100000,100000,7}}, /* C Shallot SSJ3 */
+ {268,{150000,80000,100000,6}},  /* C Towa */
+ {273,{350000,100000,100000,7}}, /* C Mira */
+ {274,{450000,100000,100000,7}}, /* C Cellbuzer */
+ {361,{100000,60000,100000,5}},  /* C Gran Mono Turles (Beta 2.5 copy) */
 };
 int Port_Beta8UsesMemberStats(int chara){ if(Port_IsBeta25())return 0; /* Beta 8 only */if(mt_find(chara)!=NULL||sx_find(chara)!=NULL)return 1;unsigned i;for(i=0;i<sizeof(sRound2Stats)/sizeof(sRound2Stats[0]);i++)if(sRound2Stats[i].id==chara)return 1;return 0;}
 void Port_Beta8ApplyMemberStats(void *rows,int count){ if(Port_IsBeta25())return; /* Beta 8 only */
@@ -1741,6 +1956,9 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source==112&&costume==3&&target!=SX_R(555)&&target!=555)return 255;
  if((source==445||source==446||source==549||source==556)&&costume>=4&&(target==SX_R(550)||target==550))return 255;
  if((source==445||source==446)&&(target==354||target==358||target==189||target==193))return 255;
+ /* Nappa's Great Ape (175) shares its number with the SX_R(569) Nappa SSJ token; only costume 5 (index) authors
+    the SSJ token, every other costume keeps the Great Ape. */
+ if (source == 80 && target == 175 && costume != 5) return 175;
  { int sxT = sx_resolve(source, target); if (sxT >= 0) return sxT; }
  if (source == 73 && costume == 1 && (target == 199 || target == 314 || target == 315)) return 255;
  if(source>=330&&source<=450){
@@ -1850,6 +2068,7 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if((source==80&&target==175)||(source==175&&target==80))return costume;
  if((source==71&&target==228)||(source==228&&target==71))return costume;
  /* Fat Buu must not inherit a costume promoted into Majin Duu or Multiverse Buu. */
+ if(source==112&&target==113&&costume==2)return 2; /* 100MM costume -> 113 c2 (model premapped to 113 c0) */
  if(source==112&&target==113&&!Port_Beta8CostumeSelectable(113,costume))return 0;
  if(source==121&&target==196)return 0;
  if(source==316&&target==12)return 3;
@@ -2116,9 +2335,9 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
    {443, {246,255, 19, 17}, {1,0,0,0}, {0,0,1,1}, {2,0,1,1}, 0},
    {411, {255,255, 21, 17}, {0,0,0,0}, {0,0,1,1}, {0,0,1,1}, 255},
    /* Goku Medio Peliculas Z -> Kaioken x3 -> Kaioken x20 -> SSJ Falso */
-   {408, {231,232,165,255}, {1,1,1,0}, {0,0,0,0}, {1,2,3,0}, 0},
+   {408, {255,232,165,255}, {0,1,1,0}, {0,0,0,0}, {0,2,3,0}, 255}, /* no Kaioken x3 (231 -> 396) */
    {396, {232,165,255,243}, {1,1,0,0}, {0,0,0,1}, {1,2,0,1}, 0},
-   {397, {165,255,231,243}, {1,0,0,0}, {0,0,1,1}, {2,0,1,1}, 0},
+   {397, {165,255,255,243}, {1,0,0,0}, {0,0,0,1}, {2,0,0,1}, 0},
    {330, {255,255,232,243}, {0,0,0,0}, {0,0,1,1}, {0,0,1,1}, 255},
    /* Vegeta Mega Instinto (separate slot) & Black Freezer (separate slot) */
    {425, {255,255,255,255}, {0,0,0,0}, {0,0,0,0}, {0,0,0,0}, 255},
@@ -2138,7 +2357,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
     {363,179,167},{364,179,167},{344,167, 74},{401,212,179},{377, 83,167},{366,184,183},{349,183, 63},{357,190,255},
     {382,216,215},{381,215,255},{370,235,255},{391,225,255},{405,238,229},{387,223,255},{368,202,255},
     {407,241,255},{358,189, 40},{430,177, 52},{342,166, 52},{384, 62, 59},{433, 58, 53},{432, 59, 53},
-    {439, 94, 93},{411, 21, 18},{443, 19, 18},{330,232,231}
+    {439, 94, 93},{411, 21, 18},{443, 19, 18},{330,232,255}
    };
    for(k=0;k<(int)(sizeof(b25p)/sizeof(b25p[0]));k++){
     if(b25p[k].id==source){
@@ -2354,6 +2573,10 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  if(logical==128&&k>=2)k=0;
  if((logical==25||logical==27||logical==28)&&k>=3)k=0;
  if(logical==26&&k>=2)k=0;
+ if((logical==113||logical==173)&&k==2)k=0;
+ if(logical==118&&(k==4||k==5))k-=3;
+ if(logical==119&&(k==2||k==3))k-=2;
+ if(logical==173&&(k==4||k==5))k-=4;
  if(logical>=131&&logical<=133&&k>=3)k=0;
  if(logical>=31&&logical<=33&&k>=2)k=1;
  if((logical==75||logical==190||logical==323||logical==324)&&k>=2)k=0;
@@ -2404,6 +2627,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  /* Recovered hidden forms */
  if(base==62&&target==317)return 1;
  if(base==66&&target==67)return 1;
+ if((base==118||base==173)&&target==119&&costume>=4)return 0; /* Saga Garlick Jr (c4/c5): only the saga Super form 173 */
  if(base==118&&target==119)return 1;
  if(base==195)return target==592||target==593;
  if(base==197)return target==594||target==595;
@@ -2511,6 +2735,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
+ if((base==408||base==397||base==330)&&target==396)return 0; /* stats review B20: Kaioken x3 is not in 408's reel */
  if(base>=330&&base<=450&&((target>=330&&target<=450)||(base==447&&target==598))&&Port_HasBeta25DLC())return 1;
  if(mt_find(base)!=NULL&&mt_find(target)!=NULL)return 1;
  if((sx_find(base)!=NULL||base==445||base==446||base==351||base==352||base==367||base==368||base==369||base==370||base==400||base==371||base==372)&&(sx_find(target)!=NULL||target==445||target==446||target==351||target==352||target==367||target==368||target==369||target==370||target==400||target==371||target==372))return 1;
@@ -2584,6 +2809,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 }
 
 int Port_Beta8CostumeSelectable(int c,int slot){
+if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
 if(c==557)return slot>=5&&slot<8;
 if(c==558)return slot>=4&&slot<8;
 if(c==559)return slot>=5&&slot<8;
@@ -2627,12 +2853,19 @@ if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
 if(c==60&&slot>=0&&slot<3)return 1;
 if(c==121&&slot>=0&&slot<5)return 1;
-if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<2)return 1;return B8CostumeSelectable(c,slot);}
+if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<3)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}
- if(chara==323||chara==324||chara==326||chara==327){if(costume==0)return es?"Sin Ozaru":"No Great Ape";if(costume==1)return es?"Con Ozaru":"With Great Ape";}
+ if(chara==323||chara==324||chara==326||chara==327){if(costume==0||costume==2)return es?"Sin Ozaru":"No Great Ape";if(costume==1)return es?"Con Ozaru":"With Great Ape";}
+ /* Garlic Jr.: costumes 0..2 and the saga costume 4 are immortal (mod_exhaustion_native.inc garlic_immortal); costume 5 is the mortal saga version. */
+ if(chara==118||chara==119||chara==173){
+  if(costume>=0&&costume<=2&&chara!=173)return es?"Inmortal":"Immortal";
+  if(chara==173&&costume>=0&&costume<=2)return es?"Inmortal":"Immortal";
+  if(costume==4&&chara!=119)return es?"Saga Garlick Jr - Inmortal":"Saga Garlick Jr - Immortal";
+  if(costume==5&&chara!=119)return "Saga Garlick Jr";
+ }
  if(chara>=620&&chara<=623){if(costume==0)return es?"Hasta SSJ2":"Up to SSJ2";if(costume==1)return es?"Hasta SSJ3":"Up to SSJ3";}
  return NULL;
 }

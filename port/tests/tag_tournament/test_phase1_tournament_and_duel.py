@@ -28,6 +28,12 @@ extern "C" void Port_SettingSave(const char *name, int value) {
 extern "C" void Port_SettingsWrite(void) {}
 extern "C" int Port_NetActive(void) { return 0; }
 extern "C" void Port_TagTourHudState(int, int, int, int) {}
+// Nightly 20261211: tag_tournament.cpp now draws World venues, seeds from the clock and reads team/power data.
+extern "C" const char *PortStages_File(int) { return ""; }
+extern "C" { int gPortExtraStageCount; int gPortExtraStages[128]; }
+extern "C" unsigned long long SDL_GetPerformanceCounter(void) { return 1; }
+extern "C" int Port_Team(int actor) { return actor & 1; }
+extern "C" long long Port_CharaPowerValue(int c, int) { return 1000 + c; }
 
 // Mock model usable check
 extern "C" int Port_ModelUsable(int chara, int costume, int variant) {

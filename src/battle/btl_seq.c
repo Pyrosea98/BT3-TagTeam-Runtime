@@ -746,6 +746,7 @@ s32 BtlSeq_Init(void) {
 /* Frees the sequence. */
 void BtlSeq_Term(void) {
 #ifdef PORT
+    {extern void BulmaEnd(void);BulmaEnd();} /* Nightly: Bulma rules (src/menu/bulma_rules.c) */
     /* Camera and fighters have already been released by Battle_Term. */
     sPortTeamShotCount = 0;
 #endif
@@ -916,6 +917,18 @@ void BtlSeq_StopTalk(void) {
     Voice_Stop(1);
 }
 
+/* The talk tables hold 161 stock opponents (4 bytes each); added characters carry model-derived ids far past that. */
+#define BTL_TALK_OK(o) ((o)->chara >= 0 && (o)->chara <= 160)
+#ifdef PORT
+/* btl_char_flag_snd.c: the streamed-voice donor of a fighter from its logical id, and that logical id. The pair
+   tables are only used when the object id is a stock id AND the fighter really is that character (an added
+   fighter on a stock model keeps random lines spoken with its own donor). */
+extern s32 Port_StreamVoiceForActor(s32 actor, s32 objChara);
+extern s32 Port_LogicalCharaForActor(s32 actor, s32 objChara);
+#define BTL_TALK_OK_ACTOR(o, actor) (BTL_TALK_OK(o) && Port_LogicalCharaForActor((actor), (o)->chara) == (o)->chara)
+#else
+#define BTL_TALK_OK_ACTOR(o, actor) BTL_TALK_OK(o)
+#endif
 /* Chooses the two entrance lines: the pair's special dialogue when both have a table entry, else random. */
 s32 BtlSeqIntroTalk_Setup(BtlSeqTalkCtx *ctx) {
     BtlSeqObj *obj0 = BtlObj_Get(BattleSide_GetObjId(0));
@@ -923,7 +936,7 @@ s32 BtlSeqIntroTalk_Setup(BtlSeqTalkCtx *ctx) {
     BtlSeqObj *obj1 = BtlObj_Get(BattleSide_GetObjId(1));
     u8 *tbl1 = obj1->talkTbl;
 
-    if (tbl0 != NULL && tbl1 != NULL) {
+    if (tbl0 != NULL && tbl1 != NULL && BTL_TALK_OK_ACTOR(obj0, 0) && BTL_TALK_OK_ACTOR(obj1, 1)) {
         if (tbl0[obj1->chara * 4] != 0xFF) {
             if (tbl0[obj1->chara * 4 + 1] == 0) {
                 ctx->side[0] = 0;
@@ -956,6 +969,11 @@ s32 BtlSeqIntroTalk_Setup(BtlSeqTalkCtx *ctx) {
         ctx->line[0] = rand() % 2;
         ctx->line[1] = rand() % 2;
     }
+#ifdef PORT
+    /* ctx->side[i] is the actor speaking ctx->chara[i] in every branch above. */
+    ctx->chara[0] = Port_StreamVoiceForActor(ctx->side[0], ctx->chara[0]);
+    ctx->chara[1] = Port_StreamVoiceForActor(ctx->side[1], ctx->chara[1]);
+#endif
     ctx->step = 0;
     Ramp_Start(&ctx->timer, 10.0f, 0.0f, 1.0f);
     return 1;
@@ -1100,7 +1118,7 @@ static void Port_IntroQueue(BtlSeqTalkCtx *ctx) {
     if (Port_TeamShotEnabled()) {
         seen = (1u << Port_Team(ctx->side[0])) | (1u << Port_Team(ctx->side[1]));
         sPortIntroSplit = 0;
-        for (k = 2; k < BtlChar_GetCount() && sPortIntroN < 16; k++) {
+        for (k = 2; k < BtlChar_GetCount() && sPortIntroN < 16; k++) { extern int BulmaGuest(int); if(BulmaGuest(k))continue;
             s32 team = Port_Team(k);
             if ((u32)team < 16 && !(seen & (1u << team))) {
                 seen |= 1u << team;
@@ -1110,7 +1128,7 @@ static void Port_IntroQueue(BtlSeqTalkCtx *ctx) {
         return;
     }
     for (pass = 0; pass < 2; pass++) {
-        for (k = 2; k < BtlChar_GetCount() && sPortIntroN < 16; k++) {
+        for (k = 2; k < BtlChar_GetCount() && sPortIntroN < 16; k++) { extern int BulmaGuest(int); if(BulmaGuest(k))continue;
             if ((Port_Team(k) == Port_Team(ctx->side[0])) == (pass == 0)) {
                 sPortIntroQ[sPortIntroN++] = k;
             }
@@ -1168,7 +1186,7 @@ s32 BtlSeqIntroTalk_PreUpdate(BtlSeqTalkCtx *ctx) {
         Ramp_Start(&ctx->timer, 10.0f, 0.0f, 1.0f);
         if (!Port_TeamShotStart(Port_Team(sPortIntroCur), sPortIntroCur, 0))
             DemoCam_PlayObjAnim(Port_FighterObjId(sPortIntroCur), 0);
-        Voice_PlayChara(sPortIntroVoice, obj->chara, sPortIntroLine);
+        Voice_PlayChara(sPortIntroVoice, Port_StreamVoiceForActor(sPortIntroCur, obj->chara), sPortIntroLine);
         BtlObj_SetSubState(obj, 2, sPortIntroLine);
         ctx->step = PORT_INTRO_TURN + 1;
         return 1;
@@ -1341,7 +1359,7 @@ static int Port_EndingActor(int side,int winner){
  extern int BtlChar_GetCount(void),Port_Team(int),Port_FusionConsumedActor(int),BtlCharApi_GetHp(int),Port_ModSelectMulti(void),Port_ModSelectWinningTeam(void),Port_NetActive(void),BattleReplay_IsActive(void),Port_FighterObjId(int);
  int i,team,n=BtlChar_GetCount();
  if(n<=2||Battle_GetMode()==1||Port_StoryActive()||Port_NetActive()||BattleReplay_IsActive())return side;
- team=Port_Team(side);
+ {extern int BulmaRotating(void);team=BulmaRotating()?side:Port_Team(side);}
  if(side==winner&&Port_ModSelectMulti()&&Port_ModSelectWinningTeam()>=0)team=Port_ModSelectWinningTeam();
  if(Port_Team(side)==team&&!Port_FusionConsumedActor(side)&&BtlCharApi_GetHp(Port_FighterObjId(side))>0)return side;
  for(i=0;i<n;i++)if(Port_Team(i)==team&&!Port_FusionConsumedActor(i)&&BtlCharApi_GetHp(Port_FighterObjId(i))>0)return i;
@@ -1386,7 +1404,7 @@ s32 BtlSeqWinTalk_Setup(BtlSeqTalkCtx *ctx) {
         BattleResult_IsPlayerWin()
 #endif
     ) {
-        if (winTbl == NULL || loseTbl == NULL || BtlCharApi_HasMemberUnk70(
+        if (winTbl == NULL || loseTbl == NULL || !BTL_TALK_OK_ACTOR(winObj, winner) || !BTL_TALK_OK_ACTOR(loseObj, loser) || BtlCharApi_HasMemberUnk70(
 #ifdef PORT
  Port_EndingObject(winner)
 #else
@@ -1444,6 +1462,9 @@ s32 BtlSeqWinTalk_Setup(BtlSeqTalkCtx *ctx) {
         ctx->line[0] = 0x2A;
         HudNotice_Show(7);
     }
+#ifdef PORT
+    ctx->chara[0] = Port_StreamVoiceForActor(ctx->side[0], ctx->chara[0]); /* (0x56 kept) */
+#endif
     Ramp_Start(&ctx->timer, 10.0f, 0.0f, 1.0f);
     return 1;
 }
@@ -1763,7 +1784,8 @@ static s32 Port_JudgeTeams(BattleResult *result) {
     memset(hp, 0, sizeof(hp));
     for (i = 0; i < BtlChar_GetCount(); i++) {
         extern s32 Port_FusionConsumedActor(s32);
-        if ((u32)Port_Team(i) < PORT_SEQ_TEAMS && BtlCharApi_GetHp(i) > 0 && !Port_FusionConsumedActor(i)) {
+        extern int BulmaGuest(int);
+        if (!BulmaGuest(i) && (u32)Port_Team(i) < PORT_SEQ_TEAMS && BtlCharApi_GetHp(i) > 0 && !Port_FusionConsumedActor(i)) {
             hp[Port_Team(i)] += BtlCharApi_GetHp(i);
         }
     }
@@ -1818,6 +1840,7 @@ s32 BtlSeq_CheckBattleEnd(void) {
 #endif
     timeUp = BtlSeq_TickClocksExt();
 #ifdef PORT
+    {extern void BulmaTick(void);BulmaTick();}
     if(Grand_Count())timeUp=0;
 #endif
 #ifdef PORT
@@ -1888,7 +1911,8 @@ s32 BtlSeq_CheckBattleEnd(void) {
                Those are not living bench fighters: only the physical actor's
                active HP counts, and consumed fusion partners cannot keep a team alive. */
             extern s32 Port_FusionConsumedActor(s32);
-            if (BtlCharApi_GetHp(i)>0 && !Port_FusionConsumedActor(i) && (u32)Port_Team(i) < PORT_SEQ_TEAMS) {
+            extern int BulmaGuest(int);
+            if (!BulmaGuest(i) && BtlCharApi_GetHp(i)>0 && !Port_FusionConsumedActor(i) && (u32)Port_Team(i) < PORT_SEQ_TEAMS) {
                 alive[Port_Team(i)] = 1;
             }
         }
@@ -2169,6 +2193,9 @@ s32 BtlSeqEnd_Exit(BtlSeqWaitCtx *ctx) {
 
 /* State 4 enter: holds the fighters, starts the 3.5 s wait and shows the announcement for the finish reason. */
 s32 BtlSeqFinish_Enter(BtlSeqWaitCtx *ctx) {
+#ifdef PORT
+    {extern void BulmaHide(void);BulmaHide();}
+#endif
     BtlSeqTimer *timer;
 #ifdef PORT
     { extern void Port_AchievementBattleResult(void);Port_AchievementBattleResult(); }

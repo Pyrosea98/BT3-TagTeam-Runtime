@@ -948,6 +948,7 @@ s32 MainMenu_Run(s32 section) {
 #endif
     MainMenu_Init(section);
 #ifdef PORT
+    {extern int Port_Setting(const char*,int),Port_UnlockContentAll(void);if(Port_Setting("content_unlock_all",0))Port_UnlockContentAll();}
     if(getenv("BT3_TEST_BALLS"))gSaveData->unlockFlags|=127;
     Port_ModMenuSetBalls(gSaveData->unlockFlags & 127);
     MainMenu_PortSceneAudio(0);

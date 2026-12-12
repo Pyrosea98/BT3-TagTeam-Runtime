@@ -31,6 +31,9 @@
 #include <stdio.h>
 #include "plat_beta8.h" /* port/include: file ids for the Beta8 model volumes (the mod's added characters) */
 extern int Port_Beta8VoiceDonor(int chara);
+extern int Port_VoiceDonorOverride(int chara);  /* plat_beta8.c: corrected MT/SX voice donors, -1 = table value */
+extern int Port_StreamVoiceDonor(int logical);  /* plat_beta8.c: a stock character 0..160 for every id */
+extern int Port_IsBeta25(void);
 /* A voice bank exists only for the stock character ids; an added character uses the first stock voice. */
 static s32 Port_BattleVoiceFile(s32 chara){
  s32 language=(gSaveData->flags&SAVE_FLAG_VOICE)!=0;
@@ -38,11 +41,15 @@ static s32 Port_BattleVoiceFile(s32 chara){
   s32 file=Port_Beta8VoiceFileId(chara,language);
   if(file>=0)return file;
  }
- { int donor = Port_Beta8VoiceDonor(chara); if (donor >= 0) chara = donor; }
+ { int fix = Port_VoiceDonorOverride(chara); int donor = fix >= 0 ? fix : Port_Beta8VoiceDonor(chara); if (donor >= 0) chara = donor; }
+ /* Model-host aliases whose stock bank is another character's voice. */
+ if(Port_IsBeta25()){}
+ else if(chara>=296&&chara<=299)chara=97; /* King Cold forms (hosts: Cooler / Mecha Frieza) */
+ else if(chara==321)chara=101;            /* Android 17 GT (host: Tapion) */
  if(chara>160){
   s32 stock=Port_Beta8StockAlias(chara);
   if(stock>=0)chara=stock;
-  else {s32 file=Port_Beta8VoiceFileId(chara,language);if(file>=0)return file;chara=0;}
+  else {s32 file=Port_Beta8VoiceFileId(chara,language);if(file>=0)return file;chara=Port_StreamVoiceDonor(chara);if(chara>160)chara=0;} /* (no bank of its own: its stream donor, e.g. Raditz Great Ape 188 -> 78) */
  }
  if(chara<0)chara=0;
  return chara+(language?BTL_FILE_VOICE_ALT:BTL_FILE_VOICE);

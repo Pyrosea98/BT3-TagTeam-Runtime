@@ -69,6 +69,9 @@ int Port_ScenarioActive(void){return 0;}int Port_ScenarioCpuScope(int w){(void)w
 int Port_ScenarioCpuFormGoal(int a,int b,int c){(void)a;(void)b;(void)c;return 0;}
 int Port_StoryActorPower(int a,int b){(void)a;(void)b;return 0;}
 long long Port_CharaPowerValue(int c,int k){(void)k;return c>=0&&c<1024?powOf[c]:0;}
+/* World Tournament finals (tag_tournament.cpp/world_final.inc): no finalist rank outside a tournament. */
+int Port_WorldFinalRank(int a){(void)a;return 0;}
+long long Port_WorldFinalPower(int r,long long p){(void)r;return p;}
 int Port_ClashActorBusy(int w){(void)w;return 0;}
 int fusionAllowed,fusionQueued,fusionSlot=-1,formOwner=-1;
 int Port_FormPresentationOwner(void){return formOwner;}int Port_FusionPartnerActor(int a,int b){(void)a;(void)b;return 2;}int Port_FusionConsumedActor(int a){(void)a;return 0;}

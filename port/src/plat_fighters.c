@@ -1636,6 +1636,10 @@ if (chara == 29 && costume == 4) {
             /* Retain the costume3 Gokhan route beside the two Fin pair routes. */
             if(chara==3&&costume==2){p[0xB4+2]=214;p[0xAE + 2]=1;p[0xB1+2]=2;p[0xB7+2]=21;for(i=0;i<4;i++)p[0xBA+8+i]=21;}
         }
+        /* The wipe above also removed the What-If Vegehan recipe (Vegeta Fin 34 / Vegeta Majin 620 + Gohan 17 ->
+           SX 616, potara, cost 3) that Port_Beta8PatchCostumeFormParam authored: re-add it in the free third slot,
+           same layout, so Vegehan can be started from Vegeta's side too (Port_Beta8FusionResult resolves it). */
+        if(fch==34&&p[0xB4 + 2]==255){p[0xB4 + 2]=SX_R(616);p[0xAE + 2]=3;p[0xB1 + 2]=2;p[0xB7 + 2]=17;p[0xBA + 8]=17;p[0xBA + 9]=p[0xBA + 10]=p[0xBA + 11]=255;}
         if(chara==21){
             p[0xB4]=214;p[0xAE]=1;p[0xB1]=2;p[0xB7]=3;for(i=0;i<4;i++)p[0xBA+i]=3;
         }
@@ -2398,6 +2402,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 306 && targetChara == 614 && costume != 1) return 0;
     if (currentChara >= 620 && currentChara <= 622 && targetChara == 623 && costume != 1) return 0; /* Vegeta Majin costume 1: up to SSJ2 */
     if (((currentChara == 323 && targetChara == 326) || (currentChara == 324 && targetChara == 327)) && costume != 1) return 0; /* Shorty / Scarface: Great Ape only on costume 2 */
+    if ((currentChara == 118 || currentChara == 173) && targetChara == 119 && costume >= 4) return 0; /* Saga Garlick Jr: only the saga Super form 173 */
     if ((currentChara == 46 || currentChara == 47) && targetChara == 565 && costume != 2) return 0;
     if ((currentChara == 44 || currentChara == 45) && targetChara == 566 && costume != 3) return 0;
     if ((currentChara == 48 || currentChara == 49 || currentChara == 50) && targetChara == 567 && costume != 0 && costume != 2) return 0;
@@ -2801,7 +2806,7 @@ static void b25_load_dlc_stats(void) {
     }
     /* Asegurar overrides corregidos incluso si existe dlc/*.bin en disco */
     {
-        static const int kFixedCids[] = { 167, 179, 181, 182, 184, 185, 186, 190, 195, 199, 202, 204, 205, 206, 207, 214, 235, 237, 242 };
+        static const int kFixedCids[] = { 167, 169, 179, 181, 182, 184, 185, 186, 190, 195, 199, 202, 204, 205, 206, 207, 214, 235, 237, 242 }; /* 169: Gran Mono Ozaru Dorado (334), dlc/00128.bin kept 80000 */
         int k;
         for (k = 0; k < (int)(sizeof(kFixedCids) / sizeof(kFixedCids[0])); k++) {
             int idx = kFixedCids[k] - 165;
@@ -3031,6 +3036,8 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                     sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kB25StockStats[c][3];
                 }
             }
+            /* Beta 8 reviewed rows for Beta 2.5 copies (330/331/352/356/361/408) win over dlc/*.bin; ids < 330 are unchanged. */
+            Port_Beta8ApplyMemberStats(sExtendedParamTbl, 1024);
         }
         {
             int m;

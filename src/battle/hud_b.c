@@ -2151,6 +2151,7 @@ void HudGauge_DrawExtras(void) {
            under player 1's gauge, player 2's under player 2's; a fighter of another team, which is everybody in a
            free-for-all, goes to the side that has fewer rows, the right one first) */
         s32 team = Port_Team(i);
+        extern int BulmaGuest(int),BulmaRotating(void); if(BulmaGuest(i))continue; /* (Bulma rules: Beerus is a guest, no row) */
         if (count < 3 || i == HUD_WHO(0) || i == HUD_WHO(1)) {
             continue;
         }
@@ -2160,6 +2161,7 @@ void HudGauge_DrawExtras(void) {
                 continue; /* (a fusion merged this ally into its partner: no row) */
             }
         }
+        if(BulmaRotating()) team=team==Port_Team(Port_HudFighter(0))?0:1; /* (Switcharoo: rows follow the live sides) */
         s32 place = team == 0 ? HUD_SCR(0) : team == 1 ? HUD_SCR(1) : used[HUD_SCR(1)] <= used[HUD_SCR(0)] ? HUD_SCR(1) : HUD_SCR(0);
         s32 n;
 
@@ -2167,7 +2169,7 @@ void HudGauge_DrawExtras(void) {
         for (n = Port_HudTestRows(); n > 0 && used[place] < HUDX_SLOTS; n--) {
             s32 slot = used[place]++;
 
-            HudExtra_DrawMini(i, place, slot);
+            {extern void Port_BulmaMini(int,int,int);Port_BulmaMini(i,place,slot);} HudExtra_DrawMini(i, place, slot);
         }
     }
     if (count > 2) {

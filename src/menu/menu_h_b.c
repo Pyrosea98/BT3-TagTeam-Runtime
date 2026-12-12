@@ -5,6 +5,11 @@
 #ifdef PORT
 #include "mod_power_display.h"
 #endif
+#ifdef PORT
+extern int Port_StreamVoiceDonor(int logical); /* plat_beta8.c: the stock streamed-voice donor (0..160) of any id */
+#else
+#define Port_StreamVoiceDonor(c) (c)
+#endif
 
 CharRef *gCharRef = NULL; /* 0x3B4854 */
 
@@ -601,7 +606,7 @@ void CharRef_StateDetails(void) {
             gCharRef->state = CHARREF_ST_PROFILE;
             Flash_GotoLabel(&gCharRef->flash[0], "fl_chara_1_in", 1);
         } else if (gCharRef->menuCursor == 1) {
-            Voice_PlayChara(0, gCharRef->entry[gCharRef->cursor].chara, rand() % 2);
+            Voice_PlayChara(0, Port_StreamVoiceDonor(gCharRef->entry[gCharRef->cursor].chara), rand() % 2);
             gCharRef->state = CHARREF_ST_VOICE;
             Flash_GotoLabel(&gCharRef->flash[0], "fl_voise_in", 1);
         } else if (gCharRef->menuCursor == 2) {
@@ -666,7 +671,7 @@ void CharRef_StateVoice(void) {
     }
     if (gPad[0].gamePressed & PADG_CROSS) {
         Voice_Stop(0);
-        Voice_PlayChara(0, gCharRef->entry[gCharRef->cursor].chara, rand() % 2);
+        Voice_PlayChara(0, Port_StreamVoiceDonor(gCharRef->entry[gCharRef->cursor].chara), rand() % 2);
     }
     if (gPad[0].gamePressed & PADG_TRIANGLE) {
         Flash_GotoLabel(&gCharRef->flash[0], "fl_voise_out", 1);
@@ -985,7 +990,7 @@ void Port_ReferenceAction(int action, int chara) {
     sPortRefIdle=0;
     sPortRefMode=action;
     Voice_StopWithLip();
-    if (action==1) Voice_PlayChara(0,chara,Rand_Range(2));
+    if (action==1) Voice_PlayChara(0,Port_StreamVoiceDonor(chara),Rand_Range(2));
     else if (action==4) Port_ReferenceMilk(chara);
 }
 

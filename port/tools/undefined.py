@@ -198,14 +198,6 @@ def main():
         if r.returncode:
             print("FAILED", f.name, r.stderr.splitlines()[0][:150])
         else:
-            if f.name == "plat_terrain.c" and (ROOT / "port/abi/cache_large_pc.c").exists():
-                oc = PREFIX + "objcopy" if WIN else "objcopy"
-                subprocess.run([oc,
-                    "--redefine-sym", "Port_TerrainReset=Port_TerrainResetLegacy",
-                    "--redefine-sym", "Port_TerrainConfigure=Port_TerrainConfigureLegacy",
-                    "--redefine-sym", "Port_TerrainRemeshBox=Port_TerrainRemeshBoxLegacy",
-                    "--redefine-sym", "Port_TerrainProfInfo=Port_TerrainProfInfoLegacy",
-                    str(o)], check=True)
             objs.append(str(o))
             if getattr(r, "pending", None):
                 pending.append(r.pending)

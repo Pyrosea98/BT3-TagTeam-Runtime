@@ -393,6 +393,7 @@ void BtlMember_PrevSwitchTarget(BtlMemberChr *chr) {
 /* Only matches with BtlColl_NextPoolMember defined above in this file (bgtz, not bgtzl, after BtlMember_CountAlive). */
 static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int profile,int costume) {
 #ifdef PORT
+    {extern int Port_DragonPowerTier(int,int);if(amount>0&&owner>=0&&Port_DragonPowerTier(owner,chr->side)>=2)return 0;}
     {extern int Port_ReviveProtected(int);if(Port_ReviveProtected(chr->side))return 0;}
     /* BtlMemberChr.side is the actor ID at offset 0 (BtlChar_Init: side=i).
        Do not confuse it with HitChr.side at offset 8, which is the view/team. */
@@ -850,7 +851,7 @@ static int combat_damage_with_profile(void *victim,int amount,int flags,int atta
         amount = gap > amount ? 1 : amount / (int)gap;
         flags |= BTL_DMG_NO_KILL;
     }
-    return damage_from(chr,amount,flags,attacker,profile,costume);
+    {extern void BulmaCombatContact(int,int);int before=BtlMember_GetActiveGauge(chr)->health;int result=damage_from(chr,amount,flags,attacker,profile,costume);if(BtlMember_GetActiveGauge(chr)->health<before)BulmaCombatContact(attacker,chr->side);return result;}
 }
 
 int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){

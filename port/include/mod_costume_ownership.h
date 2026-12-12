@@ -4,11 +4,10 @@ static int B8CostumeSelectable(int c,int slot){unsigned mask=0;if(slot<0||slot>7
 case 228:mask=4u;break;
 case 180:mask=8u;break;
 case 188:mask=4u;break;
-case 173:mask=12u;break;
+case 173:mask=8u;break; /* c2 = Garlic Jr. c2's Super form (model premapped to c0); c3 = Scarface 324 */
 case 3:case 4:case 5:case 6:mask=8u;break;
 case 17:mask=0u;break;
 case 18:mask=0u;break;
-case 28:mask=8u;break;
 case 34:case 35:case 36:case 237:mask=6u;break; /* slot 1 = Vegeta Majin 620..623, slot 2 = Vegeta Daima 170 */
 case 12:mask=0u;break;
 case 31:mask=12u;break;
@@ -56,7 +55,7 @@ case 103:mask=12u;break;
 case 109:mask=14u;break;
 case 110:mask=8u;break;
 case 111:mask=14u;break;
-case 113:mask=12u;break;
+case 113:mask=8u;break; /* c2 = Majin Buu c2 (100MM) form, model premapped to c0 */
 case 114:mask=8u;break;
 case 115:mask=8u;break;
 case 116:mask=8u;break;
