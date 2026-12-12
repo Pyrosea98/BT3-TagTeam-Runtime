@@ -1827,12 +1827,15 @@ void Port_FormExhaustionTick(void) {
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
         int is_kaioken = (is_kaioken_heavy || cid == 396 || norm == 231);
         int is_hyper_divine = is_blue_divine;
-        int is_experienced_ssj2 = (cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
+        /* Round 13: stock Goku (5), Vegeta (36) and adult Gohan (19) SSJ2 count as mastered on every costume. */
+        int is_experienced_ssj2 = (norm == 5 || norm == 19 || norm == 36 ||
+                                   cid == 531 || cid == 501 || cid == 508 || cid == 549 || /* Gohan FnF, U.13 Vegeta / Kakarotto, Trunks DBS */
+                                   cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
                                    ((cid == 562 || cid == 563) && m->costume >= 5) ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
                                    cid == 419 || cid == 346 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
-                                   cid == 452 || cid == 458 || cid == 475 || cid == 530 ||
+                                   cid == 452 || cid == 458 || cid == 475 || cid == 530 || cid == 500 || cid == 507 || /* U.13 Vegeta / Kakarotto */
                                    ((cid == 483 || cid == 485) && m->costume >= 5) ||
                                    (cid == 487 && m->costume == 2));
         int is_experienced_ssj3 = (cid == 421 || cid == 432 || cid == 454 || cid == 460 || cid == 473 ||

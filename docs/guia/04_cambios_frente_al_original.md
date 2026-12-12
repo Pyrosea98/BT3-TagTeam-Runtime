@@ -522,3 +522,9 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
   - Nuevo log `cpu transform blocked` cuando una transformación urgente no encuentra hueco.
 - **Roshi:** tenía dos formas musculosas (191 y 67). Queda solo Máximo Poder (191), que es la que usa su hueco de transformación.
 - **Revisado sin cambios:** en las tablas de Multiverse y Super Expansion la vida sube con el poder dentro de cada familia y ningún valor llega a 10T. El gasto por forma y la reducción para los experimentados son coherentes.
+
+## Ronda 13: SSJ experimentados por versión
+- **SSJ2 experimentado** (30/s en vez de 90/s): Goku (Fin) 5, Vegeta (Fin) 36, Gohan (Adulto) 19, Gohan (Fukkatsu no F) 531, Príncipe Vegeta (U.13) 501, Kakarotto (U.13) 508 y Trunks (DBS) 549. Se suman a los que ya lo eran: Goku y Vegeta (U.18), Gohan (U.20), Vegeta 420/424 y los trajes veteranos de Goten y Trunks.
+- **SSJ experimentado:** Príncipe Vegeta (U.13) 500 y Kakarotto (U.13) 507.
+- **Sin experiencia, por coherencia con la serie:** Gohan adolescente, Cabba, Caulifla, Kale, Kefla, Goten, Trunks y Gotenks niños, y Bardock (U.3).
+- **Revisado:** todas las formas SSJ, SSJ2 y SSJ3 de Multiverse y Super Expansion tienen su clase de desgaste. Los Broly Legendario y el Trunks SSJ2 Full Power tienen un control propio, de 60/s.
