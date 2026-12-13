@@ -1,0 +1,174 @@
+id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estilo_cpu;mecanica_notas
+624;Super;65;Iwan (U.1);ToP Dioses;1.5T;1150000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
+625;Super;229;Awano (U.1);ToP U1;30M;120000;70000;5;-;normal;rapido;asesino agil
+626;Super;64;Rabanra (U.2);ToP U2;60M;150000;70000;6;-;normal;equilibrado;-
+627;Super;93;Helles (U.2);ToP Dioses;1.5T;1150000;100000;7;-;dios;distancia;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida; Helles: rayo de belleza aturde 1 s
+628;Super;120;Rozie (U.2);ToP U2;1.5MM;210000;80000;6;-;normal;agresivo;-
+629;Super;121;Kakunsa (U.2);ToP U2;2MM;220000;80000;6;-;bestia;agresivo;-
+630;Super;142;Sour (U.2);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+631;Super;222;Zirloin (U.2);ToP U2;80M;155000;70000;6;-;normal;equilibrado;-
+632;Super;231;Zarbuto (U.2);ToP U2;80M;155000;70000;6;-;normal;equilibrado;-
+633;Super;223 c0;Jimizu (U.2);ToP U2;150M;160000;70000;6;-;normal;equilibrado;Kakunsa/Jimizu/Vikal/Harmira/Prum: trajes = PJs distintos
+634;Super;223 c1;Vikal (U.2);ToP U2;150M;160000;70000;6;-;normal;equilibrado;-
+635;Super;223 c2;Harmira (U.2);ToP U2;200M;165000;70000;6;-;normal;distancia;-
+636;Super;223 c3;Prum (U.2);ToP U2;400M;180000;75000;6;-;normal;equilibrado;-
+637;Super;127;Mosco (U.3);ToP Dioses;1.5T;1150000;100000;7;-;dios;distancia;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida; Mosco (robot): super armor ligera
+638;Super;188;Camparri (U.3);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+639;Super;148;Katopesla (U.3);ToP U3;4MM;240000;85000;6;-;normal;agresivo;super heroe: carga embestida
+640;Super;217;Maji-Kayo (U.3);ToP U3;5MM;255000;70000;6;-;normal;defensivo;cuerpo elastico: absorbe el 50% del dano de las rafagas de ki; aguanto a Dyspo
+641;Super;218;Bollarator (U.3);ToP U3;100M;160000;70000;6;-;normal;defensivo;equipo U3: con Paparoni/Koitsukai/Panca/Bollarator puede fusionarse en Anilaza
+642;Super;224;Paparoni (U.3);ToP U3;3MM;230000;85000;6;-;normal;distancia;equipo U3: con Paparoni/Koitsukai/Panca/Bollarator puede fusionarse en Anilaza
+643;Super;238;Panca (U.3);ToP U3;100M;160000;70000;6;-;normal;distancia;equipo U3: con Paparoni/Koitsukai/Panca/Bollarator puede fusionarse en Anilaza
+644;Super;246;Koitsukai (U.3);ToP U3;100M;160000;70000;6;-;normal;distancia;equipo U3: con Paparoni/Koitsukai/Panca/Bollarator puede fusionarse en Anilaza
+645;Super;122;Anilaza (U.3);ToP U3;800B;1050000;100000;7;-;bestia;pesado;JEFE U3 (peleo contra Goku y Vegeta Blue, Golden Freezer, Gohan y 17 juntos): por encima de un SSB (550B) y de Golden Freezer (600B) por separado, muy por debajo de Blue Kaioken (12.000B). Super armor; PUNETAZO DIMENSIONAL (su golpe aparece por un portal detras del rival); RADAR (detecta ataques: bloqueo automatico 15%); lento. FUSION: Paparoni + Koitsukai + Panca + Bollarator en equipo pueden fusionarse en Anilaza (sistema de fusion existente); aguanto a 5 guerreros del U7; aguanto a 5 guerreros del U7
+646;Super;117;Mule (U.3);ToP U3;100M;160000;70000;6;-;normal;equilibrado;-
+647;Super;68;Quitela (U.4);ToP Dioses;3T;1200000;100000;7;-;dios;contra;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida; Quitela: tramposo, su rafaga atraviesa la guardia
+648;Super;186;Cognac (U.4);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+649;Super;220;Majora (U.4);ToP U4;500M;185000;75000;6;-;normal;rapido;-
+650;Super;221 c0;Nink (U.4);ToP U4;100M;160000;70000;6;-;normal;equilibrado;-
+651;Super;221 c1;Shosa (U.4);ToP U4;100M;160000;70000;6;-;normal;equilibrado;-
+652;Super;221 c2;Shantza (U.4);ToP U4;200M;165000;70000;6;-;normal;distancia;ilusiones
+653;Super;221 c3;Gamisaras (U.4);ToP U4;150M;160000;70000;6;-;normal;distancia;-
+654;Super;236;Dercori (U.4);ToP U4;300M;175000;85000;6;-;normal;distancia;cayo ante Muten Roshi; maldiciones (ralentiza)
+655;Super;239;Monna (U.4);ToP U4;300M;175000;75000;6;-;normal;agresivo;-
+656;Super;240;Damom (U.4);ToP U4;300M;175000;75000;6;-;normal;rapido;invisible breve
+657;Super;241;Caway (U.4);ToP U4;300M;175000;75000;6;-;normal;distancia;-
+658;Super;138;Arak (U.5);ToP Dioses;1.5T;1150000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
+659;Super;187;Cucatail (U.5);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+660;Super;72;Liquir (U.8);ToP Dioses;1.5T;1150000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
+661;Super;141;Korn (U.8);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+662;Super;75;Sidra (U.9);ToP Dioses;1.5T;1150000;100000;7;-;dios;distancia;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida; Sidra: destruccion a distancia (proyectil lento que persigue)
+663;Super;140;Mojito (U.9);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+664;Super;87;Hop (U.9);ToP U9;60M;150000;70000;6;-;normal;equilibrado;-
+665;Super;132;Hoh (U.9);ToP U9;60M;150000;70000;6;-;normal;equilibrado;-
+666;Super;147;Sorrel (U.9);ToP U9;80M;155000;70000;6;-;normal;equilibrado;-
+667;Super;167;Lavender (U.9);ToP U9;1MM;200000;80000;6;-;normal;agresivo;veneno (dano continuo 4 s)
+668;Super;168;Basil (U.9);ToP U9;2MM;220000;80000;6;-;bestia;agresivo;-
+669;Super;196;Basil Danger Doping;ToP U9;6MM;265000;90000;7;668;bestia;agresivo;forma: +velocidad, desgaste alto
+670;Super;207 c0;Hyssop (U.9);ToP U9;80M;155000;70000;6;-;normal;equilibrado;Hyssop/Oregano/Roselle/Comfey: trajes = PJs
+671;Super;207 c1;Oregano (U.9);ToP U9;80M;155000;70000;6;-;normal;equilibrado;-
+672;Super;207 c2;Roselle (U.9);ToP U9;80M;155000;70000;6;-;normal;equilibrado;-
+673;Super;207 c3;Comfey (U.9);ToP U9;80M;155000;70000;6;-;normal;equilibrado;-
+674;Super;210;Chappil (U.9);ToP U9;150M;160000;70000;6;-;normal;agresivo;-
+675;Super;108;Rumsshi (U.10);ToP Dioses;1.5T;1150000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
+676;Super;160;Kus (U.10);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+677;Super;152;Obuni (U.10);ToP U10;60MM;375000;100000;7;-;normal;contra;guerrero de Gohan: "golpe fantasma" (su segundo cuerpo golpea a la vez: doble impacto) y aguanta un supe sin aturdirse
+678;Super;171;Lilibeu (U.10);ToP U10;80M;155000;70000;6;-;normal;distancia;-
+679;Super;191;Murichim (U.10);ToP U10;100M;160000;70000;6;-;normal;equilibrado;-
+680;Super;233;Rubalt (U.10);ToP U10;3MM;230000;85000;6;-;normal;pesado;-
+681;Super;234 c0;Napapa (U.10);ToP U10;200M;165000;70000;6;-;normal;pesado;-
+682;Super;234 c1;Murisam (U.10);ToP U10;100M;160000;70000;6;-;normal;rapido;-
+683;Super;234 c2;Zircor (U.10);ToP U10;100M;160000;70000;6;-;normal;equilibrado;-
+684;Super;234 c3;Jilcol (U.10);ToP U10;100M;160000;70000;6;-;normal;equilibrado;-
+685;Super;235;Dium (U.10);ToP U10;150M;160000;70000;6;-;normal;rapido;-
+686;Super;237;Methiop (U.10);ToP U10;100M;160000;70000;6;-;normal;equilibrado;-
+687;Super;54;Kahseral (U.11);ToP U11;30MM;340000;100000;7;-;normal;equilibrado;lider de las Tropas del Orgullo: su rafaga de la justicia atraviesa la guardia
+688;Super;92;Vermoud (U.11);ToP Dioses;3T;1200000;100000;7;-;dios;distancia;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida; Vermoud: magia (rival lento 2 s cada 40 s)
+689;Super;134;Marcarita (U.11);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+690;Super;166;Cocotte (U.11);ToP U11;20MM;300000;100000;7;-;normal;distancia;dimension: escudo 1 vez por combate
+691;Super;209;Tupper (U.11);ToP U11;8MM;270000;90000;7;-;normal;agresivo;-
+692;Super;215 c0;Kunshi (U.11);ToP U11;30MM;340000;100000;7;-;normal;rapido;peleo contra Hit y Goku SSG: torbellino (su super arrastra y ralentiza 1 s)
+693;Super;215 c1;Zoire (U.11);ToP U11;1MM;200000;80000;6;-;normal;equilibrado;-
+694;Super;215 c2;Kettle (U.11);ToP U11;1MM;200000;80000;6;-;normal;rapido;-
+695;Super;215 c3;Vewon (U.11);ToP U11;1MM;200000;80000;6;-;normal;distancia;-
+696;Super;137;Giin (U.12);ToP Dioses;1.5T;1150000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
+697;Super;172;Martinu (U.12);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
+698;Super;208 c0;Magenta;Super Hero;20;40000;60000;3;-;normal;distancia;no luchador
+699;Super;208 c1;Carmine;Super Hero;50;40000;60000;3;-;normal;distancia;humano con pistola
+700;Super;228;Macki;Granolah;1MM;210000;100000;6;-;normal;rapido;Heeter: muy inferior a Goku/Vegeta
+701;Super;244 c0;Muesli;Granolah;2M;100000;60000;5;-;bestia;pesado;madre de Granolah, casi civil (Cheelai 3M)
+702;Super;244 c1;Flayk;Granolah;100M;160000;100000;6;-;normal;equilibrado;-
+703;Super;242 c0;Raspberry;Moro;15M;120000;70000;5;-;normal;equilibrado;-
+704;Super;242 c1;Penne Macareni;Moro;4M;110000;65000;5;-;normal;distancia;-
+705;Super;214 c0;Shimorekka;Moro;1MM;210000;80000;6;-;normal;rapido;cortes rapidos
+706;Super;214 c1;Yunba;Moro;800M;190000;80000;6;-;normal;rapido;movimiento rapido
+707;Super;214 c2;Yuzun;Moro;1.5MM;215000;80000;6;-;normal;agresivo;-
+708;Super;214 c3;Zauyogi;Moro;600M;185000;75000;6;-;normal;equilibrado;-
+709;Super;226 c0;Miza;Moro;500M;180000;75000;6;-;normal;equilibrado;-
+710;Super;226 c1;Iwaza;Moro;500M;180000;75000;6;-;normal;equilibrado;-
+711;Super;226 c2;Kikaza;Moro;500M;180000;75000;6;-;normal;equilibrado;-
+712;Super;226 c3;Fusion de las chicas;Moro;3MM;235000;85000;6;709;normal;agresivo;fusion de Miza/Iwaza/Kikaza
+713;Super;80;Gowasu;Otros;3MM;235000;85000;6;-;normal;defensivo;Kaio-shin del U10 (no luchador)
+714;Super;131;Guardaespaldas de Zeno;Otros;6T;1200000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar; guardia de Zeno: escudo que bloquea un super por combate
+715;Super;90;Cheelai;Otros;3M;105000;60000;5;-;normal;distancia;-
+716;Super;197;Kid Broly;Otros;50M;150000;75000;6;-;bestia;agresivo;berserker: desgaste tipo Broly, pega mas con poca vida
+717;Super;199;Kid Raditz;Otros;2M;100000;60000;5;-;normal;equilibrado;-
+718;Super;202;Future Dabura;Otros;7.2MM;272000;100000;7;-;normal;distancia;PJ aparte (no forma de Dabura; Dabura = 6MM); escupitajo de piedra (petrifica 1 s); escupitajo de piedra (petrifica 1 s)
+719;Super;206;Arale;Otros;20MM;300000;100000;7;-;normal;agresivo;gag: no se desgasta
+720;Super;211;Watagash;Otros;300M;175000;80000;6;-;normal;equilibrado;anime: lo derrota Gohan SSJ (Gran Saiyaman)
+721;Super;212;Watagash 2a Forma;Otros;800M;190000;85000;6;720;normal;agresivo;-
+722;Super;225;Watagash Forma Final;Otros;1.5MM;215000;90000;6;721;normal;pesado;por debajo de Gohan SSJ (FnF SSJ = 2MM)
+723;Super;213;Super Great Saiyaman;Otros;100M;155000;90000;6;-;normal;equilibrado;Gohan Super Hero en base; POSE DE JUSTICIA: provocar recupera ki; puede pasar a SSJ como en el anime; Watagash cae ante Gohan SSJ (FnF SSJ = 2MM)
+724;Super;12;Mr. Satan Super Saiyan (sueno);Otros;70;40000;60000;3;-;normal;agresivo;gag
+725;Super;249;Gotenks Fusion Fallida;Otros;5M;110000;60000;5;-;normal;agresivo;fusion fallida (gordo/flaco)
+726;Super;216;Beta 1;Otros;5M;110000;65000;5;-;normal;distancia;serie Beta de Hedo (debil, base)
+727;Super;232;Dinodroid 1;Otros;30M;125000;70000;5;-;bestia;pesado;manga cap.90: super armor; PUNTO DEBIL: los ataques cortantes (Kienzan, espadas) le hacen x2; super armor, punto debil: Kienzan
+728;Super;-;Aniraza (ver 645, mismo PJ: no duplicar);-;-;-;-;-;-;-;-;Aniraza = Anilaza
+729;WhatIf;241 (traje 1 y 2);Kid Vegeta (Daima);What If;150M;160000;80000;6;-;normal;agresivo;PJ nuevo junto a Vegeta (Daima). Traje 1: base->SSJ->SSJ2->SSJ3. Traje 2: base->SSJ4 (795)
+730;WhatIf;242;Kid Vegeta (Daima) SSJ;What If;7.5MM;270000;90000;6;729;normal;agresivo;-
+731;WhatIf;243;Kid Vegeta (Daima) SSJ2;What If;15MM;290000;95000;6;730;normal;agresivo;-
+732;WhatIf;244;Kid Vegeta (Daima) SSJ3;What If;40MM;350000;100000;7;731;normal;agresivo;enlaza con su SSJ4 existente (614); = Goku SSJ3 de tu roster
+733;WhatIf;143;Freezer 5a Forma;What If;180M;172000;100000;7;Freezer Forma Final;normal;equilibrado;por encima de tu Freezer 100% (120M); sale de Freezer Forma Final
+734;WhatIf;201;Mecha Freezer Full Power;What If;200M;168000;95000;7;Mecha Freezer (traje nuevo);normal;equilibrado;traje nuevo de Mecha Freezer (igual que su traje 1) que se transforma en Full Power (Mecha 130M)
+735;WhatIf;214;Cooler (U.8) 1a Forma;Multiverse U8;40M;135000;75000;5;-;normal;equilibrado;PJ nuevo Cooler (U.8): 1a -> 2a -> 3a -> Forma Final -> 5a
+737;WhatIf;216;Cooler (U.8) 3a Forma;Multiverse U8;150M;160000;80000;6;796;normal;equilibrado;-
+738;WhatIf;141;Cell 3er Grado;What If;6.5MM;268000;100000;7;Cell Perfecto (traje nuevo);normal;pesado;traje nuevo de Cell Perfecto (igual que su traje 1) cuya forma final es el 3er grado en vez de Super Perfecto; mas fuerte pero lento; mas fuerte pero lento
+739;WhatIf;58;Kaio-shin del Este (U.1);Kaio-shin U1;4MM;245000;85000;6;-;normal;defensivo;grupo de los 5 Kaio-shin (U.1)
+740;WhatIf;70;Kaio-shin del Sur (U.1);Kaio-shin U1;35MM;345000;95000;7;-;normal;agresivo;el mas fuerte fisicamente: super armor ligera y pega mas a corta distancia
+741;WhatIf;157;Kaio-shin del Oeste (U.1);Kaio-shin U1;2.5MM;230000;85000;6;-;normal;distancia;-
+742;WhatIf;207;Kaio-shin del Norte (U.1);Kaio-shin U1;2.5MM;230000;85000;6;-;normal;equilibrado;-
+743;WhatIf;206;Gran Kaio-shin (U.1);Kaio-shin U1;10MM;280000;100000;7;-;mago;controlador;magia tipo XXI (version menor): sello 2 s cada 50 s, magia ignora 20% de la guardia
+744;WhatIf;209;Spice Boys;Equipos What If;300;50000;60000;3;-;normal;equilibrado;Garlic Jr = 320 en tu juego
+745;WhatIf;210;Dr. Kochin y Bio-Androides;Equipos What If;5.000;70000;65000;4;-;normal;distancia;Wheelo = 20.000 en tu juego; comprobar repetidos; comprobar repetidos
+746;WhatIf;212;Turles Crusher Corps;Equipos What If;8.000;75000;65000;4;-;normal;equilibrado;Turles = 24.000 en tu juego; comprobar repetidos
+747;WhatIf;213;Clan de Slug;Equipos What If;100.000;90000;65000;5;-;normal;equilibrado;Slug = 500.000 en tu juego; comprobar repetidos
+748;WhatIf;218;Androides 14 y 15;Equipos What If;300M;178000;80000;6;-;normal;pesado;no estan en tu roster (Androide 13 = 400M)
+751;MT;11;Eleim (U.19);Multiverse U19;12MM;285000;90000;7;-;armadura;distancia;Armadura Ultra + gravedad
+752;MT;69;Phipsil (U.19);Multiverse U19;8MM;270000;90000;7;-;armadura;distancia;Armadura Ultra
+753;MT;85;Xeniloum (U.19);Multiverse U19;15MM;290000;90000;7;-;armadura;distancia;Armadura Ultra + laser atraviesa guardia
+754;MT;90;XXI (U.5);Multiverse XXI;800MM;750000;100000;7;-;mago;controlador;Sello Majin, distorsion temporal, magia ignora 30% guardia
+755;MT;29;Rainha Hanasia (U.3);Multiverse U3;40M;135000;70000;5;-;normal;equilibrado;-
+756;MT;30;Rainha Hanasia SSJ;Multiverse U3;2MM;225000;85000;6;755;normal;agresivo;-
+757;MT;143;Hatchiyack Guerrero Fantasma (U.3);Multiverse U3;30MM;330000;95000;7;-;normal;distancia;guerrero fantasma: la rabia le carga ki al recibir golpes
+758;MT;144;Tora (U.3);Multiverse U3;10M;118000;65000;5;-;normal;equilibrado;-
+759;MT;150;Bujin;Peliculas;800M;190000;80000;6;-;normal;distancia;banda de Bojack: solo los que faltan (Bojack y Zangya ya existen)
+763;MT;83;Mary Sue (U.2);Multiverse;5M;110000;65000;5;-;normal;equilibrado;-
+764;MT;96;Freezer (U.8) Majin;Multiverse U8;400M;182000;90000;6;803 (traje 3);normal;agresivo;traje Majin del Freezer (U.8), forma final, algo mas fuerte; ya no es traje de Mecha Freezer
+765;MT;107;Majin Cell (U.17);Multiverse;150MM;520000;100000;7;Cell U.17 (traje nuevo);normal;pesado;traje nuevo de Cell U.17 (sin mecanica extra); ABSORCION: sus agarres roban el 10% de la vida del rival
+766;MT;137;Cell Gigante (U.17);Multiverse;300MM;600000;100000;7;765;bestia;pesado;forma en el traje 3
+773;MT;13;Gogeta Jr (U.2);Multiverse;30MM;345000;100000;7;-;normal;agresivo;nacido de la fusion: recupera ki poco a poco
+774;MT;14;Jet (U.6);Multiverse;5MM;255000;85000;6;-;normal;rapido;-
+775;MT;15;Syd (U.6);Multiverse;2MM;225000;85000;6;-;normal;equilibrado;-
+776;MT;70;Syd Forma Masculina;Multiverse;3MM;235000;85000;6;775;normal;agresivo;-
+777;MT;148;Chrono (U.2);Multiverse;400MM;640000;100000;7;-;normal;controlador;tiempo (como XXI, mas debil)
+778;MT;154;Neko Majin (U.2);Multiverse;200M;165000;80000;6;-;normal;agresivo;gag
+779;MT;152;Toribot (U.2);Multiverse;20;40000;60000;3;-;normal;distancia;gag (robot de Toriyama)
+780;MT;141;Borgos (U.3);Multiverse;8M;115000;65000;5;-;normal;pesado;-
+781;MT;151;Lumaca (U.10);Multiverse;4M;110000;65000;5;-;normal;equilibrado;-
+782;Super;Saganbo traje 2;Saganbo (inicio saga Moro);Moro;5MM;260000;90000;6;Saganbo (traje 2);normal;agresivo;traje 2; el Saganbo actual sigue en 2B (hazana vs Gohan Def., androides, Piccolo y Jaco)
+783;Super;165;Dr. Rotta (U.6);ToP U6;200M;165000;70000;6;-;normal;distancia;-
+784;Super;169 c0;The Preecho (U.4);ToP;100M;160000;70000;6;-;normal;equilibrado;-
+785;Super;169 c1;Nigrissi (U.2);ToP;100M;160000;70000;6;-;normal;equilibrado;-
+786;Super;169 c2;Narirama (U.3);ToP;300M;175000;75000;6;-;normal;rapido;-
+787;Super;169 c3;Biarra (U.3);ToP;500M;180000;75000;6;-;bestia;pesado;-
+788;Super;63;Future Mai;Otros;20;40000;60000;3;-;normal;distancia;pistola (no luchadora)
+789;Super;60;Future Yajirobe;Otros;800;45000;60000;3;-;normal;equilibrado;espada
+790;Super;81;Barbarian;Otros;4M;108000;65000;5;-;bestia;pesado;guerrero de Heroes
+791;Super;78;Sorbet;Otros;600;45000;60000;3;-;normal;distancia;anillo laser (no luchador)
+792;Super;192 c0;Yurin;Otros;40;40000;60000;3;-;normal;distancia;hechizos (rival de Tien)
+793;Super;192 c2;Gryll;Otros;50M;145000;75000;6;-;normal;equilibrado;comprobar trajes del slot 192
+794;Super;192 c3;Copia de Gryll;Otros;50M;145000;75000;6;793;normal;equilibrado;-
+795;WhatIf;245;Kid Vegeta (Daima) SSJ4;What If;280MM;380000;100000;7;729;normal;agresivo;traje 2 de Kid Vegeta (= Vegeta Daima SSJ4 existente, 280MM)
+796;MT;139;Cooler (U.8) 2a Forma;Multiverse U8;80M;155000;75000;6;735;normal;equilibrado;-
+797;MT;126;Cooler (U.8) Forma Final;Multiverse U8;1MM;210000;85000;6;737;normal;equilibrado;su forma final ordinaria
+798;MT;127;Cooler (U.8) 5a Forma;Multiverse U8;3MM;235000;90000;6;797;normal;pesado;su forma aumentada
+799;MT;149;Cold = Ginyu (U.8) 3a Forma;Multiverse U8;500M;185000;80000;6;806;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
+800;MT;92;Cold = Ginyu (U.8) Forma Final;Multiverse U8;2MM;225000;85000;6;799;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
+801;MT;93;Cold = Ginyu (U.8) 5a Forma;Multiverse U8;5MM;255000;90000;6;800;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
+802;MT;138;Cold = Ginyu (U.8) 6a Forma;Multiverse U8;12MM;280000;95000;7;801;normal;pesado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
+803;MT;94;Freezer (U.8) Forma Final;Multiverse U8;300M;175000;85000;6;-;normal;equilibrado;PJ nuevo. Mecanica "combate mental" (su duelo mental con Goku U.18): su ultimate inicia un duelo de voluntades: rival aturdido 2 s y pierde 15% de ki, Freezer gana ese ki
+804;MT;95;Freezer (U.8) 5a Forma;Multiverse U8;3MM;235000;95000;6;803;normal;agresivo;traje 2 de Freezer (U.8): se transforma en su 5a forma
+805;MT;84;Bido;Peliculas;800M;190000;80000;6;-;normal;pesado;banda de Bojack (falta en tu roster)
+806;MT;97;Cold = Ginyu (U.8);Multiverse U8;150M;160000;80000;6;-;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
+807;Existente;Bergamo traje 2;Bergamo (traje 2, sin forma gigante);Trajes nuevos;80MM;300000;100000;7;Bergamo (traje 2);normal;pesado;igual que su traje 1 pero sin transformarse en gigante; el traje 1 no cambia
+808;Super;136;Merus (Mortal);Trajes nuevos;300.000B;1100000;100000;7;Merus (traje 2);angel;contra;traje 2 de tu Merus (igual que el traje 1): ya mortal, menos poder que el angel (400.000B) pero conserva el esquive de Ultra Instinto (1 de cada 4 golpes)

@@ -637,3 +637,12 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
   - La versión de Windows y la de Linux dan nombres idénticos.
   - Prueba de "archivo nuevo": se quitó una textura de `RosterHD` y se marcó su `.bin` como cambiado. El
     actualizador la regeneró: 1 de 23 texturas, en 35 s.
+
+## Rondas 24 a 26: ragdoll, IA, esquive Ultra Instinto y Mega Roster (170 luchadores)
+
+- Ragdoll visual al recibir golpes (`ragdoll_fx`, apagado por defecto).
+- IA: sin alternar transformaciones fallidas, sin vanish de rescate inútil, sin repetir fusión.
+- Esquive Ultra Instinto (`ui_dodge`): Goku Instinto Dominado / UI Definitivo y los ángeles.
+- 170 luchadores nuevos (ids 624..808) de las ISOs Super, What If y Multiverse, con sus voces de ISO, formas,
+  IA, orden por saga, mecánicas por clase (`r26_mechanics`) y texturas HD. Detalle técnico en
+  `07_notas_autor_mega_roster.md`; listado completo con poderes en `08_listado_mega_roster_r26.md`.
