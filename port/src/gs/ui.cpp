@@ -1373,7 +1373,7 @@ static void effects_tab(PortVideo &v) {
     ImGui::SetItemTooltip(mod_l10n("100%% is what the PlayStation 2 draws; the default here is 60%%."));
     ImGui::Spacing();
     {   /* physical hit reactions (port/include/mod_ragdoll.inc): drawing only */
-        bool rd = Port_Setting("ragdoll_fx", 1) != 0;
+        bool rd = Port_Setting("ragdoll_fx", 0) != 0;
         if (ImGui::Checkbox(mod_l10n("Physical hit reactions (Euphoria style)"), &rd)) {
             Port_SettingSave("ragdoll_fx", rd ? 1 : 0);
             Port_SettingsWrite();

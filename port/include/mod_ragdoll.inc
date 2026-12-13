@@ -9,7 +9,7 @@
  * Port_RagdollApply for each object, draws, and Port_RagdollRestore puts every node's world matrix back. The game's
  * own logic (hit spheres, where blasts start, the camera) only ever sees the animation's pose, so online play,
  * replays and the CPU are untouched. Hits are found by watching each fighter's health from frame to frame.
- * Setting ragdoll_fx (default on; F1 > Video > Effects).
+ * Setting ragdoll_fx (default off; F1 > Video > Effects).
  */
 #define RD_ACTORS 16
 #define RD_NODES 128
@@ -100,7 +100,7 @@ static float rd_noise(int seed, int node, int k) {
 void Port_RagdollFrame(void) {
     int i;
     static int tick;
-    if (sRdOn < 0 || tick++ % 120 == 0) sRdOn = Port_Setting("ragdoll_fx", 1) != 0; /* (a change in F1 shows within 2 s) */
+    if (sRdOn < 0 || tick++ % 120 == 0) sRdOn = Port_Setting("ragdoll_fx", 0) != 0; /* (a change in F1 shows within 2 s) */
     sRdSaves = 0;
     if (!(sRdOn & 1)) return;
     for (i = 0; i < RD_ACTORS; i++) {
@@ -196,25 +196,26 @@ void Port_RagdollApply(BobjObj *o) {
     axis[0] = r->axis[0]; axis[1] = r->axis[1]; axis[2] = r->axis[2];
     r->pos[0] = me[0]; r->pos[1] = me[1]; r->pos[2] = me[2];
     kSpring = r->limp ? 9.0f : r->heavy ? 40.0f : 140.0f;
-    damp = r->limp ? 1.6f : r->heavy ? 5.0f : 9.5f;
-    lim = r->limp ? 1.0f : r->heavy ? 0.75f : 0.5f;
+    damp = r->limp ? 4.5f : r->heavy ? 11.0f : 20.0f; /* near critical: no jelly wobble */
+    lim = r->limp ? 0.35f : r->heavy ? 0.22f : 0.12f;
     /* the springs, and the hit */
     for (i = 1; i < n; i++) {
         float *th = r->th[ids[i]], *om = r->om[ids[i]], w, inv[3][3], ap[3], l;
         int d = depth[i];
-        w = d <= 1 ? 0.45f : d <= 4 ? 1.0f : d <= 7 ? 0.8f : 0.55f; /* hips steady, spine / shoulders / head the most */
+        w = d <= 1 ? 0.3f : d <= 4 ? 0.6f : d <= 6 ? 0.35f : 0.0f; /* the bends add up along a chain: hands and fingers none */
+        if (w == 0.0f) { th[0] = th[1] = th[2] = om[0] = om[1] = om[2] = 0.0f; continue; }
         if (r->push > 0.0f && rd_inv3(inv, &par[i])) {
-            float j = 0.7f + 0.6f * rd_noise(r->seed, ids[i], 0), sp = 7.5f * r->push * w * j;
+            float j = 0.7f + 0.6f * rd_noise(r->seed, ids[i], 0), sp = 2.2f * r->push * w * j;
             for (k = 0; k < 3; k++) ap[k] = axis[0] * inv[0][k] + axis[1] * inv[1][k] + axis[2] * inv[2][k];
             l = rd_len(ap);
             if (l > 1e-6f) for (k = 0; k < 3; k++) om[k] += ap[k] / l * sp;
             /* limbs swing a little their own way too */
-            if (d > 4) for (k = 0; k < 3; k++) om[k] += (rd_noise(r->seed, ids[i], k + 1) - 0.5f) * 3.0f * r->push;
+            if (d > 4) for (k = 0; k < 3; k++) om[k] += (rd_noise(r->seed, ids[i], k + 1) - 0.5f) * 0.8f * r->push;
         }
         if (r->limp && rd_inv3(inv, &par[i])) { /* KO: the body keeps sagging the way it was hit */
             for (k = 0; k < 3; k++) ap[k] = axis[0] * inv[0][k] + axis[1] * inv[1][k] + axis[2] * inv[2][k];
             l = rd_len(ap);
-            if (l > 1e-6f) for (k = 0; k < 3; k++) om[k] += ap[k] / l * 9.0f * w * dt * (r->limp / 240.0f);
+            if (l > 1e-6f) for (k = 0; k < 3; k++) om[k] += ap[k] / l * 2.0f * w * dt * (r->limp / 240.0f);
         }
         for (k = 0; k < 3; k++) {
             om[k] += (-kSpring * th[k] - damp * om[k]) * dt;
