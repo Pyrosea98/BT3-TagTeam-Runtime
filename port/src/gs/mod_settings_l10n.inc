@@ -211,6 +211,8 @@ static const ModTranslation sModTranslations[]={
  {"Team 1 (player 1's)","Equipo 1 (jugador 1)"},
  {"Team 2 (player 2's)","Equipo 2 (jugador 2)"},
  {"Test","Probar"},
+ {"Physical hit reactions (Euphoria style)","Reacciones fisicas a los golpes (estilo Euphoria)"},
+ {"The fighters' bodies react to hits with physics and go limp on a KO or a heavy hit.\nOnly what is drawn: hits, collisions, online play and replays do not change.","Los cuerpos reaccionan a los golpes con fisica y quedan flojos en un KO o un golpe fuerte.\nSolo es visual: golpes, colisiones, online y repeticiones no cambian."},
  {"Texture pack (none found)","Paquete de texturas (ninguno encontrado)"},
  {"Automatic HD for fighters the pack lacks","HD automatico para los luchadores que no estan en el pack"},
  {"Needs the folder \"upscaler\" (Real-ESRGAN) next to the game. Fighters' textures with no HD version are\nsaved while playing and upscaled 4x in the background when the game closes; they show in HD from the next start.","Necesita la carpeta \"upscaler\" (Real-ESRGAN) junto al juego. Las texturas de luchadores sin version HD se\nguardan al jugar y se reescalan 4x en segundo plano al cerrar el juego; salen en HD desde el siguiente arranque."},

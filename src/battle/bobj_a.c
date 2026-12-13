@@ -3494,3 +3494,7 @@ void Port_StoryKneelUpper(void*raw,int capture){
  if(!capture)BtlObjPose_CalcMatrices(o);
 }
 #endif
+
+#ifdef PORT
+#include "mod_ragdoll.inc" /* physical hit reactions, drawing only */
+#endif

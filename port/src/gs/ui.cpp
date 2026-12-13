@@ -1371,6 +1371,15 @@ static void effects_tab(PortVideo &v) {
     ImGui::Spacing();
     ImGui::SliderInt(mod_l10n("Glow strength"), &v.glow, 0, 200, "%d%%", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(mod_l10n("100%% is what the PlayStation 2 draws; the default here is 60%%."));
+    ImGui::Spacing();
+    {   /* physical hit reactions (port/include/mod_ragdoll.inc): drawing only */
+        bool rd = Port_Setting("ragdoll_fx", 1) != 0;
+        if (ImGui::Checkbox(mod_l10n("Physical hit reactions (Euphoria style)"), &rd)) {
+            Port_SettingSave("ragdoll_fx", rd ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("The fighters' bodies react to hits with physics and go limp on a KO or a heavy hit.\nOnly what is drawn: hits, collisions, online play and replays do not change."));
+    }
 }
 
 // ---- "an update is available" ----

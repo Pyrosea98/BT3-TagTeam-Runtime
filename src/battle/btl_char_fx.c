@@ -22,6 +22,15 @@ int Port_BloodSurfaceActor(int type,int object) {
     for(i=0;i<16;i++)if((blood_surface_valid&(1u<<i))&&(blood_surface_objects[i]==object||blood_surface_native[i]==object))return i;
     return -1;
 }
+/* For the hit reactions (port/include/mod_ragdoll.inc): fighter i's object ids and its health. */
+int Port_RagdollFighter(int i,int *objA,int *objB,int *health,int *healthMax) {
+    extern int Port_StoryVisualObjectId(int,int);
+    BtlMemberChr *c;BtlMemberGauge *g;
+    if(i<0||i>=BtlChar_GetCount()||!(c=BtlChar_Get(i)))return 0;
+    if(!BtlMember_GetActive(c)||!(g=BtlMember_GetActiveGauge(c))||g->healthMax<=0)return 0;
+    *objA=c->objId;*objB=Port_StoryVisualObjectId(i,c->objId);*health=g->health;*healthMax=g->healthMax;
+    return 1;
+}
 void Port_BloodProgressClear(void) {
     blood_surface_valid=0;
     int i;for(i=0;i<16;i++){blood_logged_level[i]=-1;blood_surface_objects[i]=blood_surface_native[i]=-1;}
