@@ -79,6 +79,29 @@ reescalado se hace con el juego ya cerrado, así que no compite por la gráfica.
 limpio, aunque no tan detallado como un retoque a mano. Para retocar una textura a mano, sustituye su PNG en
 `textures\AutoHD` conservando el nombre.
 
+### Todo el roster de una vez, sin jugar
+
+`scripts/roster_hd/make_roster_hd.sh` saca a HD todas las texturas del juego que el pack no tiene: los personajes
+del Mega Roster, escenarios y efectos de los mods y cualquier personaje que se añada después. Se ejecuta en WSL o
+Linux:
+
+```
+bash scripts/roster_hd/make_roster_hd.sh "/mnt/c/Users/<usuario>/AppData/Local/Programs/BT3TagTeam-v05"
+```
+
+1. `texscan` lee los archivos de textura de `data/gamedata`. Pasa cada textura por la emulación del GS del propio
+   port, igual que hace el juego, y calcula el nombre PCSX2 que buscará el cargador. Los nombres calculados coinciden
+   exactamente con los del pack de Angel06 en las texturas originales.
+2. Se descartan las texturas que el pack ya tiene. El juego da a la paleta de cada luchador un alfa propio en cada
+   fotograma, así que también se prueban los 256 valores posibles de ese alfa. Las demás se guardan en
+   `textures_dump/roster` con un nombre normalizado: alfa de la paleta a 0 y TCC a 1. El cargador busca ese nombre
+   cuando no encuentra el exacto, así que la misma textura sirve sea cual sea el alfa del luchador.
+3. Real-ESRGAN las reescala a 4x en `textures/RosterHD`.
+
+Con el pack de Angel06 instalado salen unas 20.000 texturas. Con una RTX 3060 se reescalan en unos 30 o 40
+minutos. Al añadir un personaje nuevo basta con volver a ejecutarlo: lo que ya está hecho se rehace igual y lo
+nuevo se añade.
+
 ### Volcado manual (todas las texturas)
 
 F1 → Vídeo → "Volcar las texturas que le faltan al pack" guarda todas las texturas sin reemplazo (menús, efectos y

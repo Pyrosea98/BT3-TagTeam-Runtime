@@ -599,3 +599,24 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
     3060: conserva el canal alfa y el rango 0..0x80.
 - **Pendiente de comprobar en partida:** cuántas texturas de cada luchador salen, y el resultado visual del 4x en los
   personajes con cel-shading.
+
+## Ronda 22: HD para todo el roster sin jugar
+
+- `scripts/roster_hd/texscan.c` incluye `port/src/gs/gs_core.c` (la emulación del GS con sus tablas de swizzle):
+  - Recorre los contenedores de `data/gamedata` y encuentra los archivos de textura (`TexFile`, `gfxm_b_b.h`).
+  - Sube cada textura como `ObjDraw_UploadTextures`: `BITBLTBUF` más el flujo VIF/GIF del archivo.
+  - Calcula el nombre de `TexPack_Lookup`. Los archivos traen TBW 0; se usa el ancho/64.
+  - Validación: 19.893 texturas de `pak3us3` dan exactamente nombres del pack de Angel06.
+- **Paleta:** `ObjDraw_AddClutPass` reescribe el alfa de la CLUT de cada luchador (0xF4 + `param[3]`), con lo que
+  en el pack aparecen alfas de 0 a 11. Por eso:
+  - `texscan` prueba los 256 alfas para saber si el pack ya cubre una textura.
+  - Las texturas que faltan se nombran con el alfa a 0 y TCC a 1.
+  - `TexPack_Lookup` hace una tercera búsqueda con ese nombre normalizado (y, sin paleta, con TCC a 1).
+- `make_roster_hd.sh` encadena el escaneo y Real-ESRGAN 4x hacia `textures/RosterHD`. Los volúmenes `pzs3us*` se
+  omiten porque son copias de `pak3us*`.
+- **Resultado en la instalación de prueba:** 19.864 texturas nuevas (61 MB de origen). No se suben porque derivan de
+  los ISOs.
+- **Pendiente de comprobar en partida:**
+  - Que los personajes añadidos salen en HD.
+  - Que el alfa normalizado no da falsos positivos entre luchadores con los mismos píxeles y la misma paleta RGB. En
+    ese caso la textura es la misma, así que no debería notarse.
