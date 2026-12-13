@@ -18,6 +18,8 @@ typedef struct RdActor {
     float pos[3];                            /* the root's world position last frame */
     float push;                              /* a hit waiting for the next Apply (strength) */
     float axis[3];                           /* world axis of the last hit (tips the body away from the attacker) */
+    float dir[3], pct, peak, away, toward;   /* the log of the last hit (bt3: ragdoll ...) */
+    int logFrames, hits;
     int health, healthOk, limp, heavy, objA, objB, live, seed;
 } RdActor;
 static RdActor sRd[RD_ACTORS];
@@ -28,6 +30,7 @@ extern int Port_Setting(const char *name, int def);
 extern int Port_RagdollFighter(int i, int *objA, int *objB, int *health, int *healthMax);
 
 extern float sqrtf(float), sinf(float), cosf(float);
+#include <stdio.h>
 #define memcmp __builtin_memcmp
 #define memset __builtin_memset
 static float rd_len(const float *v) { return sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
@@ -117,12 +120,13 @@ void Port_RagdollFrame(void) {
         if (h < r->health && hm > 0) {
             float pct = (float)(r->health - h) * 100.0f / (float)hm;
             if (pct >= 0.4f) {
+                r->pct = pct;
                 float s = 0.25f + pct * 0.09f;
                 r->push = s > 1.4f ? 1.4f : s;
                 r->seed++;
                 if (pct >= 7.0f) r->heavy = 50;
             }
-            if (h <= 0 && r->health > 0) { r->limp = 240; r->push = 1.8f; }
+            if (h <= 0 && r->health > 0) { r->limp = 240; r->push = 1.8f; fprintf(stderr, "bt3: ragdoll actor%d KO: limp for 4 s\n", i); }
         } else if (h > 0 && r->health <= 0) {
             r->limp = 0; /* back up (a revival, a story scene) */
         }
@@ -183,6 +187,8 @@ void Port_RagdollApply(BobjObj *o) {
           if (l < 1e-3f) { dir[0] = up[1]; dir[1] = -up[0]; dir[2] = 0.0f; l = rd_len(dir); if (l < 1e-3f) { dir[0] = 1.0f; l = 1.0f; } }
           dir[0] /= l; dir[1] /= l; dir[2] /= l; }
         /* the axis that tips "up" towards dir: up x dir */
+        r->dir[0] = dir[0]; r->dir[1] = dir[1]; r->dir[2] = dir[2];
+        r->logFrames = 30; r->peak = r->away = r->toward = 0.0f; r->hits++;
         r->axis[0] = up[1] * dir[2] - up[2] * dir[1];
         r->axis[1] = up[2] * dir[0] - up[0] * dir[2];
         r->axis[2] = up[0] * dir[1] - up[1] * dir[0];
@@ -236,6 +242,19 @@ void Port_RagdollApply(BobjObj *o) {
         rd_mul(&world[i], &local, pw);
     }
     for (i = 0; i < n; i++) ((BobjPart *)BtlObj_GetNode((void *)o, ids[i]))->mtx = world[i];
+    if (r->logFrames > 0) { /* over 30 frames after a hit: how far the head went, and which way */
+        int hd = head > 0 ? head : n - 1;
+        float d[3] = {world[hd].m[3][0] - orig[hd].m[3][0], world[hd].m[3][1] - orig[hd].m[3][1], world[hd].m[3][2] - orig[hd].m[3][2]};
+        float along = d[0] * r->dir[0] + d[1] * r->dir[1] + d[2] * r->dir[2], ang = 0.0f;
+        for (i = 1; i < n; i++) { float l = rd_len(r->th[ids[i]]); if (l > ang) ang = l; }
+        if (along > r->away) r->away = along;
+        if (-along > r->toward) r->toward = -along;
+        if (ang > r->peak) r->peak = ang;
+        if (--r->logFrames == 0)
+            fprintf(stderr, "bt3: ragdoll actor%d hit#%d %.1f%% hp%s%s: max bend %.0f deg, head moved away %.3f / toward %.3f -> %s\n",
+                    a, r->hits, r->pct, r->limp ? " KO" : "", r->heavy ? " heavy" : "", r->peak * 57.3f, r->away, r->toward,
+                    r->away >= r->toward ? "OK (away from the attacker)" : "CHECK (toward the attacker)");
+    }
 }
 
 /* After the objects are drawn: the animation's pose back, for everything else the frame does. */
