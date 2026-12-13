@@ -162,7 +162,7 @@
 | 716 | Kid Broly | 50M | 150.000 / 6 | - | berserker: desgaste tipo Broly. pega mas con poca vida |
 | 717 | Kid Raditz | 2M | 100.000 / 5 | - | - |
 | 718 | Future Dabura | 7.2MM | 272.000 / 7 | - | PJ aparte (no forma de Dabura |
-| 719 | Arale | 20MM | 300.000 / 7 | - | gag: no se desgasta |
+| 719 | Arale (Super) | 20MM | 300.000 / 7 | - | gag: no se desgasta |
 | 720 | Watagash | 300M | 175.000 / 6 | - | anime: lo derrota Gohan SSJ (Gran Saiyaman) |
 | 721 | Watagash 2a Forma | 800M | 190.000 / 6 | 720 | - |
 | 722 | Watagash Forma Final | 1.5MM | 215.000 / 6 | 721 | por debajo de Gohan SSJ (FnF SSJ = 2MM) |
@@ -268,12 +268,12 @@
 | 765 | Majin Cell (U.17) | 150MM | 520.000 / 7 | Cell U.17 (traje nuevo) | traje nuevo de Cell U.17 (sin mecanica extra) |
 | 766 | Cell Gigante (U.17) | 300MM | 600.000 / 7 | 765 | forma en el traje 3 |
 | 773 | Gogeta Jr (U.2) | 30MM | 345.000 / 7 | - | nacido de la fusion: recupera ki poco a poco |
-| 774 | Jet (U.6) | 5MM | 255.000 / 6 | - | - |
-| 775 | Syd (U.6) | 2MM | 225.000 / 6 | - | - |
-| 776 | Syd Forma Masculina | 3MM | 235.000 / 6 | 775 | - |
-| 777 | Chrono (U.2) | 400MM | 640.000 / 7 | - | tiempo (como XXI. mas debil) |
+| 774 | Jet (U.6) | 1.5MM | 215.000 / 6 | - | - |
+| 775 | Syd (U.6) | 500M | 180.000 / 6 | - | - |
+| 776 | Syd Forma Masculina | 800M | 190.000 / 6 | 775 | - |
+| 777 | Chrono (U.2) | 40MM | 350.000 / 7 | - | tiempo (como XXI. mas debil) |
 | 778 | Neko Majin (U.2) | 200M | 165.000 / 6 | - | gag |
-| 779 | Toribot (U.2) | 20 | 40.000 / 3 | - | gag (robot de Toriyama) |
+| 779 | Toribot (U.2) | 5MM | 255.000 / 3 | - | gag (robot de Toriyama) |
 | 780 | Borgos (U.3) | 8M | 115.000 / 5 | - | - |
 | 781 | Lumaca (U.10) | 4M | 110.000 / 5 | - | - |
 

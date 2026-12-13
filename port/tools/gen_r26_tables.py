@@ -111,6 +111,7 @@ for r, ch in all_chains.items():
 # Variants that start in their top form and keep the lower stock forms below (the stock fighters stay untouched):
 # Freezer 5a forma -> Forma Final, 3a, 2a, 1a; Mecha Freezer Full Power -> Mecha Freezer; Cell 3er Grado -> Perfecto, 2a, 1a
 STOCK_DOWN = {733: [94, 93, 92, 91], 734: [96], 738: [107, 106, 105]}
+token(96, 734)  # Mecha Freezer (stock) costume 2 -> Full Power: plat_beta8.c writes byte 226 for 96 costume 1
 for i, downs in STOCK_DOWN.items():
     t, z, d, s = [255] * 4, [0] * 4, [0] * 4, [0] * 4
     for k, dst in enumerate(downs):
@@ -186,7 +187,10 @@ bases = [i for i in ids if owner[i] < 0]
 ERA = {716: 2402, 715: 2403, 717: 158, 718: 2204, 713: 2205, 788: 2206, 789: 2207, 719: 20, 720: 2710, 727: 2711,
        723: 870, 724: 871, 725: 872, 729: 2609, 733: 319, 734: 320, 738: 515, 744: 213, 745: 214, 746: 215, 747: 216,
        748: 612, 759: 613, 805: 614, 791: 2055, 808: 9414, 698: 2505, 699: 2506, 726: 2507}
-cnt = {"top": 2320, "moro": 2456, "kai": 2810, "mt": 3900}
+cnt = {"top": 2320, "moro": 2456, "kai": 2810, "mt": 3960}
+# new Multiverse fighters join their universe's section (U3 3400, U17 3700, ...) or a new one after U7 (3800)
+MT_UNIVERSE = {"u18": 3010, "u16": 3110, "u20": 3210, "u9": 3310, "u3": 3410, "u13": 3510, "u12": 3610, "u17": 3710,
+               "u7": 3810, "u2": 3850, "u6": 3870, "u10": 3880, "u8": 3900, "u19": 3920, "u5": 3940}
 era = []
 for i in bases:
     g = rows[i]["grupo"]
@@ -195,6 +199,10 @@ for i in bases:
         grp = ("top" if g.startswith("ToP") or g == "Angeles" or 783 <= i <= 787 or i in (714, 792) else
                "moro" if g in ("Moro", "Granolah") or i in (790, 793) else
                "kai" if g.startswith("Kaio-shin") else "mt")
+        if grp == "mt":
+            u = re.search(r"\(U\.(\d+)\)", rows[i]["nombre"])
+            grp = "u" + (u.group(1) if u else "x")
+            cnt.setdefault(grp, MT_UNIVERSE.get(grp, 3960))
         k = cnt[grp]; cnt[grp] += 1
     era.append(f"{{{i},{k}}}")
 (INC / "r26_era_rows.inc").write_text(hdr + ",".join(era) + ",\n", encoding="utf-8")
@@ -204,7 +212,7 @@ for r, ch in all_chains.items():
     if len(ch) >= 2:
         fl.append(f"case {r}:{{static const int f[]={{{','.join(map(str, ch))}}};src=f;n={len(ch)};}}break;")
 for i, downs in STOCK_DOWN.items():
-    fl.append(f"case {i}:{{static const int f[]={{{','.join(map(str, [i] + downs))}}};src=f;n={1 + len(downs)};}}break;")
+    fl.append(f"case {i}:{{static const int f[]={{{','.join(map(str, downs[::-1] + [i]))}}};src=f;n={1 + len(downs)};}}break;")
 fl.append("default:break;}}")
 (INC / "r26_formlist.inc").write_text(hdr + "\n".join(fl) + "\n", encoding="utf-8")
 

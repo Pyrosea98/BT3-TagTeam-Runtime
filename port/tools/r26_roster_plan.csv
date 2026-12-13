@@ -52,7 +52,7 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 674;Super;210;Chappil (U.9);ToP U9;150M;160000;70000;6;-;normal;agresivo;-
 675;Super;108;Rumsshi (U.10);ToP Dioses;1.5T;1150000;100000;7;-;dios;equilibrado;HAKAI: resistencia al ki +20%; su ultimate destruye al rival si le queda <10% de vida
 676;Super;160;Kus (U.10);Angeles;8T;1250000;100000;7;-;angel;contra;ANGEL: esquiva automatica 20% (instinto), desgaste minimo, contraataca tras esquivar
-677;Super;152;Obuni (U.10);ToP U10;60MM;375000;100000;7;-;normal;contra;guerrero de Gohan: "golpe fantasma" (su segundo cuerpo golpea a la vez: doble impacto) y aguanta un supe sin aturdirse
+677;Super;152;Obuni (U.10);ToP U10;60MM;375000;100000;7;-;normal;contra;"guerrero de Gohan: ""golpe fantasma"" (su segundo cuerpo golpea a la vez: doble impacto) y aguanta un supe sin aturdirse"
 678;Super;171;Lilibeu (U.10);ToP U10;80M;155000;70000;6;-;normal;distancia;-
 679;Super;191;Murichim (U.10);ToP U10;100M;160000;70000;6;-;normal;equilibrado;-
 680;Super;233;Rubalt (U.10);ToP U10;3MM;230000;85000;6;-;normal;pesado;-
@@ -94,7 +94,7 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 716;Super;197;Kid Broly;Otros;50M;150000;75000;6;-;bestia;agresivo;berserker: desgaste tipo Broly, pega mas con poca vida
 717;Super;199;Kid Raditz;Otros;2M;100000;60000;5;-;normal;equilibrado;-
 718;Super;202;Future Dabura;Otros;7.2MM;272000;100000;7;-;normal;distancia;PJ aparte (no forma de Dabura; Dabura = 6MM); escupitajo de piedra (petrifica 1 s); escupitajo de piedra (petrifica 1 s)
-719;Super;206;Arale;Otros;20MM;300000;100000;7;-;normal;agresivo;gag: no se desgasta
+719;Super;206;Arale (Super);Otros;20MM;300000;100000;7;-;normal;agresivo;gag: no se desgasta
 720;Super;211;Watagash;Otros;300M;175000;80000;6;-;normal;equilibrado;anime: lo derrota Gohan SSJ (Gran Saiyaman)
 721;Super;212;Watagash 2a Forma;Otros;800M;190000;85000;6;720;normal;agresivo;-
 722;Super;225;Watagash Forma Final;Otros;1.5MM;215000;90000;6;721;normal;pesado;por debajo de Gohan SSJ (FnF SSJ = 2MM)
@@ -137,12 +137,12 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 765;MT;107;Majin Cell (U.17);Multiverse;150MM;520000;100000;7;Cell U.17 (traje nuevo);normal;pesado;traje nuevo de Cell U.17 (sin mecanica extra); ABSORCION: sus agarres roban el 10% de la vida del rival
 766;MT;137;Cell Gigante (U.17);Multiverse;300MM;600000;100000;7;765;bestia;pesado;forma en el traje 3
 773;MT;13;Gogeta Jr (U.2);Multiverse;30MM;345000;100000;7;-;normal;agresivo;nacido de la fusion: recupera ki poco a poco
-774;MT;14;Jet (U.6);Multiverse;5MM;255000;85000;6;-;normal;rapido;-
-775;MT;15;Syd (U.6);Multiverse;2MM;225000;85000;6;-;normal;equilibrado;-
-776;MT;70;Syd Forma Masculina;Multiverse;3MM;235000;85000;6;775;normal;agresivo;-
-777;MT;148;Chrono (U.2);Multiverse;400MM;640000;100000;7;-;normal;controlador;tiempo (como XXI, mas debil)
+774;MT;14;Jet (U.6);Multiverse;1.5MM;215000;85000;6;-;normal;rapido;-
+775;MT;15;Syd (U.6);Multiverse;500M;180000;85000;6;-;normal;equilibrado;-
+776;MT;70;Syd Forma Masculina;Multiverse;800M;190000;85000;6;775;normal;agresivo;-
+777;MT;148;Chrono (U.2);Multiverse;40MM;350000;100000;7;-;normal;controlador;tiempo (como XXI, mas debil)
 778;MT;154;Neko Majin (U.2);Multiverse;200M;165000;80000;6;-;normal;agresivo;gag
-779;MT;152;Toribot (U.2);Multiverse;20;40000;60000;3;-;normal;distancia;gag (robot de Toriyama)
+779;MT;152;Toribot (U.2);Multiverse;5MM;255000;60000;3;-;normal;distancia;gag (robot de Toriyama)
 780;MT;141;Borgos (U.3);Multiverse;8M;115000;65000;5;-;normal;pesado;-
 781;MT;151;Lumaca (U.10);Multiverse;4M;110000;65000;5;-;normal;equilibrado;-
 782;Super;Saganbo traje 2;Saganbo (inicio saga Moro);Moro;5MM;260000;90000;6;Saganbo (traje 2);normal;agresivo;traje 2; el Saganbo actual sigue en 2B (hazana vs Gohan Def., androides, Piccolo y Jaco)
@@ -166,7 +166,7 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 800;MT;92;Cold = Ginyu (U.8) Forma Final;Multiverse U8;2MM;225000;85000;6;799;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
 801;MT;93;Cold = Ginyu (U.8) 5a Forma;Multiverse U8;5MM;255000;90000;6;800;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
 802;MT;138;Cold = Ginyu (U.8) 6a Forma;Multiverse U8;12MM;280000;95000;7;801;normal;pesado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
-803;MT;94;Freezer (U.8) Forma Final;Multiverse U8;300M;175000;85000;6;-;normal;equilibrado;PJ nuevo. Mecanica "combate mental" (su duelo mental con Goku U.18): su ultimate inicia un duelo de voluntades: rival aturdido 2 s y pierde 15% de ki, Freezer gana ese ki
+803;MT;94;Freezer (U.8) Forma Final;Multiverse U8;300M;175000;85000;6;-;normal;equilibrado;"PJ nuevo. Mecanica ""combate mental"" (su duelo mental con Goku U.18): su ultimate inicia un duelo de voluntades: rival aturdido 2 s y pierde 15% de ki, Freezer gana ese ki"
 804;MT;95;Freezer (U.8) 5a Forma;Multiverse U8;3MM;235000;95000;6;803;normal;agresivo;traje 2 de Freezer (U.8): se transforma en su 5a forma
 805;MT;84;Bido;Peliculas;800M;190000;80000;6;-;normal;pesado;banda de Bojack (falta en tu roster)
 806;MT;97;Cold = Ginyu (U.8);Multiverse U8;150M;160000;80000;6;-;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta

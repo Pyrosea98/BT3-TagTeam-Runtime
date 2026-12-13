@@ -1717,6 +1717,7 @@ int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
  if(chara==257&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==515){have=1;break;}if(!have)forms[n++]=515;}
  if(chara==112&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==555){have=1;break;}if(!have)forms[n++]=555;}
+ if(chara==96&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==734){have=1;break;}if(!have)forms[n++]=734;} /* round 26: Mecha Freezer c2 -> Full Power */
  /* Beta 2.5 fighters live in their own separate blocks in the modern roster, never mixed into Beta 8 cells. */
  return n;
 }
@@ -1964,6 +1965,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source>=535&&source<=538&&costume==0&&(target==SX_R(539)||target==539))return 255;
  if(source==112&&costume!=3&&(target==SX_R(555)||target==555))return 255;
  if(source==112&&costume==3&&target!=SX_R(555)&&target!=555)return 255;
+ if(source==96&&costume!=1&&(target==226||target==734))return 255; /* round 26: only Mecha Freezer costume 2 */
  if((source==445||source==446||source==549||source==556)&&costume>=4&&(target==SX_R(550)||target==550))return 255;
  if((source==445||source==446)&&(target==354||target==358||target==189||target==193))return 255;
  /* Nappa's Great Ape (175) shares its number with the SX_R(569) Nappa SSJ token; only costume 5 (index) authors
@@ -2053,6 +2055,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if((source==257&&target==515)||(source==515&&target==257))return 0;
  if(source==112&&target==555)return 0;
  if(source==555&&target==112)return 3;
+ if(source==96&&target==734)return 0;
+ if(source==734&&target==96)return 1; /* back into Mecha Freezer costume 2 */
  if(mt_find(source)!=NULL&&mt_find(target)!=NULL){
   if(source==480&&costume==1)return 0;
   if((source>=482&&source<=485)&&(target>=486&&target<=488))return (costume>=5)?2:(costume>=2?0:costume);
@@ -2494,6 +2498,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==371&&costume==1){p[0x98]=207;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(554);p[0x9d]=1;p[0xa1]=0;p[0xa5]=2;for(j=2;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==372&&costume==1){p[0x98]=SX_R(554);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=255;p[0x9e]=0;p[0xa2]=0;p[0xa6]=0;p[0x9b]=206;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
  if(source==112&&costume==3){p[0x98]=SX_R(555);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
+ if(source==96&&costume==1){p[0x98]=226;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;} /* round 26: byte 226 = 734 (mod_r26_roster.h) */
  /* What If v2 form slots for existing fighters */
  if(source==3&&costume==5){p[0x98]=4;p[0x9c]=0;p[0xa0]=0;p[0xa4]=2;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=255;p[0x9e]=0;p[0xa2]=0;p[0xa6]=0;p[0x9b]=SX_R(560);p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;p[0xac]=0;}
  if(source==4&&costume==5){for(j=0;j<3;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0x9b]=3;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=3;}
@@ -2668,6 +2673,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if(base>=535&&base<=539&&costume==0&&target==539)return 0;
  if(base==112&&costume!=3&&target==555)return 0;
  if(base==112&&costume==3)return target==555;
+ if(base==96&&costume!=1&&target==734)return 0;
  if(base==555)return target==112;
  if((base==445||base==446||base==549||base==556)&&costume>=4&&target==550)return 0;
  if((base==445||base==446)&&(target==354||target==358))return 0;
