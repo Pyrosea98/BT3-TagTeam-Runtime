@@ -89,6 +89,7 @@ static void ct_tier(int chara,int *family,int *tier){
             default:return;
             }
         }
+#include "r26_tiers.inc"
         if(chara>=523&&chara<=619){
             switch(chara){
             case 529:*family=261;*tier=0;return;case 530:*family=261;*tier=1;return;case 531:*family=261;*tier=2;return;case 532:*family=261;*tier=3;return;

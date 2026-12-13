@@ -4,6 +4,8 @@
    Super arcs -> Daima -> Heroes/What-If -> Multiverse by universe. Beta 2.5 / Super Expansion cells sit next to
    their relatives. Only cells need a row (forms follow their cell); 285 Baby sorts through 255. Unlisted -> 9000+id. */
 static int RosterEraKey(int id){static const int rows[][2]={
+#include "r26_era_rows.inc"
+
 /* Dragon Ball */
 {11,0},{68,1},{66,2},{356,3},{189,4},{157,5},{152,6},{333,7},{69,8},{150,9},{70,10},{156,11},{148,12},{151,13},{155,14},{154,15},{279,16},{280,17},{187,18},
 /* Z: Saiyan saga */

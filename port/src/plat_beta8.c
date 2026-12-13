@@ -1313,7 +1313,9 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 516: src=f_broly; n=3; break;
         case 519: src=f_buu; n=3; break;  case 522: src=f_gast; n=1; break;
         }
-    } else if (id >= SX_FIRST_ID && id <= SX_LAST_ID) {
+    }
+#include "r26_formlist.inc"
+    else if (id >= SX_FIRST_ID && id <= SX_LAST_ID) {
         static const int sx_gohan_fnf[] = { 529, 530, 531, 532 };
         static const int sx_copy_veg[]  = { 533, 534 };
         static const int sx_frost[]     = { 535, 536, 537, 538, 539 };

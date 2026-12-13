@@ -48,7 +48,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 543,  23, 2, "Pirina (U.6)",                      "57MM",   375000, 100000, 100000, 7,  -1 },
     { 544, 100, 2, "Dyspo (U.11)",                      "250B",   1000000, 100000, 100000, 7,  -1 },
     { 545,  24, 7, "Seven Three",                       "4MM",    175000,  90000, 100000, 6,  -1 },
-    { 546,  86, 1, "Saganbo",                           "2B",     795000, 100000, 100000, 7,  -1 },
+    { 546,  86, 2, "Saganbo",                           "2B",     795000, 100000, 100000, 7,  -1 },
     /* 547..548: Gammas (after Cell Max) */
     { 547, 101, 1, "Gamma 1",                           "400B",   1000000, 100000, 100000, 7,  -1 },
     { 548, 101, 1, "Gamma 2",                           "400B",   1000000, 100000, 100000, 7,  -1 },
@@ -117,7 +117,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 604, 102, 2, "Ribrianne Gigante (U.2)",                    "30MM",      520000, 100000, 100000, 7, 602 },
     { 605,  62, 1, "Ganos (U.4)",                                "8M",        120000,  75000, 100000, 5,  -1 },
     { 606,  62, 4, "Ganos Forma Verdadera (U.4)",                "80MM",      330000, 100000, 100000, 7, 605 },
-    { 607,  86, 1, "Bergamo (U.9)",                              "80MM",      300000, 100000, 100000, 7,  -1 },
+    { 607,  86, 2, "Bergamo (U.9)",                              "80MM",      300000, 100000, 100000, 7,  -1 },
     { 608,  86, 3, "Bergamo Gigante (U.9)",                      "2B",        700000, 100000, 100000, 7, 607 },
     { 609,  23, 2, "Piccolo (Super) Orange Gigante",             "7.500B",    900000, 100000, 100000, 7, 444 },
     { 610, 135, 2, "Gas",                                        "8.000B",    900000, 100000, 100000, 7,  -1 },
@@ -134,7 +134,9 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 619, 160, 1, "Gohanks (Futuro) Super Saiyajin",            "20MM",      305000, 100000, 100000, 7, 618 },
 };
 
+#include "mod_r26_chars.inc"
 static inline const SuperExpCharInfo *sx_find(int chara) {
+    if (chara >= R26_FIRST_ID) return r26_find(chara);
     if (chara < SX_FIRST_ID || chara > SX_LAST_ID) return NULL;
     return &kSuperExpChars[chara - SX_FIRST_ID];
 }
@@ -310,6 +312,7 @@ static inline void sx_set_slots(unsigned char *p, const unsigned char t[4], cons
     p[0xAC] = def;
 }
 
+#include "mod_r26_slots.inc"
 static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     int j, k;
     if (sx_find(source) == NULL) return;
@@ -317,6 +320,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255;
         for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255;
     }
+    if (source >= R26_FIRST_ID) { r26_patch_slots(source, p); return; }
     switch (source) {
     /* Gohan (FnF): Costume 0=Base+SSJ, 1=+SSJ2, 2=+PU */
     case 529: {
@@ -492,7 +496,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 604: { const unsigned char t[4]={255,255,SX_R(603),SX_R(602)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[2]=4; break; }
     case 605: { const unsigned char t[4]={SX_R(606),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
     case 606: { const unsigned char t[4]={255,255,255,SX_R(605)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 607: { const unsigned char t[4]={SX_R(608),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 607: { /* costume 2 (round 26): Bergamo without the giant form */ const unsigned char t[4]={costume?255:SX_R(608),255,255,255},c[4]={costume?0:1,0,0,0},d[4]={0,0,0,0},s[4]={costume?0:2,0,0,0}; sx_set_slots(p,t,c,d,s,costume?255:0); break; }
     case 608: { const unsigned char t[4]={255,255,255,SX_R(607)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); p[2]=4; break; }
     case 609: { const unsigned char t[4]={255,255,241,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[2]=4; break; }
     case 610: { const unsigned char t[4]={SX_R(611),229,255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; sx_set_slots(p,t,c,d,s,0); break; }

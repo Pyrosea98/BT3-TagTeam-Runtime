@@ -10,6 +10,8 @@ typedef struct {
 } CostumeVariantEntry;
 
 static const CostumeVariantEntry kCostumeVariants[] = {
+    /* Round 26: Saganbo costume 2 = start of the Moro saga (same model, files 9277/9281) */
+    { 546, 1, -1, "5MM", 260000 },
     /* Trunks (DBS) 445 & 446: costumes 0..3 (and 4..6 mapped to 0,2,3) from Super ISO Future Trunks (39, 40) */
     { 445, 0,  0, "110M",  150000 },
     { 445, 1,  1, "110M",  150000 },

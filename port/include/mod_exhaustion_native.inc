@@ -1109,6 +1109,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
         }
     }
+#include "r26_mechanics.inc"
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
         int isAttacking = (act >= 0x30 && act <= 0xB0);
