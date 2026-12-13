@@ -655,7 +655,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     CtBrain *rb=&sCtB[i];int now=ct_now(),lost,need;
     if(!rb->comboAt||now-rb->comboAt>60||now<rb->comboAt){rb->comboAt=now;rb->comboHp=g->health;}
     lost=rb->comboHp-g->health;need=maxHp>0?maxHp*6/100:1;if(rb->hpPct<30)need/=2;
-    if(lost<=0?now-rb->comboAt<45:(lost<need&&now-rb->comboAt<20))goto ct_no_rescue; /* Round 14: no ki spent escaping hits that do no damage */
+    if(lost<=0?1:(lost<need&&now-rb->comboAt<20))goto ct_no_rescue; /* Round 14: no ki spent escaping hits that do no damage */
     rb->comboAt=0;
     sCpuComboRescueCooldown[i]=ct_jit(i,0xC51u,ct_md(i)?360:600);
     if(ct_legacy_allow(i,0xC52u)&&ct_chance(i,0xC53u,ct_md(i)?90:ct_band_pct(i))){
@@ -1369,7 +1369,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(best>=0){
    /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;
       after 4 picks back off ~10 s instead of re-queuing it every few ticks. */
-   if(s->failDest==bestDest&&s->failFrom==current){if(++s->failCount>=4){s->failCount=0;s->nextTransform=s->age+300;
+   if(s->failFrom==current){if(++s->failCount>=4)/* any destination: alternating two targets that never land also counts */{s->failCount=0;s->nextTransform=s->age+300;
      fprintf(stderr,"bt3: cpu transform: actor%d %d->%d did not land 4 times, backing off\n",who,current,bestDest);return -1;}}
    else{s->failDest=bestDest;s->failFrom=current;s->failCount=1;}
    if(tier==0)s->lastBaseSlot=best;
