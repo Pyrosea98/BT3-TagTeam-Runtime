@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(r"C:\BT3-Native")
 INC = ROOT / "runtime" / "port" / "include"
 FIRST, LAST = 624, 808
-SKIP = {728, 782, 807}  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
+SKIP = {728, 782, 807, 727, 781, 804}  # + Dinodroid, Lumaca, Freezer U.8 5a forma: removed (round 26i)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
 UNIT = {"": 1, "M": 1e6, "MM": 1e9, "B": 1e12, "T": 1e18}
 
 
@@ -69,6 +69,10 @@ owner = {}
 for r, ch in chains.items():
     for i in ch:
         owner[i] = -1 if i == r else r
+# Round 26i: Freezer 5a forma lives only inside Freezer costume 7, Mecha Freezer Full Power only inside Mecha Freezer
+# costume 2: no grid cells of their own.
+owner[733] = 91
+owner[734] = 96
 
 # form links: per source, bytes 226.. (250..253 stay reserved)
 links, tok = [], {}
@@ -104,13 +108,14 @@ for r, ch in all_chains.items():
             t[k], c[k], s[k] = token(i, f), 1, 1 if n == 0 else 2
         dflt = 0 if any(c) else 255
         arr = lambda a: "{" + ",".join(map(str, a)) + "}"
-        gate = " if (costume) goto r26_none; /* costume 2: no fusion */" if i in EXTRA else ""
+        gate = (" if (costume) goto r26_none; /* costume 2: no fusion */" if i in EXTRA else
+                " if (costume != 1) goto r26_none; /* only costume 2 turns Majin */" if i == 803 else "")
         slot_cases.append(f"    case {i}:{gate} {{ const unsigned char t[4]={arr(t)},c[4]={arr(c)},d[4]={arr(d)},s[4]={arr(s)}; "
                           f"sx_set_slots(p,t,c,d,s,{dflt}); break; }}")
 
 # Variants that start in their top form and keep the lower stock forms below (the stock fighters stay untouched):
 # Freezer 5a forma -> Forma Final, 3a, 2a, 1a; Mecha Freezer Full Power -> Mecha Freezer; Cell 3er Grado -> Perfecto, 2a, 1a
-STOCK_DOWN = {733: [94, 93, 92, 91], 734: [96], 738: [107, 106, 105]}
+STOCK_DOWN = {733: [91], 734: [96], 738: [107, 106, 105]}  # 733: back to base Freezer (costume 7)
 token(96, 734)  # Mecha Freezer (stock) costume 2 -> Full Power: plat_beta8.c writes byte 226 for 96 costume 1
 for i, downs in STOCK_DOWN.items():
     t, z, d, s = [255] * 4, [0] * 4, [0] * 4, [0] * 4
@@ -212,17 +217,21 @@ for r, ch in all_chains.items():
     if len(ch) >= 2:
         fl.append(f"case {r}:{{static const int f[]={{{','.join(map(str, ch))}}};src=f;n={len(ch)};}}break;")
 for i, downs in STOCK_DOWN.items():
+    if owner.get(i, -1) >= 0: continue  # a form inside a stock costume: no cell, no list
     fl.append(f"case {i}:{{static const int f[]={{{','.join(map(str, [i] + downs[::-1]))}}};src=f;n={1 + len(downs)};}}break;")
 fl.append("default:break;}}")
 (INC / "r26_formlist.inc").write_text(hdr + "\n".join(fl) + "\n", encoding="utf-8")
 
 tiers = ["if(chara>=624&&chara<=808){switch(chara){"]
-done = set()
+done = {733, 734}  # round 26i: set below
 for r, ch in all_chains.items():
     for t, i in enumerate(ch):
         if i in done: continue
         done.add(i)
         tiers.append(f"case {i}:*family={600 + r - FIRST};*tier={t};return;")
+tiers.append("case 733:*family=41;*tier=8;return;")   # Freezer costume 7 top form
+tiers.append("case 734:*family=710;*tier=1;return;")  # Mecha Freezer (710, tier 0 in mod_cpu_form_tiers.inc) -> Full Power
+done.update((733, 734))
 for i in bases:
     if i not in done:
         tiers.append(f"case {i}:*family={600 + i - FIRST};*tier=0;return;")

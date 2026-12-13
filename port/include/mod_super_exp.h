@@ -104,8 +104,8 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 594, 174, 3, "Tottepo Ozaru",                              "8K",       100000,  60000, 100000, 5, 197 }, /* stats review B8 */
     { 595,  71, 3, "Tottepo Super Saiyajin",                     "155M",     160000,  80000, 100000, 6, 197 },
     /* 596..597: Freezer (Z) Traje 1 & 5 What-If 4a Forma (30M) y 50% de Poder (60M) */
-    { 596,  94, 5, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
-    { 597,  94, 5, "Freezer (50% de Poder)",                     "60M",      210000,  90000, 100000, 6,  91 },
+    { 596,  94, 7, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
+    { 597,  94, 7, "Freezer (50% de Poder)",                     "60M",      210000,  90000, 100000, 6,  91 },
     /* 598: Vegetto (Super) SSJ3 (usa modelo de Vegetto SSJ3 149) */
     { 598, 149, 4, "Vegetto (Super) Super Saiyajin 3",           "480.000B", 1100000, 100000, 100000, 7, 447 },
     /* 599..612: Super ISO round 6 (files 12000 + (id-557)*12, extract_super_assets.py SX12_CHARS) */

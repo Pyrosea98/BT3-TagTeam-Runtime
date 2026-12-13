@@ -368,6 +368,8 @@ static long b25_p25_size(int legacy) {
    physical slot belongs to another (separated) fighter, or that reuses another costume's model. */
 static int b8_model_costume_premap(int chara, int costume) {
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
+    if (((chara >= 91 && chara <= 95) || chara == 596 || chara == 597) && costume == 6) costume = 4; /* round 26i: Freezer Traje 7 */
+    if (chara == 96 && costume == 1) costume = 3; /* round 26i: Mecha Freezer Traje 2 (Full Power route) */
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 60 && costume == 2) costume = 0;
@@ -1128,7 +1130,7 @@ int Port_Beta8HasEntry(int chara) {
 int Port_Beta8FormList(int id, int *out, int max) {
     if(Port_IsBeta25())return 0;
     static const int scouter[]={29,30,309,310,318,244,311};
-    static const int frieza[]={91,92,93,596,597,94,95,295},cold[]={97,296,297,298,299};
+    static const int frieza[]={91,92,93,596,597,94,95,295,733},cold[]={97,296,297,298,299};
     static const int sGokhanForms[] = { 214, 216, 218, 219 };
     static const int sGtForms[] = { 215, 220, 221, 222, 223 };
     static const int sGogettoForms[] = { 224, 225, 226, 229, 230 };
@@ -2030,8 +2032,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source==163&&target==18)return (costume<=2)?255:281;
  if((source==39||source==40)&&target==74)return (costume<=1)?255:312;
  if((source==39||source==40||source==312)&&target==193)return (costume<=2)?255:313;
- if(((source>=91&&source<=95)||source==596||source==597)&&target==96)return (costume!=4)?255:295;
- if(source==93&&(costume==0||costume==4)&&target==94)return 596;
+ if(((source>=91&&source<=95)||source==596||source==597)&&target==96)return costume==6?733:(costume!=4)?255:295;
+ if(source==93&&(costume==0||costume==4||costume==6)&&target==94)return 596;
  if((source==596||source==597)&&costume!=0&&target==95)return 255;
  if(source==94&&target==95)return (costume!=0)?255:95;
  if(source==95&&costume==0&&target==94)return 597;
@@ -2055,6 +2057,8 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  if(source==112&&target==555)return 0;
  if(source==555&&target==112)return 3;
  if(source==96&&target==734)return 0;
+ if(((source>=91&&source<=95)||source==596||source==597)&&target==733)return 0; /* round 26i */
+ if(source==733&&((target>=91&&target<=95)||target==596||target==597))return 6;
  if(source==734&&target==96)return 1; /* back into Mecha Freezer costume 2 */
  if(mt_find(source)!=NULL&&mt_find(target)!=NULL){
   if(source==480&&costume==1)return 0;
@@ -2255,12 +2259,12 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   p[0x9b]=source==165?20:(costume==2?20:1);p[0xac]=255;
  }
  if(source==98||source==99)for(j=0;j<4;j++)if(p[0x98+j]==78){p[0x98+j]=255;p[0x9c+j]=0;}
- if((source==93||source==95)&&(costume==0||costume==4)){
+ if((source==93||source==95)&&(costume==0||costume==4||costume==6)){
   const unsigned char add[2]={source==93?(costume==0?95:96):SX_R(596),SX_R(597)};
   int ai;if(source==93){for(j=0;j<3;j++)if(p[0x98+j]==94){p[0x98+j]=SX_R(596);p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;}}
   for(ai=0;ai<2;ai++)if(add[ai]!=255){
    int placed=0;for(j=0;j<3;j++)if(p[0x98+j]==add[ai]){placed=1;break;}
-   if(!placed)for(j=0;j<3;j++)if(p[0x98+j]==255||(costume!=0&&p[0x98+j]==95)||(costume!=4&&p[0x98+j]==96)){
+   if(!placed)for(j=0;j<3;j++)if(p[0x98+j]==255||(costume!=0&&p[0x98+j]==95)||(costume!=4&&costume!=6&&p[0x98+j]==96)){
     p[0x98+j]=add[ai];p[0x9c+j]=1;p[0xa0+j]=0;p[0xa4+j]=2;break;
    }
   }
@@ -2292,7 +2296,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  }
  B8BardockPatchCostume(source,costume,p);
  /* Freezer Trajes 1..4 max 100%, Traje 5 max Mecha, Traje 6 max Forma Final */
- if((source>=91&&source<=95)&&costume!=4){
+ if((source>=91&&source<=95)&&costume!=4&&costume!=6){
   for(j=0;j<4;j++)if(p[0x98+j]==96||(costume==5&&p[0x98+j]==95)){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
  }
  if((source>=105&&source<=108)&&costume==3){
@@ -2749,7 +2753,8 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if(base==31&&costume==0&&target==33)return 0;
  if(base==97&&costume==0&&(target==298||target==299))return 0;
  if(base==1&&costume==4)return target==232;
- if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4)&&target==94)return 0;if(costume!=0&&costume!=4&&(target==596||target==597))return 0;}
+ if(base==91){if(costume!=4&&target==295)return 0;if(costume!=6&&target==733)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4||costume==6)&&target==94)return 0;if(costume!=0&&costume!=4&&costume!=6&&(target==596||target==597))return 0;}
+ if(base==803&&costume!=1&&target==764)return 0; /* round 26i: Majin only in Traje 2 */
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
@@ -2827,6 +2832,8 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 }
 
 int Port_Beta8CostumeSelectable(int c,int slot){
+if(c==91)return slot>=0&&slot<7; /* round 26i: Traje 7 = Traje 5 up to 50%, then 5a forma */
+if(c==96)return slot==0||slot==1; /* round 26i: Traje 1 plain, Traje 2 -> Full Power */
 if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
 if(c==557)return slot>=5&&slot<8;
 if(c==558)return slot>=4&&slot<8;
@@ -2852,7 +2859,7 @@ if(c==583)return slot==2;
 if(c==585)return slot==4;
 if(c==587)return slot==1;
 if(c==588)return slot==2;
-if(c==596||c==597)return slot==0||slot==4;
+if(c==596||c==597)return slot==0||slot==4||slot==6;
 if(c==389)return slot>=0&&slot<8;
 if(c==390)return slot>=0&&slot<7;
 if(c==359)return slot>=0&&slot<4;

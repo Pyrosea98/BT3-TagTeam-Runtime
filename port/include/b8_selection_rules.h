@@ -10,7 +10,8 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 17:case 18:case 19:n=5;break; /* costume 4: Gohan (AF) */
     case 306:n=2;break; /* costume 1: Vegeta Daima SSJ4 route */
     case 620:case 621:case 622:case 623:n=2;break; /* Vegeta Majin: costume 0 up to SSJ2, costume 1 up to SSJ3 */
-    case 29:case 91:n=6;break;
+    case 29:n=6;break;
+    case 91:case 92:case 93:case 94:case 95:n=7;break; /* round 26i: Traje 7 */
     case 75:case 190:case 31:case 32:case 33:n=3;break;
     case 71:case 80:case 159:case 160:case 163:case 281:n=4;break;
     case 20:n=3;break; /* Movie-only black-haired C3, with its own Kaioken branch. */

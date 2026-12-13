@@ -7,12 +7,10 @@ case 720:{static const int f[]={720,721,722};src=f;n=3;}break;
 case 729:{static const int f[]={729,730,731,732,795};src=f;n=5;}break;
 case 735:{static const int f[]={735,796,737,797,798};src=f;n=5;}break;
 case 755:{static const int f[]={755,756};src=f;n=2;}break;
-case 803:{static const int f[]={803,764,804};src=f;n=3;}break;
+case 803:{static const int f[]={803,764};src=f;n=2;}break;
 case 765:{static const int f[]={765,766};src=f;n=2;}break;
 case 775:{static const int f[]={775,776};src=f;n=2;}break;
 case 793:{static const int f[]={793,794};src=f;n=2;}break;
 case 806:{static const int f[]={806,799,800,801,802};src=f;n=5;}break;
-case 733:{static const int f[]={733,91,92,93,94};src=f;n=5;}break;
-case 734:{static const int f[]={734,96};src=f;n=2;}break;
 case 738:{static const int f[]={738,105,106,107};src=f;n=4;}break;
 default:break;}}
