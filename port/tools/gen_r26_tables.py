@@ -212,7 +212,7 @@ for r, ch in all_chains.items():
     if len(ch) >= 2:
         fl.append(f"case {r}:{{static const int f[]={{{','.join(map(str, ch))}}};src=f;n={len(ch)};}}break;")
 for i, downs in STOCK_DOWN.items():
-    fl.append(f"case {i}:{{static const int f[]={{{','.join(map(str, downs[::-1] + [i]))}}};src=f;n={1 + len(downs)};}}break;")
+    fl.append(f"case {i}:{{static const int f[]={{{','.join(map(str, [i] + downs[::-1]))}}};src=f;n={1 + len(downs)};}}break;")
 fl.append("default:break;}}")
 (INC / "r26_formlist.inc").write_text(hdr + "\n".join(fl) + "\n", encoding="utf-8")
 

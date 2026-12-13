@@ -6,16 +6,16 @@
 
 | ID | Personaje | Poder | Vida / barras | Sale de | Mecánica / notas |
 |---|---|---|---|---|---|
-| 624 | Iwan (U.1) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 627 | Helles (U.2) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 637 | Mosco (U.3) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 647 | Quitela (U.4) | 3T | 1.200.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 658 | Arak (U.5) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 660 | Liquir (U.8) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 662 | Sidra (U.9) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 675 | Rumsshi (U.10) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 688 | Vermoud (U.11) | 3T | 1.200.000 / 7 | - | HAKAI: resistencia al ki +20% |
-| 696 | Giin (U.12) | 1.5T | 1.150.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 624 | Iwan (U.1) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 627 | Helles (U.2) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 637 | Mosco (U.3) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 647 | Quitela (U.4) | 4.5T | 1.190.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 658 | Arak (U.5) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 660 | Liquir (U.8) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 662 | Sidra (U.9) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 675 | Rumsshi (U.10) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 688 | Vermoud (U.11) | 4.8T | 1.195.000 / 7 | - | HAKAI: resistencia al ki +20% |
+| 696 | Giin (U.12) | 4T | 1.180.000 / 7 | - | HAKAI: resistencia al ki +20% |
 
 ## ToP U1 (1)
 
@@ -41,15 +41,15 @@
 
 | ID | Personaje | Poder | Vida / barras | Sale de | Mecánica / notas |
 |---|---|---|---|---|---|
-| 630 | Sour (U.2) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 638 | Camparri (U.3) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 648 | Cognac (U.4) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 659 | Cucatail (U.5) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 661 | Korn (U.8) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 663 | Mojito (U.9) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 676 | Kus (U.10) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 689 | Marcarita (U.11) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 697 | Martinu (U.12) | 8T | 1.250.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 630 | Sour (U.2) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 638 | Camparri (U.3) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 648 | Cognac (U.4) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 659 | Cucatail (U.5) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 661 | Korn (U.8) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 663 | Mojito (U.9) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 676 | Kus (U.10) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 689 | Marcarita (U.11) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
+| 697 | Martinu (U.12) | 7.5T | 1.240.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
 
 ## ToP U3 (8)
 
@@ -132,24 +132,24 @@
 
 | ID | Personaje | Poder | Vida / barras | Sale de | Mecánica / notas |
 |---|---|---|---|---|---|
-| 700 | Macki | 1MM | 210.000 / 6 | - | Heeter: muy inferior a Goku/Vegeta |
-| 701 | Muesli | 2M | 100.000 / 5 | - | madre de Granolah. casi civil (Cheelai 3M) |
-| 702 | Flayk | 100M | 160.000 / 6 | - | - |
+| 700 | Macki | 5M | 110.000 / 5 | - | Heeter: muy inferior a Goku/Vegeta |
+| 701 | Muesli | 1.500 | 60.000 / 4 | - | madre de Granolah. casi civil (Cheelai 3M) |
+| 702 | Flayk | 3.000 | 65.000 / 4 | - | - |
 
 ## Moro (11)
 
 | ID | Personaje | Poder | Vida / barras | Sale de | Mecánica / notas |
 |---|---|---|---|---|---|
-| 703 | Raspberry | 15M | 120.000 / 5 | - | - |
-| 704 | Penne Macareni | 4M | 110.000 / 5 | - | - |
-| 705 | Shimorekka | 1MM | 210.000 / 6 | - | cortes rapidos |
-| 706 | Yunba | 800M | 190.000 / 6 | - | movimiento rapido |
-| 707 | Yuzun | 1.5MM | 215.000 / 6 | - | - |
-| 708 | Zauyogi | 600M | 185.000 / 6 | - | - |
-| 709 | Miza | 500M | 180.000 / 6 | - | - |
-| 710 | Iwaza | 500M | 180.000 / 6 | - | - |
-| 711 | Kikaza | 500M | 180.000 / 6 | - | - |
-| 712 | Fusion de las chicas | 3MM | 235.000 / 6 | 709 | fusion de Miza/Iwaza/Kikaza |
+| 703 | Raspberry | 5.000 | 70.000 / 4 | - | - |
+| 704 | Penne Macareni | 2.500 | 62.000 / 4 | - | - |
+| 705 | Shimorekka | 400M | 180.000 / 6 | - | cortes rapidos |
+| 706 | Yunba | 300M | 176.000 / 6 | - | movimiento rapido |
+| 707 | Yuzun | 600M | 185.000 / 6 | - | - |
+| 708 | Zauyogi | 250M | 172.000 / 6 | - | - |
+| 709 | Miza | 200M | 165.000 / 6 | - | - |
+| 710 | Iwaza | 200M | 165.000 / 6 | - | - |
+| 711 | Kikaza | 200M | 165.000 / 6 | - | - |
+| 712 | Fusion de las chicas | 1MM | 200.000 / 6 | 709 | fusion de Miza/Iwaza/Kikaza |
 | 782 | Saganbo (inicio saga Moro) | 5MM | 260.000 / 6 | Saganbo (traje 2) | traje 2 |
 
 ## Otros (22)
@@ -158,9 +158,9 @@
 |---|---|---|---|---|---|
 | 713 | Gowasu | 3MM | 235.000 / 6 | - | Kaio-shin del U10 (no luchador) |
 | 714 | Guardaespaldas de Zeno | 6T | 1.200.000 / 7 | - | ANGEL: esquiva automatica 20% (instinto). desgaste minimo. contraataca tras esquivar |
-| 715 | Cheelai | 3M | 105.000 / 5 | - | - |
-| 716 | Kid Broly | 50M | 150.000 / 6 | - | berserker: desgaste tipo Broly. pega mas con poca vida |
-| 717 | Kid Raditz | 2M | 100.000 / 5 | - | - |
+| 715 | Cheelai | 1.200 | 58.000 / 4 | - | - |
+| 716 | Kid Broly | 500.000 | 95.000 / 5 | - | berserker: desgaste tipo Broly. pega mas con poca vida |
+| 717 | Kid Raditz | 500 | 50.000 / 4 | - | - |
 | 718 | Future Dabura | 7.2MM | 272.000 / 7 | - | PJ aparte (no forma de Dabura |
 | 719 | Arale (Super) | 20MM | 300.000 / 7 | - | gag: no se desgasta |
 | 720 | Watagash | 300M | 175.000 / 6 | - | anime: lo derrota Gohan SSJ (Gran Saiyaman) |
@@ -168,9 +168,9 @@
 | 722 | Watagash Forma Final | 1.5MM | 215.000 / 6 | 721 | por debajo de Gohan SSJ (FnF SSJ = 2MM) |
 | 723 | Super Great Saiyaman | 100M | 155.000 / 6 | - | Gohan Super Hero en base |
 | 724 | Mr. Satan Super Saiyan (sueno) | 70 | 40.000 / 3 | - | gag |
-| 725 | Gotenks Fusion Fallida | 5M | 110.000 / 5 | - | fusion fallida (gordo/flaco) |
+| 725 | Gotenks Fusion Fallida | 1.000 | 55.000 / 4 | - | fusion fallida (gordo/flaco) |
 | 726 | Beta 1 | 5M | 110.000 / 5 | - | serie Beta de Hedo (debil. base) |
-| 727 | Dinodroid 1 | 30M | 125.000 / 5 | - | manga cap.90: super armor |
+| 727 | Dinodroid 1 | 5.000 | 70.000 / 4 | - | manga cap.90: super armor |
 | 788 | Future Mai | 20 | 40.000 / 3 | - | pistola (no luchadora) |
 | 789 | Future Yajirobe | 800 | 45.000 / 3 | - | espada |
 | 790 | Barbarian | 4M | 108.000 / 5 | - | guerrero de Heroes |

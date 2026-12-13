@@ -1717,7 +1717,6 @@ int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
  if(chara==257&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==515){have=1;break;}if(!have)forms[n++]=515;}
  if(chara==112&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==555){have=1;break;}if(!have)forms[n++]=555;}
- if(chara==96&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==734){have=1;break;}if(!have)forms[n++]=734;} /* round 26: Mecha Freezer c2 -> Full Power */
  /* Beta 2.5 fighters live in their own separate blocks in the modern roster, never mixed into Beta 8 cells. */
  return n;
 }
