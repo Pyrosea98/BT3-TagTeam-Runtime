@@ -147,6 +147,8 @@ typedef struct CtBrain{
  int persChara,aggr,caution,baseAggr,baseCaution;
  int plan,planUntil,comboAt,comboHp; /* Round 10: game plan; combo being taken (start tick / HP) */
  int hurtBy[3],lastHp; /* Round 11: what has hurt us this fight (0 melee/rush, 1 technique/beam, 2 other) */
+ int trait,mood,moodState,moodTick,lastEHpPct,lastOwnPct,planLock; /* Round 20: style traits, mood, plan commitment */
+ int rivHurt[CT_N][3],rivEvade[CT_N][4]; /* Round 20: fight memory kept per rival */
  int defenseCd,punishCd,spacingCd,breathCd,maxPowerCd,tagCd,charCd,backoffPhase,backoffAt,hitDue,tfWait,fuWait,enemyTfUntil,beamSide,sideStep;
 } CtBrain;
 static CtBrain sCtB[CT_N];
@@ -182,17 +184,23 @@ static int ct_legacy_allow(int i,unsigned salt){return ct_band(i)>=2||ct_allow(i
    Matched on the character's name (every ID range, Multiverse and Super Expansion included), first match wins;
    values are aggression / caution before a small per-actor jitter. Unknown names keep the old hashed personality. */
 extern const char *Port_CharaName(int);
-typedef struct{const char *k;signed char a,c;}CtStyle;
+/* Traits: 1 zoner (keeps range, beams), 2 proud (holds ground, seeks beam clashes, frustration turns to rage),
+   4 counter-puncher (waits, punishes harder), 8 relentless (always closes in, never backs off). */
+#define CT_TR_ZONER 1
+#define CT_TR_PROUD 2
+#define CT_TR_COUNTER 4
+#define CT_TR_RELENTLESS 8
+typedef struct{const char *k;signed char a,c,t;}CtStyle;
 static const CtStyle kCtStyles[]={
- {"gotenks",80,18},{"goten",76,22},{"broly",85,15},{"kale",85,15},{"kefla",72,30},{"caulifla",74,28},{"hildegarn",85,10},
- {"janemba",78,22},{"buu",76,18},{"boo",76,18},{"nappa",80,20},{"raditz",70,30},{"turles",72,30},{"bardock",72,30},
- {"black",70,35},{"zamas",62,28},{"vegetto",70,40},{"gogeta",70,40},{"vegeta",78,30},{"jiren",62,50},{"toppo",60,50},
- {"hit",40,70},{"piccolo",45,62},{"cell",58,48},{"freezer",55,45},{"frieza",55,45},{"cooler",62,42},{"frost",50,50},
- {"goku",66,40},{"kakarotto",66,40},{"gohan",55,50},{"trunks",65,45},{"krilin",40,66},{"krillin",40,66},
- {"tenshinhan",48,60},{"yamcha",62,35},{"roshi",35,72},{"mestre",35,72},{"whis",30,80},{"vados",30,80},
- {"bills",52,55},{"beerus",52,55},{"moro",50,55},{"ganos",62,32},{"bergamo",70,32},{"gomah",58,45},{"tapion",45,60},
- {"paragus",50,55},{"tarble",40,60},{"videl",60,40},{"pan",60,40},{"uub",62,42},{"cabba",62,45},{"gamma",58,48},
- {"androide",55,50},{"android",55,50},{"majin",72,25}
+ {"gotenks",80,18,0},{"goten",76,22,0},{"broly",85,15,8},{"kale",85,15,8},{"kefla",72,30,8},{"caulifla",74,28,2},{"hildegarn",85,10,8},
+ {"janemba",78,22,8},{"buu",76,18,8},{"boo",76,18,8},{"nappa",80,20,8},{"raditz",70,30,2},{"turles",72,30,2},{"bardock",72,30,0},
+ {"black",70,35,2},{"zamas",62,28,2},{"vegetto",70,40,2},{"gogeta",70,40,0},{"vegeta",78,30,2},{"jiren",62,50,4},{"toppo",60,50,2},
+ {"hit",40,70,4},{"piccolo",45,62,1},{"cell",58,48,1},{"freezer",55,45,1},{"frieza",55,45,1},{"cooler",62,42,2},{"frost",50,50,1},
+ {"goku",66,40,0},{"kakarotto",66,40,0},{"gohan",55,50,0},{"trunks",65,45,0},{"krilin",40,66,1},{"krillin",40,66,1},
+ {"tenshinhan",48,60,1},{"yamcha",62,35,0},{"roshi",35,72,4},{"mestre",35,72,4},{"whis",30,80,4},{"vados",30,80,4},
+ {"bills",52,55,4},{"beerus",52,55,4},{"moro",50,55,4},{"ganos",62,32,8},{"bergamo",70,32,8},{"gomah",58,45,2},{"tapion",45,60,4},
+ {"paragus",50,55,0},{"tarble",40,60,1},{"videl",60,40,0},{"pan",60,40,0},{"uub",62,42,0},{"cabba",62,45,0},{"gamma",58,48,1},
+ {"androide",55,50,1},{"android",55,50,1},{"majin",72,25,0}
 };
 static int ct_alpha(char ch){return (ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z');}
 static int ct_word_has(const char *n,const char *k){int i,j;
@@ -200,9 +208,9 @@ static int ct_word_has(const char *n,const char *k){int i,j;
   for(j=0;k[j];j++){char ch=n[i+j];if(ch>='A'&&ch<='Z')ch=(char)(ch-'A'+'a');if(ch!=k[j])break;}
   if(!k[j]&&!ct_alpha(n[i+j]))return 1;}
  return 0;}
-static int ct_style(int cid,int *a,int *c){const char *n=Port_CharaName(cid);unsigned k;
+static int ct_style(int cid,int *a,int *c,int *t){const char *n=Port_CharaName(cid);unsigned k;
  if(!n||!n[0])return 0;
- for(k=0;k<sizeof(kCtStyles)/sizeof(kCtStyles[0]);k++)if(ct_word_has(n,kCtStyles[k].k)){*a=kCtStyles[k].a;*c=kCtStyles[k].c;return 1;}
+ for(k=0;k<sizeof(kCtStyles)/sizeof(kCtStyles[0]);k++)if(ct_word_has(n,kCtStyles[k].k)){*a=kCtStyles[k].a;*c=kCtStyles[k].c;*t=kCtStyles[k].t;return 1;}
  return 0;}
 /* ---- personality (P3) ---- */
 static void ct_personality(int who,int cid){
@@ -210,11 +218,11 @@ static void ct_personality(int who,int cid){
  if(s->persChara==cid+1)return;s->persChara=cid+1;
  if(!Port_Setting("cpu_personality",1)){s->aggr=s->baseAggr=60;s->caution=s->baseCaution=40;return;}
  h=ct_mix(ct_mix((unsigned)(cid+1)*0x2545F491u^(unsigned)(who+1)*0x9E3779B1u^0x5bd1e995u));
- {int sa,sc;
-  if(ct_style(cid,&sa,&sc)){ /* Round 16: the character's own style, +-5 per actor so two copies differ */
+ {int sa,sc,st=0;s->trait=0;
+  if(ct_style(cid,&sa,&sc,&st)){s->trait=st; /* Round 16: the character's own style, +-5 per actor so two copies differ */
    s->aggr=sa+(int)(h%11u)-5;h=ct_mix(h);s->caution=sc+(int)(h%11u)-5;
    if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
-   fprintf(stderr,"bt3: cpu style: actor%d chara%d aggr%d caution%d\n",who,cid,s->aggr,s->caution);
+   fprintf(stderr,"bt3: cpu style: actor%d chara%d aggr%d caution%d trait%d\n",who,cid,s->aggr,s->caution,s->trait);
   }else{
    s->aggr=40+(int)(h%41u);h=ct_mix(h);s->caution=20+(int)(h%41u);
    ct_tier(cid,&f,&t);if(ct_is_proud(f)){s->aggr+=10;if(s->aggr>90)s->aggr=90;}
@@ -633,7 +641,8 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     }
     extern int Port_CpuAggressiveBoost(int);
     int rNeed=2;{BtlActJMember *rm=BtlMember_GetActive(c);int dp=rm?ct_broly_damp(i,rm->chara):100;if(dp<100)rNeed=(200+dp-1)/dp;}
-    if(!Port_CpuAggressiveBoost(i) && nearCount>=rNeed && (nearAllies==0 || g->health < maxHp/2)){
+    if(!Port_CpuAggressiveBoost(i) && nearCount>=rNeed && (nearAllies==0 || g->health < maxHp/2) &&
+       !((sCtB[i].trait&(CT_TR_PROUD|CT_TR_RELENTLESS))&&(long long)g->health*10>(long long)maxHp*3)){ /* Round 20: the proud and the relentless hold their ground */
      sCpuRetreatCooldown[i]=ct_jit(i,0x2E1u,480);
      if(ct_legacy_allow(i,0x2E2u)){BtlAct_SetQueue(c, 0, 27);ct_note(i,27);} /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
@@ -1406,8 +1415,12 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  ea=BtlAct_GetCurrent(en);
  {int emax=ct_read(eg,4);s->eHpPct=emax>0?(int)((long long)eg->health*100/emax):100;}
  if(s->tgt!=tgt||!s->sensed){
+  /* Round 20: what this fighter learned about its last rival is kept for that rival, and the new rival's memory
+     comes back (team fights switch targets constantly; before, the habits of one foe were mixed with the next). */
+  if(s->tgt>=0&&s->tgt<CT_N){for(k=0;k<3;k++)s->rivHurt[s->tgt][k]=s->hurtBy[k];for(k=0;k<4;k++)s->rivEvade[s->tgt][k]=s->foeEvade[k];}
   s->tgt=tgt;s->eAct=s->eLastAct=ea;s->d=s->lastD=d;s->closing=0.0f;s->winKind=0;s->eChara=em->chara;s->defSeenAct=-1;
-  for(k=0;k<4;k++)s->foeEvade[k]=0;s->sensed=1;
+  if(tgt<CT_N){for(k=0;k<3;k++)s->hurtBy[k]=s->rivHurt[tgt][k];for(k=0;k<4;k++)s->foeEvade[k]=s->rivEvade[tgt][k];}else for(k=0;k<4;k++)s->foeEvade[k]=0;
+  s->lastEHpPct=s->eHpPct;s->sensed=1;
   if(Port_TargetHuman(tgt)&&ct_mem_on()&&!s->hurtBy[0]&&!s->hurtBy[1]&&!s->hurtBy[2])ct_mem_seed(s); /* Round 16 */
   return;
  }
@@ -1421,6 +1434,16 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
   if(Port_TargetHuman(tgt)&&ct_mem_on())ct_mem_note_hurt(cls); /* Round 16: remembered between fights */
  }
  s->lastHp=g->health;
+ /* Round 20: mood. Every second, damage dealt to the rival lifts it and damage taken lowers it (3 points per 1% of
+    health), drifting back toward calm. Confident fighters press and take risks; frustrated ones turn cautious,
+    except the proud, whose frustration turns into rage. */
+ if(now-s->moodTick>=30||now<s->moodTick){int dE=s->lastEHpPct-s->eHpPct,dO=s->lastOwnPct-s->hpPct,ms;
+  if(s->moodTick){if(dE>0&&dE<60)s->mood+=dE*3;if(dO>0&&dO<60)s->mood-=dO*3;}
+  if(s->mood>0)s->mood-=2;else if(s->mood<0)s->mood+=2;
+  if(s->mood>100)s->mood=100;if(s->mood<-100)s->mood=-100;
+  ms=s->mood>=50?1:s->mood<=-50?-1:0;
+  if(ms!=s->moodState){s->moodState=ms;if(ms)fprintf(stderr,"bt3: cpu mood: actor%d %s (%d)\n",i,ms>0?"confident":((s->trait&CT_TR_PROUD)?"enraged":"frustrated"),s->mood);}
+  s->moodTick=now;s->lastEHpPct=s->eHpPct;s->lastOwnPct=s->hpPct;}
  /* punish windows */
  if(BtlAct_IsTechniqueId(la)&&!BtlAct_IsTechniqueId(ea)&&!ct_in_hitstun(ea))ct_open_window(s,1,24);       /* technique end */
  else if(ea>=0xE1&&ea<=0xE5&&!(la>=0xE1&&la<=0xE5))ct_open_window(s,2,24);                               /* getting up */
@@ -1441,6 +1464,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
  if(s->winNew&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
   pct=ct_md(i)?100:ct_band_pct(i)*(s->aggr+40)/100;
   if(charAi&&cid==425&&Port_ActorEgo(i)>=80)pct=100;
+  if(s->trait&CT_TR_COUNTER)pct+=25; /* Round 20: counter-punchers live for the opening */
   if(ct_chance(i,0x9A1u+(unsigned)s->winNew,pct)){
    delay=ct_reaction_delay(i,&miss);if(s->winNew==2&&delay<12)delay=12; /* arrive in the last ticks of getting up */
    if(!miss&&s->winClose-ct_now()>=delay+6){s->reactKind=3;s->reactDue=ct_now()+delay;return;}
@@ -1525,6 +1549,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
    int pct=bp[ct_band(i)],k2;
    if(myP>0&&enP>0){if(myP*2>=enP&&enP*2>=myP)pct+=15;else if(myP*3<enP)pct-=20;}
    if(s->plan==4)pct-=10;if(s->hpPct<=20)pct-=15;
+   if(s->trait&CT_TR_PROUD)pct+=20;else if(s->trait&CT_TR_ZONER)pct+=10; /* Round 20: the proud meet a beam head-on */
    if(ct_chance(i,0xBC1u,pct))for(k2=0;k2<3;k2++)if(BtlAct_CanUseTechnique(c,sl[k2])){int ta=BtlAct_GetTechniqueAction(c,sl[k2]);
     if(ta>=0x11B&&ta<=0x120)continue;
     BtlAct_SetQueue(c,0,ta);ct_note(i,0x106);s->defenseCd=now+ct_jit(i,0xBC2u,90);
@@ -1592,6 +1617,9 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  s->spacingCd=now+ct_jit(i,0x5A9u,ct_md(i)?35:50);
  if(!ct_allow(i,0x5A1u))return;
  arch=ct_arch(i,m->chara);ct_pref_range(i,m->chara,&lo,&hi);
+ if(Port_Setting("cpu_personality",1)){ /* Round 20: the character's way of fighting */
+  if(s->trait&CT_TR_RELENTLESS)arch=CT_RUSHER;
+  else if((s->trait&CT_TR_ZONER)&&arch==CT_BALANCED&&s->plan!=3)arch=CT_ZONER;}
  if(Port_Setting("cpu_character_ai",1)&&!Port_IsBeta25()){
   if(s->eChara==606&&Port_ActorGanosGrowth(s->tgt)<60)arch=CT_RUSHER;   /* press Ganos before he grows */
   if(ct_is_bergamo(s->eChara)&&arch==CT_ZONER)arch=CT_BALANCED;         /* no chip war against Bergamo */
@@ -1672,7 +1700,8 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
  else if(tgt>=0&&mp>0&&ep>=mp*2&&s->hpPct<=60&&s->hpPct<s->eHpPct+15&&!ct_can_reach_power(c,ep))plan=4; /* Round 16: outclassed, no form left: play it safe, wait for openings */
  else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&ep<=mp*2&&s->hpPct>=35&&!ct_can_reach_power(c,ep)&&!ct_outnumbered(i))plan=2; /* bait only 1v1, a moderate gap, and no form reaches the foe */
- else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||s->hpPct>=s->eHpPct+20)plan=1;
+ else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||
+         s->hpPct>=s->eHpPct+((s->trait&CT_TR_COUNTER)?30:(s->trait&CT_TR_RELENTLESS)?10:20)||(s->moodState>0&&s->hpPct>=s->eHpPct))plan=1; /* Round 20: style and confidence set the bar */
  /* Round 11: team play. An ally that is charging, or badly hurt, under the same foe's pressure: press that foe so
     the ally gets room (cover). */
  if(plan==0&&tgt>=0){int a,n=BtlChar_GetCount();
@@ -1683,7 +1712,16 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    if(act==0x37||(amax>0&&(long long)ag->health*100<(long long)amax*30)){plan=1;break;}
   }
  }
+ /* Round 20: commitment. A plan is kept at least ~8 s unless something decisive happens (the rival or this fighter
+    under 25%, or a burst of 15% health lost); a press is only dropped once the lead falls under 10 points. */
+ if(s->plan==1&&plan==0&&s->hpPct>=s->eHpPct+10)plan=1;
+ {int strong=(plan==3&&s->eHpPct<=25)||(plan==4&&s->hpPct<=25)||now<s->adrenUntil;
+  if(plan!=s->plan&&now<s->planLock&&!strong)plan=s->plan;}
+ if(plan!=s->plan)s->planLock=now+ct_jit(i,0x91Bu,240);
  switch(plan){case 1:da=20;dc=-10;break;case 2:da=-25;dc=30;break;case 3:da=30;dc=-15;break;case 4:da=-10;dc=25;break;}
+ /* Round 20: mood on top of the plan: +-20 aggression; frustration adds caution, or rage for the proud. */
+ da+=s->mood/5;dc-=s->mood/6;
+ if((s->trait&CT_TR_PROUD)&&s->moodState<0){da+=15;dc-=15-s->mood/6;}
  s->aggr=s->baseAggr+da;if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;
  s->caution=s->baseCaution+dc;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
  if(plan!=s->plan){s->plan=plan;fprintf(stderr,"bt3: cpu plan: actor%d -> %s (hp %d%% vs %d%%)\n",i,names[plan],s->hpPct,s->eHpPct);}

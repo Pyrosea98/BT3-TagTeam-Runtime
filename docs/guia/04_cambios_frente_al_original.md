@@ -563,3 +563,14 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
   - Probabilidad según dificultad: 10/30/45/55/65 %. +15 contra un rival de poder parecido; baja si es mucho más débil, si tiene poca vida o si está sobreviviendo.
   - Si no responde, bloquea. Antes no hacía nada: el "módulo de choques" estaba vacío.
   - Ajuste `cpu_beam_clash`.
+
+## Ronda 20: cerebro individual (compromiso, rasgos, ánimo y memoria por rival)
+- **Compromiso con el plan:** cada plan dura al menos unos 8 s, salvo algo decisivo (el rival o él mismo por debajo del 25 %, o un 15 % de vida perdido de golpe). Una presión solo se abandona cuando la ventaja baja de 10 puntos.
+- **Rasgos de estilo:**
+  - Implacable: siempre se acerca y no retrocede.
+  - Orgulloso: no retrocede por encima del 30 %, +20 % al choque de ráfagas, y la frustración se vuelve rabia.
+  - Contragolpeador: +25 % de castigo y más ventaja necesaria para presionar.
+  - A distancia: mantiene la distancia y usa ráfagas.
+  - Van en la tabla de estilos por nombre (`kCtStyles`) y se ven en el log como `trait`.
+- **Estado de ánimo:** el daño hecho sube la confianza y el recibido la baja, 3 puntos por cada 1 % de vida, y vuelve poco a poco a la calma. Modifica la agresividad (±20) y la prudencia. Log: `cpu mood`.
+- **Memoria por rival:** el daño recibido por tipo y las esquivas de cada rival se guardan por separado y vuelven al cambiar de objetivo.
