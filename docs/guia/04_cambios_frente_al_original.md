@@ -548,3 +548,18 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
 - **Qué mostraban los logs:** entre un 22 y un 35 % de las transformaciones a SSJ3 o a las formas finales U.20 acababan en colapso (Goku SSJ3, 20 de 72; Gohan U.20 final, 11 de 31), y la bajada voluntaria de forma solo saltó 19 veces.
 - **La causa:** la bajada exigía una forma de la misma familia en la tabla de tiers, y las formas de Multiverse y Super Expansión no tienen familia.
 - **El arreglo:** si no hay una forma de la misma familia, baja a la forma más fuerte de las inferiores que pueda alcanzar. Empieza a bajar al 35 % de energía (antes al 25 %) y, si está rematando, aguanta hasta el 15 %.
+
+## Rondas 18 y 19: fusiones, transformaciones bajo presión, supers y choques de ráfagas
+- **Fusiones de la CPU:**
+  - Ya no rotan por los huecos en un orden fijo (que hacía de Gogeta la elección habitual). Pesa cada receta por poder frente al rival: elige el resultado más débil que le iguala, o el más fuerte si ninguno llega, y si dos están a menos de un 15 % decide al azar.
+  - Si una transformación propia basta, se transforma en vez de fusionarse.
+  - Nunca se fusiona con un compañero que tenga su propio reloj de fusión, una defusión en curso o el enfriamiento del baile activo. Uno de los crashes registrados vino de eso.
+- **Transformaciones bajo presión:** no se vuelve a pedir una transformación que ya está en cola o en curso (antes se pedía cada 10 ticks y se reiniciaba), y la espera entre transformaciones encadenadas pasa de 10 a 30 ticks.
+- **Desgaste:** tras bajar de forma por energía, no vuelve a subir en 15 s salvo peligro real.
+- **Supers de embestida** (acciones 0x11B..0x120): solo a corta distancia. El definitivo de Goku U.18 Control Total falló 3 de 3 lanzado desde lejos.
+- **Voces:** el banco del otro idioma (japonés/original) se mantiene por defecto. El ajuste `beta8_voice_language_fallback` 0 lo desactiva, por si las fusiones de Gogeta vuelven a dar crashes.
+- **Choques de ráfagas:**
+  - Ante una ráfaga dirigida a ella, la CPU puede responder con otra ráfaga para que choquen de frente y empiece el forcejeo nativo. Los aliados pueden sumarse con las asistencias.
+  - Probabilidad según dificultad: 10/30/45/55/65 %. +15 contra un rival de poder parecido; baja si es mucho más débil, si tiene poca vida o si está sobreviviendo.
+  - Si no responde, bloquea. Antes no hacía nada: el "módulo de choques" estaba vacío.
+  - Ajuste `cpu_beam_clash`.

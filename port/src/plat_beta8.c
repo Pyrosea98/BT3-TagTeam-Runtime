@@ -707,6 +707,13 @@ if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
  int i,alternate=-1;const B8Alias *a=b8_alias(chara);if(a!=NULL)chara=a->chara;if(chara<0||language<0||language>1)return -1;
  load_voices();
  for(i=0;i<sVoiceCount;i++)if((int)sVoices[i].chara==chara){if((int)sVoices[i].language==language)return (int)(0x40000000u|sVoices[i].transport);alternate=i;}
+ /* Round 18/19: the other language's bank is swapped in by default (original voices); setting 0 disables it.
+    Round 18 notes: 5 of the 28 sessions that logged this
+    swap crashed within seconds (Gogeta SSJ2 249 and Gogeta 172 in fusions among them): a bank from the other
+    language need not hold every cue the requesting language's tables ask for. The stock compatibility voice stays,
+    as for characters with no verified bank. beta8_voice_language_fallback 1 restores the swap. */
+ {extern int Port_Setting(const char*,int);
+  if(alternate>=0&&!Port_Setting("beta8_voice_language_fallback",1)){if(chara<1024&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d language %d absent; keeping the stock compatibility voice (no cross-language bank)\n",chara,language);if(chara<1024)sVoiceWarned[chara]=1;return -1;}}
  if(alternate>=0){if(chara<1024&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d language %d absent; using its ISO language %u bank\n",chara,language,sVoices[alternate].language);if(chara<1024)sVoiceWarned[chara]=1;return (int)(0x40000000u|sVoices[alternate].transport);}
  if(chara<1024&&!sVoiceWarned[chara])fprintf(stderr,"bt3: beta8: character %d has no verified ISO voice bank; stock compatibility voice remains\n",chara);if(chara<1024)sVoiceWarned[chara]=1;return -1;
 }

@@ -84,7 +84,7 @@ int Port_ActorEgo(int a){(void)a;return 0;}int Port_ActorZenkai(int a){(void)a;r
 int Port_ActorMoroStacks(int a){(void)a;return 0;}int Port_HitTimeSkipReady(int a){(void)a;return 0;}
 int Port_CpuSkillRegenWant(int a){(void)a;return 0;}int Port_CpuGohanRageWant(int a){(void)a;return 0;}int Port_ActorNeedsGrabCopy(int a){(void)a;return 0;}
 int Port_WasActorExhausted(int a){(void)a;return 0;}int Port_CpuAggressiveBoost(int a){(void)a;return 0;}int Port_SpecialCopiedChara(int a){(void)a;return 0;}
-int Port_ActorBergamoStacks(int a){(void)a;return 0;}int Port_ActorGomahAdapt(int a){(void)a;return 0;}const char *Port_CharaName(int a){(void)a;return "";}int Port_ActorGanosGrowth(int a){(void)a;return 0;}int Port_ActorIsGiant(int a){(void)a;return 0;}
+int Port_ActorBergamoStacks(int a){(void)a;return 0;}int Port_ActorGomahAdapt(int a){(void)a;return 0;}const char *Port_CharaName(int a){(void)a;return "";}int Port_FusionClockActive(int a){(void)a;return 0;}int Port_DefusionPresenting(int a){(void)a;return 0;}int Port_DanceCooldown(int a){(void)a;return 0;}int BtlParam_GetUnkB4(void*c,int n){(void)c;(void)n;return 0;}int Port_Beta8FusionResult(int a,int b,int c,int d,int e){(void)a;(void)b;(void)c;(void)d;return e;}int Port_ActorGanosGrowth(int a){(void)a;return 0;}int Port_ActorIsGiant(int a){(void)a;return 0;}
 static int Port_CpuTransformSlot(BtlActJChr*c);static void Port_CpuTacticsQueued(BtlActJChr*c,int slot,int success);
 """
 foot=r"""
