@@ -1,12 +1,11 @@
 /* texscan (scripts/roster_hd): finds the texture files inside the game's archives, uploads each texture into the port's own GS
    emulation (gs_core.c) the way ObjDraw_UploadTextures does, and prints the PCSX2 name TexPack_Lookup would
    compute for it. With -o <dir> -k <known names file>, writes the textures whose names are not known as PNG.
-   usage: texscan [-o dir] [-k known.txt] files... (or "-" to read file paths from stdin) */
+   usage: texscan [-o dir] [-k known.txt] [-l list.txt] files... (or "-" to read file paths from stdin) */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <zlib.h>
 #define XXH_INLINE_ALL
 #include "xxhash.h"
 #include "gs_core.c" /* static parts: tables_init */
@@ -36,24 +35,42 @@ static int seen_add(const char *n) { /* linear-probe hash set of written names *
     return 1;
 }
 
+static uint32_t crc_tab[256];
+static uint32_t crc32_of(uint32_t c, const uint8_t *p, size_t n) {
+    size_t i;
+    if (!crc_tab[1]) for (i = 0; i < 256; i++) { uint32_t v = (uint32_t)i; int k; for (k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ v >> 1 : v >> 1; crc_tab[i] = v; }
+    c = ~c;
+    for (i = 0; i < n; i++) c = crc_tab[(c ^ p[i]) & 255] ^ c >> 8;
+    return ~c;
+}
+static void be32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v; }
+static void chunk(FILE *f, const char *t, const uint8_t *d, size_t n) {
+    uint8_t b[4];
+    uint32_t c = crc32_of(crc32_of(0, (const uint8_t *)t, 4), d, n);
+    be32(b, (uint32_t)n); fwrite(b, 1, 4, f); fwrite(t, 1, 4, f); if (n) fwrite(d, 1, n, f); be32(b, c); fwrite(b, 1, 4, f);
+}
 static void png_write(const char *path, const uint32_t *px, uint32_t w, uint32_t h) {
     FILE *f = fopen(path, "wb");
-    uLongf zl;
+    size_t rawn = (size_t)(w * 4 + 1) * h, blocks = (rawn + 65534) / 65535, zn = 2 + rawn + blocks * 5 + 4, i, o = 0;
     uint8_t *raw, *z, hdr[13];
-    uint32_t y;
+    uint32_t y, a = 1, b = 0;
     if (!f) return;
-    raw = malloc((size_t)(w * 4 + 1) * h);
+    raw = malloc(rawn);
+    z = malloc(zn);
     for (y = 0; y < h; y++) { raw[y * (w * 4 + 1)] = 0; memcpy(raw + y * (w * 4 + 1) + 1, px + y * w, w * 4); }
-    zl = compressBound((w * 4 + 1) * h);
-    z = malloc(zl);
-    compress2(z, &zl, raw, (w * 4 + 1) * h, 6);
+    z[o++] = 0x78; z[o++] = 0x01;
+    for (i = 0; i < rawn; i += 65535) {
+        size_t n = rawn - i < 65535 ? rawn - i : 65535;
+        z[o++] = i + n == rawn; z[o++] = (uint8_t)n; z[o++] = (uint8_t)(n >> 8); z[o++] = (uint8_t)~n; z[o++] = (uint8_t)(~n >> 8);
+        memcpy(z + o, raw + i, n); o += n;
+    }
+    for (i = 0; i < rawn; i++) { a = (a + raw[i]) % 65521; b = (b + a) % 65521; }
+    be32(z + o, b << 16 | a); o += 4;
     fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
-#define BE32(p, v) do { (p)[0] = (uint8_t)((v) >> 24); (p)[1] = (uint8_t)((v) >> 16); (p)[2] = (uint8_t)((v) >> 8); (p)[3] = (uint8_t)(v); } while (0)
-#define CHUNK(t, d, n) do { uint8_t b4[4]; uLong c = crc32(0, (const Bytef *)(t), 4); c = crc32(c, (d), (n)); BE32(b4, (uint32_t)(n)); fwrite(b4, 1, 4, f); fwrite((t), 1, 4, f); fwrite((d), 1, (n), f); BE32(b4, (uint32_t)c); fwrite(b4, 1, 4, f); } while (0)
-    BE32(hdr, w); BE32(hdr + 4, h); hdr[8] = 8; hdr[9] = 6; hdr[10] = hdr[11] = hdr[12] = 0;
-    CHUNK("IHDR", hdr, 13);
-    CHUNK("IDAT", z, zl);
-    CHUNK("IEND", (const Bytef *)"", 0);
+    be32(hdr, w); be32(hdr + 4, h); hdr[8] = 8; hdr[9] = 6; hdr[10] = hdr[11] = hdr[12] = 0;
+    chunk(f, "IHDR", hdr, 13);
+    chunk(f, "IDAT", z, o);
+    chunk(f, "IEND", hdr, 0);
     fclose(f);
     free(raw);
     free(z);
@@ -188,6 +205,7 @@ static void texfile(const uint8_t *b, uint32_t n, const char *where) {
             sForceA = 0;
             tex_name(name, TBP, tbw, psm, tw, th, 1, CBP, cpsm);
             sForceA = -1;
+            if (known(name)) { sKnownHit++; printf("K %s %s/%u %ux%u\n", name, where, i, tw, th); continue; } /* made before */
             printf("N %s %s/%u %ux%u\n", name, where, i, tw, th);
             if (sOut && seen_add(name)) {
                 char path[512];
@@ -255,6 +273,13 @@ int main(int argc, char **argv) {
             qsort(sKnown, sKnownN, sizeof(char *), cmp);
             sPixSet = malloc(sKnownN * sizeof(char *)); memcpy(sPixSet, sKnown, sKnownN * sizeof(char *)); sPixSetN = sKnownN;
             qsort(sPixSet, sPixSetN, sizeof(char *), cmp16);
+            continue;
+        }
+        if (!strcmp(argv[i], "-l") && i + 1 < argc) {
+            FILE *l = fopen(argv[++i], "r");
+            char q[1024];
+            while (l && fgets(q, sizeof(q), l)) { q[strcspn(q, "\r\n")] = 0; if (q[0]) scan(q); }
+            if (l) fclose(l);
             continue;
         }
         if (!strcmp(argv[i], "-")) {

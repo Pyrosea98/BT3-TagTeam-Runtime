@@ -620,3 +620,20 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
   - Que los personajes añadidos salen en HD.
   - Que el alfa normalizado no da falsos positivos entre luchadores con los mismos píxeles y la misma paleta RGB. En
     ese caso la textura es la misma, así que no debería notarse.
+
+## Ronda 23: actualizador de HD en la carpeta del juego
+
+- `scripts/roster_hd/actualizar_hd.ps1`, instalado en `upscaler\`. Al salir, `autohd_run` (`gs_texpack.c`) lo
+  lanza con `CREATE_NO_WINDOW` y `BELOW_NORMAL_PRIORITY_CLASS`; si el script no está, queda el camino anterior. El
+  script hace dos cosas:
+  - pasa las texturas de `pending` a `work` y de ahí a `AutoHD`;
+  - compara tamaño y fecha de cada `.bin` de `gamedata` (sin `pzs3us*`) con `roster_stamp.txt`, pasa los cambiados a
+    `texscan.exe -l` y los reescala en `RosterHD`.
+  - Usa un bloqueo de 6 horas, escribe un registro y `-Init` solo marca los archivos actuales.
+- **texscan sin zlib:** escribe PNG con bloques deflate sin comprimir, solo temporales. Acepta una lista de
+  archivos (`-l`) y omite las texturas cuyo nombre normalizado ya existe. Compila para Windows con
+  `x86_64-w64-mingw32-gcc-posix -static`.
+- **Comprobaciones:**
+  - La versión de Windows y la de Linux dan nombres idénticos.
+  - Prueba de "archivo nuevo": se quitó una textura de `RosterHD` y se marcó su `.bin` como cambiado. El
+    actualizador la regeneró: 1 de 23 texturas, en 35 s.

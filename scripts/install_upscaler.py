@@ -11,6 +11,7 @@ With it, the fighters' textures that no installed pack replaces are saved while 
 background when the game closes, and loaded in HD from the next start (textures/AutoHD).
 """
 import io
+import shutil
 import os
 import sys
 import urllib.request
@@ -35,6 +36,14 @@ def main():
             os.makedirs(os.path.dirname(out), exist_ok=True)
             with open(out, "wb") as f:
                 f.write(z.read(name))
+    # the HD updater the game starts when it closes (new characters, textures saved while playing)
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "roster_hd")
+    for name, to in (("actualizar_hd.ps1", dest), ("texscan.exe", dest), ("Actualizar texturas HD.bat", sys.argv[1])):
+        src = os.path.join(here, name)
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(to, name))
+        elif name == "texscan.exe":
+            print("texscan.exe not built (bash scripts/roster_hd/build.sh): new characters are made HD only after playing them")
     print("upscaler installed in", dest)
     return 0
 

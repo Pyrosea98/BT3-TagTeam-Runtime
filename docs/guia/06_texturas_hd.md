@@ -102,6 +102,28 @@ Con el pack de Angel06 instalado salen unas 20.000 texturas. Con una RTX 3060 se
 minutos. Al añadir un personaje nuevo basta con volver a ejecutarlo: lo que ya está hecho se rehace igual y lo
 nuevo se añade.
 
+### Actualizador automático en la carpeta del juego
+
+`scripts/install_upscaler.py` también copia el actualizador:
+- `upscaler\actualizar_hd.ps1`
+- `upscaler\texscan.exe`, que sale de `bash scripts/roster_hd/build.sh` con mingw
+- `Actualizar texturas HD.bat`, junto al juego
+
+Al cerrar, el juego lanza el actualizador sin ventana y con prioridad baja. Solo trabaja si hay algo que hacer:
+
+1. Reescala a 4x, en `textures\AutoHD`, las texturas de luchador guardadas al jugar.
+2. Revisa qué archivos de `data\gamedata` son nuevos o han cambiado desde la última vez, comparando el tamaño y la
+   fecha que guarda en `textures_dump\roster_stamp.txt`. Sus texturas sin HD se reescalan en `textures\RosterHD`.
+
+Un personaje añadido desde aquí o desde Antigravity sale en HD en el arranque siguiente, sin jugarlo antes. Si no
+hay nada nuevo, la revisión tarda unos 20 segundos.
+
+- **Registro:** `textures_dump\hd_update.log`.
+- **A mano:** el `.bat` hace lo mismo y muestra el progreso.
+- **Instalación hecha a mano:** si ya existe `textures\RosterHD`, conviene ejecutar una vez
+  `powershell -ExecutionPolicy Bypass -File upscaler\actualizar_hd.ps1 -Init`. Así marca como hechos los archivos
+  actuales y no los revisa todos en el primer cierre.
+
 ### Volcado manual (todas las texturas)
 
 F1 → Vídeo → "Volcar las texturas que le faltan al pack" guarda todas las texturas sin reemplazo (menús, efectos y

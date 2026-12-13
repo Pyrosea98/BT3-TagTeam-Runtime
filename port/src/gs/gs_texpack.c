@@ -143,6 +143,24 @@ static void autohd_run(void) {
     if (!TexPack_AutoHD()) {
         return;
     }
+#ifdef _WIN32
+    /* The updater script next to the upscaler (scripts/roster_hd/actualizar_hd.ps1) does this and more: it also
+       makes HD the textures of game files added or changed since its last run (a new character). */
+    if (path_exists("upscaler/actualizar_hd.ps1")) {
+        char cmd[300] = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden "
+                        "-File \"upscaler\\actualizar_hd.ps1\"";
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        memset(&si, 0, sizeof(si));
+        si.cb = sizeof(si);
+        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            fprintf(stderr, "texpack: HD updater started\n");
+            return;
+        }
+    }
+#endif
     SDL_CreateDirectory("textures_dump/work");
     SDL_EnumerateDirectory("textures_dump/pending", autohd_move, &moved);
     SDL_EnumerateDirectory("textures_dump/work", autohd_count, &waiting);
