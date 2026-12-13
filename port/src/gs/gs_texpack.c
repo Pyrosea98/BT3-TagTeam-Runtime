@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #define XXH_INLINE_ALL
 #include "../../third_party/xxhash/xxhash.h"
 #include "gs_internal.h"
@@ -41,7 +44,11 @@ static uint32_t bucket_of(uint64_t tex, uint64_t clut, uint32_t bits) {
 }
 
 static const char *find(uint64_t tex, uint64_t clut, uint32_t bits, int pal) {
-    uint32_t h = bucket_of(tex, clut, bits) & (sBuckets - 1);
+    uint32_t h;
+    if (sCount == 0) {
+        return NULL; /* dumping with no pack */
+    }
+    h = bucket_of(tex, clut, bits) & (sBuckets - 1);
     while (sBucket[h] != 0) {
         const Entry *e = &sEntries[sBucket[h] - 1];
         if (e->tex == tex && e->clut == clut && e->bits == bits && e->pal == pal) {
@@ -50,6 +57,121 @@ static const char *find(uint64_t tex, uint64_t clut, uint32_t bits, int pal) {
         h = (h + 1) & (sBuckets - 1);
     }
     return NULL;
+}
+
+static char sLastName[64];
+extern int Port_Setting(const char *name, int def);
+int TexPack_Dumping(void) { return getenv("BT3_TEX_DUMP") != NULL || Port_Setting("texture_dump", 0) != 0; }
+const char *TexPack_LastName(void) { return sLastName; }
+/* Automatic HD for the textures no pack has (the added characters): the fighters' textures without a replacement
+   are written to textures_dump/pending while playing; when the game closes they move to textures_dump/work and the
+   AI upscaler next to the game (upscaler/realesrgan-ncnn-vulkan.exe, Real-ESRGAN anime model, 4x) is started
+   without a window and at low priority, writing textures/AutoHD; the next start loads them as part of the pack.
+   Setting texture_hd_auto (default on; it does nothing without the upscaler). */
+#define AUTOHD_EXE "upscaler/realesrgan-ncnn-vulkan.exe"
+static int sAuto = -1;
+static uint64_t sSeen[4096]; /* names already written or found on disk this session (hash, open addressing) */
+static int seen_add(const char *name) {
+    uint64_t h = XXH3_64bits(name, strlen(name)) | 1;
+    uint32_t i = (uint32_t)h & 4095, n;
+    for (n = 0; n < 4096; n++, i = (i + 1) & 4095) {
+        if (sSeen[i] == h) { return 0; }
+        if (sSeen[i] == 0) { sSeen[i] = h; return 1; }
+    }
+    return 0; /* full: write nothing more this session */
+}
+static int path_exists(const char *path) {
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path, &info);
+}
+int TexPack_AutoHD(void) {
+    if (sAuto < 0) {
+        sAuto = Port_Setting("texture_hd_auto", 1) != 0 && path_exists(AUTOHD_EXE);
+    }
+    return sAuto;
+}
+/* Writes textures_dump/pending/<name>.png once (not when it is waiting or already upscaled). The pixels are the GS's
+   own (alpha 0x80 = opaque), the form a pack's replacements take too. */
+void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h) {
+    char file[160];
+    SDL_Surface *surface;
+    if (sLastName[0] == '\0' || rgba == NULL || w < 8 || h < 8 || !seen_add(sLastName)) {
+        return;
+    }
+    snprintf(file, sizeof(file), "textures/AutoHD/%s.png", sLastName);
+    if (path_exists(file)) { return; }
+    snprintf(file, sizeof(file), "textures_dump/work/%s.png", sLastName);
+    if (path_exists(file)) { return; }
+    snprintf(file, sizeof(file), "textures_dump/pending/%s.png", sLastName);
+    if (path_exists(file)) { return; }
+    SDL_CreateDirectory("textures_dump/pending");
+    surface = SDL_CreateSurfaceFrom((int)w, (int)h, SDL_PIXELFORMAT_RGBA32, (void *)rgba, (int)w * 4);
+    if (surface != NULL) {
+        SDL_SavePNG(surface, file);
+        SDL_DestroySurface(surface);
+    }
+}
+static SDL_EnumerationResult SDLCALL autohd_tidy(void *data, const char *dir, const char *name) {
+    char done[300], file[300];
+    (void)data;
+    (void)dir;
+    snprintf(file, sizeof(file), "textures_dump/work/%s", name);
+    snprintf(done, sizeof(done), "textures/AutoHD/%s", name);
+    if (path_exists(done)) {
+        SDL_RemovePath(file); /* upscaled: the source is no longer needed */
+    }
+    return SDL_ENUM_CONTINUE;
+}
+static SDL_EnumerationResult SDLCALL autohd_move(void *data, const char *dir, const char *name) {
+    char from[300], to[300];
+    (void)dir;
+    snprintf(from, sizeof(from), "textures_dump/pending/%s", name);
+    snprintf(to, sizeof(to), "textures_dump/work/%s", name);
+    if (SDL_RenamePath(from, to)) {
+        ++*(int *)data;
+    }
+    return SDL_ENUM_CONTINUE;
+}
+static SDL_EnumerationResult SDLCALL autohd_count(void *data, const char *dir, const char *name) {
+    (void)dir;
+    (void)name;
+    ++*(int *)data;
+    return SDL_ENUM_CONTINUE;
+}
+static void autohd_run(void) {
+    int moved = 0, waiting = 0;
+    if (!TexPack_AutoHD()) {
+        return;
+    }
+    SDL_CreateDirectory("textures_dump/work");
+    SDL_EnumerateDirectory("textures_dump/pending", autohd_move, &moved);
+    SDL_EnumerateDirectory("textures_dump/work", autohd_count, &waiting);
+    if (waiting == 0) {
+        return;
+    }
+    SDL_CreateDirectory("textures/AutoHD");
+#ifdef _WIN32
+    {
+        char cmd[512] = "\"upscaler\\realesrgan-ncnn-vulkan.exe\" -i \"textures_dump\\work\" -o \"textures\\AutoHD\" "
+                        "-n realesrgan-x4plus-anime -s 4 -f png -m \"upscaler\\models\"";
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        memset(&si, 0, sizeof(si));
+        si.cb = sizeof(si);
+        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            fprintf(stderr, "texpack: auto HD started for %d new textures (%d moved this session)\n", waiting, moved);
+        }
+    }
+#endif
+}
+static void autohd_init(void) {
+    if (!TexPack_AutoHD()) {
+        return;
+    }
+    SDL_EnumerateDirectory("textures_dump/work", autohd_tidy, NULL);
+    atexit(autohd_run);
 }
 
 /* "1dd4c76113969303-56e3d4469d2ad392-00005e54.dds" */
@@ -121,6 +243,7 @@ void TexPack_Init(void) {
 
     if (root[0] == '\0' || !SDL_GetPathInfo(root, &info) || info.type != SDL_PATHTYPE_DIRECTORY) {
         free(dir);
+        autohd_init(); /* no pack yet: the automatic HD can still make one */
         return;
     }
     strcpy(dir, root);
@@ -129,6 +252,7 @@ void TexPack_Init(void) {
     }
     SDL_EnumerateDirectory(dir, walk, NULL);
     free(dir);
+    autohd_init();
     if (sCount == 0) {
         return;
     }
@@ -161,7 +285,8 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
     int pal = psm == 0x13 || psm == 0x14;
 
     *maxAlpha = 255;
-    if (sCount == 0) {
+    sLastName[0] = '\0';
+    if (sCount == 0 && !TexPack_Dumping() && !TexPack_AutoHD()) {
         return NULL;
     }
     if (psm == 0x13) { bw = 16; bh = 16; }
@@ -197,6 +322,7 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
     while ((1u << hl) < th) { hl++; }
     bits = psm | wl << 6 | hl << 10 | (tcc & 1) << 14;
     if (!pal) {
+        snprintf(sLastName, sizeof(sLastName), "%016llx-%08x", (unsigned long long)tex, bits);
         return find(tex, 0, bits, 0);
     }
     if (cpsm != 0) {
@@ -217,6 +343,8 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
                 *maxAlpha = clut[i] >> 24;
             }
         }
+        snprintf(sLastName, sizeof(sLastName), "%016llx-%016llx-%08x", (unsigned long long)tex,
+                 (unsigned long long)XXH3_64bits(&clut[lo], (hi - lo + 1) * 4), bits);
         path = find(tex, XXH3_64bits(&clut[lo], (hi - lo + 1) * 4), bits, 1);
         if (path == NULL) {
             path = find(tex, XXH3_64bits(clut, count * 4), bits, 1);

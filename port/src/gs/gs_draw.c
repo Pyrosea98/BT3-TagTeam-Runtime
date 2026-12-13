@@ -447,8 +447,9 @@ static GsTex texture_get(int ctx) {
     }
     tex_t0 = gpu_now();
     /* a texture pack's replacement for this texture, if there is one (gs_texpack.c) */
-    if (sTexPackOn && TexPack_Count() != 0) {
+    if ((sTexPackOn && TexPack_Count() != 0) || TexPack_Dumping() || (TexPack_AutoHD() && sBloodActor >= 0)) {
         const char *path = TexPack_Lookup(tbp, tbw, psm, tw, th, (uint32_t)((t0 >> 34) & 1), cbp, cpsm, &packMaxAlpha);
+        if (!sTexPackOn) { path = NULL; } /* dumping only */
         if (path != NULL && TexPack_Load(path, &pack)) {
             packFormat = pack.format & 3;
             if (sBackend->texSlotsLeft() >= pack.levels) {
@@ -490,6 +491,7 @@ static GsTex texture_get(int ctx) {
         for(y=0;y<th;y++) for(x=0;x<tw;x++) px[y*tw+x]=Gs_Expand(Gs_VramRead(tbp,tbw,psm,x,y),psm);
     }
     if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,px,px?tw*th*4:0,0);
+    if(px&&!replaced&&(TexPack_Dumping()||(TexPack_AutoHD()&&sBloodActor>=0)))TexPack_Dump(px,tw,th); /* texture dump / automatic HD of the fighters (gs_texpack.h) */
     if(px&&!replaced&&sBloodActor>=0&&sBloodActor<16&&sBloodPart>=0&&sBloodPart<64) {
         const char *dir=getenv("BT3_BLOOD_SURFACE_DUMP");
         static uint64_t seen[16];uint64_t bit=UINT64_C(1)<<sBloodPart;

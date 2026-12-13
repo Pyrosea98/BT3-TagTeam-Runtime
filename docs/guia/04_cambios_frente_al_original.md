@@ -574,3 +574,28 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
   - Van en la tabla de estilos por nombre (`kCtStyles`) y se ven en el log como `trait`.
 - **Estado de ánimo:** el daño hecho sube la confianza y el recibido la baja, 3 puntos por cada 1 % de vida, y vuelve poco a poco a la calma. Modifica la agresividad (±20) y la prudencia. Log: `cpu mood`.
 - **Memoria por rival:** el daño recibido por tipo y las esquivas de cada rival se guardan por separado y vuelven al cambiar de objetivo.
+
+## Ronda 21: texturas HD (pack de Angel06 y HD automático para los luchadores añadidos)
+
+- **Packs de texturas:** los packs de PCSX2 para SLUS-21678 ya funcionaban. Recomendado: *Tenkaichi 3 HD* de
+  Angel06, con texturas de Sal9im y optimización de Angel06oficial, en https://angel06a.github.io/BT4-HD/. No se
+  redistribuye. `scripts/install_texture_pack.py <zip> <juego>` copia solo las 18.680 texturas, sin las fuentes
+  opcionales ni los `desktop.ini`. Guía: `docs/guia/06_texturas_hd.md`.
+- **Volcado de texturas** (`texture_dump`, F1 → Vídeo):
+  - `gs_texpack.c` guarda el nombre PCSX2 que calcula `TexPack_Lookup` y `TexPack_Dump` escribe la textura con ese
+    nombre en `textures_dump/pending`.
+  - Las texturas se escriben con el alfa del GS (0x80 = opaco), la escala que ya usan los reemplazos.
+  - Funciona sin ningún pack cargado.
+- **HD automático** (`texture_hd_auto`, activado por defecto; sin la carpeta `upscaler` no hace nada):
+  - Se vuelcan solo las texturas de luchador. Se distinguen por el marcador actor/parte que ya viaja en la lista de
+    dibujo (`Port_GsBloodPart`, registro 0x7E).
+  - Una lista en memoria evita volver a comprobar en disco las ya escritas.
+  - Al salir (`atexit`), `pending` se mueve a `textures_dump/work` y se lanza
+    `upscaler/realesrgan-ncnn-vulkan.exe -n realesrgan-x4plus-anime -s 4` hacia `textures/AutoHD`.
+  - El reescalador se lanza con `CreateProcessA`, `CREATE_NO_WINDOW` y `BELOW_NORMAL_PRIORITY_CLASS`, después de
+    la partida, para no competir por la GPU.
+  - Al arrancar se borran de `work` las texturas que ya están en `AutoHD`, y `AutoHD` se carga como un pack más.
+  - `scripts/install_upscaler.py <juego>` descarga Real-ESRGAN (BSD-3) desde su release oficial. Probado en una RTX
+    3060: conserva el canal alfa y el rango 0..0x80.
+- **Pendiente de comprobar en partida:** cuántas texturas de cada luchador salen, y el resultado visual del 4x en los
+  personajes con cel-shading.

@@ -1338,6 +1338,20 @@ static void video_tab(PortVideo &v) {
         ImGui::EndDisabled();
         ImGui::SetItemTooltip(mod_l10n("Put a pack's files (PCSX2 naming, .dds or .png) into a folder \"textures\" next to the game."));
     }
+    {   /* texture dump for making HD replacements of the textures a pack lacks (gs_texpack.h) */
+        bool dump = Port_Setting("texture_dump", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Dump textures the pack lacks (for HD upscaling)"), &dump)) {
+            Port_SettingSave("texture_dump", dump ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("Writes every texture without a replacement to the folder \"textures_dump\" under its PCSX2 name.\nPlay with the characters to cover, upscale the files and copy them into \"textures\". Turn it off afterwards."));
+        bool autoHd = Port_Setting("texture_hd_auto", 1) != 0;
+        if (ImGui::Checkbox(mod_l10n("Automatic HD for fighters the pack lacks"), &autoHd)) {
+            Port_SettingSave("texture_hd_auto", autoHd ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("Needs the folder \"upscaler\" (Real-ESRGAN) next to the game. Fighters' textures with no HD version are\nsaved while playing and upscaled 4x in the background when the game closes; they show in HD from the next start."));
+    }
 }
 
 static void effects_tab(PortVideo &v) {
