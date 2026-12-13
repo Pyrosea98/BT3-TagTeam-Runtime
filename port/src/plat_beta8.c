@@ -369,7 +369,7 @@ static long b25_p25_size(int legacy) {
 static int b8_model_costume_premap(int chara, int costume) {
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (((chara >= 91 && chara <= 95) || chara == 596 || chara == 597) && costume == 6) costume = 4; /* round 26i: Freezer Traje 7 */
-    if (chara == 96 && costume == 1) costume = 3; /* round 26i: Mecha Freezer Traje 2 (Full Power route) */
+    if (chara == 96 && costume == 1) costume = 0; /* round 26j: Mecha Freezer Traje 2 (Full Power route) = Traje 1 model */
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 60 && costume == 2) costume = 0;
@@ -2833,7 +2833,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 
 int Port_Beta8CostumeSelectable(int c,int slot){
 if(c==91)return slot>=0&&slot<7; /* round 26i: Traje 7 = Traje 5 up to 50%, then 5a forma */
-if(c==96)return slot==0||slot==1; /* round 26i: Traje 1 plain, Traje 2 -> Full Power */
+if(c==96)return slot==0||slot==1||slot==3; /* round 26j: Traje 1 plain, Traje 2 -> Full Power, Traje 4 original */
 if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
 if(c==557)return slot>=5&&slot<8;
 if(c==558)return slot>=4&&slot<8;

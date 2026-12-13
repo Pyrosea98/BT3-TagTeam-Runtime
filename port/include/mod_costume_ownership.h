@@ -45,7 +45,7 @@ case 85:mask=4u;break;
 case 87:mask=8u;break;
 case 88:mask=4u;break;
 case 90:mask=12u;break;
-case 96:mask=6u;break;
+case 96:mask=4u;break; /* round 26j: c1 = Full Power route, c2 hidden, c3 shown as Traje 3 */
 case 126:case 127:mask=4u;break;
 case 128:mask=0u;break;
 case 98:mask=4u;break;
@@ -88,6 +88,6 @@ case 243:mask=8u;break; /* ISO438 costume4 belongs to Bardock God329. */
 case 166:mask=6u;break;
 case 210:mask=2u;break;
 default:break;}return !(mask&(1u<<slot));}
-static int B8CostumeDisplayNumber(int c,int slot){int n=0,k;switch(c){case 3:case 4:case 5:case 6:case 39:case 40:case 34:case 35:case 36:case 237:for(k=0;k<=slot;k++)if(B8CostumeSelectable(c,k))n++;return n>0?n:1;default:return slot+1;}}
+static int B8CostumeDisplayNumber(int c,int slot){int n=0,k;switch(c){case 3:case 4:case 5:case 6:case 39:case 40:case 34:case 35:case 36:case 237:case 96:for(k=0;k<=slot;k++)if(B8CostumeSelectable(c,k))n++;return n>0?n:1;default:return slot+1;}}
 static int B8NextOwnedCostume(int c,int current,int delta,int count){int k,next=current;if(count<1||count>8)return 0;for(k=0;k<count;k++){next=(next+(delta<0?-1:1)+count)%count;if(B8CostumeSelectable(c,next))return next;}return current;}
 #endif
