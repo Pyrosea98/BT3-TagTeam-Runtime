@@ -700,6 +700,7 @@ if(Port_IsBeta25())return Port_Beta25FileId(chara,0,0,6);
   if(b25_p25_size(leg)<=16)leg=0xBDA+slot;
   return b25_p25_id(leg);
  }
+ { int r26v = r26_voice_file(chara, language); if (r26v >= 0) return r26v; } /* round 26: own ISO voice */
  if(chara==329)chara=73;
  { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) chara = mt->voiceDonor; }
  { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) chara = sx->voiceDonor; }

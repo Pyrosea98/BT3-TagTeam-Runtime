@@ -19,7 +19,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 639, 135, 4, "Katopesla (U.3)", "4MM", 240000, 85000, 100000, 6, -1 },
     { 640, 82, 2, "Maji-Kayo (U.3)", "5MM", 255000, 70000, 100000, 6, -1 },
     { 641, 85, 1, "Bollarator (U.3)", "100M", 160000, 70000, 100000, 6, -1 },
-    { 642, 89, 1, "Paparoni (U.3)", "3MM", 230000, 85000, 100000, 6, -1 },
+    { 642, 89, 2, "Paparoni (U.3)", "3MM", 230000, 85000, 100000, 6, -1 },
     { 643, 24, 1, "Panca (U.3)", "100M", 160000, 70000, 100000, 6, -1 },
     { 644, 121, 1, "Koitsukai (U.3)", "100M", 160000, 70000, 100000, 6, -1 },
     { 645, 87, 4, "Anilaza (U.3)", "800B", 1050000, 100000, 100000, 7, -1 },
@@ -187,6 +187,13 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 0 }, /* 807: free */
     { 808, 58, 3, "Merus (Mortal)", "300.000B", 1100000, 100000, 100000, 7, -1 },
 };
+/* own ISO voice bank per fighter (extract_r26_voices.py): bit 0 language 0, bit 1 language 1 */
+static const unsigned char kR26Voice[R26_LAST_ID - R26_FIRST_ID + 1] = {3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,3,0,0,0,0,3,3,3,3,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,0,0,0,3,3,3,3,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,3,0,3,3,3,3,3,3,3,3,3,3,3,0,3};
+static inline int r26_voice_file(int chara, int language) {
+    if (chara < R26_FIRST_ID || chara > R26_LAST_ID || language < 0 || language > 1) return -1;
+    if (!(kR26Voice[chara - R26_FIRST_ID] & (1 << language))) return -1;
+    return (int)(0x43000000u + (unsigned)(language ? 16000 + (chara - R26_FIRST_ID) : 12000 + (chara - 557) * 12 + 11));
+}
 static inline const SuperExpCharInfo *r26_find(int chara) {
     if (chara < R26_FIRST_ID || chara > R26_LAST_ID || kR26Chars[chara - R26_FIRST_ID].id == 0) return NULL;
     return &kR26Chars[chara - R26_FIRST_ID];

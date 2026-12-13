@@ -320,7 +320,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         p[0xB4 + j] = 255; p[0xAE + j] = 0; p[0xB1 + j] = 0; p[0xB7 + j] = 255;
         for (k = 0; k < 4; k++) p[0xBA + 4 * j + k] = 255;
     }
-    if (source >= R26_FIRST_ID) { r26_patch_slots(source, p); return; }
+    if (source >= R26_FIRST_ID) { r26_patch_slots(source, costume, p); return; }
     switch (source) {
     /* Gohan (FnF): Costume 0=Base+SSJ, 1=+SSJ2, 2=+PU */
     case 529: {
