@@ -476,6 +476,9 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     keeps queueing attacks over it and the instant retry fired while the fighter was busy, so it never ran (8 of 1879
     picks in the logs: Goku Fin 3->4 three times, 5->6, 34->36, 453->456, 484->563, 530->531). */
  {static int sPendAt[CT_N];CpuTacticsState *ps=&sCpuTactics[i];int cur=BtlMember_GetActive(c)->chara;
+  /* round 26: the form changed, so the last pick landed: forget it. Since round 25 every pick from the same form counted
+     as a miss, so landing, collapsing back to base and transforming again also ended in a 10 s back-off. */
+  if(ps->failCount>0&&ps->failFrom!=cur){ps->failCount=0;ps->failFrom=-1;}
   if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)){int k;
    for(k=0;k<4;k++){int d=Port_Beta8FormSlotTargetForCostume(cur,BtlMember_GetActive(c)->costume,k,BtlParam_GetSlotId(c,k));
     if(d==ps->failDest&&BtlAct_CanTransform(c,k,1,1)&&BtlAct_QueueTransform(c,k)){BtlAct_Request(c,BtlAct_GetQueued(c));sPendAt[i]=ps->age+15;
@@ -485,7 +488,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   if((sCpuTactics[i].age>=sCpuTactics[i].nextEval||(ex&&sCpuTactics[i].age>=sCpuTactics[i].nextTransform))&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)){
    if(ex)sCpuTactics[i].nextEval=sCpuTactics[i].age;
    int slot=Port_CpuTransformSlot(c);
-   if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);if(result&&ex){extern int BtlAct_GetQueued(BtlActJChr*);BtlAct_Request(c,BtlAct_GetQueued(c));}}
+   if(slot>=0){int result=BtlAct_QueueTransform(c,slot);Port_CpuTacticsQueued(c,slot,result);if(result){extern int BtlAct_GetQueued(BtlActJChr*);BtlAct_Request(c,BtlAct_GetQueued(c));}} /* round 26: start now, the fighter is free */
   }}
  }
  if(Port_Setting("cpu_fury_pride_fusion",1)){
@@ -1334,7 +1337,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   inFamily=(family&&family==df&&dt>tier);
   if(cost<=0&&!inFamily)continue;
    if(!BtlAct_CanTransform(c,k,1,1)){
-    if((jump||wasExhausted)&&s->age>=(urgent?20:60)&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
+    if((jump||wasExhausted||outclassed)&&s->age>=(urgent?20:60)&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
      int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
      if(ct_cheats()&&needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+(wasExhausted?30:240);}
     }
