@@ -23,9 +23,9 @@ static int known(const char *n) {
 }
 
 
-static char **sPix; static size_t sPixN;
+static char **sPixSet; static size_t sPixSetN;
 static int cmp16(const void *a, const void *b) { return strncmp(*(char *const *)a, *(char *const *)b, 16); }
-static int pix_known(const char *n) { return sPixN && bsearch(&n, sPix, sPixN, sizeof(char *), cmp16) != NULL; }
+static int pix_known(const char *n) { return sPixSetN && bsearch(&n, sPixSet, sPixSetN, sizeof(char *), cmp16) != NULL; }
 static char **sSeen; static size_t sSeenN, sSeenCap;
 static int seen_add(const char *n) { /* linear-probe hash set of written names */
     size_t h = 1469598103u, k;
@@ -253,8 +253,8 @@ int main(int argc, char **argv) {
             }
             if (f) fclose(f);
             qsort(sKnown, sKnownN, sizeof(char *), cmp);
-            sPix = malloc(sKnownN * sizeof(char *)); memcpy(sPix, sKnown, sKnownN * sizeof(char *)); sPixN = sKnownN;
-            qsort(sPix, sPixN, sizeof(char *), cmp16);
+            sPixSet = malloc(sKnownN * sizeof(char *)); memcpy(sPixSet, sKnown, sKnownN * sizeof(char *)); sPixSetN = sKnownN;
+            qsort(sPixSet, sPixSetN, sizeof(char *), cmp16);
             continue;
         }
         if (!strcmp(argv[i], "-")) {
