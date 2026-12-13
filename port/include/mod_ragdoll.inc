@@ -20,7 +20,7 @@ typedef struct RdActor {
     float axis[3];                           /* world axis of the last hit (tips the body away from the attacker) */
     float dir[3], pct, peak, away, toward;   /* the log of the last hit (bt3: ragdoll ...) */
     int logFrames, hits;
-    int health, healthOk, limp, heavy, objA, objB, live, seed;
+    int health, healthOk, limp, heavy, objA, objB, live, seed, busy;
 } RdActor;
 static RdActor sRd[RD_ACTORS];
 static struct { BobjObj *o; int count; u8 id[RD_NODES]; Mtx44 m[RD_NODES]; } sRdSave[RD_ACTORS];
@@ -106,7 +106,8 @@ void Port_RagdollFrame(void) {
     for (i = 0; i < RD_ACTORS; i++) {
         RdActor *r = &sRd[i];
         int h, hm, a, b;
-        if (!Port_RagdollFighter(i, &a, &b, &h, &hm)) {
+        int f = Port_RagdollFighter(i, &a, &b, &h, &hm);
+        if (!f) {
             if (r->live) memset(r, 0, sizeof(*r));
             r->objA = r->objB = -1;
             continue;
@@ -117,6 +118,8 @@ void Port_RagdollFrame(void) {
             r->health = h;
         }
         r->objA = a; r->objB = b;
+        r->busy = f == 2; /* doing an attack of its own (a super): its animation is left alone */
+        if (r->busy) { memset(r->th, 0, sizeof(r->th)); memset(r->om, 0, sizeof(r->om)); r->push = 0.0f; }
         if (h < r->health && hm > 0) {
             float pct = (float)(r->health - h) * 100.0f / (float)hm;
             if (pct >= 0.4f) {
@@ -147,7 +150,7 @@ void Port_RagdollApply(BobjObj *o) {
     if (!(sRdOn & 1) || !o || o->type != 0 || !o->mdl.nodes || sRdSaves >= RD_ACTORS) return;
     id = ((s32 *)o)[4];
     for (a = 0; a < RD_ACTORS; a++) if (sRd[a].live && (sRd[a].objA == id || sRd[a].objB == id)) { r = &sRd[a]; break; }
-    if (!r) return;
+    if (!r || r->busy) return;
     /* the nodes in the model's order, each with its parent (the node whose matrix is its "parent" matrix) */
     bone = o->mdl.nodes;
     while (n < RD_NODES) {
@@ -197,12 +200,12 @@ void Port_RagdollApply(BobjObj *o) {
     r->pos[0] = me[0]; r->pos[1] = me[1]; r->pos[2] = me[2];
     kSpring = r->limp ? 9.0f : r->heavy ? 40.0f : 140.0f;
     damp = r->limp ? 4.5f : r->heavy ? 11.0f : 20.0f; /* near critical: no jelly wobble */
-    lim = r->limp ? 0.35f : r->heavy ? 0.22f : 0.12f;
+    lim = r->limp ? 0.25f : r->heavy ? 0.15f : 0.08f;
     /* the springs, and the hit */
     for (i = 1; i < n; i++) {
         float *th = r->th[ids[i]], *om = r->om[ids[i]], w, inv[3][3], ap[3], l;
         int d = depth[i];
-        w = d <= 1 ? 0.3f : d <= 4 ? 0.6f : d <= 6 ? 0.35f : 0.0f; /* the bends add up along a chain: hands and fingers none */
+        w = d <= 1 ? 0.3f : d <= 4 ? 0.6f : 0.0f; /* the bends add up along a chain: hands and fingers none */
         if (w == 0.0f) { th[0] = th[1] = th[2] = om[0] = om[1] = om[2] = 0.0f; continue; }
         if (r->push > 0.0f && rd_inv3(inv, &par[i])) {
             float j = 0.7f + 0.6f * rd_noise(r->seed, ids[i], 0), sp = 2.2f * r->push * w * j;

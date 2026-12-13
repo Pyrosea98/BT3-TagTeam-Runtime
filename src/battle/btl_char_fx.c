@@ -29,6 +29,7 @@ int Port_RagdollFighter(int i,int *objA,int *objB,int *health,int *healthMax) {
     if(i<0||i>=BtlChar_GetCount()||!(c=BtlChar_Get(i)))return 0;
     if(!BtlMember_GetActive(c)||!(g=BtlMember_GetActiveGauge(c))||g->healthMax<=0)return 0;
     *objA=c->objId;*objB=Port_StoryVisualObjectId(i,c->objId);*health=g->health;*healthMax=g->healthMax;
+    {extern s32 BtlAct_GetCurrent(void*);int act=BtlAct_GetCurrent((void*)c);if(act>=0x30&&act<=0xB0)return 2;}
     return 1;
 }
 void Port_BloodProgressClear(void) {
