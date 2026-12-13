@@ -122,7 +122,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 609,  23, 2, "Piccolo (Super) Orange Gigante",             "7.500B",    900000, 100000, 100000, 7, 444 },
     { 610, 135, 2, "Gas",                                        "8.000B",    900000, 100000, 100000, 7,  -1 },
     { 611, 135, 1, "Gas (Potenciado por las Dragon Balls)",      "100.000B", 1200000, 100000, 100000, 7, 610 },
-    { 612, 157, 1, "Gine",                                       "600",        50000,  40000, 100000, 3,  -1 },
+    { 612, 157, 1, "Gine",                                       "600",        40000,  40000, 100000, 3,  -1 },
     /* 613..619: What-If ISO round 6 (files 12000 + (id-557)*12, extract_whatif_assets.py) */
     /* 613: reached only from Gohan (Adulto) 17 costume 4 "Gohan (AF)"; 5 logical costumes so the AF costume 4 is kept */
     { 613,  19, 5, "Gohan (AF) Super Saiyajin 4",                "2.5B",      820000, 100000, 100000, 7,  17 },

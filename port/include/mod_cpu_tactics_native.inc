@@ -1610,6 +1610,21 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    s->charCd=now+ct_jit(i,0xB1u,600);return;
   }
  }
+ /* Round 27: Ginyu bodies (Ginyu, Cold = Ginyu, Tagoma Traje 3) know they own a Body Change. Badly hurt (<=35%),
+    outpowered (x1.5) or a heavy burst (>=20% health in the last 3 s): charge for it, then the ultimate. */
+ if((cid==86||cid==806||(cid>=799&&cid<=802)||(cid==524&&m->costume==2))&&i<CT_N){
+  static int sBcHp[CT_N][4],sBcAt[CT_N];int hpNow=g->health,hpMax=ct_read(g,4),burst=0,k2;
+  if(now-sBcAt[i]>=30||now<sBcAt[i]){for(k2=3;k2>0;k2--)sBcHp[i][k2]=sBcHp[i][k2-1];sBcHp[i][0]=hpNow;sBcAt[i]=now;}
+  if(hpMax>0&&sBcHp[i][3]>hpNow)burst=(sBcHp[i][3]-hpNow)*100/hpMax;
+  if(ct_due(s->charCd)&&ct_free(c,i)){
+   long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;
+   if(s->hpPct<=35||(mp>0&&ep*2>=mp*3)||burst>=20){
+    if(BtlAct_CanUseTechnique(c,4)){BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);s->charCd=now+300;
+     fprintf(stderr,"bt3: cpu brain: actor%d goes for the body change (hp %d%%, burst %d%%)\n",i,s->hpPct,burst);return;}
+    if(ct_charge(c,i,45,90,CT_HOLD_CANCEL_ON_HIT,0)){s->charCd=now+30;return;}
+   }
+  }
+ }
  /* Round 27: Saibaman. Badly hurt (<=25%) or far outpowered (x5): charge ki, then the ultimate (self-destruct). */
  if(cid==79&&ct_due(s->charCd)&&ct_free(c,i)){
   long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;

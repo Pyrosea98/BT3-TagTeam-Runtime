@@ -938,6 +938,7 @@ static const char *const kB25StockPowers[] = {
 static const char *costume_power_override(int chara, int costume) {
     const CostumeVariantEntry *cv = cv_find(chara, costume);
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
+    if (chara == 277) return "30MM"; /* round 27: Raichi inside Hatchiyack's dome (stands SSJ2/SSJ3 hits; offence cut in mod_exhaustion_native.inc) */
     if ((chara == 91 && costume != 2) || chara == 435) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own */
     if (chara == 443 && costume == 2) return "400B";
     if (chara == 60 && costume == 1) return "60B";
