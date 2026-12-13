@@ -1172,21 +1172,32 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  int wasExhausted=Port_WasActorExhausted(who);
  {int dp=ct_broly_damp(who,current);if(dp<100)threatPow=threatPow*dp/100;}
  /* Stamina care: a draining form under 25% stamina steps one tier down in its own family (LSSJ Broly holds to 10%). */
- if(!wasExhausted&&family>0&&tier>=1&&s->age>=s->nextTransform&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)){
+ /* Round 17 (from 392 logged fights: 22-35% of the transformations into SSJ3 / U.20 final forms ended in a collapse,
+    the step-down fired 19 times in all): forms with no family entry (Multiverse / Super Expansion) step down too, to
+    the strongest lower form they can reach; the step-down starts at 35% stamina, or holds to 15% while finishing. */
+ if(!wasExhausted&&s->age>=s->nextTransform&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)){
   int st=Port_FormStaminaOf(who),lim=(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))?10000:25000;
+  if(lim==25000)lim=(sCtB[who].plan==3||sCtB[who].eHpPct<=25)?15000:35000;
   action=BtlAct_GetCurrent(c);
   if(st>=0&&st<lim&&(action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)){
    for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
-   if(k==5)for(k=0;k<4;k++){
-    extern int Port_IsFormExhausted(int);int dest=BtlParam_GetSlotId(c,k),df,dt;
-    dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
-    if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
-    if(df!=family||dt!=tier-1)continue;
-    if(!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest))continue;
-    if(!BtlAct_CanTransform(c,k,0,1))continue;
-    sCpuChain[who]=0;s->formAge=0;
-    fprintf(stderr,"bt3: cpu stamina: actor%d drops one tier (stamina %d) slot%d %d->%d\n",who,st,k,current,dest);
-    return k;
+   if(k==5){extern int Port_IsFormExhausted(int);int pick=-1,pickDest=-1;long long pickPow=-1,curPow=Port_CharaPowerValue(current,m->costume);
+    for(k=0;k<4;k++){
+     int dest=BtlParam_GetSlotId(c,k),df,dt;long long pw;
+     dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
+     if(dest<0||dest>=1024||dest==255||dest==current)continue;
+     if(!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest))continue;
+     if(!BtlAct_CanTransform(c,k,0,1))continue;
+     ct_tier(dest,&df,&dt);
+     if(family>0&&tier>=1&&df==family&&dt==tier-1){pick=k;pickDest=dest;break;}
+     pw=Port_CharaPowerValue(dest,m->costume);
+     if(pw>0&&curPow>0&&pw<curPow&&pw>pickPow){pickPow=pw;pick=k;pickDest=dest;}
+    }
+    if(pick>=0){
+     sCpuChain[who]=0;s->formAge=0;
+     fprintf(stderr,"bt3: cpu stamina: actor%d drops one tier (stamina %d) slot%d %d->%d\n",who,st,pick,current,pickDest);
+     return pick;
+    }
    }
   }
  }

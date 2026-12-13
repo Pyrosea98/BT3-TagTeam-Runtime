@@ -543,3 +543,8 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
   - Al empezar una pelea contra el humano, la CPU parte de ese perfil y anticipa sus dos técnicas favoritas un intento antes.
   - Ajuste `cpu_learn_player` (activo por defecto). Nunca en línea ni en repeticiones.
 - **Superado sin forma que lo iguale** (rival con ≥2× de poder, sin forma alcanzable y vida ≤60 %): pasa al plan "sobrevivir".
+
+## Ronda 17: el desgaste aprendido de 392 combates de CPU contra CPU
+- **Qué mostraban los logs:** entre un 22 y un 35 % de las transformaciones a SSJ3 o a las formas finales U.20 acababan en colapso (Goku SSJ3, 20 de 72; Gohan U.20 final, 11 de 31), y la bajada voluntaria de forma solo saltó 19 veces.
+- **La causa:** la bajada exigía una forma de la misma familia en la tabla de tiers, y las formas de Multiverse y Super Expansión no tienen familia.
+- **El arreglo:** si no hay una forma de la misma familia, baja a la forma más fuerte de las inferiores que pueda alcanzar. Empieza a bajar al 35 % de energía (antes al 25 %) y, si está rematando, aguanta hasta el 15 %.
