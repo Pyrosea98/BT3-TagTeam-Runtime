@@ -472,6 +472,15 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  /* Bounded combat age; keep remaining deadlines when rebasing after many hours. */
  if(sCpuTactics[i].age>=1000000000){sCpuTactics[i].nextEval-=sCpuTactics[i].age;sCpuTactics[i].nextTransform-=sCpuTactics[i].age;sCpuTactics[i].age=0;}
  sCpuTactics[i].age++;
+ /* Round 26: a transformation picked but not landed yet starts the moment the fighter is free. An offensive plan
+    keeps queueing attacks over it and the instant retry fired while the fighter was busy, so it never ran (8 of 1879
+    picks in the logs: Goku Fin 3->4 three times, 5->6, 34->36, 453->456, 484->563, 530->531). */
+ {static int sPendAt[CT_N];CpuTacticsState *ps=&sCpuTactics[i];int cur=BtlMember_GetActive(c)->chara;
+  if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)){int k;
+   for(k=0;k<4;k++){int d=Port_Beta8FormSlotTargetForCostume(cur,BtlMember_GetActive(c)->costume,k,BtlParam_GetSlotId(c,k));
+    if(d==ps->failDest&&BtlAct_CanTransform(c,k,1,1)&&BtlAct_QueueTransform(c,k)){BtlAct_Request(c,BtlAct_GetQueued(c));sPendAt[i]=ps->age+15;
+     fprintf(stderr,"bt3: cpu transform: actor%d pending %d->%d started while free\n",i,cur,d);break;}}
+   if(k==4)sPendAt[i]=ps->age+15;}}
  {extern int Port_WasActorExhausted(int);int ex=Port_WasActorExhausted(i);
   if((sCpuTactics[i].age>=sCpuTactics[i].nextEval||(ex&&sCpuTactics[i].age>=sCpuTactics[i].nextTransform))&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)){
    if(ex)sCpuTactics[i].nextEval=sCpuTactics[i].age;
