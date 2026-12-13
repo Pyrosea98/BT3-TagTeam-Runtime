@@ -12,6 +12,11 @@ typedef struct {
 static const CostumeVariantEntry kCostumeVariants[] = {
     /* Round 26: Saganbo costume 2 = start of the Moro saga (same model, files 9277/9281) */
     { 546, 1, -1, "5MM", 260000 },
+    /* round 27: costume copies with their own power (model premapped in plat_beta8.c) */
+    { 60, 2, -1, "70B", 660000 },
+    { 60, 3, -1, "200B", 750000 },
+    { 156, 1, -1, "550B", 1000000 },
+    { 724, 1, -1, "200B", 900000 }, /* Mr. Satan Super Saiyan Traje 2: Goku SSJ God level */
     /* Trunks (DBS) 445 & 446: costumes 0..3 (and 4..6 mapped to 0,2,3) from Super ISO Future Trunks (39, 40) */
     { 445, 0,  0, "110M",  150000 },
     { 445, 1,  1, "110M",  150000 },

@@ -22,7 +22,7 @@ typedef struct {
 static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     /* 523..528: Super Expansion main block */
     { 523, 101, 4, "Androide 17 (Super)",               "60MM",   380000, 100000, 100000, 7,  -1 },
-    { 524,  77, 2, "Tagoma",                            "40MM",   350000, 100000, 100000, 7,  -1 },
+    { 524,  77, 3, "Tagoma",                            "40MM",   350000, 100000, 100000, 7,  -1 },
     { 525,  79, 4, "Shisame",                           "1.5MM",  220000,  90000, 100000, 6,  -1 },
     { 526, 157, 2, "Jaco",                              "10.000",  60000,  50000, 100000, 4,  -1 },
     { 527, 102, 3, "Androide 18 (Super)",               "600M",   190000,  85000, 100000, 6,  -1 },
@@ -104,8 +104,8 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 594, 174, 3, "Tottepo Ozaru",                              "8K",       100000,  60000, 100000, 5, 197 }, /* stats review B8 */
     { 595,  71, 3, "Tottepo Super Saiyajin",                     "155M",     160000,  80000, 100000, 6, 197 },
     /* 596..597: Freezer (Z) Traje 1 & 5 What-If 4a Forma (30M) y 50% de Poder (60M) */
-    { 596,  94, 7, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
-    { 597,  94, 7, "Freezer (50% de Poder)",                     "60M",      210000,  90000, 100000, 6,  91 },
+    { 596,  94, 5, "Freezer (4a Forma)",                         "30M",      180000,  85000, 100000, 6,  91 },
+    { 597,  94, 5, "Freezer (50% de Poder)",                     "60M",      210000,  90000, 100000, 6,  91 },
     /* 598: Vegetto (Super) SSJ3 (usa modelo de Vegetto SSJ3 149) */
     { 598, 149, 4, "Vegetto (Super) Super Saiyajin 3",           "480.000B", 1100000, 100000, 100000, 7, 447 },
     /* 599..612: Super ISO round 6 (files 12000 + (id-557)*12, extract_super_assets.py SX12_CHARS) */
@@ -122,7 +122,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 609,  23, 2, "Piccolo (Super) Orange Gigante",             "7.500B",    900000, 100000, 100000, 7, 444 },
     { 610, 135, 2, "Gas",                                        "8.000B",    900000, 100000, 100000, 7,  -1 },
     { 611, 135, 1, "Gas (Potenciado por las Dragon Balls)",      "100.000B", 1200000, 100000, 100000, 7, 610 },
-    { 612, 157, 1, "Gine",                                       "1.500",      50000,  40000, 100000, 3,  -1 },
+    { 612, 157, 1, "Gine",                                       "600",        50000,  40000, 100000, 3,  -1 },
     /* 613..619: What-If ISO round 6 (files 12000 + (id-557)*12, extract_whatif_assets.py) */
     /* 613: reached only from Gohan (Adulto) 17 costume 4 "Gohan (AF)"; 5 logical costumes so the AF costume 4 is kept */
     { 613,  19, 5, "Gohan (AF) Super Saiyajin 4",                "2.5B",      820000, 100000, 100000, 7,  17 },

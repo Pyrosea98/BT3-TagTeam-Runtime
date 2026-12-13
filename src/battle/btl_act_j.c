@@ -321,6 +321,7 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
     if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
         return 0;
     }
+    {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,0))return 0;} /* round 27 */
     if (needAllowed && Port_IsFormExhausted(chara)) {
         return 0;
     }
@@ -481,6 +482,7 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
     if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
         return 0;
     }
+    {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,1))return 0;} /* round 27 */
 #endif
     #ifdef PORT
     if(!Port_ExhaustionCollapseQueued(chr,index)&&Port_IrreversibleFormDrop(chr,chara))return 0;

@@ -4,6 +4,7 @@ case 642:{static const int f[]={642,645};src=f;n=2;}break;
 case 668:{static const int f[]={668,669};src=f;n=2;}break;
 case 709:{static const int f[]={709,712};src=f;n=2;}break;
 case 720:{static const int f[]={720,721,722};src=f;n=3;}break;
+case 727:{static const int f[]={727,734};src=f;n=2;}break;
 case 729:{static const int f[]={729,730,731,732,795};src=f;n=5;}break;
 case 735:{static const int f[]={735,796,737,797,798};src=f;n=5;}break;
 case 755:{static const int f[]={755,756};src=f;n=2;}break;

@@ -1610,6 +1610,19 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    s->charCd=now+ct_jit(i,0xB1u,600);return;
   }
  }
+ /* Round 27: Saibaman. Badly hurt (<=25%) or far outpowered (x5): charge ki, then the ultimate (self-destruct). */
+ if(cid==79&&ct_due(s->charCd)&&ct_free(c,i)){
+  long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;
+  if(s->hpPct<=25||(mp>0&&ep>=mp*5)){
+   if(ct_super(c,i,1)){s->charCd=now+240;fprintf(stderr,"bt3: cpu brain: actor%d saibaman self-destruct (hp %d%%)\n",i,s->hpPct);return;}
+   if(ct_charge(c,i,45,90,CT_HOLD_CANCEL_ON_HIT,0)){s->charCd=now+30;return;}
+  }
+ }
+ /* Round 27: Dr. Lychee / Raichi fights from inside Hatchiyack's dome: no brawling, he keeps away (backs off and
+    dodges out) whenever the target closes in; his ghosts do the fighting. */
+ if(cid==277&&s->d<25.0f&&ct_due(s->charCd)&&ct_free(c,i)){
+  if(ct_queue(c,i,ki>=CT_KI_RESERVE?0x20:0x1B))s->charCd=now+ct_jit(i,0x277u,45);return;
+ }
  if(Port_IsBeta25())return;
  /* Bergamo: becomes the giant once the stacks pass the threshold or his HP drops under half. */
  if(cid==607&&ct_due(s->charCd)&&ct_free(c,i)&&(Port_ActorBergamoStacks(i)>=CT_BERGAMO_GIANT||s->hpPct<50)){s->charCd=now+(ct_transform_to(c,i,608)?300:60);return;}

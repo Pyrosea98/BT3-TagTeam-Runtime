@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(r"C:\BT3-Native")
 INC = ROOT / "runtime" / "port" / "include"
 FIRST, LAST = 624, 808
-SKIP = {728, 782, 807, 727, 781, 804}  # + Dinodroid, Lumaca, Freezer U.8 5a forma: removed (round 26i)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
+SKIP = {728, 782, 807, 781, 804, 733, 759, 805}  # + Lumaca, Freezer U.8 5a forma (26i); Freezer 5a forma, Bujin and Bido repeats (27)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
 UNIT = {"": 1, "M": 1e6, "MM": 1e9, "B": 1e12, "T": 1e18}
 
 
@@ -20,6 +20,7 @@ def power(s):
 
 rows = {int(r["id"]): r for r in csv.DictReader(open(ROOT / "r26_roster_plan.csv", encoding="utf-8"), delimiter=";")}
 voices = {int(k): v for k, v in json.load(open(ROOT / "r26_voice_manifest.json")).items()}
+voices.pop(727, None)  # round 27: the new Mecha Freezer speaks with the stock Mecha Freezer (donor 96)
 costumes = {int(k): v for k, v in json.load(open(ROOT / "r26_assets_manifest.json")).items()}
 ids = sorted(i for i in rows if i not in SKIP and i in costumes)
 parent = {}
@@ -40,7 +41,7 @@ for i in ids:
     chains.setdefault(root(i), []).append(i)
 for r in chains:
     chains[r].sort(key=lambda i: power(rows[i]["poder"]))
-EXTRA = {642: [642, 645]}  # Paparoni -> Anilaza (the 4-man fusion); Anilaza stays a selectable fighter too
+EXTRA = {642: [642, 645], 709: [709, 712]}  # Paparoni -> Anilaza (the 4-man fusion); Anilaza stays a selectable fighter too
 
 FEMALE = {629, 630, 635, 663, 676, 689, 690, 697, 709, 710, 711, 712, 715, 755, 756, 775}
 YOUNG_F = {763, 788, 792}
@@ -49,7 +50,7 @@ DONOR = {645: 87, 716: 131, 717: 77, 718: 111, 719: 156, 723: 17, 724: 55, 725: 
          714: 61, 744: 118, 745: 120, 746: 121, 747: 123, 748: 129, 754: 147, 757: 153, 758: 73, 759: 135, 805: 135,
          764: 95, 803: 94, 804: 95, 765: 107, 766: 108, 773: 110, 774: 41, 776: 41, 777: 145, 778: 112, 779: 70,
          780: 87, 781: 89, 806: 86, 799: 86, 800: 86, 801: 86, 802: 86, 808: 58, 720: 89, 721: 89, 722: 89, 726: 100,
-         727: 70, 698: 104, 699: 82, 700: 82, 701: 87, 702: 85, 790: 87, 791: 98, 789: 26, 783: 104}
+         727: 96, 698: 104, 699: 82, 700: 82, 701: 87, 702: 85, 790: 87, 791: 98, 789: 26, 783: 104}
 CLASS_DONOR = {"dios": 60, "angel": 58, "bestia": 87, "armadura": 100, "mago": 147}
 MALE = [82, 85, 89, 24, 121, 126, 77, 135]
 
@@ -69,10 +70,6 @@ owner = {}
 for r, ch in chains.items():
     for i in ch:
         owner[i] = -1 if i == r else r
-# Round 26i: Freezer 5a forma lives only inside Freezer costume 7, Mecha Freezer Full Power only inside Mecha Freezer
-# costume 2: no grid cells of their own.
-owner[733] = 91
-owner[734] = 96
 
 # form links: per source, bytes 226.. (250..253 stay reserved)
 links, tok = [], {}
@@ -115,8 +112,7 @@ for r, ch in all_chains.items():
 
 # Variants that start in their top form and keep the lower stock forms below (the stock fighters stay untouched):
 # Freezer 5a forma -> Forma Final, 3a, 2a, 1a; Mecha Freezer Full Power -> Mecha Freezer; Cell 3er Grado -> Perfecto, 2a, 1a
-STOCK_DOWN = {733: [91], 734: [96], 738: [107, 106, 105]}  # 733: back to base Freezer (costume 7)
-token(96, 734)  # Mecha Freezer (stock) costume 2 -> Full Power: plat_beta8.c writes byte 226 for 96 costume 1
+STOCK_DOWN = {738: [107, 106, 105]}
 for i, downs in STOCK_DOWN.items():
     t, z, d, s = [255] * 4, [0] * 4, [0] * 4, [0] * 4
     for k, dst in enumerate(downs):
@@ -189,7 +185,7 @@ static inline const SuperExpCharInfo *r26_find(int chara) {
 bases = [i for i in ids if owner[i] < 0]
 (INC / "r26_cells.inc").write_text(hdr + ",".join(map(str, bases)) + ",\n", encoding="utf-8")
 
-ERA = {716: 2402, 715: 2403, 717: 158, 718: 2204, 713: 2205, 788: 2206, 789: 2207, 719: 20, 720: 2710, 727: 2711,
+ERA = {716: 2402, 715: 2403, 717: 158, 718: 2204, 713: 2205, 788: 2206, 789: 2207, 719: 20, 720: 2710, 727: 317, 793: 2150, 712: 2467,
        723: 870, 724: 871, 725: 872, 729: 2609, 733: 319, 734: 320, 738: 515, 744: 213, 745: 214, 746: 215, 747: 216,
        748: 612, 759: 613, 805: 614, 791: 2055, 808: 9414, 698: 2505, 699: 2506, 726: 2507}
 cnt = {"top": 2320, "moro": 2456, "kai": 2810, "mt": 3960}
@@ -223,15 +219,12 @@ fl.append("default:break;}}")
 (INC / "r26_formlist.inc").write_text(hdr + "\n".join(fl) + "\n", encoding="utf-8")
 
 tiers = ["if(chara>=624&&chara<=808){switch(chara){"]
-done = {733, 734}  # round 26i: set below
+done = set()
 for r, ch in all_chains.items():
     for t, i in enumerate(ch):
         if i in done: continue
         done.add(i)
         tiers.append(f"case {i}:*family={600 + r - FIRST};*tier={t};return;")
-tiers.append("case 733:*family=41;*tier=8;return;")   # Freezer costume 7 top form
-tiers.append("case 734:*family=710;*tier=1;return;")  # Mecha Freezer (710, tier 0 in mod_cpu_form_tiers.inc) -> Full Power
-done.update((733, 734))
 for i in bases:
     if i not in done:
         tiers.append(f"case {i}:*family={600 + i - FIRST};*tier=0;return;")
@@ -245,6 +238,7 @@ for i in ids:
     if i == 677: k = 5   # Obuni: phantom step
     if i == 645: k = 6   # Anilaza: radar
     if k: by.setdefault(k, []).append(i)
+by.setdefault(7, []).append(277)  # round 27: Dr. Lychee / Raichi, Hatchiyack's dome
 sw = " ".join(f"{' '.join(f'case {i}:' for i in v)} r26cls={k}; break;" for k, v in sorted(by.items()))
 (INC / "r26_mechanics.inc").write_text(hdr + """/* Round 26 mechanics, inside Port_SpecialAdjustDamage (defender side, deterministic hit counter = online-safe):
    1 angel: Ultra Instinct dodge every 4th hit | 2 god (Hakai aura): -20% damage | 3 U19 armour: -15% damage
@@ -262,7 +256,11 @@ if (dm && amount > 0 && Port_Setting("r26_mechanics", 1)) {
         } else if (r26cls == 5 && h % 6 == 0) {
             amount = 0;
             fprintf(stderr, "bt3: r26 barrier: chara%d side%d\\n", dm->chara, defSide);
-        } else if (r26cls == 2) amount = amount * 80 / 100;
+        } else if (r26cls == 7 && h % 3 == 0) {
+            amount = 0;
+            fprintf(stderr, "bt3: r27 dome: chara%d side%d\\n", dm->chara, defSide);
+        } else if (r26cls == 7) amount = amount * 60 / 100;
+        else if (r26cls == 2) amount = amount * 80 / 100;
         else if (r26cls == 3) amount = amount * 85 / 100;
         else if (r26cls == 4) amount = amount * 90 / 100;
     }

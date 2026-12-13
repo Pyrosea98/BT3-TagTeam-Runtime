@@ -26,14 +26,16 @@ static void form(void*p,const BtlMember*m){
  int *f=(int*)((u8*)p+0x12cc);int i;for(i=0;i<12;i++)f[i]=-1;
  f[1]=m->chara;f[2]=m->costume;f[3]=f[4]=0;f[5]=m->gauge.variant;f[10]=0;
 }
+/* Round 27: Ginyu bodies. The swap still needs the native Body Change technique (0x280) in the moveset. */
+static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(m->chara>=799&&m->chara<=802)||(m->chara==524&&m->costume==2));}
 void Port_BodyChangeReset(void){memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
 /* 0: untouched original action (online/replays or not Body Change).
  * 1: form request supplied, including a no-change request for denied local swaps. */
 int Port_BodyChangeForm(void *actor){
  int s,t,i,n=BtlChar_GetCount(),action;void *victim;BtlMember *a,*b;
  if(Port_NetActive()||BattleReplay_IsActive()||!actor||rd(actor,0xe90)!=0x280)return 0;
- s=rd(actor,0);if(s<0||s>=n||s>=BC_MAX||(a=member(actor))==NULL||a->chara!=86)return 0;
- if(!bc.ownersReady){for(i=0;i<n&&i<BC_MAX;i++){void*p=BtlChar_Get(i);BtlMember*m=p?member(p):NULL;if(m&&m->chara==86)bc.owners|=1u<<i;}bc.ownersReady=1;}
+ s=rd(actor,0);if(s<0||s>=n||s>=BC_MAX||(a=member(actor))==NULL||!bc_owner(a))return 0;
+ if(!bc.ownersReady){for(i=0;i<n&&i<BC_MAX;i++){void*p=BtlChar_Get(i);BtlMember*m=p?member(p):NULL;if(bc_owner(m))bc.owners|=1u<<i;}bc.ownersReady=1;}
  /* Native rejection must not turn into a random body or a free health refill. */
  denied[s]=*a;deniedSlot[s]=rd(actor,0x994);deniedValid[s]=1;form(actor,a);
  t=rd(actor,0xe98);action=rd(actor,0x948);
@@ -94,4 +96,24 @@ void Port_BodyChangeLoaded(void *actor){
   fprintf(stderr,"bt3: body change committed actual pair %d/%d; controllers/teams retained, body gauges preserved\n",bc.source,bc.target);
   bc.active=0;
  }
+}
+
+/* Round 27: group fusions. Miza -> Fusion de las chicas needs Iwaza and Kikaza; Paparoni -> Anilaza needs Koitsukai,
+   Panca and Bollarator: living, unconsumed teammates. With consume, they are absorbed for good (hidden, parked, out of
+   the fight: the same path as the absorptions). 1: allowed (or not a group fusion). */
+extern int Port_Team(int),Port_FusionConsumedActor(int);extern void Port_EggConsumeActor(int,int);
+int Port_R27GroupFusion(int who,int source,int target,int consume){
+ static const int girls[]={710,711},robots[]={644,643,641};const int*need;int n,k,i,found[3],cnt=BtlChar_GetCount();
+ if(source==709&&target==712){need=girls;n=2;}else if(source==642&&target==645){need=robots;n=3;}else return 1;
+ if(Port_NetActive()||BattleReplay_IsActive())return 0;
+ for(k=0;k<n;k++){found[k]=-1;
+  for(i=0;i<cnt&&i<BC_MAX;i++){void*p;BtlMember*m;int used=0,j;
+   if(i==who||Port_FusionConsumedActor(i)||Port_Team(i)!=Port_Team(who))continue;
+   for(j=0;j<k;j++)if(found[j]==i)used=1;if(used)continue;
+   p=BtlChar_Get(i);m=p?member(p):NULL;
+   if(m&&m->chara==need[k]&&m->present&&m->gauge.health>0){found[k]=i;break;}}
+  if(found[k]<0)return 0;}
+ if(consume){for(k=0;k<n;k++)Port_EggConsumeActor(who,found[k]);
+  fprintf(stderr,"bt3: r27 group fusion: actor%d %d->%d absorbed %d partner(s)\n",who,source,target,n);}
+ return 1;
 }

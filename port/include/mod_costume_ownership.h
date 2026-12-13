@@ -45,7 +45,7 @@ case 85:mask=4u;break;
 case 87:mask=8u;break;
 case 88:mask=4u;break;
 case 90:mask=12u;break;
-case 96:mask=4u;break; /* round 26j: c1 = Full Power route, c2 hidden, c3 shown as Traje 3 */
+case 96:mask=6u;break; /* c3 (the original Traje 4) shows as Traje 2 */
 case 126:case 127:mask=4u;break;
 case 128:mask=0u;break;
 case 98:mask=4u;break;

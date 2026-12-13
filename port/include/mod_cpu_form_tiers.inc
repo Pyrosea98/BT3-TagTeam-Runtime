@@ -238,8 +238,7 @@ case 92:*family=41;*tier=1;break;
 case 93:*family=41;*tier=2;break;
 case 94:*family=41;*tier=5;break;
 case 128:*family=277;*tier=0;break;
-case 95:*family=41;*tier=6;break;
-case 96:*family=710;*tier=0;break; /* round 26i: Mecha Freezer -> Full Power 734 */
+case 95:*family=41;*tier=6;break;
 case 98:*family=37;*tier=0;break;
 case 99:*family=37;*tier=0;break;
 case 105:*family=42;*tier=0;break;
