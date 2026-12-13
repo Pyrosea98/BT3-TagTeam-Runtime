@@ -534,3 +534,12 @@ Krillin, Yamcha y Tien U.9 (What-If) usaban los mismos archivos `11112..11122` q
 - **Transformaciones de la CPU que no se completaban:** la transformación quedaba en cola, pero otra entrada la pisaba antes de ejecutarse. Pasaba con Goku U.18 de SSJ2 a Control Total y con Trunks U.16/18 a SSJ2. Desde el segundo intento la transformación se ejecuta directamente (`Port_CpuTransformRetry`), como ya hacía la retransformación tras un colapso.
 - **Escapes de combo:** la CPU ya no gasta ki escapando de golpes que no le quitan vida.
 - **Ganos (Forma Verdadera)** evoluciona más rápido bajo presión: +1,5 %/s, +3 %/s por debajo de la mitad de vida y +3 % al momento por cada golpe que le quite ≥5 % de vida. Sin límite de diseño, como Broly. Se reinicia si hace relevo o deja la forma.
+
+## Ronda 16: estilos por personaje y aprendizaje entre peleas
+- **Estilos por personaje:** agresividad y prudencia según el personaje, detectado por su nombre (vale para todos los rangos de ID). Broly, Kale, Buu y Nappa arriesgan. Vegeta es agresivo. Hit, Piccolo, Roshi y Whis son pacientes. Krilin y Ten Shin Han, prudentes. Cada copia varía ±5. Un nombre desconocido conserva la personalidad anterior (hash).
+- **La CPU aprende al jugador humano entre peleas:**
+  - Qué tipo de daño le hace (cuerpo a cuerpo, técnica u otro) y sus técnicas favoritas.
+  - Se guarda en `bt3_cpu_memory.txt`. Cada pelea que enseña algo resta un 10 % de peso a lo antiguo.
+  - Al empezar una pelea contra el humano, la CPU parte de ese perfil y anticipa sus dos técnicas favoritas un intento antes.
+  - Ajuste `cpu_learn_player` (activo por defecto). Nunca en línea ni en repeticiones.
+- **Superado sin forma que lo iguale** (rival con ≥2× de poder, sin forma alcanzable y vida ≤60 %): pasa al plan "sobrevivir".

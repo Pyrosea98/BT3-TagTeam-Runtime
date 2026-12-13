@@ -2214,6 +2214,7 @@ static void mod_training_settings(){
  cpuToggle("cpu_smart_tag",1,"Smart tag switching","Relevos inteligentes");
  cpuToggle("cpu_character_ai",1,"Character-specific CPU mechanics","Mecanicas de CPU propias de cada personaje");
  cpuToggle("cpu_personality",1,"CPU personality and anti-repetition","Personalidad de la CPU y anti-repeticion");
+ cpuToggle("cpu_learn_player",1,"CPU learns your habits between fights","La CPU aprende tus habitos entre peleas");
  cpuToggle("cpu_resource_cheats",1,"Allow CPU free Ki/stock bonuses","Permitir bonus gratis de Ki/reservas a la CPU");
  cpuToggle("cpu_tactics_story",0,"Use these tactics in story battles","Usar estas tacticas en las batallas de historia");
  cpuToggle("clash_watchdog",1,"Clash watchdog (unstick frozen clashes)","Vigilante de choques (destraba choques bloqueados)");

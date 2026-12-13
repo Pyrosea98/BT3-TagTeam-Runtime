@@ -178,14 +178,47 @@ static int ct_band_pct(int i){static const int p[5]={10,50,65,80,100};return p[c
 static int ct_allow(int i,unsigned salt){return ct_chance(i,salt,ct_band_pct(i));}
 /* The older modules run untouched from Normal up; Very Easy / Easy only use them now and then. */
 static int ct_legacy_allow(int i,unsigned salt){return ct_band(i)>=2||ct_allow(i,salt);}
+/* ---- Round 16: per-character fighting style ----
+   Matched on the character's name (every ID range, Multiverse and Super Expansion included), first match wins;
+   values are aggression / caution before a small per-actor jitter. Unknown names keep the old hashed personality. */
+extern const char *Port_CharaName(int);
+typedef struct{const char *k;signed char a,c;}CtStyle;
+static const CtStyle kCtStyles[]={
+ {"gotenks",80,18},{"goten",76,22},{"broly",85,15},{"kale",85,15},{"kefla",72,30},{"caulifla",74,28},{"hildegarn",85,10},
+ {"janemba",78,22},{"buu",76,18},{"boo",76,18},{"nappa",80,20},{"raditz",70,30},{"turles",72,30},{"bardock",72,30},
+ {"black",70,35},{"zamas",62,28},{"vegetto",70,40},{"gogeta",70,40},{"vegeta",78,30},{"jiren",62,50},{"toppo",60,50},
+ {"hit",40,70},{"piccolo",45,62},{"cell",58,48},{"freezer",55,45},{"frieza",55,45},{"cooler",62,42},{"frost",50,50},
+ {"goku",66,40},{"kakarotto",66,40},{"gohan",55,50},{"trunks",65,45},{"krilin",40,66},{"krillin",40,66},
+ {"tenshinhan",48,60},{"yamcha",62,35},{"roshi",35,72},{"mestre",35,72},{"whis",30,80},{"vados",30,80},
+ {"bills",52,55},{"beerus",52,55},{"moro",50,55},{"ganos",62,32},{"bergamo",70,32},{"gomah",58,45},{"tapion",45,60},
+ {"paragus",50,55},{"tarble",40,60},{"videl",60,40},{"pan",60,40},{"uub",62,42},{"cabba",62,45},{"gamma",58,48},
+ {"androide",55,50},{"android",55,50},{"majin",72,25}
+};
+static int ct_alpha(char ch){return (ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z');}
+static int ct_word_has(const char *n,const char *k){int i,j;
+ for(i=0;n[i];i++){if(i>0&&ct_alpha(n[i-1]))continue;
+  for(j=0;k[j];j++){char ch=n[i+j];if(ch>='A'&&ch<='Z')ch=(char)(ch-'A'+'a');if(ch!=k[j])break;}
+  if(!k[j]&&!ct_alpha(n[i+j]))return 1;}
+ return 0;}
+static int ct_style(int cid,int *a,int *c){const char *n=Port_CharaName(cid);unsigned k;
+ if(!n||!n[0])return 0;
+ for(k=0;k<sizeof(kCtStyles)/sizeof(kCtStyles[0]);k++)if(ct_word_has(n,kCtStyles[k].k)){*a=kCtStyles[k].a;*c=kCtStyles[k].c;return 1;}
+ return 0;}
 /* ---- personality (P3) ---- */
 static void ct_personality(int who,int cid){
  CtBrain *s=&sCtB[who];unsigned h;int f=0,t=0;
  if(s->persChara==cid+1)return;s->persChara=cid+1;
  if(!Port_Setting("cpu_personality",1)){s->aggr=s->baseAggr=60;s->caution=s->baseCaution=40;return;}
  h=ct_mix(ct_mix((unsigned)(cid+1)*0x2545F491u^(unsigned)(who+1)*0x9E3779B1u^0x5bd1e995u));
- s->aggr=40+(int)(h%41u);h=ct_mix(h);s->caution=20+(int)(h%41u);
- ct_tier(cid,&f,&t);if(ct_is_proud(f)){s->aggr+=10;if(s->aggr>90)s->aggr=90;}
+ {int sa,sc;
+  if(ct_style(cid,&sa,&sc)){ /* Round 16: the character's own style, +-5 per actor so two copies differ */
+   s->aggr=sa+(int)(h%11u)-5;h=ct_mix(h);s->caution=sc+(int)(h%11u)-5;
+   if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
+   fprintf(stderr,"bt3: cpu style: actor%d chara%d aggr%d caution%d\n",who,cid,s->aggr,s->caution);
+  }else{
+   s->aggr=40+(int)(h%41u);h=ct_mix(h);s->caution=20+(int)(h%41u);
+   ct_tier(cid,&f,&t);if(ct_is_proud(f)){s->aggr+=10;if(s->aggr>90)s->aggr=90;}
+  }}
  s->baseAggr=s->aggr;s->baseCaution=s->caution;s->plan=0;s->planUntil=0;
 }
 /* ---- archetypes ---- */
@@ -373,7 +406,44 @@ static int ct_charge_safe(int who){CtBrain *s=&sCtB[who];
  if(!s->sensed)return 1;
  if(ct_is_down(s->eAct)&&ct_now()-s->eDownAt<=60)return 1;
  return s->d>35.0f&&s->closing<0.5f&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_melee_act(s->eAct);}
-static void ct_brain_reset(void){int i;static const CtBrain z;for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
+/* ---- Round 16: what the CPU has learned about the human player, kept between fights ----
+   Damage the human deals by class (melee/rush, technique/beam, other) and the human's most used techniques, stored
+   in bt3_cpu_memory.txt next to the game. Every fight that taught something decays the old counts by 10% before
+   saving, so the CPU follows the player's current habits. At the start of a fight a CPU facing a human starts with
+   that damage profile as its fight memory, and anticipates the human's two favourite techniques one repeat sooner.
+   Setting cpu_learn_player (1). Only inside ct_gate: never online or in replays. */
+#define CT_MEM_ACTS 8
+static int sMemLoaded,sMemDirty,sMemHurt[3],sMemAct[CT_MEM_ACTS],sMemCnt[CT_MEM_ACTS];
+static int ct_mem_on(void){return Port_Setting("cpu_learn_player",1)!=0;}
+static void ct_mem_load(void){FILE *f;int k;
+ if(sMemLoaded)return;sMemLoaded=1;f=fopen("bt3_cpu_memory.txt","r");if(!f)return;
+ if(fscanf(f,"v1 %d %d %d",&sMemHurt[0],&sMemHurt[1],&sMemHurt[2])==3)
+  for(k=0;k<CT_MEM_ACTS;k++)if(fscanf(f,"%d %d",&sMemAct[k],&sMemCnt[k])!=2)break;
+ fclose(f);
+ for(k=0;k<3;k++)if(sMemHurt[k]<0||sMemHurt[k]>100000)sMemHurt[k]=0;
+ for(k=0;k<CT_MEM_ACTS;k++)if(sMemCnt[k]<0||sMemCnt[k]>100000)sMemCnt[k]=0;
+}
+static void ct_mem_save(void){FILE *f=fopen("bt3_cpu_memory.txt","w");int k;
+ if(!f)return;fprintf(f,"v1 %d %d %d\n",sMemHurt[0],sMemHurt[1],sMemHurt[2]);
+ for(k=0;k<CT_MEM_ACTS;k++)if(sMemCnt[k]>0)fprintf(f,"%d %d\n",sMemAct[k],sMemCnt[k]);
+ fclose(f);}
+static void ct_mem_note_hurt(int cls){int j;ct_mem_load();if(cls<0||cls>2)return;
+ if(++sMemHurt[cls]>500)for(j=0;j<3;j++)sMemHurt[j]/=2;sMemDirty=1;}
+static void ct_mem_note_act(int act){int k,lo=0;ct_mem_load();
+ for(k=0;k<CT_MEM_ACTS;k++)if(sMemCnt[k]>0&&sMemAct[k]==act){if(++sMemCnt[k]>500){int j;for(j=0;j<CT_MEM_ACTS;j++)sMemCnt[j]/=2;}sMemDirty=1;return;}
+ for(k=1;k<CT_MEM_ACTS;k++)if(sMemCnt[k]<sMemCnt[lo])lo=k;
+ sMemAct[lo]=act;sMemCnt[lo]=1;sMemDirty=1;}
+/* The act is one of the human's two most used techniques (seen at least 10 times). */
+static int ct_mem_habit(int act){int k,b1=-1,b2=-1;ct_mem_load();
+ for(k=0;k<CT_MEM_ACTS;k++){if(sMemCnt[k]<10)continue;if(b1<0||sMemCnt[k]>sMemCnt[b1]){b2=b1;b1=k;}else if(b2<0||sMemCnt[k]>sMemCnt[b2])b2=k;}
+ return (b1>=0&&sMemAct[b1]==act)||(b2>=0&&sMemAct[b2]==act);}
+static void ct_mem_seed(CtBrain *s){int t,j;ct_mem_load();t=sMemHurt[0]+sMemHurt[1]+sMemHurt[2];
+ if(t<10)return;for(j=0;j<3;j++)s->hurtBy[j]=(int)((long long)sMemHurt[j]*10/t);}
+static void ct_mem_end_fight(void){int k;
+ if(!sMemDirty)return;sMemDirty=0;
+ for(k=0;k<3;k++)sMemHurt[k]=sMemHurt[k]*9/10;for(k=0;k<CT_MEM_ACTS;k++)sMemCnt[k]=sMemCnt[k]*9/10;
+ ct_mem_save();}
+static void ct_brain_reset(void){int i;static const CtBrain z;ct_mem_end_fight();for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -690,6 +760,8 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
      sEnemyActionRepeat[i] = 0;
     }
     sEnemyLastAction[i] = eAct;
+    {int hum=Port_TargetHuman(tgt)&&ct_mem_on();if(hum&&BtlAct_IsTechniqueId(eAct))ct_mem_note_act(eAct);
+     if(hum&&ct_mem_habit(eAct)&&sEnemyActionRepeat[i]>0)sEnemyActionRepeat[i]++;} /* Round 16: a known habit is read one repeat sooner */
     if(BtlAct_IsTechniqueId(eAct) && sCpuAnticipateCooldown[i] == 0){
      int lvl=ct_level(i);
      int extreme=((lvl>=24||ct_md(i))&&Port_Setting("cpu_bt4_extreme",1));
@@ -1311,7 +1383,9 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  {int emax=ct_read(eg,4);s->eHpPct=emax>0?(int)((long long)eg->health*100/emax):100;}
  if(s->tgt!=tgt||!s->sensed){
   s->tgt=tgt;s->eAct=s->eLastAct=ea;s->d=s->lastD=d;s->closing=0.0f;s->winKind=0;s->eChara=em->chara;s->defSeenAct=-1;
-  for(k=0;k<4;k++)s->foeEvade[k]=0;s->sensed=1;return;
+  for(k=0;k<4;k++)s->foeEvade[k]=0;s->sensed=1;
+  if(Port_TargetHuman(tgt)&&ct_mem_on()&&!s->hurtBy[0]&&!s->hurtBy[1]&&!s->hurtBy[2])ct_mem_seed(s); /* Round 16 */
+  return;
  }
  la=s->eAct;s->eLastAct=la;s->eAct=ea;s->lastD=s->d;s->d=d;s->closing=s->lastD-d;
  if(ct_is_down(ea)&&!ct_is_down(la))s->eDownAt=now;
@@ -1320,6 +1394,7 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  if(s->lastHp>g->health&&max>0&&(long long)(s->lastHp-g->health)*100>=max){
   int cls=(ct_melee_act(ea)||ct_melee_act(la))?0:(BtlAct_IsTechniqueId(ea)||BtlAct_IsTechniqueId(la))?1:2,j;
   if(++s->hurtBy[cls]>40)for(j=0;j<3;j++)s->hurtBy[j]/=2;
+  if(Port_TargetHuman(tgt)&&ct_mem_on())ct_mem_note_hurt(cls); /* Round 16: remembered between fights */
  }
  s->lastHp=g->health;
  /* punish windows */
@@ -1553,6 +1628,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  mp=Port_ActorEffectivePower(i);ep=(tgt>=0&&tgt<CT_N)?Port_ActorEffectivePower(tgt):0;
  if(s->eHpPct<=25&&s->hpPct>=s->eHpPct)plan=3;
  else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
+ else if(tgt>=0&&mp>0&&ep>=mp*2&&s->hpPct<=60&&s->hpPct<s->eHpPct+15&&!ct_can_reach_power(c,ep))plan=4; /* Round 16: outclassed, no form left: play it safe, wait for openings */
  else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&ep<=mp*2&&s->hpPct>=35&&!ct_can_reach_power(c,ep)&&!ct_outnumbered(i))plan=2; /* bait only 1v1, a moderate gap, and no form reaches the foe */
  else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||s->hpPct>=s->eHpPct+20)plan=1;
  /* Round 11: team play. An ally that is charging, or badly hurt, under the same foe's pressure: press that foe so
