@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "mod_r26_roster.h"
 #define SX_FIRST_ID 523
 #define SX_LAST_ID  619
 #define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 97: tokens SX_R() span 129..225 */
@@ -185,6 +186,7 @@ static inline int sx_has_new_form(int source) {
 
 static inline int sx_resolve(int source, int target) {
     if (target < 0 || target == 255) return -1;
+    { int r26 = r26_resolve(source, target); if (r26 >= 0) return r26; } /* round 26 roster (mod_r26_roster.h) */
     if (sx_find(source) == NULL) {
         if (!sx_has_new_form(source)) return -1;
         /* Only resolve the exact SX_R(X) token(s) authored for this non-sx source;
