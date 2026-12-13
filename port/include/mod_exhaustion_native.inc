@@ -1093,6 +1093,20 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         if (red > 55) red = 55;
         amount = (int)((long long)amount * (100 - red) / 100);
     }
+    /* Round 26: Ultra Instinct dodge (Goku Instinto Dominado B25 212, Goku UI Definitivo B25 236; the angels of the
+       round 26 roster will join this list): every 5th hit taken is dodged (no damage, vanish behind the attacker).
+       Counted per side, not random, so online play and replays stay in step. Setting ui_dodge (default on). */
+    if (dm && amount > 0 && Port_Setting("ui_dodge", 1)) {
+        int un = Port_IsBeta25() ? dm->chara : ((dm->chara >= 330 && dm->chara <= 417) ? dm->chara - 165 : -1);
+        if (un == 212 || un == 236) {
+            static int sUiHits[12];
+            if (++sUiHits[defSide] % 5 == 0) {
+                amount = 0;
+                BtlAct_Request(dc, 36); /* 0x24: vanish behind the attacker */
+                fprintf(stderr, "bt3: ui dodge: chara%d side%d\n", dm->chara, defSide);
+            }
+        }
+    }
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
         int isAttacking = (act >= 0x30 && act <= 0xB0);
