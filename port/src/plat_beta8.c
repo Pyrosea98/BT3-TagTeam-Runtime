@@ -412,7 +412,8 @@ int Port_Beta8HudCostume(int chara, int costume) {
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
     costume = b8_model_costume_premap(chara, costume);
-    if (chara == 727) { chara = 96; costume = 0; } /* round 27: Mecha Freezer (100%) = the stock model */
+    if (chara == 727) { chara = 96; costume = 0; }
+    if (chara == 277) costume = 0; /* round 27: Raichi's six versions share the model */ /* round 27: Mecha Freezer (100%) = the stock model */
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
     { int sxId = sx_file_id(chara, costume, damaged, kind); if (sxId >= 0) return sxId; }
@@ -2873,12 +2874,14 @@ if((c>=48&&c<=50)&&slot>=0&&slot<3)return 1;
 if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
 if(c==60&&slot>=0&&slot<4)return 1;
+if(c==277&&slot>=0&&slot<6)return 1;
 if(c==121&&slot>=0&&slot<5)return 1;
 if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<3)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==524&&costume==2)return "Ginyu"; /* round 27: Tagoma Traje 3 */
+ if(chara==277&&costume>=0&&costume<6){extern const char*Port_LycheeVersionLabel(int);return Port_LycheeVersionLabel(costume);}
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
  if(chara==806&&costume==4)return es?"Hasta la 5a forma":"Up to the 5th form";
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}

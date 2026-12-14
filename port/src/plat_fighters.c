@@ -940,7 +940,7 @@ static const char *const kB25StockPowers[] = {
 static const char *costume_power_override(int chara, int costume) {
     const CostumeVariantEntry *cv = cv_find(chara, costume);
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
-    if (chara == 277) return "100MM"; /* round 27: Raichi inside Hatchiyack's dome (stands SSJ2/SSJ3 hits; offence cut in mod_exhaustion_native.inc) */
+    if (chara == 277) return "86"; /* round 27: Raichi reads (and hits) as 86 units; his defence is Port_LycheeDefensePower */
     if ((chara == 91 && costume != 2) || chara == 435) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own */
     if (chara == 443 && costume == 2) return "400B";
     if (chara == 60 && costume == 1) return "60B";
@@ -1014,7 +1014,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         int cvhp = cv_hp_override(chara, costume);
         if (cvhp > 0) return cvhp;
     }
-    if (chara == 277) return 500000; /* round 27: Dr. Lychee / Raichi inside Hatchiyack's dome */
+    if (chara == 277) { extern int Port_LycheeHealth(int); return Port_LycheeHealth(costume); } /* round 27: per version */
     if (chara == 443 && costume == 2) return 650000;
     if (chara == 60 && costume == 1) return 650000;
     if (chara == 60 && costume == 2) return 750000;
@@ -1114,6 +1114,12 @@ static long long chara_power_value(int chara, int costume) {
         value = chara >= 0 && chara < NAME_COUNT ? sPowerLabels[chara] : NULL;
     }
     return power_field_value(value, chara, costume);
+}
+
+/* Round 27: Raichi's defence power, by version (Traje 1..6: 100MM, 10MM, 2B, 20B, 200B, 500B). */
+long long Port_LycheeDefensePower(int costume) {
+    extern const char *Port_LycheeVersionLabel(int);
+    return power_field_value(Port_LycheeVersionLabel(costume), 277, costume);
 }
 
 long long Port_CharaPowerValue(int chara, int costume) {

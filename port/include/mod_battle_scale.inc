@@ -80,7 +80,7 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
  strength=mode==-1?bt_dragon_form_factor(a,m->chara,m->costume):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_WorldFinalPower(rank,Port_CharaPowerValue(m->chara,m->costume)),mode);
  {
   float hpScale=1.f;
-  if(mode==2){
+  if(mode==2&&m->chara!=277){ /* round 27: Raichi's version health is defence only */
    int hpMax=*(const int*)((const unsigned char*)m+0x44);
    if(hpMax>60000)hpScale=powf((float)hpMax/60000.f,0.85f);
   }

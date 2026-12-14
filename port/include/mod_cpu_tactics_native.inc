@@ -394,6 +394,7 @@ static int ct_safe_window(int who,int tgt){
 /* Attack by distance (replaces the old 39/40 placeholders, 0x25..0x2A being air recovery): close, a rush combo
    (RUSH pressed 3..6 times); mid, rush dash 0x34 then RUSH presses; far, vanish attack 0x2B or a charged blast. */
 static int ct_attack(BtlActJChr *c,int who,float d2){
+ {BtlActJMember *am=BtlMember_GetActive(c);if(am&&am->chara==277)return 0;} /* round 27: Raichi never attacks */
  BtlActJGauge *g=BtlMember_GetActiveGauge(c);int ki=g?ct_read(g,12):0;
  if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);return 1;}BtlAct_SetQueue(c,0,0x34);return 1;}
  if(d2<=45.0f*45.0f){BtlAct_SetQueue(c,0,0x34);ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0xA72u,4),8);ct_note(who,0x34);return 1;}
@@ -1536,6 +1537,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   int wg,wv,wsd,r,done=0;
   if(!ct_melee_act(ea)||s->d>14.0f)return;
   if(ct_md(i)){wg=55;wv=30;wsd=15;}else{wg=60;wv=10+5*ct_band(i);wsd=40-wv;}
+  if(cid==277){wg=60;wv=40;wsd=0;} /* Raichi: guard or vanish, nothing else */
   if(charAi){
    if(ct_is_hakai(cid))wg=wg*7/10;                                   /* gods of destruction trade blows */
    if(!Port_IsBeta25()&&cid==601){wg/=2;wv*=2;}                       /* Vados relies on evasion */
@@ -1644,8 +1646,12 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  }
  /* Round 27: Dr. Lychee / Raichi fights from inside Hatchiyack's dome: no brawling, he keeps away (backs off and
     dodges out) whenever the target closes in; his ghosts do the fighting. */
- if(cid==277&&s->d<25.0f&&ct_due(s->charCd)&&ct_free(c,i)){
-  if(ct_queue(c,i,ki>=CT_KI_RESERVE?0x20:0x1B))s->charCd=now+ct_jit(i,0x277u,45);return;
+ if(cid==277){
+  if(!ct_due(s->charCd)||!ct_free(c,i))return;
+  if(ct_threat(i)&&s->d<16.0f){ct_guard(c,i,18,40,0);s->charCd=now+ct_jit(i,0x277u,25);return;}          /* block what comes */
+  if(s->d<45.0f){if(ct_queue(c,i,ki>=CT_KI_RESERVE?0x20:0x1B))s->charCd=now+ct_jit(i,0x278u,40);return;} /* slip away */
+  if(ki<60000&&s->d>60.0f&&ct_charge(c,i,40,80,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0)){s->charCd=now+30;return;}
+  s->charCd=now+20;return; /* never attacks: his ghosts fight */
  }
  if(Port_IsBeta25())return;
  /* Bergamo: becomes the giant once the stacks pass the threshold or his HP drops under half. */
@@ -1774,6 +1780,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  if((s->trait&CT_TR_PROUD)&&s->moodState<0){da+=15;dc-=15-s->mood/6;}
  s->aggr=s->baseAggr+da;if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;
  s->caution=s->baseCaution+dc;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
+ if(m&&m->chara==277){plan=2;s->aggr=10;s->caution=90;} /* round 27: Raichi only survives */
  if(plan!=s->plan){s->plan=plan;fprintf(stderr,"bt3: cpu plan: actor%d -> %s (hp %d%% vs %d%%)\n",i,names[plan],s->hpPct,s->eHpPct);}
 }
 static void ct_brain_tick(void){
