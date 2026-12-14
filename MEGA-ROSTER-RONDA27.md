@@ -78,6 +78,16 @@ English summary below.
 ### XXI Traje 7 (27u)
 - **"20 B Mec. Raichi Full Total"**: igual que el Traje 6 (20 B, 800.000 de vida, todo el catálogo), pero sus fantasmas llegan hasta el nivel 6, los dioses de Super, con el mismo tope que el Raichi de 500 B. Lleva el 75 % de vida y hasta 6 a la vez.
 
+### Economía del odio (27v, Raichi y XXI)
+Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: primero lo tantea con fantasmas, luego lo desgasta con la raza Saiyan y guarda a Broly y a los más fuertes para el final.
+- **Coste por nivel**: invocar cuesta 6 / 10 / 16 / 24 / 32 / 40 de odio (niveles 1 a 6). Antes costaba siempre 20.
+- **Morralla**: el elenco lleva 1 o 2 fantasmas baratos de nivel bajo. Si el rival es Saiyan, prefiere Saiyans.
+- **Golpe**: saca al fantasma más fuerte cuando el rival está desgastado (menos del 60 % de vida, o acaba de perder una transformación, o Raichi está por debajo del 40 %) o cuando el odio está casi lleno.
+- **Reserva**: si tiene un fantasma fuerte y el rival está entero, lo guarda. Mientras, solo saca morralla y deja odio suficiente para pagarlo.
+- **Desgaste**: si nada de lo que tiene puede con el rival, saca fantasmas baratos para hacerle gastar ki y tiempo.
+- **Vuelta**: un fantasma de nivel 4 o más que cae tarda 40 s en volver; el resto, 20 s.
+- La oleada inicial y la emergencia siguen siendo gratis. El log indica el modo de cada invocación (strike / reserve / attrition).
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -105,3 +115,4 @@ English summary below.
   - No "no usable slot" log spam for fighters without forms.
   - The Namekian regeneration is now visible in the logs.
 - **XXI Traje 7 "20 B Raichi mech. Full Total" (27u)**: Traje 6 with ghosts up to level 6 (the gods), capped like Raichi 500B.
+- **Hate economy (27v)**: summon cost by level (6..40), 1-2 fodder ghosts in the cast, strike / reserve / attrition modes, strong ghosts re-form in 40 s.

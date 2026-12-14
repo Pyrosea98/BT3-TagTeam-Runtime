@@ -33,16 +33,28 @@
    the Multiverse. He fights the way he does in the comic (ct_plan): patient behind his thralls, he strikes himself
    to finish a weakened rival or once nobody of his stands. No Hatchiyack dome: he takes his damage. */
 
+/* Round 27: the hate economy (DB Multiverse: against Vegeta U.13 Raichi tests him with the Frost demons, throws the
+   whole Saiyan race at him "as planned, I haven't used my strongest ghosts yet", and only then Broly; "Hatred is an
+   energy I can manage freely"; Broly "cannot be summoned again anytime soon").
+   - A summon costs hate by level: 6 / 10 / 16 / 24 / 32 / 40 (levels 1..6).
+   - The cast keeps 1-2 fodder ghosts (the lowest levels, Saiyans against Saiyans) on top of the ones that answer the rival.
+   - Strike: the strongest ready ghost once the rival is worn (under 60% health, or just dropped a form, or Raichi
+     under 40%) or the hate is near full, and he can pay it.
+   - Reserve: a strong ghost (half the rival or more) waits for that moment; meanwhile only fodder, and only with
+     the reserve still covered.
+   - Attrition: when nothing of his can answer the rival, cheap ghosts wear him down (ki, stamina, time).
+   - A level 4+ ghost who fell needs 40 s to re-form (20 s the rest). The opening wave and the emergency are free. */
 #include <time.h>
 int Port_FusionConsumedActor(int who);
 long long Port_LycheeDefensePower(int costume); /* plat_fighters.c */
 #define LG_MAX 14
-typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
+typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
 static LgGhost sLg[LG_MAX];
 static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
+static long long sLgRivPow[16]; static int sLgWornAt[2]; /* round 27: a rival who dropped a form is worn out for a while */
 
 /* Raichi's versions: costume -> label, health, top catalogue level, ghost health %, frames between calls, standing cap */
 typedef struct LgVersion { const char *power; int health, maxLevel, ghostHp, respite, standing; } LgVersion;
@@ -231,7 +243,7 @@ static void lg_setup(void) {
     for (k = 0; k < owners; k++) {
         const LgVersion *ver = ownerKind[k] ? lg_xxi_version(ownerCostume[k]) : lg_version(ownerCostume[k]);
         long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
-        int verIdx, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT], rolled[LG_CAT];
+        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT], rolled[LG_CAT];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
             int slot = MS_RootSlot(&sMsPlan, i), side = slot >= 0 ? MS_Side(&sMsPlan, slot) : -1;
@@ -279,9 +291,11 @@ static void lg_setup(void) {
         ceiling = ownPow * 3; /* nothing far above his own version */
         if (ownerKind[k] && verIdx == 6) ceiling = Port_LycheeDefensePower(5) * 3; /* XXI Full Total: the gods, as Raichi 500B */
         topMax = (want + 2) / 3;
+        fodder = want >= 6 ? 2 : want >= 4 ? 1 : 0; /* round 27: cheap ghosts for the attrition */
+        main = want - fodder;
         while (picked < want && sLgN < LG_MAX) {
-            int best = -1, bestScore = -1000000, bestCostume = 0;
-            aimAt = (picked * 3 >= want * 2 && rivalTop > rival) ? (rivalTop < ceiling ? rivalTop : ceiling) : rival;
+            int best = -1, bestScore = -1000000, bestCostume = 0, isFodder = picked >= main;
+            aimAt = (picked * 3 >= main * 2 && rivalTop > rival) ? (rivalTop < ceiling ? rivalTop : ceiling) : rival;
             long long bestPower = 0;
             for (i = 0; i < LG_CAT; i++) {
                 const LgEntry *e = &kLgCatalog[i];
@@ -294,6 +308,12 @@ static void lg_setup(void) {
                 if (costume < 0) continue;
                 pw = Port_CharaPowerValue(e->chara, costume);
                 if (pw <= 0 || pw > ceiling) continue;
+                if (isFodder) { /* the lowest levels, weaker than the rival; Saiyans against Saiyans (nostalgia) */
+                    if (pw > rival) continue;
+                    score = 1000 - e->level * 220 + (saiyans && e->squad == SQ_SAIYAN ? 180 : 0) + (int)(lg_rand() % 160u);
+                    if (score > bestScore) { bestScore = score; best = i; bestPower = pw; }
+                    continue;
+                }
                 score = 1000 - lg_gap(pw, aimAt) * 3;                                  /* answers the rival */
                 if (pw * 10 >= aimAt * 3 && pw * 10 <= aimAt * 15) score += 300;      /* inside the band */
                 if (ownerKind[k]) { if (lg_janemba(e->chara)) score += 600; else if (lg_multiverse(e->chara)) score += 220; } /* XXI: Janemba, then his Multiverse */
@@ -317,6 +337,7 @@ static void lg_setup(void) {
                 g->chara = kLgCatalog[best].chara; g->costume = bestCostume; g->level = kLgCatalog[best].level;
                 g->owner = ownerActor[k]; g->power = Port_CharaPowerValue(g->chara, bestCostume);
                 if (g->power <= 0) g->power = bestPower;
+                g->fodder = isFodder;
             }
             squadCount[kLgCatalog[best].squad]++;
             if (kLgCatalog[best].level >= ver->maxLevel - 1 && kLgCatalog[best].level >= 3) topCount++;
@@ -335,7 +356,7 @@ void Port_LycheeGhostRoundReset(void) {
     int i;
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
-    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
+    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
     for (i = 0; i < 16; i++) sLgForm[i] = -1;
@@ -404,6 +425,38 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
     return 1;
 }
 
+/* Parked, or fallen long enough ago: 20 s, 40 s for level 4 and up ("cannot be summoned again anytime soon"). */
+static int lg_ready(const LgGhost *g) {
+    if (g->state == 1) return 0;
+    if (g->state == 2 && (!g->downAt || sLgFrame - g->downAt < (g->level >= 4 ? 2400 : 1200))) return 0;
+    return 1;
+}
+static int lg_cost(const LgGhost *g) { static const int c[7] = {60, 60, 100, 160, 240, 320, 400}; return c[g->level >= 0 && g->level <= 6 ? g->level : 6]; }
+/* The strongest ready ghost (the strike) and the cheapest (fodder first: the attrition). */
+static int lg_pick_strong(int k) {
+    int i, best = -1;
+    long long bp = -1;
+    for (i = 0; i < sLgN; i++) {
+        LgGhost *g = &sLg[i];
+        long long v;
+        if (g->owner != sLgOwner[k] || !lg_ready(g)) continue;
+        v = g->power - g->power / 20 * g->reforms;
+        if (v > bp) { bp = v; best = i; }
+    }
+    return best;
+}
+static int lg_pick_cheap(int k) {
+    int i, best = -1, bs = 1 << 30;
+    for (i = 0; i < sLgN; i++) {
+        LgGhost *g = &sLg[i];
+        int s;
+        if (g->owner != sLgOwner[k] || !lg_ready(g)) continue;
+        s = (g->fodder ? 0 : 1000) + g->level * 100 + g->calls * 30 + (int)(lg_rand() % 50u);
+        if (s < bs) { bs = s; best = i; }
+    }
+    return best;
+}
+
 /* The ghost that best answers `aim` among the parked ones (fresh first) and the fallen ready to re-form. */
 static int lg_pick(int k, long long aim) {
     int i, best = -1, bestGap = 1 << 30;
@@ -411,7 +464,7 @@ static int lg_pick(int k, long long aim) {
         LgGhost *g = &sLg[i];
         int gap;
         if (g->owner != sLgOwner[k]) continue;
-        if (g->state == 1 || (g->state == 2 && (sLgFrame - g->downAt < 1200 || !g->downAt))) continue;
+        if (!lg_ready(g)) continue;
         gap = lg_gap(g->power, aim) + (g->state == 2 ? 60 + 40 * g->reforms : 0)
             + 45 * g->calls + (int)(lg_rand() % 70u) /* round 27: fresh faces first, a random part, so a rematch varies */
             - (sLgKind[k] && lg_janemba(g->chara) && !g->calls ? 400 : 0); /* XXI sends Janemba first */
@@ -436,6 +489,7 @@ void Port_LycheeGhostTick(void) {
         const LgVersion *ver = lg_owner_version(k);
         int owner = sLgOwner[k], hp = lg_hp(owner), hpMax = lg_hpmax(owner), standing = 0, saiyans = 0, rivals = 0, threat = -1, desired, hpPct;
         long long rival = 0, mine = 0, aim;
+        int rivalHp = 100;
         float best = 1e30f, *op;
         void *oc = BtlChar_Get(owner);
         op = oc ? (float *)BtlChar_GetPos(oc) : NULL;
@@ -453,7 +507,10 @@ void Port_LycheeGhostTick(void) {
             c = lg_chara(i);
             rivals++;
             if (lg_saiyan(c)) saiyans++;
-            { long long pw = lg_power(i); if (pw > rival) rival = pw; }
+            { long long pw = lg_power(i);
+              if (pw > rival) { rival = pw; rivalHp = lg_hpmax(i) > 0 ? lg_hp(i) * 100 / lg_hpmax(i) : 100; }
+              if (sLgRivPow[i] > 0 && pw * 10 < sLgRivPow[i] * 6) sLgWornAt[k] = sLgFrame; /* dropped a form: worn out */
+              sLgRivPow[i] = pw; }
             if (sLgForm[i] >= 0 && c != sLgForm[i]) sLgHate[k] += lg_saiyan(c) ? 150 : 100; /* a rival changed form */
             sLgForm[i] = c;
             if (op) {
@@ -502,11 +559,28 @@ void Port_LycheeGhostTick(void) {
             if (pick >= 0 && lg_summon(k, pick, 0, "emergency")) { sLgEmergAt[k] = sLgFrame; sLgNextAt[k] = sLgFrame + ver->respite; }
             continue;
         }
-        if (standing < desired && sLgHate[k] >= 200 && sLgFrame >= sLgNextAt[k]) {
-            int pick = lg_pick(k, aim);
-            char why[96];
-            snprintf(why, sizeof(why), "hate %d, %d/%d standing, ghosts %lld vs rival %lld", sLgHate[k] / 10, standing, desired, mine, rival);
-            if (pick >= 0 && lg_summon(k, pick, standing, why)) { sLgHate[k] -= 200; sLgNextAt[k] = sLgFrame + ver->respite; }
+        if (standing < desired && sLgFrame >= sLgNextAt[k]) {
+            int top = lg_pick_strong(k), worn = rivalHp <= 60 || (sLgWornAt[k] && sLgFrame - sLgWornAt[k] < 600) || hpPct < 40;
+            int pick = -1, cost = 0, reserve = 0;
+            const char *mode = "";
+            char why[128];
+            if (top >= 0 && (worn || sLgHate[k] >= 900) && sLgHate[k] >= lg_cost(&sLg[top])) { pick = top; mode = "strike"; }
+            else if (top >= 0 && sLg[top].power * 2 >= rival && !worn) {
+                reserve = lg_cost(&sLg[top]); /* a strong ghost waits for the right moment: only fodder, the reserve kept */
+                pick = lg_pick_cheap(k);
+                if (pick == top || (pick >= 0 && sLgHate[k] < reserve + lg_cost(&sLg[pick]))) pick = -1;
+                mode = "reserve";
+            } else {
+                pick = lg_pick(k, aim); /* nothing answers him: the attrition, cheap first when the best is hopeless */
+                if (pick >= 0 && sLg[pick].power * 20 < rival) pick = lg_pick_cheap(k);
+                mode = "attrition";
+            }
+            if (pick >= 0) cost = lg_cost(&sLg[pick]);
+            if (pick >= 0 && sLgHate[k] >= cost) {
+                snprintf(why, sizeof(why), "%s: hate %d (cost %d%s), %d/%d standing, rival %lld at %d%%", mode, sLgHate[k] / 10, cost / 10,
+                         reserve ? ", strong one in reserve" : "", standing, desired, rival, rivalHp);
+                if (lg_summon(k, pick, standing, why)) { sLgHate[k] -= cost; sLgNextAt[k] = sLgFrame + ver->respite; }
+            }
         }
     }
 }
