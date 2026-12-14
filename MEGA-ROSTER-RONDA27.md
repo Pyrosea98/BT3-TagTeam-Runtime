@@ -108,6 +108,12 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Morralla más variada**: antes salían casi siempre Abo y Kado; ahora entran más fantasmas de nivel 1 y 2.
 - **Rendimiento**: cada 10 s se mide la velocidad real del combate. Va a 30 fotogramas por segundo (fps); si baja de 26, se queda un fantasma menos en pie (hasta 2 menos), y se recupera al volver a 29. El log lo indica con "lychee perf".
 
+### Tope de luchadores en el campo (27ab)
+- **Diagnóstico** con las mediciones del log: en un 1 contra 1, con 2–3 fantasmas en pie, el combate iba a 28–30 fotogramas por segundo (fps). En un 1 contra 2, con 4 fantasmas en pie (7 luchadores activos), bajaba a 18–22 fps. Los fantasmas que esperan escondidos apenas pesan.
+- **Tope de luchadores activos en el campo** (ajuste `lychee_field_max`, 6 por defecto). Cuenta a todos los equipos, incluidos Raichi o XXI. Los fantasmas ocupan las plazas que sobran: 4 en un 1 contra 1 y 3 en un 1 contra 2. La oleada inicial también lo respeta.
+- **Retirada.** Si el combate va lento y hay más fantasmas en pie de los que tocan, Raichi retira uno cada 10 s, empezando por la morralla gastada, y recupera la mitad del odio que le costó (en el manga pide retirar a Broly).
+- **Arreglo.** Con rivales de poder gigantesco (5e18), la comprobación de "subida de poder" se desbordaba y la vida del rival salía en negativo.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -141,3 +147,4 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27y**: a rival surge (fusion or form, more than 3x) makes the strong ghosts wait 30 s while fodder wears him down; ghosts come in with full blast stocks; Barbarian keeps only Traje 1.
 - **27z**: crash fix: ghosts no longer get full blast stocks on summon (a fresh ghost fired a super and crashed in BtlAct_SuperBeamHandler); a Namekian ghost gets 4 stocks only when it wants its regeneration.
 - **27aa**: Abo and Kado (look-alikes) are never cast together; more varied fodder; a perf guard measures fight fps every 10 s and stands up to 2 fewer ghosts below 26 fps.
+- **27ab**: field cap `lychee_field_max` (default 6 active fighters, every team, Raichi/XXI included); when slow and over the mark one ghost is called back every 10 s (half its hate kept); overflow-safe surge test at 5e18.

@@ -54,7 +54,7 @@ static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
-static long long sLgPerfT0; static int sLgPerfCut;
+static long long sLgPerfT0; static int sLgPerfCut, sLgRoom[2] = {6, 6}, sLgRecallAt[2];
 static long long sLgRivPow[16]; static int sLgWornAt[2], sLgSurgeAt[2]; /* round 27: a rival who fused or transformed far up */ /* round 27: a rival who dropped a form is worn out for a while */
 
 /* Raichi's versions: costume -> label, health, top catalogue level, ghost health %, frames between calls, standing cap */
@@ -375,7 +375,7 @@ void Port_LycheeGhostRoundReset(void) {
     int i;
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
-    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
+    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
     for (i = 0; i < 16; i++) sLgForm[i] = -1;
@@ -565,9 +565,9 @@ void Port_LycheeGhostTick(void) {
             rivals++;
             if (lg_saiyan(c)) saiyans++;
             { long long pw = lg_power(i);
-              if (pw > rival) { rival = pw; rivalHp = lg_hpmax(i) > 0 ? lg_hp(i) * 100 / lg_hpmax(i) : 100; }
-              if (sLgRivPow[i] > 0 && pw * 10 < sLgRivPow[i] * 6) { sLgWornAt[k] = sLgFrame; sLgSurgeAt[k] = 0; } /* dropped a form (or defused): worn out */
-              if (sLgRivPow[i] > 0 && pw > sLgRivPow[i] * 3 && pw > sLgPow[k] / 20) { /* fused or transformed far up */
+              if (pw > rival) { rival = pw; rivalHp = lg_hpmax(i) > 0 ? (int)((long long)lg_hp(i) * 100 / lg_hpmax(i)) : 100; if (rivalHp < 0) rivalHp = 0; if (rivalHp > 100) rivalHp = 100; }
+              if (sLgRivPow[i] > 0 && pw / 6 < sLgRivPow[i] / 10) { sLgWornAt[k] = sLgFrame; sLgSurgeAt[k] = 0; } /* dropped a form (or defused): worn out */
+              if (sLgRivPow[i] > 0 && pw / 3 > sLgRivPow[i] && pw > sLgPow[k] / 20) { /* fused or transformed far up (no overflow at 5e18) */
                   if (!sLgSurgeAt[k] || sLgFrame - sLgSurgeAt[k] > 900)
                       fprintf(stderr, "bt3: lychee director: actor%d surges %lld -> %lld: the strong ghosts wait, fodder wears him down\n", i, sLgRivPow[i], pw);
                   sLgSurgeAt[k] = sLgFrame;
@@ -601,14 +601,43 @@ void Port_LycheeGhostTick(void) {
             if (threat >= 0 && (best < 50.0f * 50.0f || sLgFrame - sLgHurtAt[k] < 90)) gPortTarget[g->actor] = threat; /* defend Raichi */
         }
         if (sLgFrame % 30) continue; /* the director decides twice a second */
+        { /* Round 27: the fighters on the field (every team, Raichi included) are what slows the game (1 vs 2 with four
+             ghosts: 18-22 fight fps). `lychee_field_max` (default 6) bounds them; the ghosts get what is left. */
+            int q, active = 0, fieldMax = Port_Setting("lychee_field_max", 6);
+            if (fieldMax < 3) fieldMax = 3;
+            for (q = 0; q < n; q++) { void *qc = BtlChar_Get(q); if (qc && lg_hp(q) > 0 && !Port_FusionConsumedActor(q)) active++; }
+            sLgRoom[k] = fieldMax - (active - standing);
+            if (sLgRoom[k] < 1) sLgRoom[k] = 1;
+        }
         desired = rivals * 2 + (hpPct < 50) + (hpPct < 25);
         if (desired > ver->standing) desired = ver->standing;
-        if (sLgPerfCut) { desired -= sLgPerfCut; if (desired < 2) desired = 2; } /* the game is slowing down */
+        if (sLgPerfCut) { desired -= sLgPerfCut; if (desired < 1) desired = 1; } /* the game is slowing down */
+        if (desired > sLgRoom[k]) desired = sLgRoom[k];
+        /* Slow and over the mark: he calls one back (DB Multiverse: "call back Broly"), the spent fodder first, and keeps
+           half its hate. One every 10 s. */
+        if (sLgPerfCut && standing > desired && sLgFrame - sLgRecallAt[k] >= 300) {
+            int q, back = -1, bs = 1 << 30;
+            for (q = 0; q < sLgN; q++) {
+                LgGhost *g = &sLg[q];
+                int s;
+                if (g->owner != owner || g->state != 1 || lg_hp(g->actor) <= 0) continue;
+                s = (g->fodder ? 0 : 1000) + g->level * 100 + (lg_hpmax(g->actor) > 0 ? (int)((long long)lg_hp(g->actor) * 100 / lg_hpmax(g->actor)) : 100);
+                if (s < bs) { bs = s; back = q; }
+            }
+            if (back >= 0) {
+                lg_park(&sLg[back]); sLg[back].downAt = 0;
+                sLgHate[k] += lg_cost(&sLg[back]) / 2; if (sLgHate[k] > 1000) sLgHate[k] = 1000;
+                sLgRecallAt[k] = sLgFrame;
+                fprintf(stderr, "bt3: lychee director: ghost %d (actor%d) called back to spare the field (%d standing, mark %d)\n", sLg[back].chara, sLg[back].actor, standing, desired);
+                continue;
+            }
+        }
         aim = rival * (6 + sLgHate[k] / 150 + (hpPct < 40 ? 3 : 0)) / 10; /* 0.6x .. 1.3x the strongest rival */
         if (aim > rival * 13 / 10) aim = rival * 13 / 10;
         if (!sLgOpened[k]) {
             if (sLgFrame >= 45) {
                 int wave = 1 + (saiyans > 0) + (rivals > 1) + (rival > sLgPow[k]), done = 0, pick;
+                if (wave > sLgRoom[k]) wave = sLgRoom[k];
                 if (wave > ver->standing) wave = ver->standing;
                 sLgOpened[k] = 1;
                 while (done < wave && (pick = lg_pick(k, aim)) >= 0 && lg_summon(k, pick, standing + done, "opening wave")) done++;
