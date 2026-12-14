@@ -131,6 +131,11 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
   - Guarda cuánto aguanta en pie cada fantasma. Los que duran se eligen un poco más y los que caen enseguida, un poco menos.
 - **Trajes**: Cooler (U.8) Forma Final y Shisame se quedan con los trajes 1 y 2.
 
+### Congelamiento en las líneas de los disparos (27ae)
+- El juego se quedó colgado al 100 % de CPU unos segundos después de la oleada inicial. Al muestrear el proceso colgado, el hilo estaba siempre dentro de `EftShotFx_SpawnBodyLines`, las líneas de velocidad que se dibujan sobre el cuerpo de un luchador.
+- El efecto recorre cada segmento del cuerpo, de hueso a hueso, en pasos pequeños. Con un hueso en una posición disparatada (un cuerpo recién invocado, teletransportado o deformado), el número de pasos era gigantesco.
+- Ahora hay un máximo de 64 pasos por segmento en los tres efectos de este tipo (líneas del cuerpo, columna del vanish y anillos). Un cuerpo normal necesita muy pocos, así que en las peleas normales no cambia nada.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -167,3 +172,4 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27ab**: field cap `lychee_field_max` (default 6 active fighters, every team, Raichi/XXI included); when slow and over the mark one ghost is called back every 10 s (half its hate kept); overflow-safe surge test at 5e18.
 - **27ac**: squads (the opening wave and a strike bring squadmates), the all-out charge (3+ standing and the rival worn: 6 s on the strongest rival, 20 s apart), ghosts spread over several rivals; guarding Raichi first. Within the field cap and the hate economy.
 - **27ad**: crash fix (a ghost called back mid-assist: BtlObjHit_BuildVolumes), call-back only at rest and 15 s without summons after it; destroyed ghosts do not return while fresh ones remain (60/90 s after); bt3_lychee_memory.txt learns fps per fighters on the field (lychee_field_max=0 means learned) and how long each ghost stands; Cooler U.8 Final Form and Shisame keep Trajes 1-2.
+- **27ae**: freeze fix: EftShotFx_SpawnBodyLines (and the two row effects) stepped bone to bone by `dist / spacing`; a bone far off gave billions of steps. 64 steps at most.
