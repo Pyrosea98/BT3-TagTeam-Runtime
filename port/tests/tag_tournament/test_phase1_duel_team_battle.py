@@ -33,6 +33,7 @@ extern "C" long MenuLabels_Unpack(const unsigned char *, size_t, unsigned char *
 extern "C" int PortA11y_Utf8(char *out, int cap, const uint16_t *str) { (void)str; if (out && cap > 0) out[0] = 0; return 0; }
 extern "C" int Port_ModesFight(void) { return 0; }
 extern "C" int Port_ModesCount(void) { return 0; }
+extern "C" int Port_CpuFormTier(int,int*f,int*t){*f=0;*t=-1;return 0;}
 extern "C" const char *Port_ModesName(int) { return "Team Battle"; }
 extern "C" int Port_FilePath(int,int,const char*,char *out,int size){snprintf(out,size,"fixture.bin");return 1;}
 extern "C" void *Port_LowAlloc(size_t n){return calloc(1,n);}

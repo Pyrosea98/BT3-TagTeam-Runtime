@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(r"C:\BT3-Native")
 INC = ROOT / "runtime" / "port" / "include"
 FIRST, LAST = 624, 808
-SKIP = {728, 782, 807, 781, 804, 733, 759, 805}  # + Lumaca, Freezer U.8 5a forma (26i); Freezer 5a forma, Bujin and Bido repeats (27)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
+SKIP = {728, 782, 807, 781, 804, 733, 759, 805, 793, 794}  # round 27: Gryll and his copy removed;  # + Lumaca, Freezer U.8 5a forma (26i); Freezer 5a forma, Bujin and Bido repeats (27)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
 UNIT = {"": 1, "M": 1e6, "MM": 1e9, "B": 1e12, "T": 1e18}
 
 

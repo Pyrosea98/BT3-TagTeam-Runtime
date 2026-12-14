@@ -157,8 +157,6 @@ case 789:*family=765;*tier=0;return;
 case 790:*family=766;*tier=0;return;
 case 791:*family=767;*tier=0;return;
 case 792:*family=768;*tier=0;return;
-case 793:*family=769;*tier=0;return;
-case 794:*family=769;*tier=1;return;
 case 806:*family=782;*tier=0;return;
 case 799:*family=782;*tier=1;return;
 case 800:*family=782;*tier=2;return;

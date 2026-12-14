@@ -139,7 +139,7 @@ static const LgEntry kLgCatalog[] = {
     {104,2,SQ_ANDROID,0},{103,2,SQ_ANDROID,0},{155,2,SQ_MOVIE,0},
     {71,2,SQ_SAIYAN,0},{73,2,SQ_SAIYAN,0},{568,2,SQ_SAIYAN,0},{569,2,SQ_SAIYAN,0},{570,2,SQ_SAIYAN,0},{572,2,SQ_SAIYAN,0},
     {585,2,SQ_SAIYAN,0},{790,2,SQ_MOVIE,0},
-    {580,2,SQ_FREEZER,0},{525,2,SQ_FREEZER,0},{793,2,SQ_MOVIE,0},{794,2,SQ_MOVIE,0},{782,2,SQ_SUPER,0}, /* Abokado, Shisami, Gryll, early Saganbo */
+    {580,2,SQ_FREEZER,0},{525,2,SQ_FREEZER,0},{782,2,SQ_SUPER,0}, /* Abokado, Shisami, Gryll, early Saganbo */
     {323,2,SQ_SAIYAN,1},{324,2,SQ_SAIYAN,1},{91,2,SQ_FREEZER,0},{203,2,SQ_MOVIE,0},{204,2,SQ_MOVIE,0},{206,2,SQ_FREEZER,0},
     {207,2,SQ_FREEZER,0},{263,2,SQ_FREEZER,0},{252,2,SQ_ANDROID,0},{253,2,SQ_ANDROID,0},{258,2,SQ_GT,0},{264,2,SQ_GT,0},
     {183,2,SQ_GT,0},{269,2,SQ_GT,0},{535,2,SQ_FREEZER,0},{536,2,SQ_FREEZER,0},{537,2,SQ_FREEZER,0},
@@ -229,8 +229,8 @@ static void lg_setup(void) {
     sLgSeed = (int)time(NULL) ^ 0x2545F491;
     for (k = 0; k < owners; k++) {
         const LgVersion *ver = ownerKind[k] ? lg_xxi_version(ownerCostume[k]) : lg_version(ownerCostume[k]);
-        long long rival = 0, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
-        int want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT];
+        long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
+        int want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT], rolled[LG_CAT];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
             int slot = MS_RootSlot(&sMsPlan, i), side = slot >= 0 ? MS_Side(&sMsPlan, slot) : -1;
@@ -243,11 +243,29 @@ static void lg_setup(void) {
         if (want > PORT_FIGHTER_MAX - 2 - sFightCount) want = PORT_FIGHTER_MAX - 2 - sFightCount;
         if (want <= 0) { fprintf(stderr, "bt3: lychee ghosts: no free fighter slot for actor%d\n", ownerActor[k]); continue; }
         if (rival <= 0) rival = 1000;
+        { /* round 27: the rivals' strongest form of their family: the last third of the cast answers it */
+            extern int Port_CpuFormTier(int, int *, int *);
+            int j, f, t, rf, rt;
+            rivalTop = rival;
+            for (i = 0; i < total; i++) {
+                int slot = MS_RootSlot(&sMsPlan, i);
+                if (!Port_ModSelectPlan(&p, i) || (slot >= 0 && MS_Side(&sMsPlan, slot) == ownerTeam[k])) continue;
+                if (!Port_CpuFormTier(p.chara, &rf, &rt) || rf <= 0) continue;
+                for (j = 0; j < 1024; j++) {
+                    long long pw;
+                    if (!Port_CpuFormTier(j, &f, &t) || f != rf) continue;
+                    pw = Port_CharaPowerValue(j, p.costume);
+                    if (pw > rivalTop) rivalTop = pw;
+                }
+            }
+        }
+        for (i = 0; i < LG_CAT; i++) rolled[i] = kLgCatalog[i].fixc ? kLgCatalog[i].fixc - 1 : lg_costume(kLgCatalog[i].chara);
         if (ownPow <= 0) ownPow = 800000000LL;
         ceiling = ownPow * 3; /* nothing far above his own version */
         topMax = (want + 2) / 3;
         while (picked < want && sLgN < LG_MAX) {
             int best = -1, bestScore = -1000000, bestCostume = 0;
+            aimAt = (picked * 3 >= want * 2 && rivalTop > rival) ? (rivalTop < ceiling ? rivalTop : ceiling) : rival;
             long long bestPower = 0;
             for (i = 0; i < LG_CAT; i++) {
                 const LgEntry *e = &kLgCatalog[i];
@@ -256,11 +274,12 @@ static void lg_setup(void) {
                 if (e->level > ver->maxLevel || used[i] || e->chara == 754) continue; /* XXI never casts himself */
                 if (ownerKind[k] == 1 && !lg_multiverse(e->chara) && !lg_z(e->chara)) continue; /* XXI Traje 3: Multiverse, Dragon Ball and Z only */
                 if (e->level >= ver->maxLevel - 1 && e->level >= 3 && topCount >= topMax) continue;
-                costume = e->fixc ? e->fixc - 1 : 0;
+                costume = rolled[i];
+                if (costume < 0) continue;
                 pw = Port_CharaPowerValue(e->chara, costume);
                 if (pw <= 0 || pw > ceiling) continue;
-                score = 1000 - lg_gap(pw, rival) * 3;                                  /* answers the rival */
-                if (pw * 10 >= rival * 3 && pw * 10 <= rival * 15) score += 300;      /* inside the band */
+                score = 1000 - lg_gap(pw, aimAt) * 3;                                  /* answers the rival */
+                if (pw * 10 >= aimAt * 3 && pw * 10 <= aimAt * 15) score += 300;      /* inside the band */
                 if (ownerKind[k]) { if (lg_janemba(e->chara)) score += 600; else if (lg_multiverse(e->chara)) score += 220; } /* XXI: Janemba, then his Multiverse */
                 else if (e->canon) score += 150;
                 if (saiyans && (e->squad == SQ_SAIYAN || e->squad == SQ_HUNTER)) score += 120;
@@ -272,7 +291,7 @@ static void lg_setup(void) {
             }
             if (best < 0) break;
             used[best] = 1;
-            bestCostume = kLgCatalog[best].fixc ? kLgCatalog[best].fixc - 1 : lg_costume(kLgCatalog[best].chara);
+            bestCostume = rolled[best];
             if (bestCostume < 0 || !fight_add(kLgCatalog[best].chara, bestCostume, ownerTeam[k], -1, -1)) continue;
             sFight[sFightCount - 1].pad = -1;
             {
@@ -290,6 +309,7 @@ static void lg_setup(void) {
         sLgOwner[sLgOwners] = ownerActor[k]; sLgVer[sLgOwners] = ownerCostume[k]; sLgKind[sLgOwners] = ownerKind[k]; sLgPow[sLgOwners] = ownPow; sLgOwners++;
         fprintf(stderr, "bt3: lychee ghosts: actor%d (team %d, %s version %s) casts %d ghosts against %d rivals (%d Saiyans), strongest %lld\n",
                 ownerActor[k], ownerTeam[k], ownerKind[k] == 1 ? "XXI Multiverse" : ownerKind[k] == 2 ? "XXI Total" : "Raichi", ver->power, picked, rivals, saiyans, rival);
+        fprintf(stderr, "bt3: lychee ghosts: rivals' strongest reachable form %lld\n", rivalTop);
         for (i = 0; i < sLgN; i++) if (sLg[i].owner == ownerActor[k])
             fprintf(stderr, "bt3: lychee ghost actor%d chara %d costume %d level %d power %lld\n", sLg[i].actor, sLg[i].chara, sLg[i].costume, sLg[i].level, sLg[i].power);
     }

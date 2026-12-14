@@ -40,7 +40,7 @@ static int sArmSrc=-1,sArmTgt=-1,sArmAge;
 static unsigned sSoul[BC_MAX];static int sSoulReady;
 static void souls_init(void){int i,k,n=BtlChar_GetCount(),any=0;
  if(sSoulReady)return;
- for(i=0;i<n&&i<BC_MAX;i++){void*p=BtlChar_Get(i);int cnt;sSoul[i]=0;if(!p)continue;cnt=rd(p,0x998);if(cnt<=0||cnt>5)continue;any=1;
+ for(i=0;i<n&&i<BC_MAX;i++){extern int Port_LycheeGhost(int);void*p=BtlChar_Get(i);int cnt;sSoul[i]=0;if(!p||Port_LycheeGhost(i))continue; /* round 27: ghosts never body-change */cnt=rd(p,0x998);if(cnt<=0||cnt>5)continue;any=1;
   for(k=0;k<cnt;k++){BtlMember*m=(BtlMember*)((u8*)p+0x9a4+k*sizeof(BtlMember));if(bc_owner(m))sSoul[i]|=1u<<k;}
   if(sSoul[i])fprintf(stderr,"bt3: body change soul: actor%d mask=%x\n",i,sSoul[i]);}
  if(any)sSoulReady=1;}

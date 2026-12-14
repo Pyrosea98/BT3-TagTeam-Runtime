@@ -34,6 +34,7 @@ extern "C" void Battle_SetBgm(int){assert(0);}
 
 static unsigned available=15;extern "C" int PortInput_PlayerAvailable(int p){return p>=0&&p<4&&(available&(1u<<p));}
 extern "C" int Port_Setting(const char*,int d){return d;}
+extern "C" int Port_CpuFormTier(int,int*f,int*t){*f=0;*t=-1;return 0;}
 extern "C" void Port_SettingSave(const char*,int){}
 extern "C" void Port_SettingsWrite(){}
 extern "C" int Port_ModesFight(){return Port_CoopTraining()?PORT_MODE_TRAINING:0;}
