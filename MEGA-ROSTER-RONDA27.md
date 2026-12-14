@@ -88,6 +88,9 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Vuelta**: un fantasma de nivel 4 o más que cae tarda 40 s en volver; el resto, 20 s.
 - La oleada inicial y la emergencia siguen siendo gratis. El log indica el modo de cada invocación (strike / reserve / attrition).
 
+### Fantasmas en T-pose (27w)
+- Un fantasma invocado en la oleada inicial (antes de quedar tumbado en su espera) no recibía animación al revivir y salía en T-pose (Zangya). Ahora entra como un luchador que sale de una fusión: se limpian sus estados, se coloca el cuerpo y arranca su animación. El log de cada invocación indica la acción de la que venía ("from action N").
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -116,3 +119,4 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
   - The Namekian regeneration is now visible in the logs.
 - **XXI Traje 7 "20 B Raichi mech. Full Total" (27u)**: Traje 6 with ghosts up to level 6 (the gods), capped like Raichi 500B.
 - **Hate economy (27v)**: summon cost by level (6..40), 1-2 fodder ghosts in the cast, strike / reserve / attrition modes, strong ghosts re-form in 40 s.
+- **Ghost T-pose fix (27w)**: a ghost summoned before reaching the lying-down state now enters like a fighter released from a fusion (flags cleared, body warped, action 0xB).

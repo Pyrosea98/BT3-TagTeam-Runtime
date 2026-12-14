@@ -369,6 +369,8 @@ extern void *BtlChar_GetPos(void *);
 extern int BtlChar_GetCount(void);
 extern int Port_IsEnemy(int, int);
 extern int Port_StoryReviveActor(int, int);
+extern int BtlAct_GetCurrent(void *);
+extern void BtlAct_Request(void *, int), BtlChar_ClearFlag(void *, int), BtlObjBody_Warp(void *, void *), Port_ReviveSpectator(int);
 extern int Port_FighterObjId(int);
 extern void *BtlObj_Get(int);
 extern void BtlObj_SetPartVisible(void *, unsigned, int);
@@ -404,13 +406,16 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
     const LgVersion *ver = lg_owner_version(k);
     void *oc = BtlChar_Get(sLgOwner[k]), *o;
     float *op = oc ? (float *)BtlChar_GetPos(oc) : NULL, pos[4];
-    int hpMax, id, pct = ver->ghostHp - 10 * g->reforms, prev = g->state;
+    int hpMax, id, pct = ver->ghostHp - 10 * g->reforms, prev = g->state, act;
+    void *gc;
     static const float dx[8] = {9, -9, 0, 7, -7, 0, 12, -12}, dz[8] = {0, 0, 9, -7, -7, -9, 5, 5};
     if (!op) return 0;
     if (pct < 35) pct = 35;
     if (prev == 2) g->reforms++;
     g->state = 1; /* no longer parked: Port_ExtraConsumedUpdate leaves it alone */
     hpMax = lg_hpmax(g->actor);
+    gc = BtlChar_Get(g->actor);
+    act = gc ? BtlAct_GetCurrent(gc) : -1;
     if (!Port_StoryReviveActor(g->actor, hpMax > 0 ? hpMax * pct / 100 : 0)) { g->state = prev; return 0; }
     pos[0] = op[0] + dx[standing & 7]; pos[1] = op[1]; pos[2] = op[2] + dz[standing & 7]; pos[3] = 1.0f;
     BtlCtrl_SetPos(g->actor, pos);
@@ -418,10 +423,22 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
     id = Port_FighterObjId(g->actor);
     o = id >= 0 ? BtlObj_Get(id) : NULL;
     if (o) BtlObj_SetPartVisible(o, 0, 1);
+    /* Round 27: a ghost who never reached the lying-down state (summoned in the opening wave, still in his entry)
+       got no get-up from the revive and stood in the bind pose (Zangya's T-pose): bring him in like a fighter
+       released from a fusion (flags cleared, body warped, action 0xB). */
+    if (gc && act != 0xEB) {
+        int f;
+        float *gp = (float *)BtlChar_GetPos(gc);
+        for (f = 0xF3; f <= 0xF8; f++) BtlChar_ClearFlag(gc, f);
+        BtlChar_ClearFlag(gc, 0xFC); BtlChar_ClearFlag(gc, 0xFD);
+        if (o && gp) BtlObjBody_Warp(o, gp);
+        Port_ReviveSpectator(g->actor);
+        BtlAct_Request(gc, 0xB);
+    }
     BtlAiMgr_ResetSide(g->actor);
     g->downAt = 0; g->calls++;
-    fprintf(stderr, "bt3: lychee summons ghost %d (actor%d, level %d, %d%% health%s) frame %d: %s\n", g->chara, g->actor, g->level, pct,
-            prev == 2 ? ", re-formed" : "", sLgFrame, why);
+    fprintf(stderr, "bt3: lychee summons ghost %d (actor%d, level %d, %d%% health%s, from action %d) frame %d: %s\n", g->chara, g->actor, g->level, pct,
+            prev == 2 ? ", re-formed" : "", act, sLgFrame, why);
     return 1;
 }
 
