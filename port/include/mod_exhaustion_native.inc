@@ -715,6 +715,9 @@ static int roster_regen_rate10(int cid, int costume) {
     if (cid == 519 || cid == 520) return 10;
     if (cid == 521) return 15;
     if (cid == 256 || cid == 259) return 7; /* Majin Kuu / Majin Duu: 0.7%/s */
+    /* Round 27: Namekians made of many Namekians regenerate all the time, on top of their Habilidad 2 burst. */
+    if (cid == 542 || cid == 543) return 8; /* Saonel / Pirina: 0.8%/s */
+    if (cid == 522) return 10;              /* Gast Carcolh: 1.0%/s */
     return 0;
 }
 
@@ -808,8 +811,9 @@ static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int 
         case 152: case 105: case 106: c = 3; p = 14; break;
         case 23: case 462: c = 3; p = 15; break;
         case 444: case 406: case 498: c = 3; p = 16; break;
-        case 542: case 543: c = 3; p = 17; break;
-        case 153: case 522: c = 4; p = 18; break;
+        case 542: case 543: c = 3; p = 22; break; /* round 27: Saonel / Pirina, dozens of Namekians assimilated */
+        case 522: c = 3; p = 25; break;           /* round 27: Gast Carcolh, "the people": a whole nation in one */
+        case 153: c = 4; p = 18; break;
         case 407: c = 4; p = 20; break;
         case 107: case 108: case 512: c = 4; p = 20; k = 5000; break;
         case 359:
