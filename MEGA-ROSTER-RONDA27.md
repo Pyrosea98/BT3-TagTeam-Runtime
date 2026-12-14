@@ -75,6 +75,9 @@ English summary below.
   - La regeneración continua de Saonel, Pirina y Gast se registra como "NAMEK-REGEN passive".
   - Si la IA quiere la Habilidad 2 y no puede usarla, sale "namek regen: … cannot use it".
 
+### XXI Traje 7 (27u)
+- **"20 B Mec. Raichi Full Total"**: igual que el Traje 6 (20 B, 800.000 de vida, todo el catálogo), pero sus fantasmas llegan hasta el nivel 6, los dioses de Super, con el mismo tope que el Raichi de 500 B. Lleva el 75 % de vida y hasta 6 a la vez.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -101,3 +104,4 @@ English summary below.
   - The ghosts rise to the version that covers the rival's strongest form (more than 20x the version); Raichi's own stats are unchanged.
   - No "no usable slot" log spam for fighters without forms.
   - The Namekian regeneration is now visible in the logs.
+- **XXI Traje 7 "20 B Raichi mech. Full Total" (27u)**: Traje 6 with ghosts up to level 6 (the gods), capped like Raichi 500B.

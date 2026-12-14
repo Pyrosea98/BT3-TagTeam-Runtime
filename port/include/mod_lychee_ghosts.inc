@@ -51,11 +51,12 @@ static const LgVersion kLgVer[6] = {
     {"20B", 700000, 4, 70, 360, 5}, {"200B", 850000, 5, 75, 330, 5}, {"500B", 1000000, 6, 80, 300, 6},
 };
 static const LgVersion *lg_version(int costume) { return &kLgVer[costume >= 0 && costume < 6 ? costume : 0]; }
-static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}, kLgXxiHi = {"20B", 800000, 5, 70, 360, 5}; /* XXI: 800MM / 20B */
-static const LgVersion *lg_xxi_version(int costume) { return costume >= 3 ? &kLgXxiHi : &kLgXxi; }
+static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}, kLgXxiHi = {"20B", 800000, 5, 70, 360, 5},
+    kLgXxiFull = {"20B Full", 800000, 6, 75, 330, 6}; /* XXI: 800MM / 20B / Traje 7 Full Total: up to the gods */
+static const LgVersion *lg_xxi_version(int costume) { return costume == 6 ? &kLgXxiFull : costume >= 3 ? &kLgXxiHi : &kLgXxi; }
 static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? lg_xxi_version(sLgVer[k]) : lg_version(sLgVer[k]); }
 /* 0 Raichi, 1 XXI Mec. Raichi Multiverse (Trajes 2 / 5), 2 XXI Mec. Raichi Total (Trajes 3 / 6), -1 no owner */
-static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
+static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && costume == 6) ? 2 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
 /* XXI's favourites: Janemba, then the Multiverse. Traje 3 only takes Multiverse and Z warriors. */
 static int lg_multiverse(int c) {
     return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737;
@@ -276,6 +277,7 @@ static void lg_setup(void) {
             }
         }
         ceiling = ownPow * 3; /* nothing far above his own version */
+        if (ownerKind[k] && verIdx == 6) ceiling = Port_LycheeDefensePower(5) * 3; /* XXI Full Total: the gods, as Raichi 500B */
         topMax = (want + 2) / 3;
         while (picked < want && sLgN < LG_MAX) {
             int best = -1, bestScore = -1000000, bestCostume = 0;

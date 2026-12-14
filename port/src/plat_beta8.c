@@ -2911,6 +2911,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==754&&costume==3)return "20 B";
  if(chara==754&&costume==4)return es?"20 B Mec. Raichi Multiverse":"20 B Raichi mech. Multiverse";
  if(chara==754&&costume==5)return es?"20 B Mec. Raichi Total":"20 B Raichi mech. Total";
+ if(chara==754&&costume==6)return es?"20 B Mec. Raichi Full Total":"20 B Raichi mech. Full Total"; /* ghosts up to the gods (level 6) */
  if(chara==277&&costume>=0&&costume<6){extern const char*Port_LycheeVersionLabel(int);return Port_LycheeVersionLabel(costume);}
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
  if(chara==806&&costume==2)return es?"Hasta la 5a forma":"Up to the 5th form";
