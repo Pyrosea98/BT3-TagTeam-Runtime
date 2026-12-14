@@ -12,8 +12,10 @@ extern s32 BtlChar_GetCount(void),Port_IsEnemy(s32,s32),Port_NetActive(void),Bat
 extern void BtlChange_RequestChara(s32,s32,s32,s32,s32,s32,s32),BtlChange_SetReady(s32),BtlChange_SetDone(s32);
 extern void BtlAct_Request(void*,s32),BtlChar_SetFlag(void*,s32);
 #define BC_MAX 16
+extern unsigned Port_FighterTablesHash(int);extern int Port_BodyChangeFixTables(int,int,unsigned,unsigned);
 static struct {
  int active,source,target,sourceSlot,targetSlot,loaded,queued,ownersReady,custom;
+ unsigned hashS,hashT; /* each fighter's combat tables when the swap started */
  unsigned owners;
  BtlMember body[2];
 } bc;
@@ -27,7 +29,7 @@ static void form(void*p,const BtlMember*m){
  f[1]=m->chara;f[2]=m->costume;f[3]=f[4]=0;f[5]=m->gauge.variant;f[10]=0;
 }
 /* Round 27: Ginyu bodies. The swap still needs the native Body Change technique (0x280) in the moveset. */
-static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(m->chara>=799&&m->chara<=802)||(m->chara==524&&m->costume==2));}
+static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(m->chara>=799&&m->chara<=802)||(m->chara==524&&m->costume>=2));} /* Tagoma Trajes 3..7 */
 /* Round 27: the other Ginyu bodies (Cold = Ginyu, Tagoma Traje 3) have no Ginyu animations, so no native Body Change
    cinematic. Their ultimate that connects arms the swap; once the attacker is free the same native model jobs run
    (attacker first, then the victim), with the same gauge publication as the native one. */
@@ -111,7 +113,7 @@ static void bc_custom_tick(int busyOwner){
     a->gauge.healthMax<=0||b->gauge.healthMax<=0){sArmSrc=-1;return;}
  if(!BtlChar_IsFree(p))return; /* wait for the ultimate to end */
  bc.active=1;bc.custom=1;bc.source=sArmSrc;bc.target=sArmTgt;bc.sourceSlot=rd(p,0x994);bc.targetSlot=rd(v,0x994);
- bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;sBcSwaps[sArmSrc]++;sBcNextOk[sArmSrc]=sBcFrame+1800;sBcGave[sArmSrc]=sArmTgt+1;sBcGaveAt[sArmSrc]=sBcFrame;sArmSrc=-1;
+ bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;bc.hashS=Port_FighterTablesHash(sArmSrc);bc.hashT=Port_FighterTablesHash(sArmTgt);sBcSwaps[sArmSrc]++;sBcNextOk[sArmSrc]=sBcFrame+1800;sBcGave[sArmSrc]=sArmTgt+1;sBcGaveAt[sArmSrc]=sBcFrame;sArmSrc=-1;
  form(p,b);BtlChange_RequestChara(bc.source,b->chara,b->costume,b->gauge.variant,-1,-1,-1);
  fprintf(stderr,"bt3: body change (grab) pair %d/%d bodies %d:%d <-> %d:%d\n",bc.source,bc.target,a->chara,a->costume,b->chara,b->costume);
 }
@@ -133,6 +135,7 @@ int Port_BodyChangeForm(void *actor){
  /* An in-fight fusion has a separate partner/timer lifecycle. Never duplicate it. */
  if(a->gauge.fused||b->gauge.fused)return 1;
  bc.active=1;bc.custom=0;bc.source=s;bc.target=t;bc.sourceSlot=rd(actor,0x994);bc.targetSlot=rd(victim,0x994);bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;
+ bc.hashS=Port_FighterTablesHash(s);bc.hashT=Port_FighterTablesHash(t);
  deniedValid[s]=0;form(actor,b);
  fprintf(stderr,"bt3: body change captured actual pair %d/%d bodies %d:%d <-> %d:%d\n",s,t,a->chara,a->costume,b->chara,b->costume);
  return 1;
@@ -182,6 +185,9 @@ void Port_BodyChangeLoaded(void *actor){
     BtlChange_SetDone(side);return;}}
  if(side==bc.target&&bc.queued){
   publish(bc.source,bc.sourceSlot,&bc.body[1],0);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;
+  {extern void Port_BodyChangeSwapState(int,int);Port_BodyChangeSwapState(bc.source,side);}
+  if(Port_BodyChangeFixTables(bc.source,side,bc.hashS,bc.hashT))
+   fprintf(stderr,"bt3: body change tables: actor%d <-> actor%d exchanged (supers, forms, stats, skills follow the body)\n",bc.source,side);
   BtlChange_SetDone(side);
   BtlAct_Request(BtlChar_Get(bc.source),0xB);BtlAct_Request(actor,0xB);
   BtlChar_SetFlag(BtlChar_Get(bc.source),0x55);BtlChar_SetFlag(actor,0x55);

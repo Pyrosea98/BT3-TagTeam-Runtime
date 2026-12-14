@@ -92,6 +92,33 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}
 }
+/* Round 27: Body Change. The model job reloads the model and the effects but not the fighter's combat tables, so the
+   swapped fighters kept their own supers (types), form slots, stats and skills. A fingerprint of each object's tables is
+   taken when the swap starts; when it commits, tables that did not follow their body are exchanged. */
+static unsigned bt_tables_hash(int a){BtlTechBChr*c=BtlChar_Get(a);BtlTechBObj*o=c?BtlChar_GetObj(c):0;unsigned h=2166136261u;size_t k;
+ const unsigned char*t[5];size_t n[5];int j;StCombatData*z=0;
+ if(!o||!o->param||!o->atk||!o->kiBlast||!o->super||!o->skill)return 0;
+ t[0]=(const unsigned char*)o->param;n[0]=sizeof(z->param);t[1]=(const unsigned char*)o->atk;n[1]=sizeof(z->atk);
+ t[2]=(const unsigned char*)o->kiBlast;n[2]=sizeof(z->ki);t[3]=(const unsigned char*)o->super;n[3]=sizeof(z->super);
+ t[4]=(const unsigned char*)o->skill;n[4]=sizeof(z->skill);
+ for(j=0;j<5;j++)for(k=0;k<n[j];k++){h^=t[j][k];h*=16777619u;}
+ return h?h:1;}
+unsigned Port_FighterTablesHash(int a){return a>=0&&a<16?bt_tables_hash(a):0;}
+static void bt_memswap(void*x,void*y,size_t n){unsigned char*a=x,*b=y,t;size_t i;if(a==b)return;for(i=0;i<n;i++){t=a[i];a[i]=b[i];b[i]=t;}}
+/* 1 when the tables were exchanged. */
+int Port_BodyChangeFixTables(int a,int b,unsigned hashA,unsigned hashB){
+ BtlTechBChr*ca,*cb;BtlTechBObj*oa,*ob;StCombatData*z=0;unsigned na,nb;
+ if(a<0||b<0||a>=16||b>=16||!hashA||!hashB||hashA==hashB)return 0;
+ na=bt_tables_hash(a);nb=bt_tables_hash(b);
+ if(na!=hashA||nb!=hashB)return 0; /* already followed their bodies (or changed by something else) */
+ ca=BtlChar_Get(a);cb=BtlChar_Get(b);oa=ca?BtlChar_GetObj(ca):0;ob=cb?BtlChar_GetObj(cb):0;if(!oa||!ob||oa==ob)return 0;
+ if(oa->param!=ob->param)bt_memswap(oa->param,ob->param,sizeof(z->param));
+ if(oa->atk!=ob->atk)bt_memswap(oa->atk,ob->atk,sizeof(z->atk));
+ if(oa->kiBlast!=ob->kiBlast)bt_memswap(oa->kiBlast,ob->kiBlast,sizeof(z->ki));
+ if(oa->super!=ob->super)bt_memswap(oa->super,ob->super,sizeof(z->super));
+ if(oa->skill!=ob->skill)bt_memswap(oa->skill,ob->skill,sizeof(z->skill));
+ sBtCombat[a].valid=0;sBtCombat[b].valid=0; /* rebuild the scaled copies */
+ return 1;}
 int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_BattleScaleMode();
  if(mode==-1)return 60000;
  if(mode==3)return chara==301&&!Port_StoryActive()?30000:native;

@@ -22,7 +22,7 @@ typedef struct {
 static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     /* 523..528: Super Expansion main block */
     { 523, 101, 4, "Androide 17 (Super)",               "60MM",   380000, 100000, 100000, 7,  -1 },
-    { 524,  77, 3, "Tagoma",                            "40MM",   350000, 100000, 100000, 7,  -1 },
+    { 524,  77, 7, "Tagoma",                            "40MM",   350000, 100000, 100000, 7,  -1 },
     { 525,  79, 4, "Shisame",                           "1.5MM",  220000,  90000, 100000, 6,  -1 },
     { 526, 157, 2, "Jaco",                              "10.000",  60000,  50000, 100000, 4,  -1 },
     { 527, 102, 3, "Androide 18 (Super)",               "600M",   190000,  85000, 100000, 6,  -1 },

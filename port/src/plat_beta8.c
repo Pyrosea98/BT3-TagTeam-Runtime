@@ -370,7 +370,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
-    if (chara == 524 && costume == 2) costume = 1; /* round 27: Tagoma Traje 3 (Ginyu) = Traje 2 */
+    if (chara == 524 && costume >= 2) costume = 1; /* round 27: Tagoma Trajes 3..7 (Ginyu) = Traje 2 */
     if ((chara == 806 || (chara >= 799 && chara <= 802)) && costume == 4) costume = 0; /* round 27: Cold = Ginyu Traje 5 = Traje 1 model up to the 5a forma */
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
@@ -2881,6 +2881,10 @@ int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOw
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==524&&costume==2)return "Ginyu"; /* round 27: Tagoma Traje 3 */
+ if(chara==524&&costume==3)return "Ginyu 90.000";
+ if(chara==524&&costume==4)return "Ginyu 150 M";
+ if(chara==524&&costume==5)return "Ginyu 1 MM";
+ if(chara==524&&costume==6)return "Ginyu 8 MM";
  if(chara==277&&costume>=0&&costume<6){extern const char*Port_LycheeVersionLabel(int);return Port_LycheeVersionLabel(costume);}
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
  if(chara==806&&costume==4)return es?"Hasta la 5a forma":"Up to the 5th form";

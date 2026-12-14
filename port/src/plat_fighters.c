@@ -940,6 +940,10 @@ static const char *const kB25StockPowers[] = {
 static const char *costume_power_override(int chara, int costume) {
     const CostumeVariantEntry *cv = cv_find(chara, costume);
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
+    if (chara == 524 && costume >= 3 && costume <= 6) { /* round 27: Tagoma (Ginyu) Trajes 4..7 */
+        static const char *const p[4] = {"90.000", "150M", "1MM", "8MM"};
+        return p[costume - 3];
+    }
     if (chara == 277) return "86"; /* round 27: Raichi reads (and hits) as 86 units; his defence is Port_LycheeDefensePower */
     if ((chara == 91 && costume != 2) || chara == 435) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own */
     if (chara == 443 && costume == 2) return "400B";
@@ -1014,6 +1018,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         int cvhp = cv_hp_override(chara, costume);
         if (cvhp > 0) return cvhp;
     }
+    if (chara == 524 && costume >= 3 && costume <= 6) { static const int h[4] = {60000, 150000, 220000, 300000}; return h[costume - 3]; }
     if (chara == 277) { extern int Port_LycheeHealth(int); return Port_LycheeHealth(costume); } /* round 27: per version */
     if (chara == 443 && costume == 2) return 650000;
     if (chara == 60 && costume == 1) return 650000;

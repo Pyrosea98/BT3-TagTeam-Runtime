@@ -367,6 +367,60 @@ int Port_IsFormExhausted(int targetChara) {
     return 0;
 }
 
+/* Round 27: Body Change. What a body has built up (Gomah's adaptation and Eye, Moro's absorptions, Broly's fury, Ultra
+   Ego, Zenkai, copied power, regeneration, form stamina...) goes with the body to whoever takes it. */
+void Port_BodyChangeSwapState(int a, int b) {
+    if (a < 0 || b < 0 || a >= 12 || b >= 12 || a == b) return;
+#define BC_SW(v) do { __typeof__(v[0]) t_ = v[a]; v[a] = v[b]; v[b] = t_; } while (0)
+    BC_SW(sBergamoLastMilestone);
+    BC_SW(sBergamoStacks);
+    BC_SW(sBlackLastMilestone);
+    BC_SW(sBlackZenkai);
+    BC_SW(sBrolyFury);
+    BC_SW(sBrolyLastMilestone);
+    BC_SW(sCopiedBonus);
+    BC_SW(sCopiedChara);
+    BC_SW(sCopiedMask);
+    BC_SW(sCopiedPower);
+    BC_SW(sFormDrainActive);
+    BC_SW(sFormStaminaChara);
+    BC_SW(sFormStamina);
+    BC_SW(sGanosFrame);
+    BC_SW(sGanosGrowth10);
+    BC_SW(sGohanRageAtkPct);
+    BC_SW(sGohanRageKi);
+    BC_SW(sGohanRageSuperPct);
+    BC_SW(sGohanRageTicks);
+    BC_SW(sGomahAdapt);
+    BC_SW(sGomahEyeLost);
+    BC_SW(sGomahEye);
+    BC_SW(sGomahFx);
+    BC_SW(sGomahLastMilestone);
+    BC_SW(sGomahRegenAcc);
+    BC_SW(sGomahRevert);
+    BC_SW(sGomahSaves);
+    BC_SW(sHildeAdapt);
+    BC_SW(sMoroAbsorbedMask);
+    BC_SW(sMoroAbsorbedPower);
+    BC_SW(sMoroAbsorbed);
+    BC_SW(sMoroAuraFrame);
+    BC_SW(sMoroLastMilestone);
+    BC_SW(sR6LastChara);
+    BC_SW(sSkillRegenAcc);
+    BC_SW(sSkillRegenKiEnd);
+    BC_SW(sSkillRegenLeft);
+    BC_SW(sSkillRegenPerTick);
+    BC_SW(sTapSealFrame);
+    BC_SW(sUeEgo);
+    BC_SW(sUeLastMilestone);
+    BC_SW(sZamasCorruptTried);
+    BC_SW(sZamasLastCid);
+    BC_SW(sZamasLastHp);
+    BC_SW(sZamasRegenAcc);
+#undef BC_SW
+    battle_log("BODY-STATE actor=%d <-> actor=%d", a, b);
+}
+
 void Port_FormExhaustionReset(void) {
     int i;
     for (i = 0; i < 1024; i++) sExhaustionCharaCooldown[i] = 0;
