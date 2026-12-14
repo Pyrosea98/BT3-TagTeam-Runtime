@@ -23,7 +23,14 @@
    Emergency: Raichi under 30% with nobody standing calls one at once (every 10 s).
    A fallen ghost fades; 20 s later Hatchiyack can re-form it (10% less health each time, 35% at least), so the
    number of ghosts a fight sees has no limit, only how many are loaded. Raichi's fall takes all of them.
-   Standing ghosts guard Raichi: whoever comes near him (or keeps hitting him) is their target. */
+   Standing ghosts guard Raichi: whoever comes near him (or keeps hitting him) is their target.
+
+   Round 27: XXI (754, Multiverse U.5) Trajes 3 and 4 own the same mechanic: the Devourer of Worlds and the warriors
+   he enslaved (Janemba first, as in the comic). His own power (800MM) and health; his casting sits where Raichi's
+   2B version does (up to level 4, 65% ghosts, 4 standing). Traje 3 "Mec. Raichi Multiverse": only Multiverse and
+   Dragon Ball Z warriors; Traje 4 "Mec. Raichi Total": the whole catalogue up to level 4. Both favour Janemba, then
+   the Multiverse. He fights the way he does in the comic (ct_plan): patient behind his thralls, he strikes himself
+   to finish a weakened rival or once nobody of his stands. No Hatchiyack dome: he takes his damage. */
 
 #include <time.h>
 int Port_FusionConsumedActor(int who);
@@ -32,6 +39,7 @@ long long Port_LycheeDefensePower(int costume); /* plat_fighters.c */
 typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
 static LgGhost sLg[LG_MAX];
 static int sLgN, sLgOwners, sLgFrame, sLgSeed;
+static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
 
@@ -42,6 +50,23 @@ static const LgVersion kLgVer[6] = {
     {"20B", 700000, 4, 70, 360, 5}, {"200B", 850000, 5, 75, 330, 5}, {"500B", 1000000, 6, 80, 300, 6},
 };
 static const LgVersion *lg_version(int costume) { return &kLgVer[costume >= 0 && costume < 6 ? costume : 0]; }
+static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}; /* XXI: Raichi's 2B row */
+static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? &kLgXxi : lg_version(sLgVer[k]); }
+static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && (costume == 2 || costume == 3)) ? costume - 1 : -1; }
+/* XXI's favourites: Janemba, then the Multiverse. Traje 3 only takes Multiverse and Z warriors. */
+static int lg_multiverse(int c) {
+    return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737;
+}
+static int lg_z(int c) {
+    static const short z[] = {91, 119, 153, 192, 198, 203, 204, 205, 206, 207, 209, 210, 212, 242, 251, 252, 253, 254, 257, 262, 263,
+                              265, 267, 323, 324, 325, 335, 338, 568, 569, 570, 571, 572, 573, 574, 575, 585, 588, 596, 597, 620,
+                              727, 733, 734, 738, 744, 745, 746, 747, 748};
+    int i;
+    if (c < 140 && c != 76) return 1;
+    for (i = 0; i < (int)(sizeof(z) / sizeof(z[0])); i++) if (z[i] == c) return 1;
+    return 0;
+}
+static int lg_janemba(int c) { return c == 137 || c == 138; }
 const char *Port_LycheeVersionLabel(int costume) { return lg_version(costume)->power; }
 int Port_LycheeHealth(int costume) { return lg_version(costume)->health; }
 
@@ -186,19 +211,20 @@ static void lg_setup(void) {
     extern long long Port_CharaPowerValue(int, int);
     extern int Port_IsBeta25(void);
     MsPick p;
-    int i, k, owners = 0, ownerActor[2], ownerTeam[2], ownerCostume[2], total = sMsPlan.total;
+    int i, k, owners = 0, ownerActor[2], ownerTeam[2], ownerCostume[2], ownerKind[2], total = sMsPlan.total;
     lg_clear();
     if (!Port_Setting("r27_lychee_ghosts", 1) || Port_ScenarioActive() || Port_IsBeta25() || sMsPlan.mode == 2) return;
     for (i = 0; i < total && owners < 2; i++) {
         int slot = MS_RootSlot(&sMsPlan, i);
-        if (!Port_ModSelectPlan(&p, i) || p.chara != 277 || slot < 0) continue;
+        if (!Port_ModSelectPlan(&p, i) || lg_is_owner(p.chara, p.costume) < 0 || slot < 0) continue;
+        ownerKind[owners] = lg_is_owner(p.chara, p.costume);
         ownerActor[owners] = i; ownerTeam[owners] = MS_Side(&sMsPlan, slot); ownerCostume[owners] = p.costume; owners++;
     }
     if (!owners) return;
     sLgSeed = (int)time(NULL) ^ 0x2545F491;
     for (k = 0; k < owners; k++) {
-        const LgVersion *ver = lg_version(ownerCostume[k]);
-        long long rival = 0, ceiling;
+        const LgVersion *ver = ownerKind[k] ? &kLgXxi : lg_version(ownerCostume[k]);
+        long long rival = 0, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
         int want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
@@ -212,7 +238,8 @@ static void lg_setup(void) {
         if (want > PORT_FIGHTER_MAX - 2 - sFightCount) want = PORT_FIGHTER_MAX - 2 - sFightCount;
         if (want <= 0) { fprintf(stderr, "bt3: lychee ghosts: no free fighter slot for actor%d\n", ownerActor[k]); continue; }
         if (rival <= 0) rival = 1000;
-        ceiling = Port_LycheeDefensePower(ownerCostume[k]) * 3; /* nothing far above his own version */
+        if (ownPow <= 0) ownPow = 800000000LL;
+        ceiling = ownPow * 3; /* nothing far above his own version */
         topMax = (want + 2) / 3;
         while (picked < want && sLgN < LG_MAX) {
             int best = -1, bestScore = -1000000, bestCostume = 0;
@@ -221,14 +248,16 @@ static void lg_setup(void) {
                 const LgEntry *e = &kLgCatalog[i];
                 int score, costume;
                 long long pw;
-                if (e->level > ver->maxLevel || used[i]) continue;
+                if (e->level > ver->maxLevel || used[i] || e->chara == 754) continue; /* XXI never casts himself */
+                if (ownerKind[k] == 1 && !lg_multiverse(e->chara) && !lg_z(e->chara)) continue; /* XXI Traje 3: Multiverse and Z only */
                 if (e->level >= ver->maxLevel - 1 && e->level >= 3 && topCount >= topMax) continue;
                 costume = e->fixc ? e->fixc - 1 : 0;
                 pw = Port_CharaPowerValue(e->chara, costume);
                 if (pw <= 0 || pw > ceiling) continue;
                 score = 1000 - lg_gap(pw, rival) * 3;                                  /* answers the rival */
                 if (pw * 10 >= rival * 3 && pw * 10 <= rival * 15) score += 300;      /* inside the band */
-                if (e->canon) score += 150;
+                if (ownerKind[k]) { if (lg_janemba(e->chara)) score += 600; else if (lg_multiverse(e->chara)) score += 220; } /* XXI: Janemba, then his Multiverse */
+                else if (e->canon) score += 150;
                 if (saiyans && (e->squad == SQ_SAIYAN || e->squad == SQ_HUNTER)) score += 120;
                 if (!saiyans && e->squad == SQ_FREEZER) score += 40;
                 if (squadCount[e->squad] >= 2) score -= 160 * (squadCount[e->squad] - 1);
@@ -253,9 +282,9 @@ static void lg_setup(void) {
             if (kLgCatalog[best].level >= ver->maxLevel - 1 && kLgCatalog[best].level >= 3) topCount++;
             picked++;
         }
-        sLgOwner[sLgOwners] = ownerActor[k]; sLgVer[sLgOwners] = ownerCostume[k]; sLgOwners++;
-        fprintf(stderr, "bt3: lychee ghosts: actor%d (team %d, version %s) casts %d ghosts against %d rivals (%d Saiyans), strongest %lld\n",
-                ownerActor[k], ownerTeam[k], ver->power, picked, rivals, saiyans, rival);
+        sLgOwner[sLgOwners] = ownerActor[k]; sLgVer[sLgOwners] = ownerCostume[k]; sLgKind[sLgOwners] = ownerKind[k]; sLgPow[sLgOwners] = ownPow; sLgOwners++;
+        fprintf(stderr, "bt3: lychee ghosts: actor%d (team %d, %s version %s) casts %d ghosts against %d rivals (%d Saiyans), strongest %lld\n",
+                ownerActor[k], ownerTeam[k], ownerKind[k] == 1 ? "XXI Multiverse" : ownerKind[k] == 2 ? "XXI Total" : "Raichi", ver->power, picked, rivals, saiyans, rival);
         for (i = 0; i < sLgN; i++) if (sLg[i].owner == ownerActor[k])
             fprintf(stderr, "bt3: lychee ghost actor%d chara %d costume %d level %d power %lld\n", sLg[i].actor, sLg[i].chara, sLg[i].costume, sLg[i].level, sLg[i].power);
     }
@@ -310,7 +339,7 @@ static void lg_park(LgGhost *g) {
 
 static int lg_summon(int k, int idx, int standing, const char *why) {
     LgGhost *g = &sLg[idx];
-    const LgVersion *ver = lg_version(sLgVer[k]);
+    const LgVersion *ver = lg_owner_version(k);
     void *oc = BtlChar_Get(sLgOwner[k]), *o;
     float *op = oc ? (float *)BtlChar_GetPos(oc) : NULL, pos[4];
     int hpMax, id, pct = ver->ghostHp - 10 * g->reforms, prev = g->state;
@@ -343,20 +372,27 @@ static int lg_pick(int k, long long aim) {
         if (g->owner != sLgOwner[k]) continue;
         if (g->state == 1 || (g->state == 2 && (sLgFrame - g->downAt < 1200 || !g->downAt))) continue;
         gap = lg_gap(g->power, aim) + (g->state == 2 ? 60 + 40 * g->reforms : 0)
-            + 45 * g->calls + (int)(lg_rand() % 70u); /* round 27: fresh faces first, a random part, so a rematch varies */
+            + 45 * g->calls + (int)(lg_rand() % 70u) /* round 27: fresh faces first, a random part, so a rematch varies */
+            - (sLgKind[k] && lg_janemba(g->chara) && !g->calls ? 400 : 0); /* XXI sends Janemba first */
         if (gap < bestGap) { bestGap = gap; best = i; }
     }
     return best;
 }
 
 /* Every fight frame (Port_FormExhaustionTick). */
+/* Ghosts of `owner` standing now (XXI's AI: patient behind them, he finishes the weakened himself). */
+int Port_LycheeStanding(int owner) {
+    int i, n = 0;
+    for (i = 0; i < sLgN; i++) if (sLg[i].owner == owner && sLg[i].state == 1 && lg_hp(sLg[i].actor) > 0) n++;
+    return n;
+}
 void Port_LycheeGhostTick(void) {
     int k, i, n = BtlChar_GetCount();
     if (!sLgN) return;
     sLgFrame++;
     if (n > 16) n = 16;
     for (k = 0; k < sLgOwners && k < 2; k++) {
-        const LgVersion *ver = lg_version(sLgVer[k]);
+        const LgVersion *ver = lg_owner_version(k);
         int owner = sLgOwner[k], hp = lg_hp(owner), hpMax = lg_hpmax(owner), standing = 0, saiyans = 0, rivals = 0, threat = -1, desired, hpPct;
         long long rival = 0, mine = 0, aim;
         float best = 1e30f, *op;
@@ -411,7 +447,7 @@ void Port_LycheeGhostTick(void) {
         if (aim > rival * 13 / 10) aim = rival * 13 / 10;
         if (!sLgOpened[k]) {
             if (sLgFrame >= 45) {
-                int wave = 1 + (saiyans > 0) + (rivals > 1) + (rival > Port_LycheeDefensePower(sLgVer[k])), done = 0, pick;
+                int wave = 1 + (saiyans > 0) + (rivals > 1) + (rival > sLgPow[k]), done = 0, pick;
                 if (wave > ver->standing) wave = ver->standing;
                 sLgOpened[k] = 1;
                 while (done < wave && (pick = lg_pick(k, aim)) >= 0 && lg_summon(k, pick, standing + done, "opening wave")) done++;

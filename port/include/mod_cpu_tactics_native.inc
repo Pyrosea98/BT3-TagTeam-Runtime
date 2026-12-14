@@ -1538,6 +1538,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   if(!ct_melee_act(ea)||s->d>14.0f)return;
   if(ct_md(i)){wg=55;wv=30;wsd=15;}else{wg=60;wv=10+5*ct_band(i);wsd=40-wv;}
   if(cid==277){wg=60;wv=40;wsd=0;} /* Raichi: guard or vanish, nothing else */
+  {BtlActJMember *xm=BtlMember_GetActive(c);if(cid==754&&xm&&(xm->costume==2||xm->costume==3)){wg=45;wv=40;wsd=15;}} /* XXI the sorcerer slips away (his warriors fight) */
   if(charAi){
    if(ct_is_hakai(cid))wg=wg*7/10;                                   /* gods of destruction trade blows */
    if(!Port_IsBeta25()&&cid==601){wg/=2;wv*=2;}                       /* Vados relies on evasion */
@@ -1790,6 +1791,11 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  s->aggr=s->baseAggr+da;if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;
  s->caution=s->baseCaution+dc;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
  if(m&&m->chara==277){plan=2;s->aggr=10;s->caution=90;} /* round 27: Raichi only survives */
+ if(m&&m->chara==754&&(m->costume==2||m->costume==3)){ /* round 27: XXI with his thralls (Raichi mechanic) */
+  extern int Port_LycheeStanding(int);int st=Port_LycheeStanding(i);
+  if(s->eHpPct<=35||st==0){plan=3;s->aggr=80;s->caution=30;} /* the kill, or nobody of his left: he fights */
+  else{plan=2;s->aggr=25;s->caution=75;}                        /* patient: his warriors wear the rival down */
+ }
  if(plan!=s->plan){s->plan=plan;fprintf(stderr,"bt3: cpu plan: actor%d -> %s (hp %d%% vs %d%%)\n",i,names[plan],s->hpPct,s->eHpPct);}
 }
 static void ct_brain_tick(void){
