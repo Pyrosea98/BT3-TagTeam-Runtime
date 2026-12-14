@@ -360,7 +360,12 @@ extern int Port_PercentArmorActive(void), Port_PercentArmorTier(long long, long 
 extern int Port_WorldFinalRank(int);
 extern long long Port_WorldFinalPower(int,long long),Port_CharaPowerValue(int,int);
 static long long tournament_actor_power(int actor,int character,int costume){
- return Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+ long long p=Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+ /* Round 27: the live power of the fighter's own body (Gomah's adaptation, Moro's absorptions, Broly's fury, copied
+    power...) counts for the percent armour too, as it already did for the classic power tiers. */
+ {extern long long Port_ActorEffectivePower(int);HitChr*c=(actor>=0&&actor<BtlChar_GetCount())?BtlChar_Get(actor):NULL;HitMember*m=c?BtlMember_GetActive(c):NULL;
+  if(m&&m->chara==character&&m->costume==costume){long long e=Port_ActorEffectivePower(actor);if(e>p)p=e;}}
+ return p;
 }
 /* Nightly: Sim Dragon runs compare live effective powers (-1 when not in a Sim Dragon fight). */
 extern int Port_DragonPowerTier(int,int);

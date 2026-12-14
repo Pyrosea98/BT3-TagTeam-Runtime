@@ -249,7 +249,9 @@ if (dm && amount > 0 && Port_Setting("r26_mechanics", 1)) {
     int r26cls = 0;
     switch (dm->chara) { """ + sw + """ default: break; }
     if (r26cls) {
-        static int sR26Hits[12];
+        static int sR26Hits[12], sR26Seen; /* per fight: sBattleLogFrame restarts at 0 */
+        if (sBattleLogFrame < sR26Seen) memset(sR26Hits, 0, sizeof(sR26Hits));
+        sR26Seen = sBattleLogFrame;
         int h = ++sR26Hits[defSide];
         if ((r26cls == 1 && h % 4 == 0) || (r26cls == 6 && h % 5 == 0)) {
             amount = 0; BtlAct_Request(dc, 36);

@@ -2885,6 +2885,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
  if(chara==806&&costume==4)return es?"Hasta la 5a forma":"Up to the 5th form";
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}
+ if(chara==287&&costume==1)return es?"Ojo Dominado":"Mastered Eye"; /* round 27: Super Gomah Traje 2, the Third Eye that cannot be torn off */
  if(chara==260||chara==287||chara==289){if(costume==0)return es?"Con forma gigante":"With giant form";if(costume==1)return es?"Sin forma gigante":"No giant form";}
  if(chara==323||chara==324||chara==326||chara==327){if(costume==0||costume==2)return es?"Sin Ozaru":"No Great Ape";if(costume==1)return es?"Con Ozaru":"With Great Ape";}
  /* Garlic Jr.: costumes 0..2 and the saga costume 4 are immortal (mod_exhaustion_native.inc garlic_immortal); costume 5 is the mortal saga version. */

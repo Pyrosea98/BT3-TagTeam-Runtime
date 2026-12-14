@@ -68,8 +68,18 @@ static int sGomahAdapt[12], sGomahLastMilestone[12];
      supers (-8), ultimates (-15), lethal blows (-20) and above all grabs (-25: tearing it off, as Piccolo tried and
      Majin Kuu did); it mends 1 point every 2 s. At 0 it is torn off: Gomah drops out of the giant form (Super Gomah,
      else Gomah), loses half his adaptation and cannot take the giant form again that round. */
-static int sGomahEye[12], sGomahEyeLost[12], sGomahRegenAcc[12], sGomahRevert[12], sGomahFx[12];
-int Port_GomahEye(int actor) { return actor >= 0 && actor < 12 && !sGomahEyeLost[actor] ? sGomahEye[actor] : 0; }
+static int sGomahEye[12], sGomahEyeLost[12], sGomahRegenAcc[12], sGomahRevert[12], sGomahFx[12], sGomahSaves[12];
+/* Super Gomah (287) wears the Eye too. Super Gomah Traje 2 (the costume with no giant form): the Eye cannot be torn
+   off and he has the giant's advantages (regeneration, ki); his lethal-blow saves are 2 a fight, or he could never
+   fall. */
+static int gomah_eye_holder(int cid) { return cid == 289 || cid == 287; }
+static int gomah_eye_fixed(int cid, int costume) { return cid == 287 && costume == 1; }
+int Port_GomahEye(int actor) { /* the Eye the rivals can tear at (0: none or unbreakable) */
+    BtlActJChr *c = (actor >= 0 && actor < 12) ? BtlChar_Get(actor) : NULL;
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m || sGomahEyeLost[actor] || gomah_eye_fixed(m->chara, m->costume)) return 0;
+    return sGomahEye[actor];
+}
 static void gomah_eye_wear(int actor, void *chr, int wear, const char *by) {
     extern void BtlCharSnd_PlayCommon(void *, int); extern void BtlChar_SetFxBit(void *, int);
     if (actor < 0 || actor >= 12 || sGomahEyeLost[actor] || sGomahEye[actor] <= 0 || wear <= 0) return;
@@ -77,7 +87,8 @@ static void gomah_eye_wear(int actor, void *chr, int wear, const char *by) {
     battle_log("GOMAH-EYE wear actor=%d by=%s eye=%d", actor, by, sGomahEye[actor] < 0 ? 0 : sGomahEye[actor]);
     if (sGomahEye[actor] > 0) return;
     sGomahEye[actor] = 0; sGomahEyeLost[actor] = 1; sGomahRevert[actor] = 1; sGomahAdapt[actor] /= 2;
-    sExhaustionCharaCooldown[289] = 36000; /* no giant form again this round */
+    sExhaustionCharaCooldown[289] = 36000; /* no Eye form again this fight */
+    { BtlActJMember *wm = chr ? BtlMember_GetActive((BtlActJChr *)chr) : NULL; if (wm && wm->chara == 287) sExhaustionCharaCooldown[287] = 36000; }
     if (chr) { BtlChar_SetFxBit(chr, 0x38); BtlChar_SetFxBit(chr, 0x15); BtlCharSnd_PlayCommon(chr, 0x52); BtlCharSnd_PlayCommon(chr, 0x35); }
     battle_log("GOMAH-EYE torn off actor=%d by=%s", actor, by);
     fprintf(stderr, "bt3: gomah: actor%d loses the Evil Third Eye (%s)\n", actor, by);
@@ -414,7 +425,7 @@ void Port_FormExhaustionReset(void) {
         sBergamoLastMilestone[i] = 0;
         sGomahAdapt[i] = 0;
         sGomahLastMilestone[i] = 0;
-        sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRegenAcc[i] = 0; sGomahRevert[i] = 0; sGomahFx[i] = 0; sExhaustionCharaCooldown[289] = 0; /* the torn-off Third Eye lock is per fight */
+        sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRegenAcc[i] = 0; sGomahRevert[i] = 0; sGomahFx[i] = 0; sGomahSaves[i] = 0; sExhaustionCharaCooldown[289] = 0; sExhaustionCharaCooldown[287] = 0; /* the torn-off Third Eye lock is per fight */
         sR6LastChara[i] = -1;
         sTapSealFrame[i] = 0;
     }
@@ -1118,16 +1129,22 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             amount = (int)((long long)amount * (100 - red) / 100);
         }
     }
-    if (dm && dm->chara == 289 && gomah_on() && defSide >= 0 && defSide < 12 && !sGomahEyeLost[defSide] && sGomahEye[defSide] > 0 && amount > 0) {
+    if (dm && gomah_eye_holder(dm->chara) && gomah_on() && defSide >= 0 && defSide < 12 && !sGomahEyeLost[defSide] && sGomahEye[defSide] > 0 && amount > 0) {
         BtlActJChr *eac = (hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide) ? BtlChar_Get(hitIdx) : NULL;
         BtlActJGauge *edg = BtlMember_GetActiveGauge(dc);
+        int fixed = gomah_eye_fixed(dm->chara, dm->costume);
         int cls = eac ? BtlAct_GetCurrentClass(eac) : 0, wear = cls >= 4 ? 15 : cls >= 2 ? 8 : 0;
-        if (edg && amount >= edg->health) { amount = edg->health > 1 ? edg->health - 1 : 0; wear += 20; battle_log("GOMAH-EYE holds actor=%d eye=%d", defSide, sGomahEye[defSide] - wear); }
-        if (wear) gomah_eye_wear(defSide, dc, wear, cls >= 4 ? "ultimate" : cls >= 2 ? "super" : "lethal blow");
+        if (edg && amount >= edg->health && (!fixed || sGomahSaves[defSide] < 2)) {
+            amount = edg->health > 1 ? edg->health - 1 : 0; wear += 20;
+            if (fixed) sGomahSaves[defSide]++;
+            battle_log("GOMAH-EYE holds actor=%d eye=%d saves=%d", defSide, fixed ? sGomahEye[defSide] : sGomahEye[defSide] - wear, sGomahSaves[defSide]);
+        }
+        if (wear && !fixed) gomah_eye_wear(defSide, dc, wear, cls >= 4 ? "ultimate" : cls >= 2 ? "super" : "lethal blow");
     }
     if (dm && gomah_is_chara(dm->chara) && sGomahAdapt[defSide] > 0 && gomah_on()) {
-        int red = sGomahAdapt[defSide] / 4; /* adapts to the opponent's attacks: up to 55% */
-        if (red > 55) red = 55;
+        long long ga = sGomahAdapt[defSide];
+        int red = (int)(95 * ga / (ga + 300)); /* round 27: grows with the adaptation up to 40% (reached at ~220 stacks), never immortal */
+        if (red > 40) red = 40;
         amount = (int)((long long)amount * (100 - red) / 100);
     }
     /* Round 26: Ultra Instinct dodge. Goku Instinto Dominado (B25 212) and Goku UI Definitivo (236): every 5th hit;
@@ -1195,7 +1212,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                     { extern void BtlCharSnd_PlayCommon(void *, int); extern void BtlChar_SetFxBit(void *, int);
                       BtlChar_SetFxBit(dc, 0x15); BtlCharSnd_PlayCommon(dc, 0x35); } /* he visibly adapts */
                     battle_log("GOMAH-ADAPT actor=%d stacks=%d power=+%d%% guard=%d%%", defSide, sGomahAdapt[defSide],
-                               sGomahAdapt[defSide] * 3 / 2, sGomahAdapt[defSide] / 4 > 55 ? 55 : sGomahAdapt[defSide] / 4);
+                               sGomahAdapt[defSide] * 3 / 2, (int)(95LL * sGomahAdapt[defSide] / (sGomahAdapt[defSide] + 300LL)) > 40 ? 40 : (int)(95LL * sGomahAdapt[defSide] / (sGomahAdapt[defSide] + 300LL)));
                 }
             } else if (r6_is_bergamo(dm->chara) && !Port_IsBeta25()) {
                 int add = 10 + pctLost * 2; /* steeper than Ego: 10..40 stacks per hit, total uncapped */
@@ -1223,7 +1240,7 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     BtlActJChr *def = (BtlActJChr *)defPtr;
     if (!atk || !def) return;
     { BtlActJMember *gdm = BtlMember_GetActive(def); /* Round 27: a grab tries to tear Gomah's Third Eye off */
-      if (gdm && gdm->chara == 289 && gomah_on() && def->player >= 0 && def->player < 12) gomah_eye_wear(def->player, def, 25, "grab"); }
+      if (gdm && gomah_eye_holder(gdm->chara) && !gomah_eye_fixed(gdm->chara, gdm->costume) && gomah_on() && def->player >= 0 && def->player < 12) gomah_eye_wear(def->player, def, 25, "grab"); }
     /* Round 27: a Ginyu body's grab that lands arms the Body Change (plat_body_change.c decides if it fires). */
     { extern void Port_BodyChangeArm(int, int); Port_BodyChangeArm(atk->player, def->player); }
     /* (copy-grab is a character mechanic, not form exhaustion: it works with the exhaustion toggle off) */
@@ -1614,7 +1631,7 @@ void Port_FormExhaustionTick(void) {
             if (cid != 606) { sGanosGrowth10[i] = 0; sGanosFrame[i] = 0; }
             if (!r6_is_bergamo(cid)) { sBergamoStacks[i] = 0; sBergamoLastMilestone[i] = 0; }
             if (!gomah_is_chara(cid)) { sGomahAdapt[i] = 0; sGomahLastMilestone[i] = 0; sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRevert[i] = 0; }
-            if (cid == 289 && !sGomahEyeLost[i] && gomah_on()) { sGomahEye[i] = 100; battle_log("GOMAH-EYE on actor=%d", i); fprintf(stderr, "bt3: gomah: actor%d puts the Evil Third Eye on\n", i); }
+            if (gomah_eye_holder(cid) && !sGomahEyeLost[i] && gomah_on() && sGomahEye[i] <= 0) { sGomahEye[i] = 100; battle_log("GOMAH-EYE on actor=%d", i); fprintf(stderr, "bt3: gomah: actor%d puts the Evil Third Eye on\n", i); }
             if (cid != 496) sTapSealFrame[i] = 0;
             sR6LastChara[i] = cid;
         }
@@ -1656,12 +1673,17 @@ void Port_FormExhaustionTick(void) {
         }
         /* Round 27: Gomah's regeneration (bound to the adaptation) and the Third Eye */
         if (gomah_is_chara(cid) && gomah_on() && g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
-            int eyeOn = cid == 289 && !sGomahEyeLost[i] && sGomahEye[i] > 0;
-            int rate10 = (cid == 260 ? 6 : cid == 287 ? 8 : 15) + sGomahAdapt[i] / 40 + (eyeOn ? 10 : 0);
-            if (rate10 > 35 + (eyeOn ? 10 : 0)) rate10 = 35 + (eyeOn ? 10 : 0);
+            int eyeOn = gomah_eye_holder(cid) && !sGomahEyeLost[i] && sGomahEye[i] > 0;
+            long long rate10 = (cid == 260 ? 6 : cid == 287 && !gomah_eye_fixed(cid, m->costume) ? 8 : 15) + sGomahAdapt[i] / 40 + (eyeOn ? 10 : 0); /* Traje 2: the giant's rate */
+            if (rate10 > 1000) rate10 = 1000; /* arithmetic only: 100%/s */
             if (sGomahEyeLost[i]) rate10 /= 2;
+            /* Round 27: the adaptation never stops: +1 stack every 3 s, +2 every 2 s with the Third Eye */
+            if (eyeOn ? sBattleLogFrame % 120 == 0 : sBattleLogFrame % 180 == 0) {
+                int add2 = eyeOn ? 2 : 1;
+                sGomahAdapt[i] = sGomahAdapt[i] > R6_SAT_STACKS - add2 ? R6_SAT_STACKS : sGomahAdapt[i] + add2;
+            }
             if (g->health < maxHp) {
-                sGomahRegenAcc[i] += maxHp * rate10;
+                sGomahRegenAcc[i] += (int)((long long)maxHp * rate10 > 2000000000LL ? 2000000000LL : (long long)maxHp * rate10);
                 if (sGomahRegenAcc[i] >= 60000) { int add = sGomahRegenAcc[i] / 60000; sGomahRegenAcc[i] -= add * 60000; g->health = g->health + add > maxHp ? maxHp : g->health + add; }
                 if (++sGomahFx[i] >= 360) { extern void BtlChar_SetFxBit(void *, int); sGomahFx[i] = 0; BtlChar_SetFxBit(chr, 0x15); } /* the flesh knits back */
             }
@@ -1670,16 +1692,16 @@ void Port_FormExhaustionTick(void) {
                 if (sBattleLogFrame % 120 == 0 && sGomahEye[i] < 100) sGomahEye[i]++;
             }
         }
-        if (sGomahRevert[i] && cid == 289 && BtlChar_IsFree(chr) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && !Port_ClashActorBusy(i)) {
+        if (sGomahRevert[i] && gomah_eye_holder(cid) && BtlChar_IsFree(chr) && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && !Port_ClashActorBusy(i)) {
             int k2, done = 0;
             for (int want = 0; want < 2 && !done; want++)
                 for (k2 = 0; k2 < 4 && !done; k2++) {
                     extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
                     int dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, k2, BtlParam_GetSlotId(chr, k2));
-                    if (dest == (want ? 260 : 287) && BtlAct_QueueTransform(chr, k2)) { BtlAct_Request(chr, BtlAct_GetQueued(chr)); done = 1; }
+                    if (dest == (want || cid == 287 ? 260 : 287) && BtlAct_QueueTransform(chr, k2)) { BtlAct_Request(chr, BtlAct_GetQueued(chr)); done = 1; }
                 }
             if (done || ++sGomahRevert[i] > 600) { sGomahRevert[i] = 0; battle_log("GOMAH-EYE revert actor=%d done=%d", i, done); }
-        } else if (sGomahRevert[i] && cid != 289) sGomahRevert[i] = 0;
+        } else if (sGomahRevert[i] && !gomah_eye_holder(cid)) sGomahRevert[i] = 0;
         /* Regeneracion continua por personaje (unidades 0.1%/s = 60000 frames) */
         if (g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int rate10 = roster_regen_rate10(cid, m->costume);
