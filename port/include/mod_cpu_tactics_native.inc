@@ -624,6 +624,9 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     if(rt>=0&&(rd2<=40.0f*40.0f||BtlAct_IsTechniqueId(BtlAct_GetCurrent(BtlChar_Get(rt)))))continue;}
    if(Port_CpuSkillRegenWant(i)&&!BtlAct_CanUseSkill(c,1)){ /* round 27: say why a Namekian does not regenerate */
     static int lastAt[CT_N];int now=ct_now();
+    {extern int Port_LycheeGhost(int); /* round 27: a Namekian ghost gets the stocks for its regeneration then, not on summon
+       (full stocks on summon let a fresh ghost fire a super in its first frames: crash in BtlAct_SuperBeamHandler) */
+     if(Port_LycheeGhost(i)){BtlActJGauge*rg=BtlMember_GetActiveGauge(c);if(rg){int cur=ct_read(rg,20),mx=ct_read(rg,24);if(mx>0&&cur<400000)*(int*)((unsigned char*)rg+20)=mx<400000?mx:400000;}}}
     if(now-lastAt[i]>600||now<lastAt[i]){lastAt[i]=now;BtlActJMember *rm=BtlMember_GetActive(c);
      fprintf(stderr,"bt3: namek regen: actor%d chara %d wants Habilidad 2 but cannot use it (skill action %d)\n",i,rm?rm->chara:-1,BtlAct_GetSkillAction(c,1));}
    }

@@ -100,7 +100,7 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 
 ### Fusiones, carga de los fantasmas y Barbarian (27y)
 - **Subidas de poder del rival.** Si un rival se fusiona o se transforma y su poder se multiplica por más de 3, Raichi (y XXI) guarda a su fantasma fuerte durante 30 segundos y le manda morralla para desgastarlo (modo "wear the surge"). Saca al fuerte cuando la fusión o la forma se agota (al deshacerse, el rival queda desgastado) o cuando Raichi baja del 40 %. Las recetas de fusión solo se conocen con los luchadores ya en combate, así que no se pueden prever al elegir a los fantasmas.
-- **Hatchiyack recarga a sus fantasmas.** Salen con las barras de ki llenas, así que el namekiano ya puede usar la Habilidad 2 para regenerarse.
+- **Ki para regenerarse (corregido en 27z).** Un fantasma namekiano recibe las barras de ki que necesita en el momento en que quiere regenerarse y no le llegan. La primera versión (27y) hacía salir a todos los fantasmas con las barras llenas, y uno recién invocado lanzaba un ataque especial en sus primeros instantes y el juego se cerraba.
 - **Barbarian.** Solo le queda el Traje 1 (se quitan los trajes 2 y 3).
 
 ## English (summary)
@@ -134,3 +134,4 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Ghost T-pose fix (27w)**: a ghost summoned before reaching the lying-down state now enters like a fighter released from a fusion (flags cleared, body warped, action 0xB).
 - **Fight review (27x)**: Raichi takes hits as his version (still hits as 86); the ghost version boost now picks by power, not by index; quieter "no usable slot"; lying-down ghosts keep the native get-up.
 - **27y**: a rival surge (fusion or form, more than 3x) makes the strong ghosts wait 30 s while fodder wears him down; ghosts come in with full blast stocks; Barbarian keeps only Traje 1.
+- **27z**: crash fix: ghosts no longer get full blast stocks on summon (a fresh ghost fired a super and crashed in BtlAct_SuperBeamHandler); a Namekian ghost gets 4 stocks only when it wants its regeneration.

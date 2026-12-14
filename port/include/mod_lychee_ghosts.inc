@@ -446,10 +446,6 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
         Port_ReviveSpectator(g->actor);
         BtlAct_Request(gc, 0xB);
     }
-    if (gc) { /* round 27: Hatchiyack charges his ghosts (DB Multiverse): full blast stocks, so a Namekian can regenerate */
-        unsigned char *gg = (unsigned char *)BtlMember_GetActiveGauge(gc);
-        if (gg && *(int *)(gg + 24) > 0) *(int *)(gg + 20) = *(int *)(gg + 24);
-    }
     BtlAiMgr_ResetSide(g->actor);
     g->downAt = 0; g->calls++;
     fprintf(stderr, "bt3: lychee summons ghost %d (actor%d, level %d, %d%% health%s, from action %d) frame %d: %s\n", g->chara, g->actor, g->level, pct,
