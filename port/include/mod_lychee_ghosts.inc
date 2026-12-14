@@ -49,7 +49,7 @@ int Port_LycheeHealth(int costume) { return lg_version(costume)->health; }
    Cold, Watagash, Cold = Ginyu 6a forma...) fill the screen: Raichi's ghosts never take them. */
 static int lg_giant(int c) {
     static const short g[] = {30, 124, 139, 143, 169, 174, 175, 188, 196, 228, 289, 299, 318, 328, 361, 496, 509, 576, 577, 592,
-                              594, 604, 608, 609, 720, 721, 722, 766, 802};
+                              594, 604, 608, 609, 645, 720, 721, 722, 766, 802, 78, 319};
     int i;
     for (i = 0; i < (int)(sizeof(g) / sizeof(g[0])); i++) if (g[i] == c) return 1;
     return 0;
@@ -99,15 +99,22 @@ static const LgEntry kLgCatalog[] = {
     {77,1,SQ_SAIYAN,0},{80,1,SQ_SAIYAN,0},{29,1,SQ_SAIYAN,0},{746,1,SQ_SAIYAN,0},{571,1,SQ_SAIYAN,0},
     {747,1,SQ_MOVIE,0},{744,1,SQ_MOVIE,0},{745,1,SQ_MOVIE,0},{148,1,SQ_MOVIE,0},{150,1,SQ_MOVIE,0},{109,1,SQ_ANDROID,0},
     {578,1,SQ_FREEZER,0},{579,1,SQ_FREEZER,0},{791,1,SQ_FREEZER,0},{698,1,SQ_ANDROID,0},{699,1,SQ_ANDROID,0}, /* round 27: Abo, Kado, Sorbet, Magenta, Carmine */
+    {152,1,SQ_MOVIE,0},{333,1,SQ_MOVIE,0},{151,1,SQ_MOVIE,0},{154,1,SQ_MOVIE,0},{279,1,SQ_MOVIE,0},{703,1,SQ_FREEZER,0},
+    {210,1,SQ_BUU,0},{212,1,SQ_BUU,0},{335,1,SQ_BUU,0},{205,1,SQ_BUU,0},{262,1,SQ_BUU,0},{242,1,SQ_MOVIE,0},{192,1,SQ_MOVIE,0},
+    {198,1,SQ_MOVIE,0},{251,1,SQ_MOVIE,0},{209,1,SQ_MOVIE,0},{325,1,SQ_MOVIE,0}, /* round 27o: Pilaf machines, Piccolo Daimao's sons, Devilman, Raspberry, Babidi's men, Wheelo's and Turles' warriors */
     /* 2: Turles and Slug, Freezer's empire, the film villains, the great apes, androids, Saiyan elites */
     {121,2,SQ_MOVIE,1},{123,2,SQ_MOVIE,1},{83,2,SQ_FREEZER,0},{97,2,SQ_FREEZER,0},{596,2,SQ_FREEZER,0},{597,2,SQ_FREEZER,0},
     {524,2,SQ_FREEZER,0},{735,2,SQ_FREEZER,0},{796,2,SQ_FREEZER,0},{737,2,SQ_FREEZER,0},{803,2,SQ_FREEZER,0},{764,2,SQ_FREEZER,0},
     {727,2,SQ_FREEZER,0},{806,2,SQ_FREEZER,0},{118,2,SQ_MOVIE,0},{120,2,SQ_MOVIE,0},{129,2,SQ_ANDROID,0},{748,2,SQ_ANDROID,0},
     {134,2,SQ_MOVIE,0},{254,2,SQ_MOVIE,0},{265,2,SQ_MOVIE,0},{257,2,SQ_MOVIE,0},{111,2,SQ_BUU,0},{100,2,SQ_ANDROID,0},
-    {104,2,SQ_ANDROID,0},{103,2,SQ_ANDROID,0},{155,2,SQ_MOVIE,0},{78,2,SQ_SAIYAN,0},
+    {104,2,SQ_ANDROID,0},{103,2,SQ_ANDROID,0},{155,2,SQ_MOVIE,0},
     {71,2,SQ_SAIYAN,0},{73,2,SQ_SAIYAN,0},{568,2,SQ_SAIYAN,0},{569,2,SQ_SAIYAN,0},{570,2,SQ_SAIYAN,0},{572,2,SQ_SAIYAN,0},
     {585,2,SQ_SAIYAN,0},{790,2,SQ_MOVIE,0},
     {580,2,SQ_FREEZER,0},{525,2,SQ_FREEZER,0},{793,2,SQ_MOVIE,0},{794,2,SQ_MOVIE,0},{782,2,SQ_SUPER,0}, /* Abokado, Shisami, Gryll, early Saganbo */
+    {323,2,SQ_SAIYAN,1},{324,2,SQ_SAIYAN,1},{91,2,SQ_FREEZER,0},{203,2,SQ_MOVIE,0},{204,2,SQ_MOVIE,0},{206,2,SQ_FREEZER,0},
+    {207,2,SQ_FREEZER,0},{263,2,SQ_FREEZER,0},{252,2,SQ_ANDROID,0},{253,2,SQ_ANDROID,0},{258,2,SQ_GT,0},{264,2,SQ_GT,0},
+    {183,2,SQ_GT,0},{269,2,SQ_GT,0},{535,2,SQ_FREEZER,0},{536,2,SQ_FREEZER,0},{537,2,SQ_FREEZER,0},
+    {667,2,SQ_SUPER,0},{668,2,SQ_SUPER,0},{540,2,SQ_SUPER,0}, /* the Trio de Danger (U.9), Botamo (U.6) */ /* round 27o: Shorty and Scarface (the special's Saiyans), Freezer 1st form, Slug's and Cooler's men, A14/A15, Myuu's machines, Frost 1st-3rd */
     /* 3: the special's Freezer and Cooler, the great Z villains */
     {94,3,SQ_FREEZER,1},{127,3,SQ_FREEZER,1},{96,3,SQ_FREEZER,0},{95,3,SQ_FREEZER,0},{126,3,SQ_FREEZER,0},{128,3,SQ_FREEZER,0},
     {588,3,SQ_FREEZER,0},{797,3,SQ_FREEZER,0},{798,3,SQ_FREEZER,0},{804,3,SQ_FREEZER,0},{800,3,SQ_FREEZER,0},{801,3,SQ_FREEZER,0},
@@ -121,21 +128,24 @@ static const LgEntry kLgCatalog[] = {
     {502,3,SQ_SAIYAN,0},{390,3,SQ_SUPER,0,3},{498,3,SQ_MOVIE,0},{513,3,SQ_ANDROID,0},{514,3,SQ_MOVIE,0},{515,3,SQ_MOVIE,0},
     {516,3,SQ_SAIYAN,0},{517,3,SQ_SAIYAN,0},{519,3,SQ_BUU,0},{520,3,SQ_BUU,0}, /* Multiverse Saiyans and villains, weak Moro */
     {101,3,SQ_ANDROID,0},{102,3,SQ_ANDROID,0},{322,3,SQ_ANDROID,0}, /* Androids 17 and 18 (the future's killers), 17 of Hell (GT) */
+    {153,3,SQ_HUNTER,1},{338,3,SQ_MOVIE,0},{321,3,SQ_ANDROID,0},{261,3,SQ_GT,0},{275,3,SQ_GT,0},{276,3,SQ_GT,0},{256,3,SQ_BUU,0},
+    {259,3,SQ_BUU,0},{620,3,SQ_BUU,0},{712,3,SQ_SUPER,0},{538,3,SQ_FREEZER,0},{539,3,SQ_FREEZER,0},
+    {541,3,SQ_SUPER,0},{271,3,SQ_BUU,0},{185,3,SQ_BUU,0},{278,3,SQ_BUU,0}, /* Magetta (U.6), the Tamagami of Daima */ /* round 27o: Hatchiyack, Super Garlic Jr., 17 (GT), Haze/Rage/Naturon, Kuu/Duu, Majin Vegeta, the girls' fusion, Frost Final/100% */
     /* 4: the Tuffle revenge, GT and the worst enemies of the Saiyans */
     {140,4,SQ_HUNTER,1},{141,4,SQ_HUNTER,0},{142,4,SQ_HUNTER,0},{255,4,SQ_HUNTER,0},
     {131,4,SQ_SAIYAN,0},{132,4,SQ_SAIYAN,0},{133,4,SQ_SAIYAN,0},{573,4,SQ_SAIYAN,0},{574,4,SQ_SAIYAN,0},{575,4,SQ_SAIYAN,0},
     {115,4,SQ_BUU,0},{116,4,SQ_BUU,0},{117,4,SQ_BUU,0},{138,4,SQ_MOVIE,0},{144,4,SQ_GT,0},{145,4,SQ_GT,0},{146,4,SQ_GT,0},
     {147,4,SQ_GT,0},{765,4,SQ_ANDROID,0},{754,4,SQ_GT,0},{777,4,SQ_GT,0},
     {546,4,SQ_SUPER,0},{114,4,SQ_BUU,0}, /* Saganbo, Skinny Buu */
-    {390,4,SQ_SUPER,0,4},{512,4,SQ_ANDROID,0},{518,4,SQ_SAIYAN,0},{521,4,SQ_BUU,0},{522,4,SQ_SUPER,0},{481,4,SQ_BUU,0},
+    {390,4,SQ_SUPER,0,4},{512,4,SQ_ANDROID,0},{518,4,SQ_SAIYAN,0},{521,4,SQ_BUU,0},{481,4,SQ_BUU,0},
+    {272,4,SQ_HUNTER,0},{76,4,SQ_GT,0},{213,4,SQ_GT,0},{260,4,SQ_BUU,0},{268,4,SQ_HUNTER,0},{273,4,SQ_HUNTER,0},{274,4,SQ_ANDROID,0},
+    {194,4,SQ_HUNTER,0},{606,4,SQ_SUPER,0},{807,4,SQ_SUPER,0},{607,4,SQ_SUPER,0}, /* round 27o: Baby Goku, Eis/Oceanus, Gomah, Towa, Mira, Cellbuzer, Xicor; Ganos and Bergamo (80MM) from level 5 */
     /* 5 (200B and up): Dragon Ball Super villains */
-    {359,5,SQ_SUPER,0},{355,5,SQ_SUPER,0},{357,5,SQ_SUPER,0},{360,5,SQ_SUPER,0},{426,5,SQ_SUPER,0},{535,5,SQ_FREEZER,0},
-    {537,5,SQ_FREEZER,0},{538,5,SQ_FREEZER,0},{539,5,SQ_FREEZER,0},{436,5,SQ_FREEZER,0},{438,5,SQ_FREEZER,0},{439,5,SQ_FREEZER,0},
+    {359,5,SQ_SUPER,0},{355,5,SQ_SUPER,0},{357,5,SQ_SUPER,0},{360,5,SQ_SUPER,0},{426,5,SQ_SUPER,0},{436,5,SQ_FREEZER,0},{438,5,SQ_FREEZER,0},{439,5,SQ_FREEZER,0},
     {350,5,SQ_FREEZER,0},{544,5,SQ_SUPER,0},{373,5,SQ_SUPER,0},{428,5,SQ_SUPER,0},{547,5,SQ_ANDROID,0},{548,5,SQ_ANDROID,0},
     {379,5,SQ_SAIYAN,0},{380,5,SQ_SAIYAN,0},{381,5,SQ_SAIYAN,0},{385,5,SQ_SAIYAN,0},{386,5,SQ_SAIYAN,0},{389,5,SQ_SUPER,0},
     {390,5,SQ_SUPER,0},{410,5,SQ_ANDROID,0},{415,5,SQ_HUNTER,0},{388,5,SQ_HUNTER,0},{599,5,SQ_HUNTER,0},{610,5,SQ_HUNTER,0},
-    {611,5,SQ_HUNTER,0},{606,5,SQ_SUPER,0},{645,5,SQ_SUPER,0},{534,5,SQ_HUNTER,0},{533,5,SQ_HUNTER,0},
-    {536,5,SQ_FREEZER,0},{807,5,SQ_SUPER,0}, /* Frost 2a forma, Bergamo without the giant form */
+    {611,5,SQ_HUNTER,0},{534,5,SQ_HUNTER,0},{533,5,SQ_HUNTER,0},
     /* 6 (500B): the Super gods and their equals */
     {378,6,SQ_GOD,0},{427,6,SQ_GOD,0},{374,6,SQ_GOD,0},{391,6,SQ_GOD,0},{394,6,SQ_HUNTER,0},{403,6,SQ_HUNTER,0},{405,6,SQ_HUNTER,0},
     {404,6,SQ_FREEZER,0},{417,6,SQ_GOD,0},{387,6,SQ_HUNTER,0},{416,6,SQ_ANDROID,0},{382,6,SQ_SAIYAN,0},{395,6,SQ_GOD,0},
