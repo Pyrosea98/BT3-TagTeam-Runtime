@@ -2055,7 +2055,17 @@ int Port_Beta8FormSlotTargetForCostume(int source,int costume,int slot,int targe
  if(target==255)return Port_Beta8FormSlotTarget(source,slot,target);
  return Port_Beta8CostumeFormTarget(source,costume,target);
 }
+static int b8_transform_costume_raw(int source,int costume,int target);
+/* Round 27: the carried outfit must exist on the destination (Multiverse / Super Expansion / round 26 entries have
+   their own costume counts): otherwise the model job loads the next roster entry's files. */
 int Port_Beta8TransformCostume(int source,int costume,int target){
+ int c=b8_transform_costume_raw(source,costume,target);
+ const MultiverseCharInfo*mt=mt_find(target);const SuperExpCharInfo*sx=sx_find(target);
+ if(mt&&mt->costumes>0&&c>=mt->costumes)c=0;
+ if(sx&&sx->costumes>0&&c>=sx->costumes)c=0;
+ return c;
+}
+static int b8_transform_costume_raw(int source,int costume,int target){
  if((source==257&&target==515)||(source==515&&target==257))return 0;
  if(source==112&&target==555)return 0;
  if(source==555&&target==112)return 3;

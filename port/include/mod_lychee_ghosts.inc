@@ -29,7 +29,7 @@
 int Port_FusionConsumedActor(int who);
 long long Port_LycheeDefensePower(int costume); /* plat_fighters.c */
 #define LG_MAX 14
-typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms; long long power; } LgGhost; /* state 0 parked, 1 standing, 2 fallen */
+typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
 static LgGhost sLg[LG_MAX];
 static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
@@ -253,7 +253,8 @@ static void lg_setup(void) {
 
 void Port_LycheeGhostRoundReset(void) {
     int i;
-    for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; }
+    for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
+    sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
     memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
@@ -317,7 +318,7 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
     o = id >= 0 ? BtlObj_Get(id) : NULL;
     if (o) BtlObj_SetPartVisible(o, 0, 1);
     BtlAiMgr_ResetSide(g->actor);
-    g->downAt = 0;
+    g->downAt = 0; g->calls++;
     fprintf(stderr, "bt3: lychee summons ghost %d (actor%d, level %d, %d%% health%s) frame %d: %s\n", g->chara, g->actor, g->level, pct,
             prev == 2 ? ", re-formed" : "", sLgFrame, why);
     return 1;
@@ -331,7 +332,8 @@ static int lg_pick(int k, long long aim) {
         int gap;
         if (g->owner != sLgOwner[k]) continue;
         if (g->state == 1 || (g->state == 2 && (sLgFrame - g->downAt < 1200 || !g->downAt))) continue;
-        gap = lg_gap(g->power, aim) + (g->state == 2 ? 60 + 40 * g->reforms : 0);
+        gap = lg_gap(g->power, aim) + (g->state == 2 ? 60 + 40 * g->reforms : 0)
+            + 45 * g->calls + (int)(lg_rand() % 70u); /* round 27: fresh faces first, a random part, so a rematch varies */
         if (gap < bestGap) { bestGap = gap; best = i; }
     }
     return best;
