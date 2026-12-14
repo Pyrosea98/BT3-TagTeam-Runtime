@@ -89,7 +89,7 @@ static int lg_saiyan(int c) {
 
 /* Squads */
 enum { SQ_FREEZER = 1, SQ_SAIYAN, SQ_MOVIE, SQ_ANDROID, SQ_BUU, SQ_GT, SQ_HUNTER, SQ_SUPER, SQ_GOD };
-typedef struct LgEntry { short chara, level, squad, canon; } LgEntry;
+typedef struct LgEntry { short chara, level, squad, canon, fixc; } LgEntry; /* fixc: costume + 1, 0 = random */
 /* Villains, enemies and fighters who died at some point of the story. canon: the special's own ghosts (Turles, Slug,
    Freezer, Cooler), Baby (the Tuffle revenge) and Hatchiyack's warrior. */
 static const LgEntry kLgCatalog[] = {
@@ -97,14 +97,14 @@ static const LgEntry kLgCatalog[] = {
     {79,1,SQ_FREEZER,0},{99,1,SQ_FREEZER,0},{98,1,SQ_FREEZER,0},{85,1,SQ_FREEZER,0},{84,1,SQ_FREEZER,0},{82,1,SQ_FREEZER,0},
     {86,1,SQ_FREEZER,0},{87,1,SQ_FREEZER,0},{88,1,SQ_FREEZER,0},{89,1,SQ_FREEZER,0},{90,1,SQ_FREEZER,0},
     {77,1,SQ_SAIYAN,0},{80,1,SQ_SAIYAN,0},{29,1,SQ_SAIYAN,0},{746,1,SQ_SAIYAN,0},{571,1,SQ_SAIYAN,0},
-    {747,1,SQ_MOVIE,0},{744,1,SQ_MOVIE,0},{745,1,SQ_MOVIE,0},{110,1,SQ_BUU,0},{148,1,SQ_MOVIE,0},{150,1,SQ_MOVIE,0},{109,1,SQ_ANDROID,0},
+    {747,1,SQ_MOVIE,0},{744,1,SQ_MOVIE,0},{745,1,SQ_MOVIE,0},{148,1,SQ_MOVIE,0},{150,1,SQ_MOVIE,0},{109,1,SQ_ANDROID,0},
     {578,1,SQ_FREEZER,0},{579,1,SQ_FREEZER,0},{791,1,SQ_FREEZER,0},{698,1,SQ_ANDROID,0},{699,1,SQ_ANDROID,0}, /* round 27: Abo, Kado, Sorbet, Magenta, Carmine */
     /* 2: Turles and Slug, Freezer's empire, the film villains, the great apes, androids, Saiyan elites */
     {121,2,SQ_MOVIE,1},{123,2,SQ_MOVIE,1},{83,2,SQ_FREEZER,0},{97,2,SQ_FREEZER,0},{596,2,SQ_FREEZER,0},{597,2,SQ_FREEZER,0},
     {524,2,SQ_FREEZER,0},{735,2,SQ_FREEZER,0},{796,2,SQ_FREEZER,0},{737,2,SQ_FREEZER,0},{803,2,SQ_FREEZER,0},{764,2,SQ_FREEZER,0},
     {727,2,SQ_FREEZER,0},{806,2,SQ_FREEZER,0},{118,2,SQ_MOVIE,0},{120,2,SQ_MOVIE,0},{129,2,SQ_ANDROID,0},{748,2,SQ_ANDROID,0},
     {134,2,SQ_MOVIE,0},{254,2,SQ_MOVIE,0},{265,2,SQ_MOVIE,0},{257,2,SQ_MOVIE,0},{111,2,SQ_BUU,0},{100,2,SQ_ANDROID,0},
-    {104,2,SQ_ANDROID,0},{103,2,SQ_ANDROID,0},{155,2,SQ_MOVIE,0},{78,2,SQ_SAIYAN,0},{81,2,SQ_SAIYAN,0},
+    {104,2,SQ_ANDROID,0},{103,2,SQ_ANDROID,0},{155,2,SQ_MOVIE,0},{78,2,SQ_SAIYAN,0},
     {71,2,SQ_SAIYAN,0},{73,2,SQ_SAIYAN,0},{568,2,SQ_SAIYAN,0},{569,2,SQ_SAIYAN,0},{570,2,SQ_SAIYAN,0},{572,2,SQ_SAIYAN,0},
     {585,2,SQ_SAIYAN,0},{790,2,SQ_MOVIE,0},
     {580,2,SQ_FREEZER,0},{525,2,SQ_FREEZER,0},{793,2,SQ_MOVIE,0},{794,2,SQ_MOVIE,0},{782,2,SQ_SUPER,0}, /* Abokado, Shisami, Gryll, early Saganbo */
@@ -113,22 +113,28 @@ static const LgEntry kLgCatalog[] = {
     {588,3,SQ_FREEZER,0},{797,3,SQ_FREEZER,0},{798,3,SQ_FREEZER,0},{804,3,SQ_FREEZER,0},{800,3,SQ_FREEZER,0},{801,3,SQ_FREEZER,0},
     {125,3,SQ_FREEZER,0},{135,3,SQ_MOVIE,0},{136,3,SQ_MOVIE,0},{137,3,SQ_MOVIE,0},{119,3,SQ_MOVIE,0},{130,3,SQ_ANDROID,0},
     {105,3,SQ_ANDROID,0},{106,3,SQ_ANDROID,0},{107,3,SQ_ANDROID,0},{108,3,SQ_ANDROID,0},{738,3,SQ_ANDROID,0},{267,3,SQ_ANDROID,0},
-    {112,3,SQ_BUU,0},{113,3,SQ_BUU,0},{114,3,SQ_BUU,0},{718,3,SQ_BUU,0},{497,3,SQ_MOVIE,0},{533,3,SQ_HUNTER,0},
+    {112,3,SQ_BUU,0},{113,3,SQ_BUU,0},{718,3,SQ_BUU,0},{497,3,SQ_MOVIE,0},
     {757,3,SQ_HUNTER,1},
     {545,3,SQ_SUPER,0},{705,3,SQ_SUPER,0},{706,3,SQ_SUPER,0},{707,3,SQ_SUPER,0},{708,3,SQ_SUPER,0},{709,3,SQ_SUPER,0},{710,3,SQ_SUPER,0},{711,3,SQ_SUPER,0},{759,3,SQ_MOVIE,0},{805,3,SQ_MOVIE,0},{733,3,SQ_FREEZER,0},{734,3,SQ_FREEZER,0}, /* Seven-Three, Moro's prisoners, Bujin, Bido, Freezer 5a, Mecha Freezer FP */
+    {492,3,SQ_SAIYAN,0},{493,3,SQ_SAIYAN,0},{494,3,SQ_SAIYAN,0},{504,3,SQ_SAIYAN,0},{505,3,SQ_SAIYAN,0},{503,3,SQ_SAIYAN,0},
+    {506,3,SQ_SAIYAN,0},{507,3,SQ_SAIYAN,0},{508,3,SQ_SAIYAN,0},{499,3,SQ_SAIYAN,0},{500,3,SQ_SAIYAN,0},{501,3,SQ_SAIYAN,0},
+    {502,3,SQ_SAIYAN,0},{390,3,SQ_SUPER,0,3},{498,3,SQ_MOVIE,0},{513,3,SQ_ANDROID,0},{514,3,SQ_MOVIE,0},{515,3,SQ_MOVIE,0},
+    {516,3,SQ_SAIYAN,0},{517,3,SQ_SAIYAN,0},{519,3,SQ_BUU,0},{520,3,SQ_BUU,0}, /* Multiverse Saiyans and villains, weak Moro */
+    {101,3,SQ_ANDROID,0},{102,3,SQ_ANDROID,0},{322,3,SQ_ANDROID,0}, /* Androids 17 and 18 (the future's killers), 17 of Hell (GT) */
     /* 4: the Tuffle revenge, GT and the worst enemies of the Saiyans */
     {140,4,SQ_HUNTER,1},{141,4,SQ_HUNTER,0},{142,4,SQ_HUNTER,0},{255,4,SQ_HUNTER,0},
     {131,4,SQ_SAIYAN,0},{132,4,SQ_SAIYAN,0},{133,4,SQ_SAIYAN,0},{573,4,SQ_SAIYAN,0},{574,4,SQ_SAIYAN,0},{575,4,SQ_SAIYAN,0},
     {115,4,SQ_BUU,0},{116,4,SQ_BUU,0},{117,4,SQ_BUU,0},{138,4,SQ_MOVIE,0},{144,4,SQ_GT,0},{145,4,SQ_GT,0},{146,4,SQ_GT,0},
     {147,4,SQ_GT,0},{765,4,SQ_ANDROID,0},{754,4,SQ_GT,0},{777,4,SQ_GT,0},
-    {546,4,SQ_SUPER,0},{555,4,SQ_BUU,0}, /* Saganbo, Skinny Buu */
+    {546,4,SQ_SUPER,0},{114,4,SQ_BUU,0}, /* Saganbo, Skinny Buu */
+    {390,4,SQ_SUPER,0,4},{512,4,SQ_ANDROID,0},{518,4,SQ_SAIYAN,0},{521,4,SQ_BUU,0},{522,4,SQ_SUPER,0},{481,4,SQ_BUU,0},
     /* 5 (200B and up): Dragon Ball Super villains */
     {359,5,SQ_SUPER,0},{355,5,SQ_SUPER,0},{357,5,SQ_SUPER,0},{360,5,SQ_SUPER,0},{426,5,SQ_SUPER,0},{535,5,SQ_FREEZER,0},
     {537,5,SQ_FREEZER,0},{538,5,SQ_FREEZER,0},{539,5,SQ_FREEZER,0},{436,5,SQ_FREEZER,0},{438,5,SQ_FREEZER,0},{439,5,SQ_FREEZER,0},
     {350,5,SQ_FREEZER,0},{544,5,SQ_SUPER,0},{373,5,SQ_SUPER,0},{428,5,SQ_SUPER,0},{547,5,SQ_ANDROID,0},{548,5,SQ_ANDROID,0},
     {379,5,SQ_SAIYAN,0},{380,5,SQ_SAIYAN,0},{381,5,SQ_SAIYAN,0},{385,5,SQ_SAIYAN,0},{386,5,SQ_SAIYAN,0},{389,5,SQ_SUPER,0},
     {390,5,SQ_SUPER,0},{410,5,SQ_ANDROID,0},{415,5,SQ_HUNTER,0},{388,5,SQ_HUNTER,0},{599,5,SQ_HUNTER,0},{610,5,SQ_HUNTER,0},
-    {611,5,SQ_HUNTER,0},{606,5,SQ_SUPER,0},{645,5,SQ_SUPER,0},{534,5,SQ_HUNTER,0},
+    {611,5,SQ_HUNTER,0},{606,5,SQ_SUPER,0},{645,5,SQ_SUPER,0},{534,5,SQ_HUNTER,0},{533,5,SQ_HUNTER,0},
     {536,5,SQ_FREEZER,0},{807,5,SQ_SUPER,0}, /* Frost 2a forma, Bergamo without the giant form */
     /* 6 (500B): the Super gods and their equals */
     {378,6,SQ_GOD,0},{427,6,SQ_GOD,0},{374,6,SQ_GOD,0},{391,6,SQ_GOD,0},{394,6,SQ_HUNTER,0},{403,6,SQ_HUNTER,0},{405,6,SQ_HUNTER,0},
@@ -145,7 +151,8 @@ static unsigned lg_rand(void) {
 }
 static int lg_costume(int chara) {
     int tries, c;
-    if (chara == 806) return (lg_rand() & 1u) ? 1 : 4; /* round 27: Cold = Ginyu up to the Final / 5a forma, never the 6a */
+    if (chara == 806) return (lg_rand() & 1u) ? 1 : 4;
+    if (chara == 390) { static const int mc[4] = {0, 1, 5, 6}; c = mc[lg_rand() % 4u]; return Port_ModSelectCostumeOk(390, c) ? c : 0; } /* round 27: Cold = Ginyu up to the Final / 5a forma, never the 6a */
     for (tries = 0; tries < 4; tries++) {
         c = (int)(lg_rand() % 6u);
         if (Port_ModSelectCostumeOk(chara, c)) return c;
@@ -206,8 +213,8 @@ static void lg_setup(void) {
                 long long pw;
                 if (e->level > ver->maxLevel || used[i]) continue;
                 if (e->level >= ver->maxLevel - 1 && e->level >= 3 && topCount >= topMax) continue;
-                costume = 0;
-                pw = Port_CharaPowerValue(e->chara, 0);
+                costume = e->fixc ? e->fixc - 1 : 0;
+                pw = Port_CharaPowerValue(e->chara, costume);
                 if (pw <= 0 || pw > ceiling) continue;
                 score = 1000 - lg_gap(pw, rival) * 3;                                  /* answers the rival */
                 if (pw * 10 >= rival * 3 && pw * 10 <= rival * 15) score += 300;      /* inside the band */
@@ -221,7 +228,7 @@ static void lg_setup(void) {
             }
             if (best < 0) break;
             used[best] = 1;
-            bestCostume = lg_costume(kLgCatalog[best].chara);
+            bestCostume = kLgCatalog[best].fixc ? kLgCatalog[best].fixc - 1 : lg_costume(kLgCatalog[best].chara);
             if (bestCostume < 0 || !fight_add(kLgCatalog[best].chara, bestCostume, ownerTeam[k], -1, -1)) continue;
             sFight[sFightCount - 1].pad = -1;
             {
