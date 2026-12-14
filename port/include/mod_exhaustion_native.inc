@@ -1767,6 +1767,8 @@ void Port_FormExhaustionTick(void) {
                 sZamasRegenAcc[i] += maxHp * rate10;
                 int add = sZamasRegenAcc[i] / 60000;
                 if (add > 0) {
+                    if ((cid == 522 || cid == 542 || cid == 543) && g->health * 100 / maxHp >= 99) /* round 27: first sip after full health */
+                        battle_log("NAMEK-REGEN passive actor=%d chara=%d rate=%d.%d%%/s", i, cid, rate10 / 10, rate10 % 10);
                     sZamasRegenAcc[i] -= add * 60000;
                     int nh = g->health + add;
                     g->health = (nh > maxHp) ? maxHp : nh;

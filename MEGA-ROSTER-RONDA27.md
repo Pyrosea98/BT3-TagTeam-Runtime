@@ -68,6 +68,13 @@ English summary below.
 - **Fantasmas pensados para las formas del rival**: el último tercio del elenco responde a la forma más fuerte que el rival puede alcanzar. Antes, contra Freezer 1ª forma (que llega a 600 B) o Gohan U.20, los fantasmas elegidos para la forma base se quedaban cortos.
 - **Fantasmas sin Cambio de Cuerpo**: un fantasma nunca tiene el Cambio de Cuerpo de Ginyu.
 
+### Mejoras tras la revisión (27t)
+- **Fantasmas a la altura del rival**: si la forma más fuerte del rival supera 20 veces la versión de Raichi, sus fantasmas salen de la primera versión que cubre un tercio de esa forma. Su propia vida y defensa no cambian. Con XXI, sus trajes de 800 MM invocan como los de 20 B.
+- **Log más limpio**: el aviso "cpu transform blocked … no usable slot" ya no aparece para quien no tiene transformaciones, como Raichi o Gast.
+- **Regeneración namekiana visible en el log**:
+  - La regeneración continua de Saonel, Pirina y Gast se registra como "NAMEK-REGEN passive".
+  - Si la IA quiere la Habilidad 2 y no puede usarla, sale "namek regen: … cannot use it".
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -90,3 +97,7 @@ English summary below.
   - Each ghost's outfit is rolled before scoring.
   - The last third of the cast answers the rival's strongest reachable form.
   - Ghosts never own Ginyu's Body Change.
+- **Improvements (27t)**:
+  - The ghosts rise to the version that covers the rival's strongest form (more than 20x the version); Raichi's own stats are unchanged.
+  - No "no usable slot" log spam for fighters without forms.
+  - The Namekian regeneration is now visible in the logs.

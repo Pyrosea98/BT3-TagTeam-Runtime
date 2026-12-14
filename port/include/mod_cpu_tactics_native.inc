@@ -622,6 +622,11 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    }
    if(Port_CpuSkillRegenWant(i)&&Port_Setting("cpu_character_ai",1)){int rt=-1;float rd2=ct_dist2(i,&rt);
     if(rt>=0&&(rd2<=40.0f*40.0f||BtlAct_IsTechniqueId(BtlAct_GetCurrent(BtlChar_Get(rt)))))continue;}
+   if(Port_CpuSkillRegenWant(i)&&!BtlAct_CanUseSkill(c,1)){ /* round 27: say why a Namekian does not regenerate */
+    static int lastAt[CT_N];int now=ct_now();
+    if(now-lastAt[i]>600||now<lastAt[i]){lastAt[i]=now;BtlActJMember *rm=BtlMember_GetActive(c);
+     fprintf(stderr,"bt3: namek regen: actor%d chara %d wants Habilidad 2 but cannot use it (skill action %d)\n",i,rm?rm->chara:-1,BtlAct_GetSkillAction(c,1));}
+   }
    if((Port_CpuSkillRegenWant(i) || rageOk) && BtlAct_CanUseSkill(c, 1)){
     int bAct = BtlAct_GetSkillAction(c, 1);
     BtlAct_Request(c, bAct);
@@ -1378,7 +1383,9 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     else if(cost<bestCost){best=k;bestCost=cost;bestDest=dest;}
    }
   }
-  if(best<0&&urgent&&(s->age%150)==0)fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);
+  if(best<0&&urgent&&(s->age%150)==0){ /* round 27: only fighters that have forms at all say so (Raichi, Gast... spammed it) */
+   int fk,anyForm=0;for(fk=0;fk<4&&!anyForm;fk++){int fd=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,fk,BtlParam_GetSlotId(c,fk));if(fd>=0&&fd<1024&&fd!=255&&fd!=current)anyForm=1;}
+   if(anyForm)fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);}
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
    /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;

@@ -230,7 +230,7 @@ static void lg_setup(void) {
     for (k = 0; k < owners; k++) {
         const LgVersion *ver = ownerKind[k] ? lg_xxi_version(ownerCostume[k]) : lg_version(ownerCostume[k]);
         long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
-        int want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT], rolled[LG_CAT];
+        int verIdx, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT], rolled[LG_CAT];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
             int slot = MS_RootSlot(&sMsPlan, i), side = slot >= 0 ? MS_Side(&sMsPlan, slot) : -1;
@@ -261,6 +261,20 @@ static void lg_setup(void) {
         }
         for (i = 0; i < LG_CAT; i++) rolled[i] = kLgCatalog[i].fixc ? kLgCatalog[i].fixc - 1 : lg_costume(kLgCatalog[i].chara);
         if (ownPow <= 0) ownPow = 800000000LL;
+        verIdx = ownerCostume[k];
+        /* Round 27: a rival who reaches more than 20x the version (Vegetto U.16 8T against Raichi 100MM): the ghosts
+           (not Raichi's own health or defence) come from the first version whose power covers a third of that form;
+           XXI's 800MM outfits call like his 20B ones. */
+        if (rivalTop > ownPow * 20) {
+            if (!ownerKind[k]) { while (verIdx < 5 && Port_LycheeDefensePower(verIdx) * 3 < rivalTop) verIdx++; }
+            else if (verIdx < 3) verIdx += 3;
+            if (verIdx != ownerCostume[k]) {
+                ver = ownerKind[k] ? lg_xxi_version(verIdx) : lg_version(verIdx);
+                ownPow = ownerKind[k] ? Port_CharaPowerValue(754, verIdx) : Port_LycheeDefensePower(verIdx);
+                if (ownPow <= 0) ownPow = 20000000000000LL;
+                fprintf(stderr, "bt3: lychee ghosts: actor%d's ghosts rise to the %s version (rivals reach %lld)\n", ownerActor[k], ver->power, rivalTop);
+            }
+        }
         ceiling = ownPow * 3; /* nothing far above his own version */
         topMax = (want + 2) / 3;
         while (picked < want && sLgN < LG_MAX) {
@@ -306,7 +320,7 @@ static void lg_setup(void) {
             if (kLgCatalog[best].level >= ver->maxLevel - 1 && kLgCatalog[best].level >= 3) topCount++;
             picked++;
         }
-        sLgOwner[sLgOwners] = ownerActor[k]; sLgVer[sLgOwners] = ownerCostume[k]; sLgKind[sLgOwners] = ownerKind[k]; sLgPow[sLgOwners] = ownPow; sLgOwners++;
+        sLgOwner[sLgOwners] = ownerActor[k]; sLgVer[sLgOwners] = verIdx; sLgKind[sLgOwners] = ownerKind[k]; sLgPow[sLgOwners] = ownPow; sLgOwners++;
         fprintf(stderr, "bt3: lychee ghosts: actor%d (team %d, %s version %s) casts %d ghosts against %d rivals (%d Saiyans), strongest %lld\n",
                 ownerActor[k], ownerTeam[k], ownerKind[k] == 1 ? "XXI Multiverse" : ownerKind[k] == 2 ? "XXI Total" : "Raichi", ver->power, picked, rivals, saiyans, rival);
         fprintf(stderr, "bt3: lychee ghosts: rivals' strongest reachable form %lld\n", rivalTop);
