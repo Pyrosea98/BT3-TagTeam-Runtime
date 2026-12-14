@@ -25,9 +25,10 @@
    number of ghosts a fight sees has no limit, only how many are loaded. Raichi's fall takes all of them.
    Standing ghosts guard Raichi: whoever comes near him (or keeps hitting him) is their target.
 
-   Round 27: XXI (754, Multiverse U.5) Trajes 3 and 4 own the same mechanic: the Devourer of Worlds and the warriors
-   he enslaved (Janemba first, as in the comic). His own power (800MM) and health; his casting sits where Raichi's
-   2B version does (up to level 4, 65% ghosts, 4 standing). Traje 3 "Mec. Raichi Multiverse": only Multiverse and
+   Round 27: XXI (754, Multiverse U.5) owns the same mechanic: the Devourer of Worlds and the warriors he enslaved
+   (Janemba first, as in the comic). Trajes 1..3 at 800MM (normal, Mec. Raichi Multiverse, Mec. Raichi Total), Trajes
+   4..6 the same three at 20B (800000 health). At 800MM his casting sits where Raichi's 2B version does (up to level
+   4, 65% ghosts, 4 standing); at 20B up to level 5 (70%, 5 standing). "Mec. Raichi Multiverse": only Multiverse and
    original Dragon Ball and Z warriors; Traje 4 "Mec. Raichi Total": the whole catalogue up to level 4. Both favour Janemba, then
    the Multiverse. He fights the way he does in the comic (ct_plan): patient behind his thralls, he strikes himself
    to finish a weakened rival or once nobody of his stands. No Hatchiyack dome: he takes his damage. */
@@ -50,9 +51,11 @@ static const LgVersion kLgVer[6] = {
     {"20B", 700000, 4, 70, 360, 5}, {"200B", 850000, 5, 75, 330, 5}, {"500B", 1000000, 6, 80, 300, 6},
 };
 static const LgVersion *lg_version(int costume) { return &kLgVer[costume >= 0 && costume < 6 ? costume : 0]; }
-static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}; /* XXI: Raichi's 2B row */
-static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? &kLgXxi : lg_version(sLgVer[k]); }
-static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && (costume == 2 || costume == 3)) ? costume - 1 : -1; }
+static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}, kLgXxiHi = {"20B", 800000, 5, 70, 360, 5}; /* XXI: 800MM / 20B */
+static const LgVersion *lg_xxi_version(int costume) { return costume >= 3 ? &kLgXxiHi : &kLgXxi; }
+static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? lg_xxi_version(sLgVer[k]) : lg_version(sLgVer[k]); }
+/* 0 Raichi, 1 XXI Mec. Raichi Multiverse (Trajes 2 / 5), 2 XXI Mec. Raichi Total (Trajes 3 / 6), -1 no owner */
+static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
 /* XXI's favourites: Janemba, then the Multiverse. Traje 3 only takes Multiverse and Z warriors. */
 static int lg_multiverse(int c) {
     return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737;
@@ -187,6 +190,7 @@ static unsigned lg_rand(void) {
 }
 static int lg_costume(int chara) {
     int tries, c;
+    if (chara == 754) return 0; /* XXI as a ghost: the plain 800MM one, never his own thralls' outfits */
     if (chara == 806) return (lg_rand() & 1u) ? 1 : 2; /* round 27: Cold = Ginyu Traje 2 or 3 (never the 6a forma) */
     if (chara == 390) { static const int mc[4] = {0, 1, 5, 6}; c = mc[lg_rand() % 4u]; return Port_ModSelectCostumeOk(390, c) ? c : 0; } /* round 27: Cold = Ginyu up to the Final / 5a forma, never the 6a */
     for (tries = 0; tries < 4; tries++) {
@@ -224,7 +228,7 @@ static void lg_setup(void) {
     if (!owners) return;
     sLgSeed = (int)time(NULL) ^ 0x2545F491;
     for (k = 0; k < owners; k++) {
-        const LgVersion *ver = ownerKind[k] ? &kLgXxi : lg_version(ownerCostume[k]);
+        const LgVersion *ver = ownerKind[k] ? lg_xxi_version(ownerCostume[k]) : lg_version(ownerCostume[k]);
         long long rival = 0, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
         int want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT];
         memset(used, 0, sizeof(used));
