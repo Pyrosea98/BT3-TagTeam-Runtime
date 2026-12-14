@@ -275,6 +275,9 @@ static s32 Port_FusionPartnerToken(s32 source, s32 token) {
 s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllowed) {
 #ifdef PORT
     {extern int Port_MatchTransformsAllowed(int);if(!Port_MatchTransformsAllowed(chr->player))return 0;}
+    /* Round 27: Raichi's ghosts never take a giant form */
+    {extern int Port_LycheeGhostFormBlocked(int,int,int,int,int);BtlActJMember*gm=BtlMember_GetActive(chr);
+     if(gm&&Port_LycheeGhostFormBlocked(chr->player,gm->chara,gm->costume,(int)index,BtlParam_GetSlotId(chr,(s32)index)))return 0;}
 #endif
 
 #ifdef PORT
