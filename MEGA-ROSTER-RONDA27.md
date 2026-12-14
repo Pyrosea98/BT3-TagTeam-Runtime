@@ -1,0 +1,81 @@
+# Mega Roster · Ronda 27 (12–14 dic 2026)
+
+Rama `feature/mega-roster-b8-b25`. Todo compilado en WSL (0 errores, tests en verde) e instalado en BT3TagTeam-v05.
+English summary below.
+
+## Español
+
+### Raichi (Dr. Lychee, 277) y sus fantasmas (27b–27e, 27k–27o)
+- **Seis versiones por traje**: 100 MM, 10 MM, 2 B, 20 B, 200 B y 500 B, cada una con su vida.
+  - Se ve y golpea como 86 unidades, así que el rival no reacciona a su poder real; su defensa sí usa el de su versión.
+  - Pelea desde la cúpula de Hatchiyack: no ataca, solo huye, se protege y bloquea.
+- **Fantasmas**: llena los huecos libres del equipo (límite de 16 luchadores) con villanos, enemigos y rivales caídos.
+  - Los elige según el poder del rival.
+  - Prioriza a los fantasmas del propio especial y a los cazadores de Saiyans si hay Saiyans.
+- **Director de la pelea**: odio acumulado, oleada inicial e invocación de emergencia.
+  - Los caídos se vuelven a formar a los 20 s con un 10 % menos de vida.
+  - Los fantasmas protegen a Raichi.
+- **Sin gigantes**: ningún fantasma toma formas gigantes.
+- **Revancha variada (27n)**: prioriza a los que aún no han salido y elige con una parte aleatoria.
+- **Catálogo revisado (27o)**: 267 fantasmas en 6 niveles.
+  - Fuera los gigantes (Raditz Gran Mono, Anilaza) y Gast Carcolh.
+  - Frost, Ganos y Bergamo recolocados en el nivel que corresponde a su poder.
+  - Entran Shorty, Scarface y Hatchiyack (del especial), los guerreros de Dragon Ball y de las películas, los Dragones Malignos, los villanos de Daima, el Trío del Peligro, Botamo y Magetta, entre otros.
+
+### XXI (U.5) con la mecánica de Raichi (27p, 27r)
+- **Fuera Tapion**: el segundo traje de XXI en la ISO de Multiverse era un Tapion. Ya no se usa, y todos los trajes cargan el modelo del Traje 1.
+- **Trajes**:
+
+| Trajes | Poder | Vida |
+|---|---|---|
+| 1, 2 y 3 | 800 MM | 550.000 |
+| 4, 5 y 6 | 20 B | 800.000 |
+
+  - 1 y 4: XXI normal.
+  - 2 y 5: **Mec. Raichi Multiverse**, invoca guerreros del Multiverso, del Dragon Ball original y de Z.
+  - 3 y 6: **Mec. Raichi Total**, invoca de todo el catálogo.
+- **Elenco**:
+  - Janemba sale primero (es su siervo en el cómic); después prefiere a los del Multiverso.
+  - Con 800 MM llega hasta el nivel 4 de fantasmas; con 20 B, hasta el nivel 5.
+- **IA**: espera paciente detrás de sus guerreros. Remata él cuando un rival baja del 35 % de vida o cuando no le queda ningún guerrero en pie.
+
+### Cambio de Cuerpo de Ginyu (27c–27j)
+- El intercambio pertenece al alma de Ginyu: el rival que recibe su cuerpo no puede intercambiar.
+- Solo se activa con el agarre. Elige el mejor cuerpo entre todos los rivales, o el más fuerte cuando le queda poca vida.
+- Se lleva todo el cuerpo: poder, formas, vida, ataques, ki, súper ataques y estado.
+- Tagoma (Ginyu) tiene los Trajes 4–7: 90.000, 150 M, 1 MM y 8 MM.
+
+### Cold = Ginyu (27d, 27m)
+- **Traje 1**: todas las formas.
+- **Traje 2**: hasta la Forma Final.
+- **Traje 3**: hasta la 5ª forma.
+- Los límites también se aplican en combate.
+
+### Gomah (27f, 27g)
+- Regeneración adaptativa sin límite (la reducción de daño tope es del 40 %) y el Tercer Ojo Maligno.
+- Super Gomah también tiene el Ojo.
+- **Traje 2 "Ojo Dominado"**: el ojo no se puede arrancar, tiene las ventajas del gigante y se salva de 2 golpes letales por pelea.
+
+### Arreglos
+- **Transformaciones**: nunca conservan un traje que la forma de destino no tiene. Esto evita que un Bardock SSJ se convierta en Tapion (27n).
+- **Regeneración namekiana potenciada (27q)**:
+  - Saonel y Pirina: 0,8 %/s continua y Habilidad 2 del 22 %.
+  - Gast Carcolh: 1,0 %/s y 25 %.
+
+## English (summary)
+- **Raichi (277)**:
+  - Six power versions (100MM–500B) that read as 86 units.
+  - A ghost director that fills free fighter slots with fallen villains: hate meter, waves, re-forming, never giant forms.
+  - Rematches vary.
+  - 267-ghost catalog after review.
+- **XXI (U.5)**:
+  - The ISO's Tapion outfit is dropped and every costume uses the Traje 1 model.
+  - Trajes 1–3 at 800MM and 4–6 at 20B: normal, Raichi mech. Multiverse (Multiverse, Dragon Ball and Z thralls), and Raichi mech. Total.
+  - Janemba comes first.
+  - Patient AI that finishes weakened rivals.
+- **Ginyu's Body Change**: belongs to the soul, grab only, the smart target choice takes the whole body. Tagoma (Ginyu) Trajes 4–7.
+- **Cold = Ginyu**: form limits per costume, enforced in battle.
+- **Gomah / Super Gomah**: adaptive regeneration, the Third Eye, and the Ojo Dominado costume.
+- **Fixes**:
+  - Transform costumes are clamped to the destination's count, so Bardock no longer becomes Tapion.
+  - Enhanced Namekian regeneration for Saonel, Pirina and Gast Carcolh.
