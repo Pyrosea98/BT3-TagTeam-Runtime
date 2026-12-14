@@ -85,6 +85,12 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
    if(hpMax>60000)hpScale=powf((float)hpMax/60000.f,0.85f);
   }
   bt_scale_table(s,strength,hpScale,mode==3&&bt_reference_power(m->chara)>0);
+  if(m->chara==277&&(mode==1||mode==2)){ /* round 27: Raichi hits as 86 but takes the hits as his version (10MM..500B):
+     with 86 he took ~1000x the damage and fell in every fight */
+   extern long long Port_LycheeDefensePower(int);
+   float def=PS_Strength(Port_WorldFinalPower(rank,Port_LycheeDefensePower(m->costume)),mode);
+   if(def>0.f)s->param.damageTaken=1.f/def;
+  }
  }
  }
  if(rank)world_final_strength(s,world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),mode));

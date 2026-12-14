@@ -59,6 +59,7 @@ int Port_BodyChangeReady(int a, int b) { (void)a; (void)b; return 0; }
 int Port_BodyChangeSoul(int a) { (void)a; return 0; }
 int Port_BodyChangeBest(int a) { (void)a; return -1; }
 int Port_LycheeStanding(int a) { (void)a; return 0; }
+int Port_LycheeGhost(int a) { (void)a; return 0; }
 int Port_GomahEye(int a) { (void)a; return 0; }
 int Port_Beta25Tier(int c, int *f, int *t) { (void)c; *f = 0; *t = -1; return 0; }
 int Port_TargetHuman(int w) { return w >= 0 && w < NA ? human[w] : 1; }

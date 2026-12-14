@@ -1384,8 +1384,12 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    }
   }
   if(best<0&&urgent&&(s->age%150)==0){ /* round 27: only fighters that have forms at all say so (Raichi, Gast... spammed it) */
-   int fk,anyForm=0;for(fk=0;fk<4&&!anyForm;fk++){int fd=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,fk,BtlParam_GetSlotId(c,fk));if(fd>=0&&fd<1024&&fd!=255&&fd!=current)anyForm=1;}
-   if(anyForm)fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);}
+   extern int Port_LycheeGhost(int);BtlActJMember*lm=BtlMember_GetActive(c);int lf=0,lt=-1,lj,lf2,lt2,higher=0;
+   if(lm&&Port_CpuFormTier(lm->chara,&lf,&lt)&&lf>0)for(lj=0;lj<1024&&!higher;lj++)if(Port_CpuFormTier(lj,&lf2,&lt2)&&lf2==lf&&lt2>lt)higher=1;
+   int fk,anyForm=(!lm||lm->chara==277||lm->chara==754||Port_LycheeGhost(who)||(lf>0&&!higher))?1:0;
+   if(anyForm)anyForm=-1; /* -1: stay quiet */
+   for(fk=0;fk<4&&!anyForm;fk++){int fd=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,fk,BtlParam_GetSlotId(c,fk));if(fd>=0&&fd<1024&&fd!=255&&fd!=current)anyForm=1;}
+   if(anyForm>0)fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);}
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
    /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;

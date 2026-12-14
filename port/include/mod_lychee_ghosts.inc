@@ -279,7 +279,17 @@ static void lg_setup(void) {
            (not Raichi's own health or defence) come from the first version whose power covers a third of that form;
            XXI's 800MM outfits call like his 20B ones. */
         if (rivalTop > ownPow * 20) {
-            if (!ownerKind[k]) { while (verIdx < 5 && Port_LycheeDefensePower(verIdx) * 3 < rivalTop) verIdx++; }
+            if (!ownerKind[k]) { /* the weakest version above his that covers a third of that form (the versions are not
+                                     in power order: 0 = 100MM, 1 = 10MM), else the strongest */
+                int v, best = -1, top = -1;
+                for (v = 0; v < 6; v++) {
+                    long long dp = Port_LycheeDefensePower(v);
+                    if (dp <= ownPow) continue;
+                    if (top < 0 || dp > Port_LycheeDefensePower(top)) top = v;
+                    if (dp * 3 >= rivalTop && (best < 0 || dp < Port_LycheeDefensePower(best))) best = v;
+                }
+                if (best >= 0) verIdx = best; else if (top >= 0) verIdx = top;
+            }
             else if (verIdx < 3) verIdx += 3;
             if (verIdx != ownerCostume[k]) {
                 ver = ownerKind[k] ? lg_xxi_version(verIdx) : lg_version(verIdx);
@@ -426,7 +436,7 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
     /* Round 27: a ghost who never reached the lying-down state (summoned in the opening wave, still in his entry)
        got no get-up from the revive and stood in the bind pose (Zangya's T-pose): bring him in like a fighter
        released from a fusion (flags cleared, body warped, action 0xB). */
-    if (gc && act != 0xEB) {
+    if (gc && act != 0xEB && act != 216) { /* 216: lying down, the revive's native get-up handles it */
         int f;
         float *gp = (float *)BtlChar_GetPos(gc);
         for (f = 0xF3; f <= 0xF8; f++) BtlChar_ClearFlag(gc, f);

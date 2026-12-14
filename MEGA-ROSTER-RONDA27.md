@@ -91,6 +91,13 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 ### Fantasmas en T-pose (27w)
 - Un fantasma invocado en la oleada inicial (antes de quedar tumbado en su espera) no recibía animación al revivir y salía en T-pose (Zangya). Ahora entra como un luchador que sale de una fusión: se limpian sus estados, se coloca el cuerpo y arranca su animación. El log de cada invocación indica la acción de la que venía ("from action N").
 
+### Revisión de peleas (27x)
+- **Raichi se defiende con el poder de su versión.** Sigue atacando con 86, pero ahora recibe el daño según su versión (10 MM … 500 B). Antes recibía unas 980 veces el daño normal y caía en todas las peleas.
+- **Subida de versión de los fantasmas corregida.** Las versiones de Raichi no están en orden de poder (el traje 1 es la de 100 MM y el traje 2 la de 10 MM). Ahora elige la versión más débil que sea más fuerte que la suya y cubra un tercio de la forma máxima del rival.
+- **Log más limpio.** El aviso "no usable slot" ya no sale para Raichi, XXI, los fantasmas ni para quien está en su forma más alta.
+- **T-pose.** Un fantasma tumbado en el suelo se levanta como siempre; el arreglo nuevo solo se aplica al que no ha llegado a tumbarse.
+- **Pendiente.** Raichi aún no prevé las fusiones del rival (por ejemplo, Gotenks SSJ3 U.16/18, 96 MM), y el namekiano 153 como fantasma no tiene ki suficiente para la Habilidad 2.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -120,3 +127,4 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **XXI Traje 7 "20 B Raichi mech. Full Total" (27u)**: Traje 6 with ghosts up to level 6 (the gods), capped like Raichi 500B.
 - **Hate economy (27v)**: summon cost by level (6..40), 1-2 fodder ghosts in the cast, strike / reserve / attrition modes, strong ghosts re-form in 40 s.
 - **Ghost T-pose fix (27w)**: a ghost summoned before reaching the lying-down state now enters like a fighter released from a fusion (flags cleared, body warped, action 0xB).
+- **Fight review (27x)**: Raichi takes hits as his version (still hits as 86); the ghost version boost now picks by power, not by index; quieter "no usable slot"; lying-down ghosts keep the native get-up.
