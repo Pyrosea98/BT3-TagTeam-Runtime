@@ -60,18 +60,45 @@ extern s32 BtlChar_IsFree(void*);
    and the CPU; otherwise the grab is a plain grab. */
 static int sBcFrame,sBcSwaps[BC_MAX],sBcNextOk[BC_MAX];
 extern long long Port_ActorEffectivePower(int);
-int Port_BodyChangeReady(int src,int tgt){void*p=BtlChar_Get(src),*v;BtlMember*a=p?member(p):NULL,*b;long long own,foe;int trouble,worth;
- if(!a||!Port_BodyChangeSoul(src)||src<0||src>=BC_MAX||tgt<0||tgt>=BC_MAX||sBcFrame<sBcNextOk[src])return 0; /* no swap limit, 60 s cooldown */
- v=BtlChar_Get(tgt);b=v?member(v):NULL;if(!b||b->gauge.health<=0)return 0;
- own=Port_ActorEffectivePower(src);foe=Port_ActorEffectivePower(tgt);
- trouble=(a->gauge.healthMax>0&&a->gauge.health*2<=a->gauge.healthMax)||(own>0&&foe*10>=own*12);
- worth=b->gauge.health>a->gauge.health||foe>own;
- return trouble&&worth;}
+/* Round 27: Ginyu chooses. Among every rival he weighs the bodies: a stronger body (x1.15 his power) is worth it any
+   time he is in trouble; when he is badly hurt a healthier body is worth it too, but not a much weaker one (<70% of his
+   power) nor one about to fall (<25% health, unless it is twice as strong). Never the body he has just given away
+   (90 s), never a fused or parked fighter. The best score wins: power gain, plus health gain (double when he is hurt). */
+static int sBcGave[BC_MAX],sBcGaveAt[BC_MAX];
+static int bc_score(int src,int tgt,int hurtOnly){void*p=BtlChar_Get(src),*v=BtlChar_Get(tgt);BtlMember*a=p?member(p):NULL,*b=v?member(v):NULL;
+ long long own,foe,pw,hp;int hurt,bpct;
+ if(!a||!b||tgt==src||!Port_IsEnemy(src,tgt)||!b->present||b->gauge.health<=0||b->gauge.healthMax<=0||b->gauge.fused||a->gauge.healthMax<=0)return -1;
+ if(sBcGave[src]==tgt+1&&sBcFrame-sBcGaveAt[src]<2700)return -1;
+ own=Port_ActorEffectivePower(src);foe=Port_ActorEffectivePower(tgt);if(own<=0)own=1;if(foe<=0)foe=1;
+ hurt=a->gauge.health*2<=a->gauge.healthMax;bpct=(int)((long long)b->gauge.health*100/b->gauge.healthMax);
+ if(bpct<25&&foe<own*2)return -1;
+ pw=foe*100/own;if(pw>1000)pw=1000;
+ hp=a->gauge.health>0?(long long)b->gauge.health*100/a->gauge.health:300;if(hp>300)hp=300;
+ if(foe*100>=own*115)return (int)(pw+hp*(hurt?2:1)/2); /* a stronger body */
+ if(hurt&&!hurtOnly&&hp>=130&&foe*10>=own*7)return (int)(pw/2+hp*2); /* a healthier one, not much weaker */
+ return -1;}
+/* Is he in trouble? Hurt (<=50%), or some rival outpowers him x1.2. */
+static int bc_trouble(int src){void*p=BtlChar_Get(src);BtlMember*a=p?member(p):NULL;int i,n=BtlChar_GetCount();long long own;
+ if(!a||a->gauge.healthMax<=0)return 0;if(a->gauge.health*2<=a->gauge.healthMax)return 1;
+ own=Port_ActorEffectivePower(src);
+ for(i=0;i<n&&i<BC_MAX;i++){void*v=BtlChar_Get(i);BtlMember*b=v?member(v):NULL;
+  if(i!=src&&b&&b->present&&b->gauge.health>0&&Port_IsEnemy(src,i)&&own>0&&Port_ActorEffectivePower(i)*10>=own*12)return 1;}
+ return 0;}
+/* The body Ginyu wants now: -1 when none is worth it, or he is not ready (cooldown, no soul, not in trouble). */
+int Port_BodyChangeBest(int src){int i,n=BtlChar_GetCount(),best=-1,bs=-1,s;
+ if(src<0||src>=BC_MAX||!Port_BodyChangeSoul(src)||sBcFrame<sBcNextOk[src]||!bc_trouble(src))return -1;
+ for(i=0;i<n&&i<BC_MAX;i++){s=bc_score(src,i,0);if(s>bs){bs=s;best=i;}}
+ return best;}
+/* CPU: only the chosen body. */
+int Port_BodyChangeReady(int src,int tgt){return tgt>=0&&Port_BodyChangeBest(src)==tgt;}
+/* A grab that lands (player or CPU): any rival whose body is worth it. */
+static int bc_worth_grab(int src,int tgt){
+ return src>=0&&src<BC_MAX&&Port_BodyChangeSoul(src)&&sBcFrame>=sBcNextOk[src]&&bc_trouble(src)&&bc_score(src,tgt,0)>=0;}
 void Port_BodyChangeArm(int src,int tgt){
  void*p;BtlMember*a;
  if(Port_NetActive()||BattleReplay_IsActive()||bc.active||sArmSrc>=0||src<0||tgt<0||src>=BC_MAX||tgt>=BC_MAX||!Port_IsEnemy(src,tgt))return;
  p=BtlChar_Get(src);a=p?member(p):NULL;if(!a||a->chara==86||!Port_BodyChangeSoul(src))return;
- if(!Port_BodyChangeReady(src,tgt))return; /* a plain grab */
+ if(!bc_worth_grab(src,tgt))return; /* a plain grab */
  sArmSrc=src;sArmTgt=tgt;sArmAge=0;fprintf(stderr,"bt3: body change armed: actor%d grabbed actor%d\n",src,tgt);
 }
 static void bc_custom_tick(int busyOwner){
@@ -84,11 +111,11 @@ static void bc_custom_tick(int busyOwner){
     a->gauge.healthMax<=0||b->gauge.healthMax<=0){sArmSrc=-1;return;}
  if(!BtlChar_IsFree(p))return; /* wait for the ultimate to end */
  bc.active=1;bc.custom=1;bc.source=sArmSrc;bc.target=sArmTgt;bc.sourceSlot=rd(p,0x994);bc.targetSlot=rd(v,0x994);
- bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;sBcSwaps[sArmSrc]++;sBcNextOk[sArmSrc]=sBcFrame+1800;sArmSrc=-1;
+ bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;sBcSwaps[sArmSrc]++;sBcNextOk[sArmSrc]=sBcFrame+1800;sBcGave[sArmSrc]=sArmTgt+1;sBcGaveAt[sArmSrc]=sBcFrame;sArmSrc=-1;
  form(p,b);BtlChange_RequestChara(bc.source,b->chara,b->costume,b->gauge.variant,-1,-1,-1);
  fprintf(stderr,"bt3: body change (grab) pair %d/%d bodies %d:%d <-> %d:%d\n",bc.source,bc.target,a->chara,a->costume,b->chara,b->costume);
 }
-void Port_BodyChangeReset(void){sSoulReady=0;memset(sSoul,0,sizeof(sSoul));sArmSrc=-1;sBcFrame=0;memset(sBcSwaps,0,sizeof(sBcSwaps));memset(sBcNextOk,0,sizeof(sBcNextOk));memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
+void Port_BodyChangeReset(void){sSoulReady=0;memset(sSoul,0,sizeof(sSoul));sArmSrc=-1;sBcFrame=0;memset(sBcSwaps,0,sizeof(sBcSwaps));memset(sBcNextOk,0,sizeof(sBcNextOk));memset(sBcGave,0,sizeof(sBcGave));memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
 /* 0: untouched original action (online/replays or not Body Change).
  * 1: form request supplied, including a no-change request for denied local swaps. */
 int Port_BodyChangeForm(void *actor){
