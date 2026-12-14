@@ -32,6 +32,19 @@ static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(
    cinematic. Their ultimate that connects arms the swap; once the attacker is free the same native model jobs run
    (attacker first, then the victim), with the same gauge publication as the native one. */
 static int sArmSrc=-1,sArmTgt=-1,sArmAge;
+/* Round 27: the Body Change belongs to Ginyu's soul, not to the body. At the start of the fight every member slot that
+   holds a Ginyu body is marked; after a swap the soul stays with its fighter (controller and team are kept), so the
+   Ginyu keeps the power in any body and the rival who gets the Ginyu body does not. */
+static unsigned sSoul[BC_MAX];static int sSoulReady;
+static void souls_init(void){int i,k,n=BtlChar_GetCount(),any=0;
+ if(sSoulReady)return;
+ for(i=0;i<n&&i<BC_MAX;i++){void*p=BtlChar_Get(i);int cnt;sSoul[i]=0;if(!p)continue;cnt=rd(p,0x998);if(cnt<=0||cnt>5)continue;any=1;
+  for(k=0;k<cnt;k++){BtlMember*m=(BtlMember*)((u8*)p+0x9a4+k*sizeof(BtlMember));if(bc_owner(m))sSoul[i]|=1u<<k;}
+  if(sSoul[i])fprintf(stderr,"bt3: body change soul: actor%d mask=%x\n",i,sSoul[i]);}
+ if(any)sSoulReady=1;}
+int Port_BodyChangeSoul(int actor){void*p;int slot;
+ if(actor<0||actor>=BC_MAX)return 0;souls_init();if(!sSoulReady)return 0;
+ p=BtlChar_Get(actor);if(!p)return 0;slot=rd(p,0x994);return slot>=0&&slot<5&&(sSoul[actor]&(1u<<slot))?1:0;}
 /* A contact technique: a grab (one of its reactions is a catch) or a rush/dash combo (actions 0x11B..0x120).
    Class/slot 2..4 (super, super, ultimate). */
 extern s32 BtlSuper_IsThrow(void*,s32),BtlAct_GetTechniqueAction(void*,s32);
@@ -39,7 +52,7 @@ static int bc_contact(void*chr,int cls){int act;if(cls<2||cls>4)return 0;if(BtlS
 /* The Ginyu body's contact technique, ultimate first; -1 when it has none. */
 int Port_BodyChangeContactSlot(void*chr){static const int a[3]={4,3,2};int k;for(k=0;k<3;k++)if(bc_contact(chr,a[k]))return a[k];return -1;}
 /* Does this connecting technique arm the swap? A contact technique; a beam-only moveset falls back to its ultimate. */
-int Port_BodyChangeHitArms(void*chr,int cls){BtlMember*a=chr?member(chr):NULL;int slot;if(!a||a->chara==86||!bc_owner(a))return 0;
+int Port_BodyChangeHitArms(void*chr,int cls){BtlMember*a=chr?member(chr):NULL;int slot;if(!a||a->chara==86||!Port_BodyChangeSoul(rd(chr,0)))return 0;
  slot=Port_BodyChangeContactSlot(chr);return cls==(slot>=0?slot:4); /* one Body Change technique per body, not every grab */}
 extern s32 BtlChar_IsFree(void*);
 /* Like Ginyu in the series: only when it is losing (<=50% health or outpowered x1.2) and the other body is worth it
@@ -48,7 +61,7 @@ extern s32 BtlChar_IsFree(void*);
 static int sBcFrame,sBcSwaps[BC_MAX],sBcNextOk[BC_MAX];
 extern long long Port_ActorEffectivePower(int);
 int Port_BodyChangeReady(int src,int tgt){void*p=BtlChar_Get(src),*v;BtlMember*a=p?member(p):NULL,*b;long long own,foe;int trouble,worth;
- if(!a||!bc_owner(a)||src<0||src>=BC_MAX||tgt<0||tgt>=BC_MAX||sBcFrame<sBcNextOk[src])return 0; /* no swap limit, 60 s cooldown */
+ if(!a||!Port_BodyChangeSoul(src)||src<0||src>=BC_MAX||tgt<0||tgt>=BC_MAX||sBcFrame<sBcNextOk[src])return 0; /* no swap limit, 60 s cooldown */
  v=BtlChar_Get(tgt);b=v?member(v):NULL;if(!b||b->gauge.health<=0)return 0;
  own=Port_ActorEffectivePower(src);foe=Port_ActorEffectivePower(tgt);
  trouble=(a->gauge.healthMax>0&&a->gauge.health*2<=a->gauge.healthMax)||(own>0&&foe*10>=own*12);
@@ -57,7 +70,7 @@ int Port_BodyChangeReady(int src,int tgt){void*p=BtlChar_Get(src),*v;BtlMember*a
 void Port_BodyChangeArm(int src,int tgt){
  void*p;BtlMember*a;
  if(Port_NetActive()||BattleReplay_IsActive()||bc.active||sArmSrc>=0||src<0||tgt<0||src>=BC_MAX||tgt>=BC_MAX||!Port_IsEnemy(src,tgt))return;
- p=BtlChar_Get(src);a=p?member(p):NULL;if(!a||a->chara==86||!bc_owner(a))return;
+ p=BtlChar_Get(src);a=p?member(p):NULL;if(!a||a->chara==86||!Port_BodyChangeSoul(src))return;
  if(!Port_BodyChangeReady(src,tgt))return; /* a plain grab */
  sArmSrc=src;sArmTgt=tgt;sArmAge=0;fprintf(stderr,"bt3: body change armed: actor%d grabbed actor%d\n",src,tgt);
 }
@@ -67,7 +80,7 @@ static void bc_custom_tick(int busyOwner){
  if(++sArmAge>240){fprintf(stderr,"bt3: body change dropped: actor%d never free\n",sArmSrc);sArmSrc=-1;return;}
  if(busyOwner>=0)return; /* another model job is running */
  p=BtlChar_Get(sArmSrc);v=BtlChar_Get(sArmTgt);a=p?member(p):NULL;b=v?member(v):NULL;
- if(!a||!b||!bc_owner(a)||!a->present||!b->present||a->gauge.health<=0||b->gauge.health<=0||a->gauge.fused||b->gauge.fused||
+ if(!a||!b||!Port_BodyChangeSoul(sArmSrc)||!a->present||!b->present||a->gauge.health<=0||b->gauge.health<=0||a->gauge.fused||b->gauge.fused||
     a->gauge.healthMax<=0||b->gauge.healthMax<=0){sArmSrc=-1;return;}
  if(!BtlChar_IsFree(p))return; /* wait for the ultimate to end */
  bc.active=1;bc.custom=1;bc.source=sArmSrc;bc.target=sArmTgt;bc.sourceSlot=rd(p,0x994);bc.targetSlot=rd(v,0x994);
@@ -75,14 +88,14 @@ static void bc_custom_tick(int busyOwner){
  form(p,b);BtlChange_RequestChara(bc.source,b->chara,b->costume,b->gauge.variant,-1,-1,-1);
  fprintf(stderr,"bt3: body change (grab) pair %d/%d bodies %d:%d <-> %d:%d\n",bc.source,bc.target,a->chara,a->costume,b->chara,b->costume);
 }
-void Port_BodyChangeReset(void){sArmSrc=-1;sBcFrame=0;memset(sBcSwaps,0,sizeof(sBcSwaps));memset(sBcNextOk,0,sizeof(sBcNextOk));memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
+void Port_BodyChangeReset(void){sSoulReady=0;memset(sSoul,0,sizeof(sSoul));sArmSrc=-1;sBcFrame=0;memset(sBcSwaps,0,sizeof(sBcSwaps));memset(sBcNextOk,0,sizeof(sBcNextOk));memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
 /* 0: untouched original action (online/replays or not Body Change).
  * 1: form request supplied, including a no-change request for denied local swaps. */
 int Port_BodyChangeForm(void *actor){
  int s,t,i,n=BtlChar_GetCount(),action;void *victim;BtlMember *a,*b;
  if(Port_NetActive()||BattleReplay_IsActive()||!actor||rd(actor,0xe90)!=0x280)return 0;
  s=rd(actor,0);if(s<0||s>=n||s>=BC_MAX||(a=member(actor))==NULL||!bc_owner(a))return 0;
- if(!bc.ownersReady){for(i=0;i<n&&i<BC_MAX;i++){void*p=BtlChar_Get(i);BtlMember*m=p?member(p):NULL;if(bc_owner(m))bc.owners|=1u<<i;}bc.ownersReady=1;}
+ (void)i;(void)n;if(Port_BodyChangeSoul(s))bc.owners|=1u<<s;else bc.owners&=~(1u<<s);bc.ownersReady=1;
  /* Native rejection must not turn into a random body or a free health refill. */
  denied[s]=*a;deniedSlot[s]=rd(actor,0x994);deniedValid[s]=1;form(actor,a);
  t=rd(actor,0xe98);action=rd(actor,0x948);
@@ -135,17 +148,21 @@ void Port_BodyChangeLoaded(void *actor){
  int side=rd(actor,0);if(side<0||side>=BC_MAX)return;
  if(deniedValid[side]&&rd(actor,0x994)==deniedSlot[side]){publish(side,deniedSlot[side],&denied[side],denied[side].gauge.unk30);deniedValid[side]=0;return;}
  if(!bc.active)return;
-  if(side==bc.source&&!(bc.loaded&1)){publish(side,bc.sourceSlot,&bc.body[1],bc.custom?0:1);bc.loaded|=1;
+  if(side==bc.source&&!(bc.loaded&1)){publish(side,bc.sourceSlot,&bc.body[1],0);bc.loaded|=1;
    if(bc.custom&&!bc.queued){void*victim=BtlChar_Get(bc.target);
     if(victim&&rd(victim,0x994)==bc.targetSlot){form(victim,&bc.body[0]);bc.queued=1;
      BtlChange_RequestChara(bc.target,bc.body[0].chara,bc.body[0].costume,bc.body[0].gauge.variant,-1,-1,-1);}
     BtlChange_SetDone(side);return;}}
  if(side==bc.target&&bc.queued){
-  publish(bc.source,bc.sourceSlot,&bc.body[1],bc.custom?0:1);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;
+  publish(bc.source,bc.sourceSlot,&bc.body[1],0);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;
   BtlChange_SetDone(side);
   BtlAct_Request(BtlChar_Get(bc.source),0xB);BtlAct_Request(actor,0xB);
   BtlChar_SetFlag(BtlChar_Get(bc.source),0x55);BtlChar_SetFlag(actor,0x55);
   fprintf(stderr,"bt3: body change committed actual pair %d/%d; controllers/teams retained, body gauges preserved\n",bc.source,bc.target);
+  {extern s32 BtlAct_GetTechniqueAction(void*,s32);void*sp=BtlChar_Get(bc.source);BtlMember*sm=sp?member(sp):NULL,*tm=member(actor);
+   if(sm&&tm)fprintf(stderr,"bt3: body change moves: actor%d (soul) body %d:%d techs %x/%x/%x | actor%d body %d:%d techs %x/%x/%x\n",
+    bc.source,sm->chara,sm->costume,BtlAct_GetTechniqueAction(sp,2),BtlAct_GetTechniqueAction(sp,3),BtlAct_GetTechniqueAction(sp,4),
+    side,tm->chara,tm->costume,BtlAct_GetTechniqueAction(actor,2),BtlAct_GetTechniqueAction(actor,3),BtlAct_GetTechniqueAction(actor,4));}
   bc.active=0;
  }
 }

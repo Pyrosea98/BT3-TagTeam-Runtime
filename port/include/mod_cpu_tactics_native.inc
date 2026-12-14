@@ -1634,14 +1634,14 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    }
   }
  }
- if((cid==806||(cid>=799&&cid<=802)||(cid==524&&m->costume==2))&&i<CT_N){
+ {extern int Port_BodyChangeSoul(int);if(cid!=86&&i<CT_N&&Port_BodyChangeSoul(i)){ /* Round 27: Ginyu's soul, in any body */
   extern int Port_BodyChangeReady(int,int);int ready=s->tgt>=0&&Port_BodyChangeReady(i,s->tgt);
   {extern int BtlAct_GetQueued(BtlActJChr*);extern void BtlAct_ClearQueue(BtlActJChr*);if(!ready&&BtlAct_GetQueued(c)==0xB5)BtlAct_ClearQueue(c);} /* no plain grabs */
   if(ready&&ct_due(s->charCd)&&ct_free(c,i)&&s->sensed){
    if(s->d<=20.0f){BtlAct_SetQueue(c,0,0xB5);s->charCd=now+60;fprintf(stderr,"bt3: cpu brain: actor%d grabs for the body change (hp %d%%)\n",i,s->hpPct);return;}
    if(s->d<=75.0f){BtlAct_SetQueue(c,0,0x34);s->charCd=now+35;return;} /* dash in */
   }
- }
+ }}
  /* Round 27: Saibaman. Badly hurt (<=25%) or far outpowered (x5): charge ki, then the ultimate (self-destruct). */
  if(cid==79&&ct_due(s->charCd)&&ct_free(c,i)){
   long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;
