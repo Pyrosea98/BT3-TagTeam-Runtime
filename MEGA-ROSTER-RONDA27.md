@@ -136,6 +136,10 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - El efecto recorre cada segmento del cuerpo, de hueso a hueso, en pasos pequeños. Con un hueso en una posición disparatada (un cuerpo recién invocado, teletransportado o deformado), el número de pasos era gigantesco.
 - Ahora hay un máximo de 64 pasos por segmento en los tres efectos de este tipo (líneas del cuerpo, columna del vanish y anillos). Un cuerpo normal necesita muy pocos, así que en las peleas normales no cambia nada.
 
+### Escuadrones con tope de poder y alcance real de Trunks (27af)
+- Contra Trunks (DBS) a 110MM, la oleada inicial sacó a Towa (100MM) y, como "compañera de escuadrón", a Xicor (100B). Ahora un compañero de escuadrón nunca es más fuerte que quien lo encabeza, ni en la oleada inicial ni en el golpe en equipo.
+- Raichi creía que Trunks podía llegar a 250B y subía sus fantasmas a la versión de 200B (Dyspo y Xicor en el reparto). La familia de formas de Trunks (DBS) incluye 354/358, que él nunca puede usar, y sus trajes 5–7 no tienen SSJ Rage. Ahora esas formas no cuentan al calcular hasta dónde llega el rival.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -173,3 +177,4 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27ac**: squads (the opening wave and a strike bring squadmates), the all-out charge (3+ standing and the rival worn: 6 s on the strongest rival, 20 s apart), ghosts spread over several rivals; guarding Raichi first. Within the field cap and the hate economy.
 - **27ad**: crash fix (a ghost called back mid-assist: BtlObjHit_BuildVolumes), call-back only at rest and 15 s without summons after it; destroyed ghosts do not return while fresh ones remain (60/90 s after); bt3_lychee_memory.txt learns fps per fighters on the field (lychee_field_max=0 means learned) and how long each ghost stands; Cooler U.8 Final Form and Shisame keep Trajes 1-2.
 - **27ae**: freeze fix: EftShotFx_SpawnBodyLines (and the two row effects) stepped bone to bone by `dist / spacing`; a bone far off gave billions of steps. 64 steps at most.
+- **27af**: a squadmate is never stronger than its leader (Xicor 100B beside Towa against Trunks 110MM); the rival reach skips forms Trunks (DBS) never takes (354/358 at 250B, Rage on Trajes 5-7).

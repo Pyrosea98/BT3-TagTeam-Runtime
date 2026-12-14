@@ -330,6 +330,10 @@ static void lg_setup(void) {
                 for (j = 0; j < 1024; j++) {
                     long long pw;
                     if (!Port_CpuFormTier(j, &f, &t) || f != rf) continue;
+                    /* round 27: forms his outfit cannot take, as in Port_IsFormAllowed (not called here: it drags beta25 into
+                       the loader tests). Trunks (DBS) shares a family with 354/358 (250B), which he never takes; his
+                       Trajes 5..7 have no SSJ Rage. */
+                    if ((rf == 208 && (j == 354 || j == 358)) || (rf == 208 && j == 550 && p.costume >= 4)) continue;
                     pw = Port_CharaPowerValue(j, p.costume);
                     if (pw > rivalTop) rivalTop = pw;
                 }
@@ -545,12 +549,15 @@ static const char *lg_squad_name(int s) {
     return s >= 0 && s < 10 ? n[s] : "mixed";
 }
 static int lg_ready(const LgGhost *g);
-static int lg_pick_mate(int k, int squad, long long aim) {
+/* `cap`: the squad's leader. A squadmate is never stronger than the one who leads (the round 27ac opening against
+   Trunks at 110MM brought Xicor at 100B beside Towa at 100MM: the strong ones wait, as in the manga). */
+static int lg_pick_mate(int k, int squad, long long aim, long long cap) {
     int i, best = -1, bg = 1 << 30;
     for (i = 0; i < sLgN; i++) {
         LgGhost *g = &sLg[i];
         int gap;
         if (g->owner != sLgOwner[k] || g->squad != squad || !lg_ready(g)) continue;
+        if (cap > 0 && g->power > cap) continue;
         gap = lg_gap(g->power, aim) + g->calls * 15;
         if (gap < bg) { bg = gap; best = i; }
     }
@@ -742,12 +749,12 @@ void Port_LycheeGhostTick(void) {
                 if (wave > ver->standing) wave = ver->standing;
                 sLgOpened[k] = 1;
                 { /* the opening is a squad: the first answers the rival, his squadmates follow (Freezer, Cooler, King Cold) */
-                    int squad = -1;
+                    int squad = -1; long long lead = 0;
                     while (done < wave) {
-                        pick = squad >= 0 ? lg_pick_mate(k, squad, aim) : -1;
+                        pick = squad >= 0 ? lg_pick_mate(k, squad, aim, lead) : -1;
                         if (pick < 0) pick = lg_pick(k, aim);
                         if (pick < 0 || !lg_summon(k, pick, standing + done, "opening wave")) break;
-                        if (squad < 0) squad = sLg[pick].squad;
+                        if (squad < 0) { squad = sLg[pick].squad; lead = sLg[pick].power; }
                         done++;
                     }
                     sLgNextAt[k] = sLgFrame + ver->respite;
@@ -791,7 +798,7 @@ void Port_LycheeGhostTick(void) {
                 if (lg_summon(k, pick, standing, why)) {
                     sLgHate[k] -= cost; sLgNextAt[k] = sLgFrame + ver->respite; standing++;
                     if (mode[0] == 's' && mode[1] == 't' && standing < desired) { /* "they cooperate as a team": a squadmate with him */
-                        int mate = lg_pick_mate(k, sLg[pick].squad, aim);
+                        int mate = lg_pick_mate(k, sLg[pick].squad, aim, sLg[pick].power);
                         if (mate >= 0 && sLgHate[k] >= lg_cost(&sLg[mate])) {
                             snprintf(why, sizeof(why), "%s squad beside ghost %d (cost %d)", lg_squad_name(sLg[pick].squad), sLg[pick].chara, lg_cost(&sLg[mate]) / 10);
                             if (lg_summon(k, mate, standing, why)) { sLgHate[k] -= lg_cost(&sLg[mate]); standing++; }
