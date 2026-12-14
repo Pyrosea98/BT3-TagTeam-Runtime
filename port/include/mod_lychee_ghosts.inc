@@ -28,7 +28,7 @@
    Round 27: XXI (754, Multiverse U.5) Trajes 3 and 4 own the same mechanic: the Devourer of Worlds and the warriors
    he enslaved (Janemba first, as in the comic). His own power (800MM) and health; his casting sits where Raichi's
    2B version does (up to level 4, 65% ghosts, 4 standing). Traje 3 "Mec. Raichi Multiverse": only Multiverse and
-   Dragon Ball Z warriors; Traje 4 "Mec. Raichi Total": the whole catalogue up to level 4. Both favour Janemba, then
+   original Dragon Ball and Z warriors; Traje 4 "Mec. Raichi Total": the whole catalogue up to level 4. Both favour Janemba, then
    the Multiverse. He fights the way he does in the comic (ct_plan): patient behind his thralls, he strikes himself
    to finish a weakened rival or once nobody of his stands. No Hatchiyack dome: he takes his damage. */
 
@@ -62,7 +62,8 @@ static int lg_z(int c) {
                               265, 267, 323, 324, 325, 335, 338, 568, 569, 570, 571, 572, 573, 574, 575, 585, 588, 596, 597, 620,
                               727, 733, 734, 738, 744, 745, 746, 747, 748};
     int i;
-    if (c < 140 && c != 76) return 1;
+    if (c < 140 && c != 76) return 1; /* stock Z and original Dragon Ball villains */
+    if (c == 148 || c == 150 || c == 151 || c == 152 || c == 154 || c == 155 || c == 279 || c == 333) return 1; /* original Dragon Ball: Tao Pai Pai, General Blue, Devilman, Pilaf, Piccolo Daimao and his sons */
     for (i = 0; i < (int)(sizeof(z) / sizeof(z[0])); i++) if (z[i] == c) return 1;
     return 0;
 }
@@ -249,7 +250,7 @@ static void lg_setup(void) {
                 int score, costume;
                 long long pw;
                 if (e->level > ver->maxLevel || used[i] || e->chara == 754) continue; /* XXI never casts himself */
-                if (ownerKind[k] == 1 && !lg_multiverse(e->chara) && !lg_z(e->chara)) continue; /* XXI Traje 3: Multiverse and Z only */
+                if (ownerKind[k] == 1 && !lg_multiverse(e->chara) && !lg_z(e->chara)) continue; /* XXI Traje 3: Multiverse, Dragon Ball and Z only */
                 if (e->level >= ver->maxLevel - 1 && e->level >= 3 && topCount >= topMax) continue;
                 costume = e->fixc ? e->fixc - 1 : 0;
                 pw = Port_CharaPowerValue(e->chara, costume);
