@@ -1612,6 +1612,12 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    s->charCd=now+ct_jit(i,0xB1u,600);return;
   }
  }
+ /* Round 27: a giant Gomah with the Evil Third Eye: close in and grab to tear it off (Piccolo / Majin Kuu). */
+ {extern int Port_GomahEye(int);
+  if(s->eChara==289&&s->tgt>=0&&Port_GomahEye(s->tgt)>0&&ct_due(s->charCd)&&ct_free(c,i)&&s->sensed){
+   if(s->d<=20.0f){BtlAct_SetQueue(c,0,0xB5);s->charCd=now+ct_jit(i,0x3E7u,150);fprintf(stderr,"bt3: cpu brain: actor%d grabs at Gomah's Third Eye\n",i);return;}
+   if(s->d<=60.0f&&ct_rand(i,0x3E8u,100)<35){BtlAct_SetQueue(c,0,0x34);s->charCd=now+40;return;}
+  }}
  /* Round 27: Ginyu bodies. The native Ginyu (86) uses his ultimate (the Body Change cinematic) when <=35% health,
     outpowered x1.5 or after a 20% burst in 3 s. Cold = Ginyu and Tagoma Traje 3 swap with a grab (the Moro 73 way):
     no plain grabs (a queued grab is dropped) unless the swap would fire; when it would, they close in and grab. */
