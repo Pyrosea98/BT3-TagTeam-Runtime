@@ -54,6 +54,7 @@ static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
+static long long sLgPerfT0; static int sLgPerfCut;
 static long long sLgRivPow[16]; static int sLgWornAt[2], sLgSurgeAt[2]; /* round 27: a rival who fused or transformed far up */ /* round 27: a rival who dropped a form is worn out for a while */
 
 /* Raichi's versions: costume -> label, health, top catalogue level, ghost health %, frames between calls, standing cap */
@@ -212,6 +213,13 @@ static int lg_costume(int chara) {
     }
     return Port_ModSelectCostumeOk(chara, 0) ? 0 : -1;
 }
+/* Round 27: look-alikes are never cast together (Abo 578 and Kado 579 stood side by side as two "Raditz"). */
+static int lg_twin(int a, int b) { return (a == 578 && b == 579) || (a == 579 && b == 578); }
+static int lg_twin_cast(int owner, int chara) {
+    int q;
+    for (q = 0; q < sLgN; q++) if (sLg[q].owner == owner && lg_twin(sLg[q].chara, chara)) return 1;
+    return 0;
+}
 /* |log10(a/b)| x 100, rough and integer */
 static int lg_gap(long long a, long long b) {
     int g = 0;
@@ -312,6 +320,7 @@ static void lg_setup(void) {
                 int score, costume;
                 long long pw;
                 if (e->level > ver->maxLevel || used[i] || e->chara == 754) continue; /* XXI never casts himself */
+                if (lg_twin_cast(ownerActor[k], e->chara)) continue; /* round 27: Abo and Kado look alike (two "Raditz") */
                 if (ownerKind[k] == 1 && !lg_multiverse(e->chara) && !lg_z(e->chara)) continue; /* XXI Traje 3: Multiverse, Dragon Ball and Z only */
                 if (e->level >= ver->maxLevel - 1 && e->level >= 3 && topCount >= topMax) continue;
                 costume = rolled[i];
@@ -320,7 +329,7 @@ static void lg_setup(void) {
                 if (pw <= 0 || pw > ceiling) continue;
                 if (isFodder) { /* the lowest levels, weaker than the rival; Saiyans against Saiyans (nostalgia) */
                     if (pw > rival) continue;
-                    score = 1000 - e->level * 220 + (saiyans && e->squad == SQ_SAIYAN ? 180 : 0) + (int)(lg_rand() % 160u);
+                    score = 1000 - e->level * 150 + (saiyans && e->squad == SQ_SAIYAN ? 180 : 0) + (int)(lg_rand() % 320u);
                     if (score > bestScore) { bestScore = score; best = i; bestPower = pw; }
                     continue;
                 }
@@ -366,7 +375,7 @@ void Port_LycheeGhostRoundReset(void) {
     int i;
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
-    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
+    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
     for (i = 0; i < 16; i++) sLgForm[i] = -1;
@@ -513,6 +522,26 @@ void Port_LycheeGhostTick(void) {
     if (!sLgN) return;
     sLgFrame++;
     if (n > 16) n = 16;
+    { /* Round 27: every fighter on the field costs (a creator's note: story mode slows with many bodies). Every 300 fight
+         frames (10 s at the native 30) the real time is measured; under 26 fight fps one ghost fewer stands (up to 2),
+         at 29 or more the cut is given back. */
+        extern unsigned long long SDL_GetTicksNS(void) __attribute__((weak)); /* (the tests link without SDL) */
+        long long now;
+        if (SDL_GetTicksNS) {
+            now = (long long)(SDL_GetTicksNS() / 1000ULL);
+            if (sLgFrame % 300 == 0) {
+                if (sLgPerfT0 > 0 && now > sLgPerfT0) {
+                    int fps10 = (int)(3000000000LL / (now - sLgPerfT0)), st = 0, q, old = sLgPerfCut;
+                    for (q = 0; q < sLgN; q++) if (sLg[q].state == 1) st++;
+                    if (fps10 < 260 && sLgPerfCut < 2) sLgPerfCut++;
+                    else if (fps10 >= 290 && sLgPerfCut > 0) sLgPerfCut--;
+                    fprintf(stderr, "bt3: lychee perf: %d.%d fight fps over 10 s, %d ghosts standing, %d fighters loaded, cut %d%s\n",
+                            fps10 / 10, fps10 % 10, st, n, sLgPerfCut, sLgPerfCut != old ? " (changed)" : "");
+                }
+                sLgPerfT0 = now;
+            }
+        }
+    }
     for (k = 0; k < sLgOwners && k < 2; k++) {
         const LgVersion *ver = lg_owner_version(k);
         int owner = sLgOwner[k], hp = lg_hp(owner), hpMax = lg_hpmax(owner), standing = 0, saiyans = 0, rivals = 0, threat = -1, desired, hpPct;
@@ -574,6 +603,7 @@ void Port_LycheeGhostTick(void) {
         if (sLgFrame % 30) continue; /* the director decides twice a second */
         desired = rivals * 2 + (hpPct < 50) + (hpPct < 25);
         if (desired > ver->standing) desired = ver->standing;
+        if (sLgPerfCut) { desired -= sLgPerfCut; if (desired < 2) desired = 2; } /* the game is slowing down */
         aim = rival * (6 + sLgHate[k] / 150 + (hpPct < 40 ? 3 : 0)) / 10; /* 0.6x .. 1.3x the strongest rival */
         if (aim > rival * 13 / 10) aim = rival * 13 / 10;
         if (!sLgOpened[k]) {

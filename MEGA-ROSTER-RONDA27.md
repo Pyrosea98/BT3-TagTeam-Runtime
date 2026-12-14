@@ -103,6 +103,11 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Ki para regenerarse (corregido en 27z).** Un fantasma namekiano recibe las barras de ki que necesita en el momento en que quiere regenerarse y no le llegan. La primera versión (27y) hacía salir a todos los fantasmas con las barras llenas, y uno recién invocado lanzaba un ataque especial en sus primeros instantes y el juego se cerraba.
 - **Barbarian.** Solo le queda el Traje 1 (se quitan los trajes 2 y 3).
 
+### Fantasmas repetidos y rendimiento (27aa)
+- **Abo y Kado** se parecen tanto que en pelea parecían dos Raditz. Ya no salen nunca en el mismo elenco.
+- **Morralla más variada**: antes salían casi siempre Abo y Kado; ahora entran más fantasmas de nivel 1 y 2.
+- **Rendimiento**: cada 10 s se mide la velocidad real del combate. Va a 30 fotogramas por segundo (fps); si baja de 26, se queda un fantasma menos en pie (hasta 2 menos), y se recupera al volver a 29. El log lo indica con "lychee perf".
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -135,3 +140,4 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Fight review (27x)**: Raichi takes hits as his version (still hits as 86); the ghost version boost now picks by power, not by index; quieter "no usable slot"; lying-down ghosts keep the native get-up.
 - **27y**: a rival surge (fusion or form, more than 3x) makes the strong ghosts wait 30 s while fodder wears him down; ghosts come in with full blast stocks; Barbarian keeps only Traje 1.
 - **27z**: crash fix: ghosts no longer get full blast stocks on summon (a fresh ghost fired a super and crashed in BtlAct_SuperBeamHandler); a Namekian ghost gets 4 stocks only when it wants its regeneration.
+- **27aa**: Abo and Kado (look-alikes) are never cast together; more varied fodder; a perf guard measures fight fps every 10 s and stands up to 2 fewer ghosts below 26 fps.
