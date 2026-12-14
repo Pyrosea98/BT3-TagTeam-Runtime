@@ -29,6 +29,8 @@ extern "C" void Port_SettingSave(const char *name, int value) {
 extern "C" void Port_SettingsWrite(void) {}
 extern "C" int Port_TagTourActive(void) { return 0; }
 extern "C" int Port_NetActive(void) { return 0; }
+extern "C" long MenuLabels_Unpack(const unsigned char *, size_t, unsigned char *, size_t) { return -1; }
+extern "C" int PortA11y_Utf8(char *out, int cap, const uint16_t *str) { (void)str; if (out && cap > 0) out[0] = 0; return 0; }
 extern "C" int Port_ModesFight(void) { return 0; }
 extern "C" int Port_ModesCount(void) { return 0; }
 extern "C" const char *Port_ModesName(int) { return "Team Battle"; }

@@ -238,6 +238,7 @@ static int fight_add(int chara, int costume, int team, int level, int member) {
 }
 
 #include "mod_select_runtime.inc"
+#include "mod_lychee_ghosts.inc"
 
 /* BT3_EXTRA_FIGHTERS=<character>:<team>[:<level>],... (the tests): any number of extra fighters, in any fight. */
 static void fight_from_list(const char *p) {
@@ -311,6 +312,7 @@ int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay,
     if(sMsReady)Port_ModSelectResult(-1);
     sMsFight=0;
     sFightCount = 0;
+    lg_clear();
     sFightRoster = 0;
     sFightFrom = "";
     sFightSplit = split;

@@ -1504,6 +1504,7 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
 void Port_FormExhaustionTick(void) {
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
     sBattleLogFrame++;
+    { extern void Port_LycheeGhostTick(void); Port_LycheeGhostTick(); } /* round 27: Raichi summons his ghosts */
     if (sBattleLogFrame == 1) {
         int a, cnt = BtlChar_GetCount();
         extern long long Port_CharaPowerValue(int, int);

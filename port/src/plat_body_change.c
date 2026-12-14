@@ -48,7 +48,7 @@ extern s32 BtlChar_IsFree(void*);
 static int sBcFrame,sBcSwaps[BC_MAX],sBcNextOk[BC_MAX];
 extern long long Port_ActorEffectivePower(int);
 int Port_BodyChangeReady(int src,int tgt){void*p=BtlChar_Get(src),*v;BtlMember*a=p?member(p):NULL,*b;long long own,foe;int trouble,worth;
- if(!a||!bc_owner(a)||src<0||src>=BC_MAX||tgt<0||tgt>=BC_MAX||sBcSwaps[src]>=2||sBcFrame<sBcNextOk[src])return 0;
+ if(!a||!bc_owner(a)||src<0||src>=BC_MAX||tgt<0||tgt>=BC_MAX||sBcFrame<sBcNextOk[src])return 0; /* no swap limit, 60 s cooldown */
  v=BtlChar_Get(tgt);b=v?member(v):NULL;if(!b||b->gauge.health<=0)return 0;
  own=Port_ActorEffectivePower(src);foe=Port_ActorEffectivePower(tgt);
  trouble=(a->gauge.healthMax>0&&a->gauge.health*2<=a->gauge.healthMax)||(own>0&&foe*10>=own*12);
