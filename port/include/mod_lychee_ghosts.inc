@@ -48,12 +48,13 @@
 int Port_FusionConsumedActor(int who);
 long long Port_LycheeDefensePower(int costume); /* plat_fighters.c */
 #define LG_MAX 14
-typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
+typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder, squad; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
 static LgGhost sLg[LG_MAX];
 static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
+static int sLgChargeUntil[2], sLgChargeTgt[2], sLgChargeAt[2]; /* round 27: the all-out charge */
 static long long sLgPerfT0; static int sLgPerfCut, sLgRoom[2] = {6, 6}, sLgRecallAt[2];
 static long long sLgRivPow[16]; static int sLgWornAt[2], sLgSurgeAt[2]; /* round 27: a rival who fused or transformed far up */ /* round 27: a rival who dropped a form is worn out for a while */
 
@@ -354,7 +355,7 @@ static void lg_setup(void) {
                 memset(g, 0, sizeof(*g));
                 g->actor = 1 + sFightCount; /* extra k is actor k + 2 */
                 g->chara = kLgCatalog[best].chara; g->costume = bestCostume; g->level = kLgCatalog[best].level;
-                g->owner = ownerActor[k]; g->power = Port_CharaPowerValue(g->chara, bestCostume);
+                g->owner = ownerActor[k]; g->power = Port_CharaPowerValue(g->chara, bestCostume); g->squad = kLgCatalog[best].squad;
                 if (g->power <= 0) g->power = bestPower;
                 g->fodder = isFodder;
             }
@@ -375,7 +376,7 @@ void Port_LycheeGhostRoundReset(void) {
     int i;
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
-    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
+    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgChargeUntil, 0, sizeof(sLgChargeUntil)); memset(sLgChargeAt, 0, sizeof(sLgChargeAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
     for (i = 0; i < 16; i++) sLgForm[i] = -1;
@@ -469,6 +470,24 @@ static int lg_ready(const LgGhost *g) {
     return 1;
 }
 static int lg_cost(const LgGhost *g) { static const int c[7] = {60, 60, 100, 160, 240, 320, 400}; return c[g->level >= 0 && g->level <= 6 ? g->level : 6]; }
+/* Round 27: squads (DB Multiverse: Freezer, Cooler and King Cold together, then the Saiyan race): a ready ghost of the
+   same squad, the one nearest `aim`, else -1. */
+static const char *lg_squad_name(int s) {
+    static const char *n[10] = {"mixed", "Frost demons", "Saiyans", "movie villains", "androids", "Majin", "GT", "hunters", "Super", "gods"};
+    return s >= 0 && s < 10 ? n[s] : "mixed";
+}
+static int lg_ready(const LgGhost *g);
+static int lg_pick_mate(int k, int squad, long long aim) {
+    int i, best = -1, bg = 1 << 30;
+    for (i = 0; i < sLgN; i++) {
+        LgGhost *g = &sLg[i];
+        int gap;
+        if (g->owner != sLgOwner[k] || g->squad != squad || !lg_ready(g)) continue;
+        gap = lg_gap(g->power, aim) + g->calls * 15;
+        if (gap < bg) { bg = gap; best = i; }
+    }
+    return best;
+}
 /* The strongest ready ghost (the strike) and the cheapest (fodder first: the attrition). */
 static int lg_pick_strong(int k) {
     int i, best = -1;
@@ -546,7 +565,7 @@ void Port_LycheeGhostTick(void) {
         const LgVersion *ver = lg_owner_version(k);
         int owner = sLgOwner[k], hp = lg_hp(owner), hpMax = lg_hpmax(owner), standing = 0, saiyans = 0, rivals = 0, threat = -1, desired, hpPct;
         long long rival = 0, mine = 0, aim;
-        int rivalHp = 100;
+        int rivalHp = 100, rivalActor = -1, rv[16];
         float best = 1e30f, *op;
         void *oc = BtlChar_Get(owner);
         op = oc ? (float *)BtlChar_GetPos(oc) : NULL;
@@ -562,10 +581,11 @@ void Port_LycheeGhostTick(void) {
             int c;
             if (!Port_IsEnemy(owner, i) || Port_FusionConsumedActor(i) || lg_hp(i) <= 0) continue;
             c = lg_chara(i);
+            if (rivals < 16) rv[rivals] = i;
             rivals++;
             if (lg_saiyan(c)) saiyans++;
             { long long pw = lg_power(i);
-              if (pw > rival) { rival = pw; rivalHp = lg_hpmax(i) > 0 ? (int)((long long)lg_hp(i) * 100 / lg_hpmax(i)) : 100; if (rivalHp < 0) rivalHp = 0; if (rivalHp > 100) rivalHp = 100; }
+              if (pw > rival) { rival = pw; rivalActor = i; rivalHp = lg_hpmax(i) > 0 ? (int)((long long)lg_hp(i) * 100 / lg_hpmax(i)) : 100; if (rivalHp < 0) rivalHp = 0; if (rivalHp > 100) rivalHp = 100; }
               if (sLgRivPow[i] > 0 && pw / 6 < sLgRivPow[i] / 10) { sLgWornAt[k] = sLgFrame; sLgSurgeAt[k] = 0; } /* dropped a form (or defused): worn out */
               if (sLgRivPow[i] > 0 && pw / 3 > sLgRivPow[i] && pw > sLgPow[k] / 20) { /* fused or transformed far up (no overflow at 5e18) */
                   if (!sLgSurgeAt[k] || sLgFrame - sLgSurgeAt[k] > 900)
@@ -599,6 +619,8 @@ void Port_LycheeGhostTick(void) {
             standing++;
             mine += g->power;
             if (threat >= 0 && (best < 50.0f * 50.0f || sLgFrame - sLgHurtAt[k] < 90)) gPortTarget[g->actor] = threat; /* defend Raichi */
+            else if (sLgChargeUntil[k] > sLgFrame && sLgChargeTgt[k] >= 0 && lg_hp(sLgChargeTgt[k]) > 0) gPortTarget[g->actor] = sLgChargeTgt[k]; /* the charge */
+            else if (rivals >= 2) gPortTarget[g->actor] = rv[(standing - 1) % (rivals < 16 ? rivals : 16)]; /* round 27: teamwork, every rival has his ghosts */
         }
         if (sLgFrame % 30) continue; /* the director decides twice a second */
         { /* Round 27: the fighters on the field (every team, Raichi included) are what slows the game (1 vs 2 with four
@@ -640,9 +662,19 @@ void Port_LycheeGhostTick(void) {
                 if (wave > sLgRoom[k]) wave = sLgRoom[k];
                 if (wave > ver->standing) wave = ver->standing;
                 sLgOpened[k] = 1;
-                while (done < wave && (pick = lg_pick(k, aim)) >= 0 && lg_summon(k, pick, standing + done, "opening wave")) done++;
-                sLgNextAt[k] = sLgFrame + ver->respite;
-                fprintf(stderr, "bt3: lychee director: opening wave %d (rivals %d, saiyans %d, strongest %lld, version %s)\n", done, rivals, saiyans, rival, ver->power);
+                { /* the opening is a squad: the first answers the rival, his squadmates follow (Freezer, Cooler, King Cold) */
+                    int squad = -1;
+                    while (done < wave) {
+                        pick = squad >= 0 ? lg_pick_mate(k, squad, aim) : -1;
+                        if (pick < 0) pick = lg_pick(k, aim);
+                        if (pick < 0 || !lg_summon(k, pick, standing + done, "opening wave")) break;
+                        if (squad < 0) squad = sLg[pick].squad;
+                        done++;
+                    }
+                    sLgNextAt[k] = sLgFrame + ver->respite;
+                    fprintf(stderr, "bt3: lychee director: opening wave %d, %s squad (rivals %d, saiyans %d, strongest %lld, version %s)\n", done,
+                            lg_squad_name(squad), rivals, saiyans, rival, ver->power);
+                }
             }
             continue;
         }
@@ -677,8 +709,24 @@ void Port_LycheeGhostTick(void) {
             if (pick >= 0 && sLgHate[k] >= cost) {
                 snprintf(why, sizeof(why), "%s: hate %d (cost %d%s), %d/%d standing, rival %lld at %d%%", mode, sLgHate[k] / 10, cost / 10,
                          reserve ? ", strong one in reserve" : "", standing, desired, rival, rivalHp);
-                if (lg_summon(k, pick, standing, why)) { sLgHate[k] -= cost; sLgNextAt[k] = sLgFrame + ver->respite; }
+                if (lg_summon(k, pick, standing, why)) {
+                    sLgHate[k] -= cost; sLgNextAt[k] = sLgFrame + ver->respite; standing++;
+                    if (mode[0] == 's' && mode[1] == 't' && standing < desired) { /* "they cooperate as a team": a squadmate with him */
+                        int mate = lg_pick_mate(k, sLg[pick].squad, aim);
+                        if (mate >= 0 && sLgHate[k] >= lg_cost(&sLg[mate])) {
+                            snprintf(why, sizeof(why), "%s squad beside ghost %d (cost %d)", lg_squad_name(sLg[pick].squad), sLg[pick].chara, lg_cost(&sLg[mate]) / 10);
+                            if (lg_summon(k, mate, standing, why)) { sLgHate[k] -= lg_cost(&sLg[mate]); standing++; }
+                        }
+                    }
+                }
             }
+        }
+        /* Round 27: "all of them charge at once" (Raichi against Vegeta): three or more standing and the rival worn, or a
+           strike just landed: for 6 s every ghost goes for the strongest rival; 20 s between charges. */
+        if (rivalActor >= 0 && standing >= 3 && sLgFrame - sLgChargeAt[k] >= 600 &&
+            (rivalHp <= 60 || (sLgWornAt[k] && sLgFrame - sLgWornAt[k] < 600) || sLgNextAt[k] - ver->respite == sLgFrame)) {
+            sLgChargeAt[k] = sLgFrame; sLgChargeUntil[k] = sLgFrame + 180; sLgChargeTgt[k] = rivalActor;
+            fprintf(stderr, "bt3: lychee director: all %d ghosts charge actor%d (rival at %d%%)\n", standing, rivalActor, rivalHp);
         }
     }
 }
