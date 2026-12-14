@@ -877,13 +877,12 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
 
     BtlActJChr *dc = BtlChar_Get(defSide);
     BtlActJMember *dm = dc ? BtlMember_GetActive(dc) : NULL;
-    /* Round 27: attacker side. Raichi does not fight (30% of his damage, his ghosts fight for him); a Ginyu body's
-       ultimate that connects swaps the bodies (plat_body_change.c, the native Ginyu keeps his own cinematic). */
+    /* Round 27: attacker side. Raichi does not fight (15% of his damage, his ghosts fight for him); a Ginyu body's
+       grab that lands swaps the bodies (Port_SpecialCopyOnAttack) (plat_body_change.c, the native Ginyu keeps his own cinematic). */
     if (hitIdx >= 0 && hitIdx < 12 && hitIdx != defSide && amount > 0) {
         BtlActJChr *rc = BtlChar_Get(hitIdx);
         BtlActJMember *rm = rc ? BtlMember_GetActive(rc) : NULL;
-        if (rm && rm->chara == 277) amount = amount * 30 / 100;
-        if (rc && BtlAct_GetCurrentClass(rc) == 4) { extern void Port_BodyChangeArm(int, int); Port_BodyChangeArm(hitIdx, defSide); }
+        if (rm && rm->chara == 277) amount = amount * 15 / 100;
     }
     /* Vados (601): passive angel auto-evade. ~20% of non-super hits are negated while Ki >= 1 bar, costing 1 bar.
        Deterministic: xorshift32 of the battle frame, defender and raw amount (never rand()). */
@@ -1191,6 +1190,8 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
     if (!atk || !def) return;
+    /* Round 27: a Ginyu body's grab that lands arms the Body Change (plat_body_change.c decides if it fires). */
+    { extern void Port_BodyChangeArm(int, int); Port_BodyChangeArm(atk->player, def->player); }
     /* (copy-grab is a character mechanic, not form exhaustion: it works with the exhaustion toggle off) */
 
     /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */

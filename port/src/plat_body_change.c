@@ -32,12 +32,34 @@ static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(
    cinematic. Their ultimate that connects arms the swap; once the attacker is free the same native model jobs run
    (attacker first, then the victim), with the same gauge publication as the native one. */
 static int sArmSrc=-1,sArmTgt=-1,sArmAge;
+/* A contact technique: a grab (one of its reactions is a catch) or a rush/dash combo (actions 0x11B..0x120).
+   Class/slot 2..4 (super, super, ultimate). */
+extern s32 BtlSuper_IsThrow(void*,s32),BtlAct_GetTechniqueAction(void*,s32);
+static int bc_contact(void*chr,int cls){int act;if(cls<2||cls>4)return 0;if(BtlSuper_IsThrow(chr,cls))return 1;act=BtlAct_GetTechniqueAction(chr,cls);return act>=0x11B&&act<=0x120;}
+/* The Ginyu body's contact technique, ultimate first; -1 when it has none. */
+int Port_BodyChangeContactSlot(void*chr){static const int a[3]={4,3,2};int k;for(k=0;k<3;k++)if(bc_contact(chr,a[k]))return a[k];return -1;}
+/* Does this connecting technique arm the swap? A contact technique; a beam-only moveset falls back to its ultimate. */
+int Port_BodyChangeHitArms(void*chr,int cls){BtlMember*a=chr?member(chr):NULL;int slot;if(!a||a->chara==86||!bc_owner(a))return 0;
+ slot=Port_BodyChangeContactSlot(chr);return cls==(slot>=0?slot:4); /* one Body Change technique per body, not every grab */}
 extern s32 BtlChar_IsFree(void*);
+/* Like Ginyu in the series: only when it is losing (<=50% health or outpowered x1.2) and the other body is worth it
+   (more health or more power than its own), at most 2 swaps per fight per fighter, 60 s apart. Same rule for players
+   and the CPU; otherwise the grab is a plain grab. */
+static int sBcFrame,sBcSwaps[BC_MAX],sBcNextOk[BC_MAX];
+extern long long Port_ActorEffectivePower(int);
+int Port_BodyChangeReady(int src,int tgt){void*p=BtlChar_Get(src),*v;BtlMember*a=p?member(p):NULL,*b;long long own,foe;int trouble,worth;
+ if(!a||!bc_owner(a)||src<0||src>=BC_MAX||tgt<0||tgt>=BC_MAX||sBcSwaps[src]>=2||sBcFrame<sBcNextOk[src])return 0;
+ v=BtlChar_Get(tgt);b=v?member(v):NULL;if(!b||b->gauge.health<=0)return 0;
+ own=Port_ActorEffectivePower(src);foe=Port_ActorEffectivePower(tgt);
+ trouble=(a->gauge.healthMax>0&&a->gauge.health*2<=a->gauge.healthMax)||(own>0&&foe*10>=own*12);
+ worth=b->gauge.health>a->gauge.health||foe>own;
+ return trouble&&worth;}
 void Port_BodyChangeArm(int src,int tgt){
  void*p;BtlMember*a;
  if(Port_NetActive()||BattleReplay_IsActive()||bc.active||sArmSrc>=0||src<0||tgt<0||src>=BC_MAX||tgt>=BC_MAX||!Port_IsEnemy(src,tgt))return;
  p=BtlChar_Get(src);a=p?member(p):NULL;if(!a||a->chara==86||!bc_owner(a))return;
- sArmSrc=src;sArmTgt=tgt;sArmAge=0;fprintf(stderr,"bt3: body change armed: actor%d ultimate hit actor%d\n",src,tgt);
+ if(!Port_BodyChangeReady(src,tgt))return; /* a plain grab */
+ sArmSrc=src;sArmTgt=tgt;sArmAge=0;fprintf(stderr,"bt3: body change armed: actor%d grabbed actor%d\n",src,tgt);
 }
 static void bc_custom_tick(int busyOwner){
  void*p,*v;BtlMember*a,*b;
@@ -49,11 +71,11 @@ static void bc_custom_tick(int busyOwner){
     a->gauge.healthMax<=0||b->gauge.healthMax<=0){sArmSrc=-1;return;}
  if(!BtlChar_IsFree(p))return; /* wait for the ultimate to end */
  bc.active=1;bc.custom=1;bc.source=sArmSrc;bc.target=sArmTgt;bc.sourceSlot=rd(p,0x994);bc.targetSlot=rd(v,0x994);
- bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;sArmSrc=-1;
+ bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;sBcSwaps[sArmSrc]++;sBcNextOk[sArmSrc]=sBcFrame+1800;sArmSrc=-1;
  form(p,b);BtlChange_RequestChara(bc.source,b->chara,b->costume,b->gauge.variant,-1,-1,-1);
- fprintf(stderr,"bt3: body change (ultimate) pair %d/%d bodies %d:%d <-> %d:%d\n",bc.source,bc.target,a->chara,a->costume,b->chara,b->costume);
+ fprintf(stderr,"bt3: body change (grab) pair %d/%d bodies %d:%d <-> %d:%d\n",bc.source,bc.target,a->chara,a->costume,b->chara,b->costume);
 }
-void Port_BodyChangeReset(void){sArmSrc=-1;memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
+void Port_BodyChangeReset(void){sArmSrc=-1;sBcFrame=0;memset(sBcSwaps,0,sizeof(sBcSwaps));memset(sBcNextOk,0,sizeof(sBcNextOk));memset(&bc,0,sizeof(bc));memset(deniedValid,0,sizeof(deniedValid));}
 /* 0: untouched original action (online/replays or not Body Change).
  * 1: form request supplied, including a no-change request for denied local swaps. */
 int Port_BodyChangeForm(void *actor){
@@ -85,7 +107,7 @@ static void probe(void){
  if(BtlCtrl_UseTechnique(0,4)){int f,action=BtlAct_GetTechniqueAction(c,4);BtlChar_ClearFlag(c,0x11e);for(f=0x120;f<=0x124;f++)BtlChar_ClearFlag(c,f);BtlAct_SetQueue(c,0,0x105);BtlAct_SetQueue(c,1,action);BtlAct_Request(c,0x105);started=1;fprintf(stderr,"bt3: owned body change probe requested native ultimate action %x\n",action);}
 }
 void Port_BodyChangeQueue(int owner,int state){
- void *victim;probe();bc_custom_tick(owner);if(!bc.active)return;
+ void *victim;probe();sBcFrame++;bc_custom_tick(owner);if(!bc.active)return;
  if(bc.custom&&!(bc.loaded&1)&&owner==bc.source&&state==3)BtlChange_SetReady(bc.source);
  if(!bc.queued&&(bc.loaded&1)&&owner==bc.source&&state==5){
   victim=BtlChar_Get(bc.target);if(!victim||rd(victim,0x994)!=bc.targetSlot)return;
@@ -113,13 +135,13 @@ void Port_BodyChangeLoaded(void *actor){
  int side=rd(actor,0);if(side<0||side>=BC_MAX)return;
  if(deniedValid[side]&&rd(actor,0x994)==deniedSlot[side]){publish(side,deniedSlot[side],&denied[side],denied[side].gauge.unk30);deniedValid[side]=0;return;}
  if(!bc.active)return;
-  if(side==bc.source&&!(bc.loaded&1)){publish(side,bc.sourceSlot,&bc.body[1],1);bc.loaded|=1;
+  if(side==bc.source&&!(bc.loaded&1)){publish(side,bc.sourceSlot,&bc.body[1],bc.custom?0:1);bc.loaded|=1;
    if(bc.custom&&!bc.queued){void*victim=BtlChar_Get(bc.target);
     if(victim&&rd(victim,0x994)==bc.targetSlot){form(victim,&bc.body[0]);bc.queued=1;
      BtlChange_RequestChara(bc.target,bc.body[0].chara,bc.body[0].costume,bc.body[0].gauge.variant,-1,-1,-1);}
     BtlChange_SetDone(side);return;}}
  if(side==bc.target&&bc.queued){
-  publish(bc.source,bc.sourceSlot,&bc.body[1],1);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;
+  publish(bc.source,bc.sourceSlot,&bc.body[1],bc.custom?0:1);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;
   BtlChange_SetDone(side);
   BtlAct_Request(BtlChar_Get(bc.source),0xB);BtlAct_Request(actor,0xB);
   BtlChar_SetFlag(BtlChar_Get(bc.source),0x55);BtlChar_SetFlag(actor,0x55);

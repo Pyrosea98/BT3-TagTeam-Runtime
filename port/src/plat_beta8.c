@@ -371,6 +371,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
     if (chara == 524 && costume == 2) costume = 1; /* round 27: Tagoma Traje 3 (Ginyu) = Traje 2 */
+    if ((chara == 806 || (chara >= 799 && chara <= 802)) && costume == 4) costume = 1; /* round 27: Cold = Ginyu Traje 5 = Traje 2 model up to the 5a forma */
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 60 && costume == 2) costume = 0;
@@ -2750,6 +2751,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if(base==1&&costume==4)return target==232;
  if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4)&&target==94)return 0;if(costume!=0&&costume!=4&&(target==596||target==597))return 0;}
  if((base==806||base==799||base==800)&&costume==1&&(target==801||target==802))return 0; /* round 27: Cold = Ginyu Traje 2 stops at Forma Final */
+ if((base==806||(base>=799&&base<=801))&&costume==4&&target==802)return 0; /* round 27: Cold = Ginyu Traje 5 stops at the 5a forma */
  if(base==803&&costume!=1&&target==764)return 0; /* round 26i: Majin only in Traje 2 */
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
@@ -2877,6 +2879,8 @@ int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOw
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==524&&costume==2)return "Ginyu"; /* round 27: Tagoma Traje 3 */
+ if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
+ if(chara==806&&costume==4)return es?"Hasta la 5a forma":"Up to the 5th form";
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}
  if(chara==260||chara==287||chara==289){if(costume==0)return es?"Con forma gigante":"With giant form";if(costume==1)return es?"Sin forma gigante":"No giant form";}
  if(chara==323||chara==324||chara==326||chara==327){if(costume==0||costume==2)return es?"Sin Ozaru":"No Great Ape";if(costume==1)return es?"Con Ozaru":"With Great Ape";}

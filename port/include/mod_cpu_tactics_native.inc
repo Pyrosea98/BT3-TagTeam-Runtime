@@ -1610,9 +1610,10 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    s->charCd=now+ct_jit(i,0xB1u,600);return;
   }
  }
- /* Round 27: Ginyu bodies (Ginyu, Cold = Ginyu, Tagoma Traje 3) know they own a Body Change. Badly hurt (<=35%),
-    outpowered (x1.5) or a heavy burst (>=20% health in the last 3 s): charge for it, then the ultimate. */
- if((cid==86||cid==806||(cid>=799&&cid<=802)||(cid==524&&m->costume==2))&&i<CT_N){
+ /* Round 27: Ginyu bodies. The native Ginyu (86) uses his ultimate (the Body Change cinematic) when <=35% health,
+    outpowered x1.5 or after a 20% burst in 3 s. Cold = Ginyu and Tagoma Traje 3 swap with a grab (the Moro 73 way):
+    no plain grabs (a queued grab is dropped) unless the swap would fire; when it would, they close in and grab. */
+ if(cid==86&&i<CT_N){
   static int sBcHp[CT_N][4],sBcAt[CT_N];int hpNow=g->health,hpMax=ct_read(g,4),burst=0,k2;
   if(now-sBcAt[i]>=30||now<sBcAt[i]){for(k2=3;k2>0;k2--)sBcHp[i][k2]=sBcHp[i][k2-1];sBcHp[i][0]=hpNow;sBcAt[i]=now;}
   if(hpMax>0&&sBcHp[i][3]>hpNow)burst=(sBcHp[i][3]-hpNow)*100/hpMax;
@@ -1623,6 +1624,14 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
      fprintf(stderr,"bt3: cpu brain: actor%d goes for the body change (hp %d%%, burst %d%%)\n",i,s->hpPct,burst);return;}
     if(ct_charge(c,i,45,90,CT_HOLD_CANCEL_ON_HIT,0)){s->charCd=now+30;return;}
    }
+  }
+ }
+ if((cid==806||(cid>=799&&cid<=802)||(cid==524&&m->costume==2))&&i<CT_N){
+  extern int Port_BodyChangeReady(int,int);int ready=s->tgt>=0&&Port_BodyChangeReady(i,s->tgt);
+  {extern int BtlAct_GetQueued(BtlActJChr*);extern void BtlAct_ClearQueue(BtlActJChr*);if(!ready&&BtlAct_GetQueued(c)==0xB5)BtlAct_ClearQueue(c);} /* no plain grabs */
+  if(ready&&ct_due(s->charCd)&&ct_free(c,i)&&s->sensed){
+   if(s->d<=20.0f){BtlAct_SetQueue(c,0,0xB5);s->charCd=now+60;fprintf(stderr,"bt3: cpu brain: actor%d grabs for the body change (hp %d%%)\n",i,s->hpPct);return;}
+   if(s->d<=75.0f){BtlAct_SetQueue(c,0,0x34);s->charCd=now+35;return;} /* dash in */
   }
  }
  /* Round 27: Saibaman. Badly hurt (<=25%) or far outpowered (x5): charge ki, then the ultimate (self-destruct). */
