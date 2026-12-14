@@ -22,7 +22,7 @@ rows = {int(r["id"]): r for r in csv.DictReader(open(ROOT / "r26_roster_plan.csv
 voices = {int(k): v for k, v in json.load(open(ROOT / "r26_voice_manifest.json")).items()}
 voices.pop(727, None)  # round 27: the new Mecha Freezer speaks with the stock Mecha Freezer (donor 96)
 costumes = {int(k): v for k, v in json.load(open(ROOT / "r26_assets_manifest.json")).items()}
-costumes.update({806: 3, 799: 3, 800: 3, 801: 3, 754: 7})  # round 27: XXI, all on the Traje 1 model (Traje 7: Mec. Raichi Full Total) (the ISO's second outfit is Tapion's): normal, Mec. Raichi Multiverse, Mec. Raichi Total; the same three at 20B
+costumes.update({806: 3, 799: 3, 800: 3, 801: 3, 754: 7, 790: 1})  # 790 Barbarian: Traje 1 only (round 27y);  # round 27: XXI, all on the Traje 1 model (Traje 7: Mec. Raichi Full Total) (the ISO's second outfit is Tapion's): normal, Mec. Raichi Multiverse, Mec. Raichi Total; the same three at 20B
 costumes.update({})  # round 27: Cold = Ginyu Trajes 1..3 (all on the Traje 1 model): every form, up to Forma Final, up to the 5a forma
 ids = sorted(i for i in rows if i not in SKIP and i in costumes)
 parent = {}

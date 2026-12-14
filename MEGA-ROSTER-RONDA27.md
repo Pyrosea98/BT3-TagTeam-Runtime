@@ -98,6 +98,11 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **T-pose.** Un fantasma tumbado en el suelo se levanta como siempre; el arreglo nuevo solo se aplica al que no ha llegado a tumbarse.
 - **Pendiente.** Raichi aún no prevé las fusiones del rival (por ejemplo, Gotenks SSJ3 U.16/18, 96 MM), y el namekiano 153 como fantasma no tiene ki suficiente para la Habilidad 2.
 
+### Fusiones, carga de los fantasmas y Barbarian (27y)
+- **Subidas de poder del rival.** Si un rival se fusiona o se transforma y su poder se multiplica por más de 3, Raichi (y XXI) guarda a su fantasma fuerte durante 30 segundos y le manda morralla para desgastarlo (modo "wear the surge"). Saca al fuerte cuando la fusión o la forma se agota (al deshacerse, el rival queda desgastado) o cuando Raichi baja del 40 %. Las recetas de fusión solo se conocen con los luchadores ya en combate, así que no se pueden prever al elegir a los fantasmas.
+- **Hatchiyack recarga a sus fantasmas.** Salen con las barras de ki llenas, así que el namekiano ya puede usar la Habilidad 2 para regenerarse.
+- **Barbarian.** Solo le queda el Traje 1 (se quitan los trajes 2 y 3).
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -128,3 +133,4 @@ Basada en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Hate economy (27v)**: summon cost by level (6..40), 1-2 fodder ghosts in the cast, strike / reserve / attrition modes, strong ghosts re-form in 40 s.
 - **Ghost T-pose fix (27w)**: a ghost summoned before reaching the lying-down state now enters like a fighter released from a fusion (flags cleared, body warped, action 0xB).
 - **Fight review (27x)**: Raichi takes hits as his version (still hits as 86); the ghost version boost now picks by power, not by index; quieter "no usable slot"; lying-down ghosts keep the native get-up.
+- **27y**: a rival surge (fusion or form, more than 3x) makes the strong ghosts wait 30 s while fodder wears him down; ghosts come in with full blast stocks; Barbarian keeps only Traje 1.

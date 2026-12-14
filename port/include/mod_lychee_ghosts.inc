@@ -54,7 +54,7 @@ static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
-static long long sLgRivPow[16]; static int sLgWornAt[2]; /* round 27: a rival who dropped a form is worn out for a while */
+static long long sLgRivPow[16]; static int sLgWornAt[2], sLgSurgeAt[2]; /* round 27: a rival who fused or transformed far up */ /* round 27: a rival who dropped a form is worn out for a while */
 
 /* Raichi's versions: costume -> label, health, top catalogue level, ghost health %, frames between calls, standing cap */
 typedef struct LgVersion { const char *power; int health, maxLevel, ghostHp, respite, standing; } LgVersion;
@@ -366,7 +366,7 @@ void Port_LycheeGhostRoundReset(void) {
     int i;
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
-    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
+    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
     for (i = 0; i < 16; i++) sLgForm[i] = -1;
@@ -380,6 +380,7 @@ extern int BtlChar_GetCount(void);
 extern int Port_IsEnemy(int, int);
 extern int Port_StoryReviveActor(int, int);
 extern int BtlAct_GetCurrent(void *);
+extern void *BtlMember_GetActiveGauge(void *);
 extern void BtlAct_Request(void *, int), BtlChar_ClearFlag(void *, int), BtlObjBody_Warp(void *, void *), Port_ReviveSpectator(int);
 extern int Port_FighterObjId(int);
 extern void *BtlObj_Get(int);
@@ -444,6 +445,10 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
         if (o && gp) BtlObjBody_Warp(o, gp);
         Port_ReviveSpectator(g->actor);
         BtlAct_Request(gc, 0xB);
+    }
+    if (gc) { /* round 27: Hatchiyack charges his ghosts (DB Multiverse): full blast stocks, so a Namekian can regenerate */
+        unsigned char *gg = (unsigned char *)BtlMember_GetActiveGauge(gc);
+        if (gg && *(int *)(gg + 24) > 0) *(int *)(gg + 20) = *(int *)(gg + 24);
     }
     BtlAiMgr_ResetSide(g->actor);
     g->downAt = 0; g->calls++;
@@ -536,7 +541,12 @@ void Port_LycheeGhostTick(void) {
             if (lg_saiyan(c)) saiyans++;
             { long long pw = lg_power(i);
               if (pw > rival) { rival = pw; rivalHp = lg_hpmax(i) > 0 ? lg_hp(i) * 100 / lg_hpmax(i) : 100; }
-              if (sLgRivPow[i] > 0 && pw * 10 < sLgRivPow[i] * 6) sLgWornAt[k] = sLgFrame; /* dropped a form: worn out */
+              if (sLgRivPow[i] > 0 && pw * 10 < sLgRivPow[i] * 6) { sLgWornAt[k] = sLgFrame; sLgSurgeAt[k] = 0; } /* dropped a form (or defused): worn out */
+              if (sLgRivPow[i] > 0 && pw > sLgRivPow[i] * 3 && pw > sLgPow[k] / 20) { /* fused or transformed far up */
+                  if (!sLgSurgeAt[k] || sLgFrame - sLgSurgeAt[k] > 900)
+                      fprintf(stderr, "bt3: lychee director: actor%d surges %lld -> %lld: the strong ghosts wait, fodder wears him down\n", i, sLgRivPow[i], pw);
+                  sLgSurgeAt[k] = sLgFrame;
+              }
               sLgRivPow[i] = pw; }
             if (sLgForm[i] >= 0 && c != sLgForm[i]) sLgHate[k] += lg_saiyan(c) ? 150 : 100; /* a rival changed form */
             sLgForm[i] = c;
@@ -591,7 +601,13 @@ void Port_LycheeGhostTick(void) {
             int pick = -1, cost = 0, reserve = 0;
             const char *mode = "";
             char why[128];
-            if (top >= 0 && (worn || sLgHate[k] >= 900) && sLgHate[k] >= lg_cost(&sLg[top])) { pick = top; mode = "strike"; }
+            int surging = sLgSurgeAt[k] && sLgFrame - sLgSurgeAt[k] < 900 && !worn; /* 30 s: fusions and forms drain */
+            if (top >= 0 && (worn || (sLgHate[k] >= 900 && !surging)) && sLgHate[k] >= lg_cost(&sLg[top])) { pick = top; mode = "strike"; }
+            else if (surging) { /* Raichi against Vegeta: the Saiyan race first, Broly when he is spent */
+                pick = lg_pick_cheap(k);
+                if (pick == top && top >= 0 && sLg[top].power * 2 >= rival) pick = -1;
+                mode = "wear the surge";
+            }
             else if (top >= 0 && sLg[top].power * 2 >= rival && !worn) {
                 reserve = lg_cost(&sLg[top]); /* a strong ghost waits for the right moment: only fodder, the reserve kept */
                 pick = lg_pick_cheap(k);
