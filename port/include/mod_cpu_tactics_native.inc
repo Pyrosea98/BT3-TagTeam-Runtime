@@ -1637,7 +1637,7 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  {extern int Port_BodyChangeSoul(int);if(cid!=86&&i<CT_N&&Port_BodyChangeSoul(i)){ /* Round 27: Ginyu's soul, in any body */
   extern int Port_BodyChangeReady(int,int),Port_BodyChangeBest(int);extern int gPortTarget[];
   int best=Port_BodyChangeBest(i),ready=best>=0&&s->tgt==best;
-  if(best>=0&&s->tgt!=best&&ct_due(s->charCd)){gPortTarget[i]=best;s->charCd=now+20; /* goes for the chosen body */
+  if(best>=0&&s->tgt>=0&&s->tgt!=best&&ct_due(s->charCd)){gPortTarget[i]=best;s->charCd=now+20; /* goes for the chosen body */
    fprintf(stderr,"bt3: cpu brain: actor%d picks actor%d's body (hp %d%%)\n",i,best,s->hpPct);}
   {extern int BtlAct_GetQueued(BtlActJChr*);extern void BtlAct_ClearQueue(BtlActJChr*);if(!ready&&BtlAct_GetQueued(c)==0xB5)BtlAct_ClearQueue(c);} /* no plain grabs */
   if(ready&&ct_due(s->charCd)&&ct_free(c,i)&&s->sensed){

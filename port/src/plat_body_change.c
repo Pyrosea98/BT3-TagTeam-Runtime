@@ -186,6 +186,7 @@ void Port_BodyChangeLoaded(void *actor){
  if(side==bc.target&&bc.queued){
   publish(bc.source,bc.sourceSlot,&bc.body[1],0);publish(side,bc.targetSlot,&bc.body[0],0);bc.loaded|=2;
   {extern void Port_BodyChangeSwapState(int,int);Port_BodyChangeSwapState(bc.source,side);}
+  fprintf(stderr,"bt3: body change tables check: actor%d %08x->%08x actor%d %08x->%08x\n",bc.source,bc.hashS,Port_FighterTablesHash(bc.source),side,bc.hashT,Port_FighterTablesHash(side));
   if(Port_BodyChangeFixTables(bc.source,side,bc.hashS,bc.hashT))
    fprintf(stderr,"bt3: body change tables: actor%d <-> actor%d exchanged (supers, forms, stats, skills follow the body)\n",bc.source,side);
   BtlChange_SetDone(side);

@@ -371,7 +371,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
     if (chara == 524 && costume >= 2) costume = 1; /* round 27: Tagoma Trajes 3..7 (Ginyu) = Traje 2 */
-    if ((chara == 806 || (chara >= 799 && chara <= 802)) && costume == 4) costume = 0; /* round 27: Cold = Ginyu Traje 5 = Traje 1 model up to the 5a forma */
+    if ((chara == 806 || (chara >= 799 && chara <= 802)) && costume >= 1) costume = 0; /* round 27: Cold = Ginyu Trajes 2 and 3 = Traje 1 model and chain */
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 60 && costume == 2) costume = 0;
@@ -2621,6 +2621,16 @@ static int b8_outfit_param(int logical,int outfit,unsigned char *out){
  }
  return 0;
 }
+/* Round 27: Cold = Ginyu in battle (any fighter in that body, the CPU or a player): never out of the family (the old
+   Traje 2 reached Janemba), Traje 2 up to the Forma Final, Traje 3 up to the 5a forma. */
+int Port_R27BattleFormBlocked(int chara,int costume,int index,int slotId){
+ extern int Port_Beta8FormSlotTargetForCostume(int,int,int,int);int dest;
+ if(!(chara==806||(chara>=799&&chara<=802)))return 0;
+ dest=Port_Beta8FormSlotTargetForCostume(chara,costume,index,slotId);if(dest<0||dest>=1024)return 0;
+ if(!(dest==806||(dest>=799&&dest<=802)))return 1;
+ if(costume==1&&(dest==801||dest==802))return 1;
+ if(costume==2&&dest==802)return 1;
+ return 0;}
 int Port_Beta8FormAllowed(int base,int costume,int target){
  int ids[80],outfits[80],head=0,n=1,j,k;unsigned char p[256];
  if(target==base)return 1;
@@ -2752,7 +2762,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if(base==1&&costume==4)return target==232;
  if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4)&&target==94)return 0;if(costume!=0&&costume!=4&&(target==596||target==597))return 0;}
  if((base==806||base==799||base==800)&&costume==1&&(target==801||target==802))return 0; /* round 27: Cold = Ginyu Traje 2 stops at Forma Final */
- if((base==806||(base>=799&&base<=801))&&costume==4&&target==802)return 0; /* round 27: Cold = Ginyu Traje 5 stops at the 5a forma */
+ if((base==806||(base>=799&&base<=801))&&costume==2&&target==802)return 0; /* round 27: Cold = Ginyu Traje 3 stops at the 5a forma */
  if(base==803&&costume!=1&&target==764)return 0; /* round 26i: Majin only in Traje 2 */
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
@@ -2887,7 +2897,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==524&&costume==6)return "Ginyu 8 MM";
  if(chara==277&&costume>=0&&costume<6){extern const char*Port_LycheeVersionLabel(int);return Port_LycheeVersionLabel(costume);}
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
- if(chara==806&&costume==4)return es?"Hasta la 5a forma":"Up to the 5th form";
+ if(chara==806&&costume==2)return es?"Hasta la 5a forma":"Up to the 5th form";
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}
  if(chara==287&&costume==1)return es?"Ojo Dominado":"Mastered Eye"; /* round 27: Super Gomah Traje 2, the Third Eye that cannot be torn off */
  if(chara==260||chara==287||chara==289){if(costume==0)return es?"Con forma gigante":"With giant form";if(costume==1)return es?"Sin forma gigante":"No giant form";}

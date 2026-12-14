@@ -278,6 +278,8 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
     /* Round 27: Raichi's ghosts never take a giant form */
     {extern int Port_LycheeGhostFormBlocked(int,int,int,int,int);BtlActJMember*gm=BtlMember_GetActive(chr);
      if(gm&&Port_LycheeGhostFormBlocked(chr->player,gm->chara,gm->costume,(int)index,BtlParam_GetSlotId(chr,(s32)index)))return 0;}
+    {extern int Port_R27BattleFormBlocked(int,int,int,int);BtlActJMember*fm=BtlMember_GetActive(chr);
+     if(fm&&Port_R27BattleFormBlocked(fm->chara,fm->costume,(int)index,BtlParam_GetSlotId(chr,(s32)index)))return 0;}
 #endif
 
 #ifdef PORT

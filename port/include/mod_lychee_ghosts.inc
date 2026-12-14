@@ -151,7 +151,7 @@ static unsigned lg_rand(void) {
 }
 static int lg_costume(int chara) {
     int tries, c;
-    if (chara == 806) return (lg_rand() & 1u) ? 1 : 4;
+    if (chara == 806) return (lg_rand() & 1u) ? 1 : 2; /* round 27: Cold = Ginyu Traje 2 or 3 (never the 6a forma) */
     if (chara == 390) { static const int mc[4] = {0, 1, 5, 6}; c = mc[lg_rand() % 4u]; return Port_ModSelectCostumeOk(390, c) ? c : 0; } /* round 27: Cold = Ginyu up to the Final / 5a forma, never the 6a */
     for (tries = 0; tries < 4; tries++) {
         c = (int)(lg_rand() % 6u);
