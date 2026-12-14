@@ -62,6 +62,12 @@ English summary below.
   - Saonel y Pirina: 0,8 %/s continua y Habilidad 2 del 22 %.
   - Gast Carcolh: 1,0 %/s y 25 %.
 
+### Revisión de logs (27s)
+- **Gryll fuera**: Gryll (793, 50 M) y su copia salen del juego, del selector y del catálogo de fantasmas.
+- **Poder bien medido al elegir fantasmas**: el traje de cada fantasma se decide antes de puntuarlo, así que el poder que se valora es el que se carga. Antes salía Tagoma "Ginyu 90.000" en una pelea de 100 B.
+- **Fantasmas pensados para las formas del rival**: el último tercio del elenco responde a la forma más fuerte que el rival puede alcanzar. Antes, contra Freezer 1ª forma (que llega a 600 B) o Gohan U.20, los fantasmas elegidos para la forma base se quedaban cortos.
+- **Fantasmas sin Cambio de Cuerpo**: un fantasma nunca tiene el Cambio de Cuerpo de Ginyu.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -79,3 +85,8 @@ English summary below.
 - **Fixes**:
   - Transform costumes are clamped to the destination's count, so Bardock no longer becomes Tapion.
   - Enhanced Namekian regeneration for Saonel, Pirina and Gast Carcolh.
+- **Log review (27s)**:
+  - Gryll and his copy are removed.
+  - Each ghost's outfit is rolled before scoring.
+  - The last third of the cast answers the rival's strongest reachable form.
+  - Ghosts never own Ginyu's Body Change.
