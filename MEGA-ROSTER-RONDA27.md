@@ -123,6 +123,14 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Prioridades**: proteger a Raichi está por encima de la carga, y la carga por encima del reparto.
 - Todo respeta el tope de luchadores en el campo y el coste en odio.
 
+### Crash de la retirada, fantasmas que no vuelven y memoria de las peleas (27ad)
+- **Crash (18:41)** en `BtlObjHit_BuildVolumes`: Raichi retiró a un fantasma en plena ayuda a un compañero y el juego intentó calcular sus golpes sin huesos. Ahora solo retira a fantasmas quietos (de pie, andando o en guardia). Tras retirar a uno espera 15 s antes de invocar otro, para no meter y sacar fantasmas sin parar.
+- **Los fantasmas derrotados no vuelven** mientras queden otros sin usar, igual que en el manga, donde los que destruye Vegeta no vuelven y Raichi saca otros nuevos. Si ya los ha usado todos, los derrotados se vuelven a formar a los 60 s (90 s los de nivel 4 o más). Uno retirado sin derrotar puede volver a los 10 s.
+- **Memoria de las peleas** en `bt3_lychee_memory.txt`, junto al juego:
+  - Guarda los fps según cuántos luchadores había en el campo. `lychee_field_max` pasa a 0 por defecto, que significa usar el tope que este PC aguanta por encima de 26,5 fps. Si pones un número, manda ese número.
+  - Guarda cuánto aguanta en pie cada fantasma. Los que duran se eligen un poco más y los que caen enseguida, un poco menos.
+- **Trajes**: Cooler (U.8) Forma Final y Shisame se quedan con los trajes 1 y 2.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -158,3 +166,4 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27aa**: Abo and Kado (look-alikes) are never cast together; more varied fodder; a perf guard measures fight fps every 10 s and stands up to 2 fewer ghosts below 26 fps.
 - **27ab**: field cap `lychee_field_max` (default 6 active fighters, every team, Raichi/XXI included); when slow and over the mark one ghost is called back every 10 s (half its hate kept); overflow-safe surge test at 5e18.
 - **27ac**: squads (the opening wave and a strike bring squadmates), the all-out charge (3+ standing and the rival worn: 6 s on the strongest rival, 20 s apart), ghosts spread over several rivals; guarding Raichi first. Within the field cap and the hate economy.
+- **27ad**: crash fix (a ghost called back mid-assist: BtlObjHit_BuildVolumes), call-back only at rest and 15 s without summons after it; destroyed ghosts do not return while fresh ones remain (60/90 s after); bt3_lychee_memory.txt learns fps per fighters on the field (lychee_field_max=0 means learned) and how long each ghost stands; Cooler U.8 Final Form and Shisame keep Trajes 1-2.

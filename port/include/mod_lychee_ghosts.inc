@@ -48,13 +48,66 @@
 int Port_FusionConsumedActor(int who);
 long long Port_LycheeDefensePower(int costume); /* plat_fighters.c */
 #define LG_MAX 14
-typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder, squad; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
+typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder, squad, summonAt, fell; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
 static LgGhost sLg[LG_MAX];
 static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
 static int sLgChargeUntil[2], sLgChargeTgt[2], sLgChargeAt[2]; /* round 27: the all-out charge */
+/* Round 27: what the fights taught, kept in bt3_lychee_memory.txt beside the game:
+   perf <fighters on the field> <sum of fight fps x10> <samples>   -> the field cap this PC can carry
+   ghost <chara> <summons> <frames standing>                      -> ghosts that last are preferred a little */
+#define LG_MEM_CHARA 1024
+static int sLgMemLoaded, sLgMemDirty, sLgPfSum[17], sLgPfN[17];
+static unsigned short sLgLifeN[LG_MEM_CHARA]; static int sLgLifeSum[LG_MEM_CHARA];
+static void lg_mem_load(void) {
+    FILE *f; char kind[16]; int a, b, c;
+    if (sLgMemLoaded) return;
+    sLgMemLoaded = 1;
+    f = fopen("bt3_lychee_memory.txt", "r");
+    if (!f) return;
+    while (fscanf(f, "%15s %d %d %d", kind, &a, &b, &c) == 4) {
+        if (!strcmp(kind, "perf") && a >= 0 && a <= 16 && c >= 0) { sLgPfSum[a] = b; sLgPfN[a] = c; }
+        else if (!strcmp(kind, "ghost") && a >= 0 && a < LG_MEM_CHARA && b >= 0) { sLgLifeN[a] = (unsigned short)(b > 60000 ? 60000 : b); sLgLifeSum[a] = c; }
+    }
+    fclose(f);
+}
+static void lg_mem_save(void) {
+    FILE *f; int i;
+    if (!sLgMemDirty) return;
+    sLgMemDirty = 0;
+    f = fopen("bt3_lychee_memory.txt", "w");
+    if (!f) return;
+    for (i = 0; i <= 16; i++) if (sLgPfN[i]) fprintf(f, "perf %d %d %d\n", i, sLgPfSum[i], sLgPfN[i]);
+    for (i = 0; i < LG_MEM_CHARA; i++) if (sLgLifeN[i]) fprintf(f, "ghost %d %d %d\n", i, sLgLifeN[i], sLgLifeSum[i]);
+    fclose(f);
+}
+static void lg_mem_perf(int active, int fps10) {
+    if (active < 0 || active > 16) return;
+    if (sLgPfN[active] >= 400) { sLgPfSum[active] /= 2; sLgPfN[active] /= 2; } /* the recent fights weigh more */
+    sLgPfSum[active] += fps10; sLgPfN[active]++; sLgMemDirty = 1;
+}
+static void lg_mem_life(int chara, int frames) {
+    if (chara < 0 || chara >= LG_MEM_CHARA || frames < 0) return;
+    if (frames > 30 * 300) frames = 30 * 300;
+    if (sLgLifeN[chara] >= 50) { sLgLifeSum[chara] /= 2; sLgLifeN[chara] /= 2; }
+    sLgLifeSum[chara] += frames; sLgLifeN[chara]++; sLgMemDirty = 1;
+}
+/* The most fighters this PC keeps at 26.5+ fight fps (4 samples at least), else 6. */
+static int lg_mem_field_max(void) {
+    int c, best = 0;
+    for (c = 4; c <= 9; c++) if (sLgPfN[c] >= 4 && sLgPfSum[c] / sLgPfN[c] >= 265) best = c;
+    if (!best) { for (c = 4; c <= 9; c++) if (sLgPfN[c] >= 4) return c > 4 ? c - 1 : 4; return 6; }
+    return best;
+}
+/* A small pull toward ghosts that stood long (over 20 s on average), away from the ones that fell at once. */
+static int lg_mem_bonus(int chara) {
+    int s;
+    if (chara < 0 || chara >= LG_MEM_CHARA || sLgLifeN[chara] < 2) return 0;
+    s = sLgLifeSum[chara] / sLgLifeN[chara] / 30 - 20;
+    return s > 20 ? 20 : s < -20 ? -20 : s;
+}
 static long long sLgPerfT0; static int sLgPerfCut, sLgRoom[2] = {6, 6}, sLgRecallAt[2];
 static long long sLgRivPow[16]; static int sLgWornAt[2], sLgSurgeAt[2]; /* round 27: a rival who fused or transformed far up */ /* round 27: a rival who dropped a form is worn out for a while */
 
@@ -241,6 +294,7 @@ static void lg_setup(void) {
     int i, k, owners = 0, ownerActor[2], ownerTeam[2], ownerCostume[2], ownerKind[2], total = sMsPlan.total;
     lg_clear();
     if (!Port_Setting("r27_lychee_ghosts", 1) || Port_ScenarioActive() || Port_IsBeta25() || sMsPlan.mode == 2) return;
+    lg_mem_load();
     for (i = 0; i < total && owners < 2; i++) {
         int slot = MS_RootSlot(&sMsPlan, i);
         if (!Port_ModSelectPlan(&p, i) || lg_is_owner(p.chara, p.costume) < 0 || slot < 0) continue;
@@ -374,7 +428,8 @@ static void lg_setup(void) {
 
 void Port_LycheeGhostRoundReset(void) {
     int i;
-    for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; } /* calls stay: a rematch starts with the others */
+    lg_mem_save();
+    for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; sLg[i].fell = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
     memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgChargeUntil, 0, sizeof(sLgChargeUntil)); memset(sLgChargeAt, 0, sizeof(sLgChargeAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
@@ -457,16 +512,29 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
         BtlAct_Request(gc, 0xB);
     }
     BtlAiMgr_ResetSide(g->actor);
-    g->downAt = 0; g->calls++;
+    g->downAt = 0; g->calls++; g->summonAt = sLgFrame; g->fell = 0;
     fprintf(stderr, "bt3: lychee summons ghost %d (actor%d, level %d, %d%% health%s, from action %d) frame %d: %s\n", g->chara, g->actor, g->level, pct,
             prev == 2 ? ", re-formed" : "", act, sLgFrame, why);
     return 1;
 }
 
 /* Parked, or fallen long enough ago: 20 s, 40 s for level 4 and up ("cannot be summoned again anytime soon"). */
+/* Round 27: a ghost destroyed in this fight does not come back while fresh ones wait (DB Multiverse: the ghosts Vegeta
+   kills stay dead, Raichi sends new ones); with none left he re-forms after 60 s (90 s from level 4). A ghost called
+   back unhurt is ready again after 10 s. */
+static int lg_fresh_left(int owner) {
+    int i;
+    for (i = 0; i < sLgN; i++) if (sLg[i].owner == owner && sLg[i].state == 0) return 1;
+    return 0;
+}
 static int lg_ready(const LgGhost *g) {
     if (g->state == 1) return 0;
-    if (g->state == 2 && (!g->downAt || sLgFrame - g->downAt < (g->level >= 4 ? 2400 : 1200))) return 0;
+    if (g->state == 2) {
+        if (!g->downAt) return 0;
+        if (!g->fell) return sLgFrame - g->downAt >= 300;
+        if (lg_fresh_left(g->owner)) return 0;
+        if (sLgFrame - g->downAt < (g->level >= 4 ? 2700 : 1800)) return 0;
+    }
     return 1;
 }
 static int lg_cost(const LgGhost *g) { static const int c[7] = {60, 60, 100, 160, 240, 320, 400}; return c[g->level >= 0 && g->level <= 6 ? g->level : 6]; }
@@ -523,7 +591,8 @@ static int lg_pick(int k, long long aim) {
         if (!lg_ready(g)) continue;
         gap = lg_gap(g->power, aim) + (g->state == 2 ? 60 + 40 * g->reforms : 0)
             + 45 * g->calls + (int)(lg_rand() % 70u) /* round 27: fresh faces first, a random part, so a rematch varies */
-            - (sLgKind[k] && lg_janemba(g->chara) && !g->calls ? 400 : 0); /* XXI sends Janemba first */
+            - (sLgKind[k] && lg_janemba(g->chara) && !g->calls ? 400 : 0) /* XXI sends Janemba first */
+            - lg_mem_bonus(g->chara); /* round 27: what the earlier fights taught */
         if (gap < bestGap) { bestGap = gap; best = i; }
     }
     return best;
@@ -552,6 +621,7 @@ void Port_LycheeGhostTick(void) {
                 if (sLgPerfT0 > 0 && now > sLgPerfT0) {
                     int fps10 = (int)(3000000000LL / (now - sLgPerfT0)), st = 0, q, old = sLgPerfCut;
                     for (q = 0; q < sLgN; q++) if (sLg[q].state == 1) st++;
+                    { int on = 0; for (q = 0; q < n; q++) if (BtlChar_Get(q) && lg_hp(q) > 0 && !Port_FusionConsumedActor(q)) on++; lg_mem_perf(on, fps10); }
                     if (fps10 < 260 && sLgPerfCut < 2) sLgPerfCut++;
                     else if (fps10 >= 290 && sLgPerfCut > 0) sLgPerfCut--;
                     fprintf(stderr, "bt3: lychee perf: %d.%d fight fps over 10 s, %d ghosts standing, %d fighters loaded, cut %d%s\n",
@@ -612,8 +682,8 @@ void Port_LycheeGhostTick(void) {
             LgGhost *g = &sLg[i];
             if (g->owner != owner || g->state != 1) continue;
             if (lg_hp(g->actor) <= 0) {
-                if (!g->downAt) g->downAt = sLgFrame;
-                else if (sLgFrame - g->downAt > 90) { lg_park(g); g->downAt = sLgFrame; fprintf(stderr, "bt3: lychee ghost actor%d fades (down)\n", g->actor); }
+                if (!g->downAt) { g->downAt = sLgFrame; lg_mem_life(g->chara, sLgFrame - g->summonAt); }
+                else if (sLgFrame - g->downAt > 90) { lg_park(g); g->downAt = sLgFrame; g->fell = 1; fprintf(stderr, "bt3: lychee ghost actor%d fades (down)\n", g->actor); }
                 continue;
             }
             standing++;
@@ -625,7 +695,8 @@ void Port_LycheeGhostTick(void) {
         if (sLgFrame % 30) continue; /* the director decides twice a second */
         { /* Round 27: the fighters on the field (every team, Raichi included) are what slows the game (1 vs 2 with four
              ghosts: 18-22 fight fps). `lychee_field_max` (default 6) bounds them; the ghosts get what is left. */
-            int q, active = 0, fieldMax = Port_Setting("lychee_field_max", 6);
+            int q, active = 0, fieldMax = Port_Setting("lychee_field_max", 0);
+            if (fieldMax <= 0) fieldMax = lg_mem_field_max(); /* 0: learned from this PC's own fights */
             if (fieldMax < 3) fieldMax = 3;
             for (q = 0; q < n; q++) { void *qc = BtlChar_Get(q); if (qc && lg_hp(q) > 0 && !Port_FusionConsumedActor(q)) active++; }
             sLgRoom[k] = fieldMax - (active - standing);
@@ -643,13 +714,21 @@ void Port_LycheeGhostTick(void) {
                 LgGhost *g = &sLg[q];
                 int s;
                 if (g->owner != owner || g->state != 1 || lg_hp(g->actor) <= 0) continue;
+                { /* round 27: never in the middle of an attack, an assist or a hit (a ghost hidden mid-assist left its
+                     hit volumes without bones: crash in BtlObjHit_BuildVolumes) */
+                    void *gcb = BtlChar_Get(g->actor);
+                    int a = gcb ? BtlAct_GetCurrent(gcb) : -1;
+                    if (!(a == 7 || (a >= 11 && a <= 26) || a == 67)) continue;
+                }
                 s = (g->fodder ? 0 : 1000) + g->level * 100 + (lg_hpmax(g->actor) > 0 ? (int)((long long)lg_hp(g->actor) * 100 / lg_hpmax(g->actor)) : 100);
                 if (s < bs) { bs = s; back = q; }
             }
             if (back >= 0) {
-                lg_park(&sLg[back]); sLg[back].downAt = 0;
+                lg_park(&sLg[back]); sLg[back].downAt = sLgFrame; sLg[back].fell = 0;
                 sLgHate[k] += lg_cost(&sLg[back]) / 2; if (sLgHate[k] > 1000) sLgHate[k] = 1000;
                 sLgRecallAt[k] = sLgFrame;
+                lg_mem_life(sLg[back].chara, sLgFrame - sLg[back].summonAt);
+                if (sLgNextAt[k] < sLgFrame + 450) sLgNextAt[k] = sLgFrame + 450; /* 15 s before the next summon: no churn */
                 fprintf(stderr, "bt3: lychee director: ghost %d (actor%d) called back to spare the field (%d standing, mark %d)\n", sLg[back].chara, sLg[back].actor, standing, desired);
                 continue;
             }

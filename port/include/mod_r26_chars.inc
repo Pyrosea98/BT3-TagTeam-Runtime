@@ -174,7 +174,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 0 }, /* 794: free */
     { 795, 38, 2, "Kid Vegeta (Daima) SSJ4", "280MM", 380000, 100000, 100000, 7, 729 },
     { 796, 126, 2, "Cooler (U.8) 2a Forma", "80M", 155000, 75000, 100000, 6, 735 },
-    { 797, 127, 4, "Cooler (U.8) Forma Final", "1MM", 210000, 85000, 100000, 6, 735 },
+    { 797, 127, 2, "Cooler (U.8) Forma Final", "1MM", 210000, 85000, 100000, 6, 735 },
     { 798, 127, 2, "Cooler (U.8) 5a Forma", "3MM", 235000, 90000, 100000, 6, 735 },
     { 799, 86, 3, "Cold = Ginyu (U.8) 3a Forma", "500M", 185000, 80000, 100000, 6, 806 },
     { 800, 86, 3, "Cold = Ginyu (U.8) Forma Final", "2MM", 225000, 85000, 100000, 6, 806 },
