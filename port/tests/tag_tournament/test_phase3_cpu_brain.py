@@ -96,6 +96,7 @@ s32 BtlAct_GetSkillAction(BtlActJChr *c, s32 s) { (void)c; return 0xFD + s; }
 s32 BtlSkill_GetId(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
 s32 BtlSkill_GetFlags(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
 s32 BtlSkill_GetHealthChange(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
+s32 BtlSuper_GetKiCost(BtlActJChr *c, s32 s) { (void)c; (void)s; return 30000; }
 int Port_ActorExhaustedFrom(int a) { (void)a; return -1; }
 s32 BtlAct_CanUseTechnique(BtlActJChr *c, s32 s) { (void)c; return s == 2 || s == 3; }
 s32 BtlAct_GetTechniqueAction(BtlActJChr *c, s32 s) { (void)c; return 0x106 + s - 2; }

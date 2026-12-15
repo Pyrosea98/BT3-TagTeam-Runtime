@@ -14,7 +14,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 #define CT_N PORT_FIGHTER_MAX
 static void ct_brain_tick(void);static void ct_brain_reset(void);static int ct_window_open(int);
 extern int Port_IsEnemy(int,int);
-typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount,staminaHold;} CpuTacticsState;
+typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount,staminaHold,stepDowns;} CpuTacticsState;
 static CpuTacticsState sCpuTactics[CT_N];
 static unsigned sCpuPolicyLogged;
 static int sCpuLastFuseRes[CT_N],sCpuLastFuseAge[CT_N]; /* last fusion result + 1 (0: none), and when */
@@ -94,7 +94,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==201||f==241||f==245||f==254||f==256||f==259); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<CT_N && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<CT_N;i++)sCpuGrabCooldown[i]=sCpuLastFuseRes[i]=sCpuLastFuseAge[i]=0;for(i=0;i<CT_N;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuTactics[i].failDest=sCpuTactics[i].failFrom=-1;sCpuTactics[i].failCount=0;sCpuTactics[i].staminaHold=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}ct_brain_reset();}
+void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<CT_N;i++)sCpuGrabCooldown[i]=sCpuLastFuseRes[i]=sCpuLastFuseAge[i]=0;for(i=0;i<CT_N;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuTactics[i].failDest=sCpuTactics[i].failFrom=-1;sCpuTactics[i].failCount=0;sCpuTactics[i].staminaHold=0;sCpuTactics[i].stepDowns=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}ct_brain_reset();}
 /* Off online, in replays, outside the fight state, in training; story battles (mode 1) only with cpu_tactics_story. */
 static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&(Battle_GetMode()!=1||Port_Setting("cpu_tactics_story",0))&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
 /* ==== Round-6 CPU brain: shared helpers (input hold, difficulty, RNG, humanizer, attack) ====
@@ -143,6 +143,7 @@ typedef struct CtBrain{
     out while the target is in hitstun (hit-confirm). Tries / landings per route teach which routes work. */
  unsigned cbBtn[6];signed char cbCnt[6],cbKind[6],cbGap[6];int cbN,cbStep,cbAt,cbRoute,cbLast;unsigned short cbTry[8],cbOk[8];
  int b1Cd; /* Round 27al: next defensive / healing / power-up Blast 1 */
+ int cbCd,supAt,supK,supHp;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
  int backSeen,counterAt[2]; /* Round 27ak: target's back seen last tick; last impact read (vanish, Z-Counter) */
@@ -338,7 +339,8 @@ static int ct_threat(int who){CtBrain *s=&sCtB[who];
 #define CT_BTN_UP 0x10u
 #define CT_BTN_DOWN 0x20u
 static const char *const kCbName[8]={"rush > rushing technique","rush > heavy finish > Blast 2","lift strike > air combo",
- "ground slash > dragon tornado","full power smash > dragon smash","rush > technique > second rush","",""};
+ "ground slash > dragon tornado","full power smash > dragon smash","rush > technique > second rush",
+ "ground slash > tornado > technique > Blast 2","full smash > dragon smash > technique"};
 static int ct_super(BtlActJChr *c,int who,int ult);
 static void ct_cb_add(CtBrain *s,unsigned b,int cnt,int kind,int gap){
  if(s->cbN<6){s->cbBtn[s->cbN]=b;s->cbCnt[s->cbN]=(signed char)cnt;s->cbKind[s->cbN]=(signed char)kind;s->cbGap[s->cbN]=(signed char)gap;s->cbN++;}}
@@ -361,6 +363,19 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
  if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;
   fprintf(stderr,"bt3: cpu combo: actor%d lands %s\n",who,kCbName[s->cbRoute&7]);}
 }
+/* Round 27an (logs: one combo route in two fights; they only ran in punish windows): when the game's own AI starts a
+   rush up close, a Normal+ CPU turns it into a combo route (rolled at most every 0.75 s, by ct_combo_pick's odds). */
+static int ct_combo_pick(BtlActJChr *c,int who,int ki);
+static int ct_combo_native(int who,CtBrain *s){
+ BtlActJChr *c;BtlActJGauge *g;int now=ct_now(),act;
+ if(now<s->cbCd||!s->sensed||s->d>14.0f||ct_band(who)<2)return 0;
+ if(!Port_Setting("cpu_expert_combos",1)||!Port_Setting("cpu_input_hold",1)||!ct_gate()||Port_TargetHuman(who))return 0;
+ c=BtlChar_Get(who);g=c?BtlMember_GetActiveGauge(c):0;
+ if(!c||!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(who))return 0;
+ act=BtlAct_GetCurrent(c);if(!ct_idle_act(act)&&act!=0x19)return 0;
+ s->cbCd=now+45;
+ return ct_combo_pick(c,who,ct_read(g,12));
+}
 /* Hook from BtlAi_SendInput (btl_ai_seq.c) before the word reaches the fighter. objId is the fighter's object id
    (BtlChar_FindByObjId's key, fighter +0xC); the actor index is the fighter's place in BtlChar_Get. */
 void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
@@ -369,7 +384,7 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
  n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){BtlActJChr *o=BtlChar_Get(i);if(o&&ct_read(o,0xC)==objId){who=i;break;}}
  if(who<0)return;
- s=&sCtB[who];if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN)return;
+ s=&sCtB[who];if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN&&!((*buttons&CT_BTN_RUSH)&&ct_combo_native(who,s)))return;
  if(!Port_Setting("cpu_input_hold",1)||!ct_gate()||Port_TargetHuman(who)){ct_hold_cancel(who);return;}
  c=BtlChar_Get(who);g=c?BtlMember_GetActiveGauge(c):0;
  if(!c||!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(who)){ct_hold_cancel(who);return;}
@@ -437,19 +452,23 @@ static int ct_safe_window(int who,int tgt){
    launchers and resets; Very Hard adds Heavy Finish into a Blast 2. */
 static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  static const int use[5]={0,0,35,60,75};
- CtBrain *s=&sCtB[who];int band=ct_band(who),md=ct_md(who),w[6]={0,0,0,0,0,0},k,sum=0,r,rushN,tgtGiant,selfGiant;
+ CtBrain *s=&sCtB[who];int band=ct_band(who),md=ct_md(who),w[8]={0,0,0,0,0,0,0,0},k,sum=0,r,rushN,tgtGiant,selfGiant;
  if(s->cbStep<s->cbN||!ct_chance(who,0xA74u,md?use[4]:use[band]))return 0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
  w[0]=40;
  if(band>=3){w[5]=25;w[4]=15;if(!selfGiant){w[2]=20;w[3]=15;}}
  if(md&&ki>=30000)w[1]=25;
- if(tgtGiant){w[4]+=60;w[2]=w[3]=0;} /* light hits bounce off super armour */
- for(k=0;k<6;k++){
+ /* Round 27an: the longer pro strings: two launchers / a smash chased into a technique, and on Very Hard a full
+    string ending in a Blast 2. */
+ if(band>=3)w[7]=12;
+ if(md&&ki>=30000&&!selfGiant)w[6]=20;
+ if(tgtGiant){w[4]+=60;w[7]+=20;w[2]=w[3]=w[6]=0;} /* light hits bounce off super armour */
+ for(k=0;k<8;k++){
   if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
   if(s->cbTry[k]>=4)w[k]=w[k]*(50+(int)s->cbOk[k]*100/(int)s->cbTry[k])/100;
   sum+=w[k];}
  if(sum<=0)return 0;
- r=ct_rand(who,0xA77u,sum);for(k=0;k<6;k++){if(r<w[k])break;r-=w[k];}if(k>=6)k=0;
+ r=ct_rand(who,0xA77u,sum);for(k=0;k<8;k++){if(r<w[k])break;r-=w[k];}if(k>=8)k=0;
  rushN=3+ct_rand(who,0xA76u,2);
  s->cbN=0;s->cbStep=0;s->cbAt=0;
  switch(k){
@@ -458,6 +477,9 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   case 2:ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,0);ct_cb_add(s,CT_BTN_UP|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,5,CB_PRESS,8);break;
   case 3:ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,0);ct_cb_add(s,CT_BTN_DOWN|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,10);break;
   case 4:ct_cb_add(s,CT_BTN_RUSH,32,CB_HOLD,0);ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,12);break;
+  case 6:ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,0);ct_cb_add(s,CT_BTN_DOWN|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,10);
+   ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,0,0,CB_SUPER,10);break;
+  case 7:ct_cb_add(s,CT_BTN_RUSH,32,CB_HOLD,0);ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,12);ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);break;
   default:ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,0);ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,8);break;
  }
  s->cbRoute=k;s->cbLast=k;if(s->cbTry[k]<60000)s->cbTry[k]++;
@@ -478,13 +500,27 @@ static int ct_attack(BtlActJChr *c,int who,float d2){
 }
 /* A super (technique slot 3 then 2; with `ult` the ultimate slot 4 first). */
 static int ct_super(BtlActJChr *c,int who,int ult){
- static const int a[3]={4,3,2};int k;
- for(k=ult?0:1;k<3;k++)if(BtlAct_CanUseTechnique(c,a[k])){int act=BtlAct_GetTechniqueAction(c,a[k]);
+ static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
+ smart=s&&Port_Setting("cpu_expert_supers",1);
+ for(k=ult?0:1;k<3;k++)if(BtlAct_CanUseTechnique(c,a[k])){int act=BtlAct_GetTechniqueAction(c,a[k]),rush=act>=0x11B&&act<=0x120,sc;
   /* Round 18: rush / dash techniques (actions 0x11B..0x120) only connect up close; from range they whiff (logged:
      Goku U.18 Full Control's ultimate, 3 of 3 missed). A beam is used instead, or nothing yet. */
-  if(act>=0x11B&&act<=0x120&&who>=0&&who<CT_N&&sCtB[who].sensed&&sCtB[who].d>18.0f)continue;
-  BtlAct_SetQueue(c,0,act);ct_note(who,0x106);return 1;}
- return 0;
+  if(rush&&s&&s->sensed&&s->d>18.0f)continue;
+  if(!smart){best=k;bestAct=act;break;}
+  /* Round 27an: the right Blast 2 for the moment, not the first one that is ready. The ultimate first when asked
+     for; a rush technique up close, a beam from range; to finish, the heaviest (most ki); otherwise one that leaves
+     the ki to defend; and the one that has been landing this fight. */
+  sc=k==0?30:k==1?10:0;
+  if(s->sensed){if(rush)sc+=s->d<=12.0f?15:0;else if(s->d>25.0f)sc+=10;}
+  {BtlActJGauge *gg=BtlMember_GetActiveGauge(c);int cost=BtlSuper_GetKiCost(c,a[k]),ki=gg?ct_read(gg,12):0;
+   if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE)sc-=15;}
+  if(s->supTry[k]>=3)sc+=(int)s->supOk[k]*40/(int)s->supTry[k]-20;
+  if(sc>bestSc){bestSc=sc;best=k;bestAct=act;}}
+ if(best<0)return 0;
+ BtlAct_SetQueue(c,0,bestAct);ct_note(who,0x106);
+ if(smart&&s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;
+  if(eg){s->supAt=ct_now();if(!s->supAt)s->supAt=1;s->supK=best;s->supHp=eg->health;if(s->supTry[best]<60000)s->supTry[best]++;}}
+ return 1;
 }
 /* Free to start something new: idle/moving, nothing queued, not frozen, not in a clash, no hold running. */
 static int ct_free(BtlActJChr *c,int who){
@@ -1329,7 +1365,9 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
      if(pw>0&&curPow>0&&pw<curPow&&pw>pickPow){pickPow=pw;pick=k;pickDest=dest;}
     }
     if(pick>=0){
-     sCpuChain[who]=0;s->formAge=0;s->staminaHold=s->age+450; /* Round 18: 15 s to recover before climbing again */
+     sCpuChain[who]=0;s->formAge=0;s->staminaHold=s->age+(450<<(s->stepDowns<2?s->stepDowns:2));if(s->stepDowns<8)s->stepDowns++;
+     /* Round 18: 15 s to recover before climbing again. Round 27an: 30 s, then 60 s after each further step-down
+        (logged: Goku 6->5->6->5 four times in one fight, the ki of every climb wasted). */
      fprintf(stderr,"bt3: cpu stamina: actor%d drops one tier (stamina %d) slot%d %d->%d\n",who,st,pick,current,pickDest);
      return pick;
     }
@@ -1380,7 +1418,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  urgent=jump&&(swarmed||outnumbered||PU_AtLeastPercent(threatPow,ownPow,300)||ownHpPct<=50);
  /* Round 18: right after a stamina step-down the fighter does not climb straight back into a draining form (logged:
     Goku SSJ3 -> SSJ2 at 26% stamina, back to SSJ3, down again at 11%), unless it is in real danger. */
- if(!wasExhausted&&s->age<s->staminaHold&&!(urgent&&ownHpPct<=35)){
+ /* Round 27an: after a step-down the climb also waits for 60% stamina (at most 30 s past the hold). */
+ if(!wasExhausted&&(s->age<s->staminaHold||(s->stepDowns&&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000&&s->age<s->staminaHold+900))&&!(urgent&&ownHpPct<=35)){
   if((s->age%150)==0)fprintf(stderr,"bt3: cpu transform held: actor%d recovering stamina after a step-down\n",who);
   return -1;}
  if(!wasExhausted&&!urgent&&Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
@@ -1855,6 +1894,16 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  }
  if(arch==CT_BALANCED&&d<lo-3.0f&&s->closing>0.3f&&ct_chance(i,0x5A8u,s->caution))ct_queue(c,i,0x1B);
 }
+/* Round 27an: did that Blast 2 land? The target losing 2% of its health within 2.5 s counts as a hit. */
+static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge *eg;int now=ct_now(),max,hit;
+ if(!s->supAt)return;
+ en=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;eg=en?BtlMember_GetActiveGauge(en):0;
+ if(!eg){s->supAt=0;return;}
+ max=ct_read(eg,4);hit=max>0&&s->supHp-eg->health>=max/50;
+ if(!hit&&now-s->supAt<150)return;
+ if(hit&&s->supOk[s->supK]<60000)s->supOk[s->supK]++;
+ fprintf(stderr,"bt3: cpu super: actor%d's Blast 2 (slot%d) %s (%d of %d this fight)\n",i,s->supK==0?4:s->supK==1?3:2,hit?"landed":"missed",s->supOk[s->supK],s->supTry[s->supK]);
+ s->supAt=0;}
 /* Round 27al: what a Blast 1 slot does (btl_act_i.h skill ids): 1 evasion stock (Afterimage-like: ids 0xC, 0x32,
    0x37; 0x33 a timed evasion), 2 healing (health change > 0: Senzu, Sleep, Rebirth), 3 power-up (attribute 0x200:
    full ki and powered-up mode), 0 anything else (left to the older emergency use). */
@@ -1988,6 +2037,7 @@ static void ct_brain_tick(void){
   if(s->reactKind&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
   ct_char_ai(i,c,g,m);
   ct_spacing(i,c,g,m);
+  ct_super_eval(i);
   ct_b1(i,c,m);
   ct_economy(i,c,g);
   ct_smart_tag(i,c,m);

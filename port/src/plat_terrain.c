@@ -10,7 +10,8 @@ static TwMesh sWalls;
 extern void Port_TerrainCollectStatic(void*,void*);
 extern void Port_TerrainApplyStructures(void*);
 extern int Port_TerrainProfOn(void);extern unsigned Port_TerrainProfNow(void);extern void Port_TerrainProfAdd(int,unsigned);extern void Port_TerrainProfCount(int);
-static void td_apply_structures(void*s){unsigned t0=Port_TerrainProfNow();Port_TerrainApplyStructures(s);Port_TerrainProfAdd(5,t0);}
+extern unsigned Port_HitchNow(void);extern void Port_HitchAdd(int,unsigned); /* Round 27an: gs_draw.c hitch log */
+static void td_apply_structures(void*s){unsigned t0=Port_TerrainProfNow(),h0=Port_HitchNow();Port_TerrainApplyStructures(s);Port_TerrainProfAdd(5,t0);Port_HitchAdd(1,h0);}
 void Port_TerrainCollectTriangle(void*i,void*t,const void*v){TW_Collect(i,t,v);}
 static int sChargeSlot[16],sTerrainMaterial=-1;
 static TdState sTerrain;static unsigned char sTerrainLock;static unsigned sLogs;
@@ -21,7 +22,7 @@ void Port_TerrainConfigure(int stage,int enabled){td_lock();if(sTerrain.stage!=s
 void Port_TerrainSetMaterial(int stage,int kind){td_lock();if(stage==sTerrain.stage)sTerrainMaterial=kind>=0&&kind<=8?kind:-1;td_unlock();}
 int Port_TerrainGetMaterial(int stage){int kind;td_lock();kind=stage==sTerrain.stage?sTerrainMaterial:-1;td_unlock();return kind;}
 int Port_TerrainSnapshot(void*out){int n;td_lock();memcpy(out,&sTerrain,sizeof(sTerrain));n=sTerrain.enabled?sTerrain.count:0;td_unlock();return n;}
-static int td_commit_locked(TdState*next){TwInput in={0};TwMesh walls={0};int ok;unsigned t0=Port_TerrainProfNow();Port_TerrainCollectStatic(next,&in);ok=TW_Build(&in,next,&walls);if(ok){TW_Clear(&sWalls);sWalls=walls;sTerrain=*next;}else{TW_Clear(&walls);fprintf(stderr,"bt3: terrain boundary build rejected (capacity/allocation)\n");}TW_InputClear(&in);Port_TerrainProfAdd(4,t0);return ok;}
+static int td_commit_locked(TdState*next){TwInput in={0};TwMesh walls={0};int ok;unsigned t0=Port_TerrainProfNow(),h0=Port_HitchNow();Port_TerrainCollectStatic(next,&in);ok=TW_Build(&in,next,&walls);if(ok){TW_Clear(&sWalls);sWalls=walls;sTerrain=*next;}else{TW_Clear(&walls);fprintf(stderr,"bt3: terrain boundary build rejected (capacity/allocation)\n");}TW_InputClear(&in);Port_TerrainProfAdd(4,t0);Port_HitchAdd(0,h0);return ok;}
 int Port_TerrainAdd(void*event){TdEvent*e=event;int ret,count,stage;td_lock();TdState next=sTerrain;ret=TD_Add(&next,e);if(ret&&!td_commit_locked(&next))ret=0;count=sTerrain.count;stage=sTerrain.stage;td_unlock();if(ret)td_apply_structures(&next);if(sLogs++<128)fprintf(stderr,"bt3: terrain-dynamic stage=%d event=%d owner=%d result=%d count=%d xyz100=%d,%d,%d radius100=%d depth100=%d\n",stage,e->kind,e->owner,ret,count,(int)(e->ax*100),(int)(e->ay*100),(int)(e->az*100),(int)(e->r*100),(int)(e->depth*100));return ret;}
 /* Fitted impacts keep the non-overlapping height-field invariant. */
 int Port_TerrainImpact(void*event){TdEvent e=*(TdEvent*)event;TdState t;int i;

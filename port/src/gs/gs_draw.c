@@ -1573,6 +1573,20 @@ static void terrain_prof_frame(void){
  for(i=0;i<TP_SLOTS;i++){__atomic_store_n(&sTpUs[i],0u,__ATOMIC_RELAXED);__atomic_store_n(&sTpN[i],0u,__ATOMIC_RELAXED);sTpMax[i]=0;}
  start=now;frames=0;worst=0;rb=sTerrainCache.builds;rf=sTerrainCache.failures;tb=Port_TerrainProfInfo(0);th=Port_TerrainProfInfo(1);
 }
+/* Round 27an: hitch log. A frame over 45 ms (at most 200 lines a run, loads of 3 s and more left out) goes to the
+   log with the terrain work done inside it: crater commits (collision walls), structure updates, render-cache
+   builds. A slowdown with no hitch line is the game's own slow motion, not a stall. */
+static unsigned sHitchUs[2],sHitchN[2];
+unsigned Port_HitchNow(void){return (unsigned)(SDL_GetTicksNS()/1000u);}
+void Port_HitchAdd(int slot,unsigned t0){if(slot<0||slot>1)return;__atomic_fetch_add(&sHitchUs[slot],Port_HitchNow()-t0,__ATOMIC_RELAXED);__atomic_fetch_add(&sHitchN[slot],1u,__ATOMIC_RELAXED);}
+static void hitch_frame(void){
+ static unsigned last,lines;static uint64_t rb;unsigned now=Port_HitchNow(),d=now-last,cu,cn,su,sn;uint64_t b=sTerrainCache.builds;
+ cu=__atomic_exchange_n(&sHitchUs[0],0u,__ATOMIC_RELAXED);cn=__atomic_exchange_n(&sHitchN[0],0u,__ATOMIC_RELAXED);
+ su=__atomic_exchange_n(&sHitchUs[1],0u,__ATOMIC_RELAXED);sn=__atomic_exchange_n(&sHitchN[1],0u,__ATOMIC_RELAXED);
+ if(last&&d>45000u&&d<3000000u&&lines<200){lines++;
+  fprintf(stderr,"bt3: hitch: a frame took %u.%u ms (crater commits %u: %u.%u ms; structures %u: %u.%u ms; terrain render builds %u)\n",
+   d/1000u,d/100u%10u,cn,cu/1000u,cu/100u%10u,sn,su/1000u,su/100u%10u,(unsigned)(b-rb));}
+ last=now;rb=b;}
 static void gs_draw_vu4_stage(int ctx,const float*vertices,uint32_t count,const float*consts);
 void GsGpu_DrawVu4(int ctx,const float*vertices,uint32_t count,const float*consts){unsigned t0;
  if(!sTerrainStagePass||Port_TerrainProfOn()<=0){gs_draw_vu4_stage(ctx,vertices,count,consts);return;}
@@ -4493,6 +4507,7 @@ static void skip_decide(void) {
 
 void GsGpu_FrameEnd(void) {
     terrain_prof_frame();
+    hitch_frame();
     sTerrainWallsViews=0;sLiquidViews=0;sLiquidPass=0;
     if(sTerrainCache.valid){TdState t;if(!Port_TerrainSnapshot(&t))TC_Clear(&sTerrainCache);}
     if (gPortResim) { /* a frame that is only being re-run: nothing was recorded, nothing is shown */

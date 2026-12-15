@@ -214,6 +214,17 @@ Todo localizado en el código del juego (decomp) y en las guías (SuperCombo, v�
 
 **Formas aprendidas (27am)**: cada transformación y cada colapso (por desgaste o fatiga de ki) se apuntan por forma en `bt3_form_memory.txt`. Entre las formas que ganan al rival, la CPU elige la que menos colapsa. Arranca con lo de tus logs (por ejemplo la forma 350 colapsó 28 de 50 veces). Ajuste `cpu_form_learning`.
 
+### Tirones en golpes fuertes y CPU experta, quinta parte (27an)
+Revisado con las dos peleas del log.
+
+**Tirones con golpes fuertes**: no era el ragdoll (estaba apagado y no hace nada apagado). Cuando un golpe fuerte estampa al luchador contra el suelo se crea un cráter, y en ese mismo frame se reconstruían las paredes de colisión del terreno comparando cada borde con todos los demás. Esa parte se compila con coma flotante emulada (para calcular como la PS2), así que costaba de 100 a 300 ms. Ahora usa una rejilla espacial y guarda los límites de cada cráter: el resultado es idéntico (comprobado en 15 casos) y unas 2-2,7 veces más rápido. Además, el log apunta cada frame de más de 45 ms ("bt3: hitch: ...") con lo que hizo el terreno dentro; si una ralentización no deja esa línea, es la cámara lenta propia del juego.
+
+**CPU**:
+- Los combos por rutas solo salían en castigos (1 en dos peleas). Ahora también cuando la propia IA del juego empieza a golpear de cerca.
+- Dos rutas largas nuevas: golpe cargado > Dragon Smash > técnica (Difícil) y Ground Slash > Dragon Tornado > técnica > B2 (Muy Difícil).
+- B2 según el momento: de cerca uno de rush, de lejos un rayo; para rematar el más fuerte; si no, uno que le deje ki para defenderse. Y aprende en la pelea cuál conecta (log "cpu super: ... landed / missed").
+- Fin del sube-baja de formas (el log tenía 6>5>6>5 cuatro veces): tras bajar por cansancio espera 15 s, luego 30 s y 60 s, y hasta tener el 60 % de aguante.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -258,3 +269,4 @@ Todo localizado en el código del juego (decomp) y en las guías (SuperCombo, v�
 - **27aj**: from 9 analysed pro / very hard CPU videos: a rush super coming in close is vanished or side-stepped (rush Blast 2s crush any guard); a foe charging ki at mid range is an opening too (not only past 35); against a giant the CPU opens with a charged smash instead of light hits its super armour absorbs.
 - **27ak**: located in the decomp the per-fighter defence windows (BtlMove_UpdateDefenseTimers: guard press opens a 4/3/2-frame vanish window by health, UP+RUSH a 1-frame Z-Counter) and BtlHit_IsFromBehind. A CPU defender now reads an incoming attack at impact and may vanish or Z-Counter (Very Hard 30/20 %, Hard 20/12, Normal 10/6; never without ki, never from behind, less on low health, one read per attack); it does not guard a hit from behind; a target showing its back up close opens a punish window. Setting cpu_expert_counters.
 - **27al/27am**: expert combo routes run step by step with hit-confirm (rush > rushing technique, Lift Strike > air combo, Ground Slash > Dragon Tornado, full power smash > Dragon Smash, technique > second rush, Heavy Finish > Blast 2), weighted by difficulty / giants / what landed this fight; the Auto-Counter / Sonic Sway stance (actions 0x67..0x69) with ki to spare; Blast 1 by kind (evasion before the exchange, healing at range, power-up for the push) from the skill ids; a blast stock kept for them before MAX POWER; a form memory (bt3_form_memory.txt, seeded from the logs) that prefers, among forms that beat the threat, the one that collapses less.
+- **27an**: crater commits no longer stall (exact uniform-grid edge search and cached scar bounds in the soft-float wall builder, identical output, ~2-2.7x faster; `bt3: hitch:` log for frames over 45 ms); combo routes also start from the game AI's own close rushes; two longer routes; Blast 2 chosen by range / finish / ki left and by what landed this fight; no form yo-yo after a stamina step-down.
