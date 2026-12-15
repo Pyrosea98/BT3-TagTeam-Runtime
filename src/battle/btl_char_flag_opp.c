@@ -1087,6 +1087,27 @@ void BtlOpp_MirrorFlags(BtlFlagChr *chr) {
 }
 
 #ifdef PORT
+/* Round 27ak: facing tests for the CPU brain, by roster index. Same convention as BtlHit_IsFromBehind (facing =
+   rot.y + unk64; pose->yaw is where a fighter is turned). */
+static f32 port_facing(BtlFlagPose *p){return BtlUtil_WrapAngle(p->rot.y+p->unk64);}
+/* 1 when `tgt` shows its back to `me`: it faces the same way as the line from `me` to it (within 90 degrees). */
+s32 Port_ActorBackTurnedTo(s32 tgt, s32 me){
+ BtlFlagChr *t,*m;BtlFlagPose *pt,*pm;f32 dx,dz;
+ if((u32)tgt>=(u32)BtlChar_GetCount()||(u32)me>=(u32)BtlChar_GetCount()||tgt==me)return 0;
+ t=BtlChar_Get(tgt);m=BtlChar_Get(me);if(!t||!m)return 0;
+ pt=BtlChar_GetPos(t);pm=BtlChar_GetPos(m);if(!pt||!pm)return 0;
+ dx=pt->pos.x-pm->pos.x;dz=pt->pos.z-pm->pos.z;
+ if(__builtin_fabsf(dx)<0.0001f&&__builtin_fabsf(dz)<0.0001f)return 0;
+ return __builtin_fabsf(BtlUtil_WrapAngle(port_facing(pt)-atan2f(dx,dz)))<1.5707963f;
+}
+/* 1 when an attack from `atk` would land from behind `def` (BtlHit_IsFromBehind on roster indices). */
+s32 Port_ActorHitFromBehind(s32 atk, s32 def){
+ BtlFlagChr *a,*d;BtlFlagPose *pa,*pd;
+ if((u32)atk>=(u32)BtlChar_GetCount()||(u32)def>=(u32)BtlChar_GetCount()||atk==def)return 0;
+ a=BtlChar_Get(atk);d=BtlChar_Get(def);if(!a||!d)return 0;
+ pa=BtlChar_GetPos(a);pd=BtlChar_GetPos(d);if(!pa||!pd)return 0;
+ return __builtin_fabsf(BtlUtil_WrapAngle(port_facing(pd)-pa->yaw))<1.5707963f;
+}
 void Port_ReviveSpectator(s32 who){
  if((u32)who<PORT_FIGHTERS){sPortWatch[who]=-1;sPortWatchWait[who]=0;sPortTargetHold[who]=0;}
 }

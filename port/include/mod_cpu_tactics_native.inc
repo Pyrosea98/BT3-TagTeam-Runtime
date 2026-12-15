@@ -142,6 +142,7 @@ typedef struct CtBrain{
  unsigned pressNext;int pressNextCount; /* Round 27ai: a follow-up press, fired only if the first presses connect */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
+ int backSeen,counterAt[2]; /* Round 27ak: target's back seen last tick; last impact read (vanish, Z-Counter) */
  int reactKind,reactDue,defSeenAct,defSeenTgt;
  int hpMark,hpMarkAt,adrenUntil;
  int histAct[4],histAt[4],histPos,lastEvade,evadeRun;
@@ -1497,6 +1498,11 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  else if(ea==0xEA&&la!=0xEA)ct_open_window(s,5,30);                                                    /* guard crash */
  else if(em->chara!=s->eChara&&Port_WasActorExhausted(tgt))ct_open_window(s,6,45);                     /* foe collapsed out of a form */
  else if(ea==0x37&&d>(Port_Setting("cpu_expert_punish",1)?15.0f:35.0f)){if(s->winKind!=4||now>=s->winClose)ct_open_window(s,4,45);else s->winClose=now+10;} /* charging (Round 27aj: mid range too) */
+ /* Round 27ak: the target shows its back up close (pros chase this: no guard from behind, ~20% more damage). */
+ {extern s32 Port_ActorBackTurnedTo(s32,s32);
+  int bt=d<=20.0f&&ct_idle_act(ea)&&Port_Setting("cpu_expert_combos",1)&&Port_ActorBackTurnedTo(tgt,i);
+  if(bt&&!s->backSeen&&(!s->winKind||now>=s->winClose))ct_open_window(s,7,20);
+  s->backSeen=bt;}
  /* learning: which way this opponent evades */
  if(ea!=la){if(ea==0x21||ea==0x1C)s->foeEvade[0]++;else if(ea==0x22||ea==0x1D)s->foeEvade[1]++;else if(ea==0x20||ea==0x1B)s->foeEvade[2]++;else if(ea==0x23)s->foeEvade[3]++;
   for(k=0;k<4;k++)if(s->foeEvade[k]>60){int j;for(j=0;j<4;j++)s->foeEvade[j]/=2;break;}}
@@ -1580,6 +1586,8 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
    if(ct_is_hakai(cid))wg=wg*7/10;                                   /* gods of destruction trade blows */
    if(!Port_IsBeta25()&&cid==601){wg/=2;wv*=2;}                       /* Vados relies on evasion */
   }
+  {extern s32 Port_ActorHitFromBehind(s32,s32); /* Round 27ak: a guard does nothing against a hit from behind */
+   if(cid!=277&&Port_Setting("cpu_expert_defense",1)&&Port_ActorHitFromBehind(s->tgt,i)){wsd+=wg;wg=0;}}
   if(ki<CT_KI_RESERVE){wv=0;
    /* Round 27ai: a guard crash with no ki left means fatigue; with little ki, step aside more than guard. */
    if(cid!=277&&Port_Setting("cpu_expert_defense",1)){wsd+=wg/2;wg-=wg/2;}}
@@ -1965,3 +1973,26 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  }return 0;
 }
 #endif
+
+/* Round 27ak: asked by the hit code when an attack is about to land on CPU fighter `def` (kind 0: vanish, 1:
+   Z-Counter; +0x10 when the attack comes from behind). Modelled on the AI Advanced mod (Z-Counter 40% / teleport
+   65% at max difficulty) but humbler and human: never from behind, never without the ki a counter needs (a classic
+   exploit: the very hard CPU countering on an empty gauge), less with low health (the game's own vanish window
+   shrinks from 4 to 2 frames under 30%), one read per attack, and 25 ticks between reads. */
+int Port_CpuHitDefense(int def,int atk,int kind){
+ static const int vp[5]={0,0,10,20,30},zp[5]={0,0,6,12,20};
+ BtlActJChr *c;BtlActJGauge *g;BtlActJMember *m;CtBrain *s;int now,pct,band,ki;
+ if(def<0||def>=CT_N||def>=BtlChar_GetCount()||(kind&0x10)||!Port_Setting("cpu_expert_counters",1)||!ct_gate())return 0;
+ c=BtlChar_Get(def);if(!c||Port_TargetHuman(def)||ct_read(c,0x1278)!=1||atk<0||!Port_IsEnemy(def,atk))return 0;
+ g=BtlMember_GetActiveGauge(c);m=BtlMember_GetActive(c);if(!g||!m||g->health<=0)return 0;
+ s=&sCtB[def];now=ct_now();
+ {int *ca=&s->counterAt[kind&1];if(*ca&&now>=*ca&&now-*ca<25)return 0;*ca=now?now:1;}
+ ki=ct_read(g,12);if(ki<CT_KI_RESERVE)return 0;
+ band=ct_band(def);pct=(kind&1)?zp[band]:vp[band];
+ if((kind&1)&&m->chara==277)return 0; /* Raichi never trades blows */
+ if(s->hpPct<30)pct=pct*6/10;
+ if(s->trait&CT_TR_COUNTER)pct+=pct/2;
+ if(!ct_chance(def,0x2C1u+(unsigned)(kind&1),pct))return 0;
+ fprintf(stderr,"bt3: cpu brain: actor%d reads actor%d's attack: %s\n",def,atk,(kind&1)?"z-counter":"vanish");
+ return 1;
+}

@@ -695,6 +695,14 @@ s32 BtlHit_CheckDodge(HitChr *atk, HitChr *def) {
         free = 0;
         counted = 0;
         paid = 0;
+#ifdef PORT
+        /* Round 27ak: a CPU defender may read this attack and vanish (the window a guard press opens). */
+        {extern int Port_CpuHitDefense(int,int,int);
+         if (def->unk1068 <= 0 && (flags & 1) && BtlHit_GetHitNo(atk) == 0 &&
+             Port_CpuHitDefense(def->player, atk->player, BtlHit_IsFromBehind(atk, def) ? 0x10 : 0)) {
+             def->unk1068 = 2;
+         }}
+#endif
         lvl = def->unk1068;
         half = 0;
         if (flags & 0x4000000) {
@@ -838,6 +846,15 @@ s32 BtlHit_CheckGuard(HitChr *atk, HitChr *def, s32 *full) {
         return 0;
     }
     guard = BtlColl_GetGuardKind(def);
+#ifdef PORT
+    /* Round 27ak: a CPU defender may Z-Counter this attack (the one-frame window of UP + RUSH). */
+    {extern int Port_CpuHitDefense(int,int,int);
+     if (def->unk1070 <= 0 && BtlAtk_GetId(atk) != 0x55 && BtlAtk_GetId(atk) != 0x56 && BtlChar_GetObj(atk)->hitNo == 0 &&
+         (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) &&
+         Port_CpuHitDefense(def->player, atk->player, 1 | (BtlHit_IsFromBehind(atk, def) ? 0x10 : 0))) {
+         def->unk1070 = 1;
+     }}
+#endif
     if (BtlAtk_GetId(atk) != 0x55 && BtlAtk_GetId(atk) != 0x56 && BtlChar_GetObj(atk)->hitNo == 0 && (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) && def->unk1070 > 0) {
         BtlHit_ApplyGuard(atk, def, 8);
         *full = 0;
