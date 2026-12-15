@@ -2561,6 +2561,7 @@ void Port_FormExhaustionTick(void) {
                     }
                 }
 
+                { extern int Port_LycheeGhostFixedForm(int) __attribute__((weak)); if (foundSlot >= 0 && Port_LycheeGhostFixedForm && Port_LycheeGhostFixedForm(i)) foundSlot = -1; } /* round 27ar */
                 if (foundSlot >= 0) {
                     sExhaustionCollapsedInThisKnockdown[i] = 1;
                     sExhaustionPendingSlot[i] = foundSlot + 1;

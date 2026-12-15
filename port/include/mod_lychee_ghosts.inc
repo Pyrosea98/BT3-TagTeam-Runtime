@@ -129,7 +129,7 @@ static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? lg_xxi_ver
 static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && costume == 6) ? 2 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
 /* XXI's favourites: Janemba, then the Multiverse. Traje 3 only takes Multiverse and Z warriors. */
 static int lg_multiverse(int c) {
-    return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737;
+    return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737 || c == 783;
 }
 static int lg_z(int c) {
     static const short z[] = {91, 119, 153, 192, 198, 203, 204, 205, 206, 207, 209, 210, 212, 242, 251, 252, 253, 254, 257, 262, 263,
@@ -154,11 +154,20 @@ static int lg_giant(int c) {
     for (i = 0; i < (int)(sizeof(g) / sizeof(g[0])); i++) if (g[i] == c) return 1;
     return 0;
 }
+/* Round 27ar: ghosts that keep the form they were called in: Kale berserk (never calmed, never further) and
+   Ribrianne (never the giant). */
+static int lg_fixed_form(int c) { return c == 370 || c == 603; }
+int Port_LycheeGhostFixedForm(int actor) {
+    int i;
+    for (i = 0; i < sLgN; i++) if (sLg[i].actor == actor) return lg_fixed_form(sLg[i].chara);
+    return 0;
+}
 int Port_LycheeGhostFormBlocked(int actor, int chara, int costume, int index, int slotId) {
     extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
     int k, dest;
     for (k = 0; k < sLgN; k++) if (sLg[k].actor == actor) break;
     if (k >= sLgN || actor < 0) return 0;
+    if (lg_fixed_form(sLg[k].chara)) return 1;
     dest = Port_Beta8FormSlotTargetForCostume(chara, costume, index, slotId);
     return lg_giant(dest) || lg_giant(slotId);
 }
@@ -228,7 +237,7 @@ static const LgEntry kLgCatalog[] = {
     {502,3,SQ_SAIYAN,0},{390,3,SQ_SUPER,0,3},{498,3,SQ_MOVIE,0},{513,3,SQ_ANDROID,0},{514,3,SQ_MOVIE,0},{515,3,SQ_MOVIE,0},
     {516,3,SQ_SAIYAN,0},{517,3,SQ_SAIYAN,0},{519,3,SQ_BUU,0},{520,3,SQ_BUU,0}, /* Multiverse Saiyans and villains, weak Moro */
     {101,3,SQ_ANDROID,0},{102,3,SQ_ANDROID,0},{322,3,SQ_ANDROID,0}, /* Androids 17 and 18 (the future's killers), 17 of Hell (GT) */
-    {153,3,SQ_HUNTER,1},{338,3,SQ_MOVIE,0},{321,3,SQ_ANDROID,0},{261,3,SQ_GT,0},{275,3,SQ_GT,0},{276,3,SQ_GT,0},{256,3,SQ_BUU,0},
+    {153,3,SQ_HUNTER,1},{338,3,SQ_MOVIE,0},{321,3,SQ_ANDROID,0},{261,3,SQ_GT,0}, /* round 27ar: Rage (275) and Naturon (276) Shenron no longer called */{256,3,SQ_BUU,0},
     {259,3,SQ_BUU,0},{620,3,SQ_BUU,0},{712,3,SQ_SUPER,0},{538,3,SQ_FREEZER,0},{539,3,SQ_FREEZER,0},
     {541,3,SQ_SUPER,0},{271,3,SQ_BUU,0},{185,3,SQ_BUU,0},{278,3,SQ_BUU,0}, /* Magetta (U.6), the Tamagami of Daima */ /* round 27o: Hatchiyack, Super Garlic Jr., 17 (GT), Haze/Rage/Naturon, Kuu/Duu, Majin Vegeta, the girls' fusion, Frost Final/100% */
     /* 4: the Tuffle revenge, GT and the worst enemies of the Saiyans */
@@ -249,6 +258,12 @@ static const LgEntry kLgCatalog[] = {
     /* 6 (500B): the Super gods and their equals */
     {378,6,SQ_GOD,0},{427,6,SQ_GOD,0},{374,6,SQ_GOD,0},{391,6,SQ_GOD,0},{394,6,SQ_HUNTER,0},{403,6,SQ_HUNTER,0},{405,6,SQ_HUNTER,0},
     {404,6,SQ_FREEZER,0},{417,6,SQ_GOD,0},{387,6,SQ_HUNTER,0},{416,6,SQ_ANDROID,0},{382,6,SQ_SAIYAN,0},{395,6,SQ_GOD,0},
+    /* Round 27ar: more villains and rivals from the roster (no giants, no heroes) */
+    {717,1,SQ_SAIYAN,0},{716,1,SQ_SAIYAN,0},{700,1,SQ_SUPER,0},{702,1,SQ_SUPER,0},{704,1,SQ_SUPER,0}, /* Kid Raditz, Kid Broly, Macki (Heeter), Flayk, Penne Macareni */
+    {726,2,SQ_ANDROID,0},{669,2,SQ_SUPER,0},{605,2,SQ_SUPER,0},{783,2,SQ_ANDROID,0}, /* Beta 1, Basil doped, Ganos, Dr. Rotta */
+    {542,3,SQ_SUPER,0},{543,3,SQ_SUPER,0},{603,3,SQ_SUPER,0}, /* Saonel and Pirina (U.6); Ribrianne (fixed form: lg_fixed_form) */
+    {370,5,SQ_SAIYAN,0}, /* Kale berserk (Legendary Super Saiyan, 500B; fixed form) */
+    {647,6,SQ_GOD,0},{662,6,SQ_GOD,0}, /* Quitela and Sidra, the scheming gods of destruction */
 };
 #define LG_CAT ((int)(sizeof(kLgCatalog) / sizeof(kLgCatalog[0])))
 

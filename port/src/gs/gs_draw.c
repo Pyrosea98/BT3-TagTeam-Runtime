@@ -133,6 +133,8 @@ typedef struct Tex {
     uint32_t ow, oh, rw, rh; /* then: the original's size and the replacement's */
     uint32_t amax;           /* and the largest alpha byte of the original */
     uint32_t bytes;          /* Round 27aq: its size in video memory (all levels) */
+    uint64_t hdKey;          /* Round 27ar: its HD replacement is being decoded (gs_texpack.c, TexPack_LoadAsync) */
+    unsigned hdGen;
 } Tex;
 static Tex sTex[MAX_TEX];
 /* Round 27aq: a video-memory budget for the texture cache (setting gpu_texture_budget_mb, default 1536; 0 = none).
@@ -140,6 +142,10 @@ static Tex sTex[MAX_TEX];
    with its levels) the video memory grew all session: frames slowed (the driver paging textures) and then the
    graphics library could not get memory for a frame's data and the game closed (SDL_PushGPUVertexUniformData).
    Over budget, the same sweep runs (at most once a frame): what was not drawn for 2 s goes. */
+/* Round 27ar: an entry drawn with the original while its replacement decodes: once that is in memory the entry
+   goes stale (a TEX0 no texture has) and the next lookup makes the HD one; the stale one is swept like any other. */
+static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
+    if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
 static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
 static int tex_over_budget(void){
     if(sTexBudgetMb<0){sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);if(sTexBudgetMb<0)sTexBudgetMb=0;}
@@ -371,6 +377,7 @@ static GsTex texture_get(int ctx) {
     Tex *t;
     uint64_t tex_t0;
     TexPackImage pack;
+    uint64_t hdKey = 0; /* round 27ar */
     uint32_t packMaxAlpha = 255, rw = tw, rh = th;
     int packFormat = GS_TEXFMT_RGBA8, replaced = 0, menuText = 0, sharedText = 0, battleText = 0;
 
@@ -408,7 +415,7 @@ static GsTex texture_get(int ctx) {
         gen^=(uint32_t)(sBloodActor+1)*0x9E3779B9u^piece*0x85EBCA6Bu;
     }
     gen^=(uint32_t)bloodState*0x27D4EB2Du^(uint32_t)(bloodState>>32)*0x165667B1u;
-    if (sLast != NULL && sLast->tex0 == t0 && sLast->texa == texa && sLast->gen == gen) {
+    if (sLast != NULL && sLast->tex0 == t0 && sLast->texa == texa && sLast->gen == gen && !tex_hd_arrived(sLast)) {
         sLast->last = gGsFrame;
         if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,NULL,0,1);
         return sLast->tex; /* the common case: the same texture as the previous primitive */
@@ -417,7 +424,7 @@ static GsTex texture_get(int ctx) {
         uint32_t h = tex_bucket(t0, texa, gen);
         while (sTexBucket[h] != 0) {
             Tex *c = &sTex[sTexBucket[h] - 1];
-            if (c->tex0 == t0 && c->texa == texa && c->gen == gen) {
+            if (c->tex0 == t0 && c->texa == texa && c->gen == gen && !tex_hd_arrived(c)) {
                 c->last = gGsFrame;
                 sLast = c;
                 if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,NULL,0,1);
@@ -463,7 +470,7 @@ static GsTex texture_get(int ctx) {
     if ((sTexPackOn && TexPack_Count() != 0) || TexPack_Dumping() || (TexPack_AutoHD() && sBloodActor >= 0)) {
         const char *path = TexPack_Lookup(tbp, tbw, psm, tw, th, (uint32_t)((t0 >> 34) & 1), cbp, cpsm, &packMaxAlpha);
         if (!sTexPackOn) { path = NULL; } /* dumping only */
-        if (path != NULL && TexPack_Load(path, &pack)) {
+        if (path != NULL && TexPack_LoadAsync(path, &pack, &hdKey)) {
             packFormat = pack.format & 3;
             if (sBackend->texSlotsLeft() >= pack.levels) {
                 replaced = 1;
@@ -504,7 +511,7 @@ static GsTex texture_get(int ctx) {
         for(y=0;y<th;y++) for(x=0;x<tw;x++) px[y*tw+x]=Gs_Expand(Gs_VramRead(tbp,tbw,psm,x,y),psm);
     }
     if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,px,px?tw*th*4:0,0);
-    if(px&&!replaced&&(TexPack_Dumping()||(TexPack_AutoHD()&&sBloodActor>=0)))TexPack_Dump(px,tw,th); /* texture dump / automatic HD of the fighters (gs_texpack.h) */
+    if(px&&!replaced&&!hdKey&&(TexPack_Dumping()||(TexPack_AutoHD()&&sBloodActor>=0)))TexPack_Dump(px,tw,th); /* texture dump / automatic HD of the fighters (gs_texpack.h) */
     if(px&&!replaced&&sBloodActor>=0&&sBloodActor<16&&sBloodPart>=0&&sBloodPart<64) {
         const char *dir=getenv("BT3_BLOOD_SURFACE_DUMP");
         static uint64_t seen[16];uint64_t bit=UINT64_C(1)<<sBloodPart;
@@ -605,6 +612,8 @@ static GsTex texture_get(int ctx) {
     t->rw = rw;
     t->rh = rh;
     t->amax = replaced ? packMaxAlpha : 255u;
+    t->hdKey = replaced ? 0 : hdKey;
+    t->hdGen = t->hdKey ? TexPack_AsyncGen() : 0;
     {uint32_t b = 0; int l; if (replaced) { for (l = 0; l < pack.levels; l++) b += pack.bytes[l]; } else b = rw * rh * 4; t->bytes = b; sTexBytes += b;}
     return t->tex;
 }

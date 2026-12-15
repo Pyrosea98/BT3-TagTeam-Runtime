@@ -534,6 +534,73 @@ int TexPack_Load(const char *path, TexPackImage *img) {
      sTpcBytes+=sz;tpc_lend(e,img);}
     return 1;
 }
+/* ---- Round 27ar: decoding replacements on a worker thread ----------------------------------------------------
+   A replacement met for the first time was read and decoded inside the frame that drew it (21 ms a slow frame in the
+   last log, up to 150 ms for a fighter's set). Now the frame draws the original and a worker decodes the file; the
+   finished images are taken into the memory cache on the main thread (TexPack_AsyncGen), so the cache and the images
+   it lends are only ever touched there. Setting texture_hd_async (1; 0 = decode in the frame as before). */
+#define TP_AQ 256
+typedef struct {uint64_t key;char path[520];} TpReq;
+typedef struct {uint64_t key;TexPackImage img;int ok;} TpDone;
+static TpReq sAqReq[TP_AQ];static TpDone sAqDone[TP_AQ];static int sAqRh,sAqRt,sAqDh,sAqDt,sAqState;
+static uint64_t sAqFly[TP_AQ],sAqBad[TP_AQ];static int sAqBadN;static unsigned sAqGen;
+static SDL_Mutex *sAqLock;static SDL_Condition *sAqWake;
+static void tpc_init(void){if(sTpcMb<0){int ram=SDL_GetSystemRAM(),def=ram>0?ram/8:1024;if(def>3072)def=3072;if(def<512)def=512;
+    sTpcMb=Port_Setting("texture_hd_cache_mb",def);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}}
+/* keeps img (the cache owns its file from now on) or frees it */
+static void tpc_put(uint64_t key,TexPackImage *img){size_t sz,cap=(size_t)sTpcMb<<20;int i,slot=-1,l;
+    if(img->file==NULL||img->levels<=0){SDL_free(img->file);return;}
+    sz=(size_t)(img->data[img->levels-1]-img->file)+img->bytes[img->levels-1];
+    if(sz>cap/4){SDL_free(img->file);return;}
+    for(;;){int lru=-1;uint32_t age=0;
+        if(sTpcBytes+sz<=cap){for(i=0;i<TP_CACHE_N&&slot<0;i++)if(!sTpc[i].key)slot=i;if(slot>=0)break;}
+        for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key&&(lru<0||sClockAge(sTpc[i].last)>age)){lru=i;age=sClockAge(sTpc[i].last);}
+        if(lru<0){SDL_free(img->file);return;}tpc_drop(&sTpc[lru]);}
+    {TpCache *e=&sTpc[slot];e->key=key;e->file=img->file;e->size=sz;e->w=img->w;e->h=img->h;e->format=img->format;e->levels=img->levels;
+     for(l=0;l<img->levels;l++){e->off[l]=(size_t)(img->data[l]-img->file);e->bytes[l]=img->bytes[l];}
+     sTpcBytes+=sz;e->last=++sTpcClock;}}
+static int tpc_has(uint64_t key){int i;for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key)return 1;return 0;}
+static int SDLCALL aq_worker(void *unused){
+    (void)unused;
+    for(;;){TpReq r;TpDone d;int next;
+        SDL_LockMutex(sAqLock);while(sAqRh==sAqRt)SDL_WaitCondition(sAqWake,sAqLock);
+        r=sAqReq[sAqRt];sAqRt=(sAqRt+1)%TP_AQ;SDL_UnlockMutex(sAqLock);
+        memset(&d,0,sizeof(d));d.key=r.key;d.ok=tp_load_disk(r.path,&d.img);if(d.ok)tp_cap(&d.img);
+        for(;;){SDL_LockMutex(sAqLock);next=(sAqDh+1)%TP_AQ;
+            if(next!=sAqDt){sAqDone[sAqDh]=d;sAqDh=next;SDL_UnlockMutex(sAqLock);break;}
+            SDL_UnlockMutex(sAqLock);SDL_Delay(2);}} /* (the main thread empties it every frame something waits) */
+    return 0;}
+static void aq_drain(void){int got=0,i;
+    if(sAqState<=0)return;
+    for(;;){TpDone d;SDL_LockMutex(sAqLock);if(sAqDt==sAqDh){SDL_UnlockMutex(sAqLock);break;}d=sAqDone[sAqDt];sAqDt=(sAqDt+1)%TP_AQ;SDL_UnlockMutex(sAqLock);
+        for(i=0;i<TP_AQ;i++)if(sAqFly[i]==d.key){sAqFly[i]=0;break;}
+        if(d.ok){sTpcMiss++;tpc_put(d.key,&d.img);}else{sAqBad[sAqBadN++%TP_AQ]=d.key;}
+        got=1;}
+    if(got)sAqGen++;}
+unsigned TexPack_AsyncGen(void){aq_drain();return sAqGen;}
+int TexPack_Ready(uint64_t key){int i;if(tpc_has(key))return 1;for(i=0;i<TP_AQ;i++)if(sAqBad[i]==key)return 1;return 0;}
+int TexPack_LoadAsync(const char *path, TexPackImage *img, uint64_t *pending){
+    uint64_t key;int i,free_=-1,next;size_t n=strlen(path);
+    *pending=0;tpc_init();
+    if(sTpcMb==0||n>=sizeof(sAqReq[0].path))return TexPack_Load(path,img);
+    if(sAqState==0){TexPackImage dummy;memset(&dummy,0,sizeof(dummy));tp_cap(&dummy); /* (its setting is read here, not on the worker) */
+        if(!Port_Setting("texture_hd_async",1))sAqState=-1;
+        else{SDL_Thread *t;sAqLock=SDL_CreateMutex();sAqWake=SDL_CreateCondition();
+            t=sAqLock&&sAqWake?SDL_CreateThread(aq_worker,"bt3-texdecode",NULL):NULL;sAqState=t?1:-1;if(t)SDL_DetachThread(t);}}
+    if(sAqState<0)return TexPack_Load(path,img);
+    aq_drain();
+    key=XXH3_64bits(path,n)|1;
+    for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key){tpc_lend(&sTpc[i],img);sTpcHits++;return 1;}
+    for(i=0;i<TP_AQ;i++)if(sAqBad[i]==key)return 0; /* a file that does not decode: the original, for good */
+    for(i=0;i<TP_AQ;i++){if(sAqFly[i]==key){*pending=key;return 0;}if(!sAqFly[i]&&free_<0)free_=i;}
+    if(free_<0)return TexPack_Load(path,img);
+    SDL_LockMutex(sAqLock);next=(sAqRh+1)%TP_AQ;
+    if(next==sAqRt){SDL_UnlockMutex(sAqLock);return TexPack_Load(path,img);}
+    sAqReq[sAqRh].key=key;memcpy(sAqReq[sAqRh].path,path,n+1);sAqRh=next;SDL_SignalCondition(sAqWake);SDL_UnlockMutex(sAqLock);
+    sAqFly[free_]=key;*pending=key;
+    if((sTpcMiss&255)==0&&sTpcMiss)fprintf(stderr,"texpack: memory cache %u MB, %u hits, %u decoded\n",(unsigned)(sTpcBytes>>20),sTpcHits,sTpcMiss);
+    return 0;}
+
 static int tp_load_disk(const char *path, TexPackImage *img) {
     size_t size = 0;
     uint8_t *f;
