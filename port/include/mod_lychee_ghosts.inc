@@ -55,6 +55,7 @@ static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse
 static int sLgOwner[2], sLgVer[2], sLgHate[2], sLgLastHp[2], sLgNextAt[2], sLgOpened[2], sLgEmergAt[2], sLgHurtAt[2];
 static int sLgForm[16];
 static int sLgChargeUntil[2], sLgChargeTgt[2], sLgChargeAt[2]; /* round 27: the all-out charge */
+static int sLgRoomLog[2], sLgOwnSide[2] = {1, 1};
 /* Round 27: what the fights taught, kept in bt3_lychee_memory.txt beside the game:
    perf <fighters on the field> <sum of fight fps x10> <samples>   -> the field cap this PC can carry
    ghost <chara> <summons> <frames standing>                      -> ghosts that last are preferred a little */
@@ -94,12 +95,14 @@ static void lg_mem_life(int chara, int frames) {
     if (sLgLifeN[chara] >= 50) { sLgLifeSum[chara] /= 2; sLgLifeN[chara] /= 2; }
     sLgLifeSum[chara] += frames; sLgLifeN[chara]++; sLgMemDirty = 1;
 }
-/* The most fighters this PC keeps at 26.5+ fight fps (4 samples at least), else 6. */
+/* Round 27: 6 fighters unless this PC proved slow below that (under 26.5 fight fps over 4+ samples); a larger field
+   that proved smooth raises it (up to 9). A size never seen does not count against it (it was stuck at 4 when only
+   4-fighter fights had been measured: Raichi against four got one ghost). */
 static int lg_mem_field_max(void) {
-    int c, best = 0;
-    for (c = 4; c <= 9; c++) if (sLgPfN[c] >= 4 && sLgPfSum[c] / sLgPfN[c] >= 265) best = c;
-    if (!best) { for (c = 4; c <= 9; c++) if (sLgPfN[c] >= 4) return c > 4 ? c - 1 : 4; return 6; }
-    return best;
+    int c, cap = 6;
+    for (c = 4; c <= 6; c++) if (sLgPfN[c] >= 4 && sLgPfSum[c] / sLgPfN[c] < 265) { cap = c > 4 ? c - 1 : 4; break; }
+    if (cap == 6) for (c = 7; c <= 9; c++) { if (sLgPfN[c] >= 4 && sLgPfSum[c] / sLgPfN[c] >= 265) cap = c; else break; }
+    return cap;
 }
 /* A small pull toward ghosts that stood long (over 20 s on average), away from the ones that fell at once. */
 static int lg_mem_bonus(int chara) {
@@ -445,7 +448,7 @@ void Port_LycheeGhostRoundReset(void) {
     }
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; sLg[i].fell = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
-    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgChargeUntil, 0, sizeof(sLgChargeUntil)); memset(sLgChargeAt, 0, sizeof(sLgChargeAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
+    memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgChargeUntil, 0, sizeof(sLgChargeUntil)); sLgRoomLog[0] = sLgRoomLog[1] = 0; sLgOwnSide[0] = sLgOwnSide[1] = 1; memset(sLgChargeAt, 0, sizeof(sLgChargeAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
     memset(sLgOpened, 0, sizeof(sLgOpened)); memset(sLgEmergAt, 0, sizeof(sLgEmergAt)); memset(sLgHurtAt, 0, sizeof(sLgHurtAt));
     sLgFrame = 0;
     for (i = 0; i < 16; i++) sLgForm[i] = -1;
@@ -716,13 +719,36 @@ void Port_LycheeGhostTick(void) {
             int q, active = 0, fieldMax = Port_Setting("lychee_field_max", 0);
             if (fieldMax <= 0) fieldMax = lg_mem_field_max(); /* 0: learned from this PC's own fights */
             if (fieldMax < 3) fieldMax = 3;
-            for (q = 0; q < n; q++) { void *qc = BtlChar_Get(q); if (qc && lg_hp(q) > 0 && !Port_FusionConsumedActor(q)) active++; }
-            sLgRoom[k] = fieldMax - (active - standing);
-            if (sLgRoom[k] < 1) sLgRoom[k] = 1;
+            int own = 0, parity, room;
+            for (q = 0; q < n; q++) {
+                void *qc = BtlChar_Get(q);
+                if (!qc || lg_hp(q) <= 0 || Port_FusionConsumedActor(q)) continue;
+                active++;
+                if (!Port_IsEnemy(owner, q) && !Port_LycheeGhost(q)) own++; /* Raichi / XXI and his real teammates */
+            }
+            /* Round 27: every grouping. What the field leaves, but an outnumbered owner always gets enough ghosts to even
+               the sides and one more (up to 3), the field stretched to 2 over the cap at most:
+               1v1 -> 4 (by the cap) | 1v2 -> 3 | 1v3 -> 3 | 1v4 -> 3 | 2v2 -> 2 | 2v4 -> 2 | 3v1 -> 1+ */
+            parity = rivals - own + 1;
+            if (parity > 3) parity = 3;
+            room = fieldMax - (active - standing);
+            if (room < parity) room = parity;
+            if ((active - standing) + room > fieldMax + 2) room = fieldMax + 2 - (active - standing);
+            if (room < 1) room = 1;
+            if (room != sLgRoom[k] || !sLgOpened[k])
+                if (sLgFrame - sLgRoomLog[k] >= 300 || !sLgOpened[k]) {
+                    fprintf(stderr, "bt3: lychee director: field %d vs %d (%d on the field, cap %d): room for %d ghosts\n", own, rivals, active - standing, fieldMax, room);
+                    sLgRoomLog[k] = sLgFrame;
+                }
+            sLgRoom[k] = room;
+            sLgOwnSide[k] = own;
         }
         desired = rivals * 2 + (hpPct < 50) + (hpPct < 25);
         if (desired > ver->standing) desired = ver->standing;
-        if (sLgPerfCut) { desired -= sLgPerfCut; if (desired < 1) desired = 1; } /* the game is slowing down */
+        if (sLgPerfCut) { /* the game is slowing down: never below evening the sides when he is outnumbered */
+            int floor = rivals > sLgOwnSide[k] ? (rivals - sLgOwnSide[k] > 2 ? 2 : rivals - sLgOwnSide[k]) : 1;
+            desired -= sLgPerfCut; if (desired < floor) desired = floor;
+        }
         if (desired > sLgRoom[k]) desired = sLgRoom[k];
         /* Slow and over the mark: he calls one back (DB Multiverse: "call back Broly"), the spent fodder first, and keeps
            half its hate. One every 10 s. */
@@ -756,6 +782,7 @@ void Port_LycheeGhostTick(void) {
         if (!sLgOpened[k]) {
             if (sLgFrame >= 45) {
                 int wave = 1 + (saiyans > 0) + (rivals > 1) + (rival > sLgPow[k]), done = 0, pick;
+                if (wave < rivals - sLgOwnSide[k] + 1) wave = rivals - sLgOwnSide[k] + 1; /* outnumbered: even the sides at once */
                 if (wave > sLgRoom[k]) wave = sLgRoom[k];
                 if (wave > ver->standing) wave = ver->standing;
                 sLgOpened[k] = 1;

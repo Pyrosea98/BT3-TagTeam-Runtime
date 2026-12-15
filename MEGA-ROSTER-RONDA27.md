@@ -144,6 +144,23 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **Vida**: los 163 personajes de la ronda 26 (ids 624–808, incluido XXI) no usaban la vida de su propia tabla, sino la del personaje del que toman el modelo. En el log, XXI peleaba con 120 000 de vida en lugar de 550 000. Ahora reciben su vida, ki y barras de ki, igual que los de Multiverse y Super. Los ajustes por traje (XXI Trajes 4–7 con 800 000, Raichi por versión) siguen encima.
 - **Revancha**: en la segunda ronda XXI volvía a sacar los mismos fantasmas (746 y 765). Ahora los fantasmas usados en la ronda anterior esperan detrás de los que no salieron. Cuando ya han peleado todos, el ciclo vuelve a empezar.
 
+### Fantasmas según el tamaño de cada bando (27ah)
+- En un Raichi contra 4, solo salía 1 fantasma. El tope "aprendido" solo tenía datos de peleas con 4 luchadores (que iban bien) y se quedó fijo en 4: con Raichi y 4 rivales ya no quedaba sitio. Ahora el tope es 6 salvo que este PC demuestre ir lento con menos, y sube hasta 9 si demuestra ir bien con más. Un tamaño que nunca se ha medido no cuenta en contra.
+- **Bandos**: si Raichi (o XXI) está en inferioridad, siempre tiene fantasmas suficientes para igualar los bandos y uno más, hasta 3. Para eso el campo puede pasar como mucho 2 del tope:
+
+| Grupo | Fantasmas en pie |
+|---|---|
+| 1 contra 1 | hasta 4 (por el tope y la versión) |
+| 1 contra 2 | 3 |
+| 1 contra 3 | 3 |
+| 1 contra 4 | 3 |
+| 2 contra 2 | 2 |
+| 2 contra 4 | 2 |
+| 3 contra 1 | 1 o más |
+
+- La oleada inicial ya iguala los bandos. Si el juego va lento, nunca baja de lo necesario para no quedar en inferioridad (máximo 2 de recorte).
+- El log dice el reparto: "field X vs Y (N on the field, cap C): room for R ghosts".
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -183,3 +200,4 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27ae**: freeze fix: EftShotFx_SpawnBodyLines (and the two row effects) stepped bone to bone by `dist / spacing`; a bone far off gave billions of steps. 64 steps at most.
 - **27af**: a squadmate is never stronger than its leader (Xicor 100B beside Towa against Trunks 110MM); the rival reach skips forms Trunks (DBS) never takes (354/358 at 250B, Rage on Trajes 5-7).
 - **27ag**: the round 26 roster (624..808, XXI included) now gets its own health / ki / blast rows (XXI fought with 120000 of his 550000); in a rematch last round's ghosts wait behind the unused ones.
+- **27ah**: the learned field cap no longer sticks at the largest size measured (Raichi vs 4 got one ghost); an outnumbered owner always gets enough ghosts to even the sides plus one (up to 3), the field stretched 2 over the cap at most; the opening wave evens the sides; the slow-game cut keeps the parity.
