@@ -143,7 +143,8 @@ typedef struct CtBrain{
     out while the target is in hitstun (hit-confirm). Tries / landings per route teach which routes work. */
  unsigned cbBtn[6];signed char cbCnt[6],cbKind[6],cbGap[6];int cbN,cbStep,cbAt,cbRoute,cbLast;unsigned short cbTry[8],cbOk[8];
  int b1Cd; /* Round 27al: next defensive / healing / power-up Blast 1 */
- int cbCd,supAt,supK,supHp,cbHp,cbDeadline;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
+ int cbCd,supAt,supK,supHp,cbHp,cbDeadline,flankUntil,flankDir,flankCd,relayCd,grpLog; /* 27ap: group play */
+ int cbForce;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
  int backSeen,counterAt[2]; /* Round 27ak: target's back seen last tick; last impact read (vanish, Z-Counter) */
@@ -304,7 +305,7 @@ static int ct_queue(BtlActJChr *c,int who,int act){if(!ct_act_ok(who,act))return
 static int ct_hold_active(int who){CtBrain *s;int now;if(who<0||who>=CT_N)return 0;s=&sCtB[who];now=ct_now();
  return (s->holdButtons&&now<s->holdUntil&&now>=s->holdStart)||(s->press&&now<s->pressEnd)||s->cbStep<s->cbN;}
 static int ct_holding(int who,unsigned b){CtBrain *s;if(who<0||who>=CT_N)return 0;s=&sCtB[who];return (s->holdButtons&b)&&!ct_due(s->holdUntil);}
-static void ct_hold_cancel(int who){if(who<0||who>=CT_N)return;sCtB[who].holdButtons=0;sCtB[who].press=0;sCtB[who].pressEnd=0;sCtB[who].cbN=0;sCtB[who].cbStep=0;sCtB[who].cbAt=0;}
+static void ct_hold_cancel(int who){if(who<0||who>=CT_N)return;sCtB[who].holdButtons=0;sCtB[who].press=0;sCtB[who].pressEnd=0;sCtB[who].cbN=0;sCtB[who].cbStep=0;sCtB[who].cbAt=0;sCtB[who].flankUntil=0;}
 /* Holds `buttons` for minF..maxF ticks (never more than CT_HOLD_MAX). Flags: CT_HOLD_EXCLUSIVE replaces the AI's
    word and stick, otherwise the buttons are added; UNTIL_KI_FULL, CANCEL_ON_HIT, CANCEL_ON_THREAT end it early;
    UNTIL_ENEMY_TECH_END ends it 6 ticks after the target's technique. Hitstun / getting up always cancels. */
@@ -389,7 +390,7 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
  n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){BtlActJChr *o=BtlChar_Get(i);if(o&&ct_read(o,0xC)==objId){who=i;break;}}
  if(who<0)return;
- s=&sCtB[who];if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN&&!((*buttons&CT_BTN_RUSH)&&ct_combo_native(who,s)))return;
+ s=&sCtB[who];if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN&&ct_now()>=s->flankUntil&&!((*buttons&CT_BTN_RUSH)&&ct_combo_native(who,s)))return;
  if(!Port_Setting("cpu_input_hold",1)||!ct_gate()||Port_TargetHuman(who)){ct_hold_cancel(who);return;}
  c=BtlChar_Get(who);g=c?BtlMember_GetActiveGauge(c):0;
  if(!c||!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(who)){ct_hold_cancel(who);return;}
@@ -419,6 +420,9 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
   if(s->press&&now>=s->pressStart&&now<s->pressEnd){*buttons&=~CT_BTN_FACE;if(((now-s->pressStart)&1)==0)*buttons|=s->press;}
  }
  ct_combo_step(who,s,c,g,now,n); /* Round 27al: the next step of a combo route, hit-confirmed */
+ /* Round 27ap: flanking. Sideways on the stick circles the locked target (heading = atan2(x,-y) + camera yaw);
+    nothing is pressed meanwhile, so the fighter walks round instead of attacking into the target's front. */
+ if(now<s->flankUntil&&!s->holdButtons&&!s->press&&s->cbStep>=s->cbN){*buttons&=~CT_BTN_FACE;if(sx)*sx=s->flankDir?1.0f:-1.0f;if(sy)*sy=0.0f;}
 }
 /* Ki charge as a held CHARGE button (the charge handler ends the moment CHARGE is released, so a queued 0x37
    dies at once). With cpu_input_hold 0 the old one-shot queue is kept when `fallback` is set. */
@@ -458,7 +462,8 @@ static int ct_safe_window(int who,int tgt){
 static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  static const int use[5]={0,0,35,60,75};
  CtBrain *s=&sCtB[who];int band=ct_band(who),md=ct_md(who),w[8]={0,0,0,0,0,0,0,0},k,sum=0,r,rushN,tgtGiant,selfGiant;
- if(s->cbStep<s->cbN||!ct_chance(who,0xA74u,md?use[4]:use[band]))return 0;
+ if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,md?use[4]:use[band])))return 0;
+ s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
  w[0]=40;
  if(band>=3){w[5]=25;w[4]=15;if(!selfGiant){w[2]=20;w[3]=15;}}
@@ -621,10 +626,15 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
  {static int sPendAt[CT_N];CpuTacticsState *ps=&sCpuTactics[i];int cur=BtlMember_GetActive(c)->chara;
   /* round 26: the form changed, so the last pick landed: forget it. Since round 25 every pick from the same form counted
      as a miss, so landing, collapsing back to base and transforming again also ended in a 10 s back-off. */
+  static int sPendTries[CT_N];
   if(ps->failCount>0&&ps->failFrom!=cur){ps->failCount=0;ps->failFrom=-1;}
+  if(!ps->failCount)sPendTries[i]=0;
   if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)){int k;
    for(k=0;k<4;k++){int d=Port_Beta8FormSlotTargetForCostume(cur,BtlMember_GetActive(c)->costume,k,BtlParam_GetSlotId(c,k));
-    if(d==ps->failDest&&BtlAct_CanTransform(c,k,1,1)&&BtlAct_QueueTransform(c,k)){BtlAct_Request(c,BtlAct_GetQueued(c));sPendAt[i]=ps->age+15;
+    /* Round 27ap (logged: 142->143 started 13 times, never landing): six starts, then a 10 s back-off. */
+    if(d==ps->failDest&&sPendTries[i]>=6){ps->failCount=0;ps->failFrom=-1;sPendTries[i]=0;ps->nextTransform=ps->age+300;
+     fprintf(stderr,"bt3: cpu transform: actor%d gives up %d->%d after 6 starts that did not land\n",i,cur,d);break;}
+    if(d==ps->failDest&&BtlAct_CanTransform(c,k,1,1)&&BtlAct_QueueTransform(c,k)){BtlAct_Request(c,BtlAct_GetQueued(c));sPendAt[i]=ps->age+15;sPendTries[i]++;
      fprintf(stderr,"bt3: cpu transform: actor%d pending %d->%d started while free\n",i,cur,d);break;}}
    if(k==4)sPendAt[i]=ps->age+15;}}
  {extern int Port_WasActorExhausted(int);int ex=Port_WasActorExhausted(i);
@@ -1425,7 +1435,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Round 18: right after a stamina step-down the fighter does not climb straight back into a draining form (logged:
     Goku SSJ3 -> SSJ2 at 26% stamina, back to SSJ3, down again at 11%), unless it is in real danger. */
  /* Round 27an: after a step-down the climb also waits for 60% stamina (at most 30 s past the hold). */
- if(!wasExhausted&&(s->age<s->staminaHold||(s->stepDowns&&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000&&s->age<s->staminaHold+900))&&!(urgent&&ownHpPct<=35)){
+ if(!wasExhausted&&(s->age<s->staminaHold||(s->stepDowns&&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000&&s->age<s->staminaHold+900))
+    &&!(urgent&&ownHpPct<=35&&(Port_FormStaminaOf(who)<0||Port_FormStaminaOf(who)>=40000))){ /* Round 27ap: not back into a collapse (logged: 350 down at 35% stamina, straight back up in danger, collapsed) */
   if((s->age%150)==0)fprintf(stderr,"bt3: cpu transform held: actor%d recovering stamina after a step-down\n",who);
   return -1;}
  if(!wasExhausted&&!urgent&&Port_Setting("cpu_adaptive_learning",1) && sCpuAntiPatternTicks[who]>0){
@@ -1900,6 +1911,42 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  }
  if(arch==CT_BALANCED&&d<lo-3.0f&&s->closing>0.3f&&ct_chance(i,0x5A8u,s->caution))ct_queue(c,i,0x1B);
 }
+/* ---- Round 27ap: group play (this mod's fights put every fighter on the field at once) ----
+   Flank: when an ally already holds the target's front (it is closer and engaged), a Normal+ CPU circles to the
+   target's back instead of queueing behind the ally, and the moment the back is turned to it, it opens a combo
+   there (a guard does nothing from behind). Relay: when an ally's hit has the shared target reeling within reach,
+   a free CPU joins in with a combo route of its own, so two allies chain on one target. Setting cpu_group_tactics. */
+extern s32 Port_ActorBackTurnedTo(s32,s32);
+static int ct_combo_pick(BtlActJChr *c,int who,int ki);
+static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
+ CtBrain *s=&sCtB[i];int now=ct_now(),n=BtlChar_GetCount(),a,ally=-1,band=ct_band(i);float *pt,*pa,best=1e9f;BtlActJChr *tc;
+ static const int relayPct[5]={0,0,25,45,65},flankPct[5]={0,0,30,55,75};
+ if(!Port_Setting("cpu_group_tactics",1)||band<2||!s->sensed||s->tgt<0||s->tgt>=n||s->cbStep<s->cbN)return;
+ tc=BtlChar_Get(s->tgt);pt=tc?(float*)BtlChar_GetPos(tc):0;if(!pt)return;
+ for(a=0;a<n&&a<CT_N;a++){BtlActJChr *ac;BtlActJGauge *ag;float dx,dy,dz,d2;
+  if(a==i||Port_IsEnemy(i,a))continue;ac=BtlChar_Get(a);if(!ac||BtlChar_IsDead(ac))continue;ag=BtlMember_GetActiveGauge(ac);if(!ag||ag->health<=0)continue;
+  pa=(float*)BtlChar_GetPos(ac);if(!pa)continue;dx=pa[0]-pt[0];dy=pa[1]-pt[1];dz=pa[2]-pt[2];d2=dx*dx+dy*dy+dz*dz;
+  if(d2<best){best=d2;ally=a;}}
+ if(ally<0||best>15.0f*15.0f)return; /* no ally engaged with my target */
+ /* flank finished: the back is turned to me while the ally keeps it busy */
+ if(s->flankUntil&&now<s->flankUntil+20&&s->d<=14.0f&&Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)){
+  s->flankUntil=0;s->cbForce=1;
+  if(ct_combo_pick(c,i,ct_read(g,12)))fprintf(stderr,"bt3: cpu group: actor%d reaches actor%d's back while ally actor%d holds its front\n",i,s->tgt,ally);
+  s->cbForce=0;return;}
+ if(now<s->flankUntil)return;
+ /* relay: the shared target is reeling from the ally's hits and within my reach */
+ if(ct_due(s->relayCd)&&s->d<=12.0f&&ct_in_hitstun(BtlAct_GetCurrent(tc))&&ct_free(c,i)){
+  s->relayCd=now+ct_jit(i,0xB31u,120);
+  if(ct_chance(i,0xB32u,relayPct[band])){s->cbForce=1;
+   if(ct_combo_pick(c,i,ct_read(g,12)))fprintf(stderr,"bt3: cpu group: actor%d joins ally actor%d's combo on actor%d\n",i,ally,s->tgt);
+   s->cbForce=0;}
+  return;}
+ /* flank: the ally is closer to the target than I am, the target is not already showing me its back */
+ if(ct_due(s->flankCd)&&s->d>6.0f&&s->d<=28.0f&&best<s->d*s->d&&!Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)&&!ct_threat(i)){
+  s->flankCd=now+ct_jit(i,0xB33u,240);
+  if(ct_chance(i,0xB34u,flankPct[band])){s->flankDir=ct_rand(i,0xB35u,2);s->flankUntil=now+45;
+   if(s->grpLog++<40)fprintf(stderr,"bt3: cpu group: actor%d flanks actor%d (ally actor%d holds its front)\n",i,s->tgt,ally);}}
+}
 /* Round 27an: did that Blast 2 land? The target losing 2% of its health within 2.5 s counts as a hit. */
 static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge *eg;int now=ct_now(),max,hit;
  if(!s->supAt)return;
@@ -2049,6 +2096,7 @@ static void ct_brain_tick(void){
   ct_char_ai(i,c,g,m);
   ct_spacing(i,c,g,m);
   ct_super_eval(i);
+  ct_group(i,c,g);
   ct_b1(i,c,m);
   ct_economy(i,c,g);
   ct_smart_tag(i,c,m);

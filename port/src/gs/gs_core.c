@@ -1327,7 +1327,8 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         {   /* a frame over budget: where the time went and what was created in it */
             extern unsigned gGpuNewTex, gGpuNewTexPixels, gGpuNewPipes;
             extern uint64_t gGpuTexNs, gGpuPipeNs, gGpuEndNs;
-            if (work > 33366700ull && getenv("BT3_GS_VERBOSE") != NULL) {
+            static unsigned slowLines; /* Round 27ap: the first 300 frames over 45 ms are always explained in the log */
+            if (work > 33366700ull && (getenv("BT3_GS_VERBOSE") != NULL || (work > 45000000ull && slowLines++ < 300))) {
                 fprintf(stderr, "slow: frame %u: %.1f ms = game %.1f ms + display list %.1f ms; %u new textures (%u pixels), %u new pipelines\n",
                         sFrame, (double)work / 1e6, (double)(tChain - start) / 1e6, (double)(t - tChain) / 1e6, gGpuNewTex, gGpuNewTexPixels,
                         gGpuNewPipes);

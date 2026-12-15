@@ -499,7 +499,8 @@ static void tpc_lend(TpCache *e,TexPackImage *img){int l;memset(img,0,sizeof(*im
     for(l=0;l<e->levels;l++){img->data[l]=e->file+e->off[l];img->bytes[l]=e->bytes[l];}e->last=++sTpcClock;}
 int TexPack_Load(const char *path, TexPackImage *img) {
     uint64_t key;size_t sz,cap;int i,slot=-1,l;
-    if(sTpcMb<0){sTpcMb=Port_Setting("texture_hd_cache_mb",1024);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}
+    if(sTpcMb<0){int ram=SDL_GetSystemRAM(),def=ram>0?ram/8:1024;if(def>3072)def=3072;if(def<512)def=512; /* Round 27ap: 1 GB filled in one fight */
+        sTpcMb=Port_Setting("texture_hd_cache_mb",def);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}
     if(sTpcMb==0)return tp_load_disk(path,img);
     key=XXH3_64bits(path,strlen(path))|1;
     for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key){tpc_lend(&sTpc[i],img);sTpcHits++;return 1;}
