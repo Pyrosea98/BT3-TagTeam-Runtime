@@ -626,7 +626,15 @@ int Port_LycheeStanding(int owner) {
     for (i = 0; i < sLgN; i++) if (sLg[i].owner == owner && sLg[i].state == 1 && lg_hp(sLg[i].actor) > 0) n++;
     return n;
 }
-void Port_LycheeGhostTick(void) {
+static void lg_tick_body(void);
+extern unsigned long long Port_NowNs(void) __attribute__((weak));
+extern void Port_ProfAdd(int, unsigned long long) __attribute__((weak));
+void Port_LycheeGhostTick(void) { /* round 27aq: timed for the slow-frame report */
+    unsigned long long t0 = Port_NowNs ? Port_NowNs() : 0;
+    lg_tick_body();
+    if (Port_NowNs && Port_ProfAdd) Port_ProfAdd(3, Port_NowNs() - t0);
+}
+static void lg_tick_body(void) {
     int k, i, n = BtlChar_GetCount();
     if (!sLgN) return;
     sLgFrame++;

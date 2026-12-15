@@ -944,6 +944,25 @@ void BtlChars_UpdateFreeze(void) {
             }
         }
     }
+#ifdef PORT
+    {   /* Round 27aq: a fighter held by a scene (a super's or a transformation's: everyone but its owner is frozen, renewed
+           every frame while it runs) for 10 s is reported, and after 25 s let go: with up to 11 fighters on the field a
+           scene whose end was missed (its owner knocked out, parked or swapped mid-scene) held the others for good. */
+        static int frozenTicks[16];
+        extern int Port_FusionConsumedActor(int), Port_FormPresentationOwner(void);
+        for (i = 0; i < BtlChar_GetCount() && i < 16; i++) {
+            chr = BtlChar_Get(i);
+            if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i)) { frozenTicks[i] = 0; continue; }
+            frozenTicks[i]++;
+            if (frozenTicks[i] == 300 || frozenTicks[i] == 750) {
+                fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,
+                        frozenTicks[i] / 30, (int)BtlAct_GetCurrent((BtlMgrChr *)chr), Port_FormPresentationOwner(),
+                        frozenTicks[i] == 750 ? ": let go" : "");
+            }
+            if (frozenTicks[i] >= 750) { chr->freeze = chr->freezeNext = chr->freezeDelay = 0; frozenTicks[i] = 0; }
+        }
+    }
+#endif
 }
 
 /* Sets bit 1 of every fighter object's flags: for the fighter with flag 0x12A only, or for all without one. */

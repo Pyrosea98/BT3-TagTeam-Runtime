@@ -485,6 +485,20 @@ static int load_png(const char *path, TexPackImage *img) {
 }
 
 static int tp_load_disk(const char *path, TexPackImage *img);
+/* Round 27aq: replacements over texture_hd_max_size pixels a side (default 512; 0 = no limit) keep only their levels
+   from that size down. AutoHD makes every fighter texture 4x (a 256 one: 1024 x 1024, 5.6 MB with its levels),
+   which filled the video memory; 2x still looks HD at this game's resolution and takes a quarter of it. */
+static void tp_cap(TexPackImage *img){
+    static int maxSide=-1;int skip=0,l;uint32_t total=0;uint8_t *f;
+    if(maxSide<0){maxSide=Port_Setting("texture_hd_max_size",512);if(maxSide<0)maxSide=0;}
+    if(maxSide==0||img->file==NULL)return;
+    while(skip+1<img->levels&&((img->w>>skip)>(uint32_t)maxSide||(img->h>>skip)>(uint32_t)maxSide))skip++;
+    if(skip==0)return;
+    for(l=skip;l<img->levels;l++)total+=img->bytes[l];
+    f=SDL_malloc(total?total:1);if(f==NULL)return;
+    total=0;for(l=skip;l<img->levels;l++){memcpy(f+total,img->data[l],img->bytes[l]);img->data[l-skip]=f+total;img->bytes[l-skip]=img->bytes[l];total+=img->bytes[l];}
+    for(l=img->levels-skip;l<img->levels;l++){img->data[l]=NULL;img->bytes[l]=0;}
+    SDL_free(img->file);img->file=f;img->w=img->w>>skip?img->w>>skip:1;img->h=img->h>>skip?img->h>>skip:1;img->levels-=skip;}
 /* Round 27an: decoded replacements kept in memory (setting texture_hd_cache_mb, default 1024; 0 = off; the least
    recently used goes first). The renderer's texture cache drops what was not drawn for 2 s, and each return of such
    a texture (a strong hit's sparks, a form's model, a portrait) read and decoded its file again inside that frame:
@@ -501,10 +515,11 @@ int TexPack_Load(const char *path, TexPackImage *img) {
     uint64_t key;size_t sz,cap;int i,slot=-1,l;
     if(sTpcMb<0){int ram=SDL_GetSystemRAM(),def=ram>0?ram/8:1024;if(def>3072)def=3072;if(def<512)def=512; /* Round 27ap: 1 GB filled in one fight */
         sTpcMb=Port_Setting("texture_hd_cache_mb",def);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}
-    if(sTpcMb==0)return tp_load_disk(path,img);
+    if(sTpcMb==0){if(!tp_load_disk(path,img))return 0;tp_cap(img);return 1;}
     key=XXH3_64bits(path,strlen(path))|1;
     for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key){tpc_lend(&sTpc[i],img);sTpcHits++;return 1;}
     if(!tp_load_disk(path,img))return 0;
+    tp_cap(img);
     sTpcMiss++;
     if((sTpcMiss&255)==0)fprintf(stderr,"texpack: memory cache %u MB, %u hits, %u decoded\n",(unsigned)(sTpcBytes>>20),sTpcHits,sTpcMiss);
     if(img->file==NULL||img->levels<=0)return 1;

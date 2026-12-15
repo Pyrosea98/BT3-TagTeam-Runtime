@@ -803,6 +803,9 @@ if(Port_IsBeta25()){
   }
   return -1;
  }
+ /* Round 27aq: Mecha Freezer (100%) 727 loads the stock Mecha Freezer model (Port_Beta8FileId); its file block
+    still holds the slot's earlier fighter (Dinodroid), so the portraits are the stock ones too. */
+ if(chara==727){chara=96;costume=0;}
  /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
  { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
  /* Same model premap for costumes whose physical portrait slot is another fighter (28 c3 = Zeno) or missing (Garlic). */
@@ -1044,7 +1047,9 @@ static void b8_game_bundle_free(void *p){if(p)Port_LowFree(p);}
 
 /* Exact source model face bundles, exported once; ownership stays with the menu cache. */
 void *Port_Beta8LoadSmallPortrait(int chara,int costume){
- char path[700];FILE *fp;unsigned char *b;uint32_t h[3];int i;const B8Alias *a=b8_alias(chara);
+ char path[700];FILE *fp;unsigned char *b;uint32_t h[3];int i;const B8Alias *a;
+ if(chara==727){chara=96;costume=0;} /* round 27aq: stock Mecha Freezer's chip */
+ a=b8_alias(chara);
 
  if(chara==255||chara==285||chara==263||chara==163||chara==281||(chara>=291&&chara<=329)||b8_custom_index(chara)>=0||(chara==59&&costume==0)){
   snprintf(path,sizeof(path),"%s/beta8/custom-small-portraits/%03d.bin",root_dir(),chara);

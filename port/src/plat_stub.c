@@ -67,6 +67,13 @@ unsigned gPortVBlanks; /* vertical blanks since start: the headless build's cloc
 /* With a window, a vertical blank is also the clock: one every 1/59.94 s. The game waits for one per frame in
    the menus (60 frames per second) and two in a battle (30), as on the console. Headless runs do not wait. */
 extern int GsGpu_Enabled(void);
+/* Round 27aq: where the game's own part of a slow frame went (gs_core.c prints it): 0 file reads, 1 the CPU tactics
+   tick, 2 the CPU input overlays, 3 Raichi's ghosts. */
+PORT_HOST unsigned long long gPortProfNs[4];
+PORT_HOST unsigned gPortProfN[4];
+PORT_HOST unsigned long long gPortIoBytes, gPortIoBigNs;
+PORT_HOST char gPortIoBig[96];
+void Port_ProfAdd(int slot, unsigned long long ns) { if (slot >= 0 && slot < 4) { gPortProfNs[slot] += ns; gPortProfN[slot]++; } }
 PORT_HOST unsigned long long gPortSleptNs = 0; /* time spent waiting here (the renderer's frame timing subtracts it) */
 
 static unsigned long long now_ns(void) {
@@ -74,6 +81,7 @@ static unsigned long long now_ns(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
 }
+unsigned long long Port_NowNs(void) { return now_ns(); }
 
 /* (real time, not game state: PORT_HOST) */
 PORT_HOST static unsigned long long sPacePrev = 0, sPaceMin = ~0ull, sPaceMax = 0;

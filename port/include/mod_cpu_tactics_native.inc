@@ -384,7 +384,12 @@ static int ct_combo_native(int who,CtBrain *s){
 }
 /* Hook from BtlAi_SendInput (btl_ai_seq.c) before the word reaches the fighter. objId is the fighter's object id
    (BtlChar_FindByObjId's key, fighter +0xC); the actor index is the fighter's place in BtlChar_Get. */
+static void ct_overlay_body(int objId,unsigned *buttons,float *sx,float *sy);
+/* Round 27aq: timed for the slow-frame report (weak: the tests link without the port) */
+extern unsigned long long Port_NowNs(void) __attribute__((weak));extern void Port_ProfAdd(int,unsigned long long) __attribute__((weak));
 void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
+ unsigned long long t0=Port_NowNs?Port_NowNs():0;ct_overlay_body(objId,buttons,sx,sy);if(Port_NowNs&&Port_ProfAdd)Port_ProfAdd(2,Port_NowNs()-t0);}
+static void ct_overlay_body(int objId,unsigned *buttons,float *sx,float *sy){
  int i,n,who=-1,now,act;CtBrain *s;BtlActJChr *c;BtlActJGauge *g;
  if(!buttons)return;
  n=BtlChar_GetCount();
@@ -422,7 +427,7 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
  ct_combo_step(who,s,c,g,now,n); /* Round 27al: the next step of a combo route, hit-confirmed */
  /* Round 27ap: flanking. Sideways on the stick circles the locked target (heading = atan2(x,-y) + camera yaw);
     nothing is pressed meanwhile, so the fighter walks round instead of attacking into the target's front. */
- if(now<s->flankUntil&&!s->holdButtons&&!s->press&&s->cbStep>=s->cbN){*buttons&=~CT_BTN_FACE;if(sx)*sx=s->flankDir?1.0f:-1.0f;if(sy)*sy=0.0f;}
+ if(now<s->flankUntil&&!s->holdButtons&&!s->press&&s->cbStep>=s->cbN){*buttons&=~CT_BTN_FACE;if(sx)*sx=s->flankDir?0.8f:-0.8f;if(sy)*sy=s->d>11.0f?-0.6f:0.0f;} /* 27aq: a spiral in (sideways alone only circled) */
 }
 /* Ki charge as a held CHARGE button (the charge handler ends the moment CHARGE is released, so a queued 0x37
    dies at once). With cpu_input_hold 0 the old one-shot queue is kept when `fallback` is set. */
@@ -1219,7 +1224,9 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
 /* Backstop for the guards above: the request and queue of a fighter in a clash are put back as they were before the
    tick, so no tactic (transform, tag, skill, rush, grab) can pull one fighter out of a running clash. */
 static const int sCtActSlots[5]={0x94c,0x954,0x958,0x95c,0x960};
-void Port_CpuTacticsTick(void){
+static void ct_tactics_tick_body(void);
+void Port_CpuTacticsTick(void){unsigned long long t0=Port_NowNs?Port_NowNs():0;ct_tactics_tick_body();if(Port_NowNs&&Port_ProfAdd)Port_ProfAdd(1,Port_NowNs()-t0);}
+static void ct_tactics_tick_body(void){
  int i,k,snap[CT_N][5];unsigned mask=0;
  if(!ct_gate())return;
  for(i=0;i<BtlChar_GetCount()&&i<CT_N;i++){BtlActJChr *c=BtlChar_Get(i);if(!c||!Port_ClashActorBusy(i))continue;mask|=1u<<i;for(k=0;k<5;k++)snap[i][k]=ct_read(c,sCtActSlots[k]);}
@@ -1929,7 +1936,7 @@ static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
   if(d2<best){best=d2;ally=a;}}
  if(ally<0||best>15.0f*15.0f)return; /* no ally engaged with my target */
  /* flank finished: the back is turned to me while the ally keeps it busy */
- if(s->flankUntil&&now<s->flankUntil+20&&s->d<=14.0f&&Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)){
+ if(s->flankUntil&&now<s->flankUntil+30&&s->d<=16.0f&&Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)){
   s->flankUntil=0;s->cbForce=1;
   if(ct_combo_pick(c,i,ct_read(g,12)))fprintf(stderr,"bt3: cpu group: actor%d reaches actor%d's back while ally actor%d holds its front\n",i,s->tgt,ally);
   s->cbForce=0;return;}
@@ -1944,7 +1951,7 @@ static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
  /* flank: the ally is closer to the target than I am, the target is not already showing me its back */
  if(ct_due(s->flankCd)&&s->d>6.0f&&s->d<=28.0f&&best<s->d*s->d&&!Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)&&!ct_threat(i)){
   s->flankCd=now+ct_jit(i,0xB33u,240);
-  if(ct_chance(i,0xB34u,flankPct[band])){s->flankDir=ct_rand(i,0xB35u,2);s->flankUntil=now+45;
+  if(ct_chance(i,0xB34u,flankPct[band])){s->flankDir=ct_rand(i,0xB35u,2);s->flankUntil=now+45+(int)(s->d*3.0f); /* 27aq: time to get round, by distance */
    if(s->grpLog++<40)fprintf(stderr,"bt3: cpu group: actor%d flanks actor%d (ally actor%d holds its front)\n",i,s->tgt,ally);}}
 }
 /* Round 27an: did that Blast 2 land? The target losing 2% of its health within 2.5 s counts as a hit. */

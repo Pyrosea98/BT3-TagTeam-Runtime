@@ -374,6 +374,14 @@ s32 BtlScene_IsTimeStopped(void) {
 s32 BtlScene_IsCharStopped(s32 objId) {
     s32 paused = 1;
     s32 result = BtlCharApi_IsFrozen(objId) != 0;
+#ifdef PORT
+    { /* round 27aq: a parked / fused-away owner does not hold its shots (btl_char_get.c, Port_SceneHeldOnly) */
+        extern void *BtlChar_FindByObjId(s32 objId);
+        extern s32 Port_SceneHeldOnly(void *chr);
+        void *chr = result ? BtlChar_FindByObjId(objId) : NULL;
+        if (chr != NULL) result = Port_SceneHeldOnly(chr) != 0;
+    }
+#endif
 
     if (Battle_GetWork()->flags & BATTLE_FLAG_PAUSE) {
         result = paused;

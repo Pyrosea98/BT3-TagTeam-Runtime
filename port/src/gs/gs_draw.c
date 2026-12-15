@@ -132,8 +132,19 @@ typedef struct Tex {
     int battleText; /* the source texture has Battle font artwork, even with Original selected */
     uint32_t ow, oh, rw, rh; /* then: the original's size and the replacement's */
     uint32_t amax;           /* and the largest alpha byte of the original */
+    uint32_t bytes;          /* Round 27aq: its size in video memory (all levels) */
 } Tex;
 static Tex sTex[MAX_TEX];
+/* Round 27aq: a video-memory budget for the texture cache (setting gpu_texture_budget_mb, default 1536; 0 = none).
+   The cache only swept itself once 8192 textures were held; with HD replacements (a 4x AutoHD texture is 5.6 MB
+   with its levels) the video memory grew all session: frames slowed (the driver paging textures) and then the
+   graphics library could not get memory for a frame's data and the game closed (SDL_PushGPUVertexUniformData).
+   Over budget, the same sweep runs (at most once a frame): what was not drawn for 2 s goes. */
+static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
+static int tex_over_budget(void){
+    if(sTexBudgetMb<0){sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);if(sTexBudgetMb<0)sTexBudgetMb=0;}
+    if(sTexBudgetMb==0||sTexBytes<=((uint64_t)sTexBudgetMb<<20)||sTexBudgetFrame==gGsFrame)return 0;
+    sTexBudgetFrame=gGsFrame;return 1;}
 static uint16_t sTexBucket[TEX_BUCKETS]; /* index + 1 of a cache entry, 0 = empty (open addressing) */
 static Tex *sLast; /* the entry the previous lookup returned */
 static int sBloodActor=-1,sBloodPart=-1;
@@ -418,15 +429,17 @@ static GsTex texture_get(int ctx) {
     if (sBackend->texSlotsLeft() <= 0) {
         return gsWhite;
     }
-    if (gsTexCount == MAX_TEX) {
+    {int overBudget = gsTexCount != MAX_TEX && tex_over_budget();
+    if (gsTexCount == MAX_TEX || overBudget) {
         /* full: drop everything not used for two seconds (or, failing that, not used this frame) in one sweep */
         unsigned keep = gGsFrame > 120 ? gGsFrame - 120 : 0;
         int pass, n;
-        for (pass = 0; pass < 2 && gsTexCount == MAX_TEX; pass++, keep = gGsFrame) {
+        for (pass = 0; pass < (overBudget ? 1 : 2) && (gsTexCount == MAX_TEX || overBudget); pass++, keep = gGsFrame) {
             for (n = 0, i = 0; i < (uint32_t)gsTexCount; i++) {
                 if (sTex[i].last >= keep) {
                     sTex[n++] = sTex[i];
                 } else {
+                    sTexBytes -= sTex[i].bytes;
                     sBackend->texDestroy(sTex[i].tex);
                 }
             }
@@ -444,7 +457,7 @@ static GsTex texture_get(int ctx) {
         if (gsTexCount == MAX_TEX) {
             return gsWhite; /* this one frame uses more textures than the cache holds */
         }
-    }
+    }}
     tex_t0 = gpu_now();
     /* a texture pack's replacement for this texture, if there is one (gs_texpack.c) */
     if ((sTexPackOn && TexPack_Count() != 0) || TexPack_Dumping() || (TexPack_AutoHD() && sBloodActor >= 0)) {
@@ -592,6 +605,7 @@ static GsTex texture_get(int ctx) {
     t->rw = rw;
     t->rh = rh;
     t->amax = replaced ? packMaxAlpha : 255u;
+    {uint32_t b = 0; int l; if (replaced) { for (l = 0; l < pack.levels; l++) b += pack.bytes[l]; } else b = rw * rh * 4; t->bytes = b; sTexBytes += b;}
     return t->tex;
 }
 

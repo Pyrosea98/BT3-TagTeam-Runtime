@@ -232,6 +232,10 @@ int ADXF_GetFsizeSct(void *h) {
 int ADXF_ReadNw(void *h, int nsct, void *buf) {
     PortFile *f = h;
     size_t got;
+    extern unsigned long long Port_NowNs(void), gPortIoBytes, gPortIoBigNs;
+    extern char gPortIoBig[96];
+    extern void Port_ProfAdd(int, unsigned long long);
+    unsigned long long t0 = Port_NowNs(), dt;
 
     Port_TestSlow(0, nsct);
     if (nsct > f->sizeSct - f->posSct) {
@@ -241,6 +245,10 @@ int ADXF_ReadNw(void *h, int nsct, void *buf) {
     memset((uint8_t *)buf + got, 0, (size_t)nsct * SECTOR - got);
     f->posSct += nsct;
     f->stat = STAT_READEND;
+    dt = Port_NowNs() - t0; /* round 27aq: file reads, for the slow-frame report */
+    Port_ProfAdd(0, dt);
+    gPortIoBytes += got;
+    if (dt > gPortIoBigNs) { gPortIoBigNs = dt; snprintf(gPortIoBig, sizeof(gPortIoBig), "%s", f->rel); }
     return nsct;
 }
 
