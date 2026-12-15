@@ -292,6 +292,10 @@ int Port_WasActorExhausted(int actor) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     return (actor >= 0 && actor < 12) ? sExhaustedActor[actor] : 0;
 }
+/* Round 27am: the form the actor last collapsed out of (-1 none), for the CPU's form memory. */
+int Port_ActorExhaustedFrom(int actor) {
+    return (actor >= 0 && actor < 12) ? sExhaustedFrom[actor] : -1;
+}
 
 /* Read-only state getters for the CPU tactics module (btl_act_j.c). */
 int Port_FormStaminaOf(int actor) {

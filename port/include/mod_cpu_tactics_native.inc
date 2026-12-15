@@ -139,7 +139,10 @@ extern int Port_SpecialCopiedChara(int);
 extern int Port_ActorBergamoStacks(int),Port_ActorGanosGrowth(int),Port_ActorIsGiant(int),Port_ActorGomahAdapt(int),Port_WasActorExhausted(int);
 typedef struct CtBrain{
  unsigned holdButtons,press;int holdStart,holdUntil,holdFlags,holdHp,holdTgt,pressStart,pressEnd;
- unsigned pressNext;int pressNextCount; /* Round 27ai: a follow-up press, fired only if the first presses connect */
+ /* Round 27al: an expert combo route, run step by step by the input overlay; every step after the first only goes
+    out while the target is in hitstun (hit-confirm). Tries / landings per route teach which routes work. */
+ unsigned cbBtn[6];signed char cbCnt[6],cbKind[6],cbGap[6];int cbN,cbStep,cbAt,cbRoute,cbLast;unsigned short cbTry[8],cbOk[8];
+ int b1Cd; /* Round 27al: next defensive / healing / power-up Blast 1 */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
  int backSeen,counterAt[2]; /* Round 27ak: target's back seen last tick; last impact read (vanish, Z-Counter) */
@@ -298,9 +301,9 @@ static void ct_note(int who,int act){
 static int ct_queue(BtlActJChr *c,int who,int act){if(!ct_act_ok(who,act))return 0;BtlAct_SetQueue(c,0,act);ct_note(who,act);return 1;}
 /* ---- input-hold layer (P0) ---- */
 static int ct_hold_active(int who){CtBrain *s;int now;if(who<0||who>=CT_N)return 0;s=&sCtB[who];now=ct_now();
- return (s->holdButtons&&now<s->holdUntil&&now>=s->holdStart)||(s->press&&now<s->pressEnd);}
+ return (s->holdButtons&&now<s->holdUntil&&now>=s->holdStart)||(s->press&&now<s->pressEnd)||s->cbStep<s->cbN;}
 static int ct_holding(int who,unsigned b){CtBrain *s;if(who<0||who>=CT_N)return 0;s=&sCtB[who];return (s->holdButtons&b)&&!ct_due(s->holdUntil);}
-static void ct_hold_cancel(int who){if(who<0||who>=CT_N)return;sCtB[who].holdButtons=0;sCtB[who].press=0;sCtB[who].pressEnd=0;sCtB[who].pressNext=0;}
+static void ct_hold_cancel(int who){if(who<0||who>=CT_N)return;sCtB[who].holdButtons=0;sCtB[who].press=0;sCtB[who].pressEnd=0;sCtB[who].cbN=0;sCtB[who].cbStep=0;sCtB[who].cbAt=0;}
 /* Holds `buttons` for minF..maxF ticks (never more than CT_HOLD_MAX). Flags: CT_HOLD_EXCLUSIVE replaces the AI's
    word and stick, otherwise the buttons are added; UNTIL_KI_FULL, CANCEL_ON_HIT, CANCEL_ON_THREAT end it early;
    UNTIL_ENEMY_TECH_END ends it 6 ticks after the target's technique. Hitstun / getting up always cancels. */
@@ -326,6 +329,38 @@ static int ct_threat(int who){CtBrain *s=&sCtB[who];
  if(!s->sensed||s->tgt<0)return 0;
  if(s->d<=25.0f&&(ct_melee_act(s->eAct)||BtlAct_IsTechniqueId(s->eAct)))return 1;
  return s->closing>0.8f&&s->d<30.0f;}
+/* ---- Round 27al: expert combo routes (SuperCombo BT3 Offense: Strings; pro footage) ----
+   Buttons: RUSH = Square, BLAST = Triangle (Ki), UP / DOWN on the stick. A press step taps its buttons `cnt` times
+   on alternate ticks, a hold step keeps them down `cnt` ticks (a charged smash), a super step fires the Blast 2. */
+#define CB_PRESS 0
+#define CB_HOLD 1
+#define CB_SUPER 2
+#define CT_BTN_UP 0x10u
+#define CT_BTN_DOWN 0x20u
+static const char *const kCbName[8]={"rush > rushing technique","rush > heavy finish > Blast 2","lift strike > air combo",
+ "ground slash > dragon tornado","full power smash > dragon smash","rush > technique > second rush","",""};
+static int ct_super(BtlActJChr *c,int who,int ult);
+static void ct_cb_add(CtBrain *s,unsigned b,int cnt,int kind,int gap){
+ if(s->cbN<6){s->cbBtn[s->cbN]=b;s->cbCnt[s->cbN]=(signed char)cnt;s->cbKind[s->cbN]=(signed char)kind;s->cbGap[s->cbN]=(signed char)gap;s->cbN++;}}
+static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int now,int n){
+ int k;BtlActJChr *fe;
+ if(s->cbStep>=s->cbN||s->holdButtons||s->press)return;
+ k=s->cbStep;
+ if(!s->cbAt){s->cbAt=now+s->cbGap[k];if(!s->cbAt)s->cbAt=1;}
+ if(now<s->cbAt)return;
+ s->cbAt=0;s->cbStep++;
+ if(k>0){fe=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;
+  if(!fe||BtlChar_IsDead(fe)||!ct_in_hitstun(BtlAct_GetCurrent(fe))){
+   fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm)\n",who,kCbName[s->cbRoute&7],k);s->cbN=s->cbStep=0;return;}}
+ switch(s->cbKind[k]){
+  case CB_PRESS:s->press=s->cbBtn[k];s->pressStart=now;s->pressEnd=now+s->cbCnt[k]*2;break;
+  case CB_HOLD:s->holdButtons=s->cbBtn[k];s->holdStart=now;s->holdUntil=now+s->cbCnt[k];s->holdFlags=CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT;
+   s->holdHp=g?g->health:0;s->holdTgt=s->tgt;break;
+  default:if(!ct_super(c,who,0)){s->cbN=s->cbStep=0;return;}break;
+ }
+ if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;
+  fprintf(stderr,"bt3: cpu combo: actor%d lands %s\n",who,kCbName[s->cbRoute&7]);}
+}
 /* Hook from BtlAi_SendInput (btl_ai_seq.c) before the word reaches the fighter. objId is the fighter's object id
    (BtlChar_FindByObjId's key, fighter +0xC); the actor index is the fighter's place in BtlChar_Get. */
 void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
@@ -334,7 +369,7 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
  n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){BtlActJChr *o=BtlChar_Get(i);if(o&&ct_read(o,0xC)==objId){who=i;break;}}
  if(who<0)return;
- s=&sCtB[who];if(!s->holdButtons&&!s->press)return;
+ s=&sCtB[who];if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN)return;
  if(!Port_Setting("cpu_input_hold",1)||!ct_gate()||Port_TargetHuman(who)){ct_hold_cancel(who);return;}
  c=BtlChar_Get(who);g=c?BtlMember_GetActiveGauge(c):0;
  if(!c||!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(who)){ct_hold_cancel(who);return;}
@@ -360,17 +395,10 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
   else *buttons|=s->holdButtons;
  }
  if(s->press&&now>=s->pressStart){
-  if(now>=s->pressEnd||s->pressEnd-s->pressStart>CT_HOLD_MAX){
-   s->press=0;
-   /* Round 27ai: hit-confirm. The follow-up (the Ki button: a rushing technique) only goes out when the rush
-      string is landing (the target in hitstun); a string that was blocked or dodged ends there. */
-   if(s->pressNext){BtlActJChr *fe=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;unsigned nx=s->pressNext;int cnt=s->pressNextCount;
-    s->pressNext=0;
-    if(fe&&!BtlChar_IsDead(fe)&&ct_in_hitstun(BtlAct_GetCurrent(fe))){s->press=nx;s->pressStart=now;s->pressEnd=now+cnt*2;
-     fprintf(stderr,"bt3: cpu brain: actor%d hit-confirms into a rushing technique\n",who);}}
-  }
+  if(now>=s->pressEnd||s->pressEnd-s->pressStart>CT_HOLD_MAX)s->press=0;
   if(s->press&&now>=s->pressStart&&now<s->pressEnd){*buttons&=~CT_BTN_FACE;if(((now-s->pressStart)&1)==0)*buttons|=s->press;}
  }
+ ct_combo_step(who,s,c,g,now,n); /* Round 27al: the next step of a combo route, hit-confirmed */
 }
 /* Ki charge as a held CHARGE button (the charge handler ends the moment CHARGE is released, so a queued 0x37
    dies at once). With cpu_input_hold 0 the old one-shot queue is kept when `fallback` is set. */
@@ -403,19 +431,47 @@ static int ct_safe_window(int who,int tgt){
 }
 /* Attack by distance (replaces the old 39/40 placeholders, 0x25..0x2A being air recovery): close, a rush combo
    (RUSH pressed 3..6 times); mid, rush dash 0x34 then RUSH presses; far, vanish attack 0x2B or a charged blast. */
+/* Round 27al: picks a combo route by difficulty, by what this fighter is (giants have no Lift Strike / Ground
+   Slash), by the target (super armour: a full power smash) and by what has landed this fight (never the same route
+   twice in a row; routes that keep dropping lose weight). Normal mostly plain rushing techniques; Hard adds the
+   launchers and resets; Very Hard adds Heavy Finish into a Blast 2. */
+static int ct_combo_pick(BtlActJChr *c,int who,int ki){
+ static const int use[5]={0,0,35,60,75};
+ CtBrain *s=&sCtB[who];int band=ct_band(who),md=ct_md(who),w[6]={0,0,0,0,0,0},k,sum=0,r,rushN,tgtGiant,selfGiant;
+ if(s->cbStep<s->cbN||!ct_chance(who,0xA74u,md?use[4]:use[band]))return 0;
+ tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
+ w[0]=40;
+ if(band>=3){w[5]=25;w[4]=15;if(!selfGiant){w[2]=20;w[3]=15;}}
+ if(md&&ki>=30000)w[1]=25;
+ if(tgtGiant){w[4]+=60;w[2]=w[3]=0;} /* light hits bounce off super armour */
+ for(k=0;k<6;k++){
+  if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
+  if(s->cbTry[k]>=4)w[k]=w[k]*(50+(int)s->cbOk[k]*100/(int)s->cbTry[k])/100;
+  sum+=w[k];}
+ if(sum<=0)return 0;
+ r=ct_rand(who,0xA77u,sum);for(k=0;k<6;k++){if(r<w[k])break;r-=w[k];}if(k>=6)k=0;
+ rushN=3+ct_rand(who,0xA76u,2);
+ s->cbN=0;s->cbStep=0;s->cbAt=0;
+ switch(k){
+  case 0:ct_cb_add(s,CT_BTN_RUSH,rushN+1,CB_PRESS,0);ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);break;
+  case 1:ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,0);ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,0,0,CB_SUPER,10);break;
+  case 2:ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,0);ct_cb_add(s,CT_BTN_UP|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,5,CB_PRESS,8);break;
+  case 3:ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,0);ct_cb_add(s,CT_BTN_DOWN|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,10);break;
+  case 4:ct_cb_add(s,CT_BTN_RUSH,32,CB_HOLD,0);ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,12);break;
+  default:ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,0);ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,8);break;
+ }
+ s->cbRoute=k;s->cbLast=k;if(s->cbTry[k]<60000)s->cbTry[k]++;
+ ct_note(who,0x70);
+ fprintf(stderr,"bt3: cpu combo: actor%d starts %s\n",who,kCbName[k]);
+ return 1;
+}
 static int ct_attack(BtlActJChr *c,int who,float d2){
  {BtlActJMember *am=BtlMember_GetActive(c);if(am&&am->chara==277)return 0;} /* round 27: Raichi never attacks */
  BtlActJGauge *g=BtlMember_GetActiveGauge(c);int ki=g?ct_read(g,12):0;
- if(d2<=15.0f*15.0f&&who<CT_N&&Port_Setting("cpu_expert_combos",1)&&ct_band(who)>=2&&sCtB[who].sensed&&Port_ActorIsGiant(sCtB[who].tgt)
-    &&ct_chance(who,0xA75u,ct_band(who)>=3?60:35)&&ct_hold(who,CT_BTN_RUSH,24,34,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT)){
-  /* Round 27aj: giants take 3-4 light hits through super armour; a charged smash breaks it. */
-  ct_note(who,0x70);return 1;}
- if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);
-   /* Round 27ai (SuperCombo BT3 Offense guide): rushing techniques are the core of real combos (Kiai Cannon /
-      Blaster Wave cannot be vanished, Heavy Finish staggers, Flying Kick beats Auto-Counter). */
-   if(who<CT_N&&Port_Setting("cpu_expert_combos",1)&&ct_band(who)>=2&&ct_chance(who,0xA74u,ct_md(who)?60:ct_band(who)>=3?45:20)){
-    sCtB[who].pressNext=CT_BTN_BLAST;sCtB[who].pressNextCount=1;}
-   return 1;}BtlAct_SetQueue(c,0,0x34);return 1;}
+ /* Round 27ai/27aj/27al: up close a strong CPU runs a real combo route (rushing techniques, launchers, smash into
+    Dragon Smash; a charged smash first against super armour), hit-confirmed step by step. */
+ if(d2<=15.0f*15.0f&&who<CT_N&&Port_Setting("cpu_expert_combos",1)&&ct_band(who)>=2&&Port_Setting("cpu_input_hold",1)&&ct_combo_pick(c,who,ki))return 1;
+ if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);return 1;}BtlAct_SetQueue(c,0,0x34);return 1;}
  if(d2<=45.0f*45.0f){BtlAct_SetQueue(c,0,0x34);ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0xA72u,4),8);ct_note(who,0x34);return 1;}
  if(ki>=15000&&ct_chance(who,0xA73u,50)&&ct_hold(who,CT_BTN_BLAST,18,32,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT)){ct_note(who,0x105);return 1;}
  BtlAct_SetQueue(c,0,ki>=12000?0x2B:0x34);ct_note(who,ki>=12000?0x2B:0x34);return 1;
@@ -476,7 +532,32 @@ static void ct_mem_end_fight(void){int k;
  if(!sMemDirty)return;sMemDirty=0;
  for(k=0;k<3;k++)sMemHurt[k]=sMemHurt[k]*9/10;for(k=0;k<CT_MEM_ACTS;k++)sMemCnt[k]=sMemCnt[k]*9/10;
  ct_mem_save();}
-static void ct_brain_reset(void){int i;static const CtBrain z;ct_mem_end_fight();for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
+/* ---- Round 27am: form memory. How often a fighter that took each form collapsed out of it (exhaustion or ki
+   fatigue), kept in bt3_form_memory.txt next to the game ("f <chara> <times taken> <collapses>", halved past 400).
+   Pros keep a lower form when the higher one hurts them; with this mod's power scaling the higher form usually
+   matters, so the memory only decides between forms that already match the threat. */
+static unsigned short sFmInto[1024],sFmCol[1024];static int sFmLoaded,sFmDirty,sFmChara[CT_N],sFmExh[CT_N];static void *sFmMem[CT_N];
+static void ct_fm_load(void){FILE *f;int ch,a,b,n=0,fr=0;if(sFmLoaded)return;sFmLoaded=1;f=fopen("bt3_form_memory.txt","r");if(!f)return;
+ while(fscanf(f," f %d %d %d",&ch,&a,&b)==3)if(ch>=0&&ch<1024&&a>=0&&b>=0){sFmInto[ch]=(unsigned short)(a>60000?60000:a);sFmCol[ch]=(unsigned short)(b>60000?60000:b);n++;
+  if(a>=6&&b*100>=a*45)fr++;}
+ fclose(f);fprintf(stderr,"bt3: cpu form memory: %d forms known, %d fragile\n",n,fr);}
+static void ct_fm_save(void){FILE *f;int k;if(!sFmDirty)return;sFmDirty=0;f=fopen("bt3_form_memory.txt","w");if(!f)return;
+ for(k=0;k<1024;k++)if(sFmInto[k]||sFmCol[k])fprintf(f,"f %d %d %d\n",k,sFmInto[k],sFmCol[k]);fclose(f);}
+static void ct_fm_note(int ch,int col){if(ch<0||ch>=1024)return;ct_fm_load();
+ if(col){if(sFmCol[ch]<60000)sFmCol[ch]++;if(sFmInto[ch]<sFmCol[ch])sFmInto[ch]=sFmCol[ch];}else if(sFmInto[ch]<60000)sFmInto[ch]++;
+ if(sFmInto[ch]>=400){sFmInto[ch]/=2;sFmCol[ch]/=2;}sFmDirty=1;}
+/* 0 sturdy or not known yet, 1 fragile (45% of at least 6 ended in a collapse), 2 very fragile (65%). */
+static int ct_form_fragile(int ch){int a,b;if(ch<0||ch>=1024||!Port_Setting("cpu_form_learning",1))return 0;ct_fm_load();a=sFmInto[ch];b=sFmCol[ch];
+ if(a<6)return 0;if(b*100>=a*65)return 2;if(b*100>=a*45)return 1;return 0;}
+/* Every fighter teaches it (humans too): a form taken by the same member counts once, a collapse out of it once. */
+static void ct_fm_track(void){extern int Port_ActorExhaustedFrom(int);int i,n=BtlChar_GetCount();
+ for(i=0;i<n&&i<CT_N;i++){BtlActJChr *c=BtlChar_Get(i);BtlActJMember *m=c?BtlMember_GetActive(c):0;int ex;
+  if(!m||m->chara<0){sFmChara[i]=-1;continue;}
+  ex=Port_WasActorExhausted(i);
+  if(ex&&!sFmExh[i])ct_fm_note(Port_ActorExhaustedFrom(i),1);
+  else if(!ex&&sFmChara[i]>=0&&m->chara!=sFmChara[i]&&sFmMem[i]==(void*)m)ct_fm_note(m->chara,0);
+  sFmExh[i]=ex;sFmChara[i]=m->chara;sFmMem[i]=(void*)m;}}
+static void ct_brain_reset(void){int i;static const CtBrain z;ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -1155,7 +1236,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  int who=c->player,target,scope,preset,action,k,current,family,tier;
  int ownHpMax,ownHp,enemyHp,need,jump,best=-1,bestTier=0,bestCost=0,bestDest=0;
  int haveFamily=0,haveAny=0,outclassed=0,urgent=0;
- long long ownPow,enemyPow,bestPow=0;
+ long long ownPow,enemyPow,bestPow=0;int bestFr=9; /* Round 27am: form memory of the pick */
  if(who<0||who>=CT_N||!ct_gate()||Port_TargetHuman(who)||ct_read(c,0x1278)!=1||Port_ClashActorBusy(who))return -1;
  scope=Port_Setting(Port_ModesFight()!=2&&Port_Team(who)==Port_Team(0)?"cpu_transform_allies":"cpu_transform_enemies",1);
  {int scenario=Port_ScenarioCpuScope(who);if(scenario>=0)scope=scenario;}
@@ -1376,19 +1457,21 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    }
    if(!wasExhausted&&tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
+   {int fr=ct_form_fragile(dest); /* Round 27am */
    if(jump&&!wasExhausted&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */
    if(jump||(wasExhausted&&battered)){
     /* Round 9: power matching. Take the cheapest form that beats the threat by 10% (less drain, no overkill);
        if none does, the strongest one. */
     long long want=threatPow+threatPow/10;
     int enough=(pw>=want),curEnough=(best>=0&&bestPow>=want);
-    if(best<0||(enough&&(!curEnough||pw<bestPow))||(!enough&&!curEnough&&(pw>bestPow||(pw==bestPow&&(dt>bestTier||(dt==bestTier&&cost>bestCost)))))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    /* Round 27am: among forms that beat the threat, the one that has collapsed less (then the cheapest). */
+    if(best<0||(enough&&(!curEnough||fr<bestFr||(fr==bestFr&&pw<bestPow)))||(!enough&&!curEnough&&(pw>bestPow||(pw==bestPow&&(dt>bestTier||(dt==bestTier&&cost>bestCost)))))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;bestFr=fr;}
    }else if(inFamily&&preset>=1){
     /* Round 9: also outside a jump, go straight to the lowest form of the family that matches the threat
        instead of climbing one tier per cooldown. */
     int enough=(pw>=threatPow),curEnough=(best>=0&&bestPow>=threatPow);
-    if(!haveFamily){haveFamily=1;best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
-    else if(enough&&(!curEnough||dt<bestTier||(dt==bestTier&&pw<bestPow))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
+    if(!haveFamily){haveFamily=1;best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;bestFr=fr;}
+    else if(enough&&(!curEnough||fr<bestFr||(fr==bestFr&&(dt<bestTier||(dt==bestTier&&pw<bestPow))))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;bestFr=fr;}
     else if(!enough&&!curEnough&&(pw>bestPow||(pw==bestPow&&dt>bestTier))){best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;}
    }else if(wasExhausted&&inFamily){
     /* Measure rival power: pick the lowest tier in family that matches threatPow, or highest if none reaches it. */
@@ -1404,6 +1487,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     if(!haveAny){haveAny=1;best=k;bestCost=cost;bestDest=dest;}
     else if(cost<bestCost){best=k;bestCost=cost;bestDest=dest;}
    }
+   } /* Round 27am: fr */
   }
   if(best<0&&urgent&&(s->age%150)==0){ /* round 27: only fighters that have forms at all say so (Raichi, Gast... spammed it) */
    extern int Port_LycheeGhost(int);BtlActJMember*lm=BtlMember_GetActive(c);int lf=0,lt=-1,lj,lf2,lt2,higher=0;
@@ -1591,9 +1675,16 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   if(ki<CT_KI_RESERVE){wv=0;
    /* Round 27ai: a guard crash with no ki left means fatigue; with little ki, step aside more than guard. */
    if(cid!=277&&Port_Setting("cpu_expert_defense",1)){wsd+=wg/2;wg-=wg/2;}}
-  r=ct_rand(i,0xDF1u,wg+wv+wsd>0?wg+wv+wsd:1);
-  if(r>=wg&&r<wg+wv){int v=ct_pick_vanish(i);if(v>=0&&ct_queue(c,i,v))done=1;}
-  else if(r>=wg+wv){s->sideStep^=1;if(ct_queue(c,i,s->sideStep?0x1D:0x1C))done=1;}
+  {int wa=0;extern s32 Port_ActorHitFromBehind(s32,s32);
+   /* Round 27al: the Auto-Counter stance (actions 0x67..0x69: hold guard, tap Ki). Entered as a rush lands it is
+      the Sonic Sway (0x67's first ten frames, characters with the sway: the attacker loses 2000 ki), otherwise an
+      Auto-Counter. It drains ki every frame and does nothing against smashes or from behind: only with ki to spare. */
+   if(Port_Setting("cpu_expert_counters",1)&&cid!=277&&ki>=30000&&ct_band(i)>=3&&!Port_ActorHitFromBehind(s->tgt,i))wa=ct_md(i)?12:7;
+   r=ct_rand(i,0xDF1u,wg+wv+wsd+wa>0?wg+wv+wsd+wa:1);
+   if(wa&&r>=wg+wv+wsd){if(ct_queue(c,i,0x67)){ct_hold(i,CT_BTN_GUARD,20,34,0);done=1;
+    fprintf(stderr,"bt3: cpu brain: actor%d takes the auto-counter stance against actor%d\n",i,s->tgt);}}
+  else if(r>=wg&&r<wg+wv){int v=ct_pick_vanish(i);if(v>=0&&ct_queue(c,i,v))done=1;}
+  else if(r>=wg+wv){s->sideStep^=1;if(ct_queue(c,i,s->sideStep?0x1D:0x1C))done=1;}}
   if(!done)ct_guard(c,i,18,36,0);
   s->defenseCd=now+ct_jit(i,0xDF2u,ct_md(i)?20:40);
   return;
@@ -1764,12 +1855,40 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  }
  if(arch==CT_BALANCED&&d<lo-3.0f&&s->closing>0.3f&&ct_chance(i,0x5A8u,s->caution))ct_queue(c,i,0x1B);
 }
+/* Round 27al: what a Blast 1 slot does (btl_act_i.h skill ids): 1 evasion stock (Afterimage-like: ids 0xC, 0x32,
+   0x37; 0x33 a timed evasion), 2 healing (health change > 0: Senzu, Sleep, Rebirth), 3 power-up (attribute 0x200:
+   full ki and powered-up mode), 0 anything else (left to the older emergency use). */
+static int ct_b1_class(BtlActJChr *c,int slot){extern s32 BtlSkill_GetHealthChange(BtlActJChr*,s32);
+ int id=BtlSkill_GetId(c,slot),fl=BtlSkill_GetFlags(c,slot);
+ if(id==0xC||id==0x32||id==0x37||id==0x33)return 1;
+ if(BtlSkill_GetHealthChange(c,slot)>0)return 2;
+ if(fl&0x200)return 3;
+ return 0;}
+/* A slot holds a Blast 1 worth keeping a stock for (an evasion or a heal). */
+static int ct_b1_keep(BtlActJChr *c){int k,cl;for(k=0;k<2;k++){if(BtlSkill_GetId(c,k)<=0)continue;cl=ct_b1_class(c,k);if(cl==1||cl==2)return 1;}return 0;}
+/* Round 27al (pro footage: Afterimage on demand, Senzu / Sleep when safe, stat boosts before a push): each Blast 1
+   at its moment, Normal and up. The game itself refuses an evasion while stocks of it are left. */
+static void ct_b1(int i,BtlActJChr *c,BtlActJMember *m){
+ static const char *const why[4]={"","evasion before the exchange","healing at a distance","power-up for the push"};
+ CtBrain *s=&sCtB[i];int now=ct_now(),k,cl,want=-1,w=0;
+ if(!Port_Setting("cpu_expert_b1",1)||ct_band(i)<2||!ct_due(s->b1Cd)||!ct_free(c,i)||s->reactKind||m->chara==277)return;
+ for(k=0;k<2&&want<0;k++){if(!ct_skill_ok(c,i,k))continue;cl=ct_b1_class(c,k);
+  if(cl==1&&s->d<=30.0f&&(ct_threat(i)||(s->plan==1&&s->d<=20.0f))){want=k;w=1;}
+  else if(cl==2&&s->hpPct<=35&&s->d>30.0f&&!ct_threat(i)){want=k;w=2;}
+  else if(cl==3&&s->d>15.0f&&s->d<60.0f&&s->eHpPct>25&&(s->plan==1||s->plan==3)){want=k;w=3;}}
+ if(want<0)return;
+ s->b1Cd=now+ct_jit(i,0xB11u,w==1?600:900);
+ BtlAct_SetQueue(c,0,BtlAct_GetSkillAction(c,want));ct_note(i,0xFD+want);
+ fprintf(stderr,"bt3: cpu brain: actor%d uses Blast 1 slot%d (%s)\n",i,want,why[w]);
+}
 /* Ki economy: MAX POWER far away with full ki and a stock; idle breathing (charge) when ahead and far. */
 static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),kiFull;
  if(!ct_free(c,i)||s->reactKind)return;
  kiFull=BtlMember_IsKiFull(c);
- if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=100000&&s->d>50.0f&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)){
+ /* Round 27al: a stock is kept for an evasion / healing Blast 1 (pros keep 1..5): MAX POWER then needs two,
+    unless finishing. */
+ if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&s->d>50.0f&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)){
   s->maxPowerCd=now+ct_jit(i,0xEC1u,450);
   if(ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER\n",i);
   return;
@@ -1854,6 +1973,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
 }
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
+ ct_fm_track(); /* Round 27am */
  for(i=0;i<n&&i<CT_N;i++){
   BtlActJChr *c=BtlChar_Get(i);BtlActJGauge *g;BtlActJMember *m;CtBrain *s=&sCtB[i];
   if(!c||Port_TargetHuman(i)||ct_read(c,0x1278)!=1){s->sensed=0;s->reactKind=0;continue;}
@@ -1868,6 +1988,7 @@ static void ct_brain_tick(void){
   if(s->reactKind&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
   ct_char_ai(i,c,g,m);
   ct_spacing(i,c,g,m);
+  ct_b1(i,c,m);
   ct_economy(i,c,g);
   ct_smart_tag(i,c,m);
  }

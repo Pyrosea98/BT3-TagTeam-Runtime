@@ -189,6 +189,31 @@ Localizado en el código del juego (decomp): las ventanas de defensa de cada luc
 - **Espalda en ataque**: si el rival le da la espalda de cerca, se abre una ventana de castigo (los pros la buscan: sin guardia y ~20 % más daño).
 - Ajuste nuevo `cpu_expert_counters` (1 por defecto); lo demás con los ajustes de la 27ai.
 
+### CPU experta, cuarta parte: combos de verdad, Sonic Sway, B1 con cabeza, stocks y formas aprendidas (27al + 27am)
+Todo localizado en el código del juego (decomp) y en las guías (SuperCombo, vídeos de pros analizados), y ajustado con los logs (2106 transformaciones y 283 colapsos; 240 B1 de emergencia lanzadas a ciegas).
+
+**Combos expertos por rutas** (Normal 35 % de las veces de cerca, Difícil 60 %, Muy Difícil 75 %). Cada paso tras el primero solo sale si el rival está encajando golpes (hit-confirm); si no, lo corta:
+
+| Ruta | Pasos | Desde |
+|---|---|---|
+| Rush > técnica de combo | golpes, Ki (Kiai Cannon / Heavy Finish / Flying Kick) | Normal |
+| Lift Strike > combo aéreo | 3 golpes, arriba + Ki, 5 golpes | Difícil |
+| Ground Slash > Dragon Tornado | 3 golpes, abajo + Ki, 3 golpes | Difícil |
+| Golpe a tope > Dragon Smash | ataque cargado ~1 s, 4 golpes de persecución | Difícil |
+| Técnica > segundo rush (reset) | 4 golpes, Ki, 4 golpes | Difícil |
+| Heavy Finish > Blast 2 | 4 golpes, Ki, B2 durante el aturdimiento | Muy Difícil |
+
+- Los gigantes no hacen Lift Strike ni Ground Slash (no los tienen); contra un gigante gana peso el golpe cargado (super armor).
+- Nunca la misma ruta dos veces seguidas, y las rutas que se le caen en esa pelea pierden peso. Log: "cpu combo: actorN starts / lands / drops ...".
+
+**Sonic Sway / Auto-Counter**: la postura existe en el juego (acciones 0x67..0x69: mantener guardia y pulsar Ki). Si entra un golpe de rush en sus 10 primeros frames es el Sonic Sway (el atacante pierde 2000 de ki), si no, un auto-counter. Gasta ki cada frame y no sirve contra golpes cargados ni por la espalda: la CPU solo la usa con 3 barras de ki, en Difícil (7 %) y Muy Difícil (12 %). Log: "takes the auto-counter stance".
+
+**B1 según lo que son** (antes: 240 B1 de emergencia a ciegas): el juego marca cada B1 por tipo. Esquivas (Afterimage y similares) antes del intercambio de golpes; curación (Senzu, Sleep, Rebirth) con poca vida y lejos; potenciadores al presionar o rematar. Log: "uses Blast 1 slotN (...)". Ajuste `cpu_expert_b1`.
+
+**Reserva de Blast Stocks**: si su B1 es una esquiva o una curación, la CPU guarda un stock: solo entra en Max Power con 2, salvo que vaya a rematar.
+
+**Formas aprendidas (27am)**: cada transformación y cada colapso (por desgaste o fatiga de ki) se apuntan por forma en `bt3_form_memory.txt`. Entre las formas que ganan al rival, la CPU elige la que menos colapsa. Arranca con lo de tus logs (por ejemplo la forma 350 colapsó 28 de 50 veces). Ajuste `cpu_form_learning`.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -232,3 +257,4 @@ Localizado en el código del juego (decomp): las ventanas de defensa de cada luc
 - **27ai**: expert CPU from the SuperCombo BT3 guides and the logs: a rush string that lands is hit-confirmed into a rushing technique (Normal 20 %, Hard 45 %, Very Hard 60 %); a guard crash, a foe collapsing out of a form or charging ki far away is punished with a Blast 2 (35/65/90 %, beams only from range); with little ki the CPU sidesteps instead of guarding into a guard crush and fatigue. Settings cpu_expert_combos / cpu_expert_punish / cpu_expert_defense.
 - **27aj**: from 9 analysed pro / very hard CPU videos: a rush super coming in close is vanished or side-stepped (rush Blast 2s crush any guard); a foe charging ki at mid range is an opening too (not only past 35); against a giant the CPU opens with a charged smash instead of light hits its super armour absorbs.
 - **27ak**: located in the decomp the per-fighter defence windows (BtlMove_UpdateDefenseTimers: guard press opens a 4/3/2-frame vanish window by health, UP+RUSH a 1-frame Z-Counter) and BtlHit_IsFromBehind. A CPU defender now reads an incoming attack at impact and may vanish or Z-Counter (Very Hard 30/20 %, Hard 20/12, Normal 10/6; never without ki, never from behind, less on low health, one read per attack); it does not guard a hit from behind; a target showing its back up close opens a punish window. Setting cpu_expert_counters.
+- **27al/27am**: expert combo routes run step by step with hit-confirm (rush > rushing technique, Lift Strike > air combo, Ground Slash > Dragon Tornado, full power smash > Dragon Smash, technique > second rush, Heavy Finish > Blast 2), weighted by difficulty / giants / what landed this fight; the Auto-Counter / Sonic Sway stance (actions 0x67..0x69) with ki to spare; Blast 1 by kind (evasion before the exchange, healing at range, power-up for the push) from the skill ids; a blast stock kept for them before MAX POWER; a form memory (bt3_form_memory.txt, seeded from the logs) that prefers, among forms that beat the threat, the one that collapses less.

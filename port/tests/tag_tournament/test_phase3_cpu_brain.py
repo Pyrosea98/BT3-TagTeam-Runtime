@@ -93,6 +93,10 @@ void BtlAct_Request(BtlActJChr *c, s32 id) { (void)c; note(id); }
 s32 BtlAct_GetQueued(BtlActJChr *c) { (void)c; return -1; }
 s32 BtlAct_CanUseSkill(BtlActJChr *c, u32 s) { (void)c; (void)s; return 1; }
 s32 BtlAct_GetSkillAction(BtlActJChr *c, s32 s) { (void)c; return 0xFD + s; }
+s32 BtlSkill_GetId(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
+s32 BtlSkill_GetFlags(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
+s32 BtlSkill_GetHealthChange(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
+int Port_ActorExhaustedFrom(int a) { (void)a; return -1; }
 s32 BtlAct_CanUseTechnique(BtlActJChr *c, s32 s) { (void)c; return s == 2 || s == 3; }
 s32 BtlAct_GetTechniqueAction(BtlActJChr *c, s32 s) { (void)c; return 0x106 + s - 2; }
 s32 BtlAct_CanSwitch(BtlActJChr *c, s32 a, s32 b) { (void)c; (void)a; (void)b; return 0; }
