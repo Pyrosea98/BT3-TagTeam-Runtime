@@ -139,6 +139,7 @@ extern int Port_SpecialCopiedChara(int);
 extern int Port_ActorBergamoStacks(int),Port_ActorGanosGrowth(int),Port_ActorIsGiant(int),Port_ActorGomahAdapt(int),Port_WasActorExhausted(int);
 typedef struct CtBrain{
  unsigned holdButtons,press;int holdStart,holdUntil,holdFlags,holdHp,holdTgt,pressStart,pressEnd;
+ unsigned pressNext;int pressNextCount; /* Round 27ai: a follow-up press, fired only if the first presses connect */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
  int reactKind,reactDue,defSeenAct,defSeenTgt;
@@ -298,7 +299,7 @@ static int ct_queue(BtlActJChr *c,int who,int act){if(!ct_act_ok(who,act))return
 static int ct_hold_active(int who){CtBrain *s;int now;if(who<0||who>=CT_N)return 0;s=&sCtB[who];now=ct_now();
  return (s->holdButtons&&now<s->holdUntil&&now>=s->holdStart)||(s->press&&now<s->pressEnd);}
 static int ct_holding(int who,unsigned b){CtBrain *s;if(who<0||who>=CT_N)return 0;s=&sCtB[who];return (s->holdButtons&b)&&!ct_due(s->holdUntil);}
-static void ct_hold_cancel(int who){if(who<0||who>=CT_N)return;sCtB[who].holdButtons=0;sCtB[who].press=0;sCtB[who].pressEnd=0;}
+static void ct_hold_cancel(int who){if(who<0||who>=CT_N)return;sCtB[who].holdButtons=0;sCtB[who].press=0;sCtB[who].pressEnd=0;sCtB[who].pressNext=0;}
 /* Holds `buttons` for minF..maxF ticks (never more than CT_HOLD_MAX). Flags: CT_HOLD_EXCLUSIVE replaces the AI's
    word and stick, otherwise the buttons are added; UNTIL_KI_FULL, CANCEL_ON_HIT, CANCEL_ON_THREAT end it early;
    UNTIL_ENEMY_TECH_END ends it 6 ticks after the target's technique. Hitstun / getting up always cancels. */
@@ -358,8 +359,16 @@ void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
   else *buttons|=s->holdButtons;
  }
  if(s->press&&now>=s->pressStart){
-  if(now>=s->pressEnd||s->pressEnd-s->pressStart>CT_HOLD_MAX)s->press=0;
-  else{*buttons&=~CT_BTN_FACE;if(((now-s->pressStart)&1)==0)*buttons|=s->press;}
+  if(now>=s->pressEnd||s->pressEnd-s->pressStart>CT_HOLD_MAX){
+   s->press=0;
+   /* Round 27ai: hit-confirm. The follow-up (the Ki button: a rushing technique) only goes out when the rush
+      string is landing (the target in hitstun); a string that was blocked or dodged ends there. */
+   if(s->pressNext){BtlActJChr *fe=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;unsigned nx=s->pressNext;int cnt=s->pressNextCount;
+    s->pressNext=0;
+    if(fe&&!BtlChar_IsDead(fe)&&ct_in_hitstun(BtlAct_GetCurrent(fe))){s->press=nx;s->pressStart=now;s->pressEnd=now+cnt*2;
+     fprintf(stderr,"bt3: cpu brain: actor%d hit-confirms into a rushing technique\n",who);}}
+  }
+  if(s->press&&now>=s->pressStart&&now<s->pressEnd){*buttons&=~CT_BTN_FACE;if(((now-s->pressStart)&1)==0)*buttons|=s->press;}
  }
 }
 /* Ki charge as a held CHARGE button (the charge handler ends the moment CHARGE is released, so a queued 0x37
@@ -396,7 +405,12 @@ static int ct_safe_window(int who,int tgt){
 static int ct_attack(BtlActJChr *c,int who,float d2){
  {BtlActJMember *am=BtlMember_GetActive(c);if(am&&am->chara==277)return 0;} /* round 27: Raichi never attacks */
  BtlActJGauge *g=BtlMember_GetActiveGauge(c);int ki=g?ct_read(g,12):0;
- if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);return 1;}BtlAct_SetQueue(c,0,0x34);return 1;}
+ if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);
+   /* Round 27ai (SuperCombo BT3 Offense guide): rushing techniques are the core of real combos (Kiai Cannon /
+      Blaster Wave cannot be vanished, Heavy Finish staggers, Flying Kick beats Auto-Counter). */
+   if(who<CT_N&&Port_Setting("cpu_expert_combos",1)&&ct_band(who)>=2&&ct_chance(who,0xA74u,ct_md(who)?60:ct_band(who)>=3?45:20)){
+    sCtB[who].pressNext=CT_BTN_BLAST;sCtB[who].pressNextCount=1;}
+   return 1;}BtlAct_SetQueue(c,0,0x34);return 1;}
  if(d2<=45.0f*45.0f){BtlAct_SetQueue(c,0,0x34);ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0xA72u,4),8);ct_note(who,0x34);return 1;}
  if(ki>=15000&&ct_chance(who,0xA73u,50)&&ct_hold(who,CT_BTN_BLAST,18,32,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT)){ct_note(who,0x105);return 1;}
  BtlAct_SetQueue(c,0,ki>=12000?0x2B:0x34);ct_note(who,ki>=12000?0x2B:0x34);return 1;
@@ -1540,6 +1554,11 @@ static void ct_punish(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int k
   if(!Port_IsBeta25()&&cid==599&&kind==4&&s->d>35.0f&&ct_hold(i,CT_BTN_BLAST,20,35,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT))return; /* Granolah snipes a charging foe */
  }
  if((ct_md(i)&&s->eHpPct<25)||(ct_band(i)>=2&&(s->plan==3||kind==6)&&s->eHpPct<40)){if(ct_super(c,i,0)){fprintf(stderr,"bt3: cpu brain: actor%d super into window%d\n",i,kind);return;}}
+ /* Round 27ai: a guard crash, a foe collapsing out of a form and a foe charging ki far away are the openings
+    strong players spend a Blast 2 on (logged: only 13 supers in ~260 finishing plans). */
+ if(Port_Setting("cpu_expert_punish",1)&&ct_band(i)>=2&&(kind==4||kind==5||kind==6)&&ki>=30000&&cid!=277
+    &&ct_chance(i,0x9A5u+(unsigned)kind,ct_md(i)?90:ct_band(i)>=3?65:35)&&ct_super(c,i,0)){
+  fprintf(stderr,"bt3: cpu brain: actor%d expert punish, super into window%d (d=%d)\n",i,kind,(int)s->d);return;}
  ct_attack(c,i,s->d*s->d);
 }
 static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,int kind){
@@ -1557,7 +1576,9 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
    if(ct_is_hakai(cid))wg=wg*7/10;                                   /* gods of destruction trade blows */
    if(!Port_IsBeta25()&&cid==601){wg/=2;wv*=2;}                       /* Vados relies on evasion */
   }
-  if(ki<CT_KI_RESERVE)wv=0;
+  if(ki<CT_KI_RESERVE){wv=0;
+   /* Round 27ai: a guard crash with no ki left means fatigue; with little ki, step aside more than guard. */
+   if(cid!=277&&Port_Setting("cpu_expert_defense",1)){wsd+=wg/2;wg-=wg/2;}}
   r=ct_rand(i,0xDF1u,wg+wv+wsd>0?wg+wv+wsd:1);
   if(r>=wg&&r<wg+wv){int v=ct_pick_vanish(i);if(v>=0&&ct_queue(c,i,v))done=1;}
   else if(r>=wg+wv){s->sideStep^=1;if(ct_queue(c,i,s->sideStep?0x1D:0x1C))done=1;}

@@ -161,6 +161,13 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - La oleada inicial ya iguala los bandos. Si el juego va lento, nunca baja de lo necesario para no quedar en inferioridad (máximo 2 de recorte).
 - El log dice el reparto: "field X vs Y (N on the field, cap C): room for R ghosts".
 
+### CPU experta: combos, castigos y defensa con poco ki (27ai)
+Basado en la wiki de SuperCombo de BT3 (Offense, Defense, Miscellaneous), en los mods de IA de GitHub (AI Advanced, peticiones de IA de equipo) y en los logs.
+- **Hit-confirm**: en Normal o más, después de la ráfaga de golpes, si el rival está encajándolos, la CPU pulsa Ki y mete su técnica de combo (Kiai Cannon / Blaster Wave no se pueden esquivar con vanish, Heavy Finish aturde, Flying Kick atraviesa el auto-counter). Si la ráfaga se bloquea o se esquiva, no la sigue. Probabilidad: Muy Difícil 60 %, Difícil 45 %, Normal 20 %. Log: "hit-confirms into a rushing technique".
+- **Castigo experto**: un guard crush, un rival que cae agotado de una forma o un rival cargando ki lejos son el momento de gastar un B2. Antes solo pasaba con el rival casi muerto (13 supers en ~260 planes de rematar). Ahora con 3 barras de ki: Muy Difícil 90 %, Difícil 65 %, Normal 35 %. Desde lejos usa rayos, nunca técnicas cuerpo a cuerpo. Log: "expert punish, super into windowN".
+- **Defensa con poco ki**: un guard crush sin ki deja fatigado. Con poco ki la CPU se aparta de lado más que bloquear (Raichi no cambia).
+- Ajustes para apagarlo: `cpu_expert_combos`, `cpu_expert_punish`, `cpu_expert_defense` (1 por defecto).
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -201,3 +208,4 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27af**: a squadmate is never stronger than its leader (Xicor 100B beside Towa against Trunks 110MM); the rival reach skips forms Trunks (DBS) never takes (354/358 at 250B, Rage on Trajes 5-7).
 - **27ag**: the round 26 roster (624..808, XXI included) now gets its own health / ki / blast rows (XXI fought with 120000 of his 550000); in a rematch last round's ghosts wait behind the unused ones.
 - **27ah**: the learned field cap no longer sticks at the largest size measured (Raichi vs 4 got one ghost); an outnumbered owner always gets enough ghosts to even the sides plus one (up to 3), the field stretched 2 over the cap at most; the opening wave evens the sides; the slow-game cut keeps the parity.
+- **27ai**: expert CPU from the SuperCombo BT3 guides and the logs: a rush string that lands is hit-confirmed into a rushing technique (Normal 20 %, Hard 45 %, Very Hard 60 %); a guard crash, a foe collapsing out of a form or charging ki far away is punished with a Blast 2 (35/65/90 %, beams only from range); with little ki the CPU sidesteps instead of guarding into a guard crush and fatigue. Settings cpu_expert_combos / cpu_expert_punish / cpu_expert_defense.
