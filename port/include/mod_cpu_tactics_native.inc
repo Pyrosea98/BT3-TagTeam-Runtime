@@ -364,7 +364,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
   case CB_PRESS:s->press=s->cbBtn[k];s->pressStart=now;s->pressEnd=now+s->cbCnt[k]*2;break;
   case CB_HOLD:s->holdButtons=s->cbBtn[k];s->holdStart=now;s->holdUntil=now+s->cbCnt[k];s->holdFlags=CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT;
    s->holdHp=g?g->health:0;s->holdTgt=s->tgt;break;
-  default:if(!ct_super(c,who,0)){s->cbN=s->cbStep=0;return;}break;
+  default:if(!ct_super(c,who,BtlChar_TestFlag(c,6)?1:0)){s->cbN=s->cbStep=0;return;}break; /* 27at: in MAX POWER the ultimate */
  }
  if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;
   fprintf(stderr,"bt3: cpu combo: actor%d lands %s\n",who,kCbName[s->cbRoute&7]);}
@@ -1364,6 +1364,16 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  long long threatPow=(outnumbered&&sumEnemyPow>maxEnemyPow)?sumEnemyPow:maxEnemyPow;
  extern int Port_WasActorExhausted(int);
  int wasExhausted=Port_WasActorExhausted(who);
+ /* Round 27at: a collapse is not undone at once (logged twice: collapsed at 3-6% health, the next evaluation climbed
+    straight back up, 623->620->622 and 6->3->5). For 10 s after it the fighter stays in the form it landed in,
+    whatever the danger; after that the usual rules for a collapsed fighter apply. */
+ {static int exAt[CT_N],exPrev[CT_N],exSaid[CT_N];
+  if(wasExhausted&&!exPrev[who]){exAt[who]=s->age;exSaid[who]=0;}exPrev[who]=wasExhausted;
+  if(wasExhausted&&s->age-exAt[who]<300){if(!exSaid[who]++)fprintf(stderr,"bt3: cpu transform held: actor%d stays down for 10 s after its collapse\n",who);return -1;}
+  /* and under 10% health no climb while worn (a collapse in the last 30 s, or under 60% stamina): unless swarmed
+     by three or more with the stamina for it, the only clear emergency a climb answers */
+  if(ownHpPct<10&&((exAt[who]&&s->age-exAt[who]<900)||(Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000))
+     &&!(nearbyEnemies>=3&&Port_FormStaminaOf(who)>=60000)){if((s->age%150)<10)fprintf(stderr,"bt3: cpu transform held: actor%d at %d%% health and worn\n",who,ownHpPct);return -1;}}
  {int dp=ct_broly_damp(who,current);if(dp<100)threatPow=threatPow*dp/100;}
  /* Stamina care: a draining form under 25% stamina steps one tier down in its own family (LSSJ Broly holds to 10%). */
  /* Round 17 (from 392 logged fights: 22-35% of the transformations into SSJ3 / U.20 final forms ended in a collapse,
@@ -1710,11 +1720,11 @@ static void ct_punish(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int k
   if(ct_is_gomah(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return;     /* and Gomah before he adapts */
   if(!Port_IsBeta25()&&cid==599&&kind==4&&s->d>35.0f&&ct_hold(i,CT_BTN_BLAST,20,35,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT))return; /* Granolah snipes a charging foe */
  }
- if((ct_md(i)&&s->eHpPct<25)||(ct_band(i)>=2&&(s->plan==3||kind==6)&&s->eHpPct<40)){if(ct_super(c,i,0)){fprintf(stderr,"bt3: cpu brain: actor%d super into window%d\n",i,kind);return;}}
+ if((ct_md(i)&&s->eHpPct<25)||(ct_band(i)>=2&&(s->plan==3||kind==6)&&s->eHpPct<40)){if(ct_super(c,i,BtlChar_TestFlag(c,6)?1:0)){fprintf(stderr,"bt3: cpu brain: actor%d %s into window%d\n",i,s->supK==0?"ultimate":"super",kind);return;}}
  /* Round 27ai: a guard crash, a foe collapsing out of a form and a foe charging ki far away are the openings
     strong players spend a Blast 2 on (logged: only 13 supers in ~260 finishing plans). */
  if(Port_Setting("cpu_expert_punish",1)&&ct_band(i)>=2&&(kind==4||kind==5||kind==6)&&ki>=30000&&cid!=277
-    &&ct_chance(i,0x9A5u+(unsigned)kind,ct_md(i)?90:ct_band(i)>=3?65:35)&&ct_super(c,i,0)){
+    &&ct_chance(i,0x9A5u+(unsigned)kind,ct_md(i)?90:ct_band(i)>=3?65:35)&&ct_super(c,i,BtlChar_TestFlag(c,6)?1:0)){
   fprintf(stderr,"bt3: cpu brain: actor%d expert punish, super into window%d (d=%d)\n",i,kind,(int)s->d);return;}
  ct_attack(c,i,s->d*s->d);
 }
@@ -1962,7 +1972,7 @@ static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge
  max=ct_read(eg,4);hit=max>0&&s->supHp-eg->health>=max/50;
  if(!hit&&now-s->supAt<150)return;
  if(hit&&s->supOk[s->supK]<60000)s->supOk[s->supK]++;
- fprintf(stderr,"bt3: cpu super: actor%d's Blast 2 (slot%d) %s (%d of %d this fight)\n",i,s->supK==0?4:s->supK==1?3:2,hit?"landed":"missed",s->supOk[s->supK],s->supTry[s->supK]);
+ fprintf(stderr,"bt3: cpu super: actor%d's %s (slot%d) %s (%d of %d this fight)\n",i,s->supK==0?"Ultimate":"Blast 2",s->supK==0?4:s->supK==1?3:2,hit?"landed":"missed",s->supOk[s->supK],s->supTry[s->supK]);
  s->supAt=0;}
 /* Round 27al: what a Blast 1 slot does (btl_act_i.h skill ids): 1 evasion stock (Afterimage-like: ids 0xC, 0x32,
    0x37; 0x33 a timed evasion), 2 healing (health change > 0: Senzu, Sleep, Rebirth), 3 power-up (attribute 0x200:
@@ -2000,6 +2010,12 @@ static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
  if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&s->d>50.0f&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)){
   s->maxPowerCd=now+ct_jit(i,0xEC1u,450);
   if(ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER\n",i);
+  return;}
+ /* Round 27at: with 3 stocks or more and the target under 40% at mid / long range, MAX POWER is gone for to finish
+    with the ultimate (ki need not be full: the charge is held longer). */
+ if(ct_band(i)>=2&&ct_read(g,20)>=300000&&s->sensed&&s->eHpPct<40&&s->d>35.0f&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)){
+  s->maxPowerCd=now+ct_jit(i,0xEC3u,300);
+  if(ct_charge(c,i,kiFull?60:90,kiFull?120:180,CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0))fprintf(stderr,"bt3: cpu brain: actor%d charges to MAX POWER for the ultimate finish (target %d%%)\n",i,s->eHpPct);
   return;
  }
  /* Round 10: after a collapse, use the distance to rebuild ki so the retransformation is ready when the cooldown ends. */

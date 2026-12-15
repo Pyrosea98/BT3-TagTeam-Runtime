@@ -260,6 +260,11 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 ### Trunks Super Saiyan traje 4 con el modelo del traje 3 (27as)
 - Trunks Super Saiyan (40) traje 4 (4MM) usa el modelo del traje 3, tanto el normal como el dañado. Las animaciones, los ataques y la potencia (4MM) siguen siendo los suyos.
 
+### Ultimates en MAX POWER y sin re-subir tras un colapso (27at)
+- **Ultimates**: en MAX POWER, los huecos seguros del rival y el final de un combo confirmado ya usan el Ultimate. Se mantiene la regla de distancia: un Ultimate de embestida solo se lanza de cerca. El log dice "Ultimate landed/missed" y "ultimate into window".
+- **Remate**: con 3 barras o más y el rival por debajo del 40 %, a más de 35 de distancia, la CPU carga a MAX POWER aunque no tenga el ki lleno, para rematar con el Ultimate.
+- **Tras un colapso por cansancio**: 10 s sin transformarse, haya o no peligro (en el log, dos luchadores colapsaron al 3–6 % de vida y volvieron a subir al instante). Por debajo del 10 % de vida y desgastado (colapso en los últimos 30 s o menos del 60 % de aguante) tampoco se transforma, salvo que le rodeen 3 rivales o más y tenga aguante para ello.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -310,3 +315,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27aq**: crash after a super fixed at its cause (VRAM filled by HD textures: GPU texture budget `gpu_texture_budget_mb` 1536 and HD side cap `texture_hd_max_size` 512); slow-frame report now splits game time (file reads, CPU brain, CPU input, ghosts); scene-freeze watchdog (log 10 s, release 25 s); Mecha Frieza 100% (727) uses the stock portraits instead of the slot's old Dinodroid ones; a parked/fused owner no longer freezes its shots in mid-air (Raichi ghosts); flank spirals in with more time.
 - **27ar**: HD replacements decode on a worker thread (the original is drawn until it arrives; `texture_hd_async`); Rage and Naturon Shenron removed from the ghosts; 15 new ghosts (Kid Raditz, Kid Broly, Macki, Flayk, Penne Macareni, Beta 1, Basil doped, Ganos, Dr. Rotta, Saonel, Pirina, Ribrianne, Kale berserk, Quitela, Sidra); Kale berserk and Ribrianne keep their form (no transform, no exhaustion collapse).
 - **27as**: Trunks Super Saiyan (40) Traje 4 (4MM) loads Traje 3's model (normal and damaged); animations, attacks and power stay its own.
+- **27at**: in MAX POWER, safe windows and confirmed combo ends use the ultimate (rush range check kept; logs "Ultimate landed/missed"); MAX POWER is gone for to finish with 3+ stocks against a target under 40% at range over 35; no transformation for 10 s after an exhaustion collapse, nor under 10% health while worn, unless swarmed by 3+ with stamina.
