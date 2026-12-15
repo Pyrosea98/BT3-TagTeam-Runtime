@@ -48,7 +48,7 @@
 int Port_FusionConsumedActor(int who);
 long long Port_LycheeDefensePower(int costume); /* plat_fighters.c */
 #define LG_MAX 14
-typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder, squad, summonAt, fell; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
+typedef struct LgGhost { int actor, chara, costume, level, owner, state, downAt, reforms, calls, fodder, squad, summonAt, fell, spent; long long power; } LgGhost; /* calls: summons in this match, rematches included */ /* state 0 parked, 1 standing, 2 fallen */
 static LgGhost sLg[LG_MAX];
 static int sLgN, sLgOwners, sLgFrame, sLgSeed;
 static int sLgKind[2]; static long long sLgPow[2]; /* 0 Raichi, 1 XXI Multiverse, 2 XXI Total; the owner's power */
@@ -433,6 +433,16 @@ static void lg_setup(void) {
 void Port_LycheeGhostRoundReset(void) {
     int i;
     lg_mem_save();
+    { /* Round 27: in a rematch the ghosts of the last round wait behind the unused ones (XXI sent the same ones again);
+         once every ghost of an owner has fought, the cycle starts over. */
+        int o, any, fresh;
+        for (i = 0; i < sLgN; i++) if (sLg[i].state != 0) sLg[i].spent = 1;
+        for (o = 0; o < sLgN; o++) {
+            any = 0; fresh = 0;
+            for (i = 0; i < sLgN; i++) if (sLg[i].owner == sLg[o].owner) { any++; if (!sLg[i].spent) fresh++; }
+            if (any && !fresh) for (i = 0; i < sLgN; i++) if (sLg[i].owner == sLg[o].owner) sLg[i].spent = 0;
+        }
+    }
     for (i = 0; i < sLgN; i++) { sLg[i].state = 0; sLg[i].downAt = 0; sLg[i].reforms = 0; sLg[i].fell = 0; } /* calls stay: a rematch starts with the others */
     sLgSeed ^= (int)time(NULL) * 2654435761u ^ sLgFrame;
     memset(sLgHate, 0, sizeof(sLgHate)); memset(sLgWornAt, 0, sizeof(sLgWornAt)); sLgPerfT0 = 0; sLgPerfCut = 0; sLgRoom[0] = sLgRoom[1] = 6; sLgRecallAt[0] = sLgRecallAt[1] = 0; memset(sLgChargeUntil, 0, sizeof(sLgChargeUntil)); memset(sLgChargeAt, 0, sizeof(sLgChargeAt)); memset(sLgSurgeAt, 0, sizeof(sLgSurgeAt)); memset(sLgRivPow, 0, sizeof(sLgRivPow)); memset(sLgLastHp, 0, sizeof(sLgLastHp)); memset(sLgNextAt, 0, sizeof(sLgNextAt));
@@ -528,11 +538,12 @@ static int lg_summon(int k, int idx, int standing, const char *why) {
    back unhurt is ready again after 10 s. */
 static int lg_fresh_left(int owner) {
     int i;
-    for (i = 0; i < sLgN; i++) if (sLg[i].owner == owner && sLg[i].state == 0) return 1;
+    for (i = 0; i < sLgN; i++) if (sLg[i].owner == owner && sLg[i].state == 0 && !sLg[i].spent) return 1;
     return 0;
 }
 static int lg_ready(const LgGhost *g) {
     if (g->state == 1) return 0;
+    if (g->state == 0 && g->spent && (lg_fresh_left(g->owner) || sLgFrame < 900)) return 0; /* the rematch: last round's ghosts after the others */
     if (g->state == 2) {
         if (!g->downAt) return 0;
         if (!g->fell) return sLgFrame - g->downAt >= 300;

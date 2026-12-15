@@ -3074,6 +3074,16 @@ void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
                 sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kSuperExpChars[m].unk8;
                 sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kSuperExpChars[m].blast;
             }
+            /* Round 27: the round 26 roster (624..808) kept the health of the model it borrows (XXI fought with 120000
+               of his 550000): its own rows, as Multiverse and Super above. */
+            for (m = 0; m <= R26_LAST_ID - R26_FIRST_ID; m++) {
+                int cid = R26_FIRST_ID + m;
+                if (kR26Chars[m].id != cid || kR26Chars[m].hp <= 0) continue;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kR26Chars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kR26Chars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kR26Chars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kR26Chars[m].blast;
+            }
         }
     }
 

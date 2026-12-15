@@ -140,6 +140,10 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - Contra Trunks (DBS) a 110MM, la oleada inicial sacó a Towa (100MM) y, como "compañera de escuadrón", a Xicor (100B). Ahora un compañero de escuadrón nunca es más fuerte que quien lo encabeza, ni en la oleada inicial ni en el golpe en equipo.
 - Raichi creía que Trunks podía llegar a 250B y subía sus fantasmas a la versión de 200B (Dyspo y Xicor en el reparto). La familia de formas de Trunks (DBS) incluye 354/358, que él nunca puede usar, y sus trajes 5–7 no tienen SSJ Rage. Ahora esas formas no cuentan al calcular hasta dónde llega el rival.
 
+### Vida de los personajes de la ronda 26 y revancha sin repetir fantasmas (27ag)
+- **Vida**: los 163 personajes de la ronda 26 (ids 624–808, incluido XXI) no usaban la vida de su propia tabla, sino la del personaje del que toman el modelo. En el log, XXI peleaba con 120 000 de vida en lugar de 550 000. Ahora reciben su vida, ki y barras de ki, igual que los de Multiverse y Super. Los ajustes por traje (XXI Trajes 4–7 con 800 000, Raichi por versión) siguen encima.
+- **Revancha**: en la segunda ronda XXI volvía a sacar los mismos fantasmas (746 y 765). Ahora los fantasmas usados en la ronda anterior esperan detrás de los que no salieron. Cuando ya han peleado todos, el ciclo vuelve a empezar.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -178,3 +182,4 @@ Basado en el combate de Raichi contra Vegeta U.13 en Dragon Ball Multiverse: pri
 - **27ad**: crash fix (a ghost called back mid-assist: BtlObjHit_BuildVolumes), call-back only at rest and 15 s without summons after it; destroyed ghosts do not return while fresh ones remain (60/90 s after); bt3_lychee_memory.txt learns fps per fighters on the field (lychee_field_max=0 means learned) and how long each ghost stands; Cooler U.8 Final Form and Shisame keep Trajes 1-2.
 - **27ae**: freeze fix: EftShotFx_SpawnBodyLines (and the two row effects) stepped bone to bone by `dist / spacing`; a bone far off gave billions of steps. 64 steps at most.
 - **27af**: a squadmate is never stronger than its leader (Xicor 100B beside Towa against Trunks 110MM); the rival reach skips forms Trunks (DBS) never takes (354/358 at 250B, Rage on Trajes 5-7).
+- **27ag**: the round 26 roster (624..808, XXI included) now gets its own health / ki / blast rows (XXI fought with 120000 of his 550000); in a rematch last round's ghosts wait behind the unused ones.
