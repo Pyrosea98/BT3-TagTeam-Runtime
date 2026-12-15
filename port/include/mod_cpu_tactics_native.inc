@@ -144,6 +144,7 @@ typedef struct CtBrain{
  unsigned cbBtn[6];signed char cbCnt[6],cbKind[6],cbGap[6];int cbN,cbStep,cbAt,cbRoute,cbLast;unsigned short cbTry[8],cbOk[8];
  int b1Cd; /* Round 27al: next defensive / healing / power-up Blast 1 */
  int cbCd,supAt,supK,supHp,cbHp,cbDeadline,flankUntil,flankDir,flankCd,relayCd,grpLog; /* 27ap: group play */
+ int mpAt,mpUsed,mpCd; /* 27au: MAX POWER spent on the ultimate */
  int cbForce;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
@@ -1935,10 +1936,28 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    a free CPU joins in with a combo route of its own, so two allies chain on one target. Setting cpu_group_tactics. */
 extern s32 Port_ActorBackTurnedTo(s32,s32);
 static int ct_combo_pick(BtlActJChr *c,int who,int ki);
+/* Round 27au: MAX POWER is spent, not wasted. Logged: 19 charges to MAX POWER and 1 ultimate, because the ultimate
+   only came from a punish window or a combo end inside the few seconds MAX POWER lasts. Now, in MAX POWER and free:
+   the ultimate (ct_super keeps a rush ultimate to 18 units; beyond, a beam or a Blast 2) into a reeling target up
+   close, or at a target in beam range that is not attacking, or after 5 s whatever the moment. Every half second a
+   chance by difficulty (Normal 30%, Hard 45%, Very Hard 70%). A MAX POWER that fades unused is logged. */
+static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
+ CtBrain *s=&sCtB[i];int now=ct_now(),band=ct_band(i),held,good;static const int pct[5]={0,0,30,45,70};
+ (void)g;
+ if(!BtlChar_TestFlag(c,6)){if(s->mpAt&&!s->mpUsed)fprintf(stderr,"bt3: cpu brain: actor%d's MAX POWER faded unused\n",i);s->mpAt=0;s->mpUsed=0;return;}
+ if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;}
+ if(band<2||s->mpUsed||!Port_Setting("cpu_maxpower_ultimates",1)||!ct_due(s->mpCd)||!s->sensed||s->tgt<0||!ct_free(c,i))return;
+ s->mpCd=now+15;held=now-s->mpAt;
+ good=(ct_in_hitstun(s->eAct)&&s->d<=18.0f)||(s->d>=12.0f&&s->d<=70.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_is_down(s->eAct))||held>=150;
+ if(!good||!(held>=150||ct_chance(i,0xC71u,pct[band])))return;
+ if(ct_super(c,i,1)){s->mpUsed=1;
+  fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on the %s (d=%d, target %d%%, %d s in MAX POWER)\n",i,s->supK==0?"ultimate":"Blast 2",(int)s->d,s->eHpPct,held/30);}
+}
 static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),n=BtlChar_GetCount(),a,ally=-1,band=ct_band(i);float *pt,*pa,best=1e9f;BtlActJChr *tc;
  static const int relayPct[5]={0,0,25,45,65},flankPct[5]={0,0,30,55,75};
- if(!Port_Setting("cpu_group_tactics",1)||band<2||!s->sensed||s->tgt<0||s->tgt>=n||s->cbStep<s->cbN)return;
+ if(BtlChar_TestFlag(c,6)&&ct_now()<s->flankUntil)s->flankUntil=0; /* 27au: in MAX POWER the ultimate, not a flank */
+ if(!Port_Setting("cpu_group_tactics",1)||band<2||BtlChar_TestFlag(c,6)||!s->sensed||s->tgt<0||s->tgt>=n||s->cbStep<s->cbN)return;
  tc=BtlChar_Get(s->tgt);pt=tc?(float*)BtlChar_GetPos(tc):0;if(!pt)return;
  for(a=0;a<n&&a<CT_N;a++){BtlActJChr *ac;BtlActJGauge *ag;float dx,dy,dz,d2;
   if(a==i||Port_IsEnemy(i,a))continue;ac=BtlChar_Get(a);if(!ac||BtlChar_IsDead(ac))continue;ag=BtlMember_GetActiveGauge(ac);if(!ag||ag->health<=0)continue;
@@ -2119,6 +2138,7 @@ static void ct_brain_tick(void){
   ct_char_ai(i,c,g,m);
   ct_spacing(i,c,g,m);
   ct_super_eval(i);
+  ct_maxpower(i,c,g);
   ct_group(i,c,g);
   ct_b1(i,c,m);
   ct_economy(i,c,g);

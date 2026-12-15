@@ -265,6 +265,17 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **Remate**: con 3 barras o más y el rival por debajo del 40 %, a más de 35 de distancia, la CPU carga a MAX POWER aunque no tenga el ki lleno, para rematar con el Ultimate.
 - **Tras un colapso por cansancio**: 10 s sin transformarse, haya o no peligro (en el log, dos luchadores colapsaron al 3–6 % de vida y volvieron a subir al instante). Por debajo del 10 % de vida y desgastado (colapso en los últimos 30 s o menos del 60 % de aguante) tampoco se transforma, salvo que le rodeen 3 rivales o más y tenga aguante para ello.
 
+### El MAX POWER se gasta en el Ultimate (27au)
+- **Problema**: en el log hubo 19 cargas a MAX POWER y solo 1 Ultimate. El Ultimate solo salía en un hueco del rival o al final de un combo, y eso rara vez coincidía con los segundos que dura el MAX POWER.
+- **Ahora**: en MAX POWER, con la CPU libre, lanza el Ultimate en uno de estos momentos:
+  - con el rival aturdido y cerca;
+  - con el rival a tiro de rayo (12–70 de distancia) y sin atacar;
+  - siempre, si lleva 5 s en MAX POWER.
+
+  Lo intenta cada medio segundo con una probabilidad según la dificultad: Normal 30 %, Difícil 45 %, Muy Difícil 70 %. Un Ultimate de embestida solo se lanza de cerca; si no está a tiro, usa un Blast 2.
+- **Rodeos**: mientras está en MAX POWER no rodea, para no tapar el Ultimate.
+- **Log**: "spends MAX POWER on the ultimate" y "MAX POWER faded unused". Se cambia con el ajuste `cpu_maxpower_ultimates`.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -316,3 +327,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27ar**: HD replacements decode on a worker thread (the original is drawn until it arrives; `texture_hd_async`); Rage and Naturon Shenron removed from the ghosts; 15 new ghosts (Kid Raditz, Kid Broly, Macki, Flayk, Penne Macareni, Beta 1, Basil doped, Ganos, Dr. Rotta, Saonel, Pirina, Ribrianne, Kale berserk, Quitela, Sidra); Kale berserk and Ribrianne keep their form (no transform, no exhaustion collapse).
 - **27as**: Trunks Super Saiyan (40) Traje 4 (4MM) loads Traje 3's model (normal and damaged); animations, attacks and power stay its own.
 - **27at**: in MAX POWER, safe windows and confirmed combo ends use the ultimate (rush range check kept; logs "Ultimate landed/missed"); MAX POWER is gone for to finish with 3+ stocks against a target under 40% at range over 35; no transformation for 10 s after an exhaustion collapse, nor under 10% health while worn, unless swarmed by 3+ with stamina.
+- **27au**: MAX POWER is spent: in MAX POWER and free, the CPU fires the ultimate into a reeling target up close, at a non-attacking target in beam range, or after 5 s regardless (rush ultimates kept to 18 units; chance per half second 30/45/70% by difficulty; `cpu_maxpower_ultimates`); no flanking in MAX POWER; logs "spends MAX POWER" / "faded unused".
