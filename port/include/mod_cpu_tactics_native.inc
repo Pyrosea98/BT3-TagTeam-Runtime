@@ -405,6 +405,10 @@ static int ct_safe_window(int who,int tgt){
 static int ct_attack(BtlActJChr *c,int who,float d2){
  {BtlActJMember *am=BtlMember_GetActive(c);if(am&&am->chara==277)return 0;} /* round 27: Raichi never attacks */
  BtlActJGauge *g=BtlMember_GetActiveGauge(c);int ki=g?ct_read(g,12):0;
+ if(d2<=15.0f*15.0f&&who<CT_N&&Port_Setting("cpu_expert_combos",1)&&ct_band(who)>=2&&sCtB[who].sensed&&Port_ActorIsGiant(sCtB[who].tgt)
+    &&ct_chance(who,0xA75u,ct_band(who)>=3?60:35)&&ct_hold(who,CT_BTN_RUSH,24,34,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT)){
+  /* Round 27aj: giants take 3-4 light hits through super armour; a charged smash breaks it. */
+  ct_note(who,0x70);return 1;}
  if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);
    /* Round 27ai (SuperCombo BT3 Offense guide): rushing techniques are the core of real combos (Kiai Cannon /
       Blaster Wave cannot be vanished, Heavy Finish staggers, Flying Kick beats Auto-Counter). */
@@ -1492,7 +1496,7 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  else if(la==0x34&&ea!=0x34&&ct_idle_act(ea)&&d<=20.0f)ct_open_window(s,3,18);                         /* whiffed rush dash */
  else if(ea==0xEA&&la!=0xEA)ct_open_window(s,5,30);                                                    /* guard crash */
  else if(em->chara!=s->eChara&&Port_WasActorExhausted(tgt))ct_open_window(s,6,45);                     /* foe collapsed out of a form */
- else if(ea==0x37&&d>35.0f){if(s->winKind!=4||now>=s->winClose)ct_open_window(s,4,45);else s->winClose=now+10;} /* charging far */
+ else if(ea==0x37&&d>(Port_Setting("cpu_expert_punish",1)?15.0f:35.0f)){if(s->winKind!=4||now>=s->winClose)ct_open_window(s,4,45);else s->winClose=now+10;} /* charging (Round 27aj: mid range too) */
  /* learning: which way this opponent evades */
  if(ea!=la){if(ea==0x21||ea==0x1C)s->foeEvade[0]++;else if(ea==0x22||ea==0x1D)s->foeEvade[1]++;else if(ea==0x20||ea==0x1B)s->foeEvade[2]++;else if(ea==0x23)s->foeEvade[3]++;
   for(k=0;k<4;k++)if(s->foeEvade[k]>60){int j;for(j=0;j<4;j++)s->foeEvade[j]/=2;break;}}
@@ -1607,6 +1611,13 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
     fprintf(stderr,"bt3: cpu beam clash: actor%d answers actor%d's beam with slot%d (d=%d, %d%%)\n",i,s->tgt,sl[k2],(int)s->d,pct);
     return;}
   }
+  /* Round 27aj (SuperCombo BT3 Defense; very hard CPU footage): every rush-type Blast 2 crushes a guard, so a
+     rush super coming in close is vanished (ki allowing) or stepped around, never guarded. */
+  if(ea>=0x11B&&ea<=0x120&&s->d<=30.0f&&cid!=277&&Port_Setting("cpu_expert_defense",1)){
+   int v=ki>=CT_KI_RESERVE?ct_pick_vanish(i):-1;s->beamSide^=1;
+   if(!(v>=0&&ct_queue(c,i,v))&&!ct_queue(c,i,s->beamSide?0x1C:0x1D))ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END);
+   fprintf(stderr,"bt3: cpu brain: actor%d slips actor%d's rush super (%s)\n",i,s->tgt,v>=0?"vanish":"side step");
+   s->defenseCd=now+ct_jit(i,0xDF4u,60);return;}
   if(s->d>40.0f){s->beamSide^=1;if(!(ki>=CT_KI_RESERVE&&ct_queue(c,i,s->beamSide?0x21:0x22)))ct_queue(c,i,s->beamSide?0x1C:0x1D);}
   else if(s->d>25.0f){s->beamSide^=1;if(!ct_queue(c,i,s->beamSide?0x1C:0x1D))ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END);}
   else{

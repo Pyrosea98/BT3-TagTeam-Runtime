@@ -168,6 +168,13 @@ Basado en la wiki de SuperCombo de BT3 (Offense, Defense, Miscellaneous), en los
 - **Defensa con poco ki**: un guard crush sin ki deja fatigado. Con poco ki la CPU se aparta de lado más que bloquear (Raichi no cambia).
 - Ajustes para apagarlo: `cpu_expert_combos`, `cpu_expert_punish`, `cpu_expert_defense` (1 por defecto).
 
+### CPU experta, segunda parte: lo que hacen los pros en vídeo (27aj)
+Sacado del análisis de 9 vídeos (KaDazee, Katisaki, final TruKuu vs TGKA, guías de competitivo y de Z-Counter, CPU muy difícil), de la wiki de SuperCombo y de las quejas de jugadores sobre la CPU de Sparking Zero.
+- **Rush supers**: todo B2 de tipo rush rompe la guardia. Si uno viene de cerca, la CPU hace vanish (si tiene ki) o se aparta de lado; ya no se queda en guardia comiéndoselo. Log: "slips actorN's rush super".
+- **Cortar la carga**: un rival cargando ki a media distancia (no solo lejos) ya es una apertura: la CPU entra a castigar o le lanza el B2. Antes solo lo hacía a más de 35 de distancia, y los jugadores explotan que la CPU "mire mientras cargas".
+- **Super armor**: contra un gigante, la CPU abre con un golpe cargado en vez de golpes ligeros que absorbe (Normal 35 %, Difícil y Muy Difícil 60 %).
+- Se apaga con los mismos ajustes de la 27ai (`cpu_expert_defense`, `cpu_expert_punish`, `cpu_expert_combos`).
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -209,3 +216,4 @@ Basado en la wiki de SuperCombo de BT3 (Offense, Defense, Miscellaneous), en los
 - **27ag**: the round 26 roster (624..808, XXI included) now gets its own health / ki / blast rows (XXI fought with 120000 of his 550000); in a rematch last round's ghosts wait behind the unused ones.
 - **27ah**: the learned field cap no longer sticks at the largest size measured (Raichi vs 4 got one ghost); an outnumbered owner always gets enough ghosts to even the sides plus one (up to 3), the field stretched 2 over the cap at most; the opening wave evens the sides; the slow-game cut keeps the parity.
 - **27ai**: expert CPU from the SuperCombo BT3 guides and the logs: a rush string that lands is hit-confirmed into a rushing technique (Normal 20 %, Hard 45 %, Very Hard 60 %); a guard crash, a foe collapsing out of a form or charging ki far away is punished with a Blast 2 (35/65/90 %, beams only from range); with little ki the CPU sidesteps instead of guarding into a guard crush and fatigue. Settings cpu_expert_combos / cpu_expert_punish / cpu_expert_defense.
+- **27aj**: from 9 analysed pro / very hard CPU videos: a rush super coming in close is vanished or side-stepped (rush Blast 2s crush any guard); a foe charging ki at mid range is an opening too (not only past 35); against a giant the CPU opens with a charged smash instead of light hits its super armour absorbs.
