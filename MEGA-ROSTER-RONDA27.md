@@ -225,6 +225,17 @@ Revisado con las dos peleas del log.
 - B2 según el momento: de cerca uno de rush, de lejos un rayo; para rematar el más fuerte; si no, uno que le deje ki para defenderse. Y aprende en la pelea cuál conecta (log "cpu super: ... landed / missed").
 - Fin del sube-baja de formas (el log tenía 6>5>6>5 cuatro veces): tras bajar por cansancio espera 15 s, luego 30 s y 60 s, y hasta tener el 60 % de aguante.
 
+### Lentitud: texturas HD; combos que ahora sí entran; relevos (27ao)
+Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
+
+**Lentitud**: el detector apuntó 200 frames lentos (45-190 ms) solo en el arranque, los menús y la primera pelea, y **ninguno era de cráteres**. La causa son las texturas HD. La caché de texturas de la tarjeta gráfica tira lo que no se dibuja en 2 s, y cada vez que una textura HD volvía a hacer falta (las chispas de un golpe fuerte, el modelo de una transformación, un retrato) se releía y descomprimía su PNG del disco en ese mismo frame. Además, el auto-HD guardaba como PNG cada textura nueva de los luchadores (unas 350 por sesión) también en mitad del frame. Ahora:
+- las texturas HD descomprimidas se quedan en RAM (1 GB, ajuste `texture_hd_cache_mb`; 0 = como antes);
+- los PNG del auto-HD se escriben en un hilo aparte.
+
+**Combos**: de 16 rutas empezadas, 16 se cortaban en el paso 1. La comprobación de "le estoy dando" se hacía justo al acabar los golpes, cuando el personaje aún se estaba acercando. Ahora espera hasta 20 frames, también vale que el rival haya perdido vida, y desde la IA del juego solo arranca de muy cerca.
+
+**Relevos** (equipos con reservas): en Difícil y Muy Difícil cambia en naranja (menos del 45 % de vida) a un compañero sano. Y una forma que va a colapsar (menos del 15 % de aguante) cede el sitio a un compañero en vez de perderse. En las peleas de todos a la vez siguen la escolta, la intercepción, el rescate y el objetivo por amenaza de siempre.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -270,3 +281,4 @@ Revisado con las dos peleas del log.
 - **27ak**: located in the decomp the per-fighter defence windows (BtlMove_UpdateDefenseTimers: guard press opens a 4/3/2-frame vanish window by health, UP+RUSH a 1-frame Z-Counter) and BtlHit_IsFromBehind. A CPU defender now reads an incoming attack at impact and may vanish or Z-Counter (Very Hard 30/20 %, Hard 20/12, Normal 10/6; never without ki, never from behind, less on low health, one read per attack); it does not guard a hit from behind; a target showing its back up close opens a punish window. Setting cpu_expert_counters.
 - **27al/27am**: expert combo routes run step by step with hit-confirm (rush > rushing technique, Lift Strike > air combo, Ground Slash > Dragon Tornado, full power smash > Dragon Smash, technique > second rush, Heavy Finish > Blast 2), weighted by difficulty / giants / what landed this fight; the Auto-Counter / Sonic Sway stance (actions 0x67..0x69) with ki to spare; Blast 1 by kind (evasion before the exchange, healing at range, power-up for the push) from the skill ids; a blast stock kept for them before MAX POWER; a form memory (bt3_form_memory.txt, seeded from the logs) that prefers, among forms that beat the threat, the one that collapses less.
 - **27an**: crater commits no longer stall (exact uniform-grid edge search and cached scar bounds in the soft-float wall builder, identical output, ~2-2.7x faster; `bt3: hitch:` log for frames over 45 ms); combo routes also start from the game AI's own close rushes; two longer routes; Blast 2 chosen by range / finish / ki left and by what landed this fight; no form yo-yo after a stamina step-down.
+- **27ao**: the slowdowns were HD textures, not craters (hitch log: 200 slow frames, 0 crater work): decoded replacements stay in a RAM cache (`texture_hd_cache_mb`, 1024) instead of being re-read and decoded whenever the 2 s GPU texture cache let them go, and the auto-HD PNG dumps go to a worker thread; combo hit-confirm waits up to 20 ticks and also accepts damage dealt (16/16 routes were dropped at step 1), native combo start only within 9 units; tag rotation at orange (Hard+) and a hand-over before a form collapse when the fighter has reserve members.

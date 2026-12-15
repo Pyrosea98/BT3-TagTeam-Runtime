@@ -90,6 +90,38 @@ int TexPack_AutoHD(void) {
     }
     return sAuto;
 }
+/* Round 27an: the PNGs are written by a worker thread, not inside the frame that met the texture (a fight met ~350
+   new fighter textures, each one a PNG encode in the middle of a frame). A file is written beside the folder and
+   renamed into it, so the upscaler never sees half a file. A full queue (256) writes in place, as before. */
+typedef struct {char file[160];uint32_t *px;uint32_t w,h;} TpDumpJob;
+#define TP_DUMP_Q 256
+static TpDumpJob sDq[TP_DUMP_Q];static int sDqHead,sDqTail,sDqState;static SDL_Mutex *sDqLock;static SDL_Condition *sDqWake;
+static SDL_AtomicInt sDqBusy;
+static void dump_write(const char *file,uint32_t *px,uint32_t w,uint32_t h){
+    char tmp[200];SDL_Surface *surface=SDL_CreateSurfaceFrom((int)w,(int)h,SDL_PIXELFORMAT_RGBA32,(void *)px,(int)w*4);
+    if(surface==NULL)return;
+    snprintf(tmp,sizeof(tmp),"textures_dump/%s.tmp",file+sizeof("textures_dump/pending/")-1);
+    if(SDL_SavePNG(surface,tmp)){if(!SDL_RenamePath(tmp,file))SDL_RemovePath(tmp);}
+    SDL_DestroySurface(surface);}
+static int SDLCALL dump_worker(void *unused){
+    (void)unused;
+    for(;;){TpDumpJob j;
+        SDL_LockMutex(sDqLock);while(sDqHead==sDqTail)SDL_WaitCondition(sDqWake,sDqLock);
+        j=sDq[sDqTail];sDqTail=(sDqTail+1)%TP_DUMP_Q;SDL_UnlockMutex(sDqLock);
+        dump_write(j.file,j.px,j.w,j.h);free(j.px);SDL_AddAtomicInt(&sDqBusy,-1);}
+    return 0;}
+static int dump_queue(const char *file,const uint32_t *rgba,uint32_t w,uint32_t h){
+    uint32_t *px;int next;
+    if(sDqState==0){sDqLock=SDL_CreateMutex();sDqWake=SDL_CreateCondition();
+        sDqState=(sDqLock&&sDqWake&&SDL_CreateThread(dump_worker,"bt3-texdump",NULL))?1:-1;}
+    if(sDqState<0)return 0;
+    px=malloc((size_t)w*h*4);if(px==NULL)return 0;memcpy(px,rgba,(size_t)w*h*4);
+    SDL_LockMutex(sDqLock);next=(sDqHead+1)%TP_DUMP_Q;
+    if(next==sDqTail){SDL_UnlockMutex(sDqLock);free(px);return 0;}
+    snprintf(sDq[sDqHead].file,sizeof(sDq[sDqHead].file),"%s",file);sDq[sDqHead].px=px;sDq[sDqHead].w=w;sDq[sDqHead].h=h;sDqHead=next;
+    SDL_AddAtomicInt(&sDqBusy,1);SDL_SignalCondition(sDqWake);SDL_UnlockMutex(sDqLock);return 1;}
+/* At exit, before the files are handed to the upscaler: up to 3 s for the queue to empty. */
+static void dump_flush(void){int n;for(n=0;n<300&&sDqState>0&&SDL_GetAtomicInt(&sDqBusy)>0;n++)SDL_Delay(10);}
 /* Writes textures_dump/pending/<name>.png once (not when it is waiting or already upscaled). The pixels are the GS's
    own (alpha 0x80 = opaque), the form a pack's replacements take too. */
 void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h) {
@@ -105,6 +137,7 @@ void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h) {
     snprintf(file, sizeof(file), "textures_dump/pending/%s.png", sLastName);
     if (path_exists(file)) { return; }
     SDL_CreateDirectory("textures_dump/pending");
+    if (dump_queue(file, rgba, w, h)) { return; }
     surface = SDL_CreateSurfaceFrom((int)w, (int)h, SDL_PIXELFORMAT_RGBA32, (void *)rgba, (int)w * 4);
     if (surface != NULL) {
         SDL_SavePNG(surface, file);
@@ -143,6 +176,7 @@ static void autohd_run(void) {
     if (!TexPack_AutoHD()) {
         return;
     }
+    dump_flush();
 #ifdef _WIN32
     /* The updater script next to the upscaler (scripts/roster_hd/actualizar_hd.ps1) does this and more: it also
        makes HD the textures of game files added or changed since its last run (a new character). */
@@ -450,7 +484,41 @@ static int load_png(const char *path, TexPackImage *img) {
     return 1;
 }
 
+static int tp_load_disk(const char *path, TexPackImage *img);
+/* Round 27an: decoded replacements kept in memory (setting texture_hd_cache_mb, default 1024; 0 = off; the least
+   recently used goes first). The renderer's texture cache drops what was not drawn for 2 s, and each return of such
+   a texture (a strong hit's sparks, a form's model, a portrait) read and decoded its file again inside that frame:
+   the slowdowns on strong hits. A cached image is lent: img->file stays NULL, so TexPack_Free leaves it alone, and
+   nothing is dropped from the cache before the renderer has copied it (it copies right after the load). */
+#define TP_CACHE_N 4096
+typedef struct {uint64_t key;uint8_t *file;size_t size,off[TEXPACK_MAX_LEVELS];uint32_t w,h,bytes[TEXPACK_MAX_LEVELS],last;int format,levels;} TpCache;
+#define sClockAge(t) (sTpcClock-(t))
+static TpCache sTpc[TP_CACHE_N];static size_t sTpcBytes;static uint32_t sTpcClock;static int sTpcMb=-1;static unsigned sTpcHits,sTpcMiss;
+static void tpc_drop(TpCache *e){SDL_free(e->file);sTpcBytes-=e->size;memset(e,0,sizeof(*e));}
+static void tpc_lend(TpCache *e,TexPackImage *img){int l;memset(img,0,sizeof(*img));img->w=e->w;img->h=e->h;img->format=e->format;img->levels=e->levels;
+    for(l=0;l<e->levels;l++){img->data[l]=e->file+e->off[l];img->bytes[l]=e->bytes[l];}e->last=++sTpcClock;}
 int TexPack_Load(const char *path, TexPackImage *img) {
+    uint64_t key;size_t sz,cap;int i,slot=-1,l;
+    if(sTpcMb<0){sTpcMb=Port_Setting("texture_hd_cache_mb",1024);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}
+    if(sTpcMb==0)return tp_load_disk(path,img);
+    key=XXH3_64bits(path,strlen(path))|1;
+    for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key){tpc_lend(&sTpc[i],img);sTpcHits++;return 1;}
+    if(!tp_load_disk(path,img))return 0;
+    sTpcMiss++;
+    if((sTpcMiss&255)==0)fprintf(stderr,"texpack: memory cache %u MB, %u hits, %u decoded\n",(unsigned)(sTpcBytes>>20),sTpcHits,sTpcMiss);
+    if(img->file==NULL||img->levels<=0)return 1;
+    sz=(size_t)(img->data[img->levels-1]-img->file)+img->bytes[img->levels-1];cap=(size_t)sTpcMb<<20;
+    if(sz>cap/4)return 1;
+    for(;;){int lru=-1;uint32_t age=0;
+        if(sTpcBytes+sz<=cap){for(i=0;i<TP_CACHE_N&&slot<0;i++)if(!sTpc[i].key)slot=i;if(slot>=0)break;}
+        for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key&&(lru<0||sClockAge(sTpc[i].last)>age)){lru=i;age=sClockAge(sTpc[i].last);}
+        if(lru<0)return 1;tpc_drop(&sTpc[lru]);}
+    {TpCache *e=&sTpc[slot];e->key=key;e->file=img->file;e->size=sz;e->w=img->w;e->h=img->h;e->format=img->format;e->levels=img->levels;
+     for(l=0;l<img->levels;l++){e->off[l]=(size_t)(img->data[l]-img->file);e->bytes[l]=img->bytes[l];}
+     sTpcBytes+=sz;tpc_lend(e,img);}
+    return 1;
+}
+static int tp_load_disk(const char *path, TexPackImage *img) {
     size_t size = 0;
     uint8_t *f;
     uint32_t w, h, mips, flags, fourcc, bpp, blk, at = 128, level;

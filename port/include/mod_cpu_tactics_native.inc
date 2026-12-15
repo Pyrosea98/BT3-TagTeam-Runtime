@@ -143,7 +143,7 @@ typedef struct CtBrain{
     out while the target is in hitstun (hit-confirm). Tries / landings per route teach which routes work. */
  unsigned cbBtn[6];signed char cbCnt[6],cbKind[6],cbGap[6];int cbN,cbStep,cbAt,cbRoute,cbLast;unsigned short cbTry[8],cbOk[8];
  int b1Cd; /* Round 27al: next defensive / healing / power-up Blast 1 */
- int cbCd,supAt,supK,supHp;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
+ int cbCd,supAt,supK,supHp,cbHp,cbDeadline;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
  int backSeen,counterAt[2]; /* Round 27ak: target's back seen last tick; last impact read (vanish, Z-Counter) */
@@ -348,12 +348,17 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
  int k;BtlActJChr *fe;
  if(s->cbStep>=s->cbN||s->holdButtons||s->press)return;
  k=s->cbStep;
- if(!s->cbAt){s->cbAt=now+s->cbGap[k];if(!s->cbAt)s->cbAt=1;}
+ if(!s->cbAt){s->cbAt=now+s->cbGap[k];if(!s->cbAt)s->cbAt=1;s->cbDeadline=s->cbAt+20;}
  if(now<s->cbAt)return;
+ /* Round 27ao (logs: 16 routes started, 16 dropped at step 1): the confirm was read the tick the presses ended, while
+    the fighter was often still closing in. It now waits up to 20 ticks, and the target losing health since the last
+    step confirms as well as a hit reaction. */
+ if(k>0){BtlActJGauge *fg;int conf;fe=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;fg=fe?BtlMember_GetActiveGauge(fe):0;
+  conf=fe&&fg&&!BtlChar_IsDead(fe)&&(ct_in_hitstun(BtlAct_GetCurrent(fe))||fg->health<s->cbHp);
+  if(!conf){if(fe&&fg&&!BtlChar_IsDead(fe)&&now<s->cbDeadline)return;
+   fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm)\n",who,kCbName[s->cbRoute&7],k);s->cbN=s->cbStep=0;s->cbAt=0;return;}
+  s->cbHp=fg->health;}
  s->cbAt=0;s->cbStep++;
- if(k>0){fe=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;
-  if(!fe||BtlChar_IsDead(fe)||!ct_in_hitstun(BtlAct_GetCurrent(fe))){
-   fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm)\n",who,kCbName[s->cbRoute&7],k);s->cbN=s->cbStep=0;return;}}
  switch(s->cbKind[k]){
   case CB_PRESS:s->press=s->cbBtn[k];s->pressStart=now;s->pressEnd=now+s->cbCnt[k]*2;break;
   case CB_HOLD:s->holdButtons=s->cbBtn[k];s->holdStart=now;s->holdUntil=now+s->cbCnt[k];s->holdFlags=CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT;
@@ -368,7 +373,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
 static int ct_combo_pick(BtlActJChr *c,int who,int ki);
 static int ct_combo_native(int who,CtBrain *s){
  BtlActJChr *c;BtlActJGauge *g;int now=ct_now(),act;
- if(now<s->cbCd||!s->sensed||s->d>14.0f||ct_band(who)<2)return 0;
+ if(now<s->cbCd||!s->sensed||s->d>9.0f||ct_band(who)<2)return 0; /* Round 27ao: from 14, a rush begun that far is still a dash */
  if(!Port_Setting("cpu_expert_combos",1)||!Port_Setting("cpu_input_hold",1)||!ct_gate()||Port_TargetHuman(who))return 0;
  c=BtlChar_Get(who);g=c?BtlMember_GetActiveGauge(c):0;
  if(!c||!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(who))return 0;
@@ -483,6 +488,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   default:ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,0);ct_cb_add(s,CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,4,CB_PRESS,8);break;
  }
  s->cbRoute=k;s->cbLast=k;if(s->cbTry[k]<60000)s->cbTry[k]++;
+ {BtlActJChr *fe=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;s->cbHp=fg?fg->health:0;}
  ct_note(who,0x70);
  fprintf(stderr,"bt3: cpu combo: actor%d starts %s\n",who,kCbName[k]);
  return 1;
@@ -1964,6 +1970,11 @@ static void ct_smart_tag(int i,BtlActJChr *c,BtlActJMember *m){
   if(!tm||!tg||tm==am||tm->chara<0||tg->health<=0)continue;tMax=ct_read(tg,4);if(tMax<=0)continue;
   pct=(int)((long long)tg->health*100/tMax);p=Port_CharaPowerValue(tm->chara,tm->costume);
   if(s->hpPct<35){if(pct>60&&pct>bestPct){bestPct=pct;want=n;}}
+  /* Round 27ao (team play guides: rotate at orange, not red): Hard and up tag a fresh partner in below 45% health,
+     and a draining form about to collapse (under 15% stamina) hands over to a partner instead of losing the form. */
+  else if(Port_Setting("cpu_team_rotation",1)&&ct_band(i)>=3&&s->hpPct<45&&s->plan!=3&&pct>=70&&pct>bestPct){bestPct=pct;want=n;}
+  else if(Port_Setting("cpu_team_rotation",1)&&ct_band(i)>=2&&s->plan!=3&&Port_FormDrainActive(i)&&Port_FormStaminaOf(i)>=0&&Port_FormStaminaOf(i)<15000
+          &&pct>=50&&pct>bestPct){bestPct=pct;want=n;}
   else if(!ct_due(s->enemyTfUntil)&&enPow>0&&myPow>0&&pct>=40&&p*10>=myPow*13&&p>bestPow&&s->hpPct<=s->eHpPct+10){bestPow=p;want=n;}
  }
  if(want>=0&&BtlMember_SetSwitchTarget(c,want)&&BtlAct_QueueSwitch(c)){s->tagCd=now+ct_jit(i,0x7A61u,600);s->enemyTfUntil=0;fprintf(stderr,"bt3: cpu brain: actor%d tags member%d in (%s)\n",i,want,s->hpPct<35?"hurt":"counter-pick");}
