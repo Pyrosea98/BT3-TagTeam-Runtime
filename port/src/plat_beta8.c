@@ -412,6 +412,12 @@ int Port_Beta8HudCostume(int chara, int costume) {
 
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
+    /* Round 27as: Trunks Super Saiyan (40) Traje 4 (4MM) wears Traje 3's model; only the model (kind 0), the rest is
+       its own. Whatever Traje 3 loads (a routed file or the stock one), Traje 4 loads the same. */
+    if (chara == 40 && costume == 3 && kind == 0) {
+        int t3 = Port_Beta8FileId(40, 2, damaged, 0);
+        return t3 >= 0 ? t3 : 40 * 10 + 2 + 0x590 + (damaged ? 4 : 0);
+    }
     costume = b8_model_costume_premap(chara, costume);
     if (chara == 727) { chara = 96; costume = 0; }
     if (chara == 277) costume = 0; /* round 27: Raichi's six versions share the model */ /* round 27: Mecha Freezer (100%) = the stock model */

@@ -257,6 +257,9 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **Fantasmas nuevos**: Kid Raditz, Kid Broly, Macki, Flayk y Penne Macareni (nivel 1); Beta 1, Basil dopado, Ganos y Dr. Rotta (nivel 2; Rotta también es favorito de XXI); Saonel, Pirina y Ribrianne (nivel 3); Kale Descontrolada, la Saiyajin Legendaria de 500B (nivel 5); Quitela y Sidra (nivel 6). Sin gigantes ni héroes.
 - **Forma fija**: Kale Descontrolada y Ribrianne no se transforman ni se destransforman, tampoco por cansancio.
 
+### Trunks Super Saiyan traje 4 con el modelo del traje 3 (27as)
+- Trunks Super Saiyan (40) traje 4 (4MM) usa el modelo del traje 3, tanto el normal como el dañado. Las animaciones, los ataques y la potencia (4MM) siguen siendo los suyos.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -306,3 +309,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27ap**: group play (flank around a target an ally holds, then combo its back; relay into an ally's combo on a reeling target; `cpu_group_tactics`); a pending transformation gives up after 6 starts that did not land; no urgent re-climb into a just-left draining form under 40% stamina; HD cache sized to RAM/8 (max 3 GB); the first 300 slow frames are always broken down in the log.
 - **27aq**: crash after a super fixed at its cause (VRAM filled by HD textures: GPU texture budget `gpu_texture_budget_mb` 1536 and HD side cap `texture_hd_max_size` 512); slow-frame report now splits game time (file reads, CPU brain, CPU input, ghosts); scene-freeze watchdog (log 10 s, release 25 s); Mecha Frieza 100% (727) uses the stock portraits instead of the slot's old Dinodroid ones; a parked/fused owner no longer freezes its shots in mid-air (Raichi ghosts); flank spirals in with more time.
 - **27ar**: HD replacements decode on a worker thread (the original is drawn until it arrives; `texture_hd_async`); Rage and Naturon Shenron removed from the ghosts; 15 new ghosts (Kid Raditz, Kid Broly, Macki, Flayk, Penne Macareni, Beta 1, Basil doped, Ganos, Dr. Rotta, Saonel, Pirina, Ribrianne, Kale berserk, Quitela, Sidra); Kale berserk and Ribrianne keep their form (no transform, no exhaustion collapse).
+- **27as**: Trunks Super Saiyan (40) Traje 4 (4MM) loads Traje 3's model (normal and damaged); animations, attacks and power stay its own.
