@@ -419,7 +419,22 @@ int Port_PowerArmorStopsDamage(int by, int at) {
 }
 
 /* Shared by body, grab, blast and technique contact paths. Actor indices, not team/view indices. */
-int Port_PowerArmorTier(int by,int at){
+static int pa_tier_base(int by,int at);
+/* Round 29: a CPU awakened under a siege (mod_cpu_tactics_native.inc) has super armour (tier 2) for half a second */
+int Port_PowerArmorTier(int by,int at){extern int Port_CpuSiegeArmor(int);int t=pa_tier_base(by,at);
+ if(t<2&&by!=at&&by>=0&&at>=0&&at<BtlChar_GetCount()&&Port_CpuSiegeArmor(at))t=2;return t;}
+/* Round 29 (K): the stronger fighter sends the weaker one flying further: x2 when the attacker has armour against the
+   defender (tiers 1-2), x4 with super armour (3-4). Body hits only; never online, in replays or in scripted fights.
+   Read once by the blown-away actions (btl_act_a.c, Port_KnockbackTake). */
+static float sKbMul[16];
+static void pa_knock_note(int by,int at,int react){extern int Port_Setting(const char*,int),Port_ScenarioActive(void);int t;float m=1.0f;
+ if(at<0||at>=16)return;
+ if(react!=2&&Port_Setting("power_gap_knockback",1)&&!Port_ScenarioActive()){t=Port_PowerArmorTier(at,by);
+  if(t>=3)m=(float)Port_Setting("power_gap_knockback_super",4);else if(t>=1)m=(float)Port_Setting("power_gap_knockback_armor",2);
+  if(m<1.0f)m=1.0f;if(m>6.0f)m=6.0f;}
+ sKbMul[at]=m;}
+float Port_KnockbackTake(int at){float m;if(at<0||at>=16)return 1.0f;m=sKbMul[at];sKbMul[at]=0.0f;return m>=1.0f?m:1.0f;}
+static int pa_tier_base(int by,int at){
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int),Port_SequencePartner(int);
  extern long long Port_CharaPowerValue(int,int),Port_ActorEffectivePower(int);extern int Port_StoryActorPower(int,int);
  HitChr *atk,*def;HitMember *a,*d;long long ap,dp,eap,edp;int eraA,eraD;
@@ -1630,6 +1645,9 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
 #endif
     def->react.reaction = react;
+#ifdef PORT
+    pa_knock_note(atk->player, def->player, react);
+#endif
 #ifdef PORT
     Port_GrabRecoil(atk->player, def->player, react, BtlAtk_GetPushOnHit(atk));
 #endif

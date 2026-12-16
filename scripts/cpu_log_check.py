@@ -43,6 +43,20 @@ def metrics(f):
     m['hitches']=c(f,r'bt3: hitch:'); m['reports']=c(f,r'cpu report: actor')
     low=[int(x) for l in f for x in re.findall(r'\(low ki (\d+)\)',l)]
     m['max low-ki skips (report)']=max(low) if low else '-'
+    # Round 29
+    m['form changes']=c(f,r'cpu brain: actor\d+ transforms|bt3: form show:'); m['stamina step-downs']=c(f,r'cpu stamina: actor\d+ drops one tier')
+    fs=[int(x) for l in f for x in re.findall(r'form show: actor\d+ -> -?\d+ after (\d+) frames',l)]
+    m['form show frames avg / max']='%d / %d'%(sum(fs)//len(fs),max(fs)) if fs else '-'
+    m['form show fast']=c(f,r'form show:.*\(fast')
+    m['sieges / awakens / free vanish / out']='%d / %d / %d / %d'%(c(f,r'cpu siege: actor\d+ besieged'),c(f,r'cpu siege: actor\d+ awakens'),c(f,r'slips the swarm with a free vanish'),c(f,r'is out of the swarm'))
+    m['Blast 2 held (token)']=c(f,r'holds its Blast 2')
+    m['gap evades (log, first 20 per actor)']=c(f,r'cpu evade:'); m['learn skips (log)']=c(f,r'cpu learn:')
+    def rep(k):
+        v=[int(x) for l in f for x in re.findall(k+r' (\d+)',l) if 'cpu report:' in l]
+        return sum(v) if v else '-'
+    m['tank skips (report)']=rep('tank-skips'); m['armour respect (report)']=rep('armour-respect')
+    m['reeling Blast 2']=c(f,r'fires a Blast 2 at actor\d+ reeling'); m['flank/relay']=c(f,r'cpu group:|flank|relay')
+    m['fight ends reported']=c(f,r'cpu report: ---- end of fight')
     return m
 def main(paths):
     fights=[]

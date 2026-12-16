@@ -769,6 +769,9 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
     }
     if (phase == 1) {
         waiting = 0;
+#ifdef PORT
+        chr->work[10]++; /* Round 29: frames since the transformation started (work[11]: paid on the fast path) */
+#endif
         if (chr->actionFrame == 1) {
             BtlCharSnd_PlayCommon(chr, 0x54);
             BtlChar_PlayVoice(chr, 0xE);
@@ -778,6 +781,21 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
         }
         switch (BtlAnim_GetId(chr)) {
         case 0x177:
+#ifdef PORT
+            /* Round 29 (T2): a form already in memory (a repeat, a step-down) skips the rest of the lead-in after
+               12 frames: the cost is paid and the model swapped exactly as the loop below does, once. */
+            {
+                extern int Port_TransformFastOk(int player);
+                if (chr->work[10] >= 12 && !chr->work[11] && Port_TransformFastOk(chr->player) &&
+                    BtlChange_IsLoadedFor(chr->player)) {
+                    chr->work[11] = 1;
+                    BtlAnim_Request(chr, 0x179, 0.0f);
+                    BtlMember_SubBlast(chr, Port_EggTransformPay(chr, chr->form.cost));
+                    BtlChange_SetReady(chr->player);
+                    break;
+                }
+            }
+#endif
             if (BtlAnim_Advance(chr, 0)) {
                 BtlAnim_RequestSubToMain(chr);
             }
@@ -788,6 +806,11 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
             BtlAnim_AdvanceLoop(chr, 0);
             waiting = 1;
             BtlActChange_PushBack(chr);
+#ifdef PORT
+            if (chr->work[11]) {
+                break; /* (paid on the fast path) */
+            }
+#endif
             if (BtlChange_IsLoadedFor(chr->player)) {
                 BtlAnim_Request(chr, 0x179, 0.0f);
                 BtlMember_SubBlast(chr,
@@ -802,6 +825,12 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
             break;
         case 0x179:
             if (BtlAnim_IsNew(chr)) {
+#ifdef PORT
+                {
+                    extern void Port_FormShowLog(int player, int frames, int fast);
+                    Port_FormShowLog(chr->player, chr->work[10], chr->work[11]);
+                }
+#endif
                 BtlChange_SetDone(chr->player);
                 BtlChar_SetFlag(chr, 0xF5);
                 BtlChar_SetFlag(chr, 0x55);

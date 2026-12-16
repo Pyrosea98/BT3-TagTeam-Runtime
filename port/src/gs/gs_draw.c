@@ -144,6 +144,10 @@ static Tex sTex[MAX_TEX];
    Over budget, the same sweep runs (at most once a frame): what was not drawn for 2 s goes. */
 /* Round 27ar: an entry drawn with the original while its replacement decodes: once that is in memory the entry
    goes stale (a TEX0 no texture has) and the next lookup makes the HD one; the stale one is swept like any other. */
+/* Round 29 (T4): the per-frame budget of HD uploads (texpack_upload_per_frame, 0 = no limit) */
+static int hd_upload_deferred(void){static unsigned frame=~0u;static int used,cap=-1,capAt;
+    if(frame!=gGsFrame){frame=gGsFrame;used=0;if(cap<0||gGsFrame-capAt>=300u){cap=Port_Setting("texpack_upload_per_frame",0);capAt=gGsFrame;}}
+    if(cap<=0)return 0;if(used>=cap)return 1;used++;return 0;}
 static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
     if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
 static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
@@ -378,6 +382,7 @@ static GsTex texture_get(int ctx) {
     uint64_t tex_t0;
     TexPackImage pack;
     uint64_t hdKey = 0; /* round 27ar */
+    int hdDefer = 0;    /* round 29 */
     uint32_t packMaxAlpha = 255, rw = tw, rh = th;
     int packFormat = GS_TEXFMT_RGBA8, replaced = 0, menuText = 0, sharedText = 0, battleText = 0;
 
@@ -472,6 +477,14 @@ static GsTex texture_get(int ctx) {
         if (!sTexPackOn) { path = NULL; } /* dumping only */
         if (path != NULL && TexPack_LoadAsync(path, &pack, &hdKey)) {
             packFormat = pack.format & 3;
+            /* Round 29 (T4): texpack_upload_per_frame N > 0 sends at most N HD replacements to the GPU per frame
+               (a transformation brings dozens at once: the frame that submits them hitched 12..105 ms). The rest
+               show their original pixels this frame and are retried from the next (hdGen one behind). */
+            if (hd_upload_deferred()) {
+                TexPack_Free(&pack);
+                hdKey = TexPack_KeyOf(path);
+                hdDefer = 1;
+            } else
             if (sBackend->texSlotsLeft() >= pack.levels) {
                 replaced = 1;
                 gGpuTexReplaced++;
@@ -613,7 +626,7 @@ static GsTex texture_get(int ctx) {
     t->rh = rh;
     t->amax = replaced ? packMaxAlpha : 255u;
     t->hdKey = replaced ? 0 : hdKey;
-    t->hdGen = t->hdKey ? TexPack_AsyncGen() : 0;
+    t->hdGen = t->hdKey ? TexPack_AsyncGen() - (hdDefer ? 1u : 0u) : 0;
     {uint32_t b = 0; int l; if (replaced) { for (l = 0; l < pack.levels; l++) b += pack.bytes[l]; } else b = rw * rh * 4; t->bytes = b; sTexBytes += b;}
     return t->tex;
 }

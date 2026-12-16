@@ -1,0 +1,269 @@
+# Ronda 29: notas para el autor
+
+*English summary at the end.*
+
+Este documento cuenta qué se hizo hoy (16-12-2026), por qué, y cómo comprobarlo o desactivarlo.
+
+- Rama: `feature/mega-roster-b8-b25`.
+- Todo va detrás de ajustes de `bt3_settings.txt`, y cada ajuste se puede apagar sin recompilar.
+- Nada de esto se aplica en línea ni en las repeticiones.
+- Lo nuevo que toca el motor tampoco se aplica en peleas con guion (historia o escenarios).
+
+## 1. De dónde sale esta ronda
+
+Partimos de tres combates tag de prueba jugados con la Ronda 28c:
+
+- Freezer contra 5;
+- dos peleas de XXI.
+
+Su `game.log` se analizó con `scripts/cpu_log_check.py`.
+
+**Lo que ya funcionaba (y se mantiene):**
+- Cero recargas de ki falsas.
+- El MAX POWER perdido bajó del 62 % al 19 %.
+- Las entradas al MAX POWER tienen ki para el Ultimate.
+- Los combos cortados en el primer golpe bajaron al 13 %.
+- Se usan las dos ranuras de Blast 1.
+
+**Lo que fallaba:**
+
+| Problema | Lo que mostró el log | Causa |
+|---|---|---|
+| Freezer acosado por todo el equipo rival | 41 flanqueos y 22 relevos sobre él. 83 lecturas de defensa perdidas por falta de ki. | Gastaba ki en leer golpes de rivales que, por la armadura de poder, ni siquiera podían hacerle retroceder. A la vez, todos los aliados del otro bando se sumaban al combo. |
+| Demasiadas transformaciones | 29 cambios de forma en una pelea. | La CPU bajaba de SSJ a base por aguante (al 25–35 %) y volvía a subir. Era un ciclo. |
+| Transformaciones largas | Formas 590/591/595: unos 180–200 frames hasta el cambio de modelo. Bardock: 70–135. | Toda la pelea se congelaba durante cada transformación, también con más de dos luchadores. |
+| Blast 2 a rivales tambaleándose | 10 de 29 acertados. | Se lanzaban desde hasta 60 unidades. |
+| Combos según lo que hacía el rival | Rival aturdido: 71 % acertados. Rival atacando: 29 %. Rival lanzando ki: 0 de 3. | No había aprendizaje por situación. |
+| Informe de fin de pelea | No salía al acabar. | El cerebro de la CPU deja de ejecutarse en el KO (estado de combate 4), antes de los 3 s que esperaba el informe. |
+
+Además, la comunidad del Discord pidió dos cosas:
+- esquivas rápidas para quien no puede aguantar golpes, **solo cuando hay diferencia de poder**;
+- **mandar a volar** al rival: x2 con armadura y x4 con súper armadura.
+
+## 2. Qué se cambió
+
+### Tanda 1: cerebro de la CPU (`port/include/mod_cpu_tactics_native.inc`)
+
+**I. Informe al KO**
+- `Port_CpuTacticsTick` escribe el informe en cuanto el combate pasa al estado 4 o posterior.
+- El informe sigue saliendo una sola vez por pelea.
+- La línea del informe gana estos contadores: `siege`, `awakens`, `exits`, `tank-skips`, `gap-evades`, `clean`, `learn-skips`, `armour-respect` y `step-downs`.
+
+**T1. Menos bajadas voluntarias de forma**
+- Las formas del primer nivel de su familia (SSJ1 y equivalentes) solo bajan voluntariamente:
+  - al 15 % de aguante (`cpu_stepdown_ssj1_pct`);
+  - al 8 % si hay un rival a menos de 30;
+  - y como máximo 2 veces por pelea (`cpu_stepdown_max`).
+- SSJ3 y las formas fuertes siguen bajando al 35 %, como se decidió en la Ronda 17.
+- El agotamiento (el colapso al llegar a 0) no cambia.
+
+**M. Modo tanque** (`cpu_tank_mode`)
+- Un luchador con armadura de nivel 2 o más contra su atacante:
+  - no lee el golpe (ni vanish ni Z-Counter);
+  - no se cubre;
+  - y no gasta ki en eso.
+- Contra rayos, solo deja de reaccionar si tiene armadura total (nivel 4).
+- Contra agarres, a partir del nivel 3.
+- Se usa `Port_PowerArmorTier`, que ya respeta las dos reglas de armadura: los niveles clásicos x2,5/x5/x15/x40 y el porcentaje 80/70 % de `power_gap_rule=1`.
+
+**A. Asedio: qué pasa cuando varios acosan a uno** (`siege_enabled`, `siege_awaken`)
+- **Cuándo hay asedio:**
+  - 3 o más rivales distintos le atacan en 4 s;
+  - o 3 o más rivales están a menos de 25 durante 3 s (con 1 s de margen).
+  - No cuentan los atacantes contra los que el acosado ya tiene armadura de nivel 2 o más.
+- **Al empezar el asedio**, la CPU intenta escapar:
+  - Blast 1 de escape, vanish o Blast 2 (se reutiliza la reacción "acorralado" de la Ronda 28);
+  - **un vanish frontal gratis** por asedio;
+  - y ganas de pasar a su siguiente forma.
+- **A los 4 s de asedio "despierta"**, como máximo una vez cada 30 s:
+  - el ki sube al 60 %;
+  - gana +1 stock de Blast;
+  - y tiene **súper armadura durante 0,5 s**. `Port_PowerArmorTier` devuelve como mínimo el nivel 2 mediante `Port_CpuSiegeArmor`.
+- **Mientras dura el asedio:**
+  - recupera un 1,5 % de ki por segundo;
+  - fija su objetivo 8 s en el rival más débil, para ir quitándose atacantes de encima.
+- **Por el bando atacante:**
+  - como máximo 3 aliados se juntan sobre un mismo rival (`cpu_group_swarm_cap`);
+  - no hay flanqueo ni relevo contra quien les tiene armadura;
+  - sobre un rival asediado solo atacan cuerpo a cuerpo 2 a la vez;
+  - entre aliados, un solo Blast 2 por objetivo cada 4 s (los Ultimates en MAX POWER no tienen este límite).
+- **Jugadores humanos:** solo despiertan con `siege_awaken=2`.
+
+**D. Esquivas, solo con diferencia de poder** (`cpu_power_gap_evasion`)
+- **Cuándo se activa:** el rival tiene armadura contra mí y yo no la tengo contra él. Así, en peleas igualadas no cambia nada.
+- **Qué hace la CPU contra golpes:**
+  - esquiva con paso lateral en el 60 % de los casos, vanish en el 25 % y se cubre en el 15 %;
+  - tiene 4 esquivas gratis cada 5 s (`cpu_evasion_free_per5s`); después, vanish con ki o cubrirse;
+  - encadena hasta 3 esquivas, con 20 frames entre ellas (`cpu_evasion_chain`).
+- **Contra rayos a 40 o menos:** paso lateral en lugar de cubrirse.
+- **Recompensa por esquiva limpia** (sin perder vida en los 20 frames siguientes):
+  - +3000 de ki;
+  - +1 stock cada 3 esquivas limpias, o cada una durante un asedio.
+- **Respeto a la armadura** (`cpu_respect_armor`): un luchador más débil no ataca cuerpo a cuerpo a quien no puede hacer retroceder:
+  - nunca contra armadura de nivel 2 o más;
+  - contra nivel 1, solo por la espalda.
+
+**R. Blast 2 y objetivo**
+- R1: el Blast 2 contra un rival tambaleándose solo se lanza a 35 unidades o menos (antes, 60).
+- R2: un rival contra el que mis golpes no sirven puntúa menos como objetivo.
+
+**L. Aprender de lo que salió bien** (`cpu_learn_combos`)
+- Se anota el éxito de los combos según lo que hacía el rival al empezar. Hay 8 situaciones: aturdido, atacando, lanzando ki, cubriéndose, técnica, quieto, dash y otras.
+- Los valores iniciales salen de los logs de la Ronda 28c: aturdido 71 %, atacando 29 %, ki 0 %.
+- Si en una situación aciertan menos del 35 % (con 4 intentos o más), la CPU se guarda el combo 4 de cada 5 veces. La quinta lo intenta igualmente, para seguir aprendiendo.
+
+### Tanda 2: motor
+
+**K. Mandar a volar** (`src/battle/btl_char_hit.c`, `src/battle/btl_act_a.c`; ajustes `power_gap_knockback`, `_armor` y `_super`)
+- Cuando el atacante tiene armadura contra el defensor, la acción de salir despedido (0xD5/0xD6/0xDF) va más lejos:
+  - con armadura (niveles 1–2): x2 de velocidad;
+  - con súper armadura (niveles 3–4): x2 de velocidad y el doble de tiempo de vuelo, unas 4 veces la distancia.
+- Solo con golpes de cuerpo.
+- No se aplica a los agarres, ni en línea, ni en repeticiones, ni en historia o escenarios.
+
+**T2. Transformación rápida** (`src/battle/btl_act_h_b.c`, `BtlAct_TransformA`; ajuste `transform_fast`)
+- Si el modelo de la forma ya está en memoria a los 12 frames (es decir, en repeticiones y bajadas), se salta el resto de la introducción.
+- El coste se paga una sola vez: el cambio de modelo hace exactamente lo mismo que el bucle original.
+- No se aplica en línea ni en repeticiones, porque el tiempo de carga cambia según la máquina.
+- **Nuevo log** `bt3: form show: actorN -> chara after F frames`, para medir cuánto dura cada transformación.
+
+**T3. Congelar solo a los cercanos** (`src/battle/btl_char_mgr.c`; ajuste `transform_freeze_scope`)
+- Con más de dos luchadores, mientras uno se transforma solo esperan:
+  - los rivales a 35 o menos;
+  - quien lucha con él;
+  - y quien también esté cambiando de forma.
+- El resto de la pelea sigue.
+- Con `transform_freeze_scope=0` se vuelve a congelar a todos, como antes.
+
+### Tanda 3: rendimiento
+
+**T4** (`port/src/gs/gs_draw.c`, `gs_texpack.c`; ajuste `texpack_upload_per_frame`, **0 = apagado** por defecto)
+- Con un valor N, solo se suben a la GPU N texturas HD por frame. Las demás se ven con sus píxeles originales ese frame y se reintentan en el siguiente.
+- Motivo: los tirones de las transformaciones (de 12 a 105 ms) venían de enviar el frame, no de descomprimir (1–4 ms).
+- Está apagado hasta medirlo en una prueba.
+
+**T5:** queda pendiente de esas mediciones.
+
+## 3. Ajustes nuevos (todos en `bt3_settings.txt`)
+
+| Ajuste | Por defecto | Para qué |
+|---|---|---|
+| `cpu_stepdown_ssj1_pct` / `cpu_stepdown_max` | 15 / 2 | Bajadas voluntarias de las formas de nivel 1 |
+| `cpu_tank_mode` | 1 | No gastar ki contra golpes que no mueven |
+| `siege_enabled` / `siege_awaken` | 1 / 1 | Asedio. Despertar: 1 = solo CPU, 2 = también humanos, 0 = no |
+| `cpu_group_swarm_cap` / `cpu_respect_armor` | 3 / 1 | Máximo de aliados sobre un rival; no golpear armaduras |
+| `cpu_power_gap_evasion` / `cpu_evasion_chain` / `cpu_evasion_free_per5s` | 1 / 3 / 4 | Esquivas con diferencia de poder |
+| `cpu_learn_combos` | 1 | Aprendizaje de combos por situación |
+| `power_gap_knockback` / `power_gap_knockback_armor` / `power_gap_knockback_super` | 1 / 2 / 4 | Mandar a volar |
+| `transform_fast` / `transform_freeze_scope` | 1 / 1 | Transformación rápida y congelado acotado |
+| `texpack_upload_per_frame` | 0 | Reparto de subidas de texturas HD |
+
+`cpu_agile_trait`, que aparecía en el plan, **no se ha implementado**: queda reservado.
+
+## 4. Qué se ha comprobado y qué no
+
+**Comprobado:**
+- `test_phase3_cpu_brain.py` tiene un bloque nuevo, **PASS 29**, que cubre:
+  - el asedio: entra, despierta una sola vez, súper armadura de 0,5 s, salida, e ignora a los atacantes con armadura;
+  - el modo tanque;
+  - las esquivas: presupuesto y recompensa;
+  - el respeto a la armadura;
+  - la bajada de SSJ1;
+  - el aprendizaje de combos;
+  - el límite de Blast 2 entre aliados;
+  - el informe al KO;
+  - el alcance del congelado.
+- Todos los tests de `tag_tournament` pasan, y el build completo termina en `BUILD_OK` (WSL).
+- `scripts/cpu_log_check.py` mide lo nuevo:
+  - cambios de forma y bajadas;
+  - frames de cada transformación;
+  - asedios, despertares, vanish gratis y salidas;
+  - Blast 2 retenidos;
+  - esquivas y combos guardados;
+  - tanque y respeto;
+  - Blast 2 "reeling", flanqueos y relevos;
+  - informes.
+
+**Sin comprobar todavía en el juego:**
+- K (mandar a volar), T2 y T3 se han compilado y revisado, pero aún **no se han visto en una partida**.
+- El siguiente paso es jugar las mismas 3 peleas.
+
+## 5. Objetivos para la próxima prueba (las mismas 3 peleas)
+
+| Métrica | Ronda 28c | Objetivo |
+|---|---|---|
+| Cambios de forma, combate 1 | 29 | ≤ 12 |
+| Lecturas perdidas por falta de ki (Freezer) | 83 | < 15 |
+| Cambios de objetivo (Freezer) | 54 | < 25 |
+| Flanqueos y relevos sobre Freezer | 63 | < 15 |
+| Blast 2 "reeling" contra Freezer | 8 | ≤ 4 |
+| Salidas del asedio (Freezer) | 0 | ≥ 2 |
+| Blast 2 acertados | 34 % | ≥ 45 % |
+| Combos acertados / empezados | 49 % | ≥ 55 % |
+| Informes por pelea | 0 a su hora | 1 por pelea |
+| Lo que ya se cumple | ✅ | sin empeorar |
+
+Lo que no cumpla se apaga con su ajuste y se revisa con el log.
+
+## 6. Qué queda fuera, y propuestas para el autor
+
+- **Armadura por porcentaje 80 %/70 %:** ya existe (`power_gap_rule=1`). Solo falta probarla.
+- **Técnicas cargadas que rompen la armadura** (Kienzan, Kikoho, Final Flash): es un cambio del daño del motor. Se deja para la Ronda 30, **si el autor está de acuerdo**.
+- **Escalas de poder por traje, Kaioken de Piccolo, fusión con Nail o Kamisama, versiones niño:** son datos y modelos de la ISO. Le corresponden al autor.
+- **Ideas para la Ronda 30**, sacadas del vídeo de Raging Blast 3 que compartió la comunidad:
+  - asistencias de compañero;
+  - cambio rápido de luchador;
+  - que la CPU busque choques de rayos y desvíos con armadura (los desvíos ya existen: `Port_BigDeflectScan`);
+  - más destrucción del escenario.
+
+---
+
+## English summary (Round 29)
+
+Three tag fights were played on Round 28c and analysed (`scripts/cpu_log_check.py`). The problems found:
+
+- **Freezer was swarmed.** Four rivals piled on him with 63 flanks and relays, and he lost 83 defensive reads for lack of ki. He was spending ki reading hits that could not even flinch him.
+- **Too many form changes.** There were 29 in one fight, from SSJ1 stamina step-downs at 25–35 % followed by re-transforms.
+- **Every transformation froze the whole fight.**
+- **"Reeling" Blast 2s missed.** Only 10 of 29 landed; they were fired from up to 60 units.
+- **No end-of-fight report.** The brain stops at the KO.
+
+The community asked for two things:
+
+- quick evasions, only when there is a power gap;
+- armour knock-away, x2 with armour and x4 with super armour.
+
+All the changes below are behind settings. They are never applied online or in replays, and the engine changes are not applied in story or scenario fights either.
+
+**CPU brain** (`mod_cpu_tactics_native.inc`):
+- The report is printed at the KO.
+- SSJ1-tier forms step down only at 15 % stamina, or at 8 % with a rival within 30, at most twice per fight. SSJ3 keeps 35 %, and exhaustion is unchanged.
+- **Tank mode:** a fighter with tier 2+ armour against its attacker spends no read and no ki on that hit.
+- **Siege**, triggered by 3+ attackers in 4 s, or 3+ rivals within 25 for 3 s:
+  - the besieged CPU tries to break out, and gets one free frontal vanish;
+  - after 4 s it awakens (ki to 60 %, +1 stock, 0.5 s of super armour through `Port_CpuSiegeArmor`), at most once every 30 s;
+  - it regains 1.5 % ki per second;
+  - it locks onto the weakest attacker for 8 s.
+- **Attacking side:**
+  - at most 3 allies on one rival;
+  - only 2 in melee on a besieged rival;
+  - no flank into armour;
+  - one ally Blast 2 per target every 4 s.
+- **Power-gap evasion:**
+  - only when the rival has armour against me and I have none against it;
+  - side step 60 % / vanish 25 % / guard 15 %;
+  - 4 free evasions per 5 s, chains of 3;
+  - a clean evasion gives +3000 ki, and +1 stock every 3 (every 1 under siege);
+  - weaker fighters do not melee into armour.
+- Reeling Blast 2s only at ≤35 units, and armoured targets score lower.
+- **Combo learning** by rival-action bucket: when a bucket lands under 35 % of the time, the combo is held 4 times in 5.
+
+**Engine:**
+- Armour knock-away x2 / x4 on blow-away actions.
+- Fast transformations when the model is already loaded (repeats and step-downs), with a new `form show` log.
+- With 3+ fighters, a transformation holds only the nearby (≤35) or engaged fighters.
+- Optional per-frame HD texture upload budget (`texpack_upload_per_frame`, off by default).
+
+**Verification:**
+- The new test block PASS 29 passes, along with the whole suite, and the full build ends in `BUILD_OK`.
+- Knock-away, fast transformations and the freeze scope have not been seen in-game yet.

@@ -578,6 +578,7 @@ static void aq_drain(void){int got=0,i;
         got=1;}
     if(got)sAqGen++;}
 unsigned TexPack_AsyncGen(void){aq_drain();return sAqGen;}
+uint64_t TexPack_KeyOf(const char *path){return XXH3_64bits(path,strlen(path))|1;}
 int TexPack_Ready(uint64_t key){int i;if(tpc_has(key))return 1;for(i=0;i<TP_AQ;i++)if(sAqBad[i]==key)return 1;return 0;}
 int TexPack_LoadAsync(const char *path, TexPackImage *img, uint64_t *pending){
     uint64_t key;int i,free_=-1,next;size_t n=strlen(path);

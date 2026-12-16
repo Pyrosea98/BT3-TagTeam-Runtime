@@ -29,6 +29,7 @@ int TexPack_Load(const char *path, TexPackImage *img);
 int TexPack_LoadAsync(const char *path, TexPackImage *img, uint64_t *pending);
 unsigned TexPack_AsyncGen(void);
 int TexPack_Ready(uint64_t key);
+uint64_t TexPack_KeyOf(const char *path); /* Round 29: the key TexPack_LoadAsync gives `path` */
 /* Texture dump (setting texture_dump, or BT3_TEX_DUMP=1): every texture the pack does not replace is written once
    to the folder "textures_dump" under the PCSX2 name a replacement for it would need, so the textures the pack lacks
    (the added characters) can be upscaled and dropped into "textures". TexPack_LastName: the name the last

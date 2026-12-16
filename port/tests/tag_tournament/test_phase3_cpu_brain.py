@@ -154,6 +154,8 @@ int Port_ActorGanosGrowth(int a) { (void)a; return 0; }
 int Port_ActorIsGiant(int a) { (void)a; return 0; }
 int Port_ActorBackTurnedTo(int t, int m) { (void)t; (void)m; return 0; }
 int Port_ActorHitFromBehind(int a, int d) { (void)a; (void)d; return 0; }
+static int armor[NA][NA]; /* Round 29: armor[by][at] = at's power armour against by */
+int Port_PowerArmorTier(int by, int at) { return (by >= 0 && at >= 0 && by < NA && at < NA) ? armor[by][at] : 0; }
 static int Port_CpuTransformSlot(BtlActJChr *c);
 static void Port_CpuTacticsQueued(BtlActJChr *c, int slot, int success);
 """
@@ -297,6 +299,61 @@ int main(void) {
       assert(sR28Reported);
       (void)saw34;
       printf("PASS 28c: swarmed fighters do not fake a recharge, ki floor for volleys, MAX POWER keeps ki, step-in, combo range 10, target score/log, neutral power-up, end-of-fight report\n"); }
+    /* ---- Round 29 ---- */
+    { int t, on = -1, skips = 0;
+      memset(armor, 0, sizeof armor);
+      /* A: three rivals attacking one fighter: siege at once; after 4 s it awakens (ki to 60%, +1 stock, 0.5 s
+         super armour) once; the swarm leaves: out of the siege */
+      setup(6); pos[0][0] = 0; pos[1][0] = 10; pos[3][0] = 15; pos[5][0] = 20; pos[2][0] = 300; pos[4][0] = 320;
+      gPortTarget[1] = gPortTarget[3] = gPortTarget[5] = 0; acts[1] = acts[3] = acts[5] = 0x75; gauges[0].ki = 5000; gauges[0].blast = 100000;
+      for (t = 0; t < 200; t++) { frame = 30000 + t; ct_brain_tick(); if (sCtB[0].sgOn && on < 0) on = t;
+        if (sCtB[0].stAwake == 1 && sCtB[0].sgArmorUntil) { assert(gauges[0].ki >= 30000 && gauges[0].blast >= 200000); assert(Port_CpuSiegeArmor(0)); break; } }
+      assert(on >= 0 && on <= 2 && sCtB[0].stSiege == 1 && sCtB[0].stAwake == 1 && t >= 120);
+      frame += 20; assert(!Port_CpuSiegeArmor(0));
+      for (t = 0; t < 300; t++) { frame = 30200 + t; ct_brain_tick(); } assert(sCtB[0].stAwake == 1); /* once per 30 s */
+      pos[1][0] = 200; pos[3][0] = 220; pos[5][0] = 240;
+      for (t = 0; t < 60; t++) { frame = 32000 + t; ct_brain_tick(); }
+      assert(!sCtB[0].sgOn && sCtB[0].stExit == 1);
+      /* attackers my armour shrugs off do not make a siege */
+      setup(6); pos[0][0] = 0; pos[1][0] = 10; pos[3][0] = 15; pos[5][0] = 20; pos[2][0] = 300; pos[4][0] = 320;
+      gPortTarget[1] = gPortTarget[3] = gPortTarget[5] = 0; acts[1] = acts[3] = acts[5] = 0x75; armor[1][0] = armor[3][0] = armor[5][0] = 2;
+      for (t = 0; t < 200; t++) { frame = 33000 + t; ct_brain_tick(); } assert(sCtB[0].stSiege == 0);
+      /* B: tank mode: no read, no ki, against a hit that cannot flinch */
+      setup(2); frame = 34000; ct_brain_tick(); armor[1][0] = 2;
+      assert(Port_CpuHitDefense(0, 1, 0) == 0 && sCtB[0].stTank == 1);
+      armor[1][0] = 0;
+      /* C: power-gap evasion: on only when the rival is armoured against me and I am not; 4 free per 5 s; a clean
+         one pays 3000 ki */
+      setup(2); frame = 35000; ct_brain_tick(); assert(sCtB[0].sensed && sCtB[0].tgt == 1);
+      assert(!ct_r29_gap(0)); armor[0][1] = 1; assert(ct_r29_gap(0)); armor[1][0] = 1; assert(!ct_r29_gap(0)); armor[1][0] = 0;
+      for (t = 0; t < 4; t++) { assert(ct_r29_evade_free(0)); ct_r29_evaded(0, &gauges[0]); }
+      assert(!ct_r29_evade_free(0)); frame += 151; assert(ct_r29_evade_free(0));
+      gauges[0].ki = 10000; ct_r29_evaded(0, &gauges[0]); frame += 25; ct_r29_evade_reward(0, &gauges[0]);
+      assert(gauges[0].ki == 13000 && sCtB[0].stEvClean == 1);
+      /* D: no melee into armour that will not flinch (tier 2), nor a frontal one into tier 1 */
+      armor[0][1] = 2; assert(!ct_r29_may_hit(0)); armor[0][1] = 1; assert(!ct_r29_may_hit(0)); armor[0][1] = 0; assert(ct_r29_may_hit(0));
+      /* E: SSJ1-tier step-down: 15%, 8% with a rival within 30, none past 2 voluntary drops; other tiers as before */
+      pos[1][0] = 10; assert(ct_r29_stepdown(0, 5, 1, 35000) == 8000); pos[1][0] = 70; assert(ct_r29_stepdown(0, 5, 1, 35000) == 15000);
+      assert(ct_r29_stepdown(0, 5, 3, 35000) == 35000 && ct_r29_stepdown(0, 5, 1, 10000) == 10000 && ct_r29_stepdown(0, 0, 1, 35000) == 35000);
+      sCpuTactics[0].stepDowns = 2; assert(ct_r29_stepdown(0, 5, 1, 35000) == 0); sCpuTactics[0].stepDowns = 0;
+      /* F: combo learning: a rival action that keeps beating combos is skipped 4 in 5; under 4 tries never */
+      sCtB[0].eAct = 0xAE; sLrTry[2] = 3; sLrOk[2] = 0; assert(!ct_r29_learn_skip(0));
+      sLrTry[2] = 10; for (t = 0; t < 1000; t++) { frame = 36000 + t; skips += ct_r29_learn_skip(0); } assert(skips > 700 && skips < 900);
+      sCtB[0].eAct = 200; sLrTry[0] = 10; sLrOk[0] = 7; assert(!ct_r29_learn_skip(0));
+      sLrTry[2] = 3; sLrOk[2] = 0; sLrTry[0] = 7; sLrOk[0] = 5;
+      /* G: one Blast 2 per target every 4 s among allies (the same fighter may follow up) */
+      setup(4); frame = 37000; sCtB[0].sensed = sCtB[2].sensed = 1; sCtB[0].tgt = sCtB[2].tgt = 3;
+      assert(ct_r29_super_ok(0, 0)); assert(!ct_r29_super_ok(2, 0)); assert(ct_r29_super_ok(0, 0)); assert(ct_r29_super_ok(2, 1));
+      frame += 121; assert(ct_r29_super_ok(2, 0));
+      /* H: the end-of-fight report at the KO (state 4), where the brain no longer ticks */
+      setup(2); for (t = 0; t < 10; t++) { frame = 38000 + t; Port_CpuTacticsTick(); } assert(sR28Started && !sR28Reported);
+      state = 4; Port_CpuTacticsTick(); assert(sR28Reported); state = 3;
+      /* I: a transformation holds only the rivals near it or fighting it */
+      setup(4); pos[0][0] = 0; pos[1][0] = 20; pos[2][0] = 200; pos[3][0] = 300; gPortTarget[2] = 1; gPortTarget[3] = 2; gPortTarget[1] = 2;
+      assert(Port_FormFreezeWants(1, 0) && !Port_FormFreezeWants(2, 0) && !Port_FormFreezeWants(3, 0));
+      gPortTarget[3] = 0; assert(Port_FormFreezeWants(3, 0)); acts[2] = 0xEC; assert(Port_FormFreezeWants(2, 0));
+      memset(gPortTarget, 0, sizeof gPortTarget);
+      printf("PASS 29: siege (on, awaken once, super armour 0.5 s, exit; armoured attackers ignored), tank mode, power-gap evasion (budget, reward), armour respect, SSJ1 step-down, combo learning, super token, report at KO, transformation hold scope\n"); }
     return 0;
 }
 """

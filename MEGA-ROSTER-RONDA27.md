@@ -324,6 +324,25 @@ Plan: `PLAN_IA_R28C_ARREGLOS.md`. Analizador nuevo: `scripts/cpu_log_check.py` (
 - **Informe:** se escribe al quedar un solo equipo en pie 3 s, y una marca "cpu fight: start" al empezar.
 - Tests: 7 casos nuevos en `test_phase3_cpu_brain.py` (19/19 PASS).
 
+## Ronda 29: asedio, modo tanque, esquivas con diferencia de poder, mandar a volar y transformaciones
+
+Explicación completa para el autor: `NOTAS-RONDA29.md`.
+
+- **Asedio:** cuando 3 o más rivales acosan a uno, la CPU acosada escapa (con un vanish frontal gratis). A los 4 s despierta: ki al 60 %, +1 stock y 0,5 s de súper armadura. El bando atacante pone como máximo 3 aliados sobre un rival y lanza un solo Blast 2 cada 4 s.
+- **Modo tanque:** con armadura de nivel 2 o más no gasta ki en leer golpes que no le mueven.
+- **Esquivas solo con diferencia de poder:** pasos laterales gratis (4 cada 5 s) que dan ki y stocks.
+- **Respeto a la armadura:** un luchador más débil no ataca cuerpo a cuerpo a una armadura que no puede hacer retroceder.
+- **SSJ1:** baja voluntariamente solo al 15 % de aguante (al 8 % con un rival cerca), y como máximo 2 veces por pelea.
+- **Combos:** se aprende por situación del rival.
+- **Blast 2 "reeling":** solo a 35 unidades o menos.
+- **Informe:** sale en el KO.
+- **Motor:**
+  - mandar a volar x2 con armadura y x4 con súper armadura;
+  - transformación rápida si el modelo ya está cargado;
+  - solo se congela a los cercanos;
+  - reparto opcional de la subida de texturas HD.
+- Tests: PASS 29 en `test_phase3_cpu_brain.py`; build completo `BUILD_OK`.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -380,3 +399,4 @@ Plan: `PLAN_IA_R28C_ARREGLOS.md`. Analizador nuevo: `scripts/cpu_log_check.py` (
 - Round 28: whole-roster personality profiles, toying villains and rage, form on damage, committed target choice, attack tokens, cornered mode, full arsenal (ki volleys, every Blast 1 kind, Blast 2 openings, Ultimate), MAX POWER Violent Rush, ki floor and human reaction times, end-of-fight report; Pumbukin/Tottepo select filter; watchdog skips KO'd fighters.
 - Round 28b: both Blast 1 slots (least-used first, per-slot cooldowns) and both Blast 2 (no fixed preference, variety) used in turn; per-slot report.
 - Round 28c: log-measured fixes: no fake recharges under pressure, ki floor for volleys, MAX POWER keeps ki, step-in and combo start at 10, target score/log, neutral power-ups, end-of-fight report; log analyzer scripts/cpu_log_check.py.
+- Round 29: siege (3+ attackers: break-out, free vanish, awaken with ki/stock/0.5 s super armour; swarm cap 3, one ally Blast 2 per target per 4 s), tank mode, power-gap-only evasion with rewards, armour respect, SSJ1 step-down at 15%, combo learning, report at KO; engine: x2/x4 armour knock-away, fast transformation when the model is loaded, freeze only nearby fighters, optional HD upload budget. Details: NOTAS-RONDA29.md.
