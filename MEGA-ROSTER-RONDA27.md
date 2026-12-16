@@ -305,6 +305,12 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **Informe al final de la pelea** por luchador: daño, combos, Blast 2, Ultimate, Blast 1, ráfagas, lecturas, acorralado, formas.
 - Pumbukin y Tottepo: traje 1 solo Oozaru, traje 2 solo SSJ también en la selección. El watchdog ignora a los KO. Menos spam en el log.
 
+## Ronda 28b: las dos ranuras de Blast 1 y de Blast 2
+
+- Blast 1: se mira primero la ranura menos usada (alternando si van igual) y cada ranura tiene su propio tiempo de espera; entre dos Blast 1 seguidos pasan al menos ~5 s.
+- Blast 2: sin preferencia fija por la segunda ranura; la que se acaba de usar cede el turno a la otra.
+- El informe de fin de pelea separa Blast 1 y Blast 2 por ranura.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -359,3 +365,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27au**: MAX POWER is spent: in MAX POWER and free, the CPU fires the ultimate into a reeling target up close, at a non-attacking target in beam range, or after 5 s regardless (rush ultimates kept to 18 units; chance per half second 30/45/70% by difficulty; `cpu_maxpower_ultimates`); no flanking in MAX POWER; logs "spends MAX POWER" / "faded unused".
 - **27av**: Freezer Super 435 back to his table power (12.000M, x2 to the 2nd form as on Namek); Pumbukin / Tottepo get three costumes like Fasha / Toma (base; base + Ozaru; trained base at SSJ/50 + SSJ, coming back to their own costume); MAX POWER ultimates only into a reeling target or one committed to a technique at beam range, else a combo started at once ends with it (1 of 15 landed before); a graphics card choking (3 frames over 100 ms in the hand-over) frees textures not drawn for 2 s, since the budget sweep only ran when a texture was made (crash in nvoglv64 on the select screen); slow-frame lines show the texture MB held.
 - Round 28: whole-roster personality profiles, toying villains and rage, form on damage, committed target choice, attack tokens, cornered mode, full arsenal (ki volleys, every Blast 1 kind, Blast 2 openings, Ultimate), MAX POWER Violent Rush, ki floor and human reaction times, end-of-fight report; Pumbukin/Tottepo select filter; watchdog skips KO'd fighters.
+- Round 28b: both Blast 1 slots (least-used first, per-slot cooldowns) and both Blast 2 (no fixed preference, variety) used in turn; per-slot report.
