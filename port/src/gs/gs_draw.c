@@ -134,6 +134,7 @@ typedef struct Tex {
     uint32_t amax;           /* and the largest alpha byte of the original */
     uint32_t bytes;          /* Round 27aq: its size in video memory (all levels) */
     uint64_t hdKey;          /* Round 27ar: its HD replacement is being decoded (gs_texpack.c, TexPack_LoadAsync) */
+    unsigned char hdDeferred; /* Round 29b fix: HD held back by the per-frame upload budget */
     unsigned hdGen;
 } Tex;
 static Tex sTex[MAX_TEX];
@@ -145,10 +146,13 @@ static Tex sTex[MAX_TEX];
 /* Round 27ar: an entry drawn with the original while its replacement decodes: once that is in memory the entry
    goes stale (a TEX0 no texture has) and the next lookup makes the HD one; the stale one is swept like any other. */
 /* Round 29 (T4): the per-frame budget of HD uploads (texpack_upload_per_frame, 0 = no limit) */
-static int hd_upload_deferred(void){static unsigned frame=~0u;static int used,cap=-1,capAt;
-    if(frame!=gGsFrame){frame=gGsFrame;used=0;if(cap<0||gGsFrame-capAt>=300u){cap=Port_Setting("texpack_upload_per_frame",6);capAt=gGsFrame;}}
-    if(cap<=0)return 0;if(used>=cap)return 1;used++;return 0;}
-static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
+static unsigned sHdFrame=~0u;static int sHdUsed,sHdCap=-1;static unsigned sHdCapAt;
+static void hd_budget_frame(void){if(sHdFrame!=gGsFrame){sHdFrame=gGsFrame;sHdUsed=0;if(sHdCap<0||gGsFrame-sHdCapAt>=300u){sHdCap=Port_Setting("texpack_upload_per_frame",0);sHdCapAt=gGsFrame;}}}
+static int hd_upload_deferred(void){hd_budget_frame();if(sHdCap<=0)return 0;if(sHdUsed>=sHdCap)return 1;sHdUsed++;return 0;}
+/* Round 29b fix: a held-back texture is rebuilt only when this frame's budget has room. Without this every held-back
+   texture was dropped and decoded again every frame (logged: 300+ ms of decoding a frame, about 1 fps, black screen). */
+static int hd_budget_full(void){hd_budget_frame();return sHdCap>0&&sHdUsed>=sHdCap;}
+static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;if(c->hdDeferred&&hd_budget_full())return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
     if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
 static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
 static int tex_over_budget(void){
@@ -627,6 +631,7 @@ static GsTex texture_get(int ctx) {
     t->amax = replaced ? packMaxAlpha : 255u;
     t->hdKey = replaced ? 0 : hdKey;
     t->hdGen = t->hdKey ? TexPack_AsyncGen() - (hdDefer ? 1u : 0u) : 0;
+    t->hdDeferred = (unsigned char)hdDefer;
     {uint32_t b = 0; int l; if (replaced) { for (l = 0; l < pack.levels; l++) b += pack.bytes[l]; } else b = rw * rh * 4; t->bytes = b; sTexBytes += b;}
     return t->tex;
 }
