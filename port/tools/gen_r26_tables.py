@@ -23,7 +23,7 @@ voices = {int(k): v for k, v in json.load(open(ROOT / "r26_voice_manifest.json")
 voices.pop(727, None); voices.pop(793, None); voices.pop(794, None)  # round 29c: the old Gryll slots' voices  # round 27: the new Mecha Freezer speaks with the stock Mecha Freezer (donor 96)
 costumes = {int(k): v for k, v in json.load(open(ROOT / "r26_assets_manifest.json")).items()}
 costumes.update({806: 3, 799: 3, 800: 3, 801: 3, 754: 7, 790: 1, 797: 2})  # 797 Cooler U.8 Forma Final: Trajes 1-2 (round 27ad)  # 790 Barbarian: Traje 1 only (round 27y);  # round 27: XXI, all on the Traje 1 model (Traje 7: Mec. Raichi Full Total) (the ISO's second outfit is Tapion's): normal, Mec. Raichi Multiverse, Mec. Raichi Total; the same three at 20B
-costumes.update({724: 2, 728: 2, 793: 2, 794: 2, 804: 2})  # round 29c: Satan SSJ Trajes 1-2; Freezer (U.8): Traje 1 (5a forma) and Traje 2 (Majin)  # round 27: Cold = Ginyu Trajes 1..3 (all on the Traje 1 model): every form, up to Forma Final, up to the 5a forma
+costumes.update({724: 2, 728: 2, 793: 2, 794: 2, 803: 2, 804: 1})  # 29d: 804 has one outfit (its file 2 is Tapion), 803 the two Trajes  # round 29c: Satan SSJ Trajes 1-2; Freezer (U.8): Traje 1 (5a forma) and Traje 2 (Majin)  # round 27: Cold = Ginyu Trajes 1..3 (all on the Traje 1 model): every form, up to Forma Final, up to the 5a forma
 ids = sorted(i for i in rows if i not in SKIP and i in costumes)
 parent = {}
 for i in ids:
