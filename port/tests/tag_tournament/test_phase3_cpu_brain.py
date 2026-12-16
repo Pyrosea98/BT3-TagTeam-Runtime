@@ -94,8 +94,11 @@ void BtlAct_Request(BtlActJChr *c, s32 id) { (void)c; note(id); }
 s32 BtlAct_GetQueued(BtlActJChr *c) { (void)c; return -1; }
 s32 BtlAct_CanUseSkill(BtlActJChr *c, u32 s) { (void)c; (void)s; return 1; }
 s32 BtlAct_GetSkillAction(BtlActJChr *c, s32 s) { (void)c; return 0xFD + s; }
-s32 BtlSkill_GetId(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
-s32 BtlSkill_GetFlags(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
+static int skId[2], skFlags[2], skHits[2], skStat[2]; /* Round 28c: Blast 1 data per slot */
+s32 BtlSkill_GetId(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? skId[s] : 0; }
+s32 BtlSkill_GetFlags(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? skFlags[s] : 0; }
+s32 BtlSkill_GetHitCount(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? skHits[s] : 0; }
+s32 BtlSkill_GetStatKind(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? skStat[s] : 0; }
 s32 BtlSkill_GetHealthChange(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
 s32 BtlSuper_GetKiCost(BtlActJChr *c, s32 s) { (void)c; (void)s; return 30000; }
 int Port_ActorExhaustedFrom(int a) { (void)a; return -1; }
@@ -249,6 +252,51 @@ int main(void) {
       }
       assert(total > 0);
       printf("PASS 2: %d actions over 6000 ticks x 16 actors, none in 0x25..0x2A (air recover)\n", total); }
+    /* ---- Round 28c: fixes measured on the 16-12 logs ---- */
+    { int t, saw34;
+      /* A: a swarmed fighter does not "recharge" (the threat cancelled every try); far from everyone it does */
+      setup(4); gauges[0].ki = 10000; pos[0][0] = 0; pos[1][0] = 20; pos[3][0] = 25; pos[2][0] = 300; camt[0] = 1;
+      for (t = 0; t < 300; t++) { frame = 20000 + t; ct_brain_tick(); }
+      assert(sCtB[0].stKiOk == 0 && sCtB[0].kiTryAt == 0 && sCtB[0].stKiCut == 0);
+      pos[1][0] = 60; pos[3][0] = 80;
+      for (t = 0; t < 300 && !sCtB[0].kiTryAt && !sCtB[0].stKiCut; t++) { frame = 20400 + t; ct_brain_tick(); }
+      assert(sCtB[0].kiTryAt || sCtB[0].stKiCut);
+      /* A: no volleys under 30000 ki (keeps the defence's ki), they come with ki to spare */
+      setup(2); gauges[0].ki = 25000; pos[1][0] = 25; members[0].chara = 3;
+      for (t = 0; t < 600; t++) { frame = 21000 + t; ct_brain_tick(); }
+      assert(sCtB[0].stVol == 0);
+      gauges[0].ki = 45000; gauges[0].kiMax = 100000;
+      for (t = 0; t < 900 && !sCtB[0].stVol; t++) { frame = 22000 + t; gauges[0].ki = 45000; ct_brain_tick(); }
+      assert(sCtB[0].stVol > 0);
+      /* B: in MAX POWER the ki is kept for the ultimate: no volley, no charge with a rival within 30 */
+      setup(2); flag6[0] = 1; gauges[0].ki = 20000; pos[1][0] = 25;
+      for (t = 0; t < 600; t++) { frame = 23000 + t; ct_brain_tick(); }
+      assert(sCtB[0].stVol == 0 && sCtB[0].kiTryAt == 0);
+      /* C: a far stronger fighter steps in from 15 units (dash), and from 10 starts a combo */
+      setup(2); members[0].chara = 5000; pos[1][0] = 15; gauges[0].ki = 60000; gauges[0].kiMax = 100000; saw34 = 0;
+      for (t = 0; t < 600 && !sCtB[0].stEngage; t++) { frame = 24000 + t; sNQueued = 0; ct_brain_tick(); }
+      assert(sCtB[0].stEngage > 0);
+      /* D: combos start from 10 units, no longer from 15 */
+      setup(2); frame = 25000; ct_brain_tick(); sCtB[0].cbForce = 1; sCtB[0].cbN = sCtB[0].cbStep = 0;
+      ct_attack(&actors[0], 0, 12.0f * 12.0f); assert(sCtB[0].cbN == 0);
+      sCtB[0].cbForce = 1; ct_attack(&actors[0], 0, 8.0f * 8.0f); assert(sCtB[0].cbN > 0);
+      /* E: a rival at 20% and 30 units beats one at 90% and 20; picking the same again writes nothing */
+      setup(4); pos[0][0] = 0; pos[1][0] = 20; pos[3][0] = 30; gauges[1].health = 90000; gauges[3].health = 20000; frame = 26000;
+      assert(Port_CpuBrainTarget(0, 1) == 3); assert(sCtB[0].stRetarget == 1);
+      frame = 26010; assert(Port_CpuBrainTarget(0, 1) == 3);
+      frame = 26400; assert(Port_CpuBrainTarget(0, 1) == 3); assert(sCtB[0].stRetarget == 1);
+      /* F: the power-up Blast 1 also in a neutral game (slot 2) */
+      setup(2); skId[1] = 59; skFlags[1] = 0x200; frame = 27000; ct_brain_tick();
+      sCtB[0].sensed = 1; sCtB[0].d = 30.0f; sCtB[0].plan = 0; sCtB[0].eHpPct = 100; sCtB[0].reactKind = 0; sCtB[0].b1Cd = 0; sCtB[0].b1SlotCd[1] = 0;
+      ct_hold_cancel(0); sCtB[0].press = 0; ct_b1(0, &actors[0], &members[0]); assert(sCtB[0].b1Use[1] == 1);
+      skId[1] = 0; skFlags[1] = 0;
+      /* G: the report comes once, when one team alone stands for 3 s */
+      setup(2); for (t = 0; t < 30; t++) { frame = 28000 + t; ct_brain_tick(); }
+      assert(!sR28Reported); gauges[1].health = 0;
+      for (t = 0; t < 120; t++) { frame = 28100 + t; ct_brain_tick(); }
+      assert(sR28Reported);
+      (void)saw34;
+      printf("PASS 28c: swarmed fighters do not fake a recharge, ki floor for volleys, MAX POWER keeps ki, step-in, combo range 10, target score/log, neutral power-up, end-of-fight report\n"); }
     return 0;
 }
 """

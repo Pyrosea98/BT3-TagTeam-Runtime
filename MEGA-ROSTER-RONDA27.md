@@ -311,6 +311,19 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - Blast 2: sin preferencia fija por la segunda ranura; la que se acaba de usar cede el turno a la otra.
 - El informe de fin de pelea separa Blast 1 y Blast 2 por ranura.
 
+## Ronda 28c: arreglos medidos en los logs del 16-12
+
+Plan: `PLAN_IA_R28C_ARREGLOS.md`. Analizador nuevo: `scripts/cpu_log_check.py` (línea base de las peleas de Freezer contra 5 y de Raichi).
+
+- **Ki bajo presión:** rodeado ya no finge recargas (Freezer "recargaba" con 2011, 2011 y 2011 de ki); solo recarga si nadie está a menos de 30, y se anota cuando el ki sube de verdad. Las ráfagas salen a partir de 20 unidades y dejan 30.000 de ki para defenderse.
+- **MAX POWER:** dentro no se gasta ki en ráfagas; si falta ki para el Ultimate, recarga solo si está libre. El log anota el ki al entrar y al perderse.
+- **Entrar:** quien presiona, remata, está furioso, acorralado, es berserker o domina en poder se acerca con un dash desde 10-20 unidades y empieza el combo a 10 o menos.
+- **Combos:** empiezan a 10 unidades (antes 15; 15 de 27 se cortaban en el primer golpe). El log apunta la distancia y la acción del rival.
+- **Objetivo:** la distancia pesa menos que rematar, defenderse o cubrir; solo se anota un cambio real.
+- **Blast 1:** las mejoras también en juego neutral, cada 20 s.
+- **Informe:** se escribe al quedar un solo equipo en pie 3 s, y una marca "cpu fight: start" al empezar.
+- Tests: 7 casos nuevos en `test_phase3_cpu_brain.py` (19/19 PASS).
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -366,3 +379,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27av**: Freezer Super 435 back to his table power (12.000M, x2 to the 2nd form as on Namek); Pumbukin / Tottepo get three costumes like Fasha / Toma (base; base + Ozaru; trained base at SSJ/50 + SSJ, coming back to their own costume); MAX POWER ultimates only into a reeling target or one committed to a technique at beam range, else a combo started at once ends with it (1 of 15 landed before); a graphics card choking (3 frames over 100 ms in the hand-over) frees textures not drawn for 2 s, since the budget sweep only ran when a texture was made (crash in nvoglv64 on the select screen); slow-frame lines show the texture MB held.
 - Round 28: whole-roster personality profiles, toying villains and rage, form on damage, committed target choice, attack tokens, cornered mode, full arsenal (ki volleys, every Blast 1 kind, Blast 2 openings, Ultimate), MAX POWER Violent Rush, ki floor and human reaction times, end-of-fight report; Pumbukin/Tottepo select filter; watchdog skips KO'd fighters.
 - Round 28b: both Blast 1 slots (least-used first, per-slot cooldowns) and both Blast 2 (no fixed preference, variety) used in turn; per-slot report.
+- Round 28c: log-measured fixes: no fake recharges under pressure, ki floor for volleys, MAX POWER keeps ki, step-in and combo start at 10, target score/log, neutral power-ups, end-of-fight report; log analyzer scripts/cpu_log_check.py.
