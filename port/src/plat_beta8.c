@@ -2682,8 +2682,8 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(base==66&&target==67)return 1;
  if((base==118||base==173)&&target==119&&costume>=4)return 0; /* Saga Garlick Jr (c4/c5): only the saga Super form 173 */
  if(base==118&&target==119)return 1;
- if(base==195)return target==592||target==593;
- if(base==197)return target==594||target==595;
+ if(base==195)return (costume==1&&target==592)||(costume==2&&target==593); /* Round 28: costume 1 Oozaru, 2 SSJ */
+ if(base==197)return (costume==1&&target==594)||(costume==2&&target==595);
  if((costume==1||costume==2||costume==6||costume==7)&&b25_is_goku_dbs(base)&&target==363)return 0;
  if(costume<6&&b25_is_goku_dbs(base)&&target==364)return 0;
  if(b25_is_goku_dbs(base)&&(costume<5||costume==7)&&(target==422||target==377||target==401))return 0;

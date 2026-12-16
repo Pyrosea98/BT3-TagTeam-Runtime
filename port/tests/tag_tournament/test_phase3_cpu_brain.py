@@ -84,6 +84,7 @@ int BtlChar_IsFrozen(BtlActJChr *c) { (void)c; return 0; }
 int ChrCam_IsCutActive(BtlActJChr *c) { (void)c; return 0; }
 int BtlChar_TestFlag(BtlActJChr *c, int f) { return f == 6 ? flag6[c->player] : 0; }
 int BtlChar_FrameMod(int n) { return frame % n; }
+int gPortTarget[16]; /* Round 28: the target table the brain reads */
 s32 BtlAct_GetCurrent(BtlActJChr *c) { return acts[c->player]; }
 s32 BtlAct_IsTechniqueId(s32 id) { return (unsigned)(id - 0x106) < 0x2D || id == 0x105; }
 s32 BtlAct_IsAttackId(s32 id) { return (unsigned)(id - 0x70) < 0x3E; }
@@ -215,9 +216,9 @@ int main(void) {
     setup(2);
     frame = 777; { unsigned a = ct_rng(0, 5), b = ct_rng(0, 5), c2 = ct_rng(1, 5), d = ct_rng(0, 6); assert(a == b && a != c2 && a != d); }
     { int seen[3] = {0, 0, 0}; for (f = 0; f < 3000; f++) { int miss, dl; frame = 9000 + f; levels[0] = 29; sCtB[0].hpPct = 100;
-        dl = ct_reaction_delay(0, &miss); assert(dl >= 5 && dl <= 11); seen[0] += miss;
-        levels[0] = 21; dl = ct_reaction_delay(0, &miss); assert(dl >= 8 && dl <= 15); seen[1] += miss;
-        levels[0] = 13; dl = ct_reaction_delay(0, &miss); assert(dl >= 12 && dl <= 22); seen[2] += miss; }
+        dl = ct_reaction_delay(0, &miss); assert(dl >= 5 && dl <= 6); seen[0] += miss;
+        levels[0] = 21; dl = ct_reaction_delay(0, &miss); assert(dl >= 7 && dl <= 9); seen[1] += miss;
+        levels[0] = 13; dl = ct_reaction_delay(0, &miss); assert(dl >= 11 && dl <= 14); seen[2] += miss; }
       assert(seen[0] > 150 && seen[0] < 450 && seen[1] > 400 && seen[1] < 800 && seen[2] > 850 && seen[2] < 1250); }
     { int a1, a2, m1, m2; frame = 4242; levels[0] = 21; a1 = ct_reaction_delay(0, &m1); a2 = ct_reaction_delay(0, &m2); assert(a1 == a2 && m1 == m2); }
     for (f = 0; f < 500; f++) { int j; frame = 100 + f; j = ct_jit(0, 3, 400); assert(j >= 300 && j <= 500); }

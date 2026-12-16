@@ -13,6 +13,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
    getters bound-check their own 12-entry tables and answer 0 beyond them. */
 #define CT_N PORT_FIGHTER_MAX
 static void ct_brain_tick(void);static void ct_brain_reset(void);static int ct_window_open(int);
+static int ct_r28_may_melee(int);static void ct_r28_mood(int,int*,int*);static void ct_r28_report(void); /* Round 28 */
 extern int Port_IsEnemy(int,int);
 typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount,staminaHold,stepDowns;} CpuTacticsState;
 static CpuTacticsState sCpuTactics[CT_N];
@@ -159,6 +160,9 @@ typedef struct CtBrain{
  int trait,mood,moodState,moodTick,lastEHpPct,lastOwnPct,planLock; /* Round 20: style traits, mood, plan commitment */
  int rivHurt[CT_N][3],rivEvade[CT_N][4]; /* Round 20: fight memory kept per rival */
  int defenseCd,punishCd,spacingCd,breathCd,maxPowerCd,tagCd,charCd,backoffPhase,backoffAt,hitDue,tfWait,fuWait,enemyTfUntil,beamSide,sideStep;
+ /* Round 28 */
+ int r28At,lockTgt,lockUntil,cornerSince,cornerHp,cornerUntil,cornerCd,cornerAct,rageUntil,rageCd,toyDone,arsCd,tfMark,tfMarkAt,tfUrge,mpRushCd,mpRushSaid,supOppCd,readRun,readRunAt,mvLogged,kiSaid,volSaid,tokSaid;
+ int stBand,stTaken,stDealt,stB1,stVol,stReads,stLowKi,stCorner,stForms,stRetarget,stTok,stLastHp,stLastEHp,stLastTgt,stLastChara;
 } CtBrain;
 static CtBrain sCtB[CT_N];
 static int ct_now(void){return BtlChar_FrameMod(0x7fffffff);}
@@ -199,17 +203,46 @@ extern const char *Port_CharaName(int);
 #define CT_TR_PROUD 2
 #define CT_TR_COUNTER 4
 #define CT_TR_RELENTLESS 8
+/* Round 28: 16 arrogant villain (toys with the rival at first, never flees), 32 protector (covers hurt allies),
+   64 trickster (lives on its odd Blast 1 tricks) */
+#define CT_TR_ARROGANT 16
+#define CT_TR_PROTECTOR 32
+#define CT_TR_TRICKSTER 64
 typedef struct{const char *k;signed char a,c,t;}CtStyle;
 static const CtStyle kCtStyles[]={
- {"gotenks",80,18,0},{"goten",76,22,0},{"broly",85,15,8},{"kale",85,15,8},{"kefla",72,30,8},{"caulifla",74,28,2},{"hildegarn",85,10,8},
- {"janemba",78,22,8},{"buu",76,18,8},{"boo",76,18,8},{"nappa",80,20,8},{"raditz",70,30,2},{"turles",72,30,2},{"bardock",72,30,0},
- {"black",70,35,2},{"zamas",62,28,2},{"vegetto",70,40,2},{"gogeta",70,40,0},{"vegeta",78,30,2},{"jiren",62,50,4},{"toppo",60,50,2},
- {"hit",40,70,4},{"piccolo",45,62,1},{"cell",58,48,1},{"freezer",55,45,1},{"frieza",55,45,1},{"cooler",62,42,2},{"frost",50,50,1},
- {"goku",66,40,0},{"kakarotto",66,40,0},{"gohan",55,50,0},{"trunks",65,45,0},{"krilin",40,66,1},{"krillin",40,66,1},
- {"tenshinhan",48,60,1},{"yamcha",62,35,0},{"roshi",35,72,4},{"mestre",35,72,4},{"whis",30,80,4},{"vados",30,80,4},
- {"bills",52,55,4},{"beerus",52,55,4},{"moro",50,55,4},{"ganos",62,32,8},{"bergamo",70,32,8},{"gomah",58,45,2},{"tapion",45,60,4},
- {"paragus",50,55,0},{"tarble",40,60,1},{"videl",60,40,0},{"pan",60,40,0},{"uub",62,42,0},{"cabba",62,45,0},{"gamma",58,48,1},
- {"androide",55,50,1},{"android",55,50,1},{"majin",72,25,0}
+ /* Round 28: every roster character with a known temperament (Google Neon's 16 profiles merged with the anime / manga):
+    arrogant villains toy with the rival at first and are pushed into their next form; the proud and the berserkers
+    never back off; protectors cover hurt allies; tricksters use their odd Blast 1 tricks; strategists wait to punish.
+    Unknown names keep the hashed personality (+ pride from the form family). First match wins: specific first. */
+ {"jr",80,15,8},{"cell",60,46,1|2|16},{"freezer",58,42,1|2|16},{"frieza",58,42,1|2|16},{"cooler",64,40,2|16},{"cold",50,50,1|16},
+ {"black",70,35,2|16},{"zamas",62,28,2|16},{"baby",66,35,2|16},{"janemba",78,22,8},{"hildegarn",85,10,8},{"bojack",72,30,2|16},
+ {"zangya",55,45,0},{"slug",58,48,16},{"garlic",55,50,16},{"turles",72,30,2|16},{"dabura",58,48,2|16},{"babidi",15,85,64},
+ {"zarbon",55,45,16},{"dodoria",72,25,8},{"ginyu",60,45,16},{"recoome",80,15,8},{"burter",70,30,0},{"jeice",60,40,0},{"guldo",30,60,64},
+ {"cui",60,40,2},{"salza",60,45,2},{"neiz",50,50,1},{"dore",70,30,0},{"sorbet",20,80,1},{"shisame",62,38,0},{"tagoma",60,40,2},
+ {"mira",68,40,8},{"towa",35,65,1|64},{"bido",75,25,8},{"bujin",45,55,1|64},{"kogu",60,45,2},{"xicor",75,30,8},{"hatchiyack",55,50,1},
+ {"omega",62,40,2|16},{"syn",62,40,2|16},{"shenron",62,40,2|16},{"nuova",55,50,4},{"eis",62,38,0},{"rilld",55,55,4},{"gero",40,60,1},
+ {"arinsu",40,60,16},{"moro",50,55,4|16},{"seven",55,50,4},{"saganbo",65,35,8},{"gas",80,20,8},{"granolah",70,35,4},{"elec",50,55,16},
+ {"macki",50,50,1},{"gomah",60,45,2|16},{"degesu",65,35,0},
+ {"broly",85,15,8},{"kale",85,15,8},{"kefla",72,30,8},{"caulifla",74,28,2},{"cabba",62,45,0},{"nappa",80,20,8},{"raditz",70,30,2},
+ {"paragus",50,55,0},{"tarble",40,60,1},{"gine",40,60,32},{"toma",68,35,0},{"tora",68,35,0},{"fasha",66,35,0},{"pumbukin",72,28,8},
+ {"tottepo",60,45,0},{"shallot",70,35,2},{"bardock",74,28,2},{"vegetto",72,38,2|16},{"gogeta",72,38,2},{"gogetto",72,38,2},
+ {"vegehan",70,40,2},{"gohanks",68,42,0},{"gotenks",80,18,16},{"goten",76,22,0},{"vegeta",78,30,2},{"kakarotto",66,40,0},{"goku",66,40,0},
+ {"gohan",55,50,32},{"gokhan",55,50,32},{"trunks",65,45,0},{"pan",60,40,0},{"uub",62,42,0},
+ {"piccolo",45,62,1|32},{"nail",50,55,4},{"kami",35,70,1},{"krilin",40,66,1|64},{"krillin",40,66,1|64},{"tenshinhan",48,60,1|64},
+ {"chaoz",30,65,64},{"yamcha",62,35,0},{"yajirobe",35,70,4},{"satan",50,30,64},{"videl",60,40,0},{"roshi",35,72,4|64},{"mestre",35,72,4|64},
+ {"mutaito",40,60,4},{"arale",85,10,8},{"tapion",45,60,4},{"androide",55,50,1},{"android",55,50,1},{"gamma",58,48,1},
+ {"hit",40,70,4},{"jiren",62,50,4},{"toppo",60,50,2},{"dyspo",82,20,8},{"kahseral",55,50,1},{"cocotte",40,60,1},{"vewon",55,45,0},
+ {"zirloin",55,50,1},{"zarbuto",62,38,0},{"rabanra",55,50,1},{"katopesla",62,40,0},{"obuni",60,45,4},{"rumsshi",55,50,2|16},
+ {"quitela",45,55,4|16},{"champa",55,50,2},{"bills",52,55,4},{"beerus",52,55,4},{"whis",30,80,4},{"vados",30,80,4},{"marcarita",30,80,4},
+ {"merus",55,55,4},{"gowasu",30,75,4},{"zeno",10,90,4},{"kaio",40,60,1},{"shin",40,60,1},{"botamo",30,80,4},{"magetta",45,65,4},
+ {"frost",50,50,1|16},{"auta",50,50,4},{"ribrianne",55,50,1},{"brianne",55,50,1},{"rozie",60,40,0},{"kakunsa",78,20,8},{"lavender",65,30,64},
+ {"bergamo",70,32,8},{"basil",78,22,8},{"anilaza",80,20,8},{"koitsukai",60,40,0},{"borgos",60,40,0},{"panca",60,40,0},{"biarra",70,25,8},
+ {"bollarator",60,40,0},{"saonel",62,42,0},{"pirina",62,42,0},{"methiop",60,40,0},{"majora",55,50,4},{"dercori",40,60,1|64},
+ {"harmira",50,55,1},{"jimizu",60,40,0},{"prum",65,35,0},{"kunshi",55,50,4},{"murichim",55,50,4},{"murisam",65,35,0},{"sidra",50,55,1},
+ {"liquir",50,50,1},{"shantza",45,55,1|64},{"camparri",60,40,0},{"monaka",20,80,4},{"yunba",70,30,0},{"jaco",40,60,64},{"cheelai",40,60,64},
+ {"scarface",65,30,0},{"shorty",65,30,0},{"spopovich",80,15,8},{"yakon",70,25,8},{"pui",60,40,0},{"yamu",60,40,0},{"ganos",62,32,8},
+ {"glorio",50,55,4},{"tamagami",55,55,4},{"luud",50,55,1},{"gran",70,35,4},{"abo",65,30,0},{"kado",55,50,0},
+ {"buu",76,18,8},{"boo",76,18,8},{"majin",72,25,0}
 };
 static int ct_alpha(char ch){return (ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z');}
 static int ct_word_has(const char *n,const char *k){int i,j;
@@ -221,6 +254,9 @@ static int ct_style(int cid,int *a,int *c,int *t){const char *n=Port_CharaName(c
  if(!n||!n[0])return 0;
  for(k=0;k<sizeof(kCtStyles)/sizeof(kCtStyles[0]);k++)if(ct_word_has(n,kCtStyles[k].k)){*a=kCtStyles[k].a;*c=kCtStyles[k].c;*t=kCtStyles[k].t;return 1;}
  return 0;}
+static const char *ct_profile_name(int t){
+ if(t&CT_TR_ARROGANT)return "arrogant villain";if(t&CT_TR_RELENTLESS)return "berserker";if(t&CT_TR_PROUD)return "proud warrior";
+ if(t&CT_TR_PROTECTOR)return "protector";if(t&CT_TR_TRICKSTER)return "trickster";if(t&CT_TR_COUNTER)return "strategist";if(t&CT_TR_ZONER)return "zoner";return "adaptive";}
 /* ---- personality (P3) ---- */
 static void ct_personality(int who,int cid){
  CtBrain *s=&sCtB[who];unsigned h;int f=0,t=0;
@@ -231,7 +267,7 @@ static void ct_personality(int who,int cid){
   if(ct_style(cid,&sa,&sc,&st)){s->trait=st; /* Round 16: the character's own style, +-5 per actor so two copies differ */
    s->aggr=sa+(int)(h%11u)-5;h=ct_mix(h);s->caution=sc+(int)(h%11u)-5;
    if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
-   fprintf(stderr,"bt3: cpu style: actor%d chara%d aggr%d caution%d trait%d\n",who,cid,s->aggr,s->caution,s->trait);
+   {const char *pn=Port_CharaName(cid);fprintf(stderr,"bt3: cpu style: actor%d chara%d %s aggr%d caution%d trait%d: %s\n",who,cid,pn?pn:"?",s->aggr,s->caution,s->trait,ct_profile_name(s->trait));}
   }else{
    s->aggr=40+(int)(h%41u);h=ct_mix(h);s->caution=20+(int)(h%41u);
    ct_tier(cid,&f,&t);if(ct_is_proud(f)){s->aggr+=10;if(s->aggr>90)s->aggr=90;}
@@ -272,7 +308,7 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
    / 20%, Normal 12..22 / 35% (Easy and Very Easy slower still); fatigue +1 tick per 10% HP lost below 50%;
    adrenaline (>=15% HP lost within 150 ticks) gives 3..6 ticks for 90 ticks. */
 static int ct_reaction_delay(int who,int *miss){
- static const int lo[5]={20,16,12,8,5},hi[5]={34,28,22,15,11},mp[5]={65,50,35,20,10};
+ static const int lo[5]={20,16,11,7,5},hi[5]={34,28,14,9,6},mp[5]={65,50,35,20,10}; /* Round 28: human reaction times */
  int mode=Port_Setting("cpu_reaction_humanize",1),b,l,h,m,d;CtBrain *s=&sCtB[who];
  if(miss)*miss=0;
  if(mode<=0)return 0;
@@ -468,6 +504,7 @@ static int ct_safe_window(int who,int tgt){
 static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  static const int use[5]={0,0,35,60,75};
  CtBrain *s=&sCtB[who];int band=ct_band(who),md=ct_md(who),w[8]={0,0,0,0,0,0,0,0},k,sum=0,r,rushN,tgtGiant,selfGiant;
+ if(!ct_r28_may_melee(who))return 0; /* Round 28: attack tokens */
  if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,md?use[4]:use[band])))return 0;
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
@@ -509,6 +546,7 @@ static int ct_attack(BtlActJChr *c,int who,float d2){
  BtlActJGauge *g=BtlMember_GetActiveGauge(c);int ki=g?ct_read(g,12):0;
  /* Round 27ai/27aj/27al: up close a strong CPU runs a real combo route (rushing techniques, launchers, smash into
     Dragon Smash; a charged smash first against super armour), hit-confirmed step by step. */
+ if(who<CT_N&&d2<=45.0f*45.0f&&!ct_r28_may_melee(who))return 0; /* Round 28: attack tokens */
  if(d2<=15.0f*15.0f&&who<CT_N&&Port_Setting("cpu_expert_combos",1)&&ct_band(who)>=2&&Port_Setting("cpu_input_hold",1)&&ct_combo_pick(c,who,ki))return 1;
  if(d2<=15.0f*15.0f){if(ct_press(who,CT_BTN_RUSH,3+ct_rand(who,0xA71u,4))){ct_note(who,0x70);return 1;}BtlAct_SetQueue(c,0,0x34);return 1;}
  if(d2<=45.0f*45.0f){BtlAct_SetQueue(c,0,0x34);ct_press_after(who,CT_BTN_RUSH,3+ct_rand(who,0xA72u,4),8);ct_note(who,0x34);return 1;}
@@ -530,7 +568,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
   sc=k==0?30:k==1?10:0;
   if(s->sensed){if(rush)sc+=s->d<=12.0f?15:0;else if(s->d>25.0f)sc+=10;}
   {BtlActJGauge *gg=BtlMember_GetActiveGauge(c);int cost=BtlSuper_GetKiCost(c,a[k]),ki=gg?ct_read(gg,12):0;
-   if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE)sc-=15;}
+   if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE){if(k>0&&ct_band(who)>=2&&!BtlChar_TestFlag(c,6))continue;sc-=15;}} /* Round 28: never empty the defence's ki on a Blast 2 */
   if(s->supTry[k]>=3)sc+=(int)s->supOk[k]*40/(int)s->supTry[k]-20;
   if(sc>bestSc){bestSc=sc;best=k;bestAct=act;}}
  if(best<0)return 0;
@@ -610,7 +648,7 @@ static void ct_fm_track(void){extern int Port_ActorExhaustedFrom(int);int i,n=Bt
   if(ex&&!sFmExh[i])ct_fm_note(Port_ActorExhaustedFrom(i),1);
   else if(!ex&&sFmChara[i]>=0&&m->chara!=sFmChara[i]&&sFmMem[i]==(void*)m)ct_fm_note(m->chara,0);
   sFmExh[i]=ex;sFmChara[i]=m->chara;sFmMem[i]=(void*)m;}}
-static void ct_brain_reset(void){int i;static const CtBrain z;ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
+static void ct_brain_reset(void){int i;static const CtBrain z;ct_r28_report();ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -822,7 +860,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
     extern int Port_CpuAggressiveBoost(int);
     int rNeed=2;{BtlActJMember *rm=BtlMember_GetActive(c);int dp=rm?ct_broly_damp(i,rm->chara):100;if(dp<100)rNeed=(200+dp-1)/dp;}
     if(!Port_CpuAggressiveBoost(i) && nearCount>=rNeed && (nearAllies==0 || g->health < maxHp/2) &&
-       !((sCtB[i].trait&(CT_TR_PROUD|CT_TR_RELENTLESS))&&(long long)g->health*10>(long long)maxHp*3)){ /* Round 20: the proud and the relentless hold their ground */
+       ct_due(sCtB[i].cornerUntil)&&!(sCtB[i].trait&CT_TR_ARROGANT)&&!((sCtB[i].trait&(CT_TR_PROUD|CT_TR_RELENTLESS))&&(long long)g->health*10>(long long)maxHp*3)){ /* Round 28: villains never flee, the cornered fight back */ /* Round 20: the proud and the relentless hold their ground */
      sCpuRetreatCooldown[i]=ct_jit(i,0x2E1u,480);
      if(ct_legacy_allow(i,0x2E2u)){BtlAct_SetQueue(c, 0, 27);ct_note(i,27);} /* 0x1B: BtlAct_StepHandler (step back) */
      fprintf(stderr, "bt3: cpu retreat: actor%d backdash spacing (near=%d)\n", i, nearCount);
@@ -1361,7 +1399,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  int ownHpPct=(ownHpMax>0)?(int)((long long)ownHp*100/ownHpMax):100;
  int outnumbered=(enemiesAlive>alliesAlive);
  int swarmed=(nearbyEnemies>=2&&ownHpPct<=85)||(nearbyEnemies>=3&&ownHpPct<=95);
- int battered=(ownHpPct<=55)||(hpDropPct5s>=18);
+ int battered=(ownHpPct<=55)||(hpDropPct5s>=18)||(who<CT_N&&!ct_due(sCtB[who].tfUrge)); /* Round 28: 15% lost in 15 s */
  long long threatPow=(outnumbered&&sumEnemyPow>maxEnemyPow)?sumEnemyPow:maxEnemyPow;
  extern int Port_WasActorExhausted(int);
  int wasExhausted=Port_WasActorExhausted(who);
@@ -1374,7 +1412,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   /* and under 10% health no climb while worn (a collapse in the last 30 s, or under 60% stamina): unless swarmed
      by three or more with the stamina for it, the only clear emergency a climb answers */
   if(ownHpPct<10&&((exAt[who]&&s->age-exAt[who]<900)||(Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000))
-     &&!(nearbyEnemies>=3&&Port_FormStaminaOf(who)>=60000)){if((s->age%150)<10)fprintf(stderr,"bt3: cpu transform held: actor%d at %d%% health and worn\n",who,ownHpPct);return -1;}}
+     &&!(nearbyEnemies>=3&&Port_FormStaminaOf(who)>=60000)){static int wSaid[CT_N];if(wSaid[who]!=exAt[who]+1){wSaid[who]=exAt[who]+1;fprintf(stderr,"bt3: cpu transform held: actor%d at %d%% health and worn\n",who,ownHpPct);}return -1;}}
  {int dp=ct_broly_damp(who,current);if(dp<100)threatPow=threatPow*dp/100;}
  /* Stamina care: a draining form under 25% stamina steps one tier down in its own family (LSSJ Broly holds to 10%). */
  /* Round 17 (from 392 logged fights: 22-35% of the transformations into SSJ3 / U.20 final forms ended in a collapse,
@@ -1564,12 +1602,12 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    } /* Round 27am: fr */
   }
   if(best<0&&urgent&&(s->age%150)==0){ /* round 27: only fighters that have forms at all say so (Raichi, Gast... spammed it) */
-   extern int Port_LycheeGhost(int);BtlActJMember*lm=BtlMember_GetActive(c);int lf=0,lt=-1,lj,lf2,lt2,higher=0;
+   static int nuSaid[CT_N];extern int Port_LycheeGhost(int);BtlActJMember*lm=BtlMember_GetActive(c);int lf=0,lt=-1,lj,lf2,lt2,higher=0;
    if(lm&&Port_CpuFormTier(lm->chara,&lf,&lt)&&lf>0)for(lj=0;lj<1024&&!higher;lj++)if(Port_CpuFormTier(lj,&lf2,&lt2)&&lf2==lf&&lt2>lt)higher=1;
    int fk,anyForm=(!lm||lm->chara==277||lm->chara==754||Port_LycheeGhost(who)||(lf>0&&!higher))?1:0;
    if(anyForm)anyForm=-1; /* -1: stay quiet */
    for(fk=0;fk<4&&!anyForm;fk++){int fd=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,fk,BtlParam_GetSlotId(c,fk));if(fd>=0&&fd<1024&&fd!=255&&fd!=current)anyForm=1;}
-   if(anyForm>0)fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);}
+   if(anyForm>0&&nuSaid[who]!=current+1&&(nuSaid[who]=current+1))fprintf(stderr,"bt3: cpu transform blocked: actor%d urgent (%lld vs %lld, hp %d%%) but no usable slot\n",who,ownPow,threatPow,ownHpPct);}
   if(best<0&&s->triedSlot){s->triedSlot=0;return -1;}
   if(best>=0){
    /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;
@@ -1945,7 +1983,7 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),band=ct_band(i),held,good;static const int pct[5]={0,0,30,45,70};
  (void)g;
  if(!BtlChar_TestFlag(c,6)){if(s->mpAt&&!s->mpUsed)fprintf(stderr,"bt3: cpu brain: actor%d's MAX POWER faded unused\n",i);s->mpAt=0;s->mpUsed=0;return;}
- if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;}
+ if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;s->mpRushSaid=0;}
  if(band<2||s->mpUsed||!Port_Setting("cpu_maxpower_ultimates",1)||!ct_due(s->mpCd)||!s->sensed||s->tgt<0||!ct_free(c,i))return;
  s->mpCd=now+15;held=now-s->mpAt;
  /* Round 27av: logged 1 of 15 landed when fired at a free target (91% health, guarding / dodging) or at 72..273
@@ -1954,8 +1992,13 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
     when MAX POWER is about to fade (9 s) a last try up to 40 units. */
  s->cbCd=0;
  good=(ct_in_hitstun(s->eAct)&&s->d<=18.0f)
-      ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=40.0f);
- if(!good||!(held>=270||ct_chance(i,0xC71u,pct[band]+20)))return;
+      ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=180&&s->d<=40.0f)
+      ||(s->eHpPct<15&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_is_down(s->eAct)); /* Round 28: a rival at its end */
+ if(!good){ /* Round 28: no opening yet: a Violent Rush up close (MAX POWER's own rush), a dash in from mid range */
+  if(s->d<=12.0f&&ct_due(s->mpRushCd)&&ct_r28_may_melee(i)){s->mpRushCd=now+ct_jit(i,0x28A1u,60);if(ct_press(i,CT_BTN_RUSH,6)&&!s->mpRushSaid++)fprintf(stderr,"bt3: cpu brain: actor%d presses a Violent Rush in MAX POWER\n",i);}
+  else if(s->d>12.0f&&s->d<=60.0f&&ct_due(s->mpRushCd)){s->mpRushCd=now+ct_jit(i,0x28A2u,45);ct_queue(c,i,0x34);}
+  return;}
+ if(!(held>=180||ct_chance(i,0xC71u,pct[band]+20)))return;
  if(ct_super(c,i,1)){s->mpUsed=1;
   fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on the %s (d=%d, target %d%%, %d s in MAX POWER)\n",i,s->supK==0?"ultimate":"Blast 2",(int)s->d,s->eHpPct,held/30);}
 }
@@ -2002,28 +2045,42 @@ static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge
 /* Round 27al: what a Blast 1 slot does (btl_act_i.h skill ids): 1 evasion stock (Afterimage-like: ids 0xC, 0x32,
    0x37; 0x33 a timed evasion), 2 healing (health change > 0: Senzu, Sleep, Rebirth), 3 power-up (attribute 0x200:
    full ki and powered-up mode), 0 anything else (left to the older emergency use). */
-static int ct_b1_class(BtlActJChr *c,int slot){extern s32 BtlSkill_GetHealthChange(BtlActJChr*,s32);
- int id=BtlSkill_GetId(c,slot),fl=BtlSkill_GetFlags(c,slot);
+static const char *const kB1Kind[7]={"special","evasion","healing","power-up","attack","stat boost","teleport"};
+static int ct_b1_class(BtlActJChr *c,int slot){extern s32 BtlSkill_GetHealthChange(BtlActJChr*,s32),BtlSkill_GetStatKind(BtlActJChr*,s32),BtlSkill_GetHitCount(BtlActJChr*,s32);
+ int id=BtlSkill_GetId(c,slot),fl=BtlSkill_GetFlags(c,slot),act;
+ if(id<=0)return 0;
  if(id==0xC||id==0x32||id==0x37||id==0x33)return 1;
  if(BtlSkill_GetHealthChange(c,slot)>0)return 2;
  if(fl&0x200)return 3;
+ /* Round 28: the rarer ones too, read from the skill data: an attack (hits: Explosive Wave and the like), a stat
+    boost (Kaioken-like, timed), a teleport (actions 0xFF/0x100); anything else is a special (Solar Flare-like) */
+ if(BtlSkill_GetHitCount(c,slot)>0)return 4;
+ if(BtlSkill_GetStatKind(c,slot)!=0)return 5;
+ act=BtlAct_GetSkillAction(c,slot);if(act==0xFF||act==0x100)return 6;
  return 0;}
 /* A slot holds a Blast 1 worth keeping a stock for (an evasion or a heal). */
 static int ct_b1_keep(BtlActJChr *c){int k,cl;for(k=0;k<2;k++){if(BtlSkill_GetId(c,k)<=0)continue;cl=ct_b1_class(c,k);if(cl==1||cl==2)return 1;}return 0;}
 /* Round 27al (pro footage: Afterimage on demand, Senzu / Sleep when safe, stat boosts before a push): each Blast 1
-   at its moment, Normal and up. The game itself refuses an evasion while stocks of it are left. */
+   at its moment, Normal and up. The game itself refuses an evasion while stocks of it are left.
+   Round 28: every kind of Blast 1 is used, both slots: attacks against a swarm up close, stat boosts before an
+   exchange, teleports out of a squeeze or behind a busy rival, specials up close under threat. */
 static void ct_b1(int i,BtlActJChr *c,BtlActJMember *m){
- static const char *const why[4]={"","evasion before the exchange","healing at a distance","power-up for the push"};
- CtBrain *s=&sCtB[i];int now=ct_now(),k,cl,want=-1,w=0;
+ static const char *const why[7]={"to disrupt up close","evasion before the exchange","healing at a distance","power-up for the push","burst against the pressure","stat boost before engaging","teleport"};
+ CtBrain *s=&sCtB[i];int now=ct_now(),k,cl,want=-1,w=0,thr,corner,act;
  if(!Port_Setting("cpu_expert_b1",1)||ct_band(i)<2||!ct_due(s->b1Cd)||!ct_free(c,i)||s->reactKind||m->chara==277)return;
- for(k=0;k<2&&want<0;k++){if(!ct_skill_ok(c,i,k))continue;cl=ct_b1_class(c,k);
-  if(cl==1&&s->d<=30.0f&&(ct_threat(i)||(s->plan==1&&s->d<=20.0f))){want=k;w=1;}
-  else if(cl==2&&s->hpPct<=35&&s->d>30.0f&&!ct_threat(i)){want=k;w=2;}
-  else if(cl==3&&s->d>15.0f&&s->d<60.0f&&s->eHpPct>25&&(s->plan==1||s->plan==3)){want=k;w=3;}}
+ thr=ct_threat(i);corner=!ct_due(s->cornerUntil);
+ for(k=0;k<2&&want<0;k++){if(BtlSkill_GetId(c,k)<=0||!ct_skill_ok(c,i,k))continue;cl=ct_b1_class(c,k);
+  if(cl==1&&s->d<=30.0f&&(thr||corner||(s->plan==1&&s->d<=20.0f))){want=k;w=1;}
+  else if(cl==2&&s->hpPct<=35&&s->d>30.0f&&!thr){want=k;w=2;}
+  else if(cl==3&&s->d>15.0f&&s->d<60.0f&&s->eHpPct>25&&(s->plan==1||s->plan==3||corner)){want=k;w=3;}
+  else if(cl==4&&s->d<=12.0f&&(thr||corner||ct_in_hitstun(s->eAct))){want=k;w=4;}
+  else if(cl==5&&s->d>12.0f&&s->d<50.0f&&s->eHpPct>20&&(s->plan==1||s->plan==3||corner||!ct_due(s->rageUntil))){want=k;w=5;}
+  else if(cl==6&&((corner&&s->d<=20.0f)||(s->d>40.0f&&(ct_in_hitstun(s->eAct)||s->eAct==0x37)))){want=k;w=6;}
+  else if(cl==0&&s->d<=25.0f&&(thr||corner)&&ct_chance(i,0xB12u,60)){want=k;w=0;}}
  if(want<0)return;
- s->b1Cd=now+ct_jit(i,0xB11u,w==1?600:900);
- BtlAct_SetQueue(c,0,BtlAct_GetSkillAction(c,want));ct_note(i,0xFD+want);
- fprintf(stderr,"bt3: cpu brain: actor%d uses Blast 1 slot%d (%s)\n",i,want,why[w]);
+ s->b1Cd=now+ct_jit(i,0xB11u,w==1?600:(w==4||w==0)?450:900);
+ act=BtlAct_GetSkillAction(c,want);BtlAct_SetQueue(c,0,act);ct_note(i,act);s->stB1++;
+ fprintf(stderr,"bt3: cpu brain: actor%d uses Blast 1 slot%d %s (%s)\n",i,want,kB1Kind[ct_b1_class(c,want)],why[w]);
 }
 /* Ki economy: MAX POWER far away with full ki and a stock; idle breathing (charge) when ahead and far. */
 static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
@@ -2116,6 +2173,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  /* Round 20: mood on top of the plan: +-20 aggression; frustration adds caution, or rage for the proud. */
  da+=s->mood/5;dc-=s->mood/6;
  if((s->trait&CT_TR_PROUD)&&s->moodState<0){da+=15;dc-=15-s->mood/6;}
+ {int ra=0,rc=0;ct_r28_mood(i,&ra,&rc);da+=ra;dc+=rc;} /* Round 28: toying, rage, cornered, a rival in MAX POWER */
  s->aggr=s->baseAggr+da;if(s->aggr<10)s->aggr=10;if(s->aggr>95)s->aggr=95;
  s->caution=s->baseCaution+dc;if(s->caution<5)s->caution=5;if(s->caution>90)s->caution=90;
  if(m&&m->chara==277){plan=2;s->aggr=10;s->caution=90;} /* round 27: Raichi only survives */
@@ -2126,6 +2184,132 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  }
  if(plan!=s->plan){s->plan=plan;fprintf(stderr,"bt3: cpu plan: actor%d -> %s (hp %d%% vs %d%%)\n",i,names[plan],s->hpPct,s->eHpPct);}
 }
+/* ==== Round 28 (PLAN_IA_CEREBRO_R28.md): the brain's big step ====
+   Own target choice with commitment, attack tokens (no five-on-one swarm), cornered mode, rage and toying by
+   personality, transformation on damage taken, Blast 2 into real openings, the whole arsenal (ki volleys, charged
+   ki blasts, both Blast 1 slots of every kind, Blast 2, Ultimate), a ki floor that keeps the defence alive, and an
+   end-of-fight report per fighter. Normal and up; Very Easy / Easy keep the native AI (only volleys from Easy). */
+extern int gPortTarget[];
+static int ct_alive_enemy(int i,int k){BtlActJChr *e;BtlActJGauge *eg;
+ if(k<0||k>=BtlChar_GetCount()||k>=CT_N||k==i||!Port_IsEnemy(i,k))return 0;e=BtlChar_Get(k);if(!e||BtlChar_IsDead(e))return 0;
+ eg=BtlMember_GetActiveGauge(e);return eg&&eg->health>0;}
+static float ct_dist_ab(int a,int b){BtlActJChr *x=BtlChar_Get(a),*y=BtlChar_Get(b);float *p,*q,dx,dy,dz;
+ if(!x||!y)return 1e9f;p=(float*)BtlChar_GetPos(x);q=(float*)BtlChar_GetPos(y);if(!p||!q)return 1e9f;
+ dx=p[0]-q[0];dy=p[1]-q[1];dz=p[2]-q[2];return ct_sqrtf(dx*dx+dy*dy+dz*dz);}
+static int ct_hp_pct_of(int k){BtlActJChr *e=(k>=0&&k<BtlChar_GetCount())?BtlChar_Get(k):0;BtlActJGauge *eg=e?BtlMember_GetActiveGauge(e):0;int mx=eg?ct_read(eg,4):0;
+ return mx>0?(int)((long long)eg->health*100/mx):100;}
+/* Attack tokens (DOOM 2016 / the kung-fu circle): only so many allies trade blows with one target at a time
+   (Normal 2, Hard 2, Very Hard 3); the others wait their turn with ki volleys, charges and flanks. Logged before:
+   five fighters on a lone Freezer, 32 combos and 59 flanks against his 3. */
+static int ct_r28_may_melee(int who){static const int slots[5]={9,9,2,2,3};CtBrain *s;int n,j,eng=0;float myD;
+ if(who<0||who>=CT_N||!Port_Setting("cpu_attack_tokens",1))return 1;
+ s=&sCtB[who];if(!s->sensed||s->tgt<0||ct_band(who)<2||!ct_due(s->cornerUntil))return 1;
+ n=BtlChar_GetCount();myD=s->d;
+ for(j=0;j<n&&j<CT_N;j++){BtlActJChr *a;BtlActJGauge *ag;float dj;
+  if(j==who||Port_IsEnemy(who,j)||gPortTarget[j]!=s->tgt)continue;a=BtlChar_Get(j);if(!a||BtlChar_IsDead(a))continue;
+  ag=BtlMember_GetActiveGauge(a);if(!ag||ag->health<=0)continue;
+  dj=ct_dist_ab(j,s->tgt);if(dj<=14.0f&&(dj<myD||(dj==myD&&j<who)))eng++;}
+ if(eng<slots[ct_band(who)])return 1;
+ s->stTok++;if(s->tokSaid<25&&(s->stTok%30)==1){s->tokSaid++;fprintf(stderr,"bt3: cpu tokens: actor%d waits its turn on actor%d (%d allies already on it)\n",who,s->tgt,eng);}
+ return 0;}
+/* Personality on top of the plan: arrogant villains toy with the rival at first; rage after a heavy blow; cornered
+   fighters fight back; a rival in MAX POWER is respected. */
+static void ct_r28_mood(int i,int *ra,int *rc){CtBrain *s=&sCtB[i];
+ if((s->trait&CT_TR_ARROGANT)&&!s->toyDone&&s->r28At){*ra-=12;*rc-=10;}
+ if(!ct_due(s->rageUntil)){*ra+=20;*rc-=15;}
+ if(!ct_due(s->cornerUntil)){*ra+=15;*rc-=10;}
+ if(s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *e=BtlChar_Get(s->tgt);if(e&&BtlChar_TestFlag(e,6)){*ra-=5;*rc+=15;}}}
+/* What every fighter carries, read from its own data, once per form. */
+static void ct_r28_moveset(int i,BtlActJChr *c,BtlActJMember *m){char b[260];int k,o=0;const char *nm=Port_CharaName(m->chara);
+ b[0]=0;
+ for(k=0;k<2;k++){int id=BtlSkill_GetId(c,k);if(id>0&&o<200)o+=snprintf(b+o,sizeof(b)-(size_t)o," B1-%d %s(id %d)",k+1,kB1Kind[ct_b1_class(c,k)],id);}
+ for(k=2;k<5;k++){int a=BtlAct_GetTechniqueAction(c,k);if(a>0&&o<220)o+=snprintf(b+o,sizeof(b)-(size_t)o," %s 0x%X %s %dki",k==4?"ULT":k==3?"B2-2":"B2-1",a,(a>=0x11B&&a<=0x120)?"rush":"beam",BtlSuper_GetKiCost(c,k));}
+ fprintf(stderr,"bt3: cpu moveset: actor%d %s:%s\n",i,nm?nm:"?",b);}
+static void ct_r28_watch(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
+ CtBrain *s=&sCtB[i];int now=ct_now(),max=ct_read(g,4),n=BtlChar_GetCount(),k,nearN=0;
+ if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;}
+ s->stBand=ct_band(i);
+ if(s->stLastHp>g->health&&max>0)s->stTaken+=(int)((long long)(s->stLastHp-g->health)*1000/max);
+ s->stLastHp=g->health;
+ if(m->chara!=s->stLastChara){s->stForms++;s->stLastChara=m->chara;}
+ if(s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *e=BtlChar_Get(s->tgt);BtlActJGauge *eg=e?BtlMember_GetActiveGauge(e):0;
+  if(eg){int emax=ct_read(eg,4),a=BtlAct_GetCurrent(c);
+   if(s->stLastTgt==s->tgt+1&&s->stLastEHp>eg->health&&emax>0&&((s->d<=16.0f&&(ct_melee_act(a)||s->cbStep<s->cbN))||BtlAct_IsTechniqueId(a)||s->supAt))
+    s->stDealt+=(int)((long long)(s->stLastEHp-eg->health)*1000/emax);
+   s->stLastTgt=s->tgt+1;s->stLastEHp=eg->health;}}
+ if(s->stBand<2)return;
+ if(s->mvLogged!=m->chara+1){s->mvLogged=m->chara+1;ct_r28_moveset(i,c,m);}
+ /* arrogant villains stop toying after 75 s, once hurt to 60%, or with the rival nearly done */
+ if((s->trait&CT_TR_ARROGANT)&&!s->toyDone&&(now-s->r28At>=2250||now<s->r28At||s->hpPct<=60||(s->sensed&&s->eHpPct<=20))){
+  s->toyDone=1;s->rageUntil=now+300;
+  fprintf(stderr,"bt3: cpu persona: actor%d stops toying and fights seriously (health %d%%)\n",i,s->hpPct);}
+ /* the proud, the berserkers and the villains turn a heavy blow (15%% in 5 s) into rage */
+ if((s->trait&(CT_TR_PROUD|CT_TR_RELENTLESS|CT_TR_ARROGANT))&&!ct_due(s->adrenUntil)&&ct_due(s->rageUntil)&&ct_due(s->rageCd)){
+  s->rageUntil=now+240+ct_rand(i,0x28E1u,120);s->rageCd=now+900;
+  fprintf(stderr,"bt3: cpu persona: actor%d is enraged by a heavy blow (health %d%%)\n",i,s->hpPct);}
+ /* 15% health lost within 15 s: the next form is wanted (anime: the villain is pushed into his next form) */
+ if(now-s->tfMarkAt>=450||now<s->tfMarkAt){s->tfMark=g->health;s->tfMarkAt=now;}
+ else if(max>0&&(long long)(s->tfMark-g->health)*100>=(long long)max*15){s->tfUrge=now+150;s->tfMark=g->health;s->tfMarkAt=now;
+  fprintf(stderr,"bt3: cpu persona: actor%d lost 15%% in 15 s: looks for its next form\n",i);}
+ /* cornered: two or more rivals within 25 for 6 s while losing health */
+ for(k=0;k<n&&k<CT_N;k++)if(ct_alive_enemy(i,k)&&ct_dist_ab(i,k)<=25.0f)nearN++;
+ if(nearN>=2){if(!s->cornerSince){s->cornerSince=now?now:1;s->cornerHp=g->health;}
+  else if(ct_due(s->cornerUntil)&&ct_due(s->cornerCd)&&now-s->cornerSince>=180&&max>0&&(long long)(s->cornerHp-g->health)*100>=(long long)max*5){
+   s->cornerUntil=now+300+ct_rand(i,0x28E2u,61);s->cornerCd=now+900;s->cornerSince=0;s->stCorner++;s->cornerAct=1;
+   fprintf(stderr,"bt3: cpu cornered: actor%d surrounded by %d (health %d%%): breaks out and fights back\n",i,nearN,s->hpPct);}}
+ else s->cornerSince=0;}
+static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
+ CtBrain *s=&sCtB[i];int now=ct_now(),band=ct_band(i),ki=ct_read(g,12),corner=!ct_due(s->cornerUntil),deny;
+ if(m->chara==277)return; /* Raichi */
+ /* cornered break-out: an attack / evasion / teleport / special Blast 1 (usable in hitstun), else a vanish out of
+    the combo, else a Blast 2 into the crowd */
+ if(s->cornerAct&&band>=2){int k,done=0;s->cornerAct=0;
+  for(k=0;k<2&&!done;k++){int cl;if(BtlSkill_GetId(c,k)<=0||!ct_skill_ok(c,i,k))continue;cl=ct_b1_class(c,k);
+   if(cl==4||cl==1||cl==6||cl==0){BtlAct_Request(c,BtlAct_GetSkillAction(c,k));s->stB1++;done=1;
+    fprintf(stderr,"bt3: cpu cornered: actor%d breaks out with Blast 1 slot%d (%s)\n",i,k,kB1Kind[cl]);}}
+  if(!done&&ki>=CT_KI_RESERVE+5000&&ct_in_hitstun(BtlAct_GetCurrent(c))){*(int*)((unsigned char*)g+12)-=5000;BtlAct_Request(c,36);done=1;
+   fprintf(stderr,"bt3: cpu cornered: actor%d vanishes out of the swarm\n",i);}
+  if(!done&&ct_free(c,i)&&ki>=40000&&ct_super(c,i,BtlChar_TestFlag(c,6)?1:0)){done=1;fprintf(stderr,"bt3: cpu cornered: actor%d answers the swarm with a Blast 2\n",i);}
+  if(done)return;}
+ if(band<1||!s->sensed||s->tgt<0||s->reactKind||s->cbStep<s->cbN||!ct_free(c,i))return;
+ /* Blast 2 into a real opening (28e): the rival charging ki, reeling from an ally's combo at range, or busy with
+    its own technique on someone else */
+ if(band>=2&&!s->supAt&&ct_due(s->supOppCd)&&!BtlChar_TestFlag(c,6)){int open=0;
+  if(s->eAct==0x37&&s->d>=20.0f&&s->d<=80.0f)open=1;
+  else if(ct_in_hitstun(s->eAct)&&s->d>=18.0f&&s->d<=60.0f)open=2;
+  else if(BtlAct_IsTechniqueId(s->eAct)&&gPortTarget[s->tgt]!=i&&s->d>=20.0f&&s->d<=70.0f)open=3;
+  if(open){static const int p[5]={0,0,25,40,60};static const char *const on[4]={"","charging","reeling","busy with another"};
+   s->supOppCd=now+ct_jit(i,0x28F1u,open==2?120:200);
+   if(ct_chance(i,0x28F2u,p[band]+(corner?20:0))&&ct_super(c,i,0)){fprintf(stderr,"bt3: cpu brain: actor%d fires a Blast 2 at actor%d %s (d=%d)\n",i,s->tgt,on[open],(int)s->d);return;}}}
+ if(!Port_Setting("cpu_full_arsenal",1)||!ct_due(s->arsCd))return;
+ s->arsCd=now+ct_jit(i,0x2A01u,band>=3?60:band==2?90:150);
+ deny=!ct_r28_may_melee(i);
+ /* the ki floor (28f): the defence (vanish, Z-Counter, combo rescue) needs 20000-25000 ki; logged reads fell from
+    27 to 4..11 a fight once supers and MAX POWER emptied the gauge */
+ if(band>=2&&ki<35000&&s->d>30.0f&&ct_charge_safe(i)){
+  if(ct_charge(c,i,30,75,CT_HOLD_UNTIL_KI_FULL|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0)&&s->kiSaid<20){s->kiSaid++;fprintf(stderr,"bt3: cpu brain: actor%d rebuilds its ki reserve (%d)\n",i,ki);}
+  return;}
+ /* ki volleys: zoners, fighters waiting their turn, anyone at mid range */
+ if(ki>=15000&&s->d>=(deny?8.0f:15.0f)&&s->d<=60.0f&&!ct_threat(i)){int pct=deny?60:(s->trait&CT_TR_ZONER)?55:30;
+  if(ct_chance(i,0x2A02u,pct)){int shots=2+ct_rand(i,0x2A03u,band>=3?5:3);
+   if(ct_press(i,CT_BTN_BLAST,shots)){s->stVol++;ct_note(i,0x2B);
+    if(s->volSaid<30){s->volSaid++;fprintf(stderr,"bt3: cpu brain: actor%d fires a ki volley (%d blasts, d=%d)%s\n",i,shots,(int)s->d,deny?" while waiting its turn":"");}
+    return;}}}
+ /* a charged ki blast from range */
+ if(ki>=25000&&s->d>40.0f&&s->d<=80.0f&&ct_chance(i,0x2A04u,(s->trait&CT_TR_ZONER)?35:15)&&ct_hold(i,CT_BTN_BLAST,18,32,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT)){
+  s->stVol++;if(s->volSaid<30){s->volSaid++;fprintf(stderr,"bt3: cpu brain: actor%d fires a charged ki blast (d=%d)\n",i,(int)s->d);}return;}
+ /* active approach (28g): pressing, finishing, enraged or cornered fighters dash in instead of waiting */
+ if(!deny&&band>=2&&(s->plan==1||s->plan==3||!ct_due(s->rageUntil)||corner||(s->trait&CT_TR_RELENTLESS))&&s->d>20.0f&&s->d<=55.0f&&ct_chance(i,0x2A05u,40))ct_queue(c,i,0x34);}
+/* End-of-fight report (28j): what each CPU did, from the counters kept all fight. */
+static void ct_r28_report(void){int i,any=0;
+ for(i=0;i<CT_N;i++){CtBrain *s=&sCtB[i];int k,cbT=0,cbO=0;const char *nm;
+  if(!s->r28At)continue;
+  for(k=0;k<8;k++){cbT+=s->cbTry[k];cbO+=s->cbOk[k];}
+  if(!any++)fprintf(stderr,"bt3: cpu report: ---- end of fight (Round 28) ----\n");
+  nm=Port_CharaName(s->stLastChara);
+  fprintf(stderr,"bt3: cpu report: actor%d %s [%s, band %d] dealt ~%d.%d%% taken %d.%d%% | combos %d/%d | Blast 2 %d/%d | Ultimate %d/%d | Blast 1 %d | ki volleys %d | reads %d (low ki %d) | cornered %d | forms %d | retargets %d | waited %d\n",
+   i,nm?nm:"?",ct_profile_name(s->trait),s->stBand,s->stDealt/10,s->stDealt%10,s->stTaken/10,s->stTaken%10,cbO,cbT,s->supOk[1]+s->supOk[2],s->supTry[1]+s->supTry[2],s->supOk[0],s->supTry[0],
+   s->stB1,s->stVol,s->stReads,s->stLowKi,s->stCorner,s->stForms,s->stRetarget,s->stTok);}}
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  ct_fm_track(); /* Round 27am */
@@ -2136,6 +2320,7 @@ static void ct_brain_tick(void){
   if(!g||!m||g->health<=0){s->sensed=0;s->reactKind=0;continue;}
   ct_personality(i,m->chara);
   ct_sense(i,c,g);
+  ct_r28_watch(i,c,g,m); /* Round 28 */
   if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i)){s->reactKind=0;continue;}
   if(!s->sensed)continue;
   ct_plan(i,c,g,m);
@@ -2147,6 +2332,7 @@ static void ct_brain_tick(void){
   ct_maxpower(i,c,g);
   ct_group(i,c,g);
   ct_b1(i,c,m);
+  ct_r28_act(i,c,g,m); /* Round 28: break-outs, Blast 2 openings, the whole arsenal */
   ct_economy(i,c,g);
   ct_smart_tag(i,c,m);
  }
@@ -2266,12 +2452,51 @@ int Port_CpuHitDefense(int def,int atk,int kind){
  g=BtlMember_GetActiveGauge(c);m=BtlMember_GetActive(c);if(!g||!m||g->health<=0)return 0;
  s=&sCtB[def];now=ct_now();
  {int *ca=&s->counterAt[kind&1];if(*ca&&now>=*ca&&now-*ca<25)return 0;*ca=now?now:1;}
- ki=ct_read(g,12);if(ki<CT_KI_RESERVE)return 0;
+ ki=ct_read(g,12);if(ki<CT_KI_RESERVE){s->stLowKi++;return 0;}
  band=ct_band(def);pct=(kind&1)?zp[band]:vp[band];
+ {static const int cap[5]={0,0,1,2,3}; /* Round 28: a run of reads within 3 s is capped per difficulty */
+  if(now-s->readRunAt>90||now<s->readRunAt)s->readRun=0;if(s->readRun>=cap[band])return 0;}
  if((kind&1)&&m->chara==277)return 0; /* Raichi never trades blows */
  if(s->hpPct<30)pct=pct*6/10;
  if(s->trait&CT_TR_COUNTER)pct+=pct/2;
  if(!ct_chance(def,0x2C1u+(unsigned)(kind&1),pct))return 0;
+ s->readRun++;s->readRunAt=now;s->stReads++;
  fprintf(stderr,"bt3: cpu brain: actor%d reads actor%d's attack: %s\n",def,atk,(kind&1)?"z-counter":"vanish");
  return 1;
 }
+/* Round 28d: a CPU's own target in team fights (2+ rivals standing), asked by Port_UpdateTarget every frame. A
+   utility score (close, finishable, attacking me, reeling, back turned, a protector covering a hurt ally, the
+   current one a little stickier, a rival already crowded by my allies less), then a 4..6 s commitment, broken when
+   the target falls or flies far off while another rival hits me up close. Logged before: 12 "finish" plans with no
+   KO, the target flipping with the camera. */
+int Port_CpuBrainTarget(int who,int cur){
+ static const char *const wn[6]={"closest","finishable","attacking me","reeling","back turned","covering an ally"};
+ CtBrain *s;int n,k,best=-1,now,alive=0,bwhy=0;float bestSc=-1e9f;
+ if(who<0||who>=CT_N||who>=BtlChar_GetCount()||!Port_Setting("cpu_smart_targeting",1)||!ct_gate()||Port_TargetHuman(who))return -1;
+ {BtlActJChr *c=BtlChar_Get(who);if(!c||ct_read(c,0x1278)!=1||BtlChar_IsDead(c))return -1;}
+ if(ct_band(who)<2)return -1;
+ s=&sCtB[who];now=ct_now();n=BtlChar_GetCount();
+ for(k=0;k<n&&k<CT_N;k++)if(ct_alive_enemy(who,k))alive++;
+ if(alive<2){s->lockTgt=0;return -1;}
+ if(s->lockTgt>0&&!ct_due(s->lockUntil)){int t=s->lockTgt-1;
+  if(ct_alive_enemy(who,t)){float dt=ct_dist_ab(who,t);int brk=dt>90.0f;
+   if(!brk&&dt>60.0f)for(k=0;k<n&&k<CT_N;k++)if(k!=t&&ct_alive_enemy(who,k)&&gPortTarget[k]==who&&ct_dist_ab(who,k)<=12.0f&&ct_melee_act(BtlAct_GetCurrent(BtlChar_Get(k)))){brk=1;break;}
+   if(!brk)return t;}
+  s->lockTgt=0;}
+ for(k=0;k<n&&k<CT_N;k++){float d,sc;int hp,ea,w=0,j,crowd=0;BtlActJChr *e;
+  if(!ct_alive_enemy(who,k))continue;e=BtlChar_Get(k);d=ct_dist_ab(who,k);hp=ct_hp_pct_of(k);ea=BtlAct_GetCurrent(e);
+  sc=100.0f-d;
+  if(hp<=25){sc+=40.0f;w=1;}else sc+=(float)((100-hp)/4);
+  if(gPortTarget[k]==who&&d<=25.0f&&(ct_melee_act(ea)||BtlAct_IsTechniqueId(ea))){sc+=45.0f;w=2;}
+  if(ct_in_hitstun(ea)&&d<=30.0f){sc+=15.0f;if(!w)w=3;}
+  if(ct_is_down(ea))sc-=25.0f;
+  {extern s32 Port_ActorBackTurnedTo(s32,s32);if(d<=25.0f&&Port_ActorBackTurnedTo(k,who)){sc+=20.0f;if(!w)w=4;}}
+  if(s->trait&CT_TR_PROTECTOR){int a=gPortTarget[k];if(a>=0&&a<n&&a!=who&&!Port_IsEnemy(who,a)&&ct_hp_pct_of(a)<45&&(ct_melee_act(ea)||BtlAct_IsTechniqueId(ea))){sc+=40.0f;w=5;}}
+  if(k==cur)sc+=15.0f;
+  for(j=0;j<n&&j<CT_N;j++)if(j!=who&&!Port_IsEnemy(who,j)&&gPortTarget[j]==k&&ct_dist_ab(j,k)<=15.0f){BtlActJChr *a=BtlChar_Get(j);if(a&&!BtlChar_IsDead(a))crowd++;}
+  if(crowd>=2)sc-=12.0f*(float)(crowd-1);
+  if(sc>bestSc){bestSc=sc;best=k;bwhy=w;}}
+ if(best<0)return -1;
+ s->lockTgt=best+1;s->lockUntil=now+120+ct_rand(who,0x28D1u,61);
+ if(best!=cur){s->stRetarget++;if(s->stRetarget<=40)fprintf(stderr,"bt3: cpu target: actor%d picks actor%d (%s, for %d s)\n",who,best,wn[bwhy],(s->lockUntil-now)/30);}
+ return best;}

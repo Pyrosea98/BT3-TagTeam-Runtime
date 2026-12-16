@@ -952,7 +952,7 @@ void BtlChars_UpdateFreeze(void) {
         extern int Port_FusionConsumedActor(int), Port_FormPresentationOwner(void);
         for (i = 0; i < BtlChar_GetCount() && i < 16; i++) {
             chr = BtlChar_Get(i);
-            if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i)) { frozenTicks[i] = 0; continue; }
+            if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i) || BtlMember_GetHealthRatio(chr) <= 0.0f) { frozenTicks[i] = 0; continue; } /* Round 28: not a knocked-out fighter */
             frozenTicks[i]++;
             if (frozenTicks[i] == 300 || frozenTicks[i] == 750) {
                 fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,

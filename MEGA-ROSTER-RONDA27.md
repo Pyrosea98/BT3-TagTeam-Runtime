@@ -291,6 +291,20 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
   Si no hay hueco, la CPU se acerca y empieza un combo enseguida, y lo remata con el Ultimate. Solo si el MAX POWER está a punto de acabarse (9 s) hace un último intento a 40 de distancia o menos.
 - **Gráfica atascada**: el juego se cerró dentro del driver de NVIDIA en la selección de personajes. Antes hubo unos 100 frames de 180–350 ms, todos atascados al enviarlos a la tarjeta y sin cargar texturas nuevas. El barrido del límite de memoria solo corría al crear una textura, y esa pantalla no crea ninguna. Ahora, si 3 frames seguidos tardan más de 100 ms en enviarse, se liberan las texturas que no se han dibujado en 2 s (como mucho cada 10 s; ajuste `gpu_choke_sweep`). El log de frames lentos dice cuántos MB de texturas hay en memoria.
 
+## Ronda 28: el gran salto del cerebro de la CPU
+
+- **Perfiles para todo el roster** (~200 nombres): villano arrogante (Freezer, Cell, Cooler, Black, Zamas, Baby...), guerrero orgulloso, berserker, protector (Piccolo, Gohan, Gine), tramposo (Krilin, Ten, Roshi, Towa), estratega y zoner. Los desconocidos mantienen la personalidad derivada.
+- **Villanos que juegan y luego van en serio:** al principio el arrogante juega con el rival; a los 75 s, al bajar al 60 % o con el rival al 20 % se pone serio. Un golpe fuerte enfurece a orgullosos, berserkers y villanos.
+- **Transformación por daño:** perder un 15 % en 15 s empuja a la siguiente forma, una a una.
+- **Objetivo propio con compromiso** (equipos, 2+ rivales): rematable, el que me ataca, aturdido, de espaldas, cubrir aliado herido; se mantiene 4-6 s.
+- **Turnos de ataque:** como mucho 2 (Difícil/Normal) o 3 (Muy Difícil) aliados pegando a un mismo objetivo; el resto dispara ráfagas de ki, carga o flanquea. Se acabó el 5 contra 1 a Freezer.
+- **Acorralado:** con 2+ rivales encima 6 s perdiendo vida rompe el cerco (Blast 1 de ataque, evasión o teletransporte; vanish; o Blast 2) y entra en furia. Los villanos ya no huyen.
+- **Todo el arsenal:** ráfagas de ki, ki cargado, los dos Blast 1 de cualquier tipo (también los raros, clasificados con los datos del juego: ataque, mejora, teletransporte, especial), Blast 2 en aperturas reales (rival cargando, aturdido o ocupado con otro) y Ultimate en MAX POWER. Se registra el moveset de cada luchador.
+- **MAX POWER:** Violent Rush de cerca o acercamiento si no hay apertura; último intento a los 6 s; rival por debajo del 15 % cuenta como apertura.
+- **Defensa:** suelo de ki (no gasta el Blast 2 si deja sin ki para defender y recarga por debajo de 35000), reacción humana (Normal 350-450 ms, Difícil 230-300, Muy Difícil 150-200) y tope de lecturas seguidas por dificultad.
+- **Informe al final de la pelea** por luchador: daño, combos, Blast 2, Ultimate, Blast 1, ráfagas, lecturas, acorralado, formas.
+- Pumbukin y Tottepo: traje 1 solo Oozaru, traje 2 solo SSJ también en la selección. El watchdog ignora a los KO. Menos spam en el log.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -344,3 +358,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27at**: in MAX POWER, safe windows and confirmed combo ends use the ultimate (rush range check kept; logs "Ultimate landed/missed"); MAX POWER is gone for to finish with 3+ stocks against a target under 40% at range over 35; no transformation for 10 s after an exhaustion collapse, nor under 10% health while worn, unless swarmed by 3+ with stamina.
 - **27au**: MAX POWER is spent: in MAX POWER and free, the CPU fires the ultimate into a reeling target up close, at a non-attacking target in beam range, or after 5 s regardless (rush ultimates kept to 18 units; chance per half second 30/45/70% by difficulty; `cpu_maxpower_ultimates`); no flanking in MAX POWER; logs "spends MAX POWER" / "faded unused".
 - **27av**: Freezer Super 435 back to his table power (12.000M, x2 to the 2nd form as on Namek); Pumbukin / Tottepo get three costumes like Fasha / Toma (base; base + Ozaru; trained base at SSJ/50 + SSJ, coming back to their own costume); MAX POWER ultimates only into a reeling target or one committed to a technique at beam range, else a combo started at once ends with it (1 of 15 landed before); a graphics card choking (3 frames over 100 ms in the hand-over) frees textures not drawn for 2 s, since the budget sweep only ran when a texture was made (crash in nvoglv64 on the select screen); slow-frame lines show the texture MB held.
+- Round 28: whole-roster personality profiles, toying villains and rage, form on damage, committed target choice, attack tokens, cornered mode, full arsenal (ki volleys, every Blast 1 kind, Blast 2 openings, Ultimate), MAX POWER Violent Rush, ki floor and human reaction times, end-of-fight report; Pumbukin/Tottepo select filter; watchdog skips KO'd fighters.

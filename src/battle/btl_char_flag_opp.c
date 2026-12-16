@@ -671,6 +671,15 @@ void Port_UpdateTarget(void) {
                 continue;
             }
         }
+        /* Round 28d: the CPU brain's own target choice in team fights (committed 4..6 s) */
+        if (!Port_TargetHuman(i)) {
+            extern int Port_CpuBrainTarget(int who, int cur);
+            s32 pick = Port_CpuBrainTarget(i, cur);
+            if (pick >= 0) {
+                gPortTarget[i] = pick;
+                continue;
+            }
+        }
         if (!Port_TargetHuman(i) && Port_Setting("cpu_threat_bodyguard", 0)) {
             extern int Port_CpuThreatTarget(int who, int cur);
             s32 threat = Port_CpuThreatTarget(i, cur);
