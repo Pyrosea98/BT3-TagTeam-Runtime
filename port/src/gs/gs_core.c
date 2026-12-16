@@ -1332,8 +1332,9 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
                 fprintf(stderr, "slow: frame %u: %.1f ms = game %.1f ms + display list %.1f ms; %u new textures (%u pixels), %u new pipelines\n",
                         sFrame, (double)work / 1e6, (double)(tChain - start) / 1e6, (double)(t - tChain) / 1e6, gGpuNewTex, gGpuNewTexPixels,
                         gGpuNewPipes);
-                fprintf(stderr, "slow:   of the display list time: texture decoding %.1f ms, pipeline creation %.1f ms, submitting the frame %.1f ms\n",
-                        (double)gGpuTexNs / 1e6, (double)gGpuPipeNs / 1e6, (double)gGpuEndNs / 1e6);
+                { extern unsigned GsGpu_TexMb(void);
+                fprintf(stderr, "slow:   of the display list time: texture decoding %.1f ms, pipeline creation %.1f ms, submitting the frame %.1f ms (textures held %u MB)\n",
+                        (double)gGpuTexNs / 1e6, (double)gGpuPipeNs / 1e6, (double)gGpuEndNs / 1e6, GsGpu_TexMb()); }
                 { /* Round 27aq: and of the game's part */
                     extern unsigned long long gPortProfNs[4], gPortIoBytes, gPortIoBigNs;
                     extern unsigned gPortProfN[4];

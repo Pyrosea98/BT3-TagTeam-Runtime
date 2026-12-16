@@ -946,7 +946,8 @@ static const char *costume_power_override(int chara, int costume) {
     }
     if (chara == 277) return "86"; /* round 27: Raichi reads (and hits) as 86 units; his defence is Port_LycheeDefensePower */
     if (chara == 754 && costume >= 3 && costume <= 6) return "20B"; /* round 27: XXI Trajes 4..6, his true power */
-    if ((chara == 91 && costume != 2) || chara == 435) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own */
+    if (chara == 91 && costume != 2) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own.
+       27av: Freezer Super 435 keeps his table value (12.000M; 2nd form 24.000M, same x2 as Namek 530.000 -> 1M) */
     if (chara == 443 && costume == 2) return "400B";
     if (chara == 60 && costume == 1) return "60B";
     if (chara == 60 && costume == 2) return "200B";

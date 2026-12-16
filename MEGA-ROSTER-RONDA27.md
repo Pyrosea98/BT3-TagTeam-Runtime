@@ -276,6 +276,21 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **Rodeos**: mientras está en MAX POWER no rodea, para no tapar el Ultimate.
 - **Log**: "spends MAX POWER on the ultimate" y "MAX POWER faded unused". Se cambia con el ajuste `cpu_maxpower_ultimates`.
 
+### Freezer Super, Pumbukin y Tottepo, Ultimates que aciertan y la gráfica atascada (27av)
+- **Freezer Super (435), Trajes 1 y 2**: vuelve a su poder de tabla, 12.000M. Un cambio de la ronda 27 le había puesto el 530.000 del Freezer de Namek. Su 2.ª forma tiene 24.000M: el mismo salto ×2 que en Namek (530.000 → más de 1 millón).
+- **Pumbukin (195) y Tottepo (197)**, ahora como Fasha y Toma:
+  - Traje 1: solo la forma base.
+  - Traje 2: base y Ozaru.
+  - Traje 3: base entrenada (su SSJ entre 50: Pumbukin 2,7M y Tottepo 3,1M) y su SSJ.
+
+  Al salir de Ozaru vuelven al Traje 2, y al salir de SSJ al Traje 3, sin perder el poder del traje. Usan el mismo modelo en los tres trajes.
+- **Ultimates en MAX POWER**: en el log solo acertaban 1 de 15, porque se lanzaban contra un rival libre (al 91 % de vida) o a 72–273 de distancia. Ahora solo se lanzan:
+  - contra un rival aturdido y cerca;
+  - contra un rival a tiro de rayo que esté en medio de su propia técnica.
+
+  Si no hay hueco, la CPU se acerca y empieza un combo enseguida, y lo remata con el Ultimate. Solo si el MAX POWER está a punto de acabarse (9 s) hace un último intento a 40 de distancia o menos.
+- **Gráfica atascada**: el juego se cerró dentro del driver de NVIDIA en la selección de personajes. Antes hubo unos 100 frames de 180–350 ms, todos atascados al enviarlos a la tarjeta y sin cargar texturas nuevas. El barrido del límite de memoria solo corría al crear una textura, y esa pantalla no crea ninguna. Ahora, si 3 frames seguidos tardan más de 100 ms en enviarse, se liberan las texturas que no se han dibujado en 2 s (como mucho cada 10 s; ajuste `gpu_choke_sweep`). El log de frames lentos dice cuántos MB de texturas hay en memoria.
+
 ## English (summary)
 - **Raichi (277)**:
   - Six power versions (100MM–500B) that read as 86 units.
@@ -328,3 +343,4 @@ Revisado con las dos peleas siguientes y el detector de tirones de la 27an.
 - **27as**: Trunks Super Saiyan (40) Traje 4 (4MM) loads Traje 3's model (normal and damaged); animations, attacks and power stay its own.
 - **27at**: in MAX POWER, safe windows and confirmed combo ends use the ultimate (rush range check kept; logs "Ultimate landed/missed"); MAX POWER is gone for to finish with 3+ stocks against a target under 40% at range over 35; no transformation for 10 s after an exhaustion collapse, nor under 10% health while worn, unless swarmed by 3+ with stamina.
 - **27au**: MAX POWER is spent: in MAX POWER and free, the CPU fires the ultimate into a reeling target up close, at a non-attacking target in beam range, or after 5 s regardless (rush ultimates kept to 18 units; chance per half second 30/45/70% by difficulty; `cpu_maxpower_ultimates`); no flanking in MAX POWER; logs "spends MAX POWER" / "faded unused".
+- **27av**: Freezer Super 435 back to his table power (12.000M, x2 to the 2nd form as on Namek); Pumbukin / Tottepo get three costumes like Fasha / Toma (base; base + Ozaru; trained base at SSJ/50 + SSJ, coming back to their own costume); MAX POWER ultimates only into a reeling target or one committed to a technique at beam range, else a combo started at once ends with it (1 of 15 landed before); a graphics card choking (3 frames over 100 ms in the hand-over) frees textures not drawn for 2 s, since the budget sweep only ran when a texture was made (crash in nvoglv64 on the select screen); slow-frame lines show the texture MB held.

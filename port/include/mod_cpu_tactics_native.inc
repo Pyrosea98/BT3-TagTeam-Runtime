@@ -1948,8 +1948,14 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
  if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;}
  if(band<2||s->mpUsed||!Port_Setting("cpu_maxpower_ultimates",1)||!ct_due(s->mpCd)||!s->sensed||s->tgt<0||!ct_free(c,i))return;
  s->mpCd=now+15;held=now-s->mpAt;
- good=(ct_in_hitstun(s->eAct)&&s->d<=18.0f)||(s->d>=12.0f&&s->d<=70.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_is_down(s->eAct))||held>=150;
- if(!good||!(held>=150||ct_chance(i,0xC71u,pct[band])))return;
+ /* Round 27av: logged 1 of 15 landed when fired at a free target (91% health, guarding / dodging) or at 72..273
+    units. Now only into a real opening: reeling up close, or committed to its own technique
+    at beam range. Otherwise the CPU closes in and starts a combo at once, whose end is the ultimate (27at); only
+    when MAX POWER is about to fade (9 s) a last try up to 40 units. */
+ s->cbCd=0;
+ good=(ct_in_hitstun(s->eAct)&&s->d<=18.0f)
+      ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=40.0f);
+ if(!good||!(held>=270||ct_chance(i,0xC71u,pct[band]+20)))return;
  if(ct_super(c,i,1)){s->mpUsed=1;
   fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on the %s (d=%d, target %d%%, %d s in MAX POWER)\n",i,s->supK==0?"ultimate":"Blast 2",(int)s->d,s->eHpPct,held/30);}
 }

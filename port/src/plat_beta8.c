@@ -2098,6 +2098,8 @@ static int b8_transform_costume_raw(int source,int costume,int target){
  if((source==62&&target==317)||(source==195&&(target==592||target==593))||(source==197&&(target==594||target==595)))return 0;
  if(source==77&&target==188)return 0;
  if(source==80&&target==175)return 0;
+ if((source==592&&target==195)||(source==594&&target==197))return 1; /* 27av: back from Ozaru to Traje 2 */
+ if((source==593&&target==195)||(source==595&&target==197))return 2; /* and from SSJ to Traje 3 */
  if(sx_find(source)!=NULL||sx_find(target)!=NULL)return costume;
  if((source==328&&target==190)||(source==190&&target==328))return costume;
  if((source==326&&target==323)||(source==323&&target==326))return costume;
@@ -2188,11 +2190,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if((source==260||source==287)&&costume==1){for(j=0;j<4;j++)if(p[0x98+j]==143){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;if(p[0xac]==j)p[0xac]=255;}} /* Gomah costume 2: no giant slot */
  /* Pumbukin / Tottepo (single alias costume): Ozaru + Super Saiyajin. Needs the matching sx_resolve
     entries for sources 195/197 in mod_super_exp.h. */
- if(source==195||source==197){
+ if(source==195||source==197){ /* 27av: Traje 1 base only, Traje 2 base + Ozaru, Traje 3 trained base + SSJ (as Fasha / Toma) */
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
-  p[0x98]=source==195?SX_R(592):SX_R(594);p[0x9c]=1;p[0xa4]=2;
-  p[0x99]=source==195?SX_R(593):SX_R(595);p[0x9d]=1;p[0xa5]=2;
-  p[0xac]=0;
+  p[0xac]=255;
+  if(costume==1){p[0x98]=source==195?SX_R(592):SX_R(594);p[0x9c]=1;p[0xa4]=2;p[0xac]=0;}
+  else if(costume==2){p[0x98]=source==195?SX_R(593):SX_R(595);p[0x9c]=1;p[0xa4]=2;p[0xac]=0;}
  }
  if((source==71||source==80)&&(costume==0||costume==1)){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
@@ -2908,7 +2910,7 @@ if(c==80&&slot>=0&&slot<6)return 1;
 if(c==60&&slot>=0&&slot<4)return 1;
 if(c==277&&slot>=0&&slot<6)return 1;
 if(c==121&&slot>=0&&slot<5)return 1;
-if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<3)return 1;return B8CostumeSelectable(c,slot);}
+if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33||c==195||c==197)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<3)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
 /* Version label of costumes whose versions differ in identity or forms (shown after "Costume N"). */
 const char *Port_Beta8CostumeLabel(int chara,int costume,int es){

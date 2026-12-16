@@ -113,6 +113,9 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     {  33, 2, -1, "3MM",  240000 },
     {  75, 2, 75, "3M",   100000 },
     { 190, 2, 76, "3.5M", 105000 },
+    /* 27av: Pumbukin / Tottepo Traje 3, trained base = their Super Saiyajin / 50 (same model) */
+    { 195, 2, -1, "2.7M", 100000 },
+    { 197, 2, -1, "3.1M", 110000 },
     /* King Piccolo (155): Traje 1 = rejuvenated (young model), Traje 2 = old King Piccolo (official 260) */
     { 155, 0, -1, "320",  80000 },
     { 155, 1, -1, "260",  70000 },

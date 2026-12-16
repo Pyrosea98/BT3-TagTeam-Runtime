@@ -4528,6 +4528,26 @@ static void skip_decide(void) {
     }
 }
 
+/* Round 27av: the graphics card choking. A crash log (nvoglv64.dll reading 0x108 under SDL's submit) came after
+   ~100 frames of 180..350 ms spent only in handing the frame to the driver, on the character select, with no new
+   texture: the driver paging video memory. The budget sweep only runs when a texture is made, which that screen
+   never does. Now, after 3 frames in a row whose hand-over takes over 100 ms, what was not drawn for 2 s is
+   freed right here, on the drawing thread, between frames (at most every 10 s; setting gpu_choke_sweep, 1). */
+unsigned GsGpu_TexMb(void){return (unsigned)(sTexBytes>>20);}
+static void tex_choke(uint64_t endNs){
+    static int run,on=-1;static unsigned lastAt;unsigned keep,i,n,before;
+    if(on<0)on=Port_Setting("gpu_choke_sweep",1);
+    if(!on)return;
+    run=endNs>100000000ull?run+1:0;
+    if(run<3||(lastAt&&gGsFrame-lastAt<300))return;
+    run=0;lastAt=gGsFrame?gGsFrame:1;keep=gGsFrame>60?gGsFrame-60:0;before=(unsigned)(sTexBytes>>20);
+    for(n=0,i=0;i<(unsigned)gsTexCount;i++){if(sTex[i].last>=keep)sTex[n++]=sTex[i];else{sTexBytes-=sTex[i].bytes;sBackend->texDestroy(sTex[i].tex);}}
+    i=(unsigned)gsTexCount-n;gsTexCount=(int)n;sLast=NULL;memset(sTexBucket,0,sizeof(sTexBucket));
+    for(n=0;n<(unsigned)gsTexCount;n++){uint32_t h=tex_bucket(sTex[n].tex0,sTex[n].texa,sTex[n].gen);
+        while(sTexBucket[h]!=0)h=(h+1)&(TEX_BUCKETS-1);sTexBucket[h]=(uint16_t)(n+1);}
+    fprintf(stderr,"bt3: the graphics card takes %.0f ms per frame: %u textures not drawn for 2 s freed (%u MB -> %u MB)\n",
+            (double)endNs/1e6,i,before,(unsigned)(sTexBytes>>20));
+}
 void GsGpu_FrameEnd(void) {
     terrain_prof_frame();
     hitch_frame();
@@ -4637,6 +4657,6 @@ void GsGpu_FrameEnd(void) {
             menu_labels_apply();
         }
     }
-    gGpuEndNs += gpu_now() - t0;
+    {uint64_t e = gpu_now() - t0; gGpuEndNs += e; if (sBackend != NULL) tex_choke(e);}
     skip_decide();
 }
