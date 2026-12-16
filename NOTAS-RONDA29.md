@@ -361,3 +361,46 @@ The fixes:
 - **No power save** against the strongest rival or against Raichi's ghosts.
 - **Performance:** the HD upload budget is on (6 per frame), and every fight ends with a `fight perf` line.
 - **New log lines:** knock-away and form freeze.
+
+---
+
+# Ronda 29c: retrasos al transformarse, desgaste más realista, Satan SSJ, Freezer (U.8) rehecho
+
+## Lo que mostró la pelea de prueba de la 29b
+- **Pantalla negra:** el reparto de texturas HD (activado en la 29b) re-decodificaba cada frame las texturas aplazadas, y el juego iba a ~1 fps. Corregido y apagado por defecto (commit `df2b4c0`).
+- **Transformaciones con retraso.** Raditz y Goku intentaban transformarse mientras Vegeta se transformaba en pantalla. Como el motor solo deja transformarse a uno a la vez, contaba "no entró 4 veces" y esperaban 10 s. Ahora esperar a que acabe la transformación de otro no cuenta como fallo.
+- **Desgaste.** Con la regla de la 29b ("bajar a 12 s del final"), las peleas de 6 dejaban muy poco margen para encontrar un momento libre. Bardock llegó al 0 % en SSJ2 y hubo 3 colapsos. Comparado con la 28c y la 29:
+  - no hubo ningún ciclo SSJ2 ↔ SSJ (antes, 5 en la pelea de Golden Freezer);
+  - pero las bajadas llegaban tarde.
+
+  Ahora se baja a **25 s** del final (35 s en formas de 1200/s o más), nunca por debajo del 15 % (8 % rematando) y con un tope del 45 %.
+
+## Roster
+- **Mr. Satan Super Saiyan (sueño):** Trajes 1 y 2 iguales, a 200B (vida 900.000, 7 barras, ki 100.000). La armadura va por diferencia de poder, así que sube con él. Traje 3 retirado.
+- **Freezer (U.8), rehecho con el Freeza de la ISO Multiverse:**
+
+  | Forma | Modelo | Poder | Vida / barras |
+  |---|---|---|---|
+  | 1a Forma | Freezer 1a forma (91) | 5,3M | 110.000 / 5 |
+  | 2a Forma | Freeza 2da Forma (Multiverse) | 10,6M | 120.000 / 5 |
+  | 3a Forma | Freezer 3a forma (93) | 21M | 130.000 / 5 |
+  | Forma Final | Freeza Forma Final (Multiverse) | 300M | 175.000 / 6 |
+  | 5a Forma (Traje 1) | Freeza 5ta Forma (Multiverse) | 900M | 205.000 / 6 |
+  | Majin (Traje 2) | Majin Freeza (Multiverse) | 1,2MM | 212.000 / 6 |
+
+  - Las formas 1a, 2a, 3a y Final siguen la escala del Freezer de Namek (530.000 / 1,06M / 2,1M / 30M), ×10.
+  - La 5a forma aplica la regla de tres de Cooler (U.8): de Forma Final 1MM a 5a 3MM, es decir ×3.
+  - Majin era la "5a forma majin" y ahora es el Traje 2, que en vez de la 5a forma llega a Majin.
+  - Desgaste: 2a, 3a y Final son formas biológicas (sin desgaste, como las de Freezer), mientras que la 5a y Majin se desgastan.
+- **Freezer normal, Traje 5:** la forma "Mecha Freezer (forma mejorada)" pasa a llamarse **Freezer 5a Forma**.
+
+Los archivos de la 2a forma (ISO Multiverse, slot 153) van en el bloque `14844..14854` del repo privado de assets, no en el de código.
+
+## Round 29c (English)
+- **Transform delays:** waiting for another fighter's on-screen transformation is no longer counted as a failed try.
+- **Step-downs:** they now keep 25 s / 35 s of the form left, with a 15 % floor.
+- **Mr. Satan SSJ:** Trajes 1–2 at 200B; Traje 3 removed.
+- **Freezer (U.8)** rebuilt from the Multiverse Freeza:
+  - chain: 1a (stock model) → 2a (Multiverse) → 3a (stock) → Final → 5a, all ×10 the Namek Freezer and ×3 for the 5a;
+  - Traje 2 ends in Majin instead.
+- **Stock Freezer form 295** is renamed "Freezer 5a Forma".

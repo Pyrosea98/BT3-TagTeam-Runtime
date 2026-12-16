@@ -10,6 +10,12 @@ static inline void r26_patch_slots(int source, int costume, unsigned char *p) {
     case 722: { const unsigned char t[4]={255,255,227,226},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 727: { const unsigned char t[4]={226,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
     case 734: { const unsigned char t[4]={255,255,255,226},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 728: if (costume == 1) { const unsigned char t[4]={226,227,228,230},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,2,2}; sx_set_slots(p,t,c,d,s,0); break; } /* round 29c: Traje 2 turns Majin instead */ { const unsigned char t[4]={226,227,228,229},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,2,2}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 794: if (costume == 1) { const unsigned char t[4]={227,228,230,226},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; sx_set_slots(p,t,c,d,s,0); break; } /* round 29c: Traje 2 turns Majin instead */ { const unsigned char t[4]={227,228,229,226},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 793: if (costume == 1) { const unsigned char t[4]={228,230,227,226},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={1,2,1,1}; sx_set_slots(p,t,c,d,s,0); break; } /* round 29c: Traje 2 turns Majin instead */ { const unsigned char t[4]={228,229,227,226},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={1,2,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 803: if (costume == 1) { const unsigned char t[4]={229,255,227,226},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={1,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; } /* round 29c: Traje 2 turns Majin instead */ { const unsigned char t[4]={228,255,227,226},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={1,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
+    case 804: { const unsigned char t[4]={255,255,227,226},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 764: { const unsigned char t[4]={255,255,227,226},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 729: { const unsigned char t[4]={226,227,228,229},c[4]={1,1,1,1},d[4]={0,0,0,0},s[4]={1,2,2,2}; sx_set_slots(p,t,c,d,s,0); break; }
     case 730: { const unsigned char t[4]={227,228,229,226},c[4]={1,1,1,0},d[4]={0,0,0,1},s[4]={1,2,2,1}; sx_set_slots(p,t,c,d,s,0); break; }
     case 731: { const unsigned char t[4]={228,229,227,226},c[4]={1,1,0,0},d[4]={0,0,1,1},s[4]={1,2,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
@@ -22,8 +28,6 @@ static inline void r26_patch_slots(int source, int costume, unsigned char *p) {
     case 798: { const unsigned char t[4]={255,255,227,226},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 755: { const unsigned char t[4]={226,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
     case 756: { const unsigned char t[4]={255,255,255,226},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 803: if (costume != 1) goto r26_none; /* only costume 2 turns Majin */ { const unsigned char t[4]={226,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
-    case 764: { const unsigned char t[4]={255,255,255,226},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 765: { const unsigned char t[4]={226,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
     case 766: { const unsigned char t[4]={255,255,255,226},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 775: { const unsigned char t[4]={226,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }

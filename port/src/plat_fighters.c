@@ -738,7 +738,7 @@ if (chara >= 418 && chara <= 450) {
     if(chara==292)return "Buu (Vegeta absorbed)";
     if(chara==293)return "Buu (Goku absorbed)";
     if(chara==294)return "Buu (Full Power)";
-    if(chara==295)return "Mecha Freezer (forma mejorada)";
+    if(chara==295)return "Freezer 5a Forma"; /* round 29c: was "Mecha Freezer (forma mejorada)" */
     if(chara==296)return "King Cold (Segunda forma)";
     if(chara==297)return "King Cold (Tercera forma)";
     if(chara==298)return "King Cold (Forma final)";
@@ -2363,6 +2363,10 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_IsFormExhausted(int targetChara);
     if (Port_IsFormExhausted(targetChara)) {
         return 0; /* Form collapsed from exhaustion and is on 10s cooldown */
+    }
+    if (currentChara == 728 || currentChara == 794 || currentChara == 793 || currentChara == 803 || currentChara == 804 || currentChara == 764) {
+        if (costume != 1 && targetChara == 764) return 0; /* round 29c: Freezer (U.8) Traje 1 -> 5a forma */
+        if (costume == 1 && targetChara == 804) return 0; /*             Traje 2 -> Majin */
     }
     if ((currentChara == 79 || currentChara == 121) && (costume == 0 || costume == 1) && targetChara == 196) {
         return 0; /* Turles Traje 1 y 2 sin Ozaru */

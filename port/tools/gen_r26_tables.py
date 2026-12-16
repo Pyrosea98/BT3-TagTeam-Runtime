@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(r"C:\BT3-Native")
 INC = ROOT / "runtime" / "port" / "include"
 FIRST, LAST = 624, 808
-SKIP = {728, 782, 807, 781, 804, 733, 759, 805, 793, 794}  # round 27: Gryll and his copy removed;  # + Lumaca, Freezer U.8 5a forma (26i); Freezer 5a forma, Bujin and Bido repeats (27)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
+SKIP = {782, 807, 781, 733, 759, 805}  # round 29c: 728 / 794 / 793 / 804 = Freezer (U.8) 1a / 2a / 3a / 5a Forma;  # round 27: Gryll and his copy removed;  # + Lumaca, Freezer U.8 5a forma (26i); Freezer 5a forma, Bujin and Bido repeats (27)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
 UNIT = {"": 1, "M": 1e6, "MM": 1e9, "B": 1e12, "T": 1e18}
 
 
@@ -20,10 +20,10 @@ def power(s):
 
 rows = {int(r["id"]): r for r in csv.DictReader(open(ROOT / "r26_roster_plan.csv", encoding="utf-8"), delimiter=";")}
 voices = {int(k): v for k, v in json.load(open(ROOT / "r26_voice_manifest.json")).items()}
-voices.pop(727, None)  # round 27: the new Mecha Freezer speaks with the stock Mecha Freezer (donor 96)
+voices.pop(727, None); voices.pop(793, None); voices.pop(794, None)  # round 29c: the old Gryll slots' voices  # round 27: the new Mecha Freezer speaks with the stock Mecha Freezer (donor 96)
 costumes = {int(k): v for k, v in json.load(open(ROOT / "r26_assets_manifest.json")).items()}
 costumes.update({806: 3, 799: 3, 800: 3, 801: 3, 754: 7, 790: 1, 797: 2})  # 797 Cooler U.8 Forma Final: Trajes 1-2 (round 27ad)  # 790 Barbarian: Traje 1 only (round 27y);  # round 27: XXI, all on the Traje 1 model (Traje 7: Mec. Raichi Full Total) (the ISO's second outfit is Tapion's): normal, Mec. Raichi Multiverse, Mec. Raichi Total; the same three at 20B
-costumes.update({})  # round 27: Cold = Ginyu Trajes 1..3 (all on the Traje 1 model): every form, up to Forma Final, up to the 5a forma
+costumes.update({724: 2, 728: 2, 793: 2, 794: 2, 804: 2})  # round 29c: Satan SSJ Trajes 1-2; Freezer (U.8): Traje 1 (5a forma) and Traje 2 (Majin)  # round 27: Cold = Ginyu Trajes 1..3 (all on the Traje 1 model): every form, up to Forma Final, up to the 5a forma
 ids = sorted(i for i in rows if i not in SKIP and i in costumes)
 parent = {}
 for i in ids:
@@ -47,7 +47,7 @@ EXTRA = {642: [642, 645], 709: [709, 712]}  # Paparoni -> Anilaza (the 4-man fus
 
 FEMALE = {629, 630, 635, 663, 676, 689, 690, 697, 709, 710, 711, 712, 715, 755, 756, 775}
 YOUNG_F = {763, 788, 792}
-DONOR = {645: 87, 716: 131, 717: 77, 718: 111, 719: 156, 723: 17, 724: 55, 725: 48, 729: 31, 730: 32, 731: 36,
+DONOR = {728: 91, 793: 93, 794: 92, 645: 87, 716: 131, 717: 77, 718: 111, 719: 156, 723: 17, 724: 55, 725: 48, 729: 31, 730: 32, 731: 36,
          732: 36, 795: 38, 733: 94, 734: 96, 735: 126, 796: 126, 737: 126, 797: 127, 798: 127, 738: 107, 713: 58,
          714: 61, 744: 118, 745: 120, 746: 121, 747: 123, 748: 129, 754: 147, 757: 153, 758: 73, 759: 135, 805: 135,
          764: 95, 803: 94, 804: 95, 765: 107, 766: 108, 773: 110, 774: 41, 776: 41, 777: 145, 778: 112, 779: 70,
@@ -87,6 +87,9 @@ def token(src, dst):
 
 
 slot_cases = []
+PREV = {764: 803}
+COSTUME_ONLY = {764}  # round 29c: reached only through COSTUME_SWAP (Traje 2 of Freezer (U.8)); no climb from it
+COSTUME_SWAP = {1: (804, 764)}  # Freezer (U.8) Traje 2: the 5a forma slot becomes Majin  # round 29c: Majin (Traje 2) steps back to the Forma Final, not to the 5a forma
 all_chains = dict(chains)
 all_chains.update(EXTRA)
 for r, ch in all_chains.items():
@@ -100,15 +103,26 @@ for r, ch in all_chains.items():
         if idx >= 1:
             t[3], d[3], s[3] = token(i, ch[0]), 1, 1; free.remove(3)
         if idx >= 2:
-            t[2], d[2], s[2] = token(i, ch[idx - 1]), 1, 1; free.remove(2)
-        for n, f in enumerate(ch[idx + 1:]):
+            t[2], d[2], s[2] = token(i, PREV.get(i, ch[idx - 1])), 1, 1; free.remove(2)
+        ups = [f for f in ch[idx + 1:] if f not in COSTUME_ONLY]
+        if i in COSTUME_ONLY: ups = []
+        alt = None
+        for n, f in enumerate(ups):
             if not free: break
             k = free.pop(0)
             t[k], c[k], s[k] = token(i, f), 1, 1 if n == 0 else 2
+            for cos, (frm, to) in COSTUME_SWAP.items():
+                if f == frm and r == 728:
+                    alt = (cos, list(t), k, token(i, to))
         dflt = 0 if any(c) else 255
         arr = lambda a: "{" + ",".join(map(str, a)) + "}"
         gate = (" if (costume) goto r26_none; /* costume 2: no fusion */" if i in EXTRA else
-                " if (costume != 1) goto r26_none; /* only costume 2 turns Majin */" if i == 803 else "")
+                "")
+        if alt:
+            cos, ta, k, tk = alt
+            ta[k] = tk
+            gate += (f" if (costume == {cos}) {{ const unsigned char t[4]={arr(ta)},c[4]={arr(c)},d[4]={arr(d)},s[4]={arr(s)}; "
+                     f"sx_set_slots(p,t,c,d,s,{dflt}); break; }} /* round 29c: Traje 2 turns Majin instead */")
         slot_cases.append(f"    case {i}:{gate} {{ const unsigned char t[4]={arr(t)},c[4]={arr(c)},d[4]={arr(d)},s[4]={arr(s)}; "
                           f"sx_set_slots(p,t,c,d,s,{dflt}); break; }}")
 

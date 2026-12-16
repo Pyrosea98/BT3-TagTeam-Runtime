@@ -24,7 +24,8 @@ static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
  /* Same costume the model loads (separated-fighter slots, reused models); costume variants
     (mods/pak3us3 11000+) have no small chip, so they go straight to the large portrait. */
- if(cid==727){cid=96;costume=0;} /* round 27aq: Mecha Freezer (100%) = the stock Mecha Freezer, also its chip */
+ if(cid==727){cid=96;costume=0;}else if(cid==728){cid=91;costume=0;}else if(cid==793){cid=93;costume=0;} /* round 29c */
+ /* round 27aq: Mecha Freezer (100%) = the stock Mecha Freezer, also its chip */
  int hudCostume=Port_Beta8HudCostume(cid,costume),variant=hudCostume<0;
  if(!variant)costume=hudCostume;
  int key=cid*256+(costume&255)+1,slot=0;char path[700];uint32_t shape[2];FILE *f;uint8_t *rgba;

@@ -1628,6 +1628,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(best>=0){
    /* Round 9b: the same transformation from the same form chosen again means the last attempt never landed;
       after 4 picks back off ~10 s instead of re-queuing it every few ticks. */
+   {extern int Port_FormPresentationOwner(void);int po=Port_FormPresentationOwner(); /* Round 29c: another fighter's transformation is on screen: */
+    if(po>=0&&po!=who&&s->failFrom==current){s->triedSlot=0;return -1;}}           /* wait for it, it is no failed try (Raditz, Goku: 10 s late) */
    if(s->failFrom==current){if(++s->failCount>=4)/* any destination: alternating two targets that never land also counts */{s->failCount=0;s->nextTransform=s->age+300;
      fprintf(stderr,"bt3: cpu transform: actor%d %d->%d did not land 4 times, backing off\n",who,current,bestDest);return -1;}}
    else{s->failDest=bestDest;s->failFrom=current;s->failCount=1;}
@@ -2334,10 +2336,10 @@ static int ct_r29_stepdown(int who,int family,int tier,int lim){int rate,secs,l;
  if(who<0||who>=CT_N||lim==10000||!Port_Setting("cpu_stepdown_by_time",1))return lim;
  if(sCpuTactics[who].stepDowns>=Port_Setting("cpu_stepdown_max",3))return 0;
  rate=Port_FormDrainPerSec?Port_FormDrainPerSec(who):0;if(rate<=0)return lim;
- secs=Port_Setting("cpu_stepdown_secs",12);if(rate>=1200)secs+=10;
+ secs=Port_Setting("cpu_stepdown_secs",25); /* Round 29c: 12 s was too short in 6-man fights (Bardock SSJ2 down to 0%, 3 collapses) */if(rate>=1200)secs+=10;
  if(sCtB[who].plan==3||sCtB[who].eHpPct<=25)secs/=2;else if(ct_r28_nearest(who)<=30.0f)secs-=4;
  if(secs<5)secs=5;
- l=rate*secs;if(l<5000)l=5000;if(l>40000)l=40000;return l;}
+ l=rate*secs;{int lo=(sCtB[who].plan==3||sCtB[who].eHpPct<=25)?8000:15000;if(l<lo)l=lo;}if(l>45000)l=45000;return l;}
 /* Round 29b: the rival has its hands full: back turned to me, attacking someone else, reeling or charging */
 static int ct_r29b_busy(int who,int t){BtlActJChr *e;int ea;extern s32 Port_ActorBackTurnedTo(s32,s32);
  if(t<0||t>=BtlChar_GetCount())return 0;e=BtlChar_Get(t);if(!e)return 0;ea=BtlAct_GetCurrent(e);

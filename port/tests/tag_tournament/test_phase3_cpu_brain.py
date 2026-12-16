@@ -339,12 +339,12 @@ int main(void) {
       /* E: SSJ1-tier step-down: 15%, 8% with a rival within 30, none past 2 voluntary drops; other tiers as before */
       /* 29b: by the seconds the form has left, from its own drain */
       sCtB[0].plan = 0; sCtB[0].eHpPct = 100; drainRate[0] = 0; assert(ct_r29_stepdown(0, 5, 1, 35000) == 35000);
-      pos[1][0] = 70; drainRate[0] = 900; assert(ct_r29_stepdown(0, 5, 2, 35000) == 10800);   /* SSJ2: 12 s */
-      pos[1][0] = 10; assert(ct_r29_stepdown(0, 5, 2, 35000) == 7200);                        /* rival close: 8 s */
-      pos[1][0] = 70; drainRate[0] = 1500; assert(ct_r29_stepdown(0, 5, 3, 35000) == 33000);  /* SSJ3: 22 s (Round 17's 35%) */
-      drainRate[0] = 3000; assert(ct_r29_stepdown(0, 5, 3, 35000) == 40000);                  /* Kaioken x20: capped at 40% */
-      drainRate[0] = 100; assert(ct_r29_stepdown(0, 5, 1, 35000) == 5000);                    /* mastered: 5% floor */
-      sCtB[0].plan = 3; drainRate[0] = 900; assert(ct_r29_stepdown(0, 5, 2, 35000) == 5400);  /* finishing: 6 s */
+      pos[1][0] = 70; drainRate[0] = 900; assert(ct_r29_stepdown(0, 5, 2, 35000) == 22500);   /* SSJ2: 25 s */
+      pos[1][0] = 10; assert(ct_r29_stepdown(0, 5, 2, 35000) == 18900);                       /* rival close: 21 s */
+      pos[1][0] = 70; drainRate[0] = 1500; assert(ct_r29_stepdown(0, 5, 3, 35000) == 45000);  /* SSJ3: 35 s, capped at 45% */
+      drainRate[0] = 3000; assert(ct_r29_stepdown(0, 5, 3, 35000) == 45000);                  /* Kaioken x20: capped at 45% */
+      drainRate[0] = 100; assert(ct_r29_stepdown(0, 5, 1, 35000) == 15000);                   /* mastered: 15% floor */
+      sCtB[0].plan = 3; drainRate[0] = 900; assert(ct_r29_stepdown(0, 5, 2, 35000) == 10800); /* finishing: 12 s */
       sCtB[0].plan = 0; assert(ct_r29_stepdown(0, 5, 1, 10000) == 10000);                     /* LSSJ Broly keeps 10% */
       sCpuTactics[0].stepDowns = 3; assert(ct_r29_stepdown(0, 5, 1, 35000) == 0); sCpuTactics[0].stepDowns = 0; drainRate[0] = 0;
       /* F: combo learning: a rival action that keeps beating combos is skipped 4 in 5; under 4 tries never */

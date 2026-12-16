@@ -420,6 +420,8 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     }
     costume = b8_model_costume_premap(chara, costume);
     if (chara == 727) { chara = 96; costume = 0; }
+    else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
+    else if (chara == 793) { chara = 93; costume = 0; }
     if (chara == 277) costume = 0; /* round 27: Raichi's six versions share the model */ /* round 27: Mecha Freezer (100%) = the stock model */
     { int cvId = cv_file_id(chara, costume, damaged, kind); if (cvId >= 0) return cvId; }
     { int mtId = mt_file_id(chara, costume, damaged, kind); if (mtId >= 0) return mtId; }
@@ -812,6 +814,7 @@ if(Port_IsBeta25()){
  /* Round 27aq: Mecha Freezer (100%) 727 loads the stock Mecha Freezer model (Port_Beta8FileId); its file block
     still holds the slot's earlier fighter (Dinodroid), so the portraits are the stock ones too. */
  if(chara==727){chara=96;costume=0;}
+ else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
  { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
  /* Same model premap for costumes whose physical portrait slot is another fighter (28 c3 = Zeno) or missing (Garlic). */
@@ -1055,6 +1058,7 @@ static void b8_game_bundle_free(void *p){if(p)Port_LowFree(p);}
 void *Port_Beta8LoadSmallPortrait(int chara,int costume){
  char path[700];FILE *fp;unsigned char *b;uint32_t h[3];int i;const B8Alias *a;
  if(chara==727){chara=96;costume=0;} /* round 27aq: stock Mecha Freezer's chip */
+ else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  a=b8_alias(chara);
 
  if(chara==255||chara==285||chara==263||chara==163||chara==281||(chara>=291&&chara<=329)||b8_custom_index(chara)>=0||(chara==59&&costume==0)){
@@ -2787,7 +2791,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4)&&target==94)return 0;if(costume!=0&&costume!=4&&(target==596||target==597))return 0;}
  if((base==806||base==799||base==800)&&costume==1&&(target==801||target==802))return 0; /* round 27: Cold = Ginyu Traje 2 stops at Forma Final */
  if((base==806||(base>=799&&base<=801))&&costume==2&&target==802)return 0; /* round 27: Cold = Ginyu Traje 3 stops at the 5a forma */
- if(base==803&&costume!=1&&target==764)return 0; /* round 26i: Majin only in Traje 2 */
+ if(base==728){if(costume!=1&&target==764)return 0;if(costume==1&&target==804)return 0;} /* round 29c: Freezer (U.8): Traje 1 -> 5a forma, Traje 2 -> Majin */
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
