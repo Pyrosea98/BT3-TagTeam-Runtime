@@ -15,7 +15,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 static void ct_brain_tick(void);static void ct_brain_reset(void);static float ct_r28_nearest(int);static int sR28Reported,sR28Started,sR28EndTicks;extern long long Port_CharaPowerValue(int,int);static int ct_window_open(int);
 static int ct_r28_may_melee(int);static void ct_r28_mood(int,int*,int*);static void ct_r28_report(void); /* Round 28 */
 static int ct_r29_stepdown(int,int,int,int);static int ct_r29_tank(int,int,int);static int ct_r29_gap(int);static int ct_r29_evade_free(int);static int ct_r29_may_hit(int);
-static int ct_r29_learn_skip(int);static void ct_r29_learn_start(int);static int ct_r29_armor(int,int);static int ct_r29_super_ok(int,int);static float ct_dist_ab(int,int);static void ct_r29_evaded(int,BtlActJGauge*); /* Round 29 */
+static int ct_r29_learn_skip(int);static void ct_r29_learn_start(int);static int ct_r29_armor(int,int);static int ct_r29_super_ok(int,int);static float ct_dist_ab(int,int);static void ct_r29_evaded(int,BtlActJGauge*);static int ct_r29b_busy(int,int);static int ct_r29b_ghost_rival(int); /* Round 29 */
 static int sLrTry[8]={7,7,3,0,0,0,0,0},sLrOk[8]={5,2,0,0,0,0,0,0},sSupTgtAt[CT_N],sSupTgtBy[CT_N]; /* Round 29: combo success by rival action (priors from the 28c logs); last Blast 2 per target */
 extern int Port_IsEnemy(int,int);
 typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount,staminaHold,stepDowns;} CpuTacticsState;
@@ -1464,7 +1464,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  }
  /* Power save: a draining form far above an opponent (<= 1/5 of our power) drops one tier in its own family. */
  if(!wasExhausted&&family>0&&tier>=1&&s->age>=s->nextTransform&&Port_Setting("cpu_transform_windows",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)
-    &&!(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))&&threatPow>0&&threatPow*5<=ownPow&&!swarmed&&!battered){
+    &&!(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))&&threatPow>0&&threatPow*5<=ownPow&&maxEnemyPow*5<=ownPow&&!ct_r29b_ghost_rival(who)&&!swarmed&&!battered){ /* Round 29b: not against Raichi (86) with ghosts behind */
   action=BtlAct_GetCurrent(c);
   if((action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)){
    for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
@@ -1507,7 +1507,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Round 18: right after a stamina step-down the fighter does not climb straight back into a draining form (logged:
     Goku SSJ3 -> SSJ2 at 26% stamina, back to SSJ3, down again at 11%), unless it is in real danger. */
  /* Round 27an: after a step-down the climb also waits for 60% stamina (at most 30 s past the hold). */
- if(!wasExhausted&&(s->age<s->staminaHold||(s->stepDowns&&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000&&s->age<s->staminaHold+900))
+ if(!wasExhausted&&(s->age<s->staminaHold||(s->stepDowns&&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<Port_Setting("cpu_reclimb_stamina",60)*1000)||(Port_FormDrainActive(who)&&Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<35000)) /* Round 29b: no time escape: back up only with the stamina for it (Bardock SSJ2 <-> SSJ six times) */
     &&!(urgent&&ownHpPct<=35&&(Port_FormStaminaOf(who)<0||Port_FormStaminaOf(who)>=40000))){ /* Round 27ap: not back into a collapse (logged: 350 down at 35% stamina, straight back up in danger, collapsed) */
   if((s->age%150)==0)fprintf(stderr,"bt3: cpu transform held: actor%d recovering stamina after a step-down\n",who);
   return -1;}
@@ -2324,16 +2324,32 @@ static void ct_r29_evade_reward(int i,BtlActJGauge *g){CtBrain *s=&sCtB[i];int n
   if(s->stEvClean%(s->sgOn?1:3)==0){int st=ct_read(g,20),sx=ct_read(g,24);st+=100000;if(sx>0&&st>sx)st=sx;*(int*)((unsigned char*)g+20)=st;}}
  s->evPendAt=0;}
 /* voluntary step-down of a first-tier form (SSJ1 and the like): exhaustion still collapses it at 0 */
-static int ct_r29_stepdown(int who,int family,int tier,int lim){
- if(who<0||who>=CT_N||family<=0||tier!=1||lim==10000)return lim;
- if(sCpuTactics[who].stepDowns>=Port_Setting("cpu_stepdown_max",2))return 0;
- if(ct_r28_nearest(who)<=30.0f)return 8000;
- {int p=Port_Setting("cpu_stepdown_ssj1_pct",15);if(p<0)p=0;if(p>35)p=35;return p*1000;}}
+/* Round 29b: voluntary step-down by the time the form has left, from each form's own drain (mod_exhaustion_native.inc:
+   SSJ1 450/s, SSJ2 900/s, SSJ God / UI 600/s, Blue 1200/s, SSJ3 1500/s, Kaioken / 100% / Golden / Oozaru 2100/s, Kaioken
+   x20 3000/s; mastered forms less). 12 s left (22 s for forms of 1200/s and more: idle moments are scarce, the Round 17
+   SSJ3 collapses), half when finishing, 4 s less with a rival within 30; between 5% and 40% of the bar. At most 3
+   voluntary drops a fight; the exhaustion collapse at 0 is unchanged. LSSJ Broly keeps its own 10%. */
+extern int Port_FormDrainPerSec(int) __attribute__((weak));
+static int ct_r29_stepdown(int who,int family,int tier,int lim){int rate,secs,l;(void)family;(void)tier;
+ if(who<0||who>=CT_N||lim==10000||!Port_Setting("cpu_stepdown_by_time",1))return lim;
+ if(sCpuTactics[who].stepDowns>=Port_Setting("cpu_stepdown_max",3))return 0;
+ rate=Port_FormDrainPerSec?Port_FormDrainPerSec(who):0;if(rate<=0)return lim;
+ secs=Port_Setting("cpu_stepdown_secs",12);if(rate>=1200)secs+=10;
+ if(sCtB[who].plan==3||sCtB[who].eHpPct<=25)secs/=2;else if(ct_r28_nearest(who)<=30.0f)secs-=4;
+ if(secs<5)secs=5;
+ l=rate*secs;if(l<5000)l=5000;if(l>40000)l=40000;return l;}
+/* Round 29b: the rival has its hands full: back turned to me, attacking someone else, reeling or charging */
+static int ct_r29b_busy(int who,int t){BtlActJChr *e;int ea;extern s32 Port_ActorBackTurnedTo(s32,s32);
+ if(t<0||t>=BtlChar_GetCount())return 0;e=BtlChar_Get(t);if(!e)return 0;ea=BtlAct_GetCurrent(e);
+ return Port_ActorBackTurnedTo(t,who)||ct_in_hitstun(ea)||ea==0x37||(t<CT_N&&gPortTarget[t]!=who&&(ct_melee_act(ea)||BtlAct_IsTechniqueId(ea)));}
+/* Round 29b: the rival team has Raichi's ghosts (standing or waiting to come in) */
+static int ct_r29b_ghost_rival(int who){int k,n=BtlChar_GetCount();extern int Port_LycheeGhost(int);
+ for(k=0;k<n&&k<CT_N;k++)if(k!=who&&Port_IsEnemy(who,k)&&Port_LycheeGhost(k))return 1;return 0;}
 static int ct_r29_may_hit(int who){CtBrain *s;int t;extern s32 Port_ActorBackTurnedTo(s32,s32);
  if(who<0||who>=CT_N||!Port_Setting("cpu_respect_armor",1))return 1;s=&sCtB[who];
  if(!s->sensed||s->tgt<0||s->tgt>=BtlChar_GetCount()||!ct_due(s->cornerUntil))return 1;
  t=ct_r29_armor(who,s->tgt);
- if(t>=2||(t==1&&!Port_ActorBackTurnedTo(s->tgt,who))){s->stRespect++;return 0;}
+ if(t>=2&&!ct_r29b_busy(who,s->tgt)){s->stRespect++;return 0;} /* Round 29b: tier 1 is fair game (launchers still flinch); tier 2+ only while it is busy */
  return 1;}
 /* combo learning: the rival's action when a combo starts, in 8 buckets, kept for the session */
 static int ct_r29_bucket(int a){if(ct_in_hitstun(a))return 0;if(a==0xAE)return 2;if(a==0x38)return 3;if(a==0x34)return 6;if(BtlAct_IsTechniqueId(a))return 4;if(ct_melee_act(a))return 1;if(ct_idle_act(a))return 5;return 7;}
@@ -2348,8 +2364,12 @@ static void ct_r29_learn_start(int who){CtBrain *s=&sCtB[who];int b;
  if(sLrTry[b]>=200){sLrTry[b]/=2;sLrOk[b]/=2;}sLrTry[b]++;s->lrBucket=b+1;}
 /* super token: allies do not stack Blast 2s on one rival within 4 s (MAX POWER ultimates excepted) */
 static int ct_r29_super_ok(int who,int mp){CtBrain *s;int t,now=ct_now();
- if(who<0||who>=CT_N||mp||!Port_Setting("siege_enabled",1))return 1;s=&sCtB[who];
+ if(who<0||who>=CT_N||mp)return 1;s=&sCtB[who];
  if(!s->sensed||s->tgt<0||s->tgt>=CT_N)return 1;t=s->tgt;
+ /* Round 29b: no Blast 2 into all-contact armour unless the rival is busy (logged: 1 of 16 landed on Golden Freezer) */
+ if(Port_Setting("cpu_respect_armor",1)&&ct_r29_armor(who,t)>=4&&!ct_r29b_busy(who,t)){s->stRespect++;
+  if(s->sgSaid<10){s->sgSaid++;fprintf(stderr,"bt3: cpu brain: actor%d keeps its Blast 2: actor%d's armour stops it\n",who,t);}return 0;}
+ if(!Port_Setting("siege_enabled",1))return 1;
  if(sSupTgtAt[t]&&sSupTgtBy[t]!=who+1&&now>=sSupTgtAt[t]&&now-sSupTgtAt[t]<120){
   if(s->sgSaid<10){s->sgSaid++;fprintf(stderr,"bt3: cpu siege: actor%d holds its Blast 2: an ally fired at actor%d %d ticks ago\n",who,t,now-sSupTgtAt[t]);}
   return 0;}
@@ -2389,6 +2409,12 @@ static void ct_r29_siege(int i){CtBrain *s=&sCtB[i];BtlActJChr *c=BtlChar_Get(i)
    if(kx>0&&ki<kx*6/10){ki=kx*6/10;*(int*)((unsigned char*)g+12)=ki;}
    st+=100000;if(sx>0&&st>sx)st=sx;*(int*)((unsigned char*)g+20)=st;
    fprintf(stderr,"bt3: cpu siege: actor%d awakens under the swarm: ki %d -> %d, +1 stock, super armour 0.5 s\n",i,k0,ki);}}}
+/* Round 29b: what the engine changes did, in the log (btl_char_hit.c, btl_char_mgr.c) */
+void Port_KnockLog(int by,int at,int tier,int mulx10){static int said;
+ if(said<40){said++;fprintf(stderr,"bt3: knock-away: actor%d sends actor%d flying x%d.%d (armour tier %d)\n",by,at,mulx10/10,mulx10%10,tier);}}
+void Port_FormFreezeNote(int owner,int held,int free_){static int lastOwner=-1,said;
+ if(owner<0){lastOwner=-1;return;}
+ if(owner!=lastOwner&&said<60){lastOwner=owner;said++;fprintf(stderr,"bt3: form freeze: actor%d transforms: %d fighters wait, %d keep fighting\n",owner,held,free_);}}
 static void ct_r29_siege_all(void){int i,n=BtlChar_GetCount();for(i=0;i<n&&i<CT_N;i++)ct_r29_siege(i);}
 /* Round 29 (T2/T3, btl_act_h_b.c / btl_char_mgr.c): transformations. The fast path is never used online or in
    replays (the model load time differs per machine). */
@@ -2463,8 +2489,8 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  /* active approach from further out (28g) */
  if(!deny&&band>=2&&(s->plan==1||s->plan==3||!ct_due(s->rageUntil)||corner||(s->trait&CT_TR_RELENTLESS))&&s->d>20.0f&&s->d<=55.0f&&ct_chance(i,0x2A05u,40))ct_queue(c,i,0x34);}}
 /* End-of-fight report (28j): what each CPU did, from the counters kept all fight. */
-static void ct_r28_report(void){int i,any=0;
- if(sR28Reported)return;sR28Reported=1;
+static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(void) __attribute__((weak));
+ if(sR28Reported)return;sR28Reported=1;if(Port_HitchFightReport)Port_HitchFightReport(); /* Round 29b */
  for(i=0;i<CT_N;i++){CtBrain *s=&sCtB[i];int k,cbT=0,cbO=0;const char *nm;
   if(!s->r28At)continue;
   for(k=0;k<8;k++){cbT+=s->cbTry[k];cbO+=s->cbOk[k];}
@@ -2476,7 +2502,7 @@ static void ct_r28_report(void){int i,any=0;
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  /* Round 28c (G): a marker at the start, and the report once one team alone stands for 3 s */
- if(n>0&&!sR28Started){sR28Started=1;fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);}
+ if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
  if(n>1&&!sR28Reported){int t,teams=0,seen[CT_N],j;
   for(t=0;t<n&&t<CT_N;t++){BtlActJChr *x=BtlChar_Get(t);BtlActJGauge *xg=x?BtlMember_GetActiveGauge(x):0;int tm;
    if(!x||BtlChar_IsDead(x)||!xg||xg->health<=0)continue;tm=Port_Team(t);
@@ -2645,7 +2671,7 @@ int Port_CpuHitDefense(int def,int atk,int kind){
    KO, the target flipping with the camera. */
 int Port_CpuBrainTarget(int who,int cur){
  static const char *const wn[6]={"closest","finishable","attacking me","reeling","back turned","covering an ally"};
- CtBrain *s;int n,k,best=-1,now,alive=0,bwhy=0;float bestSc=-1e9f;
+ CtBrain *s;int n,k,best=-1,now,alive=0,bwhy=0;float bestSc=-1e9f,curSc=-1e9f;
  if(who<0||who>=CT_N||who>=BtlChar_GetCount()||!Port_Setting("cpu_smart_targeting",1)||!ct_gate()||Port_TargetHuman(who))return -1;
  {BtlActJChr *c=BtlChar_Get(who);if(!c||ct_read(c,0x1278)!=1||BtlChar_IsDead(c))return -1;}
  if(ct_band(who)<2)return -1;
@@ -2671,9 +2697,11 @@ int Port_CpuBrainTarget(int who,int cur){
   if(s->sgOn)sc+=(float)(100-hp)*0.6f; /* Round 29: besieged: thin the swarm, the weakest first */
   for(j=0;j<n&&j<CT_N;j++)if(j!=who&&!Port_IsEnemy(who,j)&&gPortTarget[j]==k&&ct_dist_ab(j,k)<=15.0f){BtlActJChr *a=BtlChar_Get(j);if(a&&!BtlChar_IsDead(a))crowd++;}
   if(crowd>=2)sc-=12.0f*(float)(crowd-1);
+  if(k==cur)curSc=sc;
   if(sc>bestSc){bestSc=sc;best=k;bwhy=w;}}
+ if(best>=0&&best!=cur&&!bwhy&&curSc>-1e8f&&bestSc-curSc<20.0f&&!s->sgOn)best=cur; /* Round 29b: "closer" alone is no reason to switch (Golden Freezer: 45 switches, 27 "closest") */
  if(best<0)return -1;
 (void)cur;
- s->lockTgt=best+1;s->lockUntil=now+(s->sgOn?240:120+ct_rand(who,0x28D1u,61)); /* Round 29: 8 s under siege */
+ s->lockTgt=best+1;s->lockUntil=now+(s->sgOn?240:180+ct_rand(who,0x28D1u,61)); /* Round 29: 8 s under siege */
  if(best!=s->lastPick-1){s->lastPick=best+1;s->stRetarget++;if(s->stRetarget<=40)fprintf(stderr,"bt3: cpu target: actor%d picks actor%d (%s, for %d s)\n",who,best,wn[bwhy],(s->lockUntil-now)/30);}
  return best;}

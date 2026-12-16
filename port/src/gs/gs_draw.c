@@ -146,7 +146,7 @@ static Tex sTex[MAX_TEX];
    goes stale (a TEX0 no texture has) and the next lookup makes the HD one; the stale one is swept like any other. */
 /* Round 29 (T4): the per-frame budget of HD uploads (texpack_upload_per_frame, 0 = no limit) */
 static int hd_upload_deferred(void){static unsigned frame=~0u;static int used,cap=-1,capAt;
-    if(frame!=gGsFrame){frame=gGsFrame;used=0;if(cap<0||gGsFrame-capAt>=300u){cap=Port_Setting("texpack_upload_per_frame",0);capAt=gGsFrame;}}
+    if(frame!=gGsFrame){frame=gGsFrame;used=0;if(cap<0||gGsFrame-capAt>=300u){cap=Port_Setting("texpack_upload_per_frame",6);capAt=gGsFrame;}}
     if(cap<=0)return 0;if(used>=cap)return 1;used++;return 0;}
 static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
     if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
@@ -1615,11 +1615,18 @@ static void terrain_prof_frame(void){
 static unsigned sHitchUs[2],sHitchN[2];
 unsigned Port_HitchNow(void){return (unsigned)(SDL_GetTicksNS()/1000u);}
 void Port_HitchAdd(int slot,unsigned t0){if(slot<0||slot>1)return;__atomic_fetch_add(&sHitchUs[slot],Port_HitchNow()-t0,__ATOMIC_RELAXED);__atomic_fetch_add(&sHitchN[slot],1u,__ATOMIC_RELAXED);}
+/* Round 29b: per fight (Port_HitchFightReset / Port_HitchFightReport, from the CPU brain): frames, average fps, frames
+   over 45 ms, the worst one; the 200 hitch lines are counted per fight (one long fight used them all before). */
+static unsigned sFpFrames,sFpHitch,sFpWorst,sHitchLines;static unsigned long long sFpUs;
+void Port_HitchFightReset(void){sFpFrames=sFpHitch=sFpWorst=sHitchLines=0;sFpUs=0;}
+void Port_HitchFightReport(void){if(!sFpFrames||!sFpUs)return;
+ fprintf(stderr,"bt3: fight perf: %u frames, %.1f fps average, %u frames over 45 ms (%.1f%%), worst %.1f ms\n",sFpFrames,sFpFrames*1e6/(double)sFpUs,sFpHitch,sFpHitch*100.0/sFpFrames,sFpWorst/1000.0);}
 static void hitch_frame(void){
- static unsigned last,lines;static uint64_t rb;unsigned now=Port_HitchNow(),d=now-last,cu,cn,su,sn;uint64_t b=sTerrainCache.builds;
+ static unsigned last;static uint64_t rb;unsigned now=Port_HitchNow(),d=now-last,cu,cn,su,sn;uint64_t b=sTerrainCache.builds;
  cu=__atomic_exchange_n(&sHitchUs[0],0u,__ATOMIC_RELAXED);cn=__atomic_exchange_n(&sHitchN[0],0u,__ATOMIC_RELAXED);
  su=__atomic_exchange_n(&sHitchUs[1],0u,__ATOMIC_RELAXED);sn=__atomic_exchange_n(&sHitchN[1],0u,__ATOMIC_RELAXED);
- if(last&&d>45000u&&d<3000000u&&lines<200){lines++;
+ if(last&&d<3000000u){sFpFrames++;sFpUs+=d;if(d>sFpWorst)sFpWorst=d;if(d>45000u)sFpHitch++;}
+ if(last&&d>45000u&&d<3000000u&&sHitchLines<200){sHitchLines++;
   fprintf(stderr,"bt3: hitch: a frame took %u.%u ms (crater commits %u: %u.%u ms; structures %u: %u.%u ms; terrain render builds %u)\n",
    d/1000u,d/100u%10u,cn,cu/1000u,cu/100u%10u,sn,su/1000u,su/100u%10u,(unsigned)(b-rb));}
  last=now;rb=b;}

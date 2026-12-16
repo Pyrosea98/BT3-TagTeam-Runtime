@@ -267,3 +267,97 @@ All the changes below are behind settings. They are never applied online or in r
 **Verification:**
 - The new test block PASS 29 passes, along with the whole suite, and the full build ends in `BUILD_OK`.
 - Knock-away, fast transformations and the freeze scope have not been seen in-game yet.
+
+---
+
+# Ronda 29b: lo que mostraron las peleas de prueba y los arreglos
+
+## Resultados de la Ronda 29 en partida
+
+Se jugaron 3 peleas: Golden Freezer contra el equipo de Bardock (5), Freezer 100 % contra Vegeta, Raditz y Goku, y Raichi con sus fantasmas contra esos tres.
+
+**Lo que funcionó:**
+
+| Punto | 28c | 29 |
+|---|---|---|
+| Flanqueos y relevos sobre Freezer | 67 | 0 |
+| Lecturas perdidas por falta de ki (Freezer) | 83 | 3 |
+| Cambios de forma en la pelea grande | 29 | 12 |
+| Informe al acabar | no salía | 3 de 3 |
+
+Además, el asedio y el despertar actuaron en la pelea de Raichi, y la transformación rápida se usó 23 veces.
+
+**Lo que falló:**
+- **El equipo débil se volvió pasivo.** Hubo 425 rechazos de ataque cuerpo a cuerpo a Golden Freezer, 78 ráfagas de ki, solo 1 de 16 Blast 2 acertados y combos 2 de 11.
+- **Bardock seguía alternando SSJ2 y SSJ.** Bajó 6 veces: la regla de la 29 solo cubría el primer nivel.
+- **Demasiados cambios de objetivo.** Golden Freezer cambió 45 veces, 27 de ellas por "el más cercano".
+- **Ahorro de poder contra Raichi.** Vegeta y Raditz bajaban de forma porque Raichi cuenta como 86 de poder, aunque tenía fantasmas detrás.
+- **Rendimiento:**
+  - la pelea 1 tuvo 177 tirones de media 52 ms, igual que en la 28c;
+  - en 188 de los 282 frames lentos se crearon 10 o más texturas a la vez;
+  - el registro de tirones (máximo 200 por sesión) se agotó en la primera pelea;
+  - la pelea de Raichi iba a 21,8–29,5 fps, y el control de rendimiento retiró fantasmas.
+- **Fallo encontrado en el desgaste:** `mod_exhaustion_native.inc` solo cubría 12 luchadores. Los luchadores 13 a 16 (peleas de 13–15) no tenían desgaste de formas ni mecánicas especiales.
+
+## Arreglos de la 29b
+
+1. **Bajadas de forma según el desgaste propio de cada forma.**
+   - El sistema de desgaste ya da a cada forma su ritmo de aguante por segundo:
+     - SSJ1: 450 (dominado: 100);
+     - SSJ2: 900 (dominado: 150);
+     - SSJ God / UI: 600;
+     - Blue / Divinas: 1200;
+     - SSJ3: 1500;
+     - Kaioken, 100 %, Golden y Ozaru: 2100;
+     - Kaioken x20 y similares: 3000;
+     - Control Total: 75;
+     - formas biológicas (Freezer, Cell, Buu…): 0.
+   - Ahora se exporta (`Port_FormDrainPerSec`), y la CPU baja cuando a la forma le quedan **12 s**.
+     - En formas de 1200/s o más: 22 s, porque cuesta encontrar un momento libre (así SSJ3 sigue bajando hacia el 33 %, como en la Ronda 17).
+     - Rematando: la mitad del tiempo.
+     - Con un rival a menos de 30: 4 s menos.
+     - Siempre entre el 5 % y el 40 % de la barra.
+   - Como máximo 3 bajadas voluntarias por pelea. El colapso por agotamiento no cambia, y Broly LSSJ conserva su 10 %.
+   - Ajustes: `cpu_stepdown_by_time` (1), `cpu_stepdown_secs` (12), `cpu_stepdown_max` (3).
+2. **Volver a subir solo con aguante.**
+   - Tras una bajada, se sube solo con un 60 % de aguante (`cpu_reclimb_stamina`). Antes, a los 30 s se podía subir igualmente.
+   - Con una forma que desgasta, nunca se sube más con menos del 35 %.
+   - Se mantiene la excepción de peligro real: un 35 % de vida o menos con un 40 % de aguante o más.
+3. **Desgaste para los 16 luchadores** (`EXH_N 16`).
+4. **Respeto a la armadura más suave.**
+   - Contra armadura de nivel 1 se puede atacar cuerpo a cuerpo (los lanzamientos sí le hacen retroceder).
+   - Contra nivel 2 o más, solo cuando el rival está ocupado: de espaldas, pegando a otro, tambaleándose o cargando ki.
+5. **Sin Blast 2 contra armadura total** (nivel 4) salvo si el rival está ocupado. Los Ultimates en MAX POWER no tienen esta restricción.
+6. **Objetivo más estable.**
+   - Bloqueo de 6–8 s.
+   - "Más cerca" ya no basta para cambiar: hace falta una ventaja de 20 puntos. Rematar, defenderse o una espalda descubierta siguen mandando.
+7. **Ahorro de poder.** Se mide contra el rival más fuerte y nunca se usa si el rival tiene fantasmas de Raichi.
+8. **Rendimiento.**
+   - El reparto de subidas de texturas HD queda **activado**: `texpack_upload_per_frame=6` por frame.
+   - Nueva línea al acabar cada pelea, `bt3: fight perf: frames, fps medio, frames de más de 45 ms, peor frame`.
+   - El registro de tirones se reinicia en cada pelea.
+9. **Logs nuevos:**
+   - `bt3: knock-away:` (mandar a volar);
+   - `bt3: form freeze:` (cuántos esperan y cuántos siguen luchando durante una transformación).
+
+**Verificación:** PASS 29 ampliado con los casos de la 29b. Todos los tests pasan y el build termina en `BUILD_OK`. Desplegado en el juego, pero pendiente de probarlo en partida.
+
+## Round 29b (English)
+
+The in-game test of Round 29 showed four problems:
+- The weak team turned passive: 425 melee refusals against Golden Freezer and 1 of 16 Blast 2s landed.
+- Bardock still cycled SSJ2↔SSJ.
+- Targets switched too often.
+- Fighters stepped down from their forms to save power against Raichi (who reads as 86).
+
+It also found that form exhaustion covered only 12 fighters.
+
+The fixes:
+- **Step-downs follow each form's own drain.** The time the form has left decides the step-down: 12 s, or 22 s for forms that drain 1200/s or more, clamped to 5–40 % of the bar.
+- **Re-climbing needs 60 % stamina,** with no time escape.
+- **Exhaustion covers 16 fighters.**
+- **Armour respect is softer.** Tier 1 can be fought freely; against tier 2+ only while the rival is busy. No Blast 2 into all-contact armour.
+- **Sticky targets:** a 6–8 s lock, and being closer is no reason to switch.
+- **No power save** against the strongest rival or against Raichi's ghosts.
+- **Performance:** the HD upload budget is on (6 per frame), and every fight ends with a `fight perf` line.
+- **New log lines:** knock-away and form freeze.

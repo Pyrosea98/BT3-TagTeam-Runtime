@@ -156,6 +156,8 @@ int Port_ActorBackTurnedTo(int t, int m) { (void)t; (void)m; return 0; }
 int Port_ActorHitFromBehind(int a, int d) { (void)a; (void)d; return 0; }
 static int armor[NA][NA]; /* Round 29: armor[by][at] = at's power armour against by */
 int Port_PowerArmorTier(int by, int at) { return (by >= 0 && at >= 0 && by < NA && at < NA) ? armor[by][at] : 0; }
+static int drainRate[NA]; /* Round 29b */
+int Port_FormDrainPerSec(int a) { return (a >= 0 && a < NA) ? drainRate[a] : 0; }
 static int Port_CpuTransformSlot(BtlActJChr *c);
 static void Port_CpuTacticsQueued(BtlActJChr *c, int slot, int success);
 """
@@ -331,11 +333,20 @@ int main(void) {
       gauges[0].ki = 10000; ct_r29_evaded(0, &gauges[0]); frame += 25; ct_r29_evade_reward(0, &gauges[0]);
       assert(gauges[0].ki == 13000 && sCtB[0].stEvClean == 1);
       /* D: no melee into armour that will not flinch (tier 2), nor a frontal one into tier 1 */
-      armor[0][1] = 2; assert(!ct_r29_may_hit(0)); armor[0][1] = 1; assert(!ct_r29_may_hit(0)); armor[0][1] = 0; assert(ct_r29_may_hit(0));
+      gPortTarget[1] = 0; acts[1] = 11;
+      armor[0][1] = 2; assert(!ct_r29_may_hit(0)); acts[1] = 200; assert(ct_r29_may_hit(0)); acts[1] = 11; /* 29b: unless it is busy */
+      armor[0][1] = 1; assert(ct_r29_may_hit(0)); armor[0][1] = 0; assert(ct_r29_may_hit(0));                /* 29b: tier 1 is fair game */
       /* E: SSJ1-tier step-down: 15%, 8% with a rival within 30, none past 2 voluntary drops; other tiers as before */
-      pos[1][0] = 10; assert(ct_r29_stepdown(0, 5, 1, 35000) == 8000); pos[1][0] = 70; assert(ct_r29_stepdown(0, 5, 1, 35000) == 15000);
-      assert(ct_r29_stepdown(0, 5, 3, 35000) == 35000 && ct_r29_stepdown(0, 5, 1, 10000) == 10000 && ct_r29_stepdown(0, 0, 1, 35000) == 35000);
-      sCpuTactics[0].stepDowns = 2; assert(ct_r29_stepdown(0, 5, 1, 35000) == 0); sCpuTactics[0].stepDowns = 0;
+      /* 29b: by the seconds the form has left, from its own drain */
+      sCtB[0].plan = 0; sCtB[0].eHpPct = 100; drainRate[0] = 0; assert(ct_r29_stepdown(0, 5, 1, 35000) == 35000);
+      pos[1][0] = 70; drainRate[0] = 900; assert(ct_r29_stepdown(0, 5, 2, 35000) == 10800);   /* SSJ2: 12 s */
+      pos[1][0] = 10; assert(ct_r29_stepdown(0, 5, 2, 35000) == 7200);                        /* rival close: 8 s */
+      pos[1][0] = 70; drainRate[0] = 1500; assert(ct_r29_stepdown(0, 5, 3, 35000) == 33000);  /* SSJ3: 22 s (Round 17's 35%) */
+      drainRate[0] = 3000; assert(ct_r29_stepdown(0, 5, 3, 35000) == 40000);                  /* Kaioken x20: capped at 40% */
+      drainRate[0] = 100; assert(ct_r29_stepdown(0, 5, 1, 35000) == 5000);                    /* mastered: 5% floor */
+      sCtB[0].plan = 3; drainRate[0] = 900; assert(ct_r29_stepdown(0, 5, 2, 35000) == 5400);  /* finishing: 6 s */
+      sCtB[0].plan = 0; assert(ct_r29_stepdown(0, 5, 1, 10000) == 10000);                     /* LSSJ Broly keeps 10% */
+      sCpuTactics[0].stepDowns = 3; assert(ct_r29_stepdown(0, 5, 1, 35000) == 0); sCpuTactics[0].stepDowns = 0; drainRate[0] = 0;
       /* F: combo learning: a rival action that keeps beating combos is skipped 4 in 5; under 4 tries never */
       sCtB[0].eAct = 0xAE; sLrTry[2] = 3; sLrOk[2] = 0; assert(!ct_r29_learn_skip(0));
       sLrTry[2] = 10; for (t = 0; t < 1000; t++) { frame = 36000 + t; skips += ct_r29_learn_skip(0); } assert(skips > 700 && skips < 900);
@@ -345,6 +356,8 @@ int main(void) {
       setup(4); frame = 37000; sCtB[0].sensed = sCtB[2].sensed = 1; sCtB[0].tgt = sCtB[2].tgt = 3;
       assert(ct_r29_super_ok(0, 0)); assert(!ct_r29_super_ok(2, 0)); assert(ct_r29_super_ok(0, 0)); assert(ct_r29_super_ok(2, 1));
       frame += 121; assert(ct_r29_super_ok(2, 0));
+      frame += 200; armor[0][3] = 4; acts[3] = 11; gPortTarget[3] = 0; assert(!ct_r29_super_ok(0, 0)); assert(ct_r29_super_ok(0, 1)); /* 29b: not into full armour */
+      acts[3] = 200; assert(ct_r29_super_ok(0, 0)); armor[0][3] = 0; acts[3] = 11;
       /* H: the end-of-fight report at the KO (state 4), where the brain no longer ticks */
       setup(2); for (t = 0; t < 10; t++) { frame = 38000 + t; Port_CpuTacticsTick(); } assert(sR28Started && !sR28Reported);
       state = 4; Port_CpuTacticsTick(); assert(sR28Reported); state = 3;
@@ -353,7 +366,7 @@ int main(void) {
       assert(Port_FormFreezeWants(1, 0) && !Port_FormFreezeWants(2, 0) && !Port_FormFreezeWants(3, 0));
       gPortTarget[3] = 0; assert(Port_FormFreezeWants(3, 0)); acts[2] = 0xEC; assert(Port_FormFreezeWants(2, 0));
       memset(gPortTarget, 0, sizeof gPortTarget);
-      printf("PASS 29: siege (on, awaken once, super armour 0.5 s, exit; armoured attackers ignored), tank mode, power-gap evasion (budget, reward), armour respect, SSJ1 step-down, combo learning, super token, report at KO, transformation hold scope\n"); }
+      printf("PASS 29: siege (on, awaken once, super armour 0.5 s, exit; armoured attackers ignored), tank mode, power-gap evasion (budget, reward), armour respect, SSJ1 step-down, combo learning, super token, report at KO, transformation hold scope; 29b: time-based step-down, busy-only armour respect, no Blast 2 into full armour\n"); }
     return 0;
 }
 """

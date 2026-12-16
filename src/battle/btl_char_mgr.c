@@ -902,14 +902,16 @@ void BtlChars_UpdateFreeze(void) {
     }
 #endif
 #ifdef PORT
-    { int owner=Port_FormPresentationOwner();extern int Port_FormFreezeWants(int,int);
+    { int owner=Port_FormPresentationOwner(),held=0,free_=0;extern int Port_FormFreezeWants(int,int);extern void Port_FormFreezeNote(int,int,int);
       /* Round 29 (T3): only the rivals near the transforming fighter (35) or fighting it, and anyone changing form
          themselves, wait; the rest of the fight goes on (transform_freeze_scope 0: everyone waits, as before) */
       if(owner>=0&&!Port_DefusionPresenting(owner))for(i=0;i<BtlChar_GetCount()&&i<16;i++){
        chr=BtlChar_Get(i);
        if(i==owner){chr->freezeNext=0;chr->freezeDelay=0;}
-       else if(Port_FormFreezeWants(i,owner)){chr->freezeNext=1;chr->freezeDelay=0;}
+       else if(Port_FormFreezeWants(i,owner)){chr->freezeNext=1;chr->freezeDelay=0;held++;}
+       else free_++;
       }
+      Port_FormFreezeNote(owner>=0&&!Port_DefusionPresenting(owner)?owner:-1,held,free_);
     }
 #endif
 #ifdef PORT

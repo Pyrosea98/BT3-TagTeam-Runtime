@@ -57,6 +57,11 @@ def metrics(f):
     m['tank skips (report)']=rep('tank-skips'); m['armour respect (report)']=rep('armour-respect')
     m['reeling Blast 2']=c(f,r'fires a Blast 2 at actor\d+ reeling'); m['flank/relay']=c(f,r'cpu group:|flank|relay')
     m['fight ends reported']=c(f,r'cpu report: ---- end of fight')
+    # Round 29b
+    fp=[l for l in f if 'bt3: fight perf:' in l]
+    m['fight perf (fps avg / >45 ms / worst)']=re.sub(r'.*?([\d.]+) fps average, (\d+) frames over 45 ms \(([\d.]+)%\), worst ([\d.]+) ms.*',r'\1 / \2 (\3%) / \4 ms',fp[-1].strip()) if fp else '-'
+    m['knock-aways']=c(f,r'bt3: knock-away:'); m['form freezes (held / free)']='%d / %d'%(sum(int(x) for l in f for x in re.findall(r'(\d+) fighters wait',l)),sum(int(x) for l in f for x in re.findall(r'(\d+) keep fighting',l)))
+    m['Blast 2 kept (armour)']=c(f,r"keeps its Blast 2: actor\d+'s armour")
     return m
 def main(paths):
     fights=[]

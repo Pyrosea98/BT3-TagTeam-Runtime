@@ -432,7 +432,8 @@ static void pa_knock_note(int by,int at,int react){extern int Port_Setting(const
  if(react!=2&&Port_Setting("power_gap_knockback",1)&&!Port_ScenarioActive()){t=Port_PowerArmorTier(at,by);
   if(t>=3)m=(float)Port_Setting("power_gap_knockback_super",4);else if(t>=1)m=(float)Port_Setting("power_gap_knockback_armor",2);
   if(m<1.0f)m=1.0f;if(m>6.0f)m=6.0f;}
- sKbMul[at]=m;}
+ sKbMul[at]=m;
+ if(m>1.0f){extern void Port_KnockLog(int,int,int,int);Port_KnockLog(by,at,Port_PowerArmorTier(at,by),(int)(m*10.0f+0.5f));}}
 float Port_KnockbackTake(int at){float m;if(at<0||at>=16)return 1.0f;m=sKbMul[at];sKbMul[at]=0.0f;return m>=1.0f?m:1.0f;}
 static int pa_tier_base(int by,int at){
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int),Port_SequencePartner(int);
