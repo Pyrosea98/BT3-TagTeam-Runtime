@@ -237,6 +237,43 @@ static int r6_clamp_damage(long long v) {
 static int r6_is_bergamo(int cid) { return cid == 607 || cid == 608; }
 static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496 || cid == 289; /* 496: MT Tapion Modo Hildegarn; 289: Super Gomah (giant) */ }
 
+static float ps_off_ratio(long long effP, long long ownP, float cap);
+/* Round 30: per-fighter multipliers of the native stat curves (btl_char_status.c): row 4 melee damage, 6 ki blast,
+   7 damage taken (lower = tougher), 8 speed, 9 Blast 2, 10 Ultimate. Offline only (online stays the stock game). */
+float Port_StatRowMul(int actor, int row) {
+    extern int Port_NetActive(void), BattleReplay_IsActive(void);
+    if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 1.0f;
+    if (!Port_Setting("r26_mechanics", 1)) return 1.0f;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return 1.0f;
+    switch (m->chara) {
+    case 491: case 559: /* Tenshinhan (U.9) and his Kaioken x20: his ki techniques hit harder */
+        if (row == 6 || row == 9 || row == 10) return 1.3f;
+        break;
+    case 813: /* Trunks (U.12) Ultra Super Saiyajin: strength and toughness, paid with speed */
+        if (row == 4) return 1.3f;
+        if (row == 9 || row == 10) return 1.15f;
+        if (row == 7) return 0.8f;
+        if (row == 8) return 0.75f;
+        break;
+    case 511: /* Trunks (U.12) Super Saiyajin on Traje 2: the fast half of the switch */
+        if (m->costume == 1 && row == 8) return 1.2f;
+        break;
+    case 489: case 809: { /* passive Kaioken: the extra power reaches his blows and his guard */
+        extern long long Port_CharaPowerValue(int, int);
+        long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
+        float f = ps_off_ratio(eff, own, row == 7 ? 3.0f : 6.0f);
+        if (row == 4 || row == 6 || row == 9 || row == 10) return f;
+        if (row == 7) return 1.0f / f;
+        if (row == 8) return f > 1.5f ? 1.15f : 1.0f + (f - 1.0f) * 0.3f;
+        break;
+    }
+    default: break;
+    }
+    return 1.0f;
+}
+
 long long Port_ActorEffectivePower(int actor) {
     if (actor < 0 || actor >= EXH_N) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
@@ -266,6 +303,19 @@ long long Port_ActorEffectivePower(int actor) {
     if (broly_tier(m->chara) > 0 && sBrolyFury[actor] > 0) {
         int f = sBrolyFury[actor];
         p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
+    }
+    if (m->chara == 489 || m->chara == 809) {
+        /* Round 30: Krillin and Videl (U.9), passive Kaioken: x1.5 / x1.25 fresh, climbing with the health lost up to x20
+           (wiki: Krillin 100M -> 2MM, Videl 20M -> 400M). Geometric, so every lost bar weighs the same. */
+        BtlActJGauge *kg = BtlMember_GetActiveGauge(c);
+        int kMax = kg ? *(int *)((unsigned char *)kg + 4) : 0;
+        if (kg && kMax > 0) {
+            double lost = 1.0 - (double)(kg->health > 0 ? kg->health : 0) / (double)kMax, lo = m->chara == 489 ? 1.5 : 1.25;
+            if (lost < 0.0) lost = 0.0;
+            if (lost > 1.0) lost = 1.0;
+            double mult = lo * pow(20.0 / lo, lost);
+            if ((double)p * mult < (double)R6_POWER_MAX) p = (long long)((double)p * mult); else p = R6_POWER_MAX;
+        }
     }
     if (m->chara == 425 && sUeEgo[actor] > 0) {
         p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */
@@ -2050,7 +2100,7 @@ void Port_FormExhaustionTick(void) {
                                   cid == 603 || cid == 604 || cid == 606 || cid == 608 || /* Round 6: Ribrianne, Ganos FV, Bergamo giant */
                                   cid == 794 || cid == 793 || cid == 803 || /* Round 29c: Freezer (U.8) 2a / 3a / Forma Final, like the stock ones (its 5a forma and Majin drain) */
                                   cid == 796 || cid == 737 || cid == 797 || /* Round 29f: Cooler (U.8) 2a / 3a / Forma Final the same (stock Cooler is biological too) */
-                                  cid == 798 || cid == 804 || cid == 764); /* Round 29g: the 5a formas (Cooler, Freezer, Freezer Majin) too: no drain, no step-down, no collapse */
+                                  cid == 798 || cid == 804 || cid == 764 || cid == 820); /* Round 30: + Majin Cooler. Round 29g: the 5a formas (Cooler, Freezer, Freezer Majin) too: no drain, no step-down, no collapse */
         int is_extreme_tier = (!is_biological_form && cid != 422 && cid != 377 && cid != 401 && cid != 425 && cid != 404 && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
         sFormDrainActive[i] = (is_kaioken_heavy || is_dai_san_dankai || is_kaioken || is_muscle_100 || is_golden ||
                                is_oozaru || is_ssj3 || is_dai_ni_dankai || is_cell_sp || is_blue_divine) ? 1 :

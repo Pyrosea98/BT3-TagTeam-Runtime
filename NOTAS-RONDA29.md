@@ -435,3 +435,32 @@ Los archivos de la 2a forma (ISO Multiverse, slot 153) van en el bloque `14844..
 **English:** Freezer (U.8) = Cooler (U.8) x6/7 per form, as the stock Freezer / Cooler final forms (60M / 70M); Cooler (U.8) natural forms no longer drain; Freezer (U.8) 1a-3a join the Raichi/XXI ghost pool, Final/Majin move to level 3.
 
 - **Ronda 29g:** las 5a formas de Cooler (U.8), Freezer (U.8) y Freezer (U.8) Majin pasan a ser formas biologicas: no se desgastan, la CPU no baja de ellas por aguante y no colapsan. (English: the U.8 fifth forms are biological: no drain, no step-down, no collapse.)
+
+---
+
+# Ronda 30: más luchadores del Multiverse (U.9, U.12, U.14, U.8) y proporciones de la wiki
+
+Ids nuevos 809-820 (modelos y voces de la ISO Multiverse; assets en el repositorio privado, release `assets-r30`).
+
+| Id | Luchador | Poder | Vida / ki / barras |
+|---|---|---|---|
+| 809 | Videl (U.9) | 20M (Kaioken pasivo hasta 400M) | 129.000 / 75.000 / 5 |
+| 810 | Abuelo Gohan (U.9) | 10M | 114.000 / 65.000 / 5 |
+| 811 | Trunks (U.9) | 80M | 155.000 / 70.000 / 6 |
+| 812 | Androide 16 (U.12) | 800M | 190.000 / 85.000 / 6 |
+| 813 | Trunks (U.12) Ultra Super Saiyajin (Traje 2) | 6MM | 263.000 / 100.000 / 7 |
+| 814 | Androide 17 (U.14) | 500M | 182.000 / 85.000 / 6 |
+| 815 | Androide 18 (U.14) | 475M | 182.000 / 85.000 / 6 |
+| 816-819 | Salza / Recoome / Burter / Jeice (U.8) | 250.000 / 40.000 / 45.000 / 50.000 | 78.000-98.000 / 70.000-75.000 / 4-5 |
+| 820 | Cooler (U.8) Majin 5a Forma (Traje 2) | 2,7MM | 229.000 / 90.000 / 6 |
+
+- **Universo 9:** Krillin 100M (Kaioken x20 3MM), Yamcha Androide 5MM (KKx20 100MM), Tien 4,5MM (KKx20 90MM), segun la wiki.
+  - Kaioken pasivo de Krillin y Videl: x1,5 (Videl x1,25) con la vida llena, sube con la vida perdida hasta x20. Llega al poder efectivo (armadura, diferencia de poder, IA) y a los multiplicadores de golpe, ki, Blast 2, ultimate y defensa.
+  - Tien y su Kaioken x20: ki, Blast 2 y ultimates +30 %.
+- **Trunks (U.12):** el Traje 2 es el modelo del Traje 1 con SSJ y Ultra SSJ; el antiguo Traje 2 pasa a Traje 5. Ultra SSJ = SSJ x1,5: golpe +30 %, Blast 2 y ultimates +15 %, recibe -20 %, velocidad -25 %. El SSJ de ese traje tiene +20 % de velocidad. La CPU cambia de estilo: Ultra SSJ al cuerpo a cuerpo, SSJ cuando el rival se aleja o le falta ki.
+- **Universo 8 (wiki: Freezer 150M / Cooler 200M, Super Forma x2):** Cooler 5a 3MM -> 2MM. Freezer = Cooler x0,75: 30M / 60M / 113M / 750M / 1,5MM / Majin 2MM. Cooler (U.8) Traje 2 termina en Majin Cooler (biologica, sin desgaste), igual que Freezer.
+- Fantasmas de Raichi y XXI: la Fuerza Ginyu (U.8) en el nivel 1 y Majin Cooler en el nivel 3; XXI cuenta 809-820 como Multiverse.
+- Multiplicadores de estadisticas por luchador: `Port_StatRowMul` (mod_exhaustion_native.inc) sobre las curvas nativas de btl_char_status.c; solo fuera de linea y con `r26_mechanics`.
+- Pendiente de confirmar: Universos 10, 11, 20, 6, 3, 13, 18 y 4 de la lista.
+
+**English:** Round 30 adds Multiverse fighters 809-820 (U.9 Videl / Grandpa Gohan / Trunks, U.12 Android 16 and a Trunks Traje 2 with an Ultra SSJ style switch, U.14 Androids 17 / 18, the U.8 Ginyu Force and Majin Cooler), rescales U.9 and U.8 to the Multiverse wiki, and adds per-fighter stat-curve multipliers (passive Kaioken, Tien's ki, Ultra SSJ strength/speed trade).

@@ -37,7 +37,7 @@ extern int Port_IsBeta25(void);
 /* A voice bank exists only for the stock character ids; an added character uses the first stock voice. */
 static s32 Port_BattleVoiceFile(s32 chara){
  s32 language=(gSaveData->flags&SAVE_FLAG_VOICE)!=0;
- if(chara==301||(chara>=330&&chara<=450)||(chara>=624&&chara<=808)){ /* 624..808: round 26 own ISO voice banks */
+ if(chara==301||(chara>=330&&chara<=450)||(chara>=624&&chara<=820)){ /* 624..820: round 26 / 30 own ISO voice banks */
   s32 file=Port_Beta8VoiceFileId(chara,language);
   if(file>=0)return file;
  }

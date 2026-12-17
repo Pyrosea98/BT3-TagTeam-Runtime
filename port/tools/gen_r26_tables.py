@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(r"C:\BT3-Native")
 INC = ROOT / "runtime" / "port" / "include"
-FIRST, LAST = 624, 808
+FIRST, LAST = 624, 820  # round 30: + the Multiverse U.9 / U.12 / U.14 / U.8 fighters (809..820)
 SKIP = {782, 807, 781, 733, 759, 805}  # round 29c: 728 / 794 / 793 / 804 = Freezer (U.8) 1a / 2a / 3a / 5a Forma;  # round 27: Gryll and his copy removed;  # + Lumaca, Freezer U.8 5a forma (26i); Freezer 5a forma, Bujin and Bido repeats (27)  # Aniraza duplicate; Saganbo / Bergamo costume 2 (wired in mod_super_exp.h)
 UNIT = {"": 1, "M": 1e6, "MM": 1e9, "B": 1e12, "T": 1e18}
 
@@ -23,6 +23,7 @@ voices = {int(k): v for k, v in json.load(open(ROOT / "r26_voice_manifest.json")
 voices.pop(727, None); voices.pop(793, None); voices.pop(794, None)  # round 29c: the old Gryll slots' voices  # round 27: the new Mecha Freezer speaks with the stock Mecha Freezer (donor 96)
 costumes = {int(k): v for k, v in json.load(open(ROOT / "r26_assets_manifest.json")).items()}
 costumes.update({806: 3, 799: 3, 800: 3, 801: 3, 754: 7, 790: 1, 797: 2})  # 797 Cooler U.8 Forma Final: Trajes 1-2 (round 27ad)  # 790 Barbarian: Traje 1 only (round 27y);  # round 27: XXI, all on the Traje 1 model (Traje 7: Mec. Raichi Full Total) (the ISO's second outfit is Tapion's): normal, Mec. Raichi Multiverse, Mec. Raichi Total; the same three at 20B
+costumes.update({737: 2, 813: 2, 820: 2})  # round 30: Cooler (U.8) 3a Traje 2 (copy), Trunks USSJ Traje 2 (copy), Majin Cooler
 costumes.update({724: 2, 728: 2, 793: 2, 794: 2, 803: 2, 804: 1})  # 29d: 804 has one outfit (its file 2 is Tapion), 803 the two Trajes  # round 29c: Satan SSJ Trajes 1-2; Freezer (U.8): Traje 1 (5a forma) and Traje 2 (Majin)  # round 27: Cold = Ginyu Trajes 1..3 (all on the Traje 1 model): every form, up to Forma Final, up to the 5a forma
 ids = sorted(i for i in rows if i not in SKIP and i in costumes)
 parent = {}
@@ -45,7 +46,7 @@ for r in chains:
     chains[r].sort(key=lambda i: power(rows[i]["poder"]))
 EXTRA = {642: [642, 645], 709: [709, 712]}  # Paparoni -> Anilaza (the 4-man fusion); Anilaza stays a selectable fighter too
 
-FEMALE = {629, 630, 635, 663, 676, 689, 690, 697, 709, 710, 711, 712, 715, 755, 756, 775}
+FEMALE = {809, 815, 629, 630, 635, 663, 676, 689, 690, 697, 709, 710, 711, 712, 715, 755, 756, 775}
 YOUNG_F = {763, 788, 792}
 DONOR = {728: 91, 793: 93, 794: 92, 645: 87, 716: 131, 717: 77, 718: 111, 719: 156, 723: 17, 724: 55, 725: 48, 729: 31, 730: 32, 731: 36,
          732: 36, 795: 38, 733: 94, 734: 96, 735: 126, 796: 126, 737: 126, 797: 127, 798: 127, 738: 107, 713: 58,
@@ -87,9 +88,9 @@ def token(src, dst):
 
 
 slot_cases = []
-PREV = {764: 803}
-COSTUME_ONLY = {764}  # round 29c: reached only through COSTUME_SWAP (Traje 2 of Freezer (U.8)); no climb from it
-COSTUME_SWAP = {1: (804, 764)}  # Freezer (U.8) Traje 2: the 5a forma slot becomes Majin  # round 29c: Majin (Traje 2) steps back to the Forma Final, not to the 5a forma
+PREV = {764: 803, 820: 797}  # round 30: Majin Cooler steps back to the Forma Final
+COSTUME_ONLY = {764, 820}  # round 29c: reached only through COSTUME_SWAP (Traje 2 of Freezer (U.8)); no climb from it
+COSTUME_SWAP = {728: (1, 804, 764), 735: (1, 798, 820)}  # root: (costume, form, replacement); round 30: Cooler (U.8) Traje 2 -> Majin Cooler  # Freezer (U.8) Traje 2: the 5a forma slot becomes Majin  # round 29c: Majin (Traje 2) steps back to the Forma Final, not to the 5a forma
 all_chains = dict(chains)
 all_chains.update(EXTRA)
 for r, ch in all_chains.items():
@@ -111,8 +112,9 @@ for r, ch in all_chains.items():
             if not free: break
             k = free.pop(0)
             t[k], c[k], s[k] = token(i, f), 1, 1 if n == 0 else 2
-            for cos, (frm, to) in COSTUME_SWAP.items():
-                if f == frm and r == 728:
+            if r in COSTUME_SWAP:
+                cos, frm, to = COSTUME_SWAP[r]
+                if f == frm:
                     alt = (cos, list(t), k, token(i, to))
         dflt = 0 if any(c) else 255
         arr = lambda a: "{" + ",".join(map(str, a)) + "}"
@@ -125,6 +127,20 @@ for r, ch in all_chains.items():
                      f"sx_set_slots(p,t,c,d,s,{dflt}); break; }} /* round 29c: Traje 2 turns Majin instead */")
         slot_cases.append(f"    case {i}:{gate} {{ const unsigned char t[4]={arr(t)},c[4]={arr(c)},d[4]={arr(d)},s[4]={arr(s)}; "
                           f"sx_set_slots(p,t,c,d,s,{dflt}); break; }}")
+
+# Round 30: forms of a Multiverse (451..522) fighter: id -> (MT root, family, tier, [downward targets]).
+# The MT side (mod_multiverse.h) reads the tokens with r26_token(source, id).
+MT_FORMS = {813: (510, 257, 2, [511, 510])}
+for i, (mroot, fam, tr, downs) in MT_FORMS.items():
+    owner[i] = mroot
+    for src in (mroot, *[d for d in downs if d != mroot]):
+        token(src, i)
+    t, z, d, s = [255] * 4, [0] * 4, [0] * 4, [0] * 4
+    for k, dst in enumerate(downs):
+        t[2 + k], d[2 + k], s[2 + k] = token(i, dst), 1, 1
+    arr = lambda a: "{" + ",".join(map(str, a)) + "}"
+    slot_cases.append(f"    case {i}: {{ const unsigned char t[4]={arr(t)},c[4]={arr(z)},d[4]={arr(d)},s[4]={arr(s)}; "
+                      f"sx_set_slots(p,t,c,d,s,255); break; }} /* round 30: form of the Multiverse fighter {mroot} */")
 
 # Variants that start in their top form and keep the lower stock forms below (the stock fighters stay untouched):
 # Freezer 5a forma -> Forma Final, 3a, 2a, 1a; Mecha Freezer Full Power -> Mecha Freezer; Cell 3er Grado -> Perfecto, 2a, 1a
@@ -207,7 +223,7 @@ ERA = {716: 2402, 715: 2403, 717: 158, 718: 2204, 713: 2205, 788: 2206, 789: 220
 cnt = {"top": 2320, "moro": 2456, "kai": 2810, "mt": 3960}
 # new Multiverse fighters join their universe's section (U3 3400, U17 3700, ...) or a new one after U7 (3800)
 MT_UNIVERSE = {"u18": 3010, "u16": 3110, "u20": 3210, "u9": 3310, "u3": 3410, "u13": 3510, "u12": 3610, "u17": 3710,
-               "u7": 3810, "u2": 3850, "u6": 3870, "u10": 3880, "u8": 3900, "u19": 3920, "u5": 3940}
+               "u7": 3810, "u2": 3850, "u6": 3870, "u10": 3880, "u8": 3900, "u19": 3920, "u5": 3940, "u14": 3650}
 era = []
 for i in bases:
     g = rows[i]["grupo"]
@@ -234,15 +250,17 @@ for i, downs in STOCK_DOWN.items():
 fl.append("default:break;}}")
 (INC / "r26_formlist.inc").write_text(hdr + "\n".join(fl) + "\n", encoding="utf-8")
 
-tiers = ["if(chara>=624&&chara<=808){switch(chara){"]
+tiers = [f"if(chara>={FIRST}&&chara<={LAST}){{switch(chara){{"]
+for i, (mroot, fam, tr, downs) in MT_FORMS.items():
+    tiers.append(f"case {i}:*family={fam};*tier={tr};return;")
 done = set()
 for r, ch in all_chains.items():
     for t, i in enumerate(ch):
-        if i in done: continue
+        if i in done or i in MT_FORMS: continue
         done.add(i)
         tiers.append(f"case {i}:*family={600 + r - FIRST};*tier={t};return;")
 for i in bases:
-    if i not in done:
+    if i not in done and i not in MT_FORMS:
         tiers.append(f"case {i}:*family={600 + i - FIRST};*tier=0;return;")
 tiers.append("default:return;}}")
 (INC / "r26_tiers.inc").write_text(hdr + "\n".join(dict.fromkeys(tiers)) + "\n", encoding="utf-8")

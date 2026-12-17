@@ -1890,6 +1890,12 @@ static int ct_transform_to(BtlActJChr *c,int who,int destId){
 static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int cid=m->chara,now=ct_now(),ki=ct_read(g,12);
  if(!Port_Setting("cpu_character_ai",1))return;
+ /* Round 30: Trunks (U.12) Traje 2 fights the way the comic shows: the Ultra Super Saiyajin for the exchange up close
+    (strength, toughness), back to the Super Saiyajin for speed when the rival opens the distance or the ki runs low. */
+ if(((cid==511&&m->costume==1)||cid==813)&&s->tgt>=0&&ct_due(s->charCd)&&ct_free(c,i)){
+  if(cid==511&&s->d<=14.0f&&ki>=30000&&s->hpPct>15){s->charCd=now+(ct_transform_to(c,i,813)?ct_jit(i,0x813u,270):45);return;}
+  if(cid==813&&(s->d>=32.0f||ki<12000)){s->charCd=now+(ct_transform_to(c,i,511)?ct_jit(i,0x511u,210):45);return;}
+ }
  /* Black Goku / Rose: badly hurt, back off, charge for 60 ticks, then return (zenkai press is the archetype). */
  if(cid==426||cid==355||cid==357){
   if(s->backoffPhase==1){if(ct_due(s->backoffAt)){s->backoffPhase=0;if(ct_free(c,i)&&ct_charge(c,i,60,60,CT_HOLD_CANCEL_ON_HIT,0))fprintf(stderr,"bt3: cpu brain: actor%d backs off to charge\n",i);}return;}

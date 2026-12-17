@@ -129,7 +129,7 @@ static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? lg_xxi_ver
 static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && costume == 6) ? 2 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
 /* XXI's favourites: Janemba, then the Multiverse. Traje 3 only takes Multiverse and Z warriors. */
 static int lg_multiverse(int c) {
-    return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737 || c == 783 || c == 728 || c == 793 || c == 794; /* round 29f: Freezer (U.8) forms */
+    return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737 || c == 783 || c == 728 || c == 793 || c == 794 /* round 29f: Freezer (U.8) forms */ || (c >= 809 && c <= 820); /* round 30 */
 }
 static int lg_z(int c) {
     static const short z[] = {91, 119, 153, 192, 198, 203, 204, 205, 206, 207, 209, 210, 212, 242, 251, 252, 253, 254, 257, 262, 263,
@@ -204,7 +204,7 @@ typedef struct LgEntry { short chara, level, squad, canon, fixc; } LgEntry; /* f
 static const LgEntry kLgCatalog[] = {
     /* 1: henchmen, the Ginyu Force, Vegeta's Saiyans humbled, minor villains */
     {79,1,SQ_FREEZER,0},{99,1,SQ_FREEZER,0},{98,1,SQ_FREEZER,0},{85,1,SQ_FREEZER,0},{84,1,SQ_FREEZER,0},{82,1,SQ_FREEZER,0},
-    {86,1,SQ_FREEZER,0},{87,1,SQ_FREEZER,0},{88,1,SQ_FREEZER,0},{89,1,SQ_FREEZER,0},{90,1,SQ_FREEZER,0},
+    {86,1,SQ_FREEZER,0},{87,1,SQ_FREEZER,0},{816,1,SQ_FREEZER,0},{817,1,SQ_FREEZER,0},{818,1,SQ_FREEZER,0},{819,1,SQ_FREEZER,0}, /* round 30: the Ginyu Force (U.8) */{88,1,SQ_FREEZER,0},{89,1,SQ_FREEZER,0},{90,1,SQ_FREEZER,0},
     {77,1,SQ_SAIYAN,0},{80,1,SQ_SAIYAN,0},{29,1,SQ_SAIYAN,0},{746,1,SQ_SAIYAN,0},{571,1,SQ_SAIYAN,0},
     {747,1,SQ_MOVIE,0},{744,1,SQ_MOVIE,0},{745,1,SQ_MOVIE,0},{148,1,SQ_MOVIE,0},{150,1,SQ_MOVIE,0},{109,1,SQ_ANDROID,0},
     {578,1,SQ_FREEZER,0},{579,1,SQ_FREEZER,0},{791,1,SQ_FREEZER,0},{698,1,SQ_ANDROID,0},{699,1,SQ_ANDROID,0}, /* round 27: Abo, Kado, Sorbet, Magenta, Carmine */
@@ -226,7 +226,7 @@ static const LgEntry kLgCatalog[] = {
     {667,2,SQ_SUPER,0},{668,2,SQ_SUPER,0},{540,2,SQ_SUPER,0}, /* the Trio de Danger (U.9), Botamo (U.6) */ /* round 27o: Shorty and Scarface (the special's Saiyans), Freezer 1st form, Slug's and Cooler's men, A14/A15, Myuu's machines, Frost 1st-3rd */
     /* 3: the special's Freezer and Cooler, the great Z villains */
     {94,3,SQ_FREEZER,1},{127,3,SQ_FREEZER,1},{96,3,SQ_FREEZER,0},{95,3,SQ_FREEZER,0},{126,3,SQ_FREEZER,0},{128,3,SQ_FREEZER,0},
-    {588,3,SQ_FREEZER,0},{797,3,SQ_FREEZER,0},{798,3,SQ_FREEZER,0},{803,3,SQ_FREEZER,0},{804,3,SQ_FREEZER,0},{764,3,SQ_FREEZER,0}, /* round 29f: Freezer (U.8) Final / 5a / Majin, Cooler (U.8) level */{800,3,SQ_FREEZER,0},{801,3,SQ_FREEZER,0},
+    {588,3,SQ_FREEZER,0},{797,3,SQ_FREEZER,0},{798,3,SQ_FREEZER,0},{803,3,SQ_FREEZER,0},{804,3,SQ_FREEZER,0},{764,3,SQ_FREEZER,0},{820,3,SQ_FREEZER,0}, /* round 30: Majin Cooler (U.8) */ /* round 29f: Freezer (U.8) Final / 5a / Majin, Cooler (U.8) level */{800,3,SQ_FREEZER,0},{801,3,SQ_FREEZER,0},
     {125,3,SQ_FREEZER,0},{135,3,SQ_MOVIE,0},{136,3,SQ_MOVIE,0},{137,3,SQ_MOVIE,0},{119,3,SQ_MOVIE,0},{130,3,SQ_ANDROID,0},
     {105,3,SQ_ANDROID,0},{106,3,SQ_ANDROID,0},{107,3,SQ_ANDROID,0},{108,3,SQ_ANDROID,0},{738,3,SQ_ANDROID,0},{267,3,SQ_ANDROID,0},
     {112,3,SQ_BUU,0},{113,3,SQ_BUU,0},{718,3,SQ_BUU,0},{497,3,SQ_MOVIE,0},

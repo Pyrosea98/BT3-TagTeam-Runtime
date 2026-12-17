@@ -62,9 +62,9 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 555, 112, 1, "Skinny Majin Buu",                           "50MM",   365000, 100000, 100000, 7, 112 },
     { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
     /* 557..580: What If v2 ISO expansion */
-    { 557,  12, 8, "Mestre Kuririn (U.9) Kaioken x20",           "30M",    125000,  75000, 100000, 5, 489 },
-    { 558,  11, 8, "Android Yamcha (U.9) Kaioken x20",           "60MM",   380000, 100000, 100000, 7, 490 },
-    { 559,  14, 8, "Tenshinhan (U.9) Kaioken x20",               "2.7MM",  235000,  90000, 100000, 6, 491 },
+    { 557,  12, 8, "Mestre Kuririn (U.9) Kaioken x20",           "3MM",    232000,  85000, 100000, 6, 489 }, /* round 30: wiki Kaioken al maximo */
+    { 558,  11, 8, "Android Yamcha (U.9) Kaioken x20",           "100MM",  400000, 100000, 100000, 7, 490 }, /* round 30: base x20 */
+    { 559,  14, 8, "Tenshinhan (U.9) Kaioken x20",               "90MM",   390000, 100000, 100000, 7, 491 }, /* round 30: base x20 */
     { 560,   3, 6, "Goku (Fin) Kaioken x20",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
     { 561,  21, 5, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
     { 562,  46, 7, "Goten (U.16/18) Super Saiyajin 2",           "4.5MM",  255000,  95000, 100000, 6, 482 },
