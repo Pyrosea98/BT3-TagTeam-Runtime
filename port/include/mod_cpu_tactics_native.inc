@@ -1335,6 +1335,13 @@ static int ct_has_stronger_branch(int current,int costume,long long power){
  return 0;
 }
 /* Round 10: can any form this fighter can take right now (allowed, not exhausted, affordable) match `threat`? */
+/* Round 30c: Trunks (U.12) Traje 2 switches SSJ <-> Ultra SSJ by range (ct_char_ai). The general planner, the native AI
+   (Port_CpuFormAllowed) and the step-down never take that pair on their own: only for 3 s after the style rule asked. */
+static int sCtStyleUntil[CT_N];
+static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->player:-1;
+ if(((cur==511&&cos==1&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]))return 0;
+ return Port_IsFormAllowed(cur,cos,dst);}
+#define Port_IsFormAllowed(a,b,d) ct_form_allowed(c,a,b,d)
 static int ct_can_reach_power(BtlActJChr *c,long long threat){
  int k;BtlActJMember *m=BtlMember_GetActive(c);
  if(!m||threat<=0)return 0;
@@ -1893,8 +1900,8 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  /* Round 30: Trunks (U.12) Traje 2 fights the way the comic shows: the Ultra Super Saiyajin for the exchange up close
     (strength, toughness), back to the Super Saiyajin for speed when the rival opens the distance or the ki runs low. */
  if(((cid==511&&m->costume==1)||cid==813)&&s->tgt>=0&&ct_due(s->charCd)&&ct_free(c,i)){
-  if(cid==511&&s->d<=14.0f&&ki>=30000&&s->hpPct>15){s->charCd=now+(ct_transform_to(c,i,813)?ct_jit(i,0x813u,270):45);return;}
-  if(cid==813&&(s->d>=32.0f||ki<12000)){s->charCd=now+(ct_transform_to(c,i,511)?ct_jit(i,0x511u,210):45);return;}
+  if(cid==511&&s->d<=14.0f&&ki>=30000&&s->hpPct>15){sCtStyleUntil[i]=now+90;s->charCd=now+(ct_transform_to(c,i,813)?ct_jit(i,0x813u,270):45);return;}
+  if(cid==813&&(s->d>=32.0f||ki<12000)){sCtStyleUntil[i]=now+90;s->charCd=now+(ct_transform_to(c,i,511)?ct_jit(i,0x511u,210):45);return;}
  }
  /* Black Goku / Rose: badly hurt, back off, charge for 60 ticks, then return (zenkai press is the archetype). */
  if(cid==426||cid==355||cid==357){
@@ -2717,3 +2724,4 @@ int Port_CpuBrainTarget(int who,int cur){
  s->lockTgt=best+1;s->lockUntil=now+(s->sgOn?240:180+ct_rand(who,0x28D1u,61)); /* Round 29: 8 s under siege */
  if(best!=s->lastPick-1){s->lastPick=best+1;s->stRetarget++;if(s->stRetarget<=40)fprintf(stderr,"bt3: cpu target: actor%d picks actor%d (%s, for %d s)\n",who,best,wn[bwhy],(s->lockUntil-now)/30);}
  return best;}
+#undef Port_IsFormAllowed /* round 30c: the CPU-only gate stays inside this file */
