@@ -433,3 +433,5 @@ Los archivos de la 2a forma (ISO Multiverse, slot 153) van en el bloque `14844..
 - Fantasmas de Raichi y XXI: se suman Freezer (U.8) 1a, 2a y 3a (nivel 2). Forma Final y Majin suben al nivel 3, junto a la 5a y a las de Cooler (U.8). XXI los cuenta como fantasmas Multiverse.
 
 **English:** Freezer (U.8) = Cooler (U.8) x6/7 per form, as the stock Freezer / Cooler final forms (60M / 70M); Cooler (U.8) natural forms no longer drain; Freezer (U.8) 1a-3a join the Raichi/XXI ghost pool, Final/Majin move to level 3.
+
+- **Ronda 29g:** las 5a formas de Cooler (U.8), Freezer (U.8) y Freezer (U.8) Majin pasan a ser formas biologicas: no se desgastan, la CPU no baja de ellas por aguante y no colapsan. (English: the U.8 fifth forms are biological: no drain, no step-down, no collapse.)
