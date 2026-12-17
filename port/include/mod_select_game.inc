@@ -369,13 +369,13 @@ static int ms_auto_pick(MsView *v,int slot){
    with the smallest ratio, at once when within 3 times. */
 static int ms_auto_pick_near(MsView *v,int slot,long long ref){
  extern long long Port_CharaPowerValue(int,int);
- int k,bc=-1,bk=0,bi[8];double best=1e300;
- for(k=0;k<25;k++){long long p;double r;
+ int k,bc=-1,bk=0,bi[8];long long best=-1; /* (integers only: no __floatdidf in this port) */
+ for(k=0;k<25;k++){long long p,r,big,small;
   if(!ms_auto_pick(v,slot))break;
   p=Port_CharaPowerValue(v->pick[slot].chara,v->pick[slot].costume);if(p<=0||ref<=0)return 1;
-  r=p>ref?(double)p/(double)ref:(double)ref/(double)p;
-  if(r<best){best=r;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
-  if(r<=3.0)return 1;
+  big=p>ref?p:ref;small=p>ref?ref:p;r=big/(small/100>0?small/100:1); /* ratio x100 */
+  if(best<0||r<best){best=r;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
+  if(big<=small*3)return 1;
  }
  if(bc<0)return 0;
  v->pick[slot].chara=bc;v->pick[slot].costume=bk;memcpy(v->pick[slot].items,bi,sizeof(bi));return 1;
