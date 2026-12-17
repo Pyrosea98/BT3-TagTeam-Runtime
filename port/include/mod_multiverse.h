@@ -33,9 +33,9 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 460,  79,  73, 5, "Vegeta (U.18) Super Saiyajin 3",  "60MM",   380000, 100000, 100000, 7, 457 },
     { 461,  82,  73, 5, "Vegeta (U.18) Control Total",     "250MM",  550000, 100000, 100000, 7, 457 },
     /* Piccolo U.16/18 */
-    { 462,  23,  23, 3, "Piccolo (U.16/18)",               "8MM",    270000,  90000, 100000, 6,  -1 },
+    { 462,  23,  23, 6, "Piccolo (U.16/18)",               "8MM",    270000,  90000, 100000, 6,  -1 },
     /* Uub U.18 */
-    { 463,  64,  64, 4, "Uub (U.18)",                      "100M",   150000,  80000, 100000, 6,  -1 },
+    { 463,  64,  64, 4, "Uub (U.18)",                      "1MM",    200000,  85000, 100000, 6,  -1 },
     { 464,  65,  64, 4, "Uub (U.18) Kaioken Trascendental","100MM",  440000, 100000, 100000, 7, 463 },
     /* Pan U.18 & U.16 */
     { 465,  63,  63, 3, "Pan (U.18)",                      "15M",    120000,  60000, 100000, 5,  -1 },
@@ -96,7 +96,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     /* Trunks U.12, Cell U.17, Kogu U.6, Broly U.20, Majin Buu U.20, Gast U.7 */
     { 510,  39,  39, 4, "Trunks (U.12)",                   "80M",    150000,  80000, 100000, 5,  -1 },
     { 511,  40,  39, 4, "Trunks (U.12) Super Saiyajin",    "4MM",    250000,  90000, 100000, 6, 510 },
-    { 512, 108, 108, 3, "Cell (U.17)",                     "100MM",  440000, 100000, 100000, 7,  -1 },
+    { 512, 108, 108, 6, "Cell (U.17)",                     "100MM",  440000, 100000, 100000, 7,  -1 },
     { 513, 109, 109, 2, "Cell Jr. (U.17)",                 "8MM",    270000,  90000, 100000, 6,  -1 },
     { 514, 118, 118, 3, "Kogu (U.6)",                      "1.8MM",  220000,  80000, 100000, 6,  -1 },
     { 515, 119, 111, 2, "Kogu Full Power",                 "2.7MM",  235000,  90000, 100000, 6, 257 },
@@ -123,6 +123,7 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
     if (chara >= 451 && chara <= 461 && costume == 4) c = 0;
     if (chara >= 486 && chara <= 488 && costume == 2) c = 0;
     /* round 30e: Trunks (U.12) is back to his 4 ISO outfits, every one with the Ultra Super Saiyajin (813) */
+    if ((chara == 462 || chara == 512) && costume >= 3 && costume <= 5) c = costume - 3; /* round 30f: Trajes 4..6 = 1..3 with the Estado Kaioken */
     if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
     if (kind < 0 || kind > 3) return -1;
     sub = (kind == 0) ? (damaged ? 4 + c : c) : (kind == 1 ? 8 : 9);

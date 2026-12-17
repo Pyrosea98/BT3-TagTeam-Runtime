@@ -238,54 +238,124 @@ static int r6_is_bergamo(int cid) { return cid == 607 || cid == 608; }
 static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496 || cid == 289; /* 496: MT Tapion Modo Hildegarn; 289: Super Gomah (giant) */ }
 
 static float ps_off_ratio(long long effP, long long ownP, float cap);
-/* Round 30: Krillin and Videl (U.9), passive Kaioken. x1.5 / x1.25 fresh, climbing with the health lost (geometric:
-   every lost bar weighs the same) up to x10 for Krillin (his Kaioken x20 form, 3MM, stays above) and x20 for Videl
-   (wiki: 400M). Round 30b: it costs ki (u9_kaioken_tick); with the ki under half a bar it drops until 3 bars are back. */
+/* Round 30f: the "Estado Kaioken", used by need (round 30 had it climb with the health lost, whoever the rival was).
+   It stays off against a rival no stronger than the fighter; against a stronger one it climbs one step every ~2 s
+   (x2, x3, x4, x5, x10, x20, x30, up to the fighter's cap) to the first step that puts him above the rival, one more
+   under 35% health against a real rival, and comes down one step every ~4 s when the rival is no longer stronger.
+   Cost per second: 60 / 90 / 150 / 210 / 450 / 900 / 1350 ki; from x10 up also 0.25 / 0.5 / 0.75% of the health
+   (never under 15%). Coming down from x10 or more leaves the body sore for 4 s (slower, no climbing); leaving a
+   Kaioken form (557 / 559 / 464) locks the state for 10 s. Out of ki (under half a bar) it drops until 3 bars. */
+extern int Port_CamTarget(int), Port_IsEnemy(int, int);
+extern long long Port_CharaPowerValue(int, int);
 static int sKkOff[EXH_N], sKkLook[EXH_N], sKkStage[EXH_N];
-static double u9_kaioken_mult(int actor) {
-    BtlActJChr *c = (actor >= 0 && actor < EXH_N) ? BtlChar_Get(actor) : NULL;
-    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
-    BtlActJGauge *kg = c ? BtlMember_GetActiveGauge(c) : NULL;
-    int kMax = kg ? *(int *)((unsigned char *)kg + 4) : 0;
-    double lost, lo, hi;
-    if (!m || (m->chara != 489 && m->chara != 809) || !kg || kMax <= 0 || sKkOff[actor]) return 1.0;
-    lost = 1.0 - (double)(kg->health > 0 ? kg->health : 0) / (double)kMax;
-    if (lost < 0.0) lost = 0.0;
-    if (lost > 1.0) lost = 1.0;
-    lo = m->chara == 489 ? 1.5 : 1.25;
-    hi = m->chara == 489 ? 10.0 : 20.0;
-    return lo * pow(hi / lo, lost);
+static int sKkClock[EXH_N], sKkNext[EXH_N], sKkSore[EXH_N], sKkLock[EXH_N], sKkPrev[EXH_N];
+static const int kKkSteps[8] = {1, 2, 3, 4, 5, 10, 20, 30};
+/* The fighters (and costumes) with the Estado Kaioken, and their top multiplier. */
+int Port_KaiokenCap(int chara, int costume) {
+    if (!Port_Setting("r26_mechanics", 1)) return 0;
+    switch (chara) {
+    case 489: case 491: return 10;                                   /* Krillin, Tenshinhan (U.9) */
+    case 809: return 20;                                             /* Videl (U.9), wiki: 400M at x20 */
+    case 463: return 30;                                             /* Uub (U.18): wiki "Kaio-ken al maximo" 30MM */
+    case 167: return Port_IsBeta25() ? 0 : 20;                       /* Piccolo What If Kaio-Ken */
+    case 23:  return (!Port_IsBeta25() && costume >= 3) ? 10 : 0;    /* Piccolo (Fin) Trajes 4..6 */
+    case 462: return costume >= 3 ? 10 : 0;                          /* Piccolo (U.16/18) Trajes 4..6 */
+    case 512: return costume >= 3 ? 5 : 0;                           /* Cell (U.17) Trajes 4..6 */
+    default: return 0;
+    }
 }
-/* Called every frame for a living fighter: every 30 frames the Kaioken burns ki in proportion to its multiplier. */
+static long long kk_rival_power(int actor) {
+    int t = Port_CamTarget(actor), k, cnt = BtlChar_GetCount();
+    long long best = 0;
+    if (t >= 0 && t < EXH_N && t != actor && Port_IsEnemy(actor, t)) {
+        BtlActJChr *e = BtlChar_Get(t);
+        BtlActJMember *em = e ? BtlMember_GetActive(e) : NULL;
+        BtlActJGauge *eg = e ? BtlMember_GetActiveGauge(e) : NULL;
+        if (em && eg && eg->health > 0) best = Port_CharaPowerValue(em->chara, em->costume);
+    }
+    if (best <= 0) {
+        for (k = 0; k < cnt && k < EXH_N; k++) {
+            BtlActJChr *e;
+            BtlActJMember *em;
+            BtlActJGauge *eg;
+            long long p;
+            if (k == actor || !Port_IsEnemy(actor, k)) continue;
+            e = BtlChar_Get(k);
+            em = e ? BtlMember_GetActive(e) : NULL;
+            eg = e ? BtlMember_GetActiveGauge(e) : NULL;
+            if (!em || !eg || eg->health <= 0) continue;
+            p = Port_CharaPowerValue(em->chara, em->costume);
+            if (p > best) best = p;
+        }
+    }
+    if (best > R6_POWER_MAX / 4) best = R6_POWER_MAX / 4;
+    return best;
+}
+static double u9_kaioken_mult(int actor) {
+    if (actor < 0 || actor >= EXH_N || sKkOff[actor] || sKkStage[actor] <= 0 || sKkStage[actor] > 7) return 1.0;
+    return (double)kKkSteps[sKkStage[actor]];
+}
+/* Called every frame for a living fighter. */
 static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     extern void Port_KaiokenLook(int, int, int);
-    int *ki, on = (cid == 489 || cid == 809) && !sKkOff[actor];
-    /* Round 30b: the red Kaioken look while it burns, a burst with sound when it lights up and at x2 / x5 / x10 / x20 */
-    if (on != sKkLook[actor]) {
-        Port_KaiokenLook(actor, on, on && BtlSeq_GetState() == 3);
-        sKkLook[actor] = on;
-        sKkStage[actor] = 99; /* the switch-on burst already played: take the current step quietly below */
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    int cap = m ? Port_KaiokenCap(cid, m->costume) : 0, on, top = 0, want = 0;
+    int *ki = (int *)((unsigned char *)g + 12), hpMax = *(int *)((unsigned char *)g + 4);
+    int now = ++sKkClock[actor];
+    /* Round 30f: Android Yamcha (U.9) runs on Dr. Gero's reactor, kept by Bulma: his ki comes back on its own. */
+    if ((cid == 490 || cid == 558) && BtlChar_FrameMod(30) == 0) {
+        int kMax = *(int *)((unsigned char *)g + 16);
+        if (kMax > 0 && *ki < kMax) *ki = (*ki + 400 > kMax) ? kMax : *ki + 400;
     }
-    if (cid != 489 && cid != 809) { sKkOff[actor] = 0; return; }
-    if (on) {
-        double mu = u9_kaioken_mult(actor);
-        int st = (mu >= 20.0) + (mu >= 10.0) + (mu >= 5.0) + (mu >= 2.0);
-        if (st > sKkStage[actor]) {
-            Port_KaiokenLook(actor, 1, BtlSeq_GetState() == 3);
-            battle_log("KAIOKEN-STEP actor=%d chara=%d x%d", actor, cid, (int)mu);
-        }
-        sKkStage[actor] = st;
+    if ((sKkPrev[actor] == 557 || sKkPrev[actor] == 559 || sKkPrev[actor] == 464) && cid != sKkPrev[actor]) {
+        sKkLock[actor] = now + 300;
+        battle_log("KAIOKEN-SPENT actor=%d chara=%d (out of the Kaioken form: 10 s without the state)", actor, cid);
     }
-    if (BtlChar_FrameMod(30) != 0) return;
-    if (on) Port_KaiokenLook(actor, 1, 0); /* a technique's end may have cleared the colour mode */
-    ki = (int *)((unsigned char *)g + 12);
-    if (sKkOff[actor]) {
-        if (*ki >= 30000) { sKkOff[actor] = 0; battle_log("KAIOKEN-ON actor=%d chara=%d ki=%d", actor, cid, *ki); }
+    sKkPrev[actor] = cid;
+    if (sKkSore[actor] > 0) sKkSore[actor]--;
+    if (cap <= 0) {
+        sKkOff[actor] = 0; sKkStage[actor] = 0;
+        if (sKkLook[actor]) { Port_KaiokenLook(actor, 0, 0); sKkLook[actor] = 0; }
         return;
     }
-    {
-        int cost = (int)((u9_kaioken_mult(actor) - 1.0) * 40.0);
-        *ki = *ki > cost ? *ki - cost : 0;
+    while (top < 7 && kKkSteps[top + 1] <= cap) top++;
+    if (!sKkOff[actor] && now >= sKkLock[actor]) {
+        long long own = Port_CharaPowerValue(cid, m->costume), riv = kk_rival_power(actor);
+        if (own < 1) own = 1;
+        if (riv > own) while (want < top && own * kKkSteps[want] < riv + riv / 10) want++;
+        if (hpMax > 0 && g->health < hpMax / 100 * 35 && riv * 2 > own && want < top) want++; /* desperation */
+        if (sKkSore[actor] > 0 && want > sKkStage[actor]) want = sKkStage[actor];
+    }
+    if (want > sKkStage[actor] && now >= sKkNext[actor]) {
+        sKkStage[actor]++;
+        sKkNext[actor] = now + 60;
+        Port_KaiokenLook(actor, 1, BtlSeq_GetState() == 3);
+        sKkLook[actor] = 1;
+        battle_log("KAIOKEN-STEP actor=%d chara=%d x%d (wants x%d)", actor, cid, kKkSteps[sKkStage[actor]], kKkSteps[want]);
+    } else if (want < sKkStage[actor] && (now >= sKkNext[actor] || sKkOff[actor] || now < sKkLock[actor])) {
+        int was = kKkSteps[sKkStage[actor]];
+        sKkStage[actor] = (sKkOff[actor] || now < sKkLock[actor]) ? 0 : sKkStage[actor] - 1;
+        sKkNext[actor] = now + 120;
+        if (was >= 10) sKkSore[actor] = 120;
+        battle_log("KAIOKEN-DOWN actor=%d chara=%d x%d -> x%d", actor, cid, was, kKkSteps[sKkStage[actor]]);
+    }
+    on = sKkStage[actor] > 0;
+    if (on != sKkLook[actor]) { Port_KaiokenLook(actor, on, 0); sKkLook[actor] = on; }
+    if (BtlChar_FrameMod(30) != 0) return;
+    if (on) Port_KaiokenLook(actor, 1, 0); /* a technique's end may have cleared the colour mode */
+    if (sKkOff[actor]) {
+        if (*ki >= 30000) { sKkOff[actor] = 0; battle_log("KAIOKEN-READY actor=%d chara=%d ki=%d", actor, cid, *ki); }
+        return;
+    }
+    if (on) {
+        static const int cost[8] = {0, 60, 90, 150, 210, 450, 900, 1350}, strain[8] = {0, 0, 0, 0, 0, 25, 50, 75};
+        int lv = sKkStage[actor];
+        *ki = *ki > cost[lv] ? *ki - cost[lv] : 0;
+        if (strain[lv] > 0 && hpMax > 0) {
+            int floorHp = hpMax / 100 * 15, d = hpMax / 10000 * strain[lv];
+            if (g->health - d > floorHp) g->health -= d;
+        }
         if (*ki < 5000) { sKkOff[actor] = 1; battle_log("KAIOKEN-OFF actor=%d chara=%d ki=%d", actor, cid, *ki); }
     }
 }
@@ -298,7 +368,20 @@ float Port_StatRowMul(int actor, int row) {
     BtlActJChr *c = BtlChar_Get(actor);
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return 1.0f;
+    if (Port_KaiokenCap(m->chara, m->costume) > 0) { /* round 30f: the Estado Kaioken reaches his blows and his guard */
+        long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
+        float f = ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f); /* x4 damage, half the damage taken at most */
+        float tien = (m->chara == 491 && (row == 6 || row == 9 || row == 10)) ? 1.3f : 1.0f;
+        if (row == 4 || row == 6 || row == 9 || row == 10) return f * tien;
+        if (row == 7) return 1.0f / f;
+        if (row == 8) return (sKkSore[actor] > 0 ? 0.85f : 1.0f) * (f > 1.5f ? 1.15f : 1.0f + (f - 1.0f) * 0.3f);
+        return 1.0f;
+    }
     switch (m->chara) {
+    case 490: case 558: /* Android Yamcha (U.9): a cyborg body (round 30f) */
+        if (row == 7) return 0.85f;
+        if (row == 8) return 1.1f;
+        break;
     case 491: case 559: /* Tenshinhan (U.9) and his Kaioken x20: his ki techniques hit harder */
         if (row == 6 || row == 9 || row == 10) return 1.3f;
         break;
@@ -311,15 +394,6 @@ float Port_StatRowMul(int actor, int row) {
     case 511: /* Trunks (U.12) Super Saiyajin: the fast half of the switch (every Traje, round 30e) */
         if (row == 8) return 1.2f;
         break;
-    case 489: case 809: { /* passive Kaioken: the extra power reaches his blows and his guard */
-        extern long long Port_CharaPowerValue(int, int);
-        long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
-        float f = ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f); /* round 30b: x4 damage, half the damage taken at most */
-        if (row == 4 || row == 6 || row == 9 || row == 10) return f;
-        if (row == 7) return 1.0f / f;
-        if (row == 8) return f > 1.5f ? 1.15f : 1.0f + (f - 1.0f) * 0.3f;
-        break;
-    }
     default: break;
     }
     return 1.0f;
@@ -355,7 +429,7 @@ long long Port_ActorEffectivePower(int actor) {
         int f = sBrolyFury[actor];
         p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
     }
-    if (m->chara == 489 || m->chara == 809) {
+    if (sKkStage[actor] > 0) { /* round 30f: whoever has the Estado Kaioken lit */
         /* Round 30d: integer math only. The port links no __floatdidf (long long -> double): the stub quits the game. */
         long long m1000 = (long long)(int)(u9_kaioken_mult(actor) * 1000.0);
         if (m1000 > 1000) p = (p > R6_POWER_MAX / m1000) ? R6_POWER_MAX : p * m1000 / 1000;
@@ -558,7 +632,7 @@ void Port_FormExhaustionReset(void) {
         sBrolyLastMilestone[i] = 0;
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
-        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0;
+        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
         sUeEgo[i] = 0;
         sUeLastMilestone[i] = 0;
         sBlackZenkai[i] = 0;
@@ -606,7 +680,7 @@ static int moro_target_immune(int cid) {
     if ((cid >= 112 && cid <= 117) || (cid >= 291 && cid <= 294) || cid == 256 || cid == 259) return 1; /* Majins */
     /* 16..20 are Gohan forms and 134..138 Zangya/Bojack/Janemba; the androids are 100..104, 129/130 and 144. */
     if ((cid >= 100 && cid <= 104) || cid == 129 || cid == 130 || cid == 144 || cid == 523 || cid == 527 ||
-        cid == 128 || cid == 588 || cid == 545 || cid == 547 || cid == 548) return 1; /* Androides / Artificiales */
+        cid == 128 || cid == 588 || cid == 545 || cid == 547 || cid == 548 || cid == 490 || cid == 558) return 1; /* Androides / Artificiales (490 / 558: Android Yamcha U.9) */
     return 0;
 }
 
@@ -2004,7 +2078,7 @@ void Port_FormExhaustionTick(void) {
             }
         }
         if (g->health <= 0) continue;
-        if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30b: the Kaioken's ki */
+        if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30f: the Estado Kaioken by need, Android Yamcha's reactor */
         /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */
         if (sExhaustedActor[i]) {
             if (sExhaustedLanded[i] < 0) { if (cid != sExhaustedFrom[i]) sExhaustedLanded[i] = cid; }
@@ -2083,7 +2157,7 @@ void Port_FormExhaustionTick(void) {
         int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
-                                 cid == 561 || cid == 573 || cid == 574 || cid == 575 || cid == 597 ||
+                                 cid == 558 || cid == 561 || cid == 573 || cid == 574 || cid == 575 || cid == 597 ||
                                  cid == 609 || cid == 611); /* Round 6: Orange Gigante, Gas DB */
         int is_muscle_100 = (norm == 67 || norm == 95 || norm == 24 || norm == 27 || norm == 119 ||
                              norm == 173 || norm == 191 || norm == 201 || norm == 209 ||
@@ -2110,9 +2184,9 @@ void Port_FormExhaustionTick(void) {
                        cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587 ||
                        cid == 590 || cid == 591 || cid == 593 || cid == 595 || cid == 617 || cid == 619 ||
                        (!Port_IsBeta25() && (cid == 225 || cid == 235))); /* Beta 8 Gogetto / Gogetto Potara SSJ */
-        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589);
+        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589 || cid == 813); /* 813: Trunks (U.12) Ultra SSJ, round 30f */
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
-                                cid == 557 || cid == 558 || cid == 559 || cid == 560 ||
+                                cid == 557 || cid == 559 || cid == 560 || /* 558 Android Yamcha: no Kaioken (round 30f) */
                                 cid == 581 || cid == 582 || cid == 583 || cid == 584 ||
                                 (Port_IsBeta25() && cid == 232) ||
                                 (!Port_IsBeta25() && cid >= 330 && norm == 232));
@@ -2133,7 +2207,7 @@ void Port_FormExhaustionTick(void) {
                                    (cid == 488 && m->costume == 2) ||
                                    norm == 149 || norm == 222 || norm == 229 || cid == 598);
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
-                                      cid == 557 || cid == 558 || cid == 559);
+                                      cid == 557 || cid == 559);
         int is_full_control = (norm == 21 || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
@@ -2160,7 +2234,7 @@ void Port_FormExhaustionTick(void) {
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[EXH_N];
             int step = 0, period = 1;
-            if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : 10; period = 1; }
+            if (is_kaioken_heavy || is_dai_san_dankai) { step = (is_experienced_kaioken || cid == 813) ? 8 : 10; period = 1; }
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = 4; period = 1; }

@@ -4,6 +4,7 @@
 #include "../../include/tag_tournament_port.h"
 #include "../../include/b8_selection_rules.h"
 extern "C" int Port_Beta8CostumeIdentity(int,int);
+extern "C" int Port_KaiokenCap(int,int);
 extern "C" int Port_Beta8PortraitFileId(int,int);
 extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,int*);
 #include "mod_power_display.h"
@@ -421,7 +422,14 @@ static void mod_select_draw(){
   text(clean,sz.x*.48f,100*k,28,gold,sz.x*.49f-edge);
   if(((cid>=17&&cid<=19)||cid==564||cid==613)&&v.costume==4)snprintf(line,sizeof(line),es?"Gohan (AF)   /   P%d elige":"Gohan (AF)   /   P%d choosing",v.pad+1);else if(const char*cl=Port_Beta8CostumeLabel(cid,v.costume,es))snprintf(line,sizeof(line),es?"Traje %d (%s)   /   P%d elige":"Costume %d (%s)   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),cl,v.pad+1);else
   snprintf(line,sizeof(line),es?"Traje %d   /   P%d elige":"Costume %d   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),v.pad+1);
-  text(line,sz.x*.48f,142*k,16,white,sz.x*.48f-edge);
+  {const int kkc=cid>=0?Port_KaiokenCap(cid,v.costume):0; /* round 30f: the Estado Kaioken in red, with a pulsing red glow on the fighter */
+   text(line,sz.x*.48f,142*k,16,kkc>0?IM_COL32(255,92,72,255):white,sz.x*.48f-edge);
+   if(kkc>0){const float pulse=0.75f+0.25f*SDL_sinf((float)SDL_GetTicks()*0.004f);
+    const ImU32 clear=IM_COL32(255,40,30,0),glow=IM_COL32(255,40,30,(int)(72*pulse));
+    const ImVec2 a(left+(sz.x-left)*0.30f,255*k),b(sz.x-edge,sz.y-185*k);
+    dl->AddRectFilledMultiColor(a,b,clear,clear,glow,glow);
+    const float cx=(a.x+b.x)*.5f,cy=a.y+(b.y-a.y)*.6f;
+    for(int r=0;r<4;r++)dl->AddCircleFilled(ImVec2(cx,cy),(70+r*30)*k,IM_COL32(255,50,40,(int)((24-r*5)*pulse)),48);}}
   if(v.preset==0)snprintf(line,sizeof(line),es?"Potaras: normal":"Potaras: normal");
   else if(v.preset<=3)snprintf(line,sizeof(line),es?"Potaras: personalizado %d":"Potaras: custom set %d",v.preset);
   else snprintf(line,sizeof(line),es?"Potaras: personaje guardado %d":"Potaras: saved character %d",v.preset-3);

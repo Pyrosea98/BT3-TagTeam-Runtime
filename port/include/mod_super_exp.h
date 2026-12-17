@@ -63,7 +63,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 556,  39, 7, "Trunks (DBS) Super Saiyajin 2 (Full Power)", "44MM",   355000, 100000, 100000, 7, 445 },
     /* 557..580: What If v2 ISO expansion */
     { 557,  12, 8, "Mestre Kuririn (U.9) Kaioken x20",           "3MM",    232000,  85000, 100000, 6, 489 }, /* round 30: wiki Kaioken al maximo */
-    { 558,  11, 8, "Android Yamcha (U.9) Kaioken x20",           "100MM",  400000, 100000, 100000, 7, 490 }, /* round 30: base x20 */
+    { 558,  11, 8, "Android Yamcha (U.9) Potencia Máxima",       "100MM",  400000, 100000, 100000, 7, 490 }, /* round 30: base x20 */
     { 559,  14, 8, "Tenshinhan (U.9) Kaioken x20",               "90MM",   390000, 100000, 100000, 7, 491 }, /* round 30: base x20 */
     { 560,   3, 6, "Goku (Fin) Kaioken x20",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
     { 561,  21, 5, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },

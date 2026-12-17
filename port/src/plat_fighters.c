@@ -715,6 +715,7 @@ static void names_read(void) {
    window (its thread only). */
 const char *Port_CharaName(int chara) {
     if(chara==329)return "Bardock Super Saiyajin Dios";
+    if(chara==167&&!Port_IsBeta25())return "Piccolo What If Kaio-Ken"; /* round 30f: was the duplicate "Piccoro (Medio) Saga Namek" */
     static int tries;
 if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
 if (chara >= 330 && chara <= 417) { const char *n25 = Port_Beta25NameDirect(chara - 330 + 165); if (n25 && n25[0]) return n25; }
@@ -942,6 +943,10 @@ static const char *costume_power_override(int chara, int costume) {
     if (cv != NULL && cv->powerOverride) return cv->powerOverride;
     if (chara == 524 && costume >= 3 && costume <= 6) { /* round 27: Tagoma (Ginyu) Trajes 4..7 */
         static const char *const p[4] = {"90.000", "150M", "1MM", "8MM"};
+        return p[costume - 3];
+    }
+    if (chara == 23 && costume >= 3 && costume <= 5) { /* round 30f: Piccolo (Fin) Estado Kaioken Trajes = Trajes 1..3 */
+        static const char *const p[3] = {"520M", "410M", "1.500M"};
         return p[costume - 3];
     }
     if (chara == 277) return "86"; /* round 27: Raichi reads (and hits) as 86 units; his defence is Port_LycheeDefensePower */
