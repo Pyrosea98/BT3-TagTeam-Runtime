@@ -16,6 +16,7 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 60, 2, -1, "70B", 660000 },
     { 60, 3, -1, "200B", 750000 },
     { 156, 1, -1, "550B", 1000000 },
+    { 232, 4, -1, NULL, 0 }, /* round 39b: Goku Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form) = the Traje 1 model */
     { 724, 1, -1, "200B", 900000 }, /* Mr. Satan Super Saiyan Traje 2: Goku SSJ God level */
     /* Trunks (DBS) 445 & 446: costumes 0..3 (and 4..6 mapped to 0,2,3) from Super ISO Future Trunks (39, 40) */
     { 445, 0,  0, "110M",  150000 },

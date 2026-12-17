@@ -371,6 +371,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
+    if (chara == 232 && costume == 4) costume = 0; /* round 39b: Kaioken x20 Traje 5 = Traje 1 model */
     if (chara == 524 && costume >= 2) costume = 1; /* round 27: Tagoma Trajes 3..7 (Ginyu) = Traje 2 */
     if (chara == 652) costume = 0; /* round 36: Shantsa Trajes 1..6 = his only model (versions of power) */
     if (chara == 754) costume = 0; /* round 27: XXI Trajes 1..6 = the Traje 1 model (the Multiverse ISO's second XXI outfit is Tapion) */
@@ -531,6 +532,7 @@ if (chara >= 48 && chara <= 50) { if (costume && (*costume < 0 || *costume >= 3)
 if (chara == 77) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 80) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; }
 if (chara == 60) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
+if (chara == 232 && !Port_IsBeta25()) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* round 39b: Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form; Traje 1 model) */
 if (chara == 121) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara >= 131 && chara <= 133) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 359) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 426 || chara == 355 || chara == 357) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; } if (chara == 406) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 407) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* 407 c1 = Orange Gigante route (from 444 c4) */ if (chara >= 330 && chara <= 417) return Port_Beta25CostumeCountDirect(chara - 330 + 165, costume); if (chara >= 418 && chara <= 450) { if (b25_fixed_costume(chara) >= 0) { if (costume) *costume = 0; return 1; } int slot = b25_stock_slot(chara), n = 0, k; for (k = 0; k < 4; k++) if (b25_p25_size(0x590 + slot * 10 + k) > 16) n++; if (n < 1) n = 1; if (costume && *costume >= n) *costume = 0; return n; } if(chara==301){if(costume)*costume=0;return 1;} return B8CostumeCountRule(chara,b8_alias(chara)!=NULL,costume); }
@@ -2150,6 +2152,7 @@ int Port_Beta8HasFormPolicy(int source,int costume){
  if(mt_find(source)!=NULL)return 1;
  if(sx_find(source)!=NULL)return 1;
  int i;if((source==159||source==160||source==13)&&costume==4)return 1;
+ if(source==1&&costume==4)return 1; /* round 39b: Goku (Medio) Traje 5 -> Kaioken x20 (Port_Beta8PatchCostumeFormParam never ran for him) */
  if(source==12||(source==20&&costume==2)||source==30||source==98||source==99||source==165||source==232||source==22||source==39||source==40||source==74||source==81||source==112||source==259||source==323||source==324||source==325||source==320||source==321||source==322||source==179||source==181||source==193||source==194||source==264||source==271||source==110||source==29||source==73||source==10||source==233||source==146||source==114||source==255||source==77||source==79||source==121||source==123||source==267||(source>=105&&source<=108))return 1;
  for(i=0;i<B8_FORM_PARAM_COUNT;i++)if(sFormParams[i].id==source)return 1;return 0;
 }
