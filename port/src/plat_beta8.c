@@ -1314,7 +1314,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int f_nap[]={503};
         static const int f_rad[]={504,505};
         static const int f_kak[]={506,507,508,509};
-        static const int f_tr12[]={510,511};
+        static const int f_tr12[]={510,511,813}; /* round 30d: + Ultra SSJ (Traje 2) */
         static const int f_cell[]={512}, f_cjr[]={513};
         static const int f_kogu[]={514,515};
         static const int f_broly[]={516,517,518};
@@ -1331,7 +1331,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 489: src=f_kri; n=2; break;  case 490: src=f_yam; n=2; break; case 491: src=f_ten; n=2; break;
         case 492: src=f_bar; n=3; break;  case 495: src=f_tap; n=2; break; case 497: src=f_dai; n=2; break;
         case 499: src=f_pveg; n=4; break; case 503: src=f_nap; n=1; break; case 504: src=f_rad; n=2; break;
-        case 506: src=f_kak; n=4; break;  case 510: src=f_tr12; n=2; break;
+        case 506: src=f_kak; n=4; break;  case 510: src=f_tr12; n=3; break;
         case 512: src=f_cell; n=1; break; case 513: src=f_cjr; n=1; break;
         case 516: src=f_broly; n=3; break;
         case 519: src=f_buu; n=3; break;  case 522: src=f_gast; n=1; break;
@@ -2717,7 +2717,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base==445||base==446)&&(target==354||target==358))return 0;
  if(base==489){if(target==557)return costume>=5;}
  if(base==490){if(target==558)return costume>=4;}
- if(base==491){if(target==559)return costume>=5;}
+ if(base==491){if(target==559)return 1;} /* round 30d: Tien (U.9) Kaioken x20 on every Traje */
  if((base>=3&&base<=6)&&target==560)return costume==5;
  if((base>=3&&base<=6)&&costume==5&&(target==5||target==6))return 0;
  if((base>=3&&base<=6)&&target==200)return costume==4;

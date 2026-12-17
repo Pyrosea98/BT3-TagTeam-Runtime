@@ -356,8 +356,9 @@ long long Port_ActorEffectivePower(int actor) {
         p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
     }
     if (m->chara == 489 || m->chara == 809) {
-        double mult = u9_kaioken_mult(actor);
-        if ((double)p * mult < (double)R6_POWER_MAX) p = (long long)((double)p * mult); else p = R6_POWER_MAX;
+        /* Round 30d: integer math only. The port links no __floatdidf (long long -> double): the stub quits the game. */
+        long long m1000 = (long long)(int)(u9_kaioken_mult(actor) * 1000.0);
+        if (m1000 > 1000) p = (p > R6_POWER_MAX / m1000) ? R6_POWER_MAX : p * m1000 / 1000;
     }
     if (m->chara == 425 && sUeEgo[actor] > 0) {
         p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */

@@ -2415,7 +2415,7 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     /* What If v2 form restrictions by costume */
     if (currentChara == 489 && targetChara == 557 && costume < 5) return 0;
     if (currentChara == 490 && targetChara == 558 && costume < 4) return 0;
-    if (currentChara == 491 && targetChara == 559 && costume < 5) return 0;
+    /* round 30d: Tien (U.9) Kaioken x20 on every Traje */
     if ((currentChara >= 3 && currentChara <= 6) && targetChara == 560 && costume != 5) return 0;
     if ((currentChara == 159 || currentChara == 160 || currentChara == 163 || currentChara == 281) && targetChara == 561 && costume < 4) return 0;
     if ((currentChara == 482 || currentChara == 483) && targetChara == 562 && costume < 5) return 0;

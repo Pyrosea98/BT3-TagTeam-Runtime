@@ -137,6 +137,7 @@ static inline int mt_form_target(int source, int target) {
     if (source == 257 && target == 65) return 515; /* MT_R(515) = 65 */
     if (source == 515 && target == 254) return 257;
     if (target < 0 || target == 255 || mt_find(source) == NULL) return -1;
+    { int r26 = r26_resolve(source, target); if (r26 >= 0) return r26; } /* round 30d: Trunks (U.12) -> Ultra SSJ (813), not the raw byte (226 = Gogetto SSJ2) */
     if (target == 254) return 455; /* raw token for Goku U18 KKx20 */
     if (target == 253) return 456; /* raw token for Goku U18 Control Total */
     if (target >= 163 && target <= 194) return 557 + (target - 163); /* What If SX_R(557..588) */
@@ -220,7 +221,7 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     /* U.9 Humans + Kaioken x20 (557=163, 558=164, 559=165) */
     case 489: { if (costume >= 5) { const unsigned char t[4]={163,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
     case 490: { if (costume >= 4) { const unsigned char t[4]={164,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
-    case 491: { if (costume >= 5) { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 491: { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; } /* round 30d: Tien (U.9) Kaioken x20 on every Traje */
     /* Bardock U.3 */
     case 492: { const unsigned char t[4]={MT_R(493),MT_R(494),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
