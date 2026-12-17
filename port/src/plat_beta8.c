@@ -578,6 +578,7 @@ int Port_VoiceDonorOverride(int chara) {
     case 495: case 496: return 62;                                /* Tapion U.3 */
     case 497: case 498: return 155;                               /* Piccolo Daimaoh U.3 */
     case 503: return 80;                                          /* Nappa U.13 */
+    case 813: return 39;                                          /* round 30i: Trunks (U.12) Ultra SSJ: Trunks, like 510 / 511 (ISO slot 43 bank: Freezer) */
     case 514: case 515: return 118;                               /* Kogu (one voice for both forms) */
     case 525: return 87;                                          /* Shisame */
     case 526: return 99;                                          /* Jaco */

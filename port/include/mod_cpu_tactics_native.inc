@@ -1339,7 +1339,9 @@ static int ct_has_stronger_branch(int current,int costume,long long power){
    (Port_CpuFormAllowed) and the step-down never take that pair on their own: only for 3 s after the style rule asked. */
 static int sCtStyleUntil[CT_N];
 static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->player:-1;
- if(((cur==511&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]))return 0;
+ /* Round 30i: a window left from an earlier fight (the clock starts again each fight) no longer counts: the 30g logs
+    show the planner taking 511 -> 813 at the start of a fight, then the style rule undoing it. */
+ if(((cur==511&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]&&sCtStyleUntil[who]-ct_now()<=90))return 0;
  /* Round 30g: the CPU never drops Trunks (U.12) back to base on its own (the 30f logs: "vuelve a base" and a stamina
     step-down 813 -> 510), and climbs base -> SSJ first; the style rule does the rest. */
  if(((cur==511||cur==813)&&dst==510)||(cur==510&&dst==813))return 0;
@@ -1911,18 +1913,27 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
      Ultra SSJ when the rival comes into the exchange (attacking up close, on top of him, or wearing him down up
      close); SSJ when the rival takes the distance, fires from range, or the exchange is over. Short holds (2 s in
      SSJ, 3 s in Ultra SSJ) keep him from flickering. */
-  static int sUssjAt[CT_N],sSsjAt[CT_N],sTrWas[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);
-  int ea=en?BtlAct_GetCurrent(en):0,held,melee=ct_melee_act(ea),shot=en&&BtlAct_IsTechniqueId(ea);
-  if(cid!=sTrWas[i]){if(cid==813)sUssjAt[i]=now;else sSsjAt[i]=now;}
-  sTrWas[i]=cid;held=now-(cid==813?sUssjAt[i]:sSsjAt[i]);
-  if(cid==511&&held>=60&&s->d<=16.0f&&!shot&&(melee||s->d<=8.0f||(s->hpPct<60&&s->d<=12.0f))){
+  /* Round 30i (the 30g logs): the switch was only queued, so it waited behind the fight (four "-> SSJ" in a row
+     before it happened) and the Ultra SSJ came too late, with the rival already on top of him. Now the switch
+     starts at once while he is free, with half a second of super armour (a mastered form, no opening), and he
+     takes the Ultra SSJ as the rival closes in, before the exchange. The form clock only moves when the form
+     really changes. */
+  static int sUssjAt[CT_N],sSsjAt[CT_N],sTrWas[CT_N],sTrPrevD[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);
+  int ea=en?BtlAct_GetCurrent(en):0,held,melee=ct_melee_act(ea),shot=en&&BtlAct_IsTechniqueId(ea),closing;
+  extern int BtlAct_GetQueued(BtlActJChr*);
+  if(cid!=sTrWas[i]){if(cid==813)sUssjAt[i]=now;else sSsjAt[i]=now;sTrWas[i]=cid;}
+  held=now-(cid==813?sUssjAt[i]:sSsjAt[i]);
+  closing=sTrPrevD[i]>0&&(float)sTrPrevD[i]-s->d>=1.5f;sTrPrevD[i]=(int)s->d;
+  if(cid==511&&held>=45&&!shot&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){
    sCtStyleUntil[i]=now+90;
-   if(ct_transform_to(c,i,813)){sUssjAt[i]=now;sTrWas[i]=813;s->charCd=now+90;fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> Ultra SSJ (d=%.0f, rival %s)\n",i,s->d,melee?"attacking":"on top of him");}
-   else s->charCd=now+20;return;}
-  if(cid==813&&(s->d>=40.0f||(held>=90&&(s->d>=24.0f||(shot&&s->d>=16.0f)))||(held>=300&&!melee&&s->d>=12.0f))){
+   if(ct_transform_to(c,i,813)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
+    fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> Ultra SSJ (d=%.0f, rival %s)\n",i,s->d,melee?"attacking":closing?"closing in":"on top of him");}
+   else s->charCd=now+12;return;}
+  if(cid==813&&held>=45&&(s->d>=35.0f||(held>=75&&(s->d>=22.0f||(shot&&s->d>=14.0f)))||(held>=240&&!melee&&s->d>=12.0f))){
    sCtStyleUntil[i]=now+90;
-   if(ct_transform_to(c,i,511)){sSsjAt[i]=now;sTrWas[i]=511;s->charCd=now+60;fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> SSJ (d=%.0f, %s)\n",i,s->d,shot?"rival firing":s->d>=24.0f?"rival at range":"exchange over");}
-   else s->charCd=now+20;return;}
+   if(ct_transform_to(c,i,511)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
+    fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> SSJ (d=%.0f, %s)\n",i,s->d,shot?"rival firing":s->d>=22.0f?"rival at range":"exchange over");}
+   else s->charCd=now+12;return;}
  }
  /* Black Goku / Rose: badly hurt, back off, charge for 60 ticks, then return (zenkai press is the archetype). */
  if(cid==426||cid==355||cid==357){
