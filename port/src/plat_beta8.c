@@ -372,6 +372,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
     if (chara == 524 && costume >= 2) costume = 1; /* round 27: Tagoma Trajes 3..7 (Ginyu) = Traje 2 */
+    if (chara == 652) costume = 0; /* round 36: Shantsa Trajes 1..6 = his only model (versions of power) */
     if (chara == 754) costume = 0; /* round 27: XXI Trajes 1..6 = the Traje 1 model (the Multiverse ISO's second XXI outfit is Tapion) */
     if ((chara == 806 || (chara >= 799 && chara <= 802)) && costume >= 1) costume = 0; /* round 27: Cold = Ginyu Trajes 2 and 3 = Traje 1 model and chain */
     if (chara >= 48 && chara <= 50 && costume == 2) costume = 0;
@@ -2934,6 +2935,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==754&&costume==5)return es?"20 B Mec. Raichi Total":"20 B Raichi mech. Total";
  if(chara==754&&costume==6)return es?"20 B Mec. Raichi Full Total":"20 B Raichi mech. Full Total"; /* ghosts up to the gods (level 6) */
  if(chara==277&&costume>=0&&costume<6){extern const char*Port_LycheeVersionLabel(int);return Port_LycheeVersionLabel(costume);}
+ if(chara==652&&costume>=0&&costume<6){extern const char*Port_ShantsaCostumeLabel(int,int);return Port_ShantsaCostumeLabel(costume,es);} /* round 36: his version and how far his illusions reach */
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
  if(chara==806&&costume==2)return es?"Hasta la 5a forma":"Up to the 5th form";
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}

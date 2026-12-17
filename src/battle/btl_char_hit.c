@@ -382,9 +382,9 @@ static int percent_armor_tier(int by, int at) {
     d = defender ? BtlMember_GetActive(defender) : NULL;
     if (!a || !d)
         return 0;
-    {extern long long Port_LycheeDefensePower(int);
+    {extern long long Port_LycheeDefensePower(int), Port_ShantsaDefensePower(int);
      return Port_PercentArmorTier(tournament_actor_power(by, a->chara, a->costume),
-                                d->chara == 277 ? Port_LycheeDefensePower(d->costume) : tournament_actor_power(at, d->chara, d->costume));}
+                                d->chara == 277 ? Port_LycheeDefensePower(d->costume) : d->chara == 652 ? Port_ShantsaDefensePower(d->costume) : tournament_actor_power(at, d->chara, d->costume));}
 }
 
 int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
@@ -397,7 +397,7 @@ int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
     if(!a || !b) return amount;
     long long attack=tournament_actor_power(by,profile>=0?profile:a->chara,profile>=0?costume:a->costume);
     long long defense=tournament_actor_power(at,b->chara,b->costume);
-    {extern long long Port_LycheeDefensePower(int);if(b->chara==277)defense=Port_LycheeDefensePower(b->costume);} /* round 27 */
+    {extern long long Port_LycheeDefensePower(int),Port_ShantsaDefensePower(int);if(b->chara==277)defense=Port_LycheeDefensePower(b->costume);if(b->chara==652)defense=Port_ShantsaDefensePower(b->costume);} /* round 27; round 36 Shantsa */
     if(attack<=0 || defense<=attack || Port_PercentArmorTier(attack,defense)!=2) return amount;
     unsigned long long x=attack, y=defense, value=0;
     if(x <= (~0ULL)/(unsigned)amount) value=x*(unsigned)amount/y;

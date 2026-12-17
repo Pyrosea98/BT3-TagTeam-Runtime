@@ -950,6 +950,7 @@ static const char *costume_power_override(int chara, int costume) {
         return p[costume - 3];
     }
     if (chara == 277) return "86"; /* round 27: Raichi reads (and hits) as 86 units; his defence is Port_LycheeDefensePower */
+    if (chara == 652) return "90"; /* round 36: Shantsa, the same: his defence is Port_ShantsaDefensePower */
     if (chara == 754 && costume >= 3 && costume <= 6) return "20B"; /* round 27: XXI Trajes 4..6, his true power */
     if (chara == 91 && costume != 2) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own.
        27av: Freezer Super 435 keeps his table value (12.000M; 2nd form 24.000M, same x2 as Namek 530.000 -> 1M) */
@@ -1027,6 +1028,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
     }
     if (chara == 524 && costume >= 3 && costume <= 6) { static const int h[4] = {60000, 150000, 220000, 300000}; return h[costume - 3]; }
     if (chara == 277) { extern int Port_LycheeHealth(int); return Port_LycheeHealth(costume); } /* round 27: per version */
+    if (chara == 652) { extern int Port_ShantsaHealth(int); return Port_ShantsaHealth(costume); } /* round 36: per version */
     if (chara == 754 && costume >= 3 && costume <= 6) return 800000; /* round 27: XXI Trajes 4..6 (20B) */
     if (chara == 443 && costume == 2) return 650000;
     if (chara == 60 && costume == 1) return 650000;
@@ -1133,6 +1135,11 @@ static long long chara_power_value(int chara, int costume) {
 long long Port_LycheeDefensePower(int costume) {
     extern const char *Port_LycheeVersionLabel(int);
     return power_field_value(Port_LycheeVersionLabel(costume), 277, costume);
+}
+/* Round 36: Shantsa's defence power, by version (Traje 1..6: 10MM, 25MM, 50MM, 75MM, 100MM, 100MM). */
+long long Port_ShantsaDefensePower(int costume) {
+    extern const char *Port_ShantsaVersionLabel(int);
+    return power_field_value(Port_ShantsaVersionLabel(costume), 652, costume);
 }
 
 long long Port_CharaPowerValue(int chara, int costume) {

@@ -124,13 +124,35 @@ static const LgVersion *lg_version(int costume) { return &kLgVer[costume >= 0 &&
 static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}, kLgXxiHi = {"20B", 800000, 5, 70, 360, 5},
     kLgXxiFull = {"20B Full", 800000, 6, 75, 330, 6}; /* XXI: 800MM / 20B / Traje 7 Full Total: up to the gods */
 static const LgVersion *lg_xxi_version(int costume) { return costume == 6 ? &kLgXxiFull : costume >= 3 ? &kLgXxiHi : &kLgXxi; }
-/* Round 35: Shantsa (652, Universe 4) owns the mechanic too: his illusion field (Dragon Ball Super, Tournament of
-   Power) raises solid illusions of fallen warriors: Raichi's whole catalogue (every era), and on top of it the
-   fighters of the universes the Kings of Everything erased (9, 10, 2 and 6) from the roster, who come first. At their
-   own strength up to the rivals' (an illusion has 55% health). He hides behind them like XXI and strikes himself to
-   finish a worn rival or once no illusion stands. */
-static const LgVersion kLgShantsa = {"Ilusiones", 0, 6, 55, 390, 4};
-static const LgVersion *lg_kind_version(int kind, int costume) { return kind == 3 ? &kLgShantsa : kind ? lg_xxi_version(costume) : lg_version(costume); }
+/* Round 35/36: Shantsa (652, Universe 4) owns the mechanic too: his illusion field (Dragon Ball Super, Tournament of
+   Power). Like Raichi he reads (and hits) as 90 units; his defence and health follow the costume's version, never
+   above 100MM; the illusions follow Raichi's scale (Traje 1 calls like Raichi 10MM ... Traje 6 like Raichi 500B):
+     Traje 1 10MM nv.3 | 2 25MM nv.4 | 3 50MM nv.4 | 4 75MM nv.4 | 5 100MM nv.5 | 6 100MM nv.6.
+   Illusions are of almost anyone (illusions need no death): Raichi's catalogue plus the whole roster, the erased
+   universes (9, 10, 2, 6) and the rivals' own era first; never the angels, Zeno and his guards, the Great Priest,
+   giants, other summoners, non-fighters or anyone on the field.
+   His own rules: concentration (a blow of 8% of his health in a second dispels one illusion; while he is being hit he
+   cannot raise new ones) and distance (far from every rival, over 40 units, the illusions mend 1% a second; with a
+   rival on top of him, under 12, they fray 2% a second). He hides behind them and finishes worn rivals himself. */
+static const LgVersion kShzVer[6] = {
+    {"10MM", 350000, 3, 55, 420, 3}, {"25MM", 400000, 4, 60, 400, 4}, {"50MM", 450000, 4, 65, 390, 4},
+    {"75MM", 500000, 4, 70, 360, 5}, {"100MM", 550000, 5, 75, 330, 5}, {"100MM", 600000, 6, 80, 300, 6},
+};
+static const int kShzRaichiRef[6] = {1, 0, 2, 3, 4, 5}; /* the Raichi version whose ghost scale each Traje uses */
+static const LgVersion *lg_shz_version(int costume) { return &kShzVer[costume >= 0 && costume < 6 ? costume : 0]; }
+static long long lg_shz_ref(int v) { return Port_LycheeDefensePower(kShzRaichiRef[v >= 0 && v < 6 ? v : 0]); }
+const char *Port_ShantsaVersionLabel(int costume) { return lg_shz_version(costume)->power; }
+int Port_ShantsaHealth(int costume) { return lg_shz_version(costume)->health; }
+const char *Port_ShantsaCostumeLabel(int costume, int es) {
+    static char b[96];
+    static const char *const kEs[7] = {"", "", "", "villanos Z", "GT y Baby", "villanos de Super", "dioses"};
+    static const char *const kEn[7] = {"", "", "", "Z villains", "GT and Baby", "Super villains", "gods"};
+    static const char *const kPow[6] = {"10 MM", "25 MM", "50 MM", "75 MM", "100 MM", "100 MM"};
+    int v = costume >= 0 && costume < 6 ? costume : 0, lv = kShzVer[v].maxLevel;
+    snprintf(b, sizeof b, es ? "%s \xC2\xB7 ilusiones nv. %d (%s)" : "%s \xC2\xB7 illusions lv. %d (%s)", kPow[v], lv, es ? kEs[lv] : kEn[lv]);
+    return b;
+}
+static const LgVersion *lg_kind_version(int kind, int costume) { return kind == 3 ? lg_shz_version(costume) : kind ? lg_xxi_version(costume) : lg_version(costume); }
 static const LgVersion *lg_owner_version(int k) { return lg_kind_version(sLgKind[k], sLgVer[k]); }
 /* 0 Raichi, 1 XXI Mec. Raichi Multiverse (Trajes 2 / 5), 2 XXI Mec. Raichi Total (Trajes 3 / 6), -1 no owner */
 static int lg_is_owner(int chara, int costume) { return chara == 652 ? 3 : chara == 277 ? 0 : (chara == 754 && costume == 6) ? 2 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
@@ -309,26 +331,51 @@ static int lg_gap(long long a, long long b) {
     return g + (int)(a > b ? (a - b) * 100 / (b * 10) : (b - a) * 100 / (a * 10));
 }
 
-/* Round 35: Shantsa's cast: Raichi's catalogue, then the erased universes' fighters (canon 2: preferred; no giants,
-   never himself) */
-static LgEntry sLgShz[LG_CAT * 2];
-static int lg_shz_catalog(void) {
+#include "roster_era_order.h"
+/* Round 36: never an illusion: the angels, Zeno and his guards, the Great Priest, non-fighters, giants, summoners */
+static int lg_shz_banned(int ch) {
+    extern const char *Port_CharaName(int);
+    static const short ids[] = {630, 638, 648, 659, 661, 663, 676, 689, 697, 714, 164, 277, 754, 652};
+    static const char *const names[] = {"Whis", "Vados", "Merus", "Zeno", "Gran Sacerdote", "Daishinkan", "Bulma", "Chi-Chi", "Chichi", "Oolong", "Puar"};
+    const char *nm = Port_CharaName(ch);
+    int i;
+    if (lg_giant(ch)) return 1;
+    for (i = 0; i < (int)(sizeof(ids) / sizeof(ids[0])); i++) if (ids[i] == ch) return 1;
+    if (!nm || !nm[0]) return 1;
+    for (i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++) if (!strncmp(nm, names[i], strlen(names[i]))) return 1;
+    return 0;
+}
+static int lg_root(int ch) { extern int Port_Beta8SelectFormOwner(int); int o = Port_Beta8SelectFormOwner(ch); return o >= 0 ? o : ch; }
+/* Round 35/36: Shantsa's cast: Raichi's catalogue, then the whole roster. canon bit 2: erased universes (9, 10, 2, 6),
+   bit 4: the era of a rival. Fighters on the field (by family root) are left out. */
+static LgEntry sLgShz[1024 + LG_CAT];
+static int lg_shz_catalog(const int *fieldRoots, int nField, const int *rivalKeys, int nRival) {
     extern const char *Port_CharaName(int);
     extern long long Port_CharaPowerValue(int, int);
     static const char *const kErased[] = {"(U.9)", "(U.10)", "(U.2)", "(U.6)"};
-    int ch, n = 0, j, lv, have;
+    int ch, n = 0, j, lv, have, root, key, cap = (int)(sizeof(sLgShz) / sizeof(sLgShz[0]));
     long long pw;
-    for (j = 0; j < LG_CAT; j++) sLgShz[n++] = kLgCatalog[j];
-    for (ch = 0; ch < 1024 && n < LG_CAT * 2; ch++) {
+    for (ch = 0; ch < 1024 && n < cap; ch++) {
         const char *nm = Port_CharaName(ch);
-        if (!nm || !nm[0] || ch == 652 || lg_giant(ch)) continue;
-        for (have = 0, j = 0; j < LG_CAT; j++) if (kLgCatalog[j].chara == ch) have = 1;
-        for (j = 0; j < 4; j++) if (strstr(nm, kErased[j])) break;
-        if (j == 4 || have || !Port_ModSelectCostumeOk(ch, 0)) continue;
-        pw = Port_CharaPowerValue(ch, 0);
-        if (pw <= 0) continue;
-        lv = pw < 1000000000LL ? 2 : pw < 100000000000LL ? 3 : pw < 10000000000000LL ? 4 : pw < 1000000000000000LL ? 5 : 6;
-        sLgShz[n].chara = (short)ch; sLgShz[n].level = (short)lv; sLgShz[n].squad = SQ_SUPER; sLgShz[n].canon = 2; sLgShz[n].fixc = 0; n++;
+        if (lg_shz_banned(ch)) continue;
+        root = lg_root(ch);
+        for (have = 0, j = 0; j < nField; j++) if (fieldRoots[j] == root) have = 1;
+        if (have) continue;
+        for (have = -1, j = 0; j < LG_CAT; j++) if (kLgCatalog[j].chara == ch) { have = j; break; }
+        if (have >= 0) sLgShz[n] = kLgCatalog[have];
+        else {
+            if (!Port_ModSelectCostumeOk(ch, 0)) continue;
+            pw = Port_CharaPowerValue(ch, 0);
+            if (pw <= 0) continue;
+            lv = pw < 3000000LL ? 1 : pw < 300000000LL ? 2 : pw < 30000000000LL ? 3 : pw < 3000000000000LL ? 4 : pw < 300000000000000LL ? 5 : 6;
+            sLgShz[n].chara = (short)ch; sLgShz[n].level = (short)lv; sLgShz[n].squad = lg_saiyan(ch) ? SQ_SAIYAN : SQ_SUPER;
+            sLgShz[n].canon = 0; sLgShz[n].fixc = 1; /* Traje 1 (checked above): no costume roll for the whole roster at load */
+        }
+        sLgShz[n].canon = 0;
+        for (j = 0; j < 4; j++) if (nm && strstr(nm, kErased[j])) sLgShz[n].canon |= 2;
+        key = RosterEraKey(root);
+        for (j = 0; j < nRival; j++) if (key < 9000 && rivalKeys[j] < 9000 && (key - rivalKeys[j] <= 100 && rivalKeys[j] - key <= 100)) sLgShz[n].canon |= 4;
+        n++;
     }
     return n;
 }
@@ -353,10 +400,10 @@ static void lg_setup(void) {
     sLgSeed = (int)time(NULL) ^ 0x2545F491;
     for (k = 0; k < owners; k++) {
         const LgVersion *ver = lg_kind_version(ownerKind[k], ownerCostume[k]);
-        long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] == 3 ? Port_CharaPowerValue(652, ownerCostume[k]) : ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
+        long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] == 3 ? lg_shz_ref(ownerCostume[k]) : ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
         const LgEntry *cat = kLgCatalog;
         int catN = LG_CAT;
-        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT * 2], rolled[LG_CAT * 2];
+        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[1024 + LG_CAT], rolled[1024 + LG_CAT];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
             int slot = MS_RootSlot(&sMsPlan, i), side = slot >= 0 ? MS_Side(&sMsPlan, slot) : -1;
@@ -389,13 +436,32 @@ static void lg_setup(void) {
                 }
             }
         }
-        if (ownerKind[k] == 3) { catN = lg_shz_catalog(); cat = sLgShz; } /* round 35: Shantsa's illusions */
+        if (ownerKind[k] == 3) { /* round 35/36: Shantsa's illusions */
+            int roots[MS_MAX], keys[MS_MAX], nr = 0, nk = 0;
+            for (i = 0; i < total; i++) {
+                int slot = MS_RootSlot(&sMsPlan, i);
+                if (!Port_ModSelectPlan(&p, i)) continue;
+                if (nr < MS_MAX) roots[nr++] = lg_root(p.chara);
+                if (slot >= 0 && MS_Side(&sMsPlan, slot) != ownerTeam[k] && nk < MS_MAX) keys[nk++] = RosterEraKey(lg_root(p.chara));
+            }
+            catN = lg_shz_catalog(roots, nr, keys, nk); cat = sLgShz;
+        }
         for (i = 0; i < catN; i++) rolled[i] = cat[i].fixc ? cat[i].fixc - 1 : lg_costume(cat[i].chara);
         if (ownPow <= 0) ownPow = 800000000LL;
         verIdx = ownerCostume[k];
         /* Round 27: a rival who reaches more than 20x the version (Vegetto U.16 8T against Raichi 100MM): the ghosts
            (not Raichi's own health or defence) come from the first version whose power covers a third of that form;
            XXI's 800MM outfits call like his 20B ones. */
+        if (rivalTop > ownPow * 20 && ownerKind[k] == 3) { /* round 36: Shantsa: the illusions of the first Traje whose scale
+                                                                covers a third of that form (his own health and defence stay) */
+            int v;
+            for (v = verIdx + 1; v < 6 && lg_shz_ref(v) * 3 < rivalTop; v++) {}
+            if (v > 5) v = 5;
+            if (v != verIdx) {
+                verIdx = v; ver = lg_shz_version(v); ownPow = lg_shz_ref(v);
+                fprintf(stderr, "bt3: lychee ghosts: actor%d's illusions rise to the Traje %d scale (rivals reach %lld)\n", ownerActor[k], v + 1, rivalTop);
+            }
+        }
         if (rivalTop > ownPow * 20 && ownerKind[k] != 3) {
             if (!ownerKind[k]) { /* the weakest version above his that covers a third of that form (the versions are not
                                      in power order: 0 = 100MM, 1 = 10MM), else the strongest */
@@ -417,7 +483,6 @@ static void lg_setup(void) {
             }
         }
         ceiling = ownPow * 3; /* nothing far above his own version */
-        if (ownerKind[k] == 3 && ceiling < rivalTop) ceiling = rivalTop; /* round 35: Shantsa's illusions answer the rivals at full strength */
         if (ownerKind[k] && verIdx == 6) ceiling = Port_LycheeDefensePower(5) * 3; /* XXI Full Total: the gods, as Raichi 500B */
         topMax = (want + 2) / 3;
         fodder = want >= 6 ? 2 : want >= 4 ? 1 : 0; /* round 27: cheap ghosts for the attrition */
@@ -448,7 +513,7 @@ static void lg_setup(void) {
                 if (pw * 10 >= aimAt * 3 && pw * 10 <= aimAt * 15) score += 300;      /* inside the band */
                 if (ownerKind[k] == 1 || ownerKind[k] == 2) { if (lg_janemba(e->chara)) score += 600; else if (lg_multiverse(e->chara)) score += 220; } /* XXI: Janemba, then his Multiverse */
                 else if (e->canon) score += 150;
-                if (ownerKind[k] == 3 && e->canon == 2) score += 250; /* round 35: Shantsa: the erased universes first */
+                if (ownerKind[k] == 3) score += ((e->canon & 2) ? 250 : 0) + ((e->canon & 4) ? 120 : 0); /* round 35/36: the erased universes, the rival's era */
                 if (saiyans && (e->squad == SQ_SAIYAN || e->squad == SQ_HUNTER)) score += 120;
                 if (!saiyans && e->squad == SQ_FREEZER) score += 40;
                 if (squadCount[e->squad] >= 2) score -= 160 * (squadCount[e->squad] - 1);
@@ -534,6 +599,7 @@ static long long lg_power(int a) {
     void *c = BtlChar_Get(a), *m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return 0;
     if (*(int *)m == 277) return Port_LycheeDefensePower(*(int *)((unsigned char *)m + 4));
+    if (*(int *)m == 652) { extern long long Port_ShantsaDefensePower(int); return Port_ShantsaDefensePower(*(int *)((unsigned char *)m + 4)); }
     return Port_CharaPowerValue(*(int *)m, *(int *)((unsigned char *)m + 4));
 }
 static void lg_park(LgGhost *g) {
@@ -756,6 +822,47 @@ static void lg_tick_body(void) {
         if (sLgLastHp[k] > 0 && hpMax > 0 && hp < sLgLastHp[k]) { sLgHate[k] += (sLgLastHp[k] - hp) * 3000 / hpMax; sLgHurtAt[k] = sLgFrame; }
         sLgLastHp[k] = hp;
         if (sLgHate[k] > 1000) sLgHate[k] = 1000;
+        if (sLgKind[k] == 3) { /* round 36: Shantsa's concentration and distance */
+            static int winAt[2], winHp[2], dispel[2];
+            if (sLgFrame - winAt[k] >= 30 || winHp[k] < hp) { winAt[k] = sLgFrame; winHp[k] = hp; }
+            else if (hpMax > 0 && (long long)(winHp[k] - hp) * 100 >= (long long)hpMax * 8) { dispel[k] = 1; winAt[k] = sLgFrame; winHp[k] = hp; }
+            if (dispel[k]) { /* the weakest standing illusion, never in the middle of an attack, an assist or a hit */
+                int q, back = -1, bs = 1 << 30;
+                for (q = 0; q < sLgN; q++) {
+                    LgGhost *g = &sLg[q];
+                    void *gcb;
+                    int a2, s2;
+                    if (g->owner != owner || g->state != 1 || lg_hp(g->actor) <= 0) continue;
+                    gcb = BtlChar_Get(g->actor);
+                    a2 = gcb ? BtlAct_GetCurrent(gcb) : -1;
+                    if (!(a2 == 7 || (a2 >= 11 && a2 <= 26) || a2 == 67)) continue;
+                    s2 = lg_hp(g->actor);
+                    if (s2 < bs) { bs = s2; back = q; }
+                }
+                if (back >= 0) {
+                    lg_mem_life(sLg[back].chara, sLgFrame - sLg[back].summonAt);
+                    lg_park(&sLg[back]); sLg[back].downAt = sLgFrame; sLg[back].fell = 0; dispel[k] = 0;
+                    fprintf(stderr, "bt3: shantsa: concentration broken (8%% blow): illusion %d (actor%d) fades\n", sLg[back].chara, sLg[back].actor);
+                } else if (sLgFrame - winAt[k] > 60) dispel[k] = 0; /* none could fade in 2 s: forgotten */
+            }
+            if (sLgFrame % 30 == 0 && op) { /* distance, every second */
+                int q, mend = best > 40.0f * 40.0f, fray = best < 12.0f * 12.0f;
+                if (mend || fray) for (q = 0; q < sLgN; q++) {
+                    LgGhost *g = &sLg[q];
+                    void *gc2, *gm;
+                    int h, hm;
+                    if (g->owner != owner || g->state != 1) continue;
+                    gc2 = BtlChar_Get(g->actor); gm = gc2 ? BtlMember_GetActive(gc2) : NULL;
+                    if (!gm) continue;
+                    h = *(int *)((unsigned char *)gm + 0x40); hm = *(int *)((unsigned char *)gm + 0x44);
+                    if (h <= 0 || hm <= 0) continue;
+                    h += mend ? hm / 100 : -(hm / 50);
+                    if (h > hm) h = hm;
+                    if (h < 1) h = 1;
+                    *(int *)((unsigned char *)gm + 0x40) = h;
+                }
+            }
+        }
         /* standing ghosts: fade the fallen, guard Raichi */
         for (i = 0; i < sLgN; i++) {
             LgGhost *g = &sLg[i];
@@ -860,6 +967,7 @@ static void lg_tick_body(void) {
             }
             continue;
         }
+        if (sLgKind[k] == 3 && sLgFrame - sLgHurtAt[k] < 90) continue; /* round 36: Shantsa, hit in the last 3 s: no new illusion */
         if (standing == 0 && hpPct < 30 && sLgFrame - sLgEmergAt[k] >= 600) {
             int pick = lg_pick(k, rival);
             if (pick >= 0 && lg_summon(k, pick, 0, "emergency")) { sLgEmergAt[k] = sLgFrame; sLgNextAt[k] = sLgFrame + ver->respite; }
