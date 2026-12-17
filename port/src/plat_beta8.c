@@ -1314,7 +1314,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int f_nap[]={503};
         static const int f_rad[]={504,505};
         static const int f_kak[]={506,507,508,509};
-        static const int f_tr12[]={510,511,813}; /* round 30d: + Ultra SSJ (Traje 2) */
+        static const int f_tr12[]={510,511,813}; /* round 30d/e: + Ultra SSJ (every Traje) */
         static const int f_cell[]={512}, f_cjr[]={513};
         static const int f_kogu[]={514,515};
         static const int f_broly[]={516,517,518};
@@ -2793,7 +2793,6 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base==806||(base>=799&&base<=801))&&costume==2&&target==802)return 0; /* round 27: Cold = Ginyu Traje 3 stops at the 5a forma */
  if(base==728||base==794||base==793||base==803||base==804||base==764){if(costume!=1&&target==764)return 0;if(costume==1&&target==804)return 0;} /* round 29c: Freezer (U.8): Traje 1 -> 5a forma, Traje 2 -> Majin */
  if(base==735||base==796||base==737||base==797||base==798||base==820){if(costume!=1&&target==820)return 0;if(costume==1&&target==798)return 0;} /* round 30: Cooler (U.8): Traje 1 -> 5a forma, Traje 2 -> Majin Cooler */
- if((base==510||base==511||base==813)&&costume!=1&&target==813)return 0; /* round 30: Trunks (U.12) Ultra SSJ: Traje 2 only */
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}

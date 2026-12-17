@@ -308,8 +308,8 @@ float Port_StatRowMul(int actor, int row) {
         if (row == 7) return 0.8f;
         if (row == 8) return 0.75f;
         break;
-    case 511: /* Trunks (U.12) Super Saiyajin on Traje 2: the fast half of the switch */
-        if (m->costume == 1 && row == 8) return 1.2f;
+    case 511: /* Trunks (U.12) Super Saiyajin: the fast half of the switch (every Traje, round 30e) */
+        if (row == 8) return 1.2f;
         break;
     case 489: case 809: { /* passive Kaioken: the extra power reaches his blows and his guard */
         extern long long Port_CharaPowerValue(int, int);

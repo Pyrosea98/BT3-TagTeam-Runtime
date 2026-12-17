@@ -94,8 +94,8 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 508,  99,   3, 5, "Kakarotto (U.13) Super Saiyajin 2","5MM",   260000, 100000, 100000, 6, 506 },
     { 509, 122,   3, 5, "Kakarotto (U.13) Ozaru Dorado",   "25MM",   310000, 100000, 100000, 7, 506 },
     /* Trunks U.12, Cell U.17, Kogu U.6, Broly U.20, Majin Buu U.20, Gast U.7 */
-    { 510,  39,  39, 5, "Trunks (U.12)",                   "80M",    150000,  80000, 100000, 5,  -1 },
-    { 511,  40,  39, 5, "Trunks (U.12) Super Saiyajin",    "4MM",    250000,  90000, 100000, 6, 510 },
+    { 510,  39,  39, 4, "Trunks (U.12)",                   "80M",    150000,  80000, 100000, 5,  -1 },
+    { 511,  40,  39, 4, "Trunks (U.12) Super Saiyajin",    "4MM",    250000,  90000, 100000, 6, 510 },
     { 512, 108, 108, 3, "Cell (U.17)",                     "100MM",  440000, 100000, 100000, 7,  -1 },
     { 513, 109, 109, 2, "Cell Jr. (U.17)",                 "8MM",    270000,  90000, 100000, 6,  -1 },
     { 514, 118, 118, 3, "Kogu (U.6)",                      "1.8MM",  220000,  80000, 100000, 6,  -1 },
@@ -122,9 +122,7 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
     c = (costume >= 0 && costume < 4) ? costume : 0;
     if (chara >= 451 && chara <= 461 && costume == 4) c = 0;
     if (chara >= 486 && chara <= 488 && costume == 2) c = 0;
-    /* round 30: Trunks (U.12) Traje 2 is the Traje 1 model with the Ultra Super Saiyajin; his old Traje 2 is now Traje 5 */
-    if ((chara == 510 || chara == 511) && costume == 1) c = 0;
-    if ((chara == 510 || chara == 511) && costume == 4) c = 1;
+    /* round 30e: Trunks (U.12) is back to his 4 ISO outfits, every one with the Ultra Super Saiyajin (813) */
     if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
     if (kind < 0 || kind > 3) return -1;
     sub = (kind == 0) ? (damaged ? 4 + c : c) : (kind == 1 ? 8 : 9);
@@ -247,11 +245,11 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 509: { const unsigned char t[4]={255,255,MT_R(508),MT_R(506)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Trunks U.12 */
     case 510:
-        if (costume == 1 && r26_token(510, 813) >= 0) { /* round 30: Traje 2 -> SSJ / Ultra SSJ (813) */
+        if (r26_token(510, 813) >= 0) { /* round 30e: every Traje -> SSJ / Ultra SSJ (813) */
             const unsigned char t[4]={MT_R(511),(unsigned char)r26_token(510, 813),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
         { const unsigned char t[4]={MT_R(511),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 511:
-        if (costume == 1 && r26_token(511, 813) >= 0) { /* round 30: SSJ <-> Ultra SSJ, the style switch */
+        if (r26_token(511, 813) >= 0) { /* round 30e: SSJ <-> Ultra SSJ on every Traje, the style switch */
             const unsigned char t[4]={(unsigned char)r26_token(511, 813),255,255,MT_R(510)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
         { const unsigned char t[4]={255,255,255,MT_R(510)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Kogu (257) -> Full Power (515) */

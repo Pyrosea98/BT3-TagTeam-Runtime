@@ -1339,7 +1339,7 @@ static int ct_has_stronger_branch(int current,int costume,long long power){
    (Port_CpuFormAllowed) and the step-down never take that pair on their own: only for 3 s after the style rule asked. */
 static int sCtStyleUntil[CT_N];
 static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->player:-1;
- if(((cur==511&&cos==1&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]))return 0;
+ if(((cur==511&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]))return 0;
  return Port_IsFormAllowed(cur,cos,dst);}
 #define Port_IsFormAllowed(a,b,d) ct_form_allowed(c,a,b,d)
 static int ct_can_reach_power(BtlActJChr *c,long long threat){
@@ -1897,15 +1897,19 @@ static int ct_transform_to(BtlActJChr *c,int who,int destId){
 static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int cid=m->chara,now=ct_now(),ki=ct_read(g,12);
  if(!Port_Setting("cpu_character_ai",1))return;
- /* Round 30: Trunks (U.12) Traje 2 fights the way the comic shows: the Ultra Super Saiyajin for the exchange up close
+ /* Round 30 (every Traje since 30e): Trunks (U.12) fights the way the comic shows: the Ultra Super Saiyajin for the exchange up close
     (strength, toughness), back to the Super Saiyajin for speed when the rival opens the distance or the ki runs low. */
- if(((cid==511&&m->costume==1)||cid==813)&&s->tgt>=0&&ct_due(s->charCd)&&ct_free(c,i)){
+ if((cid==511||cid==813)&&s->tgt>=0&&ct_due(s->charCd)&&ct_free(c,i)){
   /* Round 30d, as the Multiverse comic shows him against Vegeta: the Ultra SSJ only when it is needed (to stop or take
      a blow in an exchange, or to land a heavy one up close), back to the Super Saiyajin for the sword and the speed. */
-  static int sUssjAt[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);int ea=en?BtlAct_GetCurrent(en):0;
-  if(cid==511&&s->d<=14.0f&&(ct_melee_act(ea)||s->d<=7.0f)&&ki>=25000&&s->hpPct>15){
-   sCtStyleUntil[i]=now+90;if(ct_transform_to(c,i,813)){sUssjAt[i]=now;s->charCd=now+ct_jit(i,0x813u,150);}else s->charCd=now+45;return;}
-  if(cid==813&&(s->d>=28.0f||ki<12000||(now-sUssjAt[i]>=ct_jit(i,0x5A5u,240)&&!ct_melee_act(ea)))){
+  /* Round 30e: the Ultra SSJ clock starts whenever he reaches it (an ordinary transform too: in 30d it started at 0 and
+     he dropped it at once), and he keeps it at least ~3 s unless the ki runs out or the rival is far away. */
+  static int sUssjAt[CT_N],sTrWas[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);int ea=en?BtlAct_GetCurrent(en):0,held;
+  if(cid==813&&sTrWas[i]!=813)sUssjAt[i]=now;
+  sTrWas[i]=cid;held=now-sUssjAt[i];
+  if(cid==511&&s->d<=14.0f&&(ct_melee_act(ea)||s->d<=7.0f)&&ki>=20000&&s->hpPct>10){
+   sCtStyleUntil[i]=now+90;if(ct_transform_to(c,i,813)){sUssjAt[i]=now;sTrWas[i]=813;s->charCd=now+ct_jit(i,0x813u,150);}else s->charCd=now+45;return;}
+  if(cid==813&&(ki<12000||s->d>=45.0f||(held>=90&&s->d>=28.0f)||(held>=ct_jit(i,0x5A5u,240)&&!ct_melee_act(ea)))){
    sCtStyleUntil[i]=now+90;s->charCd=now+(ct_transform_to(c,i,511)?ct_jit(i,0x511u,150):45);return;}
  }
  /* Black Goku / Rose: badly hurt, back off, charge for 60 ticks, then return (zenkai press is the archetype). */

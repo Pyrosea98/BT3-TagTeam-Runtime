@@ -152,6 +152,10 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     if (chara >= 557 && c >= 4) {
         c = 0;
     }
+    if (chara == 813) { /* round 30e: Ultra SSJ file per Trunks (U.12) outfit (ISO slot 43 order 0,2,3,1 vs slots 39/40) */
+        static const unsigned char kUssj[4] = {0, 3, 1, 2};
+        c = kUssj[c & 3];
+    }
     if (chara == 545) {
         c = (costume <= 3) ? 0 : (costume <= 6) ? (costume - 3) : 0;
     }

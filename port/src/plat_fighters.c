@@ -2372,7 +2372,6 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
         if (costume != 1 && targetChara == 820) return 0; /* round 30: Cooler (U.8) Traje 1 -> 5a forma */
         if (costume == 1 && targetChara == 798) return 0; /*           Traje 2 -> Majin Cooler */
     }
-    if ((currentChara == 510 || currentChara == 511 || currentChara == 813) && costume != 1 && targetChara == 813) return 0; /* round 30: Ultra SSJ only on Trunks (U.12) Traje 2 */
     if ((currentChara == 79 || currentChara == 121) && (costume == 0 || costume == 1) && targetChara == 196) {
         return 0; /* Turles Traje 1 y 2 sin Ozaru */
     }
