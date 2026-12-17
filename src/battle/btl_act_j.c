@@ -537,6 +537,12 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
             action = 0xEC;
             break;
     }
+#ifdef PORT
+    /* Round 31: a quick transformation (mod_quick_transform.inc) is presented by 0xEC's quick path, whatever its
+       sequence */
+    {extern int Port_QuickTransformQueue(void*,int,int,int,int);
+     if(Port_QuickTransformQueue(chr,BtlMember_GetActive(chr)->chara,chara,chr->form.costume,seq))action=0xEC;}
+#endif
     BtlAct_SetQueue(chr, 0, action);
     return 1;
 }

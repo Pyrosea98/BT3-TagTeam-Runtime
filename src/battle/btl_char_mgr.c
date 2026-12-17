@@ -785,6 +785,7 @@ int Port_FormPresentationOwner(void){
  loadOwner=Port_ChangeOwner();
  for(pass=0;pass<6;pass++)for(i=0;i<n&&i<16;i++){
   BtlMgrChr*c=BtlChar_Get(i);int a;if(!c)continue;
+  {extern int Port_QuickTransformActive(int);if(Port_QuickTransformActive(i))continue;} /* round 31: nothing to wait for */
   if(!pass&&Port_DefusionPresenting(i))return loadOwner>=0&&loadOwner<n?loadOwner:i;
   a=pass?*(s32*)((u8*)c+pending[pass-1]):BtlAct_GetCurrent(c);
   if(a>=0xEC&&a<=0xF2)return loadOwner>=0&&loadOwner<n?loadOwner:i;

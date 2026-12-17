@@ -2180,6 +2180,11 @@ static void mod_training_settings(){
  const char *policies[]={mod_l10n("Native"),mod_l10n("More often"),mod_l10n("When outmatched")};
  const char *presets[]={mod_l10n("Standard margin"),mod_l10n("Aggressive"),mod_l10n("Always")};
  int allies=Port_Setting("cpu_transform_allies",1),enemies=Port_Setting("cpu_transform_enemies",1),preset=Port_Setting("cpu_tactics_preset",1);
+ {int qt=Port_Setting("transform_quick",1);const char *qm[]={mod_l10n("Off"),mod_l10n("Automatic"),mod_l10n("Always")};
+  if(qt<0||qt>2)qt=1;
+  ImGui::SeparatorText(mod_l10n("Transformations"));
+  if(ImGui::Combo(mod_l10n("Quick transformation"),&qt,qm,3)){Port_SettingSave("transform_quick",qt);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",mod_l10n("Transform without stopping the fight: no camera close-up and nobody frozen, a moment with the form's aura and light. Automatic: dropping a form, the Kaioken, muscle power-ups, the veterans' Super Saiyajin and any form already shown in the fight (the first time keeps its animation). Always: every one except giants, Great Apes, fusions and absorptions. Never online or in replays."));}
  ImGui::SeparatorText(mod_l10n("CPU transformation tactics"));
  if(ImGui::Combo(mod_l10n("Allied CPU transformations"),&allies,policies,3)){Port_SettingSave("cpu_transform_allies",allies);Port_SettingsWrite();}
  if(ImGui::Combo(mod_l10n("Enemy CPU transformations"),&enemies,policies,3)){Port_SettingSave("cpu_transform_enemies",enemies);Port_SettingsWrite();}

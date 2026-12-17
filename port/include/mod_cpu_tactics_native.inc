@@ -2,6 +2,7 @@
 #ifdef PORT
 #include "mod_cpu_form_tiers.inc"
 #include "mod_power_ratio.h"
+#include "mod_quick_transform.inc" /* round 31 */
 extern int Port_TargetHuman(int),Port_Team(int),Port_CamTarget(int),Battle_GetMode(void),Port_ModesFight(void);
 extern s32 BtlChar_IsFree(BtlActJChr *c);
 extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara);
@@ -1476,9 +1477,11 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    }
   }
  }
- /* Power save: a draining form far above an opponent (<= 1/5 of our power) drops one tier in its own family. */
+ /* Power save: a draining form far above an opponent (<= 1/5 of our power) drops one tier in its own family.
+    Round 31: with quick transformations on (a drop costs no presentation) 1/3 is enough. */
+ {int psr=Port_Setting("transform_quick",1)>0?3:5;
  if(!wasExhausted&&family>0&&tier>=1&&s->age>=s->nextTransform&&Port_Setting("cpu_transform_windows",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)
-    &&!(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))&&threatPow>0&&threatPow*5<=ownPow&&maxEnemyPow*5<=ownPow&&!ct_r29b_ghost_rival(who)&&!swarmed&&!battered){ /* Round 29b: not against Raichi (86) with ghosts behind */
+    &&!(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))&&threatPow>0&&threatPow*psr<=ownPow&&maxEnemyPow*psr<=ownPow&&!ct_r29b_ghost_rival(who)&&!swarmed&&!battered){ /* Round 29b: not against Raichi (86) with ghosts behind */
   action=BtlAct_GetCurrent(c);
   if((action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)){
    for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
@@ -1493,7 +1496,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     return k;
    }
   }
- }
+ }}
  /* Transform if: a rival is near/above our power (>=85%), combined enemies overwhelm us,
     we are actively swarmed (1vN harassment), our HP/DPS pressure is high, or we previously collapsed and cooled down. */
  if(!PU_AtLeastPercent(threatPow,ownPow,85)&&!swarmed&&!battered&&!wasExhausted)return -1;
@@ -1667,6 +1670,9 @@ static void Port_CpuTacticsQueued(BtlActJChr *c,int slot,int success){
   sCpuPatternNoteTime[who]=0;
  }
  wait=chain?30:cooldowns[p]; /* Round 18: 30, not 10: a queued transformation under pressure needs time to start */
+ /* Round 31: a quick transformation does not stop the fight, so the next decision can come sooner: the CPU changes
+    form when the fight asks for it (a drop when the rival is far below, back up when it is not) */
+ if(Port_QuickTransformPending(who)&&wait>45)wait=45;
   sCpuTactics[who].nextTransform=sCpuTactics[who].age+wait;
  fprintf(stderr,"bt3: cpu tactics: actor%d slot%d admitted through ordinary transform, cooldown%d ticks\n",who,slot,wait);}
 /* ==== Round-6 CPU brain: per-tick sense, reactions, punish windows, character mechanics, spacing, economy, tag ====
@@ -2471,7 +2477,7 @@ static void ct_r29_siege_all(void){int i,n=BtlChar_GetCount();for(i=0;i<n&&i<CT_
    replays (the model load time differs per machine). */
 int Port_TransformFastOk(int player){(void)player;return Port_Setting("transform_fast",1)&&!Port_NetActive()&&!BattleReplay_IsActive();}
 void Port_FormShowLog(int player,int frames,int fast){static int said;BtlActJChr *c=(player>=0&&player<BtlChar_GetCount())?BtlChar_Get(player):0;BtlActJMember *m=c?BtlMember_GetActive(c):0;
- if(said<200){said++;fprintf(stderr,"bt3: form show: actor%d -> %d after %d frames%s\n",player,m?m->chara:-1,frames,fast?" (fast: model already loaded)":"");}}
+ if(said<200){said++;fprintf(stderr,"bt3: form show: actor%d -> %d after %d frames%s\n",player,m?m->chara:-1,frames,fast==2?" (quick transformation)":fast?" (fast: model already loaded)":"");}}
 int Port_FormFreezeWants(int i,int owner){static const int q[5]={0x94c,0x954,0x958,0x95c,0x960};BtlActJChr *c;int a,k,n=BtlChar_GetCount();
  if(!Port_Setting("transform_freeze_scope",1)||Port_NetActive()||BattleReplay_IsActive())return 1;
  if(i<0||owner<0||i>=n||owner>=n||i>=CT_N||owner>=CT_N)return 1;
@@ -2553,7 +2559,7 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  /* Round 28c (G): a marker at the start, and the report once one team alone stands for 3 s */
- if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
+ if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;qt_reset();fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
  if(n>1&&!sR28Reported){int t,teams=0,seen[CT_N],j;
   for(t=0;t<n&&t<CT_N;t++){BtlActJChr *x=BtlChar_Get(t);BtlActJGauge *xg=x?BtlMember_GetActiveGauge(x):0;int tm;
    if(!x||BtlChar_IsDead(x)||!xg||xg->health<=0)continue;tm=Port_Team(t);

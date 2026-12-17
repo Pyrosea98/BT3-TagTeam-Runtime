@@ -740,6 +740,111 @@ static s32 BtlAct_DefusePresent(BtlActHChr *chr, s32 phase) {
  * 0xEC: transformation. Lead-in 0x177 (camera cut 4), loop 0x178 until the model is in memory, closing 0x179
  * (camera cut 6, voice 0x22). Pushes back with BtlActChange_PushBack during the lead-in and the loop.
  */
+#ifdef PORT
+/*
+ * Round 31: the quick transformation (port/include/mod_quick_transform.inc decides it when the transformation is
+ * queued). The act of transforming inside the fight: no camera cut, no hit-stop on the opponent (0x125) and every
+ * fighter still drawn (0x12A), no push back, no extra stage time. The powering-up pose 0x177 with the
+ * transformation's aura, light and sound while the new model loads (at least 6 frames), then the closing 0x179 on
+ * the new body with the shout, a small shake, and the action ends 10 frames later.
+ */
+static void BtlActChange_SetQuickFlags(BtlActHChr *chr) {
+    BtlChar_SetFlag(chr, 0x42);
+    BtlChar_SetFlag(chr, 0x43);
+    BtlChar_SetFlag(chr, 0x44);
+    BtlChar_SetFlag(chr, 0x45);
+    BtlChar_SetFlag(chr, 0x46);
+    BtlChar_SetFlag(chr, 0xBB);
+    BtlChar_SetFlag(chr, 0x3F);
+    BtlChar_SetFlag(chr, 0x128);
+    BtlChar_SetFlag(chr, 0x1B);
+    BtlChar_SetFlag(chr, 0x1A);
+    BtlChar_SetFlag(chr, 0x136);
+    chr->holdAction = 1;
+}
+extern void Port_QuickTransformEnd(void *actor);
+static void BtlAct_QuickPresent(BtlActHChr *chr, s32 phase) {
+    if (phase == 0) {
+        BtlActHPose *pose = BtlChar_GetPos(chr);
+        BtlAnim_Play(chr, 0x177, 0.0f);
+        BtlAnim_PlaySub(chr, 0x178);
+        pose->unk98 = 0.0f;
+        pose->unk9C = 0.0f;
+        BtlMove_SetHeading(chr, pose->rot.y, 0.0f);
+        BtlChar_SetHeldFlag(chr, 0xE);
+        BtlChar_SetFlag(chr, 0x29);
+        BtlChar_SavePlacement(chr);
+        BtlEvent_Raise(chr->player, 0x20);
+        chr->work[10] = 0;
+        chr->work[11] = 0;
+    }
+    if (phase == 1) {
+        chr->work[10]++;
+        if (chr->actionFrame == 1) {
+            BtlCharSnd_PlayCommon(chr, 0x54);
+            BtlChar_SetFxBit(chr, 0);
+            BtlChange_RequestChara(chr->player, chr->form.chara, chr->form.costume, chr->form.variant,
+                                   chr->form.animChara, chr->form.unk1C, chr->form.voiceChara);
+        }
+        switch (BtlAnim_GetId(chr)) {
+        case 0x177:
+        case 0x178:
+            if (BtlAnim_GetId(chr) == 0x177) {
+                if (BtlAnim_Advance(chr, 0)) {
+                    BtlAnim_RequestSubToMain(chr);
+                }
+            } else {
+                BtlAnim_AdvanceLoop(chr, 0);
+            }
+            if (chr->work[10] >= 6 && BtlChange_IsLoadedFor(chr->player)) {
+                BtlAnim_Request(chr, 0x179, 0.0f);
+                BtlMember_SubBlast(chr, Port_EggTransformPay(chr, chr->form.cost));
+                BtlChange_SetReady(chr->player);
+            }
+            break;
+        case 0x179:
+            if (BtlAnim_IsNew(chr)) {
+                extern void Port_FormShowLog(int player, int frames, int fast);
+                Port_FormShowLog(chr->player, chr->work[10], 2);
+                chr->work[11] = chr->work[10];
+                BtlChange_SetDone(chr->player);
+                BtlChar_SetFlag(chr, 0xF5);
+                BtlChar_SetFlag(chr, 0x55);
+                BtlChar_SetFxBit(chr, 1);
+                BtlChar_PlayVoice(chr, 0x22);
+                if (BtlParam_GetFlags(chr) & 0x40000) {
+                    BtlCharSnd_PlayCommon(chr, 0x4C);
+                } else {
+                    BtlCharSnd_PlayCommon(chr, 0x53);
+                }
+            }
+            if (BtlAnim_WasNew(chr)) {
+                ChrCam_AddShake(chr, 2.0f, 0.25f);
+                BtlChar_Vibrate(chr, 0.6f, 0.3f);
+            }
+            if (!chr->work[1] && (BtlAnim_Advance(chr, 0) || chr->work[10] - chr->work[11] >= 10)) {
+                chr->work[1] = 1;
+                BtlEvent_Raise(chr->player, 0x5A);
+                BtlChar_SetFxBit(chr, 2);
+            }
+            break;
+        }
+        BtlMove_Step(chr, 6, 6, 7, 0.0f, BTL_KMH(100.0f));
+        BtlMove_BrakeVertical(chr);
+        BtlActChange_SetQuickFlags(chr);
+        BtlChar_SetFxBit(chr, 0x10);
+        BtlChar_SetFxBit(chr, 0x14);
+    }
+    if (phase == 2 && chr->work[1] != 0) {
+        BtlActChange_Finish(chr);
+    }
+    if (phase == 3) {
+        BtlChar_SetFlag(chr, 0x37);
+        BtlEvent_Raise(chr->player, 0x4D);
+        Port_QuickTransformEnd(chr);
+    }
+}
+#endif
 s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
     BtlActHPose *pose;
     s32 waiting;
@@ -747,9 +852,14 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
 #ifdef PORT
     {
         extern s32 Port_DefuseStyle(BtlActHChr *chr, s32 phase);
+        extern int Port_QuickTransformStyle(void *actor, int phase);
         if (Port_DefuseStyle(chr, phase)) {
             BtlAct_DefusePresent(chr, phase);
             goto decide;
+        }
+        if (Port_QuickTransformStyle(chr, phase)) {
+            BtlAct_QuickPresent(chr, phase);
+            return 0;
         }
     }
 #endif
