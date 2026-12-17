@@ -115,6 +115,10 @@ extern int Port_IsBeta25(void);
 static int tap_seal_on(void) { return !Port_IsBeta25() && Port_Setting("tapion_hildegarn_seal", 1) != 0; }
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
+/* Round 41: a beam technique that starts and never fires (Jaco's Blast 2 0x107: BEAM-INIT, then BEAM-END in state 0
+   248 / 322 frames later, the fighter frozen in its pose all that time). Followed per actor: begun, inited, fired. */
+static int sStallAt[8], sStallAct[8], sStallInit[8], sStallFired[8], sStallBan[8][4], sStallBanN[8];
+int Port_TechBanned(int actor, int act) { int k; if (actor < 0 || actor >= 8) return 0; for (k = 0; k < sStallBanN[actor]; k++) if (sStallBan[actor][k] == act) return 1; return 0; }
 static FILE *sBattleLogFp = NULL;
 
 static void battle_log(const char *fmt, ...) {
@@ -193,6 +197,12 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) {
 
     /* 545/Moro passive Ki is applied only per frame in Port_FormExhaustionTick (state-guarded, capped). */
     if (Port_NetActive() || BattleReplay_IsActive() || (kind != 10 && BtlSeq_GetState() != 3)) return;
+    if (actor >= 0 && actor < 8) { /* round 41: the technique watchdog */
+        if (kind == 0) { sStallAt[actor] = sBattleLogFrame ? sBattleLogFrame : 1; sStallAct[actor] = b; sStallInit[actor] = 0; sStallFired[actor] = 0; }
+        else if (kind == 1) sStallInit[actor] = 1;
+        else if (kind == 2) sStallFired[actor] = 1;
+        else if (kind == 3) sStallAt[actor] = 0;
+    }
     if (kind == 0) {
         battle_log("TECH-START actor=%d cls=%d action=0x%X flagsB=0x%X", actor, a, b, c);
     } else if (kind == 1) {
@@ -803,6 +813,7 @@ void Port_FormExhaustionReset(void) {
     }
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
+    memset(sStallAt, 0, sizeof(sStallAt)); memset(sStallInit, 0, sizeof(sStallInit)); memset(sStallFired, 0, sizeof(sStallFired)); memset(sStallBanN, 0, sizeof(sStallBanN));
 }
 
 static int moro_is_chara(int cid) {
@@ -1305,7 +1316,9 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 unsigned int x = (unsigned int)sBattleLogFrame * 2654435761u ^ (unsigned int)(defSide + 1) * 0x9E3779B9u ^ (unsigned int)amount;
                 if (x == 0) x = 0x6D2B79F5u;
                 x ^= x << 13; x ^= x >> 17; x ^= x << 5;
-                if ((x % 100u) < 20u) {
+                /* Round 41: a fight of 9:24 (Vados vs Cucatail): after ~3 minutes the angel tires of dodging (20% ->
+                   10%), after ~5 minutes 5%, so long fights come to an end. */
+                if ((x % 100u) < (sBattleLogFrame > 9000 ? 5u : sBattleLogFrame > 5400 ? 10u : 20u)) {
                     *(int *)((unsigned char *)dg + 12) = dKi - 10000;
                     battle_log("ANGEL-EVADE actor=%d by=%d amount=%d ki=%d", defSide, hitIdx, amount, dKi - 10000);
                     return 0;
@@ -1988,6 +2001,30 @@ void Port_FormExhaustionTick(void) {
                 battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
                            a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
                            Port_CharaPowerValue(bm->chara, bm->costume));
+            }
+        }
+    }
+    /* Round 41: technique watchdog. A beam begun (TECH-START, BEAM-INIT) that has not fired after 4 s, outside a clash:
+       the fighter is sent back to neutral, its ki given back, and the CPU leaves that technique for the rest of the
+       fight (Port_TechBanned). Setting tech_stall_cancel (1). */
+    if (Port_Setting("tech_stall_cancel", 1)) {
+        int a, cnt = BtlChar_GetCount();
+        for (a = 0; a < cnt && a < 8; a++) {
+            BtlActJChr *bc;
+            if (!sStallAt[a] || !sStallInit[a] || sStallFired[a] || sBattleLogFrame - sStallAt[a] < 120) continue;
+            bc = BtlChar_Get(a);
+            if (bc == NULL || Port_ClashActorBusy(a) || ChrCam_IsCutActive(bc) || BtlChar_IsFrozen(bc)) continue;
+            if (!BtlAct_IsTechniqueId(BtlAct_GetCurrent(bc))) { sStallAt[a] = 0; continue; }
+            {
+                BtlActJGauge *bg = BtlMember_GetActiveGauge(bc);
+                int slot, refund = 0;
+                for (slot = 2; slot <= 4; slot++) if (BtlAct_GetTechniqueAction(bc, slot) == sStallAct[a]) refund = BtlSuper_GetKiCost(bc, slot);
+                if (bg && refund > 0) { int k = ct_read(bg, 12) + refund; *(int *)((unsigned char *)bg + 12) = k > 100000 ? 100000 : k; }
+                if (sStallBanN[a] < 4) sStallBan[a][sStallBanN[a]++] = sStallAct[a];
+                BtlAct_Request(bc, 0);
+                battle_log("TECH-STALL actor=%d action=0x%X frames=%d refund=%d", a, sStallAct[a], sBattleLogFrame - sStallAt[a], refund);
+                fprintf(stderr, "bt3: technique watchdog: actor%d's technique 0x%X never fired in 4 s: cancelled (ki %d back), not used again by the CPU this fight\n", a, sStallAct[a], refund);
+                sStallAt[a] = 0;
             }
         }
     }

@@ -1901,7 +1901,30 @@ void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
     const BtlSuperData *u20 = (const BtlSuperData *)sU20UltimateMasenko;
     u8 *su = (u8 *)s;
     int i;
+    /* Round 41: Jaco (526): his Blast 2 0x187 (the non-hitting type 1 shot above) and 0x1B7 (begun, never fired: 2 of 2,
+       frozen 8..11 s) become the two that work in the logs (0x1D2, 0x1B3). */
+    if (s && chara == 526) {
+        for (i = 0; i < 2; i++) {
+            if (s->id[i] == 0x187 || s->id[i] == 0x1B7 || s->type[i] == 1) {
+                int oldId = s->id[i];
+                port_copy_super_slot(s, i, u20, s->id[i] == 0x1B7 ? 1 : 0);
+                Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+            }
+        }
+        return;
+    }
     if (!s || chara < 440 || chara > 443) {
+        return;
+    }
+    /* Round 40/41: Gohan (DBS) Definitivo (443) gets Gohan (U.20) Definitivo's whole set: his own second Blast 2
+       (0x1CF, a rush that started and never connected in the logs) mixed with the patched slots. */
+    if (chara == 443) {
+        for (i = 0; i < 3; i++) {
+            int oldId = s->id[i];
+            if (oldId == ((const BtlSuperData *)u20)->id[i]) continue;
+            port_copy_super_slot(s, i, u20, i);
+            Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+        }
         return;
     }
     for (i = 0; i < 2; i++) {
