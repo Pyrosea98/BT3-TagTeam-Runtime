@@ -65,7 +65,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 557,  12, 8, "Mestre Kuririn (U.9) Kaioken x20",           "3MM",    232000,  85000, 100000, 6, 489 }, /* round 30: wiki Kaioken al maximo */
     { 558,  11, 8, "Android Yamcha (U.9) Potencia Máxima",       "100MM",  400000, 100000, 100000, 7, 490 }, /* round 30: base x20 */
     { 559,  14, 8, "Tenshinhan (U.9) Kaioken x20",               "90MM",   390000, 100000, 100000, 7, 491 }, /* round 30: base x20 */
-    { 560,   3, 6, "Goku (Fin) Kaioken x20",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
+    { 560,   3, 6, "Goku (Fin) Kaioken x20 al Límite",                     "1.6MM",  215000,  90000, 100000, 6,   3 },
     { 561,  21, 5, "Future Gohan Definitivo",                    "90MM",   430000, 100000, 100000, 7, 159 },
     { 562,  46, 7, "Goten (U.16/18) Super Saiyajin 2",           "4.5MM",  255000,  95000, 100000, 6, 482 },
     { 563,  44, 7, "Trunks (U.16/18) Super Saiyajin 2",          "4.5MM",  255000,  95000, 100000, 6, 484 },
@@ -87,10 +87,10 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 579, 109, 1, "Kado",                                       "1.2M",    90000,  65000, 100000, 5,  -1 },
     { 580,  48, 1, "Abokado",                                    "3.5MM",  245000,  95000, 100000, 6,  -1 },
     /* 581..587: DB New Hope Kaioken x10, Rey Vegeta SSJ, Tarble */
-    { 581,  25, 4, "Krilin Kaioken x10",                         "75M",    145000,  75000, 100000, 5,  25 },
-    { 582,  27, 4, "Tenshinhan Kaioken x10",                     "130M",   160000,  80000, 100000, 6,  27 },
-    { 583,  26, 3, "Yamcha Kaioken x10",                         "65M",    140000,  75000, 100000, 5,  26 },
-    { 584,  28, 4, "Chaoz Kaioken x10",                          "25M",    120000,  70000, 100000, 5,  28 },
+    { 581,  25, 4, "Krilin Kaioken x10 al Límite",                         "75M",    145000,  75000, 100000, 5,  25 },
+    { 582,  27, 4, "Tenshinhan Kaioken x10 al Límite",                     "130M",   160000,  80000, 100000, 6,  27 },
+    { 583,  26, 3, "Yamcha Kaioken x10 al Límite",                         "65M",    140000,  75000, 100000, 5,  26 },
+    { 584,  28, 4, "Chaoz Kaioken x10 al Límite",                          "25M",    120000,  70000, 100000, 5,  28 },
     { 585,  71, 5, "Rey Vegeta Super Saiyajin",                  "500M",   190000,  85000, 100000, 6,  71 },
     { 586,  34, 2, "Tarble",                                     "1.000",   60000,  50000, 100000, 4,  -1 },
     { 587,  34, 2, "Tarble Super Saiyajin",                      "500M",   190000,  85000, 100000, 6, 586 },

@@ -24,7 +24,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 452,   4,   3, 5, "Goku (U.18) Super Saiyajin",      "7.5MM",  270000,  80000, 100000, 6, 451 },
     { 453,   5,   3, 5, "Goku (U.18) Super Saiyajin 2",    "15MM",   290000,  90000, 100000, 6, 451 },
     { 454,   6,   3, 5, "Goku (U.18) Super Saiyajin 3",    "60MM",   380000, 100000, 100000, 7, 451 },
-    { 455,   0,   3, 5, "Goku (U.18) Kaioken x20",         "3MM",    240000, 100000, 100000, 7, 451 },
+    { 455,   0,   3, 5, "Goku (U.18) Kaioken x20 al Límite",         "3MM",    240000, 100000, 100000, 7, 451 },
     { 456,  66,   3, 5, "Goku (U.18) Control Total",       "250MM",  550000, 100000, 100000, 7, 451 },
     /* Vegeta U.18 */
     { 457,  34,  73, 5, "Vegeta (U.18)",                   "150M",   160000,  80000, 100000, 6,  -1 },

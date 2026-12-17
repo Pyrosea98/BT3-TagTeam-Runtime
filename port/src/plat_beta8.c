@@ -2719,8 +2719,8 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base==445||base==446||base==549||base==556)&&costume>=4&&target==550)return 0;
  if((base==445||base==446)&&(target==354||target==358))return 0;
  if(base==489){if(target==557)return costume>=5;}
- if(base==490){if(target==558)return costume>=4;}
- if(base==491){if(target==559)return 1;} /* round 30d: Tien (U.9) Kaioken x20 on every Traje */
+ if(base==490){if(target==558)return costume==4;} /* round 38: Yamcha (U.9) Potencia Maxima, Traje 5 only */
+ if(base==491){if(target==559)return costume>=5;} /* round 38: Tien (U.9) Kaioken x20 al Limite, Traje 6 only (the state stays on every Traje) */
  if((base>=3&&base<=6)&&target==560)return costume==5;
  if((base>=3&&base<=6)&&costume==5&&(target==5||target==6))return 0;
  if((base>=3&&base<=6)&&target==200)return costume==4;

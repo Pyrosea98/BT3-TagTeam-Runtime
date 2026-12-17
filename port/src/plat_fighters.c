@@ -716,6 +716,18 @@ static void names_read(void) {
 const char *Port_CharaName(int chara) {
     if(chara==329)return "Bardock Super Saiyajin Dios";
     if(chara==167&&!Port_IsBeta25())return "Piccolo What If Kaio-Ken"; /* round 30f: was the duplicate "Piccoro (Medio) Saga Namek" */
+    if(!Port_IsBeta25())switch(chara){ /* round 38: the Kaioken forms hold the dangerous steps now (the state has the low ones) */
+    case 231:return "Goku Kaioken al Límite[4]";
+    case 232:case 397:return "Goku Kaioken x20 al Límite[7]";
+    case 455:return "Goku (U.18) Kaioken x20 al Límite";
+    case 557:return "Mestre Kuririn (U.9) Kaioken x20 al Límite";
+    case 559:return "Tenshinhan (U.9) Kaioken x20 al Límite";
+    case 560:return "Goku (Fin) Kaioken x20 al Límite";
+    case 581:return "Krilin Kaioken x10 al Límite";
+    case 582:return "Tenshinhan Kaioken x10 al Límite";
+    case 583:return "Yamcha Kaioken x10 al Límite";
+    case 584:return "Chaoz Kaioken x10 al Límite";
+    default:break;}
     static int tries;
 if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
 if (chara >= 330 && chara <= 417) { const char *n25 = Port_Beta25NameDirect(chara - 330 + 165); if (n25 && n25[0]) return n25; }

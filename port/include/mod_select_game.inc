@@ -299,18 +299,20 @@ static int ms_catalog(MsView *v,int random){int i;
  {static TsCell cells[MS_ROSTER],custom[14];int count=0,customCount=0,n=sizeof(sMsAuthored)/sizeof(sMsAuthored[0]);
   ChrGrid_Build(&count,cells,&n,sMsAuthored,&customCount,custom);
   for(i=0;i<count&&v->roster_count<MS_ROSTER;i++){
-   int cid=cells[i].id;if(cid<0||cid>=MS_CHARACTERS||(cid>=161&&cid<=164)||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0))continue;
+   int cid=cells[i].id;if(cid==20&&Port_HasBeta25DLC())continue; /* round 38: 408 stands for him */
+   if(cid<0||cid>=MS_CHARACTERS||(cid>=161&&cid<=164)||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0))continue;
    sMsCatalog[v->roster_count]=cells[i];v->roster[v->roster_count++]=cid;
   }
  }
  /* Verified fighters share IDs with stock menu markers: insert only after marker filtering. */
  {static const int ids[]={115,116,265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263,620};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));}}}
  /* Separate Beta 2.5 Latino roster blocks (never mixed into Beta 8 cells) */
- /* Round 32: 408 Goku (Medio Peliculas Z) left out: the Beta 8 cell 20 is the same fighter with the same forms (232 Kaioken x20, 165 SSJ Falso) */
+ /* Round 38: 408 Goku (Medio Peliculas Z) is back (round 32 left it out): base -> Kaioken x20 al Limite (397) -> SSJ Falso (330),
+    with the Estado Kaioken x2..x10; the Beta 8 cell 20 is left out instead, so there is only one. */
  if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
   static const int b25_cells[]={
 #include "r26_cells.inc"
-356,333,345,393,376,409,338,434,383,335,375,392,412,337,418,422,423,429,435,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586,599,600,601,602,605,607,610,612,616,618}; /* 364/425/404 live only in 418/423/435 reels; 599..618: new bases (forms via Port_Beta8FormList) */
+356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,422,423,429,435,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586,599,600,601,602,605,607,610,612,616,618}; /* 364/425/404 live only in 418/423/435 reels; 599..618: new bases (forms via Port_Beta8FormList) */
   int k,j,have;
   for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
    int cid=b25_cells[k];have=0;
