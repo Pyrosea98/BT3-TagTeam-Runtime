@@ -251,7 +251,7 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
         { const unsigned char t[4]={MT_R(511),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 511:
         if (r26_token(511, 813) >= 0) { /* round 30e: SSJ <-> Ultra SSJ on every Traje, the style switch */
-            const unsigned char t[4]={(unsigned char)r26_token(511, 813),255,255,MT_R(510)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
+            const unsigned char t[4]={(unsigned char)r26_token(511, 813),255,255,MT_R(510)},c[4]={0,0,0,0} /* round 30g: a mastered switch costs no ki */,d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
         { const unsigned char t[4]={255,255,255,MT_R(510)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Kogu (257) -> Full Power (515) */
     case 515: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }

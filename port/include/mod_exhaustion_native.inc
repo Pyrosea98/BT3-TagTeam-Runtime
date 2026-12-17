@@ -385,14 +385,15 @@ float Port_StatRowMul(int actor, int row) {
     case 491: case 559: /* Tenshinhan (U.9) and his Kaioken x20: his ki techniques hit harder */
         if (row == 6 || row == 9 || row == 10) return 1.3f;
         break;
-    case 813: /* Trunks (U.12) Ultra Super Saiyajin: strength and toughness, paid with speed */
-        if (row == 4) return 1.3f;
-        if (row == 9 || row == 10) return 1.15f;
-        if (row == 7) return 0.8f;
-        if (row == 8) return 0.75f;
+    case 813: /* Trunks (U.12) Ultra Super Saiyajin: strength and toughness, paid with speed (round 30g: sharper) */
+        if (row == 4) return 1.5f;
+        if (row == 9 || row == 10) return 1.25f;
+        if (row == 7) return 0.7f;
+        if (row == 8) return 0.7f;
         break;
-    case 511: /* Trunks (U.12) Super Saiyajin: the fast half of the switch (every Traje, round 30e) */
-        if (row == 8) return 1.2f;
+    case 511: /* Trunks (U.12) Super Saiyajin: the fast half of the switch (round 30g: faster, sharper ki) */
+        if (row == 8) return 1.3f;
+        if (row == 6) return 1.1f;
         break;
     default: break;
     }
@@ -2184,7 +2185,7 @@ void Port_FormExhaustionTick(void) {
                        cid == 568 || cid == 569 || cid == 570 || cid == 572 || cid == 585 || cid == 587 ||
                        cid == 590 || cid == 591 || cid == 593 || cid == 595 || cid == 617 || cid == 619 ||
                        (!Port_IsBeta25() && (cid == 225 || cid == 235))); /* Beta 8 Gogetto / Gogetto Potara SSJ */
-        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589 || cid == 813); /* 813: Trunks (U.12) Ultra SSJ, round 30f */
+        int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589);
         int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
                                 cid == 557 || cid == 559 || cid == 560 || /* 558 Android Yamcha: no Kaioken (round 30f) */
                                 cid == 581 || cid == 582 || cid == 583 || cid == 584 ||
@@ -2198,7 +2199,7 @@ void Port_FormExhaustionTick(void) {
                                    cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
                                    ((cid == 562 || cid == 563) && m->costume >= 5) ||
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
-        int is_experienced_ssj1 = (cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
+        int is_experienced_ssj1 = (cid == 511 /* round 30g */ || cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
                                    cid == 419 || cid == 346 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
                                    cid == 452 || cid == 458 || cid == 475 || cid == 530 || cid == 500 || cid == 507 || /* U.13 Vegeta / Kakarotto */
                                    ((cid == 483 || cid == 485) && m->costume >= 5) ||
@@ -2208,7 +2209,7 @@ void Port_FormExhaustionTick(void) {
                                    norm == 149 || norm == 222 || norm == 229 || cid == 598);
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
                                       cid == 557 || cid == 559);
-        int is_full_control = (norm == 21 || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
+        int is_full_control = (norm == 21 || cid == 813 /* round 30g: Trunks (U.12) masters his Ultra SSJ */ || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
@@ -2234,7 +2235,7 @@ void Port_FormExhaustionTick(void) {
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[EXH_N];
             int step = 0, period = 1;
-            if (is_kaioken_heavy || is_dai_san_dankai) { step = (is_experienced_kaioken || cid == 813) ? 8 : 10; period = 1; }
+            if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : 10; period = 1; }
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = 4; period = 1; }

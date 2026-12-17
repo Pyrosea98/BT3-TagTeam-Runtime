@@ -329,6 +329,9 @@ static int ms_catalog(MsView *v,int random){int i;
   for(k=0;k<(int)(sizeof(mt_cells)/sizeof(mt_cells[0]));k++){
    int cid=mt_cells[k];have=0;
    for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   /* Round 30g: say why a Multiverse fighter stays out of the grid (the roster is full, he is a form, or no model) */
+   if(!have&&(v->roster_count>=MS_ROSTER||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0)))
+    fprintf(stderr,"bt3: modern select: Multiverse fighter %d left out (roster %d/%d, form of %d, model ok %d)\n",cid,v->roster_count,MS_ROSTER,Port_Beta8SelectFormOwner(cid),Port_ModSelectCostumeOk(cid,0));
    if(!have&&v->roster_count<MS_ROSTER&&Port_Beta8SelectFormOwner(cid)<0&&Port_ModSelectCostumeOk(cid,0)){
     int at=v->roster_count++;v->roster[at]=cid;
     memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));

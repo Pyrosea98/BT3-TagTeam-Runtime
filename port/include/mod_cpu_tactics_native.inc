@@ -1340,6 +1340,9 @@ static int ct_has_stronger_branch(int current,int costume,long long power){
 static int sCtStyleUntil[CT_N];
 static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->player:-1;
  if(((cur==511&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]))return 0;
+ /* Round 30g: the CPU never drops Trunks (U.12) back to base on its own (the 30f logs: "vuelve a base" and a stamina
+    step-down 813 -> 510), and climbs base -> SSJ first; the style rule does the rest. */
+ if(((cur==511||cur==813)&&dst==510)||(cur==510&&dst==813))return 0;
  return Port_IsFormAllowed(cur,cos,dst);}
 #define Port_IsFormAllowed(a,b,d) ct_form_allowed(c,a,b,d)
 static int ct_can_reach_power(BtlActJChr *c,long long threat){
@@ -1904,13 +1907,22 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
      a blow in an exchange, or to land a heavy one up close), back to the Super Saiyajin for the sword and the speed. */
   /* Round 30e: the Ultra SSJ clock starts whenever he reaches it (an ordinary transform too: in 30d it started at 0 and
      he dropped it at once), and he keeps it at least ~3 s unless the ki runs out or the rival is far away. */
-  static int sUssjAt[CT_N],sTrWas[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);int ea=en?BtlAct_GetCurrent(en):0,held;
-  if(cid==813&&sTrWas[i]!=813)sUssjAt[i]=now;
-  sTrWas[i]=cid;held=now-sUssjAt[i];
-  if(cid==511&&s->d<=14.0f&&(ct_melee_act(ea)||s->d<=7.0f)&&ki>=20000&&s->hpPct>10){
-   sCtStyleUntil[i]=now+90;if(ct_transform_to(c,i,813)){sUssjAt[i]=now;sTrWas[i]=813;s->charCd=now+ct_jit(i,0x813u,150);}else s->charCd=now+45;return;}
-  if(cid==813&&(ki<12000||s->d>=45.0f||(held>=90&&s->d>=28.0f)||(held>=ct_jit(i,0x5A5u,240)&&!ct_melee_act(ea)))){
-   sCtStyleUntil[i]=now+90;s->charCd=now+(ct_transform_to(c,i,511)?ct_jit(i,0x511u,150):45);return;}
+  /* Round 30g: he masters both forms (no ki for the switch, light drain), so he switches the moment the fight asks:
+     Ultra SSJ when the rival comes into the exchange (attacking up close, on top of him, or wearing him down up
+     close); SSJ when the rival takes the distance, fires from range, or the exchange is over. Short holds (2 s in
+     SSJ, 3 s in Ultra SSJ) keep him from flickering. */
+  static int sUssjAt[CT_N],sSsjAt[CT_N],sTrWas[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);
+  int ea=en?BtlAct_GetCurrent(en):0,held,melee=ct_melee_act(ea),shot=en&&BtlAct_IsTechniqueId(ea);
+  if(cid!=sTrWas[i]){if(cid==813)sUssjAt[i]=now;else sSsjAt[i]=now;}
+  sTrWas[i]=cid;held=now-(cid==813?sUssjAt[i]:sSsjAt[i]);
+  if(cid==511&&held>=60&&s->d<=16.0f&&!shot&&(melee||s->d<=8.0f||(s->hpPct<60&&s->d<=12.0f))){
+   sCtStyleUntil[i]=now+90;
+   if(ct_transform_to(c,i,813)){sUssjAt[i]=now;sTrWas[i]=813;s->charCd=now+90;fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> Ultra SSJ (d=%.0f, rival %s)\n",i,s->d,melee?"attacking":"on top of him");}
+   else s->charCd=now+20;return;}
+  if(cid==813&&(s->d>=40.0f||(held>=90&&(s->d>=24.0f||(shot&&s->d>=16.0f)))||(held>=300&&!melee&&s->d>=12.0f))){
+   sCtStyleUntil[i]=now+90;
+   if(ct_transform_to(c,i,511)){sSsjAt[i]=now;sTrWas[i]=511;s->charCd=now+60;fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> SSJ (d=%.0f, %s)\n",i,s->d,shot?"rival firing":s->d>=24.0f?"rival at range":"exchange over");}
+   else s->charCd=now+20;return;}
  }
  /* Black Goku / Rose: badly hurt, back off, charge for 60 ticks, then return (zenkai press is the archetype). */
  if(cid==426||cid==355||cid==357){
