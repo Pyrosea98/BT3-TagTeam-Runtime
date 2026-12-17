@@ -186,6 +186,8 @@ static int ct_chance(int who,unsigned salt,int pct){if(pct>=100)return 1;if(pct<
 static int ct_jit(int who,unsigned salt,int cd){if(Port_Setting("cpu_reaction_humanize",1)<=0)return cd;return cd*(75+ct_rand(who,salt^0x51u,51))/100;}
 static int ct_in_hitstun(int a){return a>=193&&a<=235;}
 static int ct_is_down(int a){return (a>=205&&a<=229)||(a>=0xE1&&a<=0xE5);}
+/* Round 29e: blown away (BtlAct_BlowAwayHandler 0xD5/0xD6/0xDF) or knocked down: reeling, but out of a super's path */
+static int ct_flying(int a){return a==0xD5||a==0xD6||a==0xDF||ct_is_down(a);}
 static int ct_idle_act(int a){return a==0||a==7||a==10||a==11||a==12||a==13;}
 static int ct_melee_act(int a){return BtlAct_IsAttackId(a)||a==0x34||a==0x2B||a==0x2C;}
 static int ct_cheats(void){return Port_Setting("cpu_resource_cheats",1)!=0;}
@@ -2016,14 +2018,16 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
     at beam range. Otherwise the CPU closes in and starts a combo at once, whose end is the ultimate (27at); only
     when MAX POWER is about to fade (9 s) a last try up to 40 units. */
  s->cbCd=0;
- good=(ct_in_hitstun(s->eAct)&&s->d<=18.0f)
-      ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=180&&s->d<=40.0f)
+ /* Round 29e: logged 5 of 19 Blast 2 and 3 of 14 ultimates: the "6 s, whatever the moment" try mostly missed.
+    Now the last try is at 9 s, up close and with the rival not attacking; a flying or downed rival is no opening. */
+ good=(ct_in_hitstun(s->eAct)&&!ct_flying(s->eAct)&&s->d<=18.0f)
+      ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!ct_flying(s->eAct))
       ||(s->eHpPct<15&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_is_down(s->eAct)); /* Round 28: a rival at its end */
  if(!good){ /* Round 28: no opening yet: a Violent Rush up close (MAX POWER's own rush), a dash in from mid range */
   if(s->d<=12.0f&&ct_due(s->mpRushCd)&&ct_r28_may_melee(i)){s->mpRushCd=now+ct_jit(i,0x28A1u,60);if(ct_press(i,CT_BTN_RUSH,6)&&!s->mpRushSaid++)fprintf(stderr,"bt3: cpu brain: actor%d presses a Violent Rush in MAX POWER\n",i);}
   else if(s->d>12.0f&&s->d<=60.0f&&ct_due(s->mpRushCd)){s->mpRushCd=now+ct_jit(i,0x28A2u,45);ct_queue(c,i,0x34);}
   return;}
- if(!(held>=180||ct_chance(i,0xC71u,pct[band]+20)))return;
+ if(!(held>=270||ct_chance(i,0xC71u,pct[band]+20)))return;
  if(ct_super(c,i,1)){s->mpUsed=1;
   fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on the %s (d=%d, target %d%%, %d s in MAX POWER)\n",i,s->supK==0?"ultimate":"Blast 2",(int)s->d,s->eHpPct,held/30);}
 }
@@ -2452,7 +2456,7 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
     its own technique on someone else */
  if(band>=2&&!s->supAt&&ct_due(s->supOppCd)&&!BtlChar_TestFlag(c,6)){int open=0;
   if(s->eAct==0x37&&s->d>=20.0f&&s->d<=80.0f)open=1;
-  else if(ct_in_hitstun(s->eAct)&&s->d>=18.0f&&s->d<=35.0f)open=2; /* Round 29: from 60 (logged: 10 of 29 landed) */
+  else if(ct_in_hitstun(s->eAct)&&!ct_flying(s->eAct)&&s->d>=18.0f&&s->d<=35.0f)open=2; /* Round 29: from 60 (logged: 10 of 29 landed). 29e: not while it flies (7 of 18) */
   else if(BtlAct_IsTechniqueId(s->eAct)&&gPortTarget[s->tgt]!=i&&s->d>=20.0f&&s->d<=70.0f)open=3;
   if(open){static const int p[5]={0,0,25,40,60};static const char *const on[4]={"","charging","reeling","busy with another"};
    s->supOppCd=now+ct_jit(i,0x28F1u,open==2?120:200);

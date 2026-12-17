@@ -766,3 +766,22 @@ void Port_LowFree(void *addr) {
     free(addr);
 #endif
 }
+
+/* Round 29e: 1 if [p, p+n) is committed, readable memory (game data checks before a long scan, never on hot paths). */
+#ifdef _WIN32
+#include <windows.h>
+int Port_MemReadable(const void *p, size_t n) {
+    const unsigned char *a = (const unsigned char *)p, *end = a + n;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!p || end < a) return 0;
+    while (a < end) {
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            return 0;
+        a = (const unsigned char *)mbi.BaseAddress + mbi.RegionSize;
+    }
+    return 1;
+}
+#else
+int Port_MemReadable(const void *p, size_t n) { (void)n; return p != NULL; }
+#endif

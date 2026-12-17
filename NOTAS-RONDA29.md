@@ -404,3 +404,13 @@ Los archivos de la 2a forma (ISO Multiverse, slot 153) van en el bloque `14844..
   - chain: 1a (stock model) → 2a (Multiverse) → 3a (stock) → Final → 5a, all ×10 the Namek Freezer and ×3 for the 5a;
   - Traje 2 ends in Majin instead.
 - **Stock Freezer form 295** is renamed "Freezer 5a Forma".
+
+---
+
+# Ronda 29e: cierre por el efecto de un ataque, punteria de los Blast 2 y Ultimates
+
+- **Cierre:** al crear el efecto de un Blast 2 de Freezer, tras bajar de forma, el juego leia datos de modelo que salian de la memoria valida. Ahora cada modelo de efecto se comprueba la primera vez que se usa; si sus datos se salen, el efecto no se crea (`bt3: effect model refused`) y la pelea sigue. Los luchadores no se tocan.
+- **MAX POWER:** el ultimo intento "pase lo que pase" iba a los 6 s y fallaba casi siempre (5 de 19 Blast 2, 3 de 14 Ultimates). Ahora es a los 9 s, a 25 unidades como mucho y con el rival sin atacar.
+- **Rival tambaleandose:** un rival que sale volando o esta en el suelo ya no cuenta como apertura (7 de 18 acertados): con el empuje de la armadura ya no estaba donde iba el disparo.
+
+**English:** effect models whose mesh data runs off readable memory are refused instead of crashing; MAX POWER last-chance supers wait 9 s, up close, with the rival not attacking; flying or downed rivals are no longer an opening for a Blast 2.
