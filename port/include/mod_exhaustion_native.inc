@@ -291,6 +291,64 @@ static long long kk_rival_power(int actor) {
     if (best > R6_POWER_MAX / 4) best = R6_POWER_MAX / 4;
     return best;
 }
+/* Round 32: the Kaioken forms are no longer one fixed multiplier: inside the form the fighter climbs and drops
+   between the multipliers he can use, by need, as the Estado Kaioken does (one step a second up to the first that
+   puts him 10% above the rival, one more under 35% health, one step down every 4 s). The form's own power is its
+   nominal step (x3 for Goku's Kaioken x3, x20 for the Kaioken x20 forms); a lower step is weaker and drains the form
+   less, a higher one (x4 in the Kaioken x3) stronger and harder. Goku Kaioken x3: x2 / x3 / x4. Kaioken x20 forms
+   (Goku, Goku (Fin), Goku (U.18), Mestre Kuririn and Tenshinhan (U.9)): x10 / x20. Kaioken x10 forms (Krilin,
+   Tenshinhan, Yamcha, Chaoz): x2 / x3 / x4 / x5 / x10. Goku Blue Kaioken: x10 / x20. */
+static int sKfStep[EXH_N], sKfNext[EXH_N], sKfChara[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+static int kk_form_range(int chara, const int **steps, int *n) {
+    static const int s234[] = {2, 3, 4}, s1020[] = {10, 20}, s210[] = {2, 3, 4, 5, 10};
+    extern const char *Port_CharaName(int);
+    const char *nm;
+    int i, nom = 0;
+    if (!Port_Setting("r26_mechanics", 1)) return 0;
+    switch (chara) {
+    case 231: case 396: *steps = s234; *n = 3; nom = 3; break;
+    case 232: case 397: case 455: case 557: case 559: case 560: *steps = s1020; *n = 2; nom = 20; break;
+    case 198: *steps = s1020; *n = 2; nom = 10; break;
+    case 581: case 582: case 583: case 584: *steps = s210; *n = 5; nom = 10; break;
+    default: return 0;
+    }
+    nm = Port_CharaName(chara); /* only where that id really is a Kaioken form in this edition */
+    if (!nm) return 0;
+    for (i = 0; nm[i]; i++) if (nm[i] == 'K' && nm[i + 1] == 'a' && nm[i + 2] == 'i' && nm[i + 3] == 'o') return nom;
+    return 0;
+}
+/* 100 * current step / nominal step of the Kaioken form this fighter is in, 0 if none. */
+int Port_KaiokenFormPct(int actor) {
+    const int *st; int n, nom;
+    BtlActJChr *c; BtlActJMember *m;
+    if (actor < 0 || actor >= EXH_N) return 0;
+    c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m || m->chara != sKfChara[actor]) return 0;
+    nom = kk_form_range(m->chara, &st, &n);
+    if (nom <= 0 || sKfStep[actor] < 0 || sKfStep[actor] >= n) return 0;
+    return st[sKfStep[actor]] * 100 / nom;
+}
+static void kk_form_tick(int actor, int cid, BtlActJGauge *g, BtlActJMember *m, int now) {
+    const int *st; int n, nom = m ? kk_form_range(cid, &st, &n) : 0, want = 0, hpMax;
+    long long base, riv;
+    if (nom <= 0) { sKfChara[actor] = -1; sKfStep[actor] = 0; return; }
+    if (sKfChara[actor] != cid) {
+        sKfChara[actor] = cid; sKfStep[actor] = 0; sKfNext[actor] = now + 60;
+        battle_log("KAIOKEN-FORM actor=%d chara=%d enters at x%d (up to x%d)", actor, cid, st[0], st[n - 1]);
+    }
+    base = Port_CharaPowerValue(cid, m->costume) / nom; riv = kk_rival_power(actor);
+    hpMax = *(int *)((unsigned char *)g + 4);
+    if (base < 1) base = 1;
+    while (want < n - 1 && base * st[want] < riv + riv / 10) want++;
+    if (hpMax > 0 && g->health < hpMax / 100 * 35 && riv * 2 > base * st[want] && want < n - 1) want++; /* desperation */
+    if (want > sKfStep[actor] && now >= sKfNext[actor]) {
+        sKfStep[actor]++; sKfNext[actor] = now + 60;
+        battle_log("KAIOKEN-FORM-STEP actor=%d chara=%d x%d (wants x%d)", actor, cid, st[sKfStep[actor]], st[want]);
+    } else if (want < sKfStep[actor] && now >= sKfNext[actor]) {
+        sKfStep[actor]--; sKfNext[actor] = now + 120;
+        battle_log("KAIOKEN-FORM-DOWN actor=%d chara=%d x%d", actor, cid, st[sKfStep[actor]]);
+    }
+}
 static double u9_kaioken_mult(int actor) {
     if (actor < 0 || actor >= EXH_N || sKkOff[actor] || sKkStage[actor] <= 0 || sKkStage[actor] > 7) return 1.0;
     return (double)kKkSteps[sKkStage[actor]];
@@ -314,6 +372,7 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     }
     sKkPrev[actor] = cid;
     if (sKkSore[actor] > 0) sKkSore[actor]--;
+    kk_form_tick(actor, cid, g, m, now); /* round 32 */
     if (cap <= 0) {
         sKkOff[actor] = 0; sKkStage[actor] = 0;
         if (sKkLook[actor]) { Port_KaiokenLook(actor, 0, 0); sKkLook[actor] = 0; }
@@ -368,6 +427,14 @@ float Port_StatRowMul(int actor, int row) {
     BtlActJChr *c = BtlChar_Get(actor);
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return 1.0f;
+    { int pct = Port_KaiokenFormPct(actor); /* round 32: the step inside a Kaioken form, both ways */
+      if (pct > 0 && pct != 100 && (row == 4 || row == 6 || row == 7 || row == 9 || row == 10 || row == 8)) {
+        long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
+        float f = eff >= own ? ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f) : 1.0f / ps_off_ratio(own, eff, row == 7 ? 2.0f : 4.0f);
+        if (row == 7) return 1.0f / f;
+        if (row == 8) return f > 1.0f ? 1.0f + (f - 1.0f) * 0.2f : 1.0f;
+        return f;
+      } }
     if (Port_KaiokenCap(m->chara, m->costume) > 0) { /* round 30f: the Estado Kaioken reaches his blows and his guard */
         long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
         float f = ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f); /* x4 damage, half the damage taken at most */
@@ -435,6 +502,8 @@ long long Port_ActorEffectivePower(int actor) {
         long long m1000 = (long long)(int)(u9_kaioken_mult(actor) * 1000.0);
         if (m1000 > 1000) p = (p > R6_POWER_MAX / m1000) ? R6_POWER_MAX : p * m1000 / 1000;
     }
+    { int pct = Port_KaiokenFormPct(actor); /* round 32: the step inside a Kaioken form (integer math, see above) */
+      if (pct > 0 && pct != 100) p = (p > R6_POWER_MAX / pct) ? R6_POWER_MAX : p * pct / 100; }
     if (m->chara == 425 && sUeEgo[actor] > 0) {
         p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */
     }
@@ -633,6 +702,7 @@ void Port_FormExhaustionReset(void) {
         sBrolyLastMilestone[i] = 0;
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
+        sKfChara[i] = -1; sKfStep[i] = 0; sKfNext[i] = 0; /* round 32 */
         sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
         sUeEgo[i] = 0;
         sUeLastMilestone[i] = 0;
@@ -2250,6 +2320,10 @@ void Port_FormExhaustionTick(void) {
                 else { step = 3; period = 2; }
             }
 
+            if (step > 0 && (is_kaioken_heavy || is_kaioken)) { /* round 32: a lower Kaioken step drains less */
+                int pct = Port_KaiokenFormPct(i);
+                if (pct > 0) { step = step * pct / 100; if (step < 3) step = 3; }
+            }
             sFormDrainRate[i] = step > 0 ? step * 300 / period : 0; /* Round 29b: step * 10 stamina every `period` frames at 30 Hz */
             if (step > 0) {
                 sDrainFrame[i]++;
