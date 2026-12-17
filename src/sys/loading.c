@@ -100,7 +100,8 @@ static void Load_UltimateMatch(int mode) {
 static void Load_PrivateBlocking(int battle){
     const int mode = gProgress->mode;
     const int match = battle && (mode == 16 || mode == 30);
-    int requested=0;
+    int requested=0,readyFrames=0;
+    extern int Port_AutoBattleRunning(void); /* port/src/headless.c */
     PadWatch_SetEnabled(0);
     Dma_ResetBuffers();
     Fade_ResetAll();
@@ -121,6 +122,9 @@ static void Load_PrivateBlocking(int battle){
         if (!readyBeforeJobs) Job_Run();
         if (battle) {
             if ((!match || readyBeforeJobs) && (gPad[0].pressed & 0x0008 /* raw START */))
+                requested = 1;
+            /* Round 33: auto battles go on by themselves, half a second after the load is done */
+            if (readyBeforeJobs && Port_AutoBattleRunning() && ++readyFrames >= 30)
                 requested = 1;
             PrivateLoad_State(Job_GetCount()>0?1:2);
             if (!match) PrivateLoad_Tick(gPad[0].held,gPad[0].pressed);
