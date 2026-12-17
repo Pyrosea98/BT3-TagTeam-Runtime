@@ -238,6 +238,57 @@ static int r6_is_bergamo(int cid) { return cid == 607 || cid == 608; }
 static int r6_is_giant_chara(int cid) { return cid == 604 || cid == 608 || cid == 609 || cid == 496 || cid == 289; /* 496: MT Tapion Modo Hildegarn; 289: Super Gomah (giant) */ }
 
 static float ps_off_ratio(long long effP, long long ownP, float cap);
+/* Round 30: Krillin and Videl (U.9), passive Kaioken. x1.5 / x1.25 fresh, climbing with the health lost (geometric:
+   every lost bar weighs the same) up to x10 for Krillin (his Kaioken x20 form, 3MM, stays above) and x20 for Videl
+   (wiki: 400M). Round 30b: it costs ki (u9_kaioken_tick); with the ki under half a bar it drops until 3 bars are back. */
+static int sKkOff[EXH_N], sKkLook[EXH_N], sKkStage[EXH_N];
+static double u9_kaioken_mult(int actor) {
+    BtlActJChr *c = (actor >= 0 && actor < EXH_N) ? BtlChar_Get(actor) : NULL;
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    BtlActJGauge *kg = c ? BtlMember_GetActiveGauge(c) : NULL;
+    int kMax = kg ? *(int *)((unsigned char *)kg + 4) : 0;
+    double lost, lo, hi;
+    if (!m || (m->chara != 489 && m->chara != 809) || !kg || kMax <= 0 || sKkOff[actor]) return 1.0;
+    lost = 1.0 - (double)(kg->health > 0 ? kg->health : 0) / (double)kMax;
+    if (lost < 0.0) lost = 0.0;
+    if (lost > 1.0) lost = 1.0;
+    lo = m->chara == 489 ? 1.5 : 1.25;
+    hi = m->chara == 489 ? 10.0 : 20.0;
+    return lo * pow(hi / lo, lost);
+}
+/* Called every frame for a living fighter: every 30 frames the Kaioken burns ki in proportion to its multiplier. */
+static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
+    extern void Port_KaiokenLook(int, int, int);
+    int *ki, on = (cid == 489 || cid == 809) && !sKkOff[actor];
+    /* Round 30b: the red Kaioken look while it burns, a burst with sound when it lights up and at x2 / x5 / x10 / x20 */
+    if (on != sKkLook[actor]) {
+        Port_KaiokenLook(actor, on, on && BtlSeq_GetState() == 3);
+        sKkLook[actor] = on;
+        sKkStage[actor] = 99; /* the switch-on burst already played: take the current step quietly below */
+    }
+    if (cid != 489 && cid != 809) { sKkOff[actor] = 0; return; }
+    if (on) {
+        double mu = u9_kaioken_mult(actor);
+        int st = (mu >= 20.0) + (mu >= 10.0) + (mu >= 5.0) + (mu >= 2.0);
+        if (st > sKkStage[actor]) {
+            Port_KaiokenLook(actor, 1, BtlSeq_GetState() == 3);
+            battle_log("KAIOKEN-STEP actor=%d chara=%d x%d", actor, cid, (int)mu);
+        }
+        sKkStage[actor] = st;
+    }
+    if (BtlChar_FrameMod(30) != 0) return;
+    if (on) Port_KaiokenLook(actor, 1, 0); /* a technique's end may have cleared the colour mode */
+    ki = (int *)((unsigned char *)g + 12);
+    if (sKkOff[actor]) {
+        if (*ki >= 30000) { sKkOff[actor] = 0; battle_log("KAIOKEN-ON actor=%d chara=%d ki=%d", actor, cid, *ki); }
+        return;
+    }
+    {
+        int cost = (int)((u9_kaioken_mult(actor) - 1.0) * 40.0);
+        *ki = *ki > cost ? *ki - cost : 0;
+        if (*ki < 5000) { sKkOff[actor] = 1; battle_log("KAIOKEN-OFF actor=%d chara=%d ki=%d", actor, cid, *ki); }
+    }
+}
 /* Round 30: per-fighter multipliers of the native stat curves (btl_char_status.c): row 4 melee damage, 6 ki blast,
    7 damage taken (lower = tougher), 8 speed, 9 Blast 2, 10 Ultimate. Offline only (online stays the stock game). */
 float Port_StatRowMul(int actor, int row) {
@@ -263,7 +314,7 @@ float Port_StatRowMul(int actor, int row) {
     case 489: case 809: { /* passive Kaioken: the extra power reaches his blows and his guard */
         extern long long Port_CharaPowerValue(int, int);
         long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
-        float f = ps_off_ratio(eff, own, row == 7 ? 3.0f : 6.0f);
+        float f = ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f); /* round 30b: x4 damage, half the damage taken at most */
         if (row == 4 || row == 6 || row == 9 || row == 10) return f;
         if (row == 7) return 1.0f / f;
         if (row == 8) return f > 1.5f ? 1.15f : 1.0f + (f - 1.0f) * 0.3f;
@@ -305,17 +356,8 @@ long long Port_ActorEffectivePower(int actor) {
         p += (broly_tier(m->chara) == 2) ? ((p * f) / 100) : ((p * f) / 200);
     }
     if (m->chara == 489 || m->chara == 809) {
-        /* Round 30: Krillin and Videl (U.9), passive Kaioken: x1.5 / x1.25 fresh, climbing with the health lost up to x20
-           (wiki: Krillin 100M -> 2MM, Videl 20M -> 400M). Geometric, so every lost bar weighs the same. */
-        BtlActJGauge *kg = BtlMember_GetActiveGauge(c);
-        int kMax = kg ? *(int *)((unsigned char *)kg + 4) : 0;
-        if (kg && kMax > 0) {
-            double lost = 1.0 - (double)(kg->health > 0 ? kg->health : 0) / (double)kMax, lo = m->chara == 489 ? 1.5 : 1.25;
-            if (lost < 0.0) lost = 0.0;
-            if (lost > 1.0) lost = 1.0;
-            double mult = lo * pow(20.0 / lo, lost);
-            if ((double)p * mult < (double)R6_POWER_MAX) p = (long long)((double)p * mult); else p = R6_POWER_MAX;
-        }
+        double mult = u9_kaioken_mult(actor);
+        if ((double)p * mult < (double)R6_POWER_MAX) p = (long long)((double)p * mult); else p = R6_POWER_MAX;
     }
     if (m->chara == 425 && sUeEgo[actor] > 0) {
         p += (p * sUeEgo[actor] * 3) / 400; /* hasta +150% con tope 200 */
@@ -515,6 +557,7 @@ void Port_FormExhaustionReset(void) {
         sBrolyLastMilestone[i] = 0;
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
+        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0;
         sUeEgo[i] = 0;
         sUeLastMilestone[i] = 0;
         sBlackZenkai[i] = 0;
@@ -1960,6 +2003,7 @@ void Port_FormExhaustionTick(void) {
             }
         }
         if (g->health <= 0) continue;
+        if (!Port_NetActive() && !BattleReplay_IsActive()) u9_kaioken_tick(i, cid, g); /* round 30b: the Kaioken's ki */
         /* "Was exhausted" lasts from the collapse until the fighter changes form again (re-transform or tag). */
         if (sExhaustedActor[i]) {
             if (sExhaustedLanded[i] < 0) { if (cid != sExhaustedFrom[i]) sExhaustedLanded[i] = cid; }

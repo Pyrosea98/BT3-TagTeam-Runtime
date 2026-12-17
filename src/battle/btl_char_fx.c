@@ -1785,3 +1785,24 @@ void Port_StoryGuardImpact(int actor,const Vec4*point){
  memset(&req,0,sizeof(req));req.objId=c->objId;req.kind=9;req.pos=*point;req.pos2.z=1.f;EftImpact_SpawnHitScaled(&req,.28f);
 }
 #endif
+#ifdef PORT
+/* Round 30b: the passive Kaioken of Krillin / Videl (U.9) (mod_exhaustion_native.inc). Object colour mode 2 is the
+   native Kaioken look (skill 0x18): red body tint, and BtlFx_UpdateAura keeps the aura up at full level (type 3, red).
+   `burst`: the switch-on / step-up moment, the aura burst (command 2), the powered-up sound (0x17) and a short shake. */
+void Port_KaiokenLook(s32 actor, s32 on, s32 burst) {
+    extern BtlMemberChr *BtlChar_Get(s32);
+    FxChr *chr = (FxChr *)BtlChar_Get(actor);
+    FxObj *obj;
+    if (chr == NULL || (obj = BtlChar_GetObj(chr)) == NULL) return;
+    if (on) {
+        if (!(obj->flags & 0x40000)) BtlObj_SetColorMode(obj, 2, 1);
+    } else if (obj->flags & 0x40000) {
+        BtlObj_SetColorMode(obj, 2, 0);
+    }
+    if (on && burst) {
+        EftAura_Command(chr->objId, 2);
+        BtlCharSnd_PlayCommon(chr, 0x17);
+        ChrCam_AddShake(chr, 2.0f, 0.25f);
+    }
+}
+#endif
