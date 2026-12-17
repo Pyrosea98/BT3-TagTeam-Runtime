@@ -837,6 +837,7 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
     }
 #ifdef PORT
     {int c=BtlCharApi_GetChara(chr->objId),tier=Port_Beta8EffectTier(c);
+     {extern int Port_KaiokenLit(int);int kl=Port_NetActive()||BattleReplay_IsActive()?0:Port_KaiokenLit(chr->player);if(kl>tier)tier=kl;} /* round 39: a lit Kaioken charges with the big aura */
      int held=BtlChar_TestFxBit(chr,7)&&!BtlChar_TestFxBit(chr,0x14);
      float amount=Port_Beta8ChargeUpdate(chr->player,chr->objId,c,held);
      if(amount>0&&!BtlChar_TestFxBit(chr,0x14)){
@@ -856,13 +857,14 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
            A sustained charge never restarts an already-running burst. */
         if(BtlChar_TestFxBit(chr,7)&&!BtlChar_TestFxBit(chr,8)&&!BtlChar_TestFxBit(chr,0x14)&&!Port_NetActive()&&!BattleReplay_IsActive()){
             int c=BtlCharApi_GetChara(chr->objId);
-            if(Port_Beta8EffectTier(c)||c==224||c==234){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}
+            {extern int Port_KaiokenLit(int);if(Port_Beta8EffectTier(c)||c==224||c==234||Port_KaiokenLit(chr->player)){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}}
         }
 #endif
         if (BtlChar_IsFxBitNew(chr, 7)) {
             EftAura_Command(chr->objId, 2);
 #ifdef PORT
             { int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));
+              {extern int Port_KaiokenLit(int);int kl=Port_KaiokenLit(chr->player);if(kl>tier)tier=kl;}
               if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?3.0f:1.5f,0.20f); }
 #endif
             BtlParam_GetUnk0(chr);
@@ -1799,10 +1801,24 @@ void Port_KaiokenLook(s32 actor, s32 on, s32 burst) {
     } else if (obj->flags & 0x40000) {
         BtlObj_SetColorMode(obj, 2, 0);
     }
-    if (on && burst) {
+    if (on && burst) { /* round 39: the higher the step, the harder it hits: a white flash on the body, the aura
+                          burst, the powered-up sound, and at x10 and up the charge roar and a heavier shake */
+        extern int Port_KaiokenLit(int);
+
+        int lit = Port_KaiokenLit(actor);
         EftAura_Command(chr->objId, 2);
+        BtlChar_SetFxBit(chr, 0x15);
         BtlCharSnd_PlayCommon(chr, 0x17);
-        ChrCam_AddShake(chr, 2.0f, 0.25f);
+        if (lit >= 2) BtlCharSnd_PlayCommon(chr, 0x14);
+        ChrCam_AddShake(chr, lit >= 2 ? 4.0f : 2.0f, lit >= 2 ? 0.40f : 0.25f);
     }
+}
+/* Round 39: x10 and up, every 6 s: the red aura flares and the body strains (a smaller burst, no sound). */
+void Port_KaiokenPulse(s32 actor) {
+    extern BtlMemberChr *BtlChar_Get(s32);
+    FxChr *chr = (FxChr *)BtlChar_Get(actor);
+    if (chr == NULL || BtlChar_GetObj(chr) == NULL) return;
+    EftAura_Command(chr->objId, 2);
+    ChrCam_AddShake(chr, 1.5f, 0.20f);
 }
 #endif

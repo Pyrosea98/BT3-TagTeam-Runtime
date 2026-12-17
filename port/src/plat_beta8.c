@@ -2799,6 +2799,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base>=105&&base<=108)&&costume==3&&target==108)return 0;
  if(base==159){if(costume<=1&&(target==163||target==281))return 0;if(costume==2&&target==281)return 0;}
  if(base==39){if(costume<=1&&(target==312||target==313))return 0;if(costume==2&&target==313)return 0;}
+ if((base==408||base==397)&&costume==0&&target==330)return 0; /* round 39: Goku (Medio Peliculas Z) Traje 1 has no SSJ Falso (Traje 2 does) */
  if((base==408||base==397||base==330)&&target==396)return 0; /* stats review B20: Kaioken x3 is not in 408's reel */
  if(base>=330&&base<=450&&((target>=330&&target<=450)||(base==447&&target==598))&&Port_HasBeta25DLC())return 1;
  if(mt_find(base)!=NULL&&mt_find(target)!=NULL)return 1;

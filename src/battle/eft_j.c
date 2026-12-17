@@ -2043,7 +2043,14 @@ void EftShotTech_UpdateSubs(EftJTask *task) {
     EftJSrc *src = w->src;
     s32 opp = BtlCharApi_GetOpponentObjId(src->objId);
 
-    if (EftShot_TestBits(opp, 0x80)) {
+    if (EftShot_TestBits(opp, 0x80)
+#ifdef PORT
+        /* Round 39: a technique has 8 sub-effects at most. The opponent's bit 0x80 can stay set (the opponent changed,
+           a third fighter), so the count kept climbing every frame and read def->subAngle / wrote w->subs past their
+           8 entries: crash in EftShotTech_UpdateSubs (Goku Medio Peliculas vs Freezer, with a third fighter). */
+        && w->subCount >= 0 && w->subCount < 8
+#endif
+    ) {
         s32 n = w->subCount;
         EftJDef *def = src->def;
         s32 kind = def->subKind[n];
@@ -2062,6 +2069,11 @@ void EftShotTech_UpdateSubs(EftJTask *task) {
         if (i < 0) {
             i = 0;
         }
+#ifdef PORT
+        if (i > 7) {
+            i = 7;
+        }
+#endif
         if (w->flags & 0x80000) {
             EftStreak_Stop(w->subs[i]);
             w->subs[i] = NULL;

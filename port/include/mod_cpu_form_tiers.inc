@@ -302,7 +302,7 @@ case 217:*family=49;*tier=4;break;
 case 227:*family=29;*tier=1;break;
 case 228:*family=31;*tier=1;break;
 case 231:*family=8;*tier=1;break;
-case 232:*family=15;*tier=2;break;
+case 232:*family=9;*tier=1;break; /* round 39: Goku (Medio) Traje 5's only form (was family 15: the CPU never took it) */
 case 236:*family=19;*tier=2;break;
 case 237:*family=5;*tier=3;break;
 case 240:*family=19;*tier=1;break;
