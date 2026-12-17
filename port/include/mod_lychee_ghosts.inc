@@ -124,9 +124,16 @@ static const LgVersion *lg_version(int costume) { return &kLgVer[costume >= 0 &&
 static const LgVersion kLgXxi = {"800MM", 550000, 4, 65, 390, 4}, kLgXxiHi = {"20B", 800000, 5, 70, 360, 5},
     kLgXxiFull = {"20B Full", 800000, 6, 75, 330, 6}; /* XXI: 800MM / 20B / Traje 7 Full Total: up to the gods */
 static const LgVersion *lg_xxi_version(int costume) { return costume == 6 ? &kLgXxiFull : costume >= 3 ? &kLgXxiHi : &kLgXxi; }
-static const LgVersion *lg_owner_version(int k) { return sLgKind[k] ? lg_xxi_version(sLgVer[k]) : lg_version(sLgVer[k]); }
+/* Round 35: Shantsa (652, Universe 4) owns the mechanic too: his illusion field (Dragon Ball Super, Tournament of
+   Power) raises solid illusions of fallen warriors: Raichi's whole catalogue (every era), and on top of it the
+   fighters of the universes the Kings of Everything erased (9, 10, 2 and 6) from the roster, who come first. At their
+   own strength up to the rivals' (an illusion has 55% health). He hides behind them like XXI and strikes himself to
+   finish a worn rival or once no illusion stands. */
+static const LgVersion kLgShantsa = {"Ilusiones", 0, 6, 55, 390, 4};
+static const LgVersion *lg_kind_version(int kind, int costume) { return kind == 3 ? &kLgShantsa : kind ? lg_xxi_version(costume) : lg_version(costume); }
+static const LgVersion *lg_owner_version(int k) { return lg_kind_version(sLgKind[k], sLgVer[k]); }
 /* 0 Raichi, 1 XXI Mec. Raichi Multiverse (Trajes 2 / 5), 2 XXI Mec. Raichi Total (Trajes 3 / 6), -1 no owner */
-static int lg_is_owner(int chara, int costume) { return chara == 277 ? 0 : (chara == 754 && costume == 6) ? 2 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
+static int lg_is_owner(int chara, int costume) { return chara == 652 ? 3 : chara == 277 ? 0 : (chara == 754 && costume == 6) ? 2 : (chara == 754 && costume >= 0 && costume <= 5 && costume % 3) ? costume % 3 : -1; }
 /* XXI's favourites: Janemba, then the Multiverse. Traje 3 only takes Multiverse and Z warriors. */
 static int lg_multiverse(int c) {
     return (c >= 480 && c <= 523) || (c >= 751 && c <= 781) || (c >= 796 && c <= 806) || c == 735 || c == 737 || c == 783 || c == 728 || c == 793 || c == 794 /* round 29f: Freezer (U.8) forms */ || (c >= 809 && c <= 820); /* round 30 */
@@ -302,6 +309,29 @@ static int lg_gap(long long a, long long b) {
     return g + (int)(a > b ? (a - b) * 100 / (b * 10) : (b - a) * 100 / (a * 10));
 }
 
+/* Round 35: Shantsa's cast: Raichi's catalogue, then the erased universes' fighters (canon 2: preferred; no giants,
+   never himself) */
+static LgEntry sLgShz[LG_CAT * 2];
+static int lg_shz_catalog(void) {
+    extern const char *Port_CharaName(int);
+    extern long long Port_CharaPowerValue(int, int);
+    static const char *const kErased[] = {"(U.9)", "(U.10)", "(U.2)", "(U.6)"};
+    int ch, n = 0, j, lv, have;
+    long long pw;
+    for (j = 0; j < LG_CAT; j++) sLgShz[n++] = kLgCatalog[j];
+    for (ch = 0; ch < 1024 && n < LG_CAT * 2; ch++) {
+        const char *nm = Port_CharaName(ch);
+        if (!nm || !nm[0] || ch == 652 || lg_giant(ch)) continue;
+        for (have = 0, j = 0; j < LG_CAT; j++) if (kLgCatalog[j].chara == ch) have = 1;
+        for (j = 0; j < 4; j++) if (strstr(nm, kErased[j])) break;
+        if (j == 4 || have || !Port_ModSelectCostumeOk(ch, 0)) continue;
+        pw = Port_CharaPowerValue(ch, 0);
+        if (pw <= 0) continue;
+        lv = pw < 1000000000LL ? 2 : pw < 100000000000LL ? 3 : pw < 10000000000000LL ? 4 : pw < 1000000000000000LL ? 5 : 6;
+        sLgShz[n].chara = (short)ch; sLgShz[n].level = (short)lv; sLgShz[n].squad = SQ_SUPER; sLgShz[n].canon = 2; sLgShz[n].fixc = 0; n++;
+    }
+    return n;
+}
 static void lg_clear(void) { sLgN = 0; sLgOwners = 0; memset(sLg, 0, sizeof(sLg)); }
 
 /* After the draft's own extras: cast the Raichi team(s). */
@@ -322,9 +352,11 @@ static void lg_setup(void) {
     if (!owners) return;
     sLgSeed = (int)time(NULL) ^ 0x2545F491;
     for (k = 0; k < owners; k++) {
-        const LgVersion *ver = ownerKind[k] ? lg_xxi_version(ownerCostume[k]) : lg_version(ownerCostume[k]);
-        long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
-        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT], rolled[LG_CAT];
+        const LgVersion *ver = lg_kind_version(ownerKind[k], ownerCostume[k]);
+        long long rival = 0, rivalTop, aimAt, ceiling, ownPow = ownerKind[k] == 3 ? Port_CharaPowerValue(652, ownerCostume[k]) : ownerKind[k] ? Port_CharaPowerValue(754, ownerCostume[k]) : Port_LycheeDefensePower(ownerCostume[k]);
+        const LgEntry *cat = kLgCatalog;
+        int catN = LG_CAT;
+        int verIdx, fodder, main, want, picked = 0, teamSize = 0, rivals = 0, saiyans = 0, squadCount[16] = {0}, topCount = 0, topMax, used[LG_CAT * 2], rolled[LG_CAT * 2];
         memset(used, 0, sizeof(used));
         for (i = 0; i < total; i++) {
             int slot = MS_RootSlot(&sMsPlan, i), side = slot >= 0 ? MS_Side(&sMsPlan, slot) : -1;
@@ -357,13 +389,14 @@ static void lg_setup(void) {
                 }
             }
         }
-        for (i = 0; i < LG_CAT; i++) rolled[i] = kLgCatalog[i].fixc ? kLgCatalog[i].fixc - 1 : lg_costume(kLgCatalog[i].chara);
+        if (ownerKind[k] == 3) { catN = lg_shz_catalog(); cat = sLgShz; } /* round 35: Shantsa's illusions */
+        for (i = 0; i < catN; i++) rolled[i] = cat[i].fixc ? cat[i].fixc - 1 : lg_costume(cat[i].chara);
         if (ownPow <= 0) ownPow = 800000000LL;
         verIdx = ownerCostume[k];
         /* Round 27: a rival who reaches more than 20x the version (Vegetto U.16 8T against Raichi 100MM): the ghosts
            (not Raichi's own health or defence) come from the first version whose power covers a third of that form;
            XXI's 800MM outfits call like his 20B ones. */
-        if (rivalTop > ownPow * 20) {
+        if (rivalTop > ownPow * 20 && ownerKind[k] != 3) {
             if (!ownerKind[k]) { /* the weakest version above his that covers a third of that form (the versions are not
                                      in power order: 0 = 100MM, 1 = 10MM), else the strongest */
                 int v, best = -1, top = -1;
@@ -384,6 +417,7 @@ static void lg_setup(void) {
             }
         }
         ceiling = ownPow * 3; /* nothing far above his own version */
+        if (ownerKind[k] == 3 && ceiling < rivalTop) ceiling = rivalTop; /* round 35: Shantsa's illusions answer the rivals at full strength */
         if (ownerKind[k] && verIdx == 6) ceiling = Port_LycheeDefensePower(5) * 3; /* XXI Full Total: the gods, as Raichi 500B */
         topMax = (want + 2) / 3;
         fodder = want >= 6 ? 2 : want >= 4 ? 1 : 0; /* round 27: cheap ghosts for the attrition */
@@ -392,8 +426,8 @@ static void lg_setup(void) {
             int best = -1, bestScore = -1000000, bestCostume = 0, isFodder = picked >= main;
             aimAt = (picked * 3 >= main * 2 && rivalTop > rival) ? (rivalTop < ceiling ? rivalTop : ceiling) : rival;
             long long bestPower = 0;
-            for (i = 0; i < LG_CAT; i++) {
-                const LgEntry *e = &kLgCatalog[i];
+            for (i = 0; i < catN; i++) {
+                const LgEntry *e = &cat[i];
                 int score, costume;
                 long long pw;
                 if (e->level > ver->maxLevel || used[i] || e->chara == 754) continue; /* XXI never casts himself */
@@ -412,8 +446,9 @@ static void lg_setup(void) {
                 }
                 score = 1000 - lg_gap(pw, aimAt) * 3;                                  /* answers the rival */
                 if (pw * 10 >= aimAt * 3 && pw * 10 <= aimAt * 15) score += 300;      /* inside the band */
-                if (ownerKind[k]) { if (lg_janemba(e->chara)) score += 600; else if (lg_multiverse(e->chara)) score += 220; } /* XXI: Janemba, then his Multiverse */
+                if (ownerKind[k] == 1 || ownerKind[k] == 2) { if (lg_janemba(e->chara)) score += 600; else if (lg_multiverse(e->chara)) score += 220; } /* XXI: Janemba, then his Multiverse */
                 else if (e->canon) score += 150;
+                if (ownerKind[k] == 3 && e->canon == 2) score += 250; /* round 35: Shantsa: the erased universes first */
                 if (saiyans && (e->squad == SQ_SAIYAN || e->squad == SQ_HUNTER)) score += 120;
                 if (!saiyans && e->squad == SQ_FREEZER) score += 40;
                 if (squadCount[e->squad] >= 2) score -= 160 * (squadCount[e->squad] - 1);
@@ -424,24 +459,24 @@ static void lg_setup(void) {
             if (best < 0) break;
             used[best] = 1;
             bestCostume = rolled[best];
-            if (bestCostume < 0 || !fight_add(kLgCatalog[best].chara, bestCostume, ownerTeam[k], -1, -1)) continue;
+            if (bestCostume < 0 || !fight_add(cat[best].chara, bestCostume, ownerTeam[k], -1, -1)) continue;
             sFight[sFightCount - 1].pad = -1;
             {
                 LgGhost *g = &sLg[sLgN++];
                 memset(g, 0, sizeof(*g));
                 g->actor = 1 + sFightCount; /* extra k is actor k + 2 */
-                g->chara = kLgCatalog[best].chara; g->costume = bestCostume; g->level = kLgCatalog[best].level;
-                g->owner = ownerActor[k]; g->power = Port_CharaPowerValue(g->chara, bestCostume); g->squad = kLgCatalog[best].squad;
+                g->chara = cat[best].chara; g->costume = bestCostume; g->level = cat[best].level;
+                g->owner = ownerActor[k]; g->power = Port_CharaPowerValue(g->chara, bestCostume); g->squad = cat[best].squad;
                 if (g->power <= 0) g->power = bestPower;
                 g->fodder = isFodder;
             }
-            squadCount[kLgCatalog[best].squad]++;
-            if (kLgCatalog[best].level >= ver->maxLevel - 1 && kLgCatalog[best].level >= 3) topCount++;
+            squadCount[cat[best].squad]++;
+            if (cat[best].level >= ver->maxLevel - 1 && cat[best].level >= 3) topCount++;
             picked++;
         }
         sLgOwner[sLgOwners] = ownerActor[k]; sLgVer[sLgOwners] = verIdx; sLgKind[sLgOwners] = ownerKind[k]; sLgPow[sLgOwners] = ownPow; sLgOwners++;
         fprintf(stderr, "bt3: lychee ghosts: actor%d (team %d, %s version %s) casts %d ghosts against %d rivals (%d Saiyans), strongest %lld\n",
-                ownerActor[k], ownerTeam[k], ownerKind[k] == 1 ? "XXI Multiverse" : ownerKind[k] == 2 ? "XXI Total" : "Raichi", ver->power, picked, rivals, saiyans, rival);
+                ownerActor[k], ownerTeam[k], ownerKind[k] == 3 ? "Shantsa" : ownerKind[k] == 1 ? "XXI Multiverse" : ownerKind[k] == 2 ? "XXI Total" : "Raichi", ver->power, picked, rivals, saiyans, rival);
         fprintf(stderr, "bt3: lychee ghosts: rivals' strongest reachable form %lld\n", rivalTop);
         for (i = 0; i < sLgN; i++) if (sLg[i].owner == ownerActor[k])
             fprintf(stderr, "bt3: lychee ghost actor%d chara %d costume %d level %d power %lld\n", sLg[i].actor, sLg[i].chara, sLg[i].costume, sLg[i].level, sLg[i].power);
