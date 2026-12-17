@@ -74,6 +74,13 @@ static int sGomahEye[EXH_N], sGomahEyeLost[EXH_N], sGomahRegenAcc[EXH_N], sGomah
 /* Super Gomah (287) wears the Eye too. Super Gomah Traje 2 (the costume with no giant form): the Eye cannot be torn
    off and he has the giant's advantages (regeneration, ki); his lethal-blow saves are 2 a fight, or he could never
    fall. */
+/* Round 37: Gomah adapts the way Moro absorbs: every blow he takes closes part of the gap to the attacker's power
+   (Ojo Dominado 6%, 12% for a heavy blow, up to 1.2x the rival; the other Trajes 3%, up to 0.8x), and that power
+   shields him too (up to 8x / 3x). Ojo Dominado also grows his health 1% a blow (up to double) and gets used to a
+   technique: the same super or ultimate does 15% less each time it lands again (up to 60%); his adaptation guard
+   reaches 50% (40% the others). */
+static long long sGomahChase[EXH_N];
+static int sGomahBaseMax[EXH_N], sGomahTechId[EXH_N][8], sGomahTechN[EXH_N][8], sGomahTechAt[EXH_N][8];
 static int gomah_eye_holder(int cid) { return cid == 289 || cid == 287; }
 static int gomah_eye_fixed(int cid, int costume) { return cid == 287 && costume == 1; }
 int Port_GomahEye(int actor) { /* the Eye the rivals can tear at (0: none or unbreakable) */
@@ -513,6 +520,7 @@ long long Port_ActorEffectivePower(int actor) {
     if (gomah_is_chara(m->chara) && sGomahAdapt[actor] > 0 && gomah_on()) {
         p = r6_sat_add_pct(p, sGomahAdapt[actor] * 3, 200);  /* +1.5% per adaptation stack */
     }
+    if (gomah_is_chara(m->chara) && sGomahChase[actor] > p && gomah_on()) p = sGomahChase[actor]; /* round 37 */
     if ((m->chara == 607 || m->chara == 608) && sBergamoStacks[actor] > 0) {
         p = r6_sat_add_pct(p, sBergamoStacks[actor], 100);  /* +1% per absorption stack, no design cap */
     }
@@ -641,6 +649,8 @@ void Port_BodyChangeSwapState(int a, int b) {
     BC_SW(sGohanRageSuperPct);
     BC_SW(sGohanRageTicks);
     BC_SW(sGomahAdapt);
+    BC_SW(sGomahChase);
+    BC_SW(sGomahBaseMax);
     BC_SW(sGomahEyeLost);
     BC_SW(sGomahEye);
     BC_SW(sGomahFx);
@@ -730,6 +740,7 @@ void Port_FormExhaustionReset(void) {
         sBergamoLastMilestone[i] = 0;
         sGomahAdapt[i] = 0;
         sGomahLastMilestone[i] = 0;
+        sGomahChase[i] = 0; sGomahBaseMax[i] = 0; memset(sGomahTechN[i], 0, sizeof(sGomahTechN[i])); memset(sGomahTechId[i], 0, sizeof(sGomahTechId[i]));
         sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRegenAcc[i] = 0; sGomahRevert[i] = 0; sGomahFx[i] = 0; sGomahSaves[i] = 0; sExhaustionCharaCooldown[289] = 0; sExhaustionCharaCooldown[287] = 0; /* the torn-off Third Eye lock is per fight */
         sR6LastChara[i] = -1;
         sTapSealFrame[i] = 0;
@@ -1453,8 +1464,34 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (dm && gomah_is_chara(dm->chara) && sGomahAdapt[defSide] > 0 && gomah_on()) {
         long long ga = sGomahAdapt[defSide];
         int red = (int)(95 * ga / (ga + 300)); /* round 27: grows with the adaptation up to 40% (reached at ~220 stacks), never immortal */
-        if (red > 40) red = 40;
+        int capR = gomah_eye_fixed(dm->chara, dm->costume) ? 50 : 40; /* round 37: Ojo Dominado 50% */
+        if (red > capR) red = capR;
         amount = (int)((long long)amount * (100 - red) / 100);
+    }
+    if (dm && gomah_is_chara(dm->chara) && gomah_on() && defSide >= 0 && defSide < EXH_N && amount > 0) {
+        extern long long Port_CharaPowerValue(int, int);
+        int fixed = gomah_eye_fixed(dm->chara, dm->costume);
+        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume), effP = Port_ActorEffectivePower(defSide);
+        float mult = sGomahChase[defSide] > 0 ? ps_def_ratio(effP, ownP, fixed ? 8.0f : 3.0f) : 1.0f;
+        if (mult > 1.0f) amount = (int)((float)amount / mult);
+        if (fixed && hitIdx >= 0 && hitIdx < EXH_N && hitIdx != defSide) { /* the habit: the same technique again */
+            BtlActJChr *tac = BtlChar_Get(hitIdx);
+            int tcls = tac ? BtlAct_GetCurrentClass(tac) : 0, tid, q, slot = -1, old = 0;
+            if (tcls >= 2) {
+                tid = BtlAct_GetCurrent(tac) + 1;
+                for (q = 0; q < 8; q++) if (sGomahTechId[defSide][q] == tid) { slot = q; break; }
+                if (slot < 0) { for (q = 1; q < 8; q++) if (sGomahTechAt[defSide][q] < sGomahTechAt[defSide][old]) old = q; slot = old;
+                                sGomahTechId[defSide][slot] = tid; sGomahTechN[defSide][slot] = 0; sGomahTechAt[defSide][slot] = -100000; }
+                if (sBattleLogFrame - sGomahTechAt[defSide][slot] > 90) { /* a new use (not the next hit of the same beam) */
+                    sGomahTechN[defSide][slot]++;
+                    if (sGomahTechN[defSide][slot] >= 2)
+                        battle_log("GOMAH-HABIT actor=%d technique=%d seen=%d cut=%d%%", defSide, tid - 1, sGomahTechN[defSide][slot],
+                                   (sGomahTechN[defSide][slot] - 1) * 15 > 60 ? 60 : (sGomahTechN[defSide][slot] - 1) * 15);
+                }
+                sGomahTechAt[defSide][slot] = sBattleLogFrame;
+                { int cut = (sGomahTechN[defSide][slot] - 1) * 15; if (cut > 60) cut = 60; if (cut > 0) amount = (int)((long long)amount * (100 - cut) / 100); }
+            }
+        }
     }
     /* Round 26: Ultra Instinct dodge. Goku Instinto Dominado (B25 212) and Goku UI Definitivo (236): every 5th hit;
        the angels Wiss (178), Merus (248) and Daishinkan (249), a little stronger: every 4th hit. The angels of the
@@ -1516,6 +1553,25 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 if (add > 60) add = 60;
                 if (dm->chara == 289) add += add / 2;
                 sGomahAdapt[defSide] = (sGomahAdapt[defSide] > R6_SAT_STACKS - add) ? R6_SAT_STACKS : sGomahAdapt[defSide] + add;
+                { /* round 37: the chase (integer only) */
+                    int fixed = gomah_eye_fixed(dm->chara, dm->costume), step = fixed ? (pctLost >= 4 ? 12 : 6) : 3;
+                    long long atk = (hitIdx >= 0 && hitIdx < EXH_N && hitIdx != defSide) ? Port_ActorEffectivePower(hitIdx) : 0, cur = Port_ActorEffectivePower(defSide), goal;
+                    if (atk > R6_POWER_MAX / 6 * 5) goal = R6_POWER_MAX;
+                    else goal = fixed ? atk + atk / 5 : atk / 5 * 4;
+                    if (goal > cur) {
+                        long long before = sGomahChase[defSide];
+                        cur += (goal - cur) / 100 * step;
+                        if (cur > sGomahChase[defSide]) sGomahChase[defSide] = cur;
+                        if (before == 0 || sGomahChase[defSide] / 2 > before) battle_log("GOMAH-CHASE actor=%d power=%lld rival=%lld", defSide, sGomahChase[defSide], atk);
+                    }
+                    if (fixed && maxHp > 0) {
+                        int gain;
+                        if (sGomahBaseMax[defSide] <= 0 || sGomahBaseMax[defSide] > maxHp) sGomahBaseMax[defSide] = maxHp;
+                        gain = sGomahBaseMax[defSide] / 100;
+                        if (maxHp + gain > sGomahBaseMax[defSide] * 2) gain = sGomahBaseMax[defSide] * 2 - maxHp;
+                        if (gain > 0) { *(int *)((unsigned char *)dg + 4) = maxHp + gain; dg->health += gain; }
+                    }
+                }
                 if (sGomahAdapt[defSide] / 50 > sGomahLastMilestone[defSide]) {
                     sGomahLastMilestone[defSide] = sGomahAdapt[defSide] / 50;
                     { extern void BtlCharSnd_PlayCommon(void *, int); extern void BtlChar_SetFxBit(void *, int);
@@ -1939,7 +1995,7 @@ void Port_FormExhaustionTick(void) {
         if (sR6LastChara[i] != cid) {
             if (cid != 606) { sGanosGrowth10[i] = 0; sGanosFrame[i] = 0; }
             if (!r6_is_bergamo(cid)) { sBergamoStacks[i] = 0; sBergamoLastMilestone[i] = 0; }
-            if (!gomah_is_chara(cid)) { sGomahAdapt[i] = 0; sGomahLastMilestone[i] = 0; sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRevert[i] = 0; }
+            if (!gomah_is_chara(cid)) { sGomahAdapt[i] = 0; sGomahLastMilestone[i] = 0; sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRevert[i] = 0; sGomahChase[i] = 0; sGomahBaseMax[i] = 0; memset(sGomahTechN[i], 0, sizeof(sGomahTechN[i])); }
             if (gomah_eye_holder(cid) && !sGomahEyeLost[i] && gomah_on() && sGomahEye[i] <= 0) { sGomahEye[i] = 100; battle_log("GOMAH-EYE on actor=%d", i); fprintf(stderr, "bt3: gomah: actor%d puts the Evil Third Eye on\n", i); }
             if (cid != 496) sTapSealFrame[i] = 0;
             sR6LastChara[i] = cid;

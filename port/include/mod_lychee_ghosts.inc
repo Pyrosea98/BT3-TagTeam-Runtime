@@ -825,7 +825,10 @@ static void lg_tick_body(void) {
         if (sLgKind[k] == 3) { /* round 36: Shantsa's concentration and distance */
             static int winAt[2], winHp[2], dispel[2];
             if (sLgFrame - winAt[k] >= 30 || winHp[k] < hp) { winAt[k] = sLgFrame; winHp[k] = hp; }
-            else if (hpMax > 0 && (long long)(winHp[k] - hp) * 100 >= (long long)hpMax * 8) { dispel[k] = 1; winAt[k] = sLgFrame; winHp[k] = hp; }
+            else if (hpMax > 0 && (long long)(winHp[k] - hp) * 100 >= (long long)hpMax * 8) {
+                fprintf(stderr, "bt3: shantsa: an 8%% blow (%d%% in one second)\n", (int)((long long)(winHp[k] - hp) * 100 / hpMax));
+                dispel[k] = 1; winAt[k] = sLgFrame; winHp[k] = hp;
+            }
             if (dispel[k]) { /* the weakest standing illusion, never in the middle of an attack, an assist or a hit */
                 int q, back = -1, bs = 1 << 30;
                 for (q = 0; q < sLgN; q++) {
@@ -843,7 +846,7 @@ static void lg_tick_body(void) {
                     lg_mem_life(sLg[back].chara, sLgFrame - sLg[back].summonAt);
                     lg_park(&sLg[back]); sLg[back].downAt = sLgFrame; sLg[back].fell = 0; dispel[k] = 0;
                     fprintf(stderr, "bt3: shantsa: concentration broken (8%% blow): illusion %d (actor%d) fades\n", sLg[back].chara, sLg[back].actor);
-                } else if (sLgFrame - winAt[k] > 60) dispel[k] = 0; /* none could fade in 2 s: forgotten */
+                } else if (sLgFrame - winAt[k] > 60) { dispel[k] = 0; fprintf(stderr, "bt3: shantsa: concentration broken, but no illusion was free to fade\n"); }
             }
             if (sLgFrame % 30 == 0 && op) { /* distance, every second */
                 int q, mend = best > 40.0f * 40.0f, fray = best < 12.0f * 12.0f;
@@ -909,6 +912,7 @@ static void lg_tick_body(void) {
             sLgOwnSide[k] = own;
         }
         desired = rivals * 2 + (hpPct < 50) + (hpPct < 25);
+        if (sLgKind[k] == 3) desired = ver->standing; /* round 37: the illusionist fills the field (the room and the frame rate still bound it) */
         if (desired > ver->standing) desired = ver->standing;
         if (sLgPerfCut) { /* the game is slowing down: never below evening the sides when he is outnumbered */
             int floor = rivals > sLgOwnSide[k] ? (rivals - sLgOwnSide[k] > 2 ? 2 : rivals - sLgOwnSide[k]) : 1;
@@ -948,6 +952,7 @@ static void lg_tick_body(void) {
             if (sLgFrame >= 45) {
                 int wave = 1 + (saiyans > 0) + (rivals > 1) + (rival > sLgPow[k]), done = 0, pick;
                 if (wave < rivals - sLgOwnSide[k] + 1) wave = rivals - sLgOwnSide[k] + 1; /* outnumbered: even the sides at once */
+                if (sLgKind[k] == 3) wave = ver->standing; /* round 37: Shantsa opens with his whole field */
                 if (wave > sLgRoom[k]) wave = sLgRoom[k];
                 if (wave > ver->standing) wave = ver->standing;
                 sLgOpened[k] = 1;

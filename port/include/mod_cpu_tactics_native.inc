@@ -13,7 +13,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 /* Every per-actor table is PORT_FIGHTER_MAX long (it was 12 while fights can have 16 actors). The exhaustion
    getters bound-check their own 12-entry tables and answer 0 beyond them. */
 #define CT_N PORT_FIGHTER_MAX
-static void ct_brain_tick(void);static void ct_brain_reset(void);static float ct_r28_nearest(int);static int sR28Reported,sR28Started,sR28EndTicks;extern long long Port_CharaPowerValue(int,int);static int ct_window_open(int);
+static void ct_brain_tick(void);static void ct_brain_reset(void);static float ct_r28_nearest(int);static int sR28Reported,sR28Started,sR28EndTicks,sR28Pct[64],sR28Quit;extern long long Port_CharaPowerValue(int,int);static int ct_window_open(int);
 static int ct_r28_may_melee(int);static void ct_r28_mood(int,int*,int*);static void ct_r28_report(void); /* Round 28 */
 static int ct_r29_stepdown(int,int,int,int);static int ct_r29_tank(int,int,int);static int ct_r29_gap(int);static int ct_r29_evade_free(int);static int ct_r29_may_hit(int);
 static int ct_r29_learn_skip(int);static void ct_r29_learn_start(int);static int ct_r29_armor(int,int);static int ct_r29_super_ok(int,int);static float ct_dist_ab(int,int);static void ct_r29_evaded(int,BtlActJGauge*);static int ct_r29b_busy(int,int);static int ct_r29b_ghost_rival(int); /* Round 29 */
@@ -664,7 +664,7 @@ static void ct_fm_track(void){extern int Port_ActorExhaustedFrom(int);int i,n=Bt
   if(ex&&!sFmExh[i])ct_fm_note(Port_ActorExhaustedFrom(i),1);
   else if(!ex&&sFmChara[i]>=0&&m->chara!=sFmChara[i]&&sFmMem[i]==(void*)m)ct_fm_note(m->chara,0);
   sFmExh[i]=ex;sFmChara[i]=m->chara;sFmMem[i]=(void*)m;}}
-static void ct_brain_reset(void){int i;static const CtBrain z;ct_r28_report();sR28Reported=0;sR28Started=0;sR28EndTicks=0;{int q;for(q=0;q<CT_N;q++)sSupTgtAt[q]=sSupTgtBy[q]=0;}ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
+static void ct_brain_reset(void){int i;static const CtBrain z;sR28Quit=!sR28Reported;ct_r28_report();sR28Quit=0;sR28Reported=0;sR28Started=0;sR28EndTicks=0;{int q;for(q=0;q<CT_N;q++)sSupTgtAt[q]=sSupTgtBy[q]=0;}ct_mem_end_fight();ct_fm_save();for(i=0;i<CT_N;i++){sFmChara[i]=-1;sFmExh[i]=0;sFmMem[i]=0;}for(i=0;i<CT_N;i++){sCtB[i]=z;sCtB[i].tgt=-1;sCtB[i].holdTgt=-1;}}
 /* The stock TeamSel transformation rule is separate from the mod CPU scopes.
    Extras inherit side1's stock rule, even allied extras. An enabled scope is
    authoritative for CPU transformations only; other native admission stays intact. */
@@ -688,6 +688,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
      as a miss, so landing, collapsing back to base and transforming again also ended in a 10 s back-off. */
   static int sPendTries[CT_N];
   if(ps->failCount>0&&ps->failFrom!=cur){ps->failCount=0;ps->failFrom=-1;}
+  if(cur==511||cur==813){ps->failCount=0;ps->failFrom=-1;} /* round 37: Trunks (U.12): no pending ordinary pick in SSJ / Ultra SSJ */
   if(!ps->failCount)sPendTries[i]=0;
   /* Round 31c: never while a transformation is already running (0xEC..0xF0): restarting it orphans its model load */
   if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)
@@ -1375,6 +1376,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  if(scope<1||scope>2)return -1;
  s=&sCpuTactics[who];if(s->age<s->nextEval)return -1;s->nextEval=s->age+10;
  m=BtlMember_GetActive(c);g=BtlMember_GetActiveGauge(c);current=m->chara;
+ if(current==511||current==813){s->triedSlot=0;return -1;} /* round 37: Trunks (U.12) in SSJ / Ultra SSJ: his style decides (ct_char_ai); from base the ordinary system climbs */
  if(s->chara!=current){s->chara=current;s->lastHp=g->health;sCpuHpWindow[who]=g->health;sCpuHpWindowAge[who]=s->age;}
  if(sCpuHpWindow[who]<=0)sCpuHpWindow[who]=g->health;
  int hpDropPct5s=(ct_read(g,4)>0&&sCpuHpWindow[who]>g->health)?(int)((long long)(sCpuHpWindow[who]-g->health)*100/ct_read(g,4)):0;
@@ -1935,20 +1937,31 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
      starts at once while he is free, with half a second of super armour (a mastered form, no opening), and he
      takes the Ultra SSJ as the rival closes in, before the exchange. The form clock only moves when the form
      really changes. */
+  /* Round 37 (the r36 logs: 20, 9 and 41 form changes in three fights against Vegeta): the ordinary transform system
+     pulled him back to Ultra SSJ (more power) every time the style dropped to SSJ, and a switch was asked up to four
+     times before it showed. Now the style alone decides in SSJ / Ultra SSJ (from base the ordinary system climbs),
+     Ultra SSJ holds at least 8 s and SSJ 5 s, he drops back only with the rival far (35+) and no exchange for 3 s (or
+     after 20 s with no melee at 22+), at most 4 switches a minute, and never while a change is running. */
+  static int sTrSw[CT_N][4],sTrExch[CT_N];int trBudget=0,trK,trBusy=Port_QuickTransformRunning(i)||(BtlAct_GetCurrent(c)>=0xEC&&BtlAct_GetCurrent(c)<=0xF0);
   static int sUssjAt[CT_N],sSsjAt[CT_N],sTrWas[CT_N],sTrPrevD[CT_N];BtlActJChr *en=BtlChar_Get(s->tgt);
   int ea=en?BtlAct_GetCurrent(en):0,held,melee=ct_melee_act(ea),shot=en&&BtlAct_IsTechniqueId(ea),closing;
   extern int BtlAct_GetQueued(BtlActJChr*);
   if(cid!=sTrWas[i]){if(cid==813)sUssjAt[i]=now;else sSsjAt[i]=now;sTrWas[i]=cid;}
   held=now-(cid==813?sUssjAt[i]:sSsjAt[i]);
   closing=sTrPrevD[i]>0&&(float)sTrPrevD[i]-s->d>=1.5f;sTrPrevD[i]=(int)s->d;
-  if(cid==511&&held>=45&&!shot&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){
+  if((melee&&s->d<=22.0f)||s->d<=9.0f)sTrExch[i]=now;
+  for(trK=0;trK<4;trK++)if(!sTrSw[i][trK]||now-sTrSw[i][trK]>=1800)trBudget++;
+  if(trBusy||!trBudget)return;
+  if(cid==511&&held>=150&&!shot&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){
    sCtStyleUntil[i]=now+90;
    if(ct_transform_to(c,i,813)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
+    {int o=0;for(trK=1;trK<4;trK++)if(sTrSw[i][trK]<sTrSw[i][o])o=trK;sTrSw[i][o]=now?now:1;}
     fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> Ultra SSJ (d=%.0f, rival %s)\n",i,s->d,melee?"attacking":closing?"closing in":"on top of him");}
    else s->charCd=now+12;return;}
-  if(cid==813&&held>=45&&(s->d>=35.0f||(held>=75&&(s->d>=22.0f||(shot&&s->d>=14.0f)))||(held>=240&&!melee&&s->d>=12.0f))){
+  if(cid==813&&held>=240&&((s->d>=35.0f&&now-sTrExch[i]>=90)||(held>=600&&!melee&&s->d>=22.0f&&now-sTrExch[i]>=90))){
    sCtStyleUntil[i]=now+90;
    if(ct_transform_to(c,i,511)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
+    {int o=0;for(trK=1;trK<4;trK++)if(sTrSw[i][trK]<sTrSw[i][o])o=trK;sTrSw[i][o]=now?now:1;}
     fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> SSJ (d=%.0f, %s)\n",i,s->d,shot?"rival firing":s->d>=22.0f?"rival at range":"exchange over");}
    else s->charCd=now+12;return;}
  }
@@ -2329,7 +2342,7 @@ static void ct_r28_watch(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  /* Round 34: a form change rescales the health: not damage taken (the report said 1453%) */
  if(m->chara!=s->stLastChara){s->stForms++;s->stLastChara=m->chara;}
  else if(s->stLastHp>g->health&&max>0)s->stTaken+=(int)((long long)(s->stLastHp-g->health)*1000/max);
- s->stLastHp=g->health;
+ s->stLastHp=g->health;if(i<64&&ct_read(g,4)>0)sR28Pct[i]=(int)((long long)(g->health>0?g->health:0)*100/ct_read(g,4)); /* round 37: for a fight left half way */
  if(s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *e=BtlChar_Get(s->tgt);BtlActJGauge *eg=e?BtlMember_GetActiveGauge(e):0;
   if(eg){int emax=ct_read(eg,4),a=BtlAct_GetCurrent(c);
    if(s->stLastTgt==s->tgt+1&&s->stLastEHp>eg->health&&emax>0&&((s->d<=16.0f&&(ct_melee_act(a)||s->cbStep<s->cbN))||BtlAct_IsTechniqueId(a)||s->supAt))
@@ -2561,12 +2574,13 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
 static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(void) __attribute__((weak));
  if(sR28Reported)return;sR28Reported=1;if(Port_HitchFightReport)Port_HitchFightReport(); /* Round 29b */
  for(i=0;i<CT_N;i++){CtBrain *s=&sCtB[i];int k,cbT=0,cbO=0;const char *nm;
-  if(!s->r28At||i>=BtlChar_GetCount()){s->r28At=0;continue;} /* round 35: no fighter of an earlier fight */
+  if(!s->r28At||(!sR28Quit&&i>=BtlChar_GetCount())){s->r28At=0;continue;} /* round 35: no fighter of an earlier fight (round 37: a fight left half way is reported from its own counters) */
   for(k=0;k<8;k++){cbT+=s->cbTry[k];cbO+=s->cbOk[k];}
-  if(!any++)fprintf(stderr,"bt3: cpu report: ---- end of fight (Round 28) ----\n");
+  if(!any++)fprintf(stderr,sR28Quit?"bt3: cpu report: ---- end of fight (Round 28, left half way) ----\n":"bt3: cpu report: ---- end of fight (Round 28) ----\n");
+  if(sR28Quit&&i<64)fprintf(stderr,"bt3: cpu report: actor%d health left %d%% (last seen)\n",i,sR28Pct[i]);
   nm=Port_CharaName(s->stLastChara);
   /* Round 34: the blow that ends a fighter comes after its last watch: counted here, with the health left */
-  {BtlActJChr *rc=i<BtlChar_GetCount()?BtlChar_Get(i):0;BtlActJGauge *rg=rc?BtlMember_GetActiveGauge(rc):0;int rmax=rg?ct_read(rg,4):0;
+  {BtlActJChr *rc=!sR28Quit&&i<BtlChar_GetCount()?BtlChar_Get(i):0;BtlActJGauge *rg=rc?BtlMember_GetActiveGauge(rc):0;int rmax=rg?ct_read(rg,4):0;
    if(rg&&rmax>0){if(s->stLastHp>rg->health)s->stTaken+=(int)((long long)(s->stLastHp-rg->health)*1000/rmax);s->stLastHp=rg->health;
     fprintf(stderr,"bt3: cpu report: actor%d health left %d%%\n",i,(int)((long long)(rg->health>0?rg->health:0)*100/rmax));}}
   fprintf(stderr,"bt3: cpu report: actor%d %s [%s, band %d] dealt ~%d.%d%% taken %d.%d%% | combos %d/%d | Blast 2 slot1 %d/%d slot2 %d/%d | Ultimate %d/%d | Blast 1 slot1 %d slot2 %d | ki volleys %d | reads %d (low ki %d) | cornered %d | forms %d | retargets %d | waited %d | ki recharged %d cut %d | step-ins %d | siege %d awakens %d exits %d | tank-skips %d | gap-evades %d clean %d | learn-skips %d | armour-respect %d | step-downs %d\n",
