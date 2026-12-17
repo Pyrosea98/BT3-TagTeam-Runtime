@@ -2048,7 +2048,8 @@ void Port_FormExhaustionTick(void) {
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
                                   cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555 ||
                                   cid == 603 || cid == 604 || cid == 606 || cid == 608 || /* Round 6: Ribrianne, Ganos FV, Bergamo giant */
-                                  cid == 794 || cid == 793 || cid == 803); /* Round 29c: Freezer (U.8) 2a / 3a / Forma Final, like the stock ones (its 5a forma and Majin drain) */
+                                  cid == 794 || cid == 793 || cid == 803 || /* Round 29c: Freezer (U.8) 2a / 3a / Forma Final, like the stock ones (its 5a forma and Majin drain) */
+                                  cid == 796 || cid == 737 || cid == 797); /* Round 29f: Cooler (U.8) 2a / 3a / Forma Final the same (stock Cooler is biological too) */
         int is_extreme_tier = (!is_biological_form && cid != 422 && cid != 377 && cid != 401 && cid != 425 && cid != 404 && fam > 0 && tier >= 3 && cid != 111 && cid != 164 && cid != 406 && cid != 438 && cid != 94 && cid != 443 && norm != 241 && norm != 21);
         sFormDrainActive[i] = (is_kaioken_heavy || is_dai_san_dankai || is_kaioken || is_muscle_100 || is_golden ||
                                is_oozaru || is_ssj3 || is_dai_ni_dankai || is_cell_sp || is_blue_divine) ? 1 :

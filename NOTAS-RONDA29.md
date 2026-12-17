@@ -414,3 +414,22 @@ Los archivos de la 2a forma (ISO Multiverse, slot 153) van en el bloque `14844..
 - **Rival tambaleandose:** un rival que sale volando o esta en el suelo ya no cuenta como apertura (7 de 18 acertados): con el empuje de la armadura ya no estaba donde iba el disparo.
 
 **English:** effect models whose mesh data runs off readable memory are refused instead of crashing; MAX POWER last-chance supers wait 9 s, up close, with the rival not attacking; flying or downed rivals are no longer an opening for a Blast 2.
+
+---
+
+# Ronda 29f: Freezer (U.8) al nivel de Cooler (U.8), fantasmas
+
+| Forma | Cooler (U.8) | Freezer (U.8) | Vida / ki / barras |
+|---|---|---|---|
+| 1a | 40M | 34M | 132.000 / 75.000 / 5 |
+| 2a | 80M | 69M | 150.000 / 75.000 / 6 |
+| 3a | 150M | 129M | 158.000 / 80.000 / 6 |
+| Forma Final | 1MM | 860M | 205.000 / 85.000 / 6 |
+| 5a Forma (Traje 1) | 3MM | 2,6MM | 228.000 / 90.000 / 6 |
+| Majin 5a Forma (Traje 2) | - | 3,4MM | 236.000 / 95.000 / 6 |
+
+- Proporcion de las versiones normales: Freezer Forma Final 60M y Cooler 70M, asi que Freezer = Cooler x6/7. La Majin sigue a 4/3 de la 5a forma. La armadura y la fuerza van por diferencia de poder.
+- Desgaste: las 2a, 3a y Forma Final de Cooler (U.8) ya no se desgastan, igual que las de Freezer (U.8) y las de Cooler normal. Las 5a formas y la Majin si se desgastan.
+- Fantasmas de Raichi y XXI: se suman Freezer (U.8) 1a, 2a y 3a (nivel 2). Forma Final y Majin suben al nivel 3, junto a la 5a y a las de Cooler (U.8). XXI los cuenta como fantasmas Multiverse.
+
+**English:** Freezer (U.8) = Cooler (U.8) x6/7 per form, as the stock Freezer / Cooler final forms (60M / 70M); Cooler (U.8) natural forms no longer drain; Freezer (U.8) 1a-3a join the Raichi/XXI ghost pool, Final/Majin move to level 3.

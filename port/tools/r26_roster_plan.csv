@@ -103,7 +103,7 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 725;Super;249;Gotenks Fusion Fallida;Otros;1.000;55000;60000;4;-;normal;agresivo;fusion fallida (gordo/flaco)
 726;Super;216;Beta 1;Otros;5M;110000;65000;5;-;normal;distancia;serie Beta de Hedo (debil, base)
 727;Super;232;Dinodroid 1;Otros;5.000;70000;70000;4;-;bestia;pesado;manga cap.90: super armor; PUNTO DEBIL: los ataques cortantes (Kienzan, espadas) le hacen x2; super armor, punto debil: Kienzan
-728;Stock;91 c0;Freezer (U.8) 1a Forma;Multiverse U8;5.3M;110000;75000;5;-;normal;equilibrado;Ronda 29c: Freezer (U.8) nuevo; modelo de la 1a forma de Freezer (91); poder = Freezer 1a forma x10 (Forma Final 30M -> 300M)
+728;Stock;91 c0;Freezer (U.8) 1a Forma;Multiverse U8;34M;132000;75000;5;-;normal;equilibrado;Ronda 29f: Cooler (U.8) x6/7 (Freezer Forma Final 60M / Cooler 70M en las versiones normales); modelo de la 1a forma de Freezer (91); poder = Freezer 1a forma x10 (Forma Final 30M -> 300M)
 729;WhatIf;241 (traje 1 y 2);Kid Vegeta (Daima);What If;150M;160000;80000;6;-;normal;agresivo;PJ nuevo junto a Vegeta (Daima). Traje 1: base->SSJ->SSJ2->SSJ3. Traje 2: base->SSJ4 (795)
 730;WhatIf;242;Kid Vegeta (Daima) SSJ;What If;7.5MM;270000;90000;6;729;normal;agresivo;-
 731;WhatIf;243;Kid Vegeta (Daima) SSJ2;What If;15MM;290000;95000;6;730;normal;agresivo;-
@@ -133,7 +133,7 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 758;MT;144;Tora (U.3);Multiverse U3;10M;118000;65000;5;-;normal;equilibrado;-
 759;MT;150;Bujin;Peliculas;800M;190000;80000;6;-;normal;distancia;banda de Bojack: solo los que faltan (Bojack y Zangya ya existen)
 763;MT;83;Mary Sue (U.2);Multiverse;5M;110000;65000;5;-;normal;equilibrado;-
-764;MT;96;Freezer (U.8) Majin 5a Forma;Multiverse U8;1.2MM;212000;95000;6;803 (traje 2);normal;agresivo;Ronda 29c: traje 2 de Freezer (U.8): Forma Final -> Majin en vez de la 5a forma (5a forma x4/3, como antes 400M sobre 300M)
+764;MT;96;Freezer (U.8) Majin 5a Forma;Multiverse U8;3.4MM;236000;95000;6;803 (traje 2);normal;agresivo;Ronda 29f: Cooler (U.8) x6/7 (Freezer Forma Final 60M / Cooler 70M en las versiones normales)
 765;MT;107;Majin Cell (U.17);Multiverse;150MM;520000;100000;7;Cell U.17 (traje nuevo);normal;pesado;traje nuevo de Cell U.17 (sin mecanica extra); ABSORCION: sus agarres roban el 10% de la vida del rival
 766;MT;137;Cell Gigante (U.17);Multiverse;300MM;600000;100000;7;765;bestia;pesado;forma en el traje 3
 773;MT;13;Gogeta Jr (U.2);Multiverse;30MM;345000;100000;7;-;normal;agresivo;nacido de la fusion: recupera ki poco a poco
@@ -156,8 +156,8 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 790;Super;81;Barbarian;Otros;4M;108000;65000;5;-;bestia;pesado;guerrero de Heroes
 791;Super;78;Sorbet;Otros;600;45000;60000;3;-;normal;distancia;anillo laser (no luchador)
 792;Super;192 c0;Yurin;Otros;40;40000;60000;3;-;normal;distancia;hechizos (rival de Tien)
-793;Stock;93 c0;Freezer (U.8) 3a Forma;Multiverse U8;21M;130000;75000;5;728;normal;equilibrado;Ronda 29c: modelo de la 3a forma de Freezer (93); 2.1M x10
-794;MT;153;Freezer (U.8) 2a Forma;Multiverse U8;10.6M;120000;75000;5;728;normal;equilibrado;Ronda 29c: Freeza (2da Forma) de la ISO Multiverse; 1.06M x10
+793;Stock;93 c0;Freezer (U.8) 3a Forma;Multiverse U8;129M;158000;80000;6;728;normal;equilibrado;Ronda 29f: Cooler (U.8) x6/7 (Freezer Forma Final 60M / Cooler 70M en las versiones normales); 2.1M x10
+794;MT;153;Freezer (U.8) 2a Forma;Multiverse U8;69M;150000;75000;6;728;normal;equilibrado;Ronda 29f: Cooler (U.8) x6/7 (Freezer Forma Final 60M / Cooler 70M en las versiones normales); 1.06M x10
 795;WhatIf;245;Kid Vegeta (Daima) SSJ4;What If;280MM;380000;100000;7;729;normal;agresivo;traje 2 de Kid Vegeta (= Vegeta Daima SSJ4 existente, 280MM)
 796;MT;139;Cooler (U.8) 2a Forma;Multiverse U8;80M;155000;75000;6;735;normal;equilibrado;-
 797;MT;126;Cooler (U.8) Forma Final;Multiverse U8;1MM;210000;85000;6;737;normal;equilibrado;su forma final ordinaria
@@ -166,8 +166,8 @@ id;iso;slot_traje;nombre;grupo;poder;vida;ki;barras;sale_de;clase_desgaste;estil
 800;MT;92;Cold = Ginyu (U.8) Forma Final;Multiverse U8;2MM;225000;85000;6;799;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
 801;MT;93;Cold = Ginyu (U.8) 5a Forma;Multiverse U8;5MM;255000;90000;6;800;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
 802;MT;138;Cold = Ginyu (U.8) 6a Forma;Multiverse U8;12MM;280000;95000;7;801;normal;pesado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
-803;MT;94;Freezer (U.8) Forma Final;Multiverse U8;300M;175000;85000;6;728;normal;equilibrado;"PJ nuevo. Mecanica ""combate mental"" (su duelo mental con Goku U.18): su ultimate inicia un duelo de voluntades: rival aturdido 2 s y pierde 15% de ki, Freezer gana ese ki"
-804;MT;95;Freezer (U.8) 5a Forma;Multiverse U8;900M;205000;95000;6;803;normal;agresivo;Ronda 29c: 5ta Forma de la ISO Multiverse; Forma Final x3 (Cooler U.8: Forma Final 1MM -> 5a 3MM)
+803;MT;94;Freezer (U.8) Forma Final;Multiverse U8;860M;205000;85000;6;728;normal;equilibrado;"PJ nuevo. Mecanica ""combate mental"" (su duelo mental con Goku U.18): su ultimate inicia un duelo de voluntades: rival aturdido 2 s y pierde 15% de ki, Freezer gana ese ki"
+804;MT;95;Freezer (U.8) 5a Forma;Multiverse U8;2.6MM;228000;90000;6;803;normal;agresivo;Ronda 29f: Cooler (U.8) x6/7 (Freezer Forma Final 60M / Cooler 70M en las versiones normales); Forma Final x3 (Cooler U.8: Forma Final 1MM -> 5a 3MM)
 805;MT;84;Bido;Peliculas;800M;190000;80000;6;-;normal;pesado;banda de Bojack (falta en tu roster)
 806;MT;97;Cold = Ginyu (U.8);Multiverse U8;150M;160000;80000;6;-;normal;equilibrado;CAMBIO DE CUERPO (es Ginyu): 1 vez por combate su ultimate intercambia el % de vida con el rival si acierta
 807;Existente;Bergamo traje 2;Bergamo (traje 2, sin forma gigante);Trajes nuevos;80MM;300000;100000;7;Bergamo (traje 2);normal;pesado;igual que su traje 1 pero sin transformarse en gigante; el traje 1 no cambia
