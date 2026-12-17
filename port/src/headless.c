@@ -111,6 +111,86 @@ static void port_stage_replace_init(void) {
 
 extern void Port_NetRules(int *type, int *dp, int *time); /* gs/net.c */
 
+/* Round 33: auto battles (Settings > Battle rules: auto_battles on/off, auto_battles_count: 0 endless). The game sets
+   up random CPU against CPU fights one after another through the real menus: the Team Battle select draws the
+   layout (1 vs 1, teams, every one for himself), the fighters, their forms and costumes (mod_select_game.inc:
+   ms_auto_draft), a random stage and song (menu_e_b.c), the battle skips the result menu (btl_seq.c) and each
+   result is written to bt3_autobattle.log in the game's folder. Never online. A fight that has not ended after
+   15 minutes is stopped and written as stuck. */
+#include <time.h>
+extern int Port_Setting(const char *name, int def);
+extern void Port_SettingSave(const char *name, int value);
+extern void Port_SettingsWrite(void);
+extern int Port_NetSession(void), Port_NetActive(void);
+static int sAbPending, sAbNum, sAbFrames, sAbStuck;
+static char sAbLine[480];
+static time_t sAbStart;
+int Port_AutoBattleOn(void) {
+    return Port_Setting("auto_battles", 0) != 0 && !Port_NetSession() && !Port_NetActive();
+}
+int Port_AutoBattleRunning(void) { return sAbPending; }
+int Port_AutoBattleDone(void) { return sAbNum; }
+void Port_AutoBattleBegin(const char *lineup) {
+    sAbPending = 1;
+    sAbNum++;
+    sAbFrames = 0;
+    sAbStuck = 0;
+    sAbStart = time(NULL);
+    snprintf(sAbLine, sizeof(sAbLine), "%s", lineup);
+    fprintf(stderr, "bt3: auto battle %d: %s\n", sAbNum, lineup);
+}
+int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
+    if (!sAbPending || sAbStuck) return 0;
+    if (++sAbFrames >= 60 * 60 * 15) {
+        sAbStuck = 1;
+        fprintf(stderr, "bt3: auto battle %d: no end after 15 minutes: stopped\n", sAbNum);
+        return 1;
+    }
+    return 0;
+}
+static void ab_finish(void) {
+    extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
+    extern int BattleResult_IsAborted(void), BattleResult_HasWinner(void), BattleResult_GetWinnerSide(void);
+    extern int BattleResult_IsKo(void), BattleResult_IsTimeUp(void), Battle_GetStage(void);
+    char when[32], result[64];
+    int secs, winner, n;
+    time_t now;
+    FILE *f;
+
+    if (!sAbPending) return;
+    sAbPending = 0;
+    now = time(NULL);
+    secs = (int)(now - sAbStart);
+    strftime(when, sizeof(when), "%Y-%m-%d %H:%M", localtime(&now));
+    if (sAbStuck) winner = -3;
+    else if (BattleResult_IsAborted()) winner = -2;
+    else if (Port_ModSelectMulti()) winner = Port_ModSelectWinningTeam();
+    else winner = BattleResult_HasWinner() ? BattleResult_GetWinnerSide() : -1;
+    if (winner == -3) snprintf(result, sizeof(result), "ATASCADA (15 min sin acabar, parada)");
+    else if (winner == -2) snprintf(result, sizeof(result), "abandonada");
+    else if (winner < 0) snprintf(result, sizeof(result), "empate");
+    else snprintf(result, sizeof(result), "gana el equipo %d%s", winner + 1,
+                  BattleResult_IsKo() ? " por KO" : BattleResult_IsTimeUp() ? " por tiempo" : "");
+    f = fopen("bt3_autobattle.log", "ab");
+    if (f != NULL) {
+        fprintf(f, "#%d %s | %s | escenario %d | %s | %d:%02d\n", sAbNum, when, sAbLine, Battle_GetStage(), result,
+                secs / 60, secs % 60);
+        fclose(f);
+    }
+    fprintf(stderr, "bt3: auto battle %d: %s (%d s)\n", sAbNum, result, secs);
+    n = Port_Setting("auto_battles_count", 0);
+    if (n > 0 && sAbNum >= n) {
+        Port_SettingSave("auto_battles", 0);
+        Port_SettingsWrite();
+        fprintf(stderr, "bt3: auto battles: %d fights done, switched off\n", sAbNum);
+        f = fopen("bt3_autobattle.log", "ab");
+        if (f != NULL) {
+            fprintf(f, "-- serie de %d peleas terminada --\n", sAbNum);
+            fclose(f);
+        }
+    }
+}
+
 int __wrap_Progress_Main(int arg) {
     const char *path;
     PortStages_Init();
@@ -123,6 +203,14 @@ int __wrap_Progress_Main(int arg) {
     path = getenv("BT3_REPLAY");
 
     if (path == NULL && getenv("BT3_DEMO") == NULL) {
+        /* Round 33: auto battles: the last one's result, then straight to the Team Battle select again */
+        ab_finish();
+        if (Port_AutoBattleOn() && gProgress != NULL && gSaveData != NULL) {
+            extern int Port_ModesChoosePlayers(int, int);
+            gProgress->mode = Port_ModesChoosePlayers(0, 1);
+            *(int *)((char *)gProgress + 0x620) = 0;
+            *(int *)((char *)gProgress + 0x624) = 1;
+        }
         /* Private selector acceptance fixture, like the Story probe. The normal
          * launcher explicitly clears this variable. Keep real catalog/UI code. */
         {static int selected;

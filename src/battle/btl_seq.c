@@ -1987,6 +1987,7 @@ s32 BtlSeqFight_PreUpdate(BtlSeqWaitCtx *ctx) {
 s32 BtlSeqFight_Update(BtlSeqWaitCtx *ctx) {
 #ifdef PORT
     st_fight_update(); /* Dragon History lines during the fight */
+    {extern int Port_AutoBattleTick(void);if(Port_AutoBattleTick())BattleResult_Set(BTL_RESULT_ABORT,0);} /* Round 33: a stuck auto battle */
 #endif
     if (Battle_GetMode() != 8) {
         if (ctx->poll != NULL && !(Battle_GetWork()->flags & BATTLE_FLAG_PAUSE_MENU) && ctx->poll()) {
@@ -2127,6 +2128,7 @@ s32 BtlSeq_IsModeZero(void) {
 s32 BtlSeqEnd_Enter(BtlSeqWaitCtx *ctx) {
 #ifdef PORT
     extern int Port_StoryActive(void);
+    extern int Port_AutoBattleRunning(void);
 #endif
     Battle_GetWork()->flags |= BATTLE_FLAG_DEMO;
     if (BattleResult_IsAborted()) {
@@ -2135,7 +2137,7 @@ s32 BtlSeqEnd_Enter(BtlSeqWaitCtx *ctx) {
         ctx->step = 1;
     } else if (BtlSeq_IsModeZero()
 #ifdef PORT
-               && !Port_StoryActive()
+               && !Port_StoryActive() && !Port_AutoBattleRunning() /* Round 33: no result menu in auto battles */
 #endif
     ) {
         ctx->step = 0;

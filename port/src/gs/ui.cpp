@@ -25,6 +25,7 @@
 #include "net_chat.h"
 
 extern "C" int Port_Setting(const char *name, int def);
+extern "C" int Port_AutoBattleDone(void); /* Round 33: headless.c */
 extern "C" int Port_MapProfilesAvailable(void);
 #include "mod_settings_l10n.inc"
 
@@ -2447,6 +2448,14 @@ static void mod_battle_rules_settings() {
   ImGui::SeparatorText(mod_l10n("Transformations"));
   if(ImGui::Combo(mod_l10n("Quick transformation"),&qt,qm,3)){Port_SettingSave("transform_quick",qt);Port_SettingsWrite();}
   ImGui::SetItemTooltip("%s",mod_l10n("Transform without stopping the fight: no camera close-up and nobody frozen, a moment with the form's aura and light. Automatic: dropping a form, the Kaioken, muscle power-ups, the veterans' Super Saiyajin and any form already shown in the fight (the first time keeps its animation). Always: every one except giants, Great Apes, fusions and absorptions. Never online or in replays."));}
+    /* Round 33: auto battles (port/src/headless.c) */
+ {bool on=Port_Setting("auto_battles",0)!=0;int n=Port_Setting("auto_battles_count",0);
+  ImGui::SeparatorText(es?"Peleas automáticas":"Auto battles");
+  if(ImGui::Checkbox(es?"Peleas automáticas CPU contra CPU":"CPU vs CPU auto battles",&on)){Port_SettingSave("auto_battles",on?1:0);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es?"El juego monta solo peleas al azar, una tras otra: 1 contra 1 (la mitad), por equipos y todos contra todos, con luchadores, formas, trajes, escenario y música al azar. Cada resultado queda en bt3_autobattle.log, en la carpeta del juego. Empieza al iniciar el juego o al entrar en Batalla por equipos (SELECT en el menú principal). Al desactivarlo termina la pelea en curso y vuelve a los menús.":"The game sets up random fights by itself, one after another: 1 vs 1 (half of them), teams and every one for himself, with random fighters, forms, costumes, stage and music. Each result goes to bt3_autobattle.log in the game's folder. It starts when the game starts or on entering Team Battle (SELECT on the main menu). Switching it off ends the current fight and goes back to the menus.");
+  if(ImGui::SliderInt(es?"Número de peleas (0: sin fin)":"Number of fights (0: endless)",&n,0,200)){Port_SettingSave("auto_battles_count",n);Port_SettingsWrite();}
+  if(Port_AutoBattleDone()>0)ImGui::Text(es?"Peleas hechas en esta sesión: %d":"Fights done this session: %d",Port_AutoBattleDone());
+ }
     if (ImGui::BeginTabBar("BattleRulesTabs")) {
         if (ImGui::BeginTabItem(es ? "Poder###Power" : "Power###Power")) {
             if (ImGui::BeginChild("PowerOptions")) mod_power_settings(es);

@@ -351,6 +351,47 @@ static int ms_catalog(MsView *v,int random){int i;
  if(random&&v->roster_count<MS_ROSTER){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}
 return v->roster_count;
 }
+/* Round 33: auto battles (headless.c). A random fighter of the grid: a random cell, a random costume with a model,
+   one time in three one of its forms on the select. */
+static int ms_auto_pick(MsView *v,int slot){
+ int tries,c,cost,n;
+ for(tries=0;tries<40;tries++){
+  v->cursor=Rand_Range(v->roster_count);c=v->roster[v->cursor];if(c<0)continue;
+  n=ChrTbl_WrapCostume(c,NULL);if(n>8)n=8;cost=n>1?Rand_Range(n):0;
+  if(!Port_ModSelectCostumeOk(c,cost))cost=0;
+  if(!Port_ModSelectCostumeOk(c,cost))continue;
+  if(Rand_Range(3)==0){ms_refresh_forms(v,c,cost,c);if(v->form_count>1){int f=v->forms[Rand_Range(v->form_count)],tc;if(f!=c){tc=Port_Beta8TransformCostume(c,cost,f);ChrTbl_WrapCostume(f,&tc);if(Port_ModSelectCostumeOk(f,tc)){c=f;cost=tc;}}}v->form_count=0;}
+  v->slot=slot;v->preset=0;v->pick[slot].chara=c;v->pick[slot].costume=cost;ms_items(v,c,v->pick[slot].items);return 1;
+ }
+ return 0;
+}
+/* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
+static int ms_auto_draft(MsView *v){
+ extern void Port_AutoBattleBegin(const char*);extern const char *Port_CharaName(int);
+ int kind=Rand_Range(100),sizes[4],teams,t,i,k,total=0,at;char line[480];
+ if(kind<50){teams=2;sizes[0]=sizes[1]=1;}
+ else if(kind<75){teams=2;do{sizes[0]=1+Rand_Range(3);sizes[1]=1+Rand_Range(3);}while(sizes[0]+sizes[1]<3);}
+ else{teams=3+Rand_Range(2);for(t=0;t<teams;t++)sizes[t]=1;}
+ for(t=0;t<teams;t++)total+=sizes[t];
+ v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
+ for(i=0,t=0,k=0;i<total;i++){
+  memset(&v->pick[i],0,sizeof(v->pick[i]));v->pick[i].team=t;v->pick[i].pad=-1;v->pick[i].chara=-1;
+  if(++k>=sizes[t]){t++;k=0;}
+ }
+ for(i=0;i<total;i++)if(!ms_auto_pick(v,i))return 0;
+ if(!ms_commit_draft(v))return 0;
+ if(teams>2)at=snprintf(line,sizeof(line),"todos contra todos (%d)",teams);
+ else at=snprintf(line,sizeof(line),"%d vs %d",sizes[0],sizes[1]);
+ for(t=0;t<teams&&at<(int)sizeof(line)-1;t++){
+  at+=snprintf(line+at,sizeof(line)-at," | equipo %d:",t+1);
+  for(i=0;i<total&&at<(int)sizeof(line)-1;i++)if(v->pick[i].team==t){
+   const char *name=Port_CharaName(v->pick[i].chara);
+   at+=snprintf(line+at,sizeof(line)-at," %s (%d, traje %d)",name&&name[0]?name:"?",v->pick[i].chara,v->pick[i].costume+1);
+  }
+ }
+ Port_AutoBattleBegin(line);
+ return 1;
+}
 static int ms_run(MsPick *tourOutput,int tourSize){
  sMsTourOutput=tourOutput;sMsTourSize=tourSize;
  MsView v;int i,ret=0,viewer=0,last=-1,lastCost=-1,settle=0,old=-1,oldCost=-1,quitting=0;
@@ -364,6 +405,11 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  {int fixed=sMsTourOutput?-1:ms_story_fixed(&v);if(fixed>=0)return fixed;}
  v.a=MS_Size(Port_Setting("mod_team_a",5));if(sMsTourOutput)v.mode=4;
  if(!ms_catalog(&v,1))return 0;
+ {extern int Port_AutoBattleOn(void);
+  if(!sMsTourOutput&&Port_AutoBattleOn()&&!Port_ScenarioActive()&&Port_ModesFight()!=3){
+   int k;for(k=0;k<5;k++)if(ms_auto_draft(&v))return 1;
+   fprintf(stderr,"bt3: auto battle: no valid draft\n");return 0;
+  }}
  Port_ModSelectTrace(0,v.mode,v.roster_count);
  {int p;for(p=0;p<4;p++){int team=p&1;if(Port_CoopActive()){int t,m;for(t=0;t<2;t++)for(m=0;m<10;m++)if(Port_CoopMemberPad(t,m)==p)team=t;}v.human_team[p]=team;}}
  if(sMsTourOutput){if(!ms_tour_init(&v))return 0;if(Port_TagTourConfig(2)==4&&(!ms_yamcha_catalog(&v)||!ms_yamcha_draw(&v)))return 0;Port_ModSelectPublish(&v);}
