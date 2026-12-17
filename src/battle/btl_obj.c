@@ -549,7 +549,7 @@ void BtlObj_Setup(BtlObj *obj, s32 type, BtlResSlot *res, s32 id, s32 active) {
     BtlObjMdl_Destroy(obj);
     BtlObjMdl_Create(type, obj, res);
 #ifdef PORT
-    if (type != BTL_OBJ_TYPE_CHARA && !obj->unk04) { obj->active = 0; obj->id = id; return; } /* Round 29e: model refused */
+    if (!obj->unk04) { obj->active = 0; obj->id = id; return; } /* Round 29e: model refused (round 40: fighters too, instead of the crash) */
     /* Damage-costume reloads can reuse the same object, fighter and table addresses. */
     {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
 #endif

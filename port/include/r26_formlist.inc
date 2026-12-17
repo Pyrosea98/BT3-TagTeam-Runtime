@@ -8,7 +8,6 @@ case 728:{static const int f[]={728,794,793,803,804,764};src=f;n=6;}break;
 case 729:{static const int f[]={729,730,731,732,795};src=f;n=5;}break;
 case 735:{static const int f[]={735,796,737,797,798,820};src=f;n=6;}break;
 case 755:{static const int f[]={755,756};src=f;n=2;}break;
-case 765:{static const int f[]={765,766};src=f;n=2;}break;
 case 775:{static const int f[]={775,776};src=f;n=2;}break;
 case 806:{static const int f[]={806,799,800,801,802};src=f;n=5;}break;
 case 738:{static const int f[]={738,105,106,107};src=f;n=4;}break;

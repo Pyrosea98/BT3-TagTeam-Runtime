@@ -311,6 +311,14 @@ static int mdl_valid(ObjMdl *mdl) {
 void BtlObjMdl_Init(ObjMdlObj *obj) {
     BtlObj_BindTables(obj);
 #ifdef PORT
+    /* Round 40: a model whose file or textures were left out (an entry past the end of a damaged file, e.g. Future
+       Yajirobe's healing in two auto battles) binds no header; building it read model->flags at NULL (BtlObj_InitFlags). */
+    if (obj->mdl.file == NULL || obj->mdl.texFile == NULL) {
+        static int saidNull;
+        if (saidNull < 20) { saidNull++; fprintf(stderr, "bt3: model refused: no file or no textures (type %d, file %p, textures %p)\n", (int)obj->type, (void *)obj->mdl.file, (void *)obj->mdl.texFile); }
+        obj->mdl.file = NULL;
+        return;
+    }
     if (obj->type != 0 && !mdl_valid(&obj->mdl)) {
         static int said;
         if (said < 20) { said++; fprintf(stderr, "bt3: effect model refused: its mesh data runs off readable memory (type %d, file %p)\n", (int)obj->type, (void *)obj->mdl.file); }

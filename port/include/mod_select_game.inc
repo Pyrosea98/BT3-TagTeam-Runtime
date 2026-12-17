@@ -363,6 +363,7 @@ static int ms_auto_pick(MsView *v,int slot){
   if(!Port_ModSelectCostumeOk(c,cost))cost=0;
   if(!Port_ModSelectCostumeOk(c,cost))continue;
   if(Rand_Range(3)==0){ms_refresh_forms(v,c,cost,c);if(v->form_count>1){int f=v->forms[Rand_Range(v->form_count)],tc;if(f!=c){tc=Port_Beta8TransformCostume(c,cost,f);ChrTbl_WrapCostume(f,&tc);if(Port_ModSelectCostumeOk(f,tc)){c=f;cost=tc;}}}v->form_count=0;}
+  {int j,dup=0;for(j=0;j<slot;j++)if(v->pick[j].chara==c)dup=1;if(dup)continue;} /* round 40: no fighter twice in one fight */
   v->slot=slot;v->preset=0;v->pick[slot].chara=c;v->pick[slot].costume=cost;ms_items(v,c,v->pick[slot].items);return 1;
  }
  return 0;

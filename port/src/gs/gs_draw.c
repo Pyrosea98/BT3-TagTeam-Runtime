@@ -4563,8 +4563,8 @@ static void tex_choke(uint64_t endNs){
     static int run,on=-1;static unsigned lastAt;unsigned keep,i,n,before;
     if(on<0)on=Port_Setting("gpu_choke_sweep",1);
     if(!on)return;
-    run=endNs>100000000ull?run+1:0;
-    if(run<3||(lastAt&&gGsFrame-lastAt<300))return;
+    run=endNs>80000000ull?run+1:0; /* round 40: 2 frames over 80 ms (was 3 over 100: the driver fell right after) */
+    if(run<2||(lastAt&&gGsFrame-lastAt<300))return;
     run=0;lastAt=gGsFrame?gGsFrame:1;keep=gGsFrame>60?gGsFrame-60:0;before=(unsigned)(sTexBytes>>20);
     for(n=0,i=0;i<(unsigned)gsTexCount;i++){if(sTex[i].last>=keep)sTex[n++]=sTex[i];else{sTexBytes-=sTex[i].bytes;sBackend->texDestroy(sTex[i].tex);}}
     i=(unsigned)gsTexCount-n;gsTexCount=(int)n;sLast=NULL;memset(sTexBucket,0,sizeof(sTexBucket));
@@ -4572,6 +4572,12 @@ static void tex_choke(uint64_t endNs){
         while(sTexBucket[h]!=0)h=(h+1)&(TEX_BUCKETS-1);sTexBucket[h]=(uint16_t)(n+1);}
     fprintf(stderr,"bt3: the graphics card takes %.0f ms per frame: %u textures not drawn for 2 s freed (%u MB -> %u MB)\n",
             (double)endNs/1e6,i,before,(unsigned)(sTexBytes>>20));
+    /* Round 40: the card choked at this size (633 MB on the select, then nvoglv64.dll fell, twice): from now on, and in
+       the next runs (saved), the cache's budget stays at three quarters of it, so the select never climbs back there. */
+    {int want=(int)(before*3/4);if(want<256)want=256;
+     if(sTexBudgetMb<0)sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);
+     if(before>=320&&(sTexBudgetMb==0||sTexBudgetMb>want)){sTexBudgetMb=want;Port_SettingSave("gpu_texture_budget_mb",want);
+      fprintf(stderr,"bt3: texture budget lowered to %d MB (the card choked at %u MB)\n",want,before);}}
 }
 void GsGpu_FrameEnd(void) {
     terrain_prof_frame();

@@ -130,6 +130,7 @@ int Port_AutoBattleOn(void) {
 }
 int Port_AutoBattleRunning(void) { return sAbPending; }
 int Port_AutoBattleDone(void) { return sAbNum; }
+static void ab_pending_flush(void); static void ab_pending_write(const char *line); /* round 40 */
 void Port_AutoBattleBegin(const char *lineup) {
     sAbPending = 1;
     sAbNum++;
@@ -138,6 +139,11 @@ void Port_AutoBattleBegin(const char *lineup) {
     sAbStart = time(NULL);
     snprintf(sAbLine, sizeof(sAbLine), "%s", lineup);
     fprintf(stderr, "bt3: auto battle %d: %s\n", sAbNum, lineup);
+    {time_t now = time(NULL); char when[32], line[520];
+     if (sAbNum == 1) ab_pending_flush();
+     strftime(when, sizeof(when), "%Y-%m-%d %H:%M", localtime(&now));
+     snprintf(line, sizeof(line), "%s | %s", when, lineup);
+     ab_pending_write(line);}
 }
 int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
     if (!sAbPending || sAbStuck) return 0;
@@ -152,6 +158,45 @@ int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
 void Port_ModelEntryBad(int id, int entry, unsigned off, int size) {
     fprintf(stderr, "bt3: model file %d: entry %d points past the file (0x%X of 0x%X bytes): left out\n", id, entry, off, size);
 }
+/* Round 40: every run of the game began the same series (Magenta vs Babidi, then Zoire vs XXI): the game seeds its
+   generators the same way at start-up (Rand_Init). Auto battles reseed them once per run from the clock, the run
+   counter (saved) and an address, so fighters, costumes, forms, stage and song are really random each time. */
+static void ab_seed_once(void) {
+    extern void Rand_SeedByArray(unsigned *key, int keyLen);
+    static int done;
+    unsigned key[4];
+    int runs;
+    if (done) return;
+    done = 1;
+    runs = Port_Setting("auto_battles_runs", 0) + 1;
+    Port_SettingSave("auto_battles_runs", runs);
+    key[0] = (unsigned)time(NULL);
+    key[1] = (unsigned)clock() * 2654435761u ^ (unsigned)runs * 40503u;
+    key[2] = (unsigned)(size_t)&key ^ (unsigned)((size_t)&key >> 32);
+    key[3] = (unsigned)runs * 2246822519u ^ 0x9E3779B9u;
+    Rand_SeedByArray(key, 4);
+    fprintf(stderr, "bt3: auto battles: random draw reseeded (run %d)\n", runs);
+}
+/* Round 40: a fight that never reached its result (the game crashed or was closed) is written on the next run,
+   from the marker left when it began. */
+static void ab_pending_write(const char *line) {
+    FILE *f = fopen("bt3_autobattle_pending.txt", "wb");
+    if (f != NULL) { fputs(line, f); fclose(f); }
+}
+static void ab_pending_flush(void) {
+    char line[520];
+    size_t n;
+    FILE *f = fopen("bt3_autobattle_pending.txt", "rb");
+    if (f == NULL) return;
+    n = fread(line, 1, sizeof(line) - 1, f);
+    fclose(f);
+    line[n] = 0;
+    remove("bt3_autobattle_pending.txt");
+    if (n == 0) return;
+    f = fopen("bt3_autobattle.log", "ab");
+    if (f != NULL) { fprintf(f, "#? %s | SIN RESULTADO: el juego se cerro o fallo durante esta pelea\n", line); fclose(f); }
+    fprintf(stderr, "bt3: auto battle: the last run ended during: %s\n", line);
+}
 static void ab_finish(void) {
     extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
     extern int BattleResult_IsAborted(void), BattleResult_HasWinner(void), BattleResult_GetWinnerSide(void);
@@ -163,6 +208,7 @@ static void ab_finish(void) {
 
     if (!sAbPending) return;
     sAbPending = 0;
+    remove("bt3_autobattle_pending.txt");
     now = time(NULL);
     secs = (int)(now - sAbStart);
     strftime(when, sizeof(when), "%Y-%m-%d %H:%M", localtime(&now));
@@ -172,7 +218,7 @@ static void ab_finish(void) {
     else winner = BattleResult_HasWinner() ? BattleResult_GetWinnerSide() : -1;
     if (winner == -3) snprintf(result, sizeof(result), "ATASCADA (15 min sin acabar, parada)");
     else if (winner == -2) snprintf(result, sizeof(result), "abandonada");
-    else if (winner < 0) snprintf(result, sizeof(result), "empate");
+    else if (winner < 0) snprintf(result, sizeof(result), secs < 45 ? "empate (saltada o sin resultado)" : "empate");
     else snprintf(result, sizeof(result), "gana el equipo %d%s", winner + 1,
                   BattleResult_IsKo() ? " por KO" : BattleResult_IsTimeUp() ? " por tiempo" : "");
     f = fopen("bt3_autobattle.log", "ab");
@@ -214,6 +260,7 @@ int __wrap_Progress_Main(int arg) {
             gProgress->mode = Port_ModesChoosePlayers(0, 1);
             *(int *)((char *)gProgress + 0x620) = 0;
             *(int *)((char *)gProgress + 0x624) = 1;
+            ab_seed_once();
         }
         /* Private selector acceptance fixture, like the Story probe. The normal
          * launcher explicitly clears this variable. Keep real catalog/UI code. */

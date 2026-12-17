@@ -145,6 +145,7 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
     const SuperExpCharInfo *info = sx_find(chara);
     int c, k, base;
     if (info == NULL || chara == 598) return -1;
+    if (kind != 0 && (chara == 549 || chara == 556)) chara = (chara == 549) ? 556 : 549; /* round 40: Trunks (DBS) SSJ2 and SSJ2 (Full Power) swap their HUD, miniature and select pictures (models unchanged) */
     c = (costume >= 0 && costume < info->costumes) ? costume : 0;
     if ((chara == 549 || chara == 550 || chara == 556) && c >= 4 && c <= 6) {
         c = (c == 4) ? 0 : (c == 5) ? 2 : 3;

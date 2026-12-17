@@ -143,7 +143,6 @@ case 757:*family=733;*tier=0;return;
 case 758:*family=734;*tier=0;return;
 case 763:*family=739;*tier=0;return;
 case 765:*family=741;*tier=0;return;
-case 766:*family=741;*tier=1;return;
 case 773:*family=749;*tier=0;return;
 case 774:*family=750;*tier=0;return;
 case 775:*family=751;*tier=0;return;
