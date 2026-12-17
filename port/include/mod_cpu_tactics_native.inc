@@ -2326,9 +2326,10 @@ static void ct_r28_watch(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int now=ct_now(),max=ct_read(g,4),n=BtlChar_GetCount(),k,nearN=0;
  if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;}
  s->stBand=ct_band(i);
- if(s->stLastHp>g->health&&max>0)s->stTaken+=(int)((long long)(s->stLastHp-g->health)*1000/max);
- s->stLastHp=g->health;
+ /* Round 34: a form change rescales the health: not damage taken (the report said 1453%) */
  if(m->chara!=s->stLastChara){s->stForms++;s->stLastChara=m->chara;}
+ else if(s->stLastHp>g->health&&max>0)s->stTaken+=(int)((long long)(s->stLastHp-g->health)*1000/max);
+ s->stLastHp=g->health;
  if(s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *e=BtlChar_Get(s->tgt);BtlActJGauge *eg=e?BtlMember_GetActiveGauge(e):0;
   if(eg){int emax=ct_read(eg,4),a=BtlAct_GetCurrent(c);
    if(s->stLastTgt==s->tgt+1&&s->stLastEHp>eg->health&&emax>0&&((s->d<=16.0f&&(ct_melee_act(a)||s->cbStep<s->cbN))||BtlAct_IsTechniqueId(a)||s->supAt))
@@ -2564,6 +2565,10 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
   for(k=0;k<8;k++){cbT+=s->cbTry[k];cbO+=s->cbOk[k];}
   if(!any++)fprintf(stderr,"bt3: cpu report: ---- end of fight (Round 28) ----\n");
   nm=Port_CharaName(s->stLastChara);
+  /* Round 34: the blow that ends a fighter comes after its last watch: counted here, with the health left */
+  {BtlActJChr *rc=i<BtlChar_GetCount()?BtlChar_Get(i):0;BtlActJGauge *rg=rc?BtlMember_GetActiveGauge(rc):0;int rmax=rg?ct_read(rg,4):0;
+   if(rg&&rmax>0){if(s->stLastHp>rg->health)s->stTaken+=(int)((long long)(s->stLastHp-rg->health)*1000/rmax);s->stLastHp=rg->health;
+    fprintf(stderr,"bt3: cpu report: actor%d health left %d%%\n",i,(int)((long long)(rg->health>0?rg->health:0)*100/rmax));}}
   fprintf(stderr,"bt3: cpu report: actor%d %s [%s, band %d] dealt ~%d.%d%% taken %d.%d%% | combos %d/%d | Blast 2 slot1 %d/%d slot2 %d/%d | Ultimate %d/%d | Blast 1 slot1 %d slot2 %d | ki volleys %d | reads %d (low ki %d) | cornered %d | forms %d | retargets %d | waited %d | ki recharged %d cut %d | step-ins %d | siege %d awakens %d exits %d | tank-skips %d | gap-evades %d clean %d | learn-skips %d | armour-respect %d | step-downs %d\n",
    i,nm?nm:"?",ct_profile_name(s->trait),s->stBand,s->stDealt/10,s->stDealt%10,s->stTaken/10,s->stTaken%10,cbO,cbT,s->supOk[2],s->supTry[2],s->supOk[1],s->supTry[1],s->supOk[0],s->supTry[0],
    s->b1Use[0],s->b1Use[1],s->stVol,s->stReads,s->stLowKi,s->stCorner,s->stForms,s->stRetarget,s->stTok,s->stKiOk,s->stKiCut,s->stEngage,s->stSiege,s->stAwake,s->stExit,s->stTank,s->stGapEv,s->stEvClean,s->stLearnSkip,s->stRespect,sCpuTactics[i].stepDowns);}}

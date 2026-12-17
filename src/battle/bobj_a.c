@@ -2492,6 +2492,21 @@ s32 BtlObj_GetEyeFrame(BObj *obj) {
 void *BObjFile_GetEntry(BObjFile *file, s32 n) {
     u32 *buf = file->buf;
 
+#ifdef PORT
+    /* Round 34: a damaged mod model whose table points past its own file (the auto battles' crash in
+       Res_RelocateOffsets): the entry is left out and said once, instead of reading outside the file. */
+    if (file->size > 0 && (u32)(n + 2) * 4u <= (u32)file->size && buf[n + 1] != buf[n] && (buf[n] >> 2 << 2) >= (u32)file->size) {
+        extern void Port_ModelEntryBad(int id, int entry, unsigned off, int size); /* port/src/headless.c */
+        static int said[16], saidN;
+        int k, seen = 0;
+        for (k = 0; k < saidN; k++) seen |= said[k] == file->id;
+        if (!seen) {
+            if (saidN < 16) said[saidN++] = file->id;
+            Port_ModelEntryBad(file->id, n, buf[n], file->size);
+        }
+        return NULL;
+    }
+#endif
     if (buf[n + 1] != buf[n]) {
         return (u8 *)buf + (buf[n] >> 2 << 2);
     }

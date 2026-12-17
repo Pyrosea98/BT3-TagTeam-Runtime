@@ -365,6 +365,21 @@ static int ms_auto_pick(MsView *v,int slot){
  }
  return 0;
 }
+/* Round 34: balanced draws. A fighter whose power is close to `ref` (the first one drawn): of up to 25 draws the one
+   with the smallest ratio, at once when within 3 times. */
+static int ms_auto_pick_near(MsView *v,int slot,long long ref){
+ extern long long Port_CharaPowerValue(int,int);
+ int k,bc=-1,bk=0,bi[8];double best=1e300;
+ for(k=0;k<25;k++){long long p;double r;
+  if(!ms_auto_pick(v,slot))break;
+  p=Port_CharaPowerValue(v->pick[slot].chara,v->pick[slot].costume);if(p<=0||ref<=0)return 1;
+  r=p>ref?(double)p/(double)ref:(double)ref/(double)p;
+  if(r<best){best=r;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
+  if(r<=3.0)return 1;
+ }
+ if(bc<0)return 0;
+ v->pick[slot].chara=bc;v->pick[slot].costume=bk;memcpy(v->pick[slot].items,bi,sizeof(bi));return 1;
+}
 /* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
 static int ms_auto_draft(MsView *v){
  extern void Port_AutoBattleBegin(const char*);extern const char *Port_CharaName(int);
@@ -378,10 +393,15 @@ static int ms_auto_draft(MsView *v){
   memset(&v->pick[i],0,sizeof(v->pick[i]));v->pick[i].team=t;v->pick[i].pad=-1;v->pick[i].chara=-1;
   if(++k>=sizes[t]){t++;k=0;}
  }
- for(i=0;i<total;i++)if(!ms_auto_pick(v,i))return 0;
+ {extern long long Port_CharaPowerValue(int,int);int fair=Rand_Range(100)<80;long long ref;
+  if(!ms_auto_pick(v,0))return 0;
+  ref=Port_CharaPowerValue(v->pick[0].chara,v->pick[0].costume);
+  for(i=1;i<total;i++)if(!(fair?ms_auto_pick_near(v,i,ref):ms_auto_pick(v,i)))return 0;
+  kind=fair;}
  if(!ms_commit_draft(v))return 0;
  if(teams>2)at=snprintf(line,sizeof(line),"todos contra todos (%d)",teams);
  else at=snprintf(line,sizeof(line),"%d vs %d",sizes[0],sizes[1]);
+ if(at<(int)sizeof(line)-1)at+=snprintf(line+at,sizeof(line)-at,"%s",kind?" (igualada)":" (al azar)");
  for(t=0;t<teams&&at<(int)sizeof(line)-1;t++){
   at+=snprintf(line+at,sizeof(line)-at," | equipo %d:",t+1);
   for(i=0;i<total&&at<(int)sizeof(line)-1;i++)if(v->pick[i].team==t){

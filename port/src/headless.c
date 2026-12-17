@@ -148,6 +148,10 @@ int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
     }
     return 0;
 }
+/* Round 34: a model file whose table points past its end (src/battle/bobj_a.c leaves the entry out) */
+void Port_ModelEntryBad(int id, int entry, unsigned off, int size) {
+    fprintf(stderr, "bt3: model file %d: entry %d points past the file (0x%X of 0x%X bytes): left out\n", id, entry, off, size);
+}
 static void ab_finish(void) {
     extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
     extern int BattleResult_IsAborted(void), BattleResult_HasWinner(void), BattleResult_GetWinnerSide(void);
