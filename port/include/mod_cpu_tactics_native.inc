@@ -19,7 +19,7 @@ static int ct_r29_stepdown(int,int,int,int);static int ct_r29_tank(int,int,int);
 static int ct_r29_learn_skip(int);static void ct_r29_learn_start(int);static int ct_r29_armor(int,int);static int ct_r29_super_ok(int,int);static float ct_dist_ab(int,int);static void ct_r29_evaded(int,BtlActJGauge*);static int ct_r29b_busy(int,int);static int ct_r29b_ghost_rival(int); /* Round 29 */
 static int sLrTry[8]={7,7,3,0,0,0,0,0},sLrOk[8]={5,2,0,0,0,0,0,0},sSupTgtAt[CT_N],sSupTgtBy[CT_N]; /* Round 29: combo success by rival action (priors from the 28c logs); last Blast 2 per target */
 extern int Port_IsEnemy(int,int);
-typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount,staminaHold,stepDowns;} CpuTacticsState;
+typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int target,formAge,formChara,lastBaseSlot,reverts;unsigned triedSlot;int failDest,failFrom,failCount,staminaHold,stepDowns,stHoldSaid;} CpuTacticsState; /* stHoldSaid: round 31d */
 static CpuTacticsState sCpuTactics[CT_N];
 static unsigned sCpuPolicyLogged;
 static int sCpuLastFuseRes[CT_N],sCpuLastFuseAge[CT_N]; /* last fusion result + 1 (0: none), and when */
@@ -169,6 +169,7 @@ typedef struct CtBrain{
  int b1SlotCd[2],b1Use[2],b1Last,supLast;
  int kiTryAt,kiTryKi,stKiOk,stKiCut,engageCd,boostAt,lastPick,mpSaid,stEngage; /* Round 28c */ /* Round 28b: both Blast 1 slots and both Blast 2 used in turn */
  int stBand,stTaken,stDealt,stB1,stVol,stReads,stLowKi,stCorner,stForms,stRetarget,stTok,stLastHp,stLastEHp,stLastTgt,stLastChara;
+
  int sgSince,sgLast,sgOn,sgAwakeCd,sgArmorUntil,sgVanish,sgSaid,sgHitAt[CT_N],stSiege,stAwake,stExit,stTank,stGapEv,stEvClean,stLearnSkip,stRespect,
      evWinAt,evWinN,evRun,evLastAt,evPendAt,evPendHp,lrBucket; /* Round 29: siege, tank mode, power-gap evasion, combo learning */
 } CtBrain;
@@ -1469,6 +1470,14 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
      pw=Port_CharaPowerValue(dest,m->costume);
      if(pw>0&&curPow>0&&pw<curPow&&pw>pickPow){pickPow=pw;pick=k;pickDest=dest;}
     }
+    /* Round 31d (logs: Vegeta Majin SSJ2 622 -> base 620 at 17% stamina, no SSJ slot between, then straight back to
+       SSJ2 at 13% health): a drop that skips a tier to a form the rival out-powers only wastes the next climb. Hold
+       the form instead (the exhaustion collapse still comes if the stamina runs out). */
+    if(pick>=0&&!(family>0&&tier>=2)){}
+    else if(pick>=0){int pf,pt;ct_tier(pickDest,&pf,&pt);
+     if(pf==family&&pt>=0&&pt<tier-1&&Port_CharaPowerValue(pickDest,m->costume)<threatPow){
+      if(!s->stHoldSaid){s->stHoldSaid=1;fprintf(stderr,"bt3: cpu stamina: actor%d holds %d (stamina %d): the only drop, %d, is %d tiers down and weaker than the rival\n",who,current,st,pickDest,tier-pt);}
+      pick=-1;}}
     if(pick>=0){
      sCpuChain[who]=0;s->formAge=0;s->staminaHold=s->age+(450<<(s->stepDowns<2?s->stepDowns:2));if(s->stepDowns<8)s->stepDowns++;
      /* Round 18: 15 s to recover before climbing again. Round 27an: 30 s, then 60 s after each further step-down
