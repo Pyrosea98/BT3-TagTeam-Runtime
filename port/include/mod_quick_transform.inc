@@ -19,7 +19,8 @@ extern long long Port_CharaPowerValue(int chara,int costume);
 #define QT_N 16
 static unsigned char sQtSeen[QT_N][128];
 static int sQtPend[QT_N],sQtActive[QT_N],sQtSaid;
-static void qt_reset(void){int i,j;for(i=0;i<QT_N;i++){sQtPend[i]=sQtActive[i]=0;for(j=0;j<128;j++)sQtSeen[i][j]=0;}sQtSaid=0;}
+static int sQtReq[QT_N],sQtReqChara[QT_N],sQtOrphanFrames[QT_N];
+static void qt_reset(void){int i,j;for(i=0;i<QT_N;i++){sQtPend[i]=sQtActive[i]=0;sQtReq[i]=sQtOrphanFrames[i]=0;for(j=0;j<128;j++)sQtSeen[i][j]=0;}sQtSaid=0;}
 static void qt_mark(int p,int ch){if(p>=0&&p<QT_N&&ch>=0&&ch<1024)sQtSeen[p][ch>>3]|=(unsigned char)(1u<<(ch&7));}
 static int qt_seen(int p,int ch){return p>=0&&p<QT_N&&ch>=0&&ch<1024&&(sQtSeen[p][ch>>3]&(1u<<(ch&7)))!=0;}
 static int qt_has(int ch,const char *key){
@@ -89,5 +90,28 @@ void Port_QuickTransformEnd(void *actor){BtlActJChr *c=(BtlActJChr*)actor;int p=
  if(p>=0&&p<QT_N){sQtActive[p]=0;if(c)qt_mark(p,BtlMember_GetActive(c)?BtlMember_GetActive(c)->chara:-1);}}
 /* btl_char_mgr.c (Port_FormPresentationOwner): a quick transformation presents nothing, so nobody waits for it. */
 int Port_QuickTransformActive(int player){return player>=0&&player<QT_N&&(sQtActive[player]||sQtPend[player]);}
+/* Round 31c: a quick transformation in progress (its model may still be loading): nothing may queue over it. The
+   CPU's pending retry re-queued and restarted Vegeta's 35->36 every 15 frames while the model loaded, seven times,
+   and left him in the T pose. */
+int Port_QuickTransformRunning(int player){return player>=0&&player<QT_N&&sQtActive[player];}
 int Port_QuickTransformPending(int player){return player>=0&&player<QT_N&&sQtPend[player];}
+/* Round 31c: the model request of a quick transformation, until its reveal retires it. A restarted action had left
+   extra requests in the change queue that nobody acknowledged: the queue waited on them forever, with the battle
+   time stopped (the fight frozen, Goku in the T pose behind Vegeta's). Now one request per quick transformation, and
+   one left behind by an action that ended before its reveal is retired by the queue (btl_char_ctl_b.c). */
+/* btl_act_h_b.c: 1 = request the model now (none of this fighter's is still in the queue) */
+int Port_QuickTransformRequest(int player,int chara){
+ if(player<0||player>=QT_N)return 1;
+ if(sQtReq[player]&&sQtReqChara[player]==chara)return 0; /* the earlier one is still queued: wait for it */
+ sQtReq[player]=1;sQtReqChara[player]=chara;sQtOrphanFrames[player]=0;return 1;}
+void Port_QuickTransformRevealed(int player){if(player>=0&&player<QT_N)sQtReq[player]=0;}
+/* btl_char_ctl_b.c (BtlChange_Update), once per frame with the request being served: 1 = it is a quick
+   transformation's request whose action is gone (10 frames loaded with no quick transformation running): retire it. */
+int Port_QuickTransformOrphan(int player,int chara,int loaded){
+ if(player<0||player>=QT_N||!sQtReq[player]||sQtReqChara[player]!=chara)return 0;
+ if(sQtActive[player]||!loaded){sQtOrphanFrames[player]=0;return 0;}
+ if(++sQtOrphanFrames[player]<10)return 0;
+ sQtReq[player]=0;sQtOrphanFrames[player]=0;
+ fprintf(stderr,"bt3: quick transform: actor%d's model request %d had no action left: retired\n",player,chara);
+ return 1;}
 #endif

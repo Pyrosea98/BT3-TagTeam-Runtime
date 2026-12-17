@@ -777,14 +777,18 @@ static void BtlAct_QuickPresent(BtlActHChr *chr, s32 phase) {
         BtlEvent_Raise(chr->player, 0x20);
         chr->work[10] = 0;
         chr->work[11] = 0;
+        chr->holdAction = 1; /* round 31c: held from the first frame, like the flags set while it runs */
     }
     if (phase == 1) {
         chr->work[10]++;
         if (chr->actionFrame == 1) {
+            extern int Port_QuickTransformRequest(int player, int chara);
             BtlCharSnd_PlayCommon(chr, 0x54);
             BtlChar_SetFxBit(chr, 0);
-            BtlChange_RequestChara(chr->player, chr->form.chara, chr->form.costume, chr->form.variant,
-                                   chr->form.animChara, chr->form.unk1C, chr->form.voiceChara);
+            if (Port_QuickTransformRequest(chr->player, chr->form.chara)) {
+                BtlChange_RequestChara(chr->player, chr->form.chara, chr->form.costume, chr->form.variant,
+                                       chr->form.animChara, chr->form.unk1C, chr->form.voiceChara);
+            }
         }
         switch (BtlAnim_GetId(chr)) {
         case 0x177:
@@ -807,6 +811,7 @@ static void BtlAct_QuickPresent(BtlActHChr *chr, s32 phase) {
                 extern void Port_FormShowLog(int player, int frames, int fast);
                 Port_FormShowLog(chr->player, chr->work[10], 2);
                 chr->work[11] = chr->work[10];
+                {extern void Port_QuickTransformRevealed(int player);Port_QuickTransformRevealed(chr->player);}
                 BtlChange_SetDone(chr->player);
                 BtlChar_SetFlag(chr, 0xF5);
                 BtlChar_SetFlag(chr, 0x55);

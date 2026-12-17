@@ -688,7 +688,9 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   static int sPendTries[CT_N];
   if(ps->failCount>0&&ps->failFrom!=cur){ps->failCount=0;ps->failFrom=-1;}
   if(!ps->failCount)sPendTries[i]=0;
-  if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)){int k;
+  /* Round 31c: never while a transformation is already running (0xEC..0xF0): restarting it orphans its model load */
+  if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)
+     &&!(BtlAct_GetCurrent(c)>=0xEC&&BtlAct_GetCurrent(c)<=0xF0)&&!Port_QuickTransformRunning(i)){int k;
    for(k=0;k<4;k++){int d=Port_Beta8FormSlotTargetForCostume(cur,BtlMember_GetActive(c)->costume,k,BtlParam_GetSlotId(c,k));
     /* Round 27ap (logged: 142->143 started 13 times, never landing): six starts, then a 10 s back-off. */
     if(d==ps->failDest&&sPendTries[i]>=6){ps->failCount=0;ps->failFrom=-1;sPendTries[i]=0;ps->nextTransform=ps->age+300;
