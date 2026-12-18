@@ -1200,6 +1200,16 @@ s32 BtlAct_CanUseSkill(BtlActJChr *chr, u32 slot) {
     if (!BtlMember_HasBlast(chr, BtlSkill_GetBlastCost(chr, slot))) {
         return 0;
     }
+#ifdef PORT
+    if (slot == 0 && chr->player >= 0) { /* Round 53: a CPU regenerator keeps the bars of its regeneration */
+        extern int Port_CpuRegenReserve(int), Port_TargetHuman(int);
+        int keep = Port_TargetHuman(chr->player) ? 0 : Port_CpuRegenReserve(chr->player);
+
+        if (keep > 0 && !BtlMember_HasBlast(chr, BtlSkill_GetBlastCost(chr, slot) + keep)) {
+            return 0;
+        }
+    }
+#endif
     if ((flags & 0x10) && BtlMember_GetActiveGauge(chr)->skillLock[slot] > 0) {
         return 0;
     }

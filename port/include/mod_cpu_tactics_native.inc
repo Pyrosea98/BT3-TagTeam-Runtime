@@ -173,6 +173,7 @@ typedef struct CtBrain{
  int r42Chara,r42BaseST[3],r42BaseSO[3],r42BaseCT[8],r42BaseCO[8]; /* Round 42: learning per character */
  int r44MpSaid,r44RingCd,r44RingSaid,r44GrabSaid,r44SupMissAt; /* Round 44a */
  int r41NoReach,r41KiStuck,r41IdleAt,r41IdleSaid,r41IdleN,r41Dash;float r41Pos[3]; /* Round 41: ultimate out of reach, idle watch */
+ int r53TradeSaid; /* Round 53: routes held back from a trade (log cap) */
  int stBand,stTaken,stDealt,stB1,stVol,stReads,stLowKi,stCorner,stForms,stRetarget,stTok,stLastHp,stLastEHp,stLastTgt,stLastChara;
 
  int sgSince,sgLast,sgOn,sgAwakeCd,sgArmorUntil,sgVanish,sgSaid,sgHitAt[CT_N],stSiege,stAwake,stExit,stTank,stGapEv,stEvClean,stLearnSkip,stRespect,
@@ -532,12 +533,18 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  static const int use[5]={0,0,35,60,75};
  CtBrain *s=&sCtB[who];int band=ct_band(who),md=ct_md(who),w[8]={0,0,0,0,0,0,0,0},k,sum=0,r,rushN,tgtGiant,selfGiant;
  if(!ct_r28_may_melee(who))return 0; /* Round 28: attack tokens */
+ /* Round 52/53 (r51 logs: 40 routes dropped at step 1, most with the rival rushing too, action 0x44, or in 0x12E):
+    a route is not begun into a trade. A rival that is attacking and not reeling is left to the game's own rush /
+    guard; the route starts on the next opening. Forced routes (punish windows) are not held back. */
+ if(!s->cbForce&&band>=2&&s->sensed&&!ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)&&(ct_melee_act(s->eAct)||s->eAct==0x44||s->eAct==0x12E)){
+  if(s->r53TradeSaid<6){s->r53TradeSaid++;fprintf(stderr,"bt3: cpu combo: actor%d holds its route: rival is attacking (action 0x%X)\n",who,s->eAct);}
+  return 0;}
  if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,md?use[4]:use[band])))return 0;
  if(!s->cbForce&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
  w[0]=40;
- if(band>=3){w[5]=25;w[4]=15;if(!selfGiant){w[2]=20;w[3]=15;}}
+ if(band>=3){w[5]=12;w[4]=15;if(!selfGiant){w[2]=20;w[3]=15;}} /* Round 53: second rush 25 -> 12 (0 of 19 landed) */
  if(md&&ki>=30000)w[1]=25;
  /* Round 27an: the longer pro strings: two launchers / a smash chased into a technique, and on Very Hard a full
     string ending in a Blast 2. */
@@ -547,6 +554,8 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  /* Round 42 (competitive play): a rival guarding face on blocks plain rushes and launchers; a fully charged smash
     or Heavy Finish crushes the guard. Turned away it cannot guard: every route is open (and hits ~20% harder). */
  if(s->sensed&&s->eAct==0x38&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;}
+ /* Round 53: a rival turned away takes ~20% more and cannot guard: the long routes that end in a Blast 2 */
+ if(s->sensed&&s->backSeen){w[0]+=15;if(ki>=30000)w[1]+=30;if(band>=3)w[7]+=15;}
  for(k=0;k<8;k++){
   if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
   {int tot=0,q;for(q=0;q<8;q++)tot+=s->cbTry[q];w[k]=w[k]*(20+ct_ucb((int)s->cbOk[k],(int)s->cbTry[k],tot))/100;} /* Round 44b: UCB1 (was the plain success rate after 4 tries) */
@@ -611,7 +620,10 @@ static int ct_super(BtlActJChr *c,int who,int ult){
      the ki to defend; and the one that has been landing this fight. */
   sc=k==0?30:0; /* Round 28b: no fixed preference between the two Blast 2 */
   if(k>0&&s->supLast==k+1)sc-=12; /* and the one just used gives way to the other */
-  if(s->sensed){if(rush)sc+=s->d<=12.0f?15:0;else if(s->d>25.0f)sc+=10;}
+  if(s->sensed){if(rush)sc+=s->d<=12.0f?15:0;else if(s->d>25.0f)sc+=10;
+   /* Round 53 (r51 logs: Blast 2 8 of 21): a beam from inside the step-in barrier at a rival that is not reeling
+      or down mostly whiffs; it gives way to a rush technique or waits for the distance. */
+   if(!rush&&s->d<7.0f&&!ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)&&!s->backSeen){if(ct_band(who)>=3&&!BtlChar_TestFlag(c,6))continue;sc-=25;}}
   {BtlActJGauge *gg=BtlMember_GetActiveGauge(c);int cost=BtlSuper_GetKiCost(c,a[k]),ki=gg?ct_read(gg,12):0;
    if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE){if(k>0&&ct_band(who)>=2&&!BtlChar_TestFlag(c,6))continue;sc-=15;}} /* Round 28: never empty the defence's ki on a Blast 2 */
   {int tot=(int)s->supTry[0]+(int)s->supTry[1]+(int)s->supTry[2];sc+=(ct_ucb((int)s->supOk[k],(int)s->supTry[k],tot)-60)*2/5;} /* Round 44b: UCB1 */

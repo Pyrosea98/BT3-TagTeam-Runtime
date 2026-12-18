@@ -37,6 +37,7 @@ static int sSpecialHitBy[EXH_N];
 static int sUeEgo[EXH_N], sUeLastMilestone[EXH_N];
 static int sBlackZenkai[EXH_N], sBlackLastMilestone[EXH_N];
 static int sSkillRegenLeft[EXH_N], sSkillRegenPerTick[EXH_N], sSkillRegenAcc[EXH_N], sSkillRegenKiEnd[EXH_N];
+static int sSkillRegenUses[EXH_N]; /* round 53: regenerations used this fight (the CPU: at most 2) */
 static int sGohanRageTicks[EXH_N], sGohanRageAtkPct[EXH_N], sGohanRageSuperPct[EXH_N], sGohanRageKi[EXH_N];
 static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
@@ -1010,6 +1011,7 @@ void Port_FormExhaustionReset(void) {
         sSkillRegenPerTick[i] = 0;
         sSkillRegenAcc[i] = 0;
         sSkillRegenKiEnd[i] = 0;
+        sSkillRegenUses[i] = 0;
         sGohanRageTicks[i] = 0;
         sGohanRageAtkPct[i] = 0;
         sGohanRageSuperPct[i] = 0;
@@ -1434,7 +1436,10 @@ void Port_OnSkillApply(void *chrPtr, int slot) {
             sSkillRegenPerTick[p] = (int)(((long long)maxHp * pct) / 100);
             sSkillRegenAcc[p] = 0;
             sSkillRegenKiEnd[p] = kiEnd;
-            battle_log("SKILL-REGEN actor=%d chara=%d pct=%d cost=%d", p, m->chara, pct, cost);
+            sSkillRegenUses[p]++;
+            /* round 53: rebuilding the body eases the Kaioken's strain by 30% (never all of it) */
+            if (sKkTens[p] > 0) sKkTens[p] -= sKkTens[p] * 30 / 100;
+            battle_log("SKILL-REGEN actor=%d chara=%d pct=%d cost=%d use=%d", p, m->chara, pct, cost, sSkillRegenUses[p]);
         }
         return;
     }
@@ -1456,7 +1461,23 @@ int Port_CpuSkillRegenWant(int actor) {
     if (!m || !g || g->health <= 0) return 0;
     if (!namek_cell_regen_spec(m->chara, m->costume, NULL, NULL, NULL)) return 0;
     int maxHp = *(int *)((unsigned char *)g + 4);
-    return maxHp > 0 && g->health < (maxHp * 55) / 100; /* round 49: worth the bars only once really hurt */
+    if (sSkillRegenUses[actor] >= 2) return 0; /* round 53: no endless run-and-heal: twice a fight */
+    /* round 53: 62% (55 before); with the Kaioken lit (it wears the body down) 72% */
+    return maxHp > 0 && g->health < (maxHp * (Port_KaiokenLit(actor) > 0 ? 72 : 62)) / 100;
+}
+/* Round 53 (r51 logs: Piccolo U.18 34 times, Cell U.17 7 times "wants Habilidad 2 but cannot use it": the bars had
+   gone on Blast 1s first). Bars a CPU regenerator keeps back for its regeneration: its cost while under 80% health
+   with a use left and none running. BtlAct_CanUseSkill then refuses the other Blast 1 if it would eat into them. */
+int Port_CpuRegenReserve(int actor) {
+    if (actor < 0 || actor >= EXH_N || sSkillRegenLeft[actor] > 0 || sSkillRegenUses[actor] >= 2) return 0;
+    if (!Port_Setting("cpu_regen_reserve", 1) || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    BtlActJChr *c = BtlChar_Get(actor);
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
+    int cost = 0;
+    if (!m || !g || g->health <= 0 || !namek_cell_regen_spec(m->chara, m->costume, &cost, NULL, NULL)) return 0;
+    int maxHp = *(int *)((unsigned char *)g + 4);
+    return (maxHp > 0 && g->health < (maxHp * 80) / 100) ? cost : 0;
 }
 /* Round 49: a small, always-on regeneration for the Namekians and Cell (0.01%/s units): Piccolos and Namekians
    0.15%/s, Cell 0.3%/s. Three seconds after a hit it pauses. */
