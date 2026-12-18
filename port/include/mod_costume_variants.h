@@ -102,10 +102,10 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 491, 7, 67, NULL,   0 },
     { 175, 0, 72, NULL,   0 },
     { 188, 0, 73, NULL,   0 },
-    {  25, 3, -1, "7.5M", 110000 },
-    {  27, 3, -1, "13M",  120000 },
-    {  26, 2, -1, "6.5M", 105000 },
-    {  28, 3, -1, "2.5M", 100000 },
+    { 821, 4, 90, NULL,   0 }, /* round 49c: Krilin (What If) Trajes 5-6, from the What If ISO (slot 25) */
+    { 821, 5, 91, NULL,   0 },
+    { 581, 4, 92, NULL,   0 }, /* round 49c: his Kaioken al Limite in those Trajes (slot 148) */
+    { 581, 5, 93, NULL,   0 },
     {  71, 4, -1, "10M",  115000 },
     { 586, 1, -1, "10M",  115000 },
     { 128, 2, 74, "350M", 175000 },
@@ -205,10 +205,6 @@ static inline const char *cv_power_override(int chara, int costume) {
     if (chara == 573 && costume == 4) return "1B";
     if (chara == 574 && costume == 4) return "20B";
     if (chara == 564 && costume == 4) return "54MM";   /* Gohan (AF) SSJ3 */
-    if (chara == 25 && costume == 3) return "7.5M";   /* round 49: What If trajes, a tenth of their Kaioken al Limite */
-    if (chara == 27 && costume == 3) return "13M";
-    if (chara == 26 && costume == 2) return "6.5M";
-    if (chara == 28 && costume == 3) return "2.5M";
     if (chara == 397) return costume == 3 ? "180M" : costume == 2 ? "90M" : "60M"; /* round 49: Goku (Medio Peliculas Z) Kaioken: x20 / x50 form at x30 / Maximo at x60 */
     if (chara == 363) return "1.100B";                /* round 49: Goku Blue Kaioken (Beta 8 id) = Blue x2; the Kaioken climbs from there */
     return NULL;

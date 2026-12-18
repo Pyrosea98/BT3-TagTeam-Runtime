@@ -318,7 +318,7 @@ static int kk_human_combo(int actor, void *c) {
 static int kk_mastery(int cid) {
     switch (cid) {
     case 0: case 1: case 3: case 20: case 408: case 451: case 463: return 80;
-    case 489: case 491: case 25: case 26: case 27: case 28: case 809: case 512: case 811: return 125;
+    case 489: case 491: case 821: case 822: case 823: case 824: case 809: case 512: case 811: return 125;
     default: return 100;
     }
 }
@@ -356,8 +356,7 @@ int Port_KaiokenCap(int chara, int costume) {
     case 3:   return (!Port_IsBeta25() && costume == 5) ? 10 : 0;     /* Goku (Fin) Traje 6 */
     case 451: return 100;                                            /* Goku (U.18): round 49 x100 */
     case 465: return 10;                                             /* Pan (U.18), base only: round 49 */
-    case 25: case 27: case 28: return (!Port_IsBeta25() && costume == 3) ? 5 : 0; /* Krilin, Tenshinhan, Chaoz What If (Traje 4) */
-    case 26:  return (!Port_IsBeta25() && costume == 2) ? 5 : 0;      /* Yamcha What If (Traje 3) */
+    case 821: case 822: case 823: case 824: return 5; /* round 49c: Krilin / Tenshinhan / Yamcha / Chaoz (What If), every Traje (the vanilla four have none) */
     case 809: return 30;                                             /* Videl (U.9): x30 */
     case 811: return Port_IsBeta25() ? 0 : 20;                       /* Trunks (U.9): learned Kaioken, x20 */
     case 463: return 100;                                            /* Uub (U.18): round 49 x100 (his form is the Trascendental) */
@@ -2997,10 +2996,10 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 558) targetDest = 490;                  /* Yamcha U9 KKx20 -> Base */
                 else if (cid == 559) targetDest = 491;                  /* Ten U9 KKx20 -> Base */
                 else if (cid == 560) targetDest = 3;                    /* Goku Fin KKx20 -> Base */
-                else if (cid == 581) targetDest = 25;                   /* Krilin New Hope KKx10 -> Base */
-                else if (cid == 582) targetDest = 27;                   /* Ten New Hope KKx10 -> Base */
-                else if (cid == 583) targetDest = 26;                   /* Yamcha New Hope KKx10 -> Base */
-                else if (cid == 584) targetDest = 28;                   /* Chaoz New Hope KKx10 -> Base */
+                else if (cid == 581) targetDest = 821;                  /* Krilin New Hope KKx10 -> Base */
+                else if (cid == 582) targetDest = 822;                  /* Ten New Hope KKx10 -> Base */
+                else if (cid == 583) targetDest = 823;                  /* Yamcha New Hope KKx10 -> Base */
+                else if (cid == 584) targetDest = 824;                  /* Chaoz New Hope KKx10 -> Base */
             }
             else if (is_unique_control) {
                 if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly U.20 LSSJ -> SSJ o Base */

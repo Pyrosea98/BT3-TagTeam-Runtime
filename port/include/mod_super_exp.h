@@ -86,11 +86,11 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     { 578, 109, 1, "Abo",                                        "1.2M",    90000,  65000, 100000, 5,  -1 },
     { 579, 109, 1, "Kado",                                       "1.2M",    90000,  65000, 100000, 5,  -1 },
     { 580,  48, 1, "Abokado",                                    "3.5MM",  245000,  95000, 100000, 6,  -1 },
-    /* 581..587: DB New Hope Kaioken x10, Rey Vegeta SSJ, Tarble */
-    { 581,  25, 4, "Krilin Kaioken al Límite",                             "75M",    145000,  75000, 100000, 5,  25 },
+    /* 581..587: DB New Hope Kaioken x10, Rey Vegeta SSJ, Tarble. Round 49c: 581..584 are the forms of the What If fighters 821..824 */
+    { 581,  25, 6, "Krilin Kaioken al Límite",                             "75M",    145000,  75000, 100000, 5,  25 },
     { 582,  27, 4, "Tenshinhan Kaioken al Límite",                         "130M",   160000,  80000, 100000, 6,  27 },
     { 583,  26, 3, "Yamcha Kaioken al Límite",                             "65M",    140000,  75000, 100000, 5,  26 },
-    { 584,  28, 4, "Chaoz Kaioken al Límite",                              "25M",    120000,  70000, 100000, 5,  28 },
+    { 584,  28, 3, "Chaoz Kaioken al Límite",                              "25M",    120000,  70000, 100000, 5,  28 },
     { 585,  71, 5, "Rey Vegeta Super Saiyajin",                  "500M",   190000,  85000, 100000, 6,  71 },
     { 586,  34, 2, "Tarble",                                     "1.000",   60000,  50000, 100000, 4,  -1 },
     { 587,  34, 2, "Tarble Super Saiyajin",                      "500M",   190000,  85000, 100000, 6, 586 },
@@ -184,7 +184,7 @@ static inline int sx_has_new_form(int source) {
            source == 48  || source == 49  || source == 50  ||
            source == 77  || source == 80  || source == 121 ||
            source == 131 || source == 132 || source == 133 ||
-           source == 25  || source == 26  || source == 27  || source == 28 || source == 71 ||
+           source == 71 || /* round 49c: 25..28 lost their What If form (fighters 821..824 own it) */
            source == 128 || source == 31  || source == 32  || source == 33 ||
            source == 75  || source == 190 || source == 323 || source == 324 || source == 195 || source == 197 ||
            source == 93  || source == 94  || source == 95 || source == 331 ||
@@ -219,10 +219,6 @@ static inline int sx_resolve(int source, int target) {
         if (source == 80 && target == SX_R(569)) return 569;
         if (source == 121 && target == SX_R(570)) return 570;
         if ((source == 131 || source == 132 || source == 133) && (target == SX_R(573) || target == SX_R(574))) return SX_FIRST_ID + (target - 129);
-        if (source == 25 && target == SX_R(581)) return 581;
-        if (source == 27 && target == SX_R(582)) return 582;
-        if (source == 26 && target == SX_R(583)) return 583;
-        if (source == 28 && target == SX_R(584)) return 584;
         if (source == 71 && target == SX_R(585)) return 585;
         if (source == 128 && target == SX_R(588)) return 588;
         if ((source == 31 || source == 32 || source == 33) && target == SX_R(589)) return 589;
@@ -482,10 +478,10 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         break;
     }
     case 580: { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 581: { const unsigned char t[4]={255,255,255,25},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 582: { const unsigned char t[4]={255,255,255,27},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 583: { const unsigned char t[4]={255,255,255,26},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 584: { const unsigned char t[4]={255,255,255,28},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 581: { const unsigned char t[4]={255,255,255,(unsigned char)r26_token(581, 821)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 582: { const unsigned char t[4]={255,255,255,(unsigned char)r26_token(582, 822)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 583: { const unsigned char t[4]={255,255,255,(unsigned char)r26_token(583, 823)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 584: { const unsigned char t[4]={255,255,255,(unsigned char)r26_token(584, 824)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 585: { const unsigned char t[4]={255,255,255,71},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 586: { int ssj=(costume==1); const unsigned char t[4]={ssj?SX_R(587):255,255,255,255},c[4]={ssj?1:0,0,0,0},d[4]={0,0,0,0},s[4]={ssj?1:0,0,0,0}; sx_set_slots(p,t,c,d,s,ssj?0:255); break; }
     case 587: { const unsigned char t[4]={255,255,255,SX_R(586)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }

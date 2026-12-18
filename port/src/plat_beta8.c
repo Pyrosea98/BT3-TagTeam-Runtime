@@ -384,10 +384,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara == 21 && costume == 3) costume = 0;
     if (chara == 60 && costume == 2) costume = 0;
     if ((chara == 66 || chara == 67) && costume == 3) costume = 0; /* Traje 4 de Roshi: physical slot 3 is fighter 187 */
-    if (chara == 25 && costume == 3) costume = 0;
-    if (chara == 26 && costume == 2) costume = 0;
-    if (chara == 27 && costume == 3) costume = 0;
-    if (chara == 28 && costume == 3) costume = 0;
+    /* round 49c: the What If Trajes of Krilin / Yamcha / Tenshinhan / Chaoz left (now fighters 821..824) */
     if (chara == 71 && costume == 4) costume = 0;
     if (chara == 77 && costume == 4) costume = 0;
     if (chara == 80 && costume == 5) costume = 0;
@@ -1188,10 +1185,6 @@ int Port_Beta8FormList(int id, int *out, int max) {
     static const int sNappaForms[] = {80,175,569};
     static const int sTurlesForms[] = {121,196,570};
     static const int sBrolyForms[] = {131,132,133,573,574,575};
-    static const int sKrillinForms[] = {25,581};
-    static const int sTienForms[] = {27,582};
-    static const int sYamchaForms[] = {26,583};
-    static const int sChaozForms[] = {28,584};
     static const int sKingVegForms[] = {71,228,585};
     static const int sTarbleForms[] = {586,587};
     static const int sMetalCoolerForms[] = {128,588};
@@ -1266,14 +1259,6 @@ int Port_Beta8FormList(int id, int *out, int max) {
         src = sTurlesForms; n = 3;
     } else if (id == 131) {
         src = sBrolyForms; n = 6;
-    } else if (id == 25) {
-        src = sKrillinForms; n = 2;
-    } else if (id == 27) {
-        src = sTienForms; n = 2;
-    } else if (id == 26) {
-        src = sYamchaForms; n = 2;
-    } else if (id == 28) {
-        src = sChaozForms; n = 2;
     } else if (id == 71) {
         src = sKingVegForms; n = 3;
     } else if (id == 586) {
@@ -2603,10 +2588,6 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  if(source==131&&costume>=3){p[0x98]=132;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=133;p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9a]=SX_R(573);p[0x9e]=2;p[0xa2]=0;p[0xa6]=2;p[0xac]=0;}
  if(source==132&&costume>=3){p[0x98]=133;p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(573);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0x9b]=131;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=0;}
  if(source==133&&costume>=3){p[0x98]=SX_R(573);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;p[0x99]=SX_R(574);p[0x9d]=2;p[0xa1]=0;p[0xa5]=2;p[0xac]=0;}
- if(source==25&&costume==3){p[0x98]=SX_R(581);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
- if(source==27&&costume==3){p[0x98]=SX_R(582);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
- if(source==26&&costume==2){p[0x98]=SX_R(583);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
- if(source==28&&costume==3){p[0x98]=SX_R(584);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==71&&costume==4){p[0x98]=SX_R(585);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==128&&costume==2){p[0x98]=SX_R(588);p[0x9c]=1;p[0xa0]=0;p[0xa4]=2;for(j=1;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0xac]=0;}
  if(source==31&&costume==2){p[0x98]=32;p[0x99]=33;p[0x9A]=SX_R(589);p[0x9B]=255;p[0x9C]=1;p[0x9D]=2;p[0x9E]=2;p[0x9F]=0;p[0xA0]=0;p[0xA1]=0;p[0xA2]=0;p[0xA3]=0;p[0xA4]=2;p[0xA5]=2;p[0xA6]=2;p[0xA7]=0;p[0xAC]=0;}
@@ -2815,10 +2796,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base==131||base==132||base==133)&&(target==573||target==574))return costume>=3;
  if((base==131||base==132||base==133||base==573||base==574)&&target==575)return costume==4;
  if(base==576&&target==577)return 1;
- if(base==25&&target==581)return costume==3;
- if(base==27&&target==582)return costume==3;
- if(base==26&&target==583)return costume==2;
- if(base==28&&target==584)return costume==3;
+ if((base==25&&target==581)||(base==27&&target==582)||(base==26&&target==583)||(base==28&&target==584))return 0; /* round 49c: only the What If fighters (821..824) */
  if(base==71&&target==585)return costume==4;
  if(base==71&&costume==4&&target!=585)return 0;
  if(base==586&&target==587)return costume==1;
@@ -2955,8 +2933,9 @@ if(c==570)return slot==4;
 if(c==572)return slot>=2&&slot<4;
 if(c==573||c==574)return slot==3||slot==4;
 if(c==575)return slot==4;
-if(c==581||c==582||c==584)return slot==3;
-if(c==583)return slot==2;
+if(c==581)return slot<6; /* round 49c: the forms of the What If fighters, every Traje of theirs */
+if(c==582)return slot<4;
+if(c==583||c==584)return slot<3;
 if(c==585)return slot==4;
 if(c==587)return slot==1;
 if(c==588)return slot==2;

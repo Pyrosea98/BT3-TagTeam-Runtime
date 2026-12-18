@@ -2484,10 +2484,8 @@ int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     if (currentChara == 571 && targetChara == 572 && costume < 2) return 0;
     if ((currentChara == 131 || currentChara == 132 || currentChara == 133) && (targetChara == 573 || targetChara == 574) && costume < 3) return 0;
     if ((currentChara == 131 || currentChara == 132 || currentChara == 133 || currentChara == 573 || currentChara == 574) && targetChara == 575 && costume != 4) return 0;
-    if (currentChara == 25 && targetChara == 581 && costume != 3) return 0;
-    if (currentChara == 27 && targetChara == 582 && costume != 3) return 0;
-    if (currentChara == 26 && targetChara == 583 && costume != 2) return 0;
-    if (currentChara == 28 && targetChara == 584 && costume != 3) return 0;
+    if ((currentChara == 25 && targetChara == 581) || (currentChara == 27 && targetChara == 582) ||
+        (currentChara == 26 && targetChara == 583) || (currentChara == 28 && targetChara == 584)) return 0; /* round 49c: only the What If 821..824 */
     if (currentChara == 71) {
         if (costume == 4 && targetChara != 585) return 0;
         if (costume != 4 && targetChara == 585) return 0;
