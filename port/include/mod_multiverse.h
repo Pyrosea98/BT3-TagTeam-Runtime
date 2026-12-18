@@ -24,7 +24,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 452,   4,   3, 5, "Goku (U.18) Super Saiyajin",      "7.5MM",  270000,  80000, 100000, 6, 451 },
     { 453,   5,   3, 5, "Goku (U.18) Super Saiyajin 2",    "15MM",   290000,  90000, 100000, 6, 451 },
     { 454,   6,   3, 5, "Goku (U.18) Super Saiyajin 3",    "60MM",   380000, 100000, 100000, 7, 451 },
-    { 455,   0,   3, 5, "Goku (U.18) Kaioken x20 al Límite",         "3MM",    240000, 100000, 100000, 7, 451 },
+    { 455,   0,   3, 5, "Goku (U.18) Máximo Kaioken",                "15MM",    240000, 100000, 100000, 7, 451 },
     { 456,  66,   3, 5, "Goku (U.18) Control Total",       "250MM",  550000, 100000, 100000, 7, 451 },
     /* Vegeta U.18 */
     { 457,  34,  73, 5, "Vegeta (U.18)",                   "150M",   160000,  80000, 100000, 6,  -1 },
@@ -70,7 +70,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     /* U.9 Humans */
     { 489,  25,  12, 8, "Mestre Kuririn (U.9)",            "100M",   160000,  70000, 100000, 6,  -1 }, /* round 30: wiki (Kaioken pasivo, mod_exhaustion_native.inc) */
     { 490,  26,  11, 8, "Android Yamcha (U.9)",            "5MM",    257000,  90000, 100000, 6,  -1 }, /* round 30: wiki */
-    { 491,  27,  14, 8, "Tenshinhan (U.9)",                "4.5MM",  250000,  90000, 100000, 6,  -1 }, /* round 30: wiki (ki potenciado) */
+    { 491,  27,  14, 8, "Tenshinhan (U.9)",                "150M",   170000,  75000, 100000, 6,  -1 }, /* round 49: base 150M (was the wiki 4.5MM, now reached with Kaioken x30; x100 = 15MM) */
     /* Bardock U.3 */
     { 492,  73,  71, 4, "Bardock (U.3)",                   "15M",    120000,  70000, 100000, 5,  -1 },
     { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "750M",   195000,  85000, 100000, 6, 492 },

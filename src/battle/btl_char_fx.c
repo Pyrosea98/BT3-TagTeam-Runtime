@@ -1805,12 +1805,15 @@ void Port_KaiokenLook(s32 actor, s32 on, s32 burst) {
                           burst, the powered-up sound, and at x10 and up the charge roar and a heavier shake */
         extern int Port_KaiokenLit(int);
 
-        int lit = Port_KaiokenLit(actor);
+        extern int Port_KaiokenStepNow(int);
+        extern void Port_KaiokenWave(int, int);
+        int lit = Port_KaiokenLit(actor), st = Port_KaiokenStepNow(actor); /* round 49: the step decides the weight */
         EftAura_Command(chr->objId, 2);
         BtlChar_SetFxBit(chr, 0x15);
         BtlCharSnd_PlayCommon(chr, 0x17);
         if (lit >= 2) BtlCharSnd_PlayCommon(chr, 0x14);
-        ChrCam_AddShake(chr, lit >= 2 ? 4.0f : 2.0f, lit >= 2 ? 0.40f : 0.25f);
+        ChrCam_AddShake(chr, st >= 100 ? 6.5f : st >= 40 ? 5.0f : lit >= 2 ? 4.0f : 2.0f, st >= 100 ? 0.65f : st >= 40 ? 0.50f : lit >= 2 ? 0.40f : 0.25f);
+        Port_KaiokenWave(actor, st);
     }
 }
 /* Round 39: x10 and up, every 6 s: the red aura flares and the body strains (a smaller burst, no sound). */
@@ -1819,6 +1822,7 @@ void Port_KaiokenPulse(s32 actor) {
     FxChr *chr = (FxChr *)BtlChar_Get(actor);
     if (chr == NULL || BtlChar_GetObj(chr) == NULL) return;
     EftAura_Command(chr->objId, 2);
-    ChrCam_AddShake(chr, 1.5f, 0.20f);
+    { extern int Port_KaiokenStepNow(int); int st = Port_KaiokenStepNow(actor); /* round 49: x40 and up shake harder */
+      ChrCam_AddShake(chr, st >= 100 ? 3.0f : st >= 40 ? 2.2f : 1.5f, 0.20f); }
 }
 #endif

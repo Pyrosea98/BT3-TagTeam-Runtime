@@ -215,12 +215,14 @@ static void read_actors(FpState *st){
    if (copied >= 0) {
     snprintf(a->name,sizeof(a->name),"%s [+%s]",Port_CharaName(a->chara),Port_CharaName(copied));
    } else {
-    snprintf(a->name,sizeof(a->name),"%s",Port_CharaName(a->chara));
+    extern const char *Port_CharaNameCostume(int,int);
+    snprintf(a->name,sizeof(a->name),"%s",Port_CharaNameCostume(a->chara,a->costume)); /* round 49 */
    }
   }
   {extern void Port_ReviveHud(int,int*,int*,int*,int*);Port_ReviveHud(i,&a->reviveTarget,&a->reviveProgress,&a->reviveRecovering,&a->reviveInsufficient);}
   {extern void Port_AssistHud(int,int*,int*,int*);Port_AssistHud(i,&a->assistKind,&a->assistState,&a->assistHelpers);}
   {extern void Port_KaiokenHud(int,int*,int*);Port_KaiokenHud(i,&a->kaioken,&a->kaiokenTension);} /* round 45 */
+  {extern void Port_KaiokenHudEx(int,int*,int*,int*);Port_KaiokenHudEx(i,&a->kaiokenSore,&a->kaiokenLock,&a->kaiokenTop);} /* round 49 */
   {extern int Port_FusionReadyMask(void GAME_PTR),Port_FusionConsentHud(int),Port_FusionClockProgress(int);a->fusionReadyMask=Port_FusionReadyMask(c);a->fusionAccept=Port_FusionConsentHud(i);a->fusionProgress=Port_FusionClockProgress(i);}
   sHudLastAlive[i]=*a;
   BtlCharApi_GetNodePos(rd(c,12),0x30,&head);

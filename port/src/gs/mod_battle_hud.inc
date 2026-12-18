@@ -24,7 +24,7 @@ static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
  /* Same costume the model loads (separated-fighter slots, reused models); costume variants
     (mods/pak3us3 11000+) have no small chip, so they go straight to the large portrait. */
- if(cid==727){cid=96;costume=0;}else if(cid==728){cid=91;costume=0;}else if(cid==793){cid=93;costume=0;} /* round 29c */
+ if(cid==736){cid=347;costume=0;}else if(cid==727){cid=96;costume=0;}else if(cid==728){cid=91;costume=0;}else if(cid==793){cid=93;costume=0;} /* round 29c */
  /* round 27aq: Mecha Freezer (100%) = the stock Mecha Freezer, also its chip */
  int hudCostume=Port_Beta8HudCostume(cid,costume),variant=hudCostume<0;
  if(!variant)costume=hudCostume;
@@ -168,12 +168,20 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
  }
  if(a.kaioken>1){ /* round 45: the Kaioken step over the head, red, and its strain bar (orange, white when nearly full) */
   bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;float y=c.y-r-(rv?44:28)*k;char kk[32];
-  snprintf(kk,sizeof(kk),"KAIOKEN x%d",a.kaioken);
+  if(a.kaiokenTop>=a.kaioken&&a.kaiokenTop>1)snprintf(kk,sizeof(kk),"KAIOKEN x%d / x%d",a.kaioken,a.kaiokenTop); /* round 49: the step and the fighter's top */
+  else snprintf(kk,sizeof(kk),"KAIOKEN x%d",a.kaioken);
   float pulse=a.kaioken>=10?.75f+.25f*sinf(t*10):1.f;
-  mh_text(d,ImVec2(c.x,y),(a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(70*pulse),(int)(60*pulse),255),kk,true,110*k);
+  {int g=a.kaioken>=100?255:a.kaioken>=40?150:70; /* round 49: white-hot from x100, brighter from x40 */
+   mh_text(d,ImVec2(c.x,y),(a.kaioken>=40?9.f:a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(g*pulse),(int)((g-10)*pulse),255),kk,true,130*k);}
+  if(a.kaiokenSore>0){bool es=sMhConfig.es;mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(255,170,120,235),es?"Cuerpo resentido":"Body sore",true,110*k);} /* round 49: the consequence of coming down */
   if(a.kaiokenTension>0){ImVec2 lo(c.x-22*k,y+9*k);float f=mh_clamp(a.kaiokenTension/1000.f);
    d->AddRectFilled(lo,ImVec2(lo.x+44*k,lo.y+2*k),IM_COL32(35,12,12,190));
    d->AddRectFilled(lo,ImVec2(lo.x+44*k*f,lo.y+2*k),f>.85f?IM_COL32(255,240,230,250):IM_COL32(255,120,40,240));}
+ }
+ else if(a.kaiokenLock>0&&a.kaiokenTop>0){ /* round 49: out of x100 / x200 the Kaioken is locked: say for how long */
+  bool es=sMhConfig.es;bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;char kk[48];
+  snprintf(kk,sizeof(kk),es?"Kaioken bloqueado %ds":"Kaioken locked %ds",(a.kaiokenLock+29)/30);
+  mh_text(d,ImVec2(c.x,c.y-r-(rv?44:28)*k),6.5f*k,IM_COL32(200,120,110,230),kk,true,120*k);
  }
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}

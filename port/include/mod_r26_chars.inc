@@ -102,7 +102,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 722, 89, 1, "Watagash Forma Final", "1.5MM", 215000, 90000, 100000, 6, 720 },
     { 723, 17, 1, "Super Great Saiyaman", "100M", 155000, 90000, 100000, 6, -1 },
     { 724, 55, 2, "Mr. Satan Super Saiyan (sueno)", "200B", 900000, 100000, 100000, 7, -1 },
-    { 725, 48, 2, "Gotenks Fusion Fallida", "1.000", 55000, 60000, 100000, 4, -1 },
+    { 725, 48, 2, "Gotenks Fusion Fallida", "600.000", 70000, 60000, 100000, 4, -1 },
     { 726, 100, 2, "Beta 1", "5M", 110000, 65000, 100000, 5, -1 },
     { 0 }, /* 727: free */
     { 728, 91, 2, "Freezer (U.8) 1a Forma", "30M", 129000, 75000, 100000, 5, -1 },
@@ -113,7 +113,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 0 }, /* 733: free */
     { 734, 96, 2, "Mecha Freezer Full Power", "200M", 168000, 95000, 100000, 7, -1 },
     { 735, 126, 2, "Cooler (U.8) 1a Forma", "40M", 135000, 75000, 100000, 5, -1 },
-    { 0 }, /* 736: free */
+    { 736, 36, 5, "Vegeta SSJ2 Principe de la Destruccion", "10.500M", 250000, 100000, 100000, 7, 34 },
     { 737, 126, 2, "Cooler (U.8) 3a Forma", "150M", 160000, 80000, 100000, 6, 735 },
     { 738, 107, 2, "Cell 3er Grado", "6.5MM", 268000, 100000, 100000, 7, -1 },
     { 739, 24, 2, "Kaio-shin del Este (U.1)", "4MM", 245000, 85000, 100000, 6, -1 },

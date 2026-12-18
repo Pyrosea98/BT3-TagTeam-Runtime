@@ -16,7 +16,7 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     { 60, 2, -1, "70B", 660000 },
     { 60, 3, -1, "200B", 750000 },
     { 156, 1, -1, "550B", 1000000 },
-    { 232, 4, -1, NULL, 0 }, /* round 39b: Goku Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form) = the Traje 1 model */
+    { 232, 4, -1, "90M", 0 }, /* round 49: Kaioken x50 form at its x30 (Goku Medio 3M x30). round 39b: Goku Kaioken x20 Traje 5 (Goku (Medio) Traje 5's form) = the Traje 1 model */
     { 724, 1, -1, "200B", 900000 }, /* Mr. Satan Super Saiyan Traje 2: Goku SSJ God level */
     /* Trunks (DBS) 445 & 446: costumes 0..3 (and 4..6 mapped to 0,2,3) from Super ISO Future Trunks (39, 40) */
     { 445, 0,  0, "110M",  150000 },
@@ -205,6 +205,12 @@ static inline const char *cv_power_override(int chara, int costume) {
     if (chara == 573 && costume == 4) return "1B";
     if (chara == 574 && costume == 4) return "20B";
     if (chara == 564 && costume == 4) return "54MM";   /* Gohan (AF) SSJ3 */
+    if (chara == 25 && costume == 3) return "7.5M";   /* round 49: What If trajes, a tenth of their Kaioken al Limite */
+    if (chara == 27 && costume == 3) return "13M";
+    if (chara == 26 && costume == 2) return "6.5M";
+    if (chara == 28 && costume == 3) return "2.5M";
+    if (chara == 397) return costume == 3 ? "180M" : costume == 2 ? "90M" : "60M"; /* round 49: Goku (Medio Peliculas Z) Kaioken: x20 / x50 form at x30 / Maximo at x60 */
+    if (chara == 363) return "1.100B";                /* round 49: Goku Blue Kaioken (Beta 8 id) = Blue x2; the Kaioken climbs from there */
     return NULL;
 }
 

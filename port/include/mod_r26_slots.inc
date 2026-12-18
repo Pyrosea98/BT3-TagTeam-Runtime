@@ -35,6 +35,7 @@ static inline void r26_patch_slots(int source, int costume, unsigned char *p) {
     case 801: { const unsigned char t[4]={228,255,227,226},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={1,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
     case 802: { const unsigned char t[4]={255,255,227,226},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 813: { const unsigned char t[4]={255,255,226,227},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; } /* round 30: form of the Multiverse fighter 510 */
+    case 736: { const unsigned char t[4]={226,227,228,229},c[4]={1,0,0,0},d[4]={0,1,1,1},s[4]={2,1,1,1}; sx_set_slots(p,t,c,d,s,0); break; } /* round 49: form of the stock fighter 34's costume */
     case 738: { const unsigned char t[4]={255,228,227,226},c[4]={0,0,0,0},d[4]={0,1,1,1},s[4]={0,1,1,1}; sx_set_slots(p,t,c,d,s,255); break; } /* variant: lower stock forms */
     default: r26_none: { const unsigned char t[4]={255,255,255,255},z[4]={0,0,0,0}; sx_set_slots(p,t,z,z,z,255); break; }
     }

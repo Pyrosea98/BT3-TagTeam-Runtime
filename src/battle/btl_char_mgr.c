@@ -2433,6 +2433,17 @@ s32 Port_AssistCommitPosition(s32 who,const f32*position,f32 yaw){
 #ifdef PORT
 /* Two independent native reveal flashes/ripples; never takes the global
    single-transformation effect, hides other fighters or adds a camera freeze. */
+/* Round 49: the Kaioken step-up shockwave (Videl (U.9)'s wave, for every Kaioken): the screen ring of the defusion
+   burst, wider and faster the higher the step, and from x40 a white flash on the body. Purely visual. */
+void Port_KaiokenWave(int who,int step){
+ extern int BtlObjFlash_Start(BtlMgrObj*,int),ScrWarp_Spawn(int,void*,float,float,float,float,float),Port_Setting(const char*,int);
+ extern void BtlCharApi_GetNodePos(int,int,void*);BtlMgrChr*c;BtlMgrObj*obj;float point[4],s,rad;int j;
+ if(!Port_Setting("kaioken_wave",1)||who<0||who>=BtlChar_GetCount())return;c=BtlChar_Get(who);obj=BtlChar_GetObj(c);if(!obj)return;
+ if(step>=40)BtlObjFlash_Start(obj,1);BtlCharApi_GetNodePos(c->objId,3,point);
+ for(j=0;j<3;j++)if(!(point[j]>=-1000000&&point[j]<=1000000))return;
+ s=step>=100?.95f:step>=40?.8f:step>=10?.65f:.5f;rad=step>=100?56.f:step>=40?46.f:step>=10?38.f:30.f;
+ ScrWarp_Spawn(c->objId,point,s,step>=40?8.f:6.f,rad,8.f,.15f);
+}
 void Port_DefusionBurst(int who){
  extern int BtlObjFlash_Start(BtlMgrObj*,int),ScrWarp_Spawn(int,void*,float,float,float,float,float);
  extern void BtlCharApi_GetNodePos(int,int,void*);BtlMgrChr*c;BtlMgrObj*obj;float point[4];int j;

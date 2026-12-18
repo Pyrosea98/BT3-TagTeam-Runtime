@@ -17,6 +17,8 @@ static int B8CostumeCountRule(int chara,int isAlias,int *costume) {
     case 195:case 197:n=3;break; /* 27av: Pumbukin / Tottepo like Fasha / Toma: base, base+Ozaru, trained base+SSJ */
     case 71:case 80:case 159:case 160:case 163:case 281:n=4;break;
     case 20:n=3;break; /* Movie-only black-haired C3, with its own Kaioken branch. */
+    case 25:case 27:case 28:n=4;break; /* round 49: Krilin / Tenshinhan / Chaoz Traje 4 = What If (Estado Kaioken + Kaioken al Limite) */
+    case 26:n=3;break;                 /* round 49: Yamcha Traje 3 = What If */
     case 39:case 40:case 312:case 313:case 314:case 315:case 199:case 329:n=5;break;
     case 74:case 193:n=3;break;
     case 118:case 173:n=6;break; /* Garlic Jr.: c3 = Gomah (hidden), c4/c5 = Saga Garlick Jr (Inmortal / mortal) */

@@ -718,15 +718,16 @@ const char *Port_CharaName(int chara) {
     if(chara==167&&!Port_IsBeta25())return "Piccolo What If Kaio-Ken"; /* round 30f: was the duplicate "Piccoro (Medio) Saga Namek" */
     if(!Port_IsBeta25())switch(chara){ /* round 38: the Kaioken forms hold the dangerous steps now (the state has the low ones) */
     case 231:return "Goku Kaioken al Límite[4]";
-    case 232:case 397:return "Goku Kaioken x20 al Límite[7]";
-    case 455:return "Goku (U.18) Kaioken x20 al Límite";
-    case 557:return "Mestre Kuririn (U.9) Kaioken x20 al Límite";
-    case 559:return "Tenshinhan (U.9) Kaioken x20 al Límite";
+    case 232:return "Goku Kaioken x20 al Límite[7]";
+    case 397:return "Goku Kaioken x20[7]"; /* round 49: per costume in Port_CharaNameCostume */
+    case 455:return "Goku (U.18) Máximo Kaioken";
+    case 557:return "Mestre Kuririn (U.9) Kaioken Trascendental";
+    case 559:return "Tenshinhan (U.9) Kaioken Trascendental";
     case 560:return "Goku (Fin) Kaioken x20 al Límite";
-    case 581:return "Krilin Kaioken x10 al Límite";
-    case 582:return "Tenshinhan Kaioken x10 al Límite";
-    case 583:return "Yamcha Kaioken x10 al Límite";
-    case 584:return "Chaoz Kaioken x10 al Límite";
+    case 581:return "Krilin Kaioken al Límite";
+    case 582:return "Tenshinhan Kaioken al Límite";
+    case 583:return "Yamcha Kaioken al Límite";
+    case 584:return "Chaoz Kaioken al Límite";
     default:break;}
     static int tries;
 if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
@@ -785,6 +786,7 @@ if (chara >= 418 && chara <= 450) {
     if(chara==306)return "Vegeta (Daima) Super Saiyajin";
     if(chara==307)return "Vegeta (Daima) Super Saiyajin 2";
     if(chara==308)return "Vegeta (Daima) Super Saiyajin 3";
+    if(chara==736)return "Vegeta SSJ2 Príncipe de la Destrucción"; /* round 49: Vegeta After */
     if(chara==620)return "Vegeta Majin";
     if(chara==621)return "Vegeta Majin Super Saiyajin";
     if(chara==622)return "Vegeta Majin Super Saiyajin 2";
@@ -1507,6 +1509,13 @@ int Port_CharaPowerText(int chara, int costume, unsigned short *out, int cap) {
     return 1;
 }
 
+/* Round 49: the name of a form whose identity changes with the costume (the fight HUD). */
+const char *Port_CharaNameCostume(int chara, int costume) {
+    if (chara == 232 && costume == 4) return "Goku Kaioken x50";
+    if (chara == 397 && costume == 2) return "Goku Kaioken x50";
+    if (chara == 397 && costume == 3) return "Goku Máximo Kaioken";
+    return Port_CharaName(chara);
+}
 int Port_CharaNameString(int chara, unsigned short *out, int cap) {
     const char *name = Port_CharaName(chara);
     int n;

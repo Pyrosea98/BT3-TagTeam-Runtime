@@ -2242,6 +2242,9 @@ static void mod_training_settings(){
  cpuToggle("cpu_learn_player",1,"CPU learns your habits between fights","La CPU aprende tus habitos entre peleas");
  cpuToggle("cpu_resource_cheats",1,"Allow CPU free Ki/stock bonuses","Permitir bonus gratis de Ki/reservas a la CPU");
  cpuToggle("cpu_tactics_story",1,"Use these tactics in story battles","Usar estas tacticas en las batallas de historia");
+ cpuToggle("kaioken_l2_square",1,"Kaioken on L2 + Square (up; L2 + Down + Square down; hold 1 s off). Off: the old L2 + Circle","Kaioken con L2 + Cuadrado (sube; L2 + Abajo + Cuadrado baja; mantener 1 s lo apaga). Apagado: el antiguo L2 + Circulo");
+ cpuToggle("kaioken_wave",1,"Kaioken: shockwave on every step up","Kaioken: onda expansiva en cada subida");
+ cpuToggle("form_step_downs",1,"Forms drop one tier at a time (exhaustion and step-down)","Las formas bajan de escalon en escalon (desgaste y bajada)");
  cpuToggle("clash_watchdog",1,"Clash watchdog (unstick frozen clashes)","Vigilante de choques (destraba choques bloqueados)");
  cpuToggle("gomah_adaptation",1,"Gomah / Super Gomah: adapts to damage and keeps growing stronger","Gomah / Super Gomah: se adapta al dano recibido y se hace cada vez mas fuerte");
  cpuToggle("tapion_hildegarn_seal",1,"Tapion (U.3) Hildegarn mode: unstable seal and phantom body","Tapion (U.3) Modo Hildegarn: sello inestable y cuerpo fantasma");
