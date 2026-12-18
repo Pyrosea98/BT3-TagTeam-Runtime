@@ -2781,12 +2781,24 @@ void Port_FormExhaustionTick(void) {
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
                         sExhaustionPendingRefusals[i] = 0;
-                        sExhaustionCharaCooldown[cid] = 1800; /* 30 segundos antes de poder volver a la forma desgastada */
+                        /* round 58 (log: Goku Blue Kaioken 363 collapsed to Blue at 23 s and was locked 60 s in a 90 s fight, never
+                           back): a Kaioken form is a strain the body recovers from, like the Estado Kaioken of Krilin / Tenshinhan
+                           (U.9) that lights again after its breath. Its lock is kaioken_form_cooldown_s (20 s), not the 60 s
+                           (1800 frames at 30) of a worn transformation. */
+                        int cdLock = 1800;
+                        { const int *kst = NULL; int kn = 0; BtlActJMember *km = BtlMember_GetActive(chr);
+                          if (km && kk_form_range(cid, km->costume, &kst, &kn) > 0) {
+                              cdLock = Port_Setting("kaioken_form_cooldown_s", 20) * 30;
+                              if (cdLock < 150) cdLock = 150;
+                              if (cdLock > 1800) cdLock = 1800;
+                              battle_log("KAIOKEN-FORM-LOCK actor=%d chara=%d frames=%d", i, cid, cdLock);
+                          } }
+                        sExhaustionCharaCooldown[cid] = cdLock; /* antes de poder volver a la forma desgastada */
                         { /* round 50 (log: Freezer collapsed 597 -> 91 and climbed 91 -> 94 -> 95 in 1.2 s): the forms above the
                              worn one in its family cool down too, so the collapse is not undone through another branch */
                           int cf = 0, ctr = -1, k; ct_tier(cid, &cf, &ctr);
                           if (cf > 0 && ctr >= 0) for (k = 0; k < 1024; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
-                              if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < 1800) sExhaustionCharaCooldown[k] = 1800; } }
+                              if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < cdLock) sExhaustionCharaCooldown[k] = cdLock; } }
                         sCollapseSerial[i]++;
                         sExhaustedActor[i] = 1;
                         sExhaustedFrom[i] = cid;
