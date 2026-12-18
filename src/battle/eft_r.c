@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "common.h"
 #ifdef PORT
 extern int Port_StoryChargeHandActive(int);
@@ -1399,10 +1400,21 @@ void EftBlastCharge_SpawnParts(s32 objId, EftRTask *task, EftRSet *set) {
     s32 part;
     s32 sub;
 
+#ifdef PORT
+    /* r52: a fighter whose effect pack has no charge entry (fused Pilaf machine 168) left the set empty */
+    if (set == NULL || set->mask == NULL) {
+        return;
+    }
+#endif
     for (part = 0; part < 0x13; part++) {
         if (*set->mask & (1 << part)) {
             EftRPartDef *def = set->part[part].def;
 
+#ifdef PORT
+            if (def == NULL) {
+                continue;
+            }
+#endif
             for (sub = 0; sub < def->count; sub++) {
                 s32 f = EftEmit_GetFlagsFromMask(set, &w->state, objId, part, sub, w->flags & EFT_BCHARGE_END, 0,
                                                  w->mask);
@@ -1432,6 +1444,18 @@ void EftBlastCharge_Init(EftRTask *task, EftBlastChargeArg *arg) {
     }
     w->unk564 = w->arg.unk18;
     w->set = set;
+#ifdef PORT
+    if (set != NULL && (mgr->set == NULL || mgr->set->pack == NULL || set->mask == NULL)) {
+        static int said;
+
+        if (!said) {
+            said = 1;
+            fprintf(stderr, "bt3: r52 charge glow: fighter %d has no charge effect set: skipped\n", (int)arg->objId);
+        }
+        w->set = NULL;
+        set = NULL;
+    }
+#endif
     if (set == NULL) {
         BtlTask_SetDead(task);
         return;

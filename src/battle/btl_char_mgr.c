@@ -961,12 +961,12 @@ void BtlChars_UpdateFreeze(void) {
             chr = BtlChar_Get(i);
             if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i) || BtlMember_GetHealthRatio(chr) <= 0.0f) { frozenTicks[i] = 0; continue; } /* Round 28: not a knocked-out fighter */
             frozenTicks[i]++;
-            if (frozenTicks[i] == 300 || frozenTicks[i] == 750) {
+            if (frozenTicks[i] == 300 || frozenTicks[i] == 540) { /* Round 52: let go after 18 s (was 25) */
                 fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,
                         frozenTicks[i] / 30, (int)BtlAct_GetCurrent((BtlMgrChr *)chr), Port_FormPresentationOwner(),
-                        frozenTicks[i] == 750 ? ": let go" : "");
+                        frozenTicks[i] == 540 ? ": let go" : "");
             }
-            if (frozenTicks[i] >= 750) { chr->freeze = chr->freezeNext = chr->freezeDelay = 0; frozenTicks[i] = 0; }
+            if (frozenTicks[i] >= 540) { chr->freeze = chr->freezeNext = chr->freezeDelay = 0; frozenTicks[i] = 0; }
         }
     }
 #endif

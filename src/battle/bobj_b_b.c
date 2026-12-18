@@ -369,6 +369,9 @@ void BObjChainB_Build(BObj *obj) {
     s32 level;
     s32 slot;
     s32 i;
+#ifdef PORT
+    s32 guard = 0;
+#endif
 
     depth = 0;
     level = 0;
@@ -385,12 +388,22 @@ void BObjChainB_Build(BObj *obj) {
             Q_IDENT(&q[0]);
         }
     }
+#ifdef PORT
+    if (bound == NULL) {
+        return; /* r52: model whose bound table was left out (entry past the file) */
+    }
+#endif
     if (obj->mdl.chain != NULL) {
         p = ids; /* only this store goes through the pointer; every other access indexes the array */
         p[0] = -1;
         while (1) {
             BtlObj_GetNode(obj, bound->node);
             level++;
+#ifdef PORT
+            if (level < 1 || level >= 32) {
+                break;
+            }
+#endif
             ids[level] = bound->node;
             slot = -1;
             if (ids[level] >= 0x47) {
@@ -402,6 +415,11 @@ void BObjChainB_Build(BObj *obj) {
                     }
                 }
             }
+#ifdef PORT
+            if (slot >= 0 && (work->count >= BOBJ_CHAIN_B_MAX || depth >= 8)) {
+                break;
+            }
+#endif
             if (slot >= 0) {
                 link = &work->links[work->count];
                 link->slot = slot;
@@ -429,6 +447,11 @@ void BObjChainB_Build(BObj *obj) {
             if (bound->last != 0) {
                 break;
             }
+#ifdef PORT
+            if (bound->next <= 0 || ++guard > 4096) {
+                break;
+            }
+#endif
             bound = (BObjBound *)((u8 *)bound + bound->next);
         }
     }
@@ -756,6 +779,9 @@ void BObjChainA_Build(BObj *obj) {
     s32 slot;
     u8 id;
     s32 i;
+#ifdef PORT
+    s32 guard = 0;
+#endif
 
     depth = 0;
     work = &obj->chainA;
@@ -769,6 +795,11 @@ void BObjChainA_Build(BObj *obj) {
             Q_IDENT(q);
         }
     }
+#ifdef PORT
+    if (bound == NULL) {
+        return; /* r52: model whose bound table was left out (entry past the file) */
+    }
+#endif
     if (obj->mdl.chain != NULL) {
         while (1) {
             BtlObj_GetNode(obj, bound->node);
@@ -782,6 +813,11 @@ void BObjChainA_Build(BObj *obj) {
                     }
                 }
             }
+#ifdef PORT
+            if (slot >= 0 && (work->count >= BOBJ_CHAIN_A_MAX || depth >= BOBJ_CHAIN_A_MAX)) {
+                break;
+            }
+#endif
             if (slot >= 0) {
                 link = &work->links[work->count];
                 link->slot = slot;
@@ -806,6 +842,11 @@ void BObjChainA_Build(BObj *obj) {
             if (bound->last != 0) {
                 break;
             }
+#ifdef PORT
+            if (bound->next <= 0 || ++guard > 4096) {
+                break;
+            }
+#endif
             bound = (BObjBound *)((u8 *)bound + bound->next);
         }
     }

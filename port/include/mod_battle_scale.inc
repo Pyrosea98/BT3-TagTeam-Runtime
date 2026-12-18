@@ -140,7 +140,8 @@ static int bt_curve_exempt(int c){extern int Port_CharaKeepsHealth(int);return c
 int Port_RosterCurveHealth(int chara,int costume,int native){int curve,lo,hi;
  if(bt_curve_exempt(chara)||native<=0)return native;curve=bt_curve_health(Port_CharaPowerValue(chara,costume));if(curve<=0)return native;
  lo=curve-curve*15/100;hi=curve+curve*15/100;lo=lo/1000*1000;hi=hi/1000*1000;
- return native<lo?lo:native>hi?hi:native;}
+ {int r=native<lo?lo:native>hi?hi:native,mn=native/100*60,mx=native/100*140; /* Round 52: within +-40% of the authored value */
+  if(r<mn)r=(mn+999)/1000*1000;if(r>mx)r=mx/1000*1000;return r;}}
 int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_BattleScaleMode();
  if(mode==2){int fixed=Port_RosterCurveHealth(chara,costume,native);static int said[1024];
   if(fixed!=native&&chara>=0&&chara<1024&&said[chara]!=fixed){said[chara]=fixed;{extern void Port_RosterHealthLog(int,int,int,int);Port_RosterHealthLog(chara,costume,native,fixed);}}

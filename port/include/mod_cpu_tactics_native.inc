@@ -587,6 +587,15 @@ static int ct_attack(BtlActJChr *c,int who,float d2){
 }
 /* A super (technique slot 3 then 2; with `ult` the ultimate slot 4 first). */
 int Port_TechBanned(int actor,int act); /* mod_exhaustion_native.inc: round 41 watchdog */
+/* Round 52: one ultimate on screen at a time. Logged (r51, 4-fighter fight): two cinematic ultimates landed in the
+   same second and the game went to black. While another fighter is performing its ultimate (its current action is
+   its slot 4 technique) or began one under 5 s ago, the CPU picks a Blast 2 or waits instead of its own ultimate. */
+static int sCtUltAt[16];
+static int ct_other_ult_busy(int who){int n=BtlChar_GetCount(),i,now=ct_now();
+ for(i=0;i<n&&i<16;i++){BtlActJChr *o;int ua;if(i==who)continue;o=BtlChar_Get(i);if(!o)continue;
+  if(sCtUltAt[i]&&now-sCtUltAt[i]>=0&&now-sCtUltAt[i]<150)return 1;
+  ua=BtlAct_GetTechniqueAction(o,4);if(ua>0&&BtlAct_GetCurrent(o)==ua)return 1;}
+ return 0;}
 static int ct_super(BtlActJChr *c,int who,int ult){
  static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
  smart=s&&Port_Setting("cpu_expert_supers",1);
@@ -595,6 +604,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
      Goku U.18 Full Control's ultimate, 3 of 3 missed). A beam is used instead, or nothing yet. */
   if(rush&&s&&s->sensed&&s->d>18.0f)continue;
   if(Port_TechBanned(who,act))continue; /* Round 41: a technique that froze this fight */
+  if(k==0&&ct_other_ult_busy(who))continue; /* Round 52: one ultimate at a time */
   if(!smart){best=k;bestAct=act;break;}
   /* Round 27an: the right Blast 2 for the moment, not the first one that is ready. The ultimate first when asked
      for; a rush technique up close, a beam from range; to finish, the heaviest (most ki); otherwise one that leaves
@@ -609,6 +619,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
  if(best<0)return 0;
  if(!ct_r29_super_ok(who,BtlChar_TestFlag(c,6)))return 0; /* Round 29: one Blast 2 per target every 4 s among allies */
  BtlAct_SetQueue(c,0,bestAct);ct_note(who,0x106);
+ if(best>=0&&a[best]==4&&who>=0&&who<16){sCtUltAt[who]=ct_now();if(!sCtUltAt[who])sCtUltAt[who]=1;}
  if(smart&&s->sensed&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;
   if(eg){s->supAt=ct_now();if(!s->supAt)s->supAt=1;s->supK=best;s->supLast=best+1;s->supHp=eg->health;if(s->supTry[best]<60000)s->supTry[best]++;}}
  return 1;
@@ -2234,9 +2245,12 @@ static void ct_r41_idle(int i,BtlActJChr *c,BtlActJGauge *g){
  if(!p||!Port_Setting("cpu_no_idle",1)||ct_band(i)<1||!s->sensed||s->tgt<0)return;
  dx=p[0]-s->r41Pos[0];dz=p[2]-s->r41Pos[2];
  if(!s->r41IdleAt||dx*dx+dz*dz>9.0f||!ct_free(c,i)){s->r41IdleAt=now?now:1;s->r41Pos[0]=p[0];s->r41Pos[1]=p[1];s->r41Pos[2]=p[2];return;}
- if(now-s->r41IdleAt<(s->d>60.0f?30:60))return; /* Round 44a (r42 logs: idle at 230-474 units in 3-4 fighter fights): 1 s from far away */
+ /* Round 52 (r51 logs: 44 "stood still 2 s"; Vegetto mirrors waited on each other): Very Hard 0.7 s, Hard 1 s, else
+    2 s (far away: two thirds of it); from range not always the same dash: a ki volley first sometimes. */
+ {int lim=ct_band(i)>=4?20:ct_band(i)>=3?30:60;if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;}
  s->r41IdleAt=now?now:1;s->r41IdleN++;
- if(s->d>12.0f){ct_queue(c,i,0x34);}else if(ct_r28_may_melee(i))ct_press(i,CT_BTN_RUSH,6);else ct_queue(c,i,0x34);
+ if(s->d>12.0f){if(ct_band(i)>=3&&s->d<=60.0f&&ct_chance(i,0x52A1u+(unsigned)s->r41IdleN,40))ct_press(i,CT_BTN_BLAST,3);else ct_queue(c,i,0x34);}
+ else if(ct_r28_may_melee(i))ct_press(i,CT_BTN_RUSH,6);else ct_queue(c,i,0x34);
  if(s->r41IdleSaid<8){s->r41IdleSaid++;fprintf(stderr,"bt3: cpu idle: actor%d stood still 2 s (d=%d): %s\n",i,(int)s->d,s->d>12.0f?"dashes in":"attacks");}
 }
 static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
