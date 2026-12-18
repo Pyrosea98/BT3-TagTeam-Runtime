@@ -1525,8 +1525,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  /* Round 27at: a collapse is not undone at once (logged twice: collapsed at 3-6% health, the next evaluation climbed
     straight back up, 623->620->622 and 6->3->5). For 10 s after it the fighter stays in the form it landed in,
     whatever the danger; after that the usual rules for a collapsed fighter apply. */
- {static int exAt[CT_N],exPrev[CT_N],exSaid[CT_N];
+ {static int exAt[CT_N],exPrev[CT_N],exSaid[CT_N],exSer[CT_N];extern int Port_ActorCollapseSerial(int);int ser=Port_ActorCollapseSerial(who);
   if(wasExhausted&&!exPrev[who]){exAt[who]=s->age;exSaid[who]=0;}exPrev[who]=wasExhausted;
+  /* round 50: a second collapse with no form change between (597 -> 91 after 95 -> 597) re-arms the hold too */
+  if(ser!=exSer[who]){if(ser>exSer[who]&&wasExhausted){exAt[who]=s->age;exSaid[who]=0;}exSer[who]=ser;}
   if(wasExhausted&&s->age-exAt[who]<300){if(!exSaid[who]++)fprintf(stderr,"bt3: cpu transform held: actor%d stays down for 10 s after its collapse\n",who);return -1;}
   /* and under 10% health no climb while worn (a collapse in the last 30 s, or under 60% stamina): unless swarmed
      by three or more with the stamina for it, the only clear emergency a climb answers */

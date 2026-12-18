@@ -17,6 +17,7 @@ static int sFormStaminaChara[EXH_N];
 static int sRecentShock[EXH_N];
 static int sWasTechnique[EXH_N];
 static int sExhaustedActor[EXH_N], sExhaustedFrom[EXH_N], sExhaustedLanded[EXH_N];
+static int sCollapseSerial[EXH_N]; /* round 50: one more per executed collapse (the CPU re-arms its 10 s hold on each) */
 static int sBigHitTrigger[EXH_N];
 static int sZamasLastHp[EXH_N];
 static int sZamasLastCid[EXH_N];
@@ -812,6 +813,15 @@ long long Port_ActorEffectivePower(int actor) {
     return p;
 }
 
+/* Round 50: the great apes and the giants keep their authored health (their bar is part of the size). */
+int Port_CharaKeepsHealth(int cid) {
+    int norm = (!Port_IsBeta25() && cid >= 330 && cid <= 417) ? (cid - 330 + 165) : cid;
+    return norm == 30 || norm == 124 || norm == 169 || norm == 174 || norm == 175 || norm == 176 || norm == 180 || norm == 188 ||
+           norm == 196 || norm == 228 || cid == 318 || cid == 326 || cid == 327 || cid == 328 || cid == 509 || cid == 592 ||
+           cid == 594 || r6_is_giant_chara(cid);
+}
+void Port_RosterHealthLog(int chara, int costume, int from, int to) { fprintf(stderr, "bt3: roster health: chara %d costume %d %d -> %d (power curve)\n", chara, costume, from, to); }
+int Port_ActorCollapseSerial(int actor) { return (actor >= 0 && actor < EXH_N) ? sCollapseSerial[actor] : 0; }
 int Port_WasActorExhausted(int actor) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     return (actor >= 0 && actor < EXH_N) ? sExhaustedActor[actor] : 0;
@@ -971,6 +981,7 @@ void Port_FormExhaustionReset(void) {
         sRecentShock[i] = 0;
         sWasTechnique[i] = 0;
         sExhaustedActor[i] = 0;
+        sCollapseSerial[i] = 0;
         sExhaustedFrom[i] = -1;
         sExhaustedLanded[i] = -1;
         sBigHitTrigger[i] = 0;
@@ -2673,7 +2684,7 @@ void Port_FormExhaustionTick(void) {
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
-        int is_biological_form = ((cid >= 92 && cid <= 94) || (cid >= 436 && cid <= 438) ||
+        int is_biological_form = ((cid >= 92 && cid <= 94) || cid == 596 || cid == 597 || /* round 50: Freezer (Z) 4a Forma / 50% de Poder are his final form */ (cid >= 436 && cid <= 438) ||
                                   (cid >= 536 && cid <= 538) || (cid >= 296 && cid <= 298) ||
                                   cid == 127 || cid == 588 || cid == 106 || cid == 107 ||
                                   cid == 576 || cid == 577 || cid == 139 || cid == 317 || cid == 136 || cid == 555 ||
@@ -2750,6 +2761,12 @@ void Port_FormExhaustionTick(void) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));
                         sExhaustionPendingRefusals[i] = 0;
                         sExhaustionCharaCooldown[cid] = 1800; /* 30 segundos antes de poder volver a la forma desgastada */
+                        { /* round 50 (log: Freezer collapsed 597 -> 91 and climbed 91 -> 94 -> 95 in 1.2 s): the forms above the
+                             worn one in its family cool down too, so the collapse is not undone through another branch */
+                          int cf = 0, ctr = -1, k; ct_tier(cid, &cf, &ctr);
+                          if (cf > 0 && ctr >= 0) for (k = 0; k < 1024; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
+                              if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < 1800) sExhaustionCharaCooldown[k] = 1800; } }
+                        sCollapseSerial[i]++;
                         sExhaustedActor[i] = 1;
                         sExhaustedFrom[i] = cid;
                         sExhaustedLanded[i] = -1;
@@ -3141,7 +3158,7 @@ void Port_FormExhaustionTick(void) {
                 int s, foundSlot = -1;
                 int mappedNeed = 1;
                 int curFam = fam, curTier = tier;
-                int isFreezerUpper = (cid == 95 || cid == 597 || cid == 439 || cid == 350 || cid == 404);
+                int isFreezerUpper = (cid == 95 || cid == 596 || cid == 597 || cid == 439 || cid == 350 || cid == 404);
                 /* Multi-tier stepped collapse for all fighters with 3+ forms (Beta 8 & Beta 2.5):
                    HP >= 55% -> 1 form down (tier - 1);
                    HP 20..54% -> 2+ forms down to an intermediate form (0 < dt < tier - 1) without hitting base;

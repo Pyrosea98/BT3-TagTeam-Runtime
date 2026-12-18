@@ -50,7 +50,8 @@ static int bt_safe_damage_top(float base,float strength){
 
 static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativeYajirobe){
  int i,old=0,top;
- float atk=strength*hpScale;
+ float atk=strength; /* round 50: the own health no longer multiplies the damage dealt (it made a 60M Freezer with 210000
+    health as strong as a 150M Tenshinhan): it scales the damage taken, so fights last the same and the power decides */
  for(i=0;i<(nativeYajirobe?64:ST_COMBAT_ATKS);i++){int v=st_combat_raw(s->atk+i);if(v>old)old=v;}
  top=bt_safe_damage_top(nativeYajirobe?21.f:2000.f,atk);
  for(i=0;i<ST_COMBAT_ATKS;i++){
@@ -64,7 +65,7 @@ static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativ
  for(i=0;i<3;i++){int raw=s->super.damage[i];top=bt_safe_damage_top(nativeYajirobe?(i==0?235.f:i==1?215.f:485.f):(i==0?6500.f:i==1?8500.f:12000.f),atk);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
  old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=bt_safe_damage_top(nativeYajirobe?1000.f:5000.f,atk);
  for(i=0;i<2;i++){s->skill.damage[i]=bt_scale_positive(s->skill.damage[i],top,old);s->skill.guardDamage[i]=bt_scale_positive(s->skill.guardDamage[i],top,old);}
- s->param.damageTaken=(nativeYajirobe?15.f:1.f)/strength;s->param.hitReactScale=1.f;
+ s->param.damageTaken=(nativeYajirobe?15.f:1.f)*hpScale/strength;s->param.hitReactScale=1.f;
  {unsigned short cls=0;unsigned flags;memcpy(s->param.unk0,&cls,2);memcpy(&flags,s->param.unk0+0x10,4);flags&=~12u;memcpy(s->param.unk0+0x10,&flags,4);}
 }
 #include "world_final_combat.inc"
@@ -89,7 +90,7 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
      with 86 he took ~1000x the damage and fell in every fight */
    extern long long Port_LycheeDefensePower(int),Port_ShantsaDefensePower(int);
    float def=PS_Strength(Port_WorldFinalPower(rank,m->chara==652?Port_ShantsaDefensePower(m->costume):Port_LycheeDefensePower(m->costume)),mode);
-   if(def>0.f)s->param.damageTaken=1.f/def;
+   if(def>0.f)s->param.damageTaken=hpScale/def;
   }
  }
  }
@@ -125,7 +126,25 @@ int Port_BodyChangeFixTables(int a,int b,unsigned hashA,unsigned hashB){
  if(oa->skill!=ob->skill)bt_memswap(oa->skill,ob->skill,sizeof(z->skill));
  sBtCombat[a].valid=0;sBtCombat[b].valid=0; /* rebuild the scaled copies */
  return 1;}
+/* Round 50: the roster's health bars follow its power (the curve of calc_power_stats.py, calibrated on the roster):
+   an authored bar keeps its character within +-15% of the curve (a tank stays a tank, a 60M fighter no longer carries the
+   health of a 2MM one). Raichi / Shantsa (defence by version), Hercule and the giants keep theirs. */
+static const float kBtHpPow[]={1e3f,5e4f,1e6f,1e7f,4e7f,1e8f,5e8f,1.5e9f,5e9f,2e10f,6e10f,2.5e11f,6e11f,5e12f,2e13f,1e14f};
+static const int kBtHpVal[]={40000,60000,90000,115000,130000,150000,185000,215000,260000,295000,380000,550000,720000,850000,920000,1000000};
+static int bt_curve_health(long long power){int i,n=(int)(sizeof kBtHpVal/sizeof*kBtHpVal);float p,t,hp;
+ if(power<=0)return 0;p=PS_PositiveFloat(power);if(p<=kBtHpPow[0])return kBtHpVal[0];
+ for(i=0;i+1<n;i++)if(p<=kBtHpPow[i+1]){t=(logf(p)-logf(kBtHpPow[i]))/(logf(kBtHpPow[i+1])-logf(kBtHpPow[i]));
+  hp=(float)kBtHpVal[i]+t*(float)(kBtHpVal[i+1]-kBtHpVal[i]);return ((int)(hp/5000.f+.5f))*5000;}
+ return kBtHpVal[n-1];}
+static int bt_curve_exempt(int c){extern int Port_CharaKeepsHealth(int);return c==277||c==652||c==301||Port_CharaKeepsHealth(c);}
+int Port_RosterCurveHealth(int chara,int costume,int native){int curve,lo,hi;
+ if(bt_curve_exempt(chara)||native<=0)return native;curve=bt_curve_health(Port_CharaPowerValue(chara,costume));if(curve<=0)return native;
+ lo=curve-curve*15/100;hi=curve+curve*15/100;lo=lo/1000*1000;hi=hi/1000*1000;
+ return native<lo?lo:native>hi?hi:native;}
 int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_BattleScaleMode();
+ if(mode==2){int fixed=Port_RosterCurveHealth(chara,costume,native);static int said[1024];
+  if(fixed!=native&&chara>=0&&chara<1024&&said[chara]!=fixed){said[chara]=fixed;{extern void Port_RosterHealthLog(int,int,int,int);Port_RosterHealthLog(chara,costume,native,fixed);}}
+  native=fixed;}
  if(mode==-1)return 60000;
  if(mode==3)return chara==301&&!Port_StoryActive()?30000:native;
  if(mode==2){float strength=PS_Strength(Port_CharaPowerValue(chara,costume),mode),hp;

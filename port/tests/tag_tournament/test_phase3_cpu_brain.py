@@ -149,6 +149,7 @@ int Port_CpuSkillRegenWant(int a) { (void)a; return 0; }
 int Port_CpuGohanRageWant(int a) { (void)a; return 0; }
 int Port_ActorNeedsGrabCopy(int a) { (void)a; return 0; }
 int Port_WasActorExhausted(int a) { (void)a; return 0; }
+int Port_ActorCollapseSerial(int a) { (void)a; return 0; }
 int Port_CpuAggressiveBoost(int a) { (void)a; return 0; }
 int Port_SpecialCopiedChara(int a) { (void)a; return 0; }
 int Port_ActorBergamoStacks(int a) { (void)a; return 0; }
