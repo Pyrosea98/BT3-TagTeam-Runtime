@@ -75,6 +75,7 @@ int Port_ModesFight(void) { return modMode; }
 int Port_NetActive(void) { return net; }
 int BattleReplay_IsActive(void) { return replay; }
 int BtlSeq_GetState(void) { return state; }
+int BtlScript_IsEventRunning(void) { return 0; } /* round 47: story events */
 int BtlChar_GetCount(void) { return count; }
 BtlActJChr *BtlChar_Get(int i) { return (i >= 0 && i < count) ? &actors[i] : 0; }
 BtlActJMember *BtlMember_GetActive(BtlActJChr *c) { return &members[c->player]; }

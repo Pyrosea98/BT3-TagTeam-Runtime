@@ -100,15 +100,17 @@ static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==201||f
 int Port_CpuPrideActive(int who) { return who>=0 && who<CT_N && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
 void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<CT_N;i++)sCpuGrabCooldown[i]=sCpuLastFuseRes[i]=sCpuLastFuseAge[i]=0;for(i=0;i<CT_N;i++){sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuTactics[i].failDest=sCpuTactics[i].failFrom=-1;sCpuTactics[i].failCount=0;sCpuTactics[i].staminaHold=0;sCpuTactics[i].stepDowns=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}ct_brain_reset();}
-/* Off online, in replays, outside the fight state, in training; story battles (mode 1) only with cpu_tactics_story. */
-static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&(Battle_GetMode()!=1||Port_Setting("cpu_tactics_story",0))&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
+/* Off online, in replays, outside the fight state, in training. Story battles (mode 1): on by default since round 47
+   (the difficulty chosen applies there too), but never while a story event or scene is running. */
+extern int BtlScript_IsEventRunning(void);
+static int ct_gate(void){return !Port_NetActive()&&!BattleReplay_IsActive()&&BtlSeq_GetState()==3&&(Battle_GetMode()!=1||(Port_Setting("cpu_tactics_story",1)&&!BtlScript_IsEventRunning()))&&Battle_GetMode()!=5&&Battle_GetMode()!=6&&Port_ModesFight()!=3;}
 /* ==== Round-6 CPU brain: shared helpers (input hold, difficulty, RNG, humanizer, attack) ====
    Timings are battle ticks. The battle logic runs at a fixed 30 Hz (docs/systems/boot_and_frame.md: the sequence
    timers count seconds * 30), so 30 ticks are one second and 300 ticks ten. Everything here runs only inside
    ct_gate (never online, in a replay or in training). Each module has its own Port_Setting toggle:
      cpu_input_hold (1)        held/pressed virtual-pad buttons instead of one-frame queued 0x37/0x38
      cpu_very_hard_mode (0)    0 follow the menu level, 1 max difficulty for enemy CPUs, 2 for every CPU
-     cpu_tactics_story (0)     also run the CPU tactics in story battles (Battle_GetMode()==1)
+     cpu_tactics_story (1)     also run the CPU tactics in story battles (Battle_GetMode()==1), not during events
      cpu_reaction_humanize (1) 0 instant reactions, 1 human reaction times, 2 slower / more misses
      cpu_defense_mix (1)       guard / vanish / side-step mix against melee and beams
      cpu_punish_windows (1)    attack the opponent's recovery windows

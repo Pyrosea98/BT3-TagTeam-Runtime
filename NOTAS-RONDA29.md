@@ -523,3 +523,8 @@ Ids nuevos 809-820 (modelos y voces de la ISO Multiverse; assets en el repositor
 - R44b: UCB1 entero para rutas de combo y supers; bigramas del rival y guardia ante embestida prevista (cpu_read_rival, franja 3+).
 - R45 Kaioken: L2+Circulo sube (enciende en x2), L2+Abajo+Circulo baja, mantener 1 s apaga (L2+Cruz es Dragon Dash y L2+Triangulo Blast 2: descartados). Vida desde x5, tension 0-1000 que al llenarse baja un paso, maestria 80/100/125 %, KAIOKEN xN y barra en el HUD.
 - Pendiente: CPU que sube el Kaioken para castigar; ajustes por modo Historia/Torneo; verificar en juego los trajes del Ultra SSJ.
+
+## Ronda 47 (18-12-2026, etiqueta r47)
+- CPU Kaioken de castigo: rival tambaleandose o en el suelo -> un paso mas durante 3 s (ki > 50 %, tension < 600, cada 20 s como mucho); luego baja sola. Ajuste cpu_kaioken_punish (1).
+- Modo Historia: cpu_tactics_story pasa a 1 por defecto, nunca durante eventos del guion (BtlScript_IsEventRunning). Torneo y demas modos ya usaban la dificultad elegida.
+- Nota: port/tests/native_hud/check_cpu_tactics.py lleva muchas rondas sin compilar (faltan ~20 stubs); el test mantenido es test_phase3_cpu_brain.py.

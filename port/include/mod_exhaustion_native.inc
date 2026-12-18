@@ -278,7 +278,7 @@ static int sKkManual[EXH_N];
    lighting it at x2; L2 + Down + Circle (d-pad or stick) drops one step, from x2 putting it out; L2 + Circle held 1 s
    puts it out from any step. (L2 + Cross is the Dragon Dash and L2 + Triangle the Blast 2: both taken.) The input is
    read on release, so a hold is not also a step. Returns -1 the CPU, 0 nothing, 1 up, 2 down, 3 off. */
-static int sKkHold[EXH_N], sKkHoldDn[EXH_N], sKkWantH[EXH_N], sKkTens[EXH_N];
+static int sKkHold[EXH_N], sKkHoldDn[EXH_N], sKkWantH[EXH_N], sKkTens[EXH_N], sKkPunUntil[EXH_N], sKkPunCd[EXH_N], sKkPunSaid[EXH_N];
 static int kk_human_combo(int actor, void *c) {
     extern int Port_TargetHuman(int);
     extern void *BtlChar_GetPad(void *);
@@ -501,6 +501,20 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
         if (own < 1) own = 1;
         if (riv > own) while (want < top && own * kKkSteps[want] < riv + riv / 10) want++;
         if (hpMax > 0 && g->health < hpMax / 100 * 35 && riv * 2 > own && want < top) want++; /* desperation */
+        /* Round 47: the CPU climbs one step to punish a rival caught reeling or knocked down (3 s), with ki to spare and
+           the strain low, then the normal choice brings it back down step by step (every 4 s). Every 20 s at most. */
+        if (combo < 0 && Port_Setting("cpu_kaioken_punish", 1)) {
+            int t = Port_CamTarget(actor), kMax = *(int *)((unsigned char *)g + 16);
+            if (t >= 0 && t < EXH_N && t != actor && Port_IsEnemy(actor, t) && now >= sKkPunCd[actor]) {
+                BtlActJChr *e = BtlChar_Get(t);
+                int ea = e ? BtlAct_GetCurrent(e) : 0;
+                if (ea >= 193 && ea <= 235 && kMax > 0 && *ki > kMax / 2 && sKkTens[actor] < 600) {
+                    sKkPunUntil[actor] = now + 90; sKkPunCd[actor] = now + 600;
+                    if (sKkPunSaid[actor] < 6) { sKkPunSaid[actor]++; battle_log("KAIOKEN-PUNISH actor=%d chara=%d rival actor%d reels (action %d): one step up for 3 s", actor, cid, t, ea); }
+                }
+            }
+            if (now < sKkPunUntil[actor] && want < top) want++;
+        }
         if (sKkSore[actor] > 0 && want > sKkStage[actor]) want = sKkStage[actor];
         if (combo >= 0 && want < 1) want = 1; /* round 39: lit by hand, at least x2 */
     }
@@ -835,7 +849,7 @@ void Port_FormExhaustionReset(void) {
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sKfChara[i] = -1; sKfStep[i] = 0; sKfNext[i] = 0; /* round 32 */
-        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkManual[i] = 0; sKkHold[i] = sKkHoldDn[i] = sKkWantH[i] = sKkTens[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
+        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkManual[i] = 0; sKkHold[i] = sKkHoldDn[i] = sKkWantH[i] = sKkTens[i] = sKkPunUntil[i] = sKkPunCd[i] = sKkPunSaid[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
         sUeEgo[i] = 0;
         sUeLastMilestone[i] = 0;
         sBlackZenkai[i] = 0;
