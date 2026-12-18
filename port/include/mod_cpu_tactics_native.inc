@@ -346,6 +346,10 @@ static int ct_act_ok(int who,int act){
  CtBrain *s;int k,n=0,now;
  if(act>=0x25&&act<=0x2A)return 0; /* air recover, never an attack */
  if(who<0||who>=CT_N)return 1;s=&sCtB[who];now=ct_now();
+ /* Round 57 (logged: MAX POWER entered with 100000 ki for a 100000 ultimate, faded with 20000..60000): in MAX POWER
+    the CPU's own dashes ate the ultimate's ki. No dash then unless 25000 ki are left over the ultimate's cost. */
+ if(act==0x34&&who<BtlChar_GetCount()){BtlActJChr *mc=BtlChar_Get(who);BtlActJGauge *mg=mc?BtlMember_GetActiveGauge(mc):0;
+  if(mc&&mg&&BtlChar_TestFlag(mc,6)){int uc=BtlSuper_GetKiCost(mc,4);if(uc>0&&ct_read(mg,12)<uc+25000)return 0;}}
  if(Port_Setting("cpu_reaction_humanize",1)>0&&ct_is_evasive(act)&&s->lastEvade==act&&s->evadeRun>=2)return 0;
  if(Port_Setting("cpu_personality",1)){for(k=0;k<4;k++)if(s->histAct[k]==act+1&&now-s->histAt[k]>=0&&now-s->histAt[k]<150)n++;if(n>=2)return 0;}
  return 1;

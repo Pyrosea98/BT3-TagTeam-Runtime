@@ -155,8 +155,14 @@ static int hd_budget_full(void){hd_budget_frame();return sHdCap>0&&sHdUsed>=sHdC
 static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;if(c->hdDeferred&&hd_budget_full())return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
     if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
 static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
+/* Round 57 (logged: a 13-fighter Lychee fight at 26 fps, 17% of frames over 45 ms, 888 MB of textures in use under a
+   359 MB budget): when everything held is being drawn the budget sweep cannot get under it, and it ran again nearly
+   every frame: textures destroyed and decoded again, the whole table rehashed. A sweep that frees under a tenth
+   now waits 10 s (300 frames) before the next budget sweep; the full-cache sweep and the choke sweep still run. */
+static unsigned sTexBudgetBackoff;static int sTexBudgetBackoffSaid;
 static int tex_over_budget(void){
     if(sTexBudgetMb<0){sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);if(sTexBudgetMb<0)sTexBudgetMb=0;}
+    if(sTexBudgetBackoff&&gGsFrame<sTexBudgetBackoff&&gGsFrame+600u>sTexBudgetBackoff)return 0;
     if(sTexBudgetMb==0||sTexBytes<=((uint64_t)sTexBudgetMb<<20)||sTexBudgetFrame==gGsFrame)return 0;
     sTexBudgetFrame=gGsFrame;return 1;}
 static uint16_t sTexBucket[TEX_BUCKETS]; /* index + 1 of a cache entry, 0 = empty (open addressing) */
@@ -450,6 +456,7 @@ static GsTex texture_get(int ctx) {
         /* full: drop everything not used for two seconds (or, failing that, not used this frame) in one sweep */
         unsigned keep = gGsFrame > 120 ? gGsFrame - 120 : 0;
         int pass, n;
+        uint64_t sweepBefore = sTexBytes; /* round 57 */
         for (pass = 0; pass < (overBudget ? 1 : 2) && (gsTexCount == MAX_TEX || overBudget); pass++, keep = gGsFrame) {
             for (n = 0, i = 0; i < (uint32_t)gsTexCount; i++) {
                 if (sTex[i].last >= keep) {
@@ -469,6 +476,14 @@ static GsTex texture_get(int ctx) {
                 h = (h + 1) & (TEX_BUCKETS - 1);
             }
             sTexBucket[h] = (uint16_t)(i + 1);
+        }
+        if (overBudget && sweepBefore - sTexBytes < sweepBefore / 10) { /* round 57: the working set is over the budget */
+            sTexBudgetBackoff = gGsFrame + 300u;
+            if (sTexBudgetBackoffSaid < 5) {
+                sTexBudgetBackoffSaid++;
+                fprintf(stderr, "bt3: texture budget sweep freed only %u of %u MB (budget %d MB): next one in 10 s\n",
+                        (unsigned)((sweepBefore - sTexBytes) >> 20), (unsigned)(sweepBefore >> 20), sTexBudgetMb);
+            }
         }
         if (gsTexCount == MAX_TEX) {
             return gsWhite; /* this one frame uses more textures than the cache holds */
