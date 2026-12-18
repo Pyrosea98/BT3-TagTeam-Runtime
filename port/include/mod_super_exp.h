@@ -89,7 +89,7 @@ static const SuperExpCharInfo kSuperExpChars[SX_COUNT] = {
     /* 581..587: DB New Hope Kaioken x10, Rey Vegeta SSJ, Tarble. Round 49c: 581..584 are the forms of the What If fighters 821..824 */
     { 581,  25, 6, "Krilin Kaioken al Límite",                             "75M",    145000,  75000, 100000, 5,  25 },
     { 582,  27, 4, "Tenshinhan Kaioken al Límite",                         "130M",   160000,  80000, 100000, 6,  27 },
-    { 583,  26, 3, "Yamcha Kaioken al Límite",                             "65M",    140000,  75000, 100000, 5,  26 },
+    { 583,  26, 3, "Yamcha Kaioken al Límite",                             "70M",    140000,  75000, 100000, 5,  26 },
     { 584,  28, 3, "Chaoz Kaioken al Límite",                              "25M",    120000,  70000, 100000, 5,  28 },
     { 585,  71, 5, "Rey Vegeta Super Saiyajin",                  "500M",   190000,  85000, 100000, 6,  71 },
     { 586,  34, 2, "Tarble",                                     "1.000",   60000,  50000, 100000, 4,  -1 },

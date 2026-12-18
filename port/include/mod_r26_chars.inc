@@ -200,7 +200,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 820, 121, 2, "Cooler (U.8) Majin 5a Forma", "2.7MM", 229000, 90000, 100000, 6, 735 },
     { 821, 25, 6, "Krilin (What If)", "7.5M", 110000, 60000, 100000, 5, -1 },
     { 822, 27, 4, "Tenshinhan (What If)", "13M", 120000, 60000, 100000, 5, -1 },
-    { 823, 26, 3, "Yamcha (What If)", "6.5M", 105000, 60000, 100000, 5, -1 },
+    { 823, 26, 3, "Yamcha (What If)", "7M", 105000, 60000, 100000, 5, -1 },
     { 824, 28, 3, "Chaoz (What If)", "2.5M", 100000, 40000, 100000, 4, -1 },
 };
 /* own ISO voice bank per fighter (extract_r26_voices.py): bit 0 language 0, bit 1 language 1 */

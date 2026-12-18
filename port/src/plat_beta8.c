@@ -426,6 +426,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     costume = b8_model_costume_premap(chara, costume);
     /* round 49d: Yamcha (U.9) Traje 6 (What If Traje 2): his Potencia Maxima wears the What If Kaioken al Limite Traje 2 */
     if (chara == 558 && costume == 5 && kind == 0) return 0x43000000 | (damaged ? 12317 : 12313);
+    if (chara == 558 && costume == 6 && kind == 0) return 0x43000000 | (damaged ? 12318 : 12314); /* round 49e: Traje 7 = What If Traje 3 */
     if (chara == 727) { chara = 96; costume = 0; }
     else if (chara == 736) { chara = 347; costume = 0; } /* round 49: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (Super) SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
@@ -2766,7 +2767,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if((base==445||base==446||base==549||base==556)&&costume>=4&&target==550)return 0;
  if((base==445||base==446)&&(target==354||target==358))return 0;
  if(base==489){if(target==557)return costume>=5;}
- if(base==490){if(target==558)return costume==4;} /* round 38: Yamcha (U.9) Potencia Maxima, Traje 5 only */
+ if(base==490){if(target==558)return costume>=4;} /* round 49e: Yamcha (U.9) Potencia Maxima on Trajes 5-8 (the What If ones; round 38 left it on Traje 5 only) */
  if(base==491){if(target==559)return costume>=5;} /* round 38: Tien (U.9) Kaioken x20 al Limite, Traje 6 only (the state stays on every Traje) */
  if((base>=3&&base<=6)&&target==560)return costume==5;
  if((base>=3&&base<=6)&&costume==5&&(target==5||target==6))return 0;

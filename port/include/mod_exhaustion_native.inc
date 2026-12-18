@@ -630,6 +630,16 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
             if (now < sKkPunUntil[actor] && want < ctop) want++;
         }
         if (sKkSore[actor] > 0 && want > sKkStage[actor]) want = sKkStage[actor];
+        /* Round 49e: the CPU keeps a ki reserve (guard, vanish, a beam): the logs showed it riding x5..x40 down to 0-700 ki
+           (KAIOKEN-OFF). Under 1/6 of its ki it leaves the state at once, and it lights it again only from 3/10. Not when
+           desperate (last stand). */
+        if (combo < 0 && !desperate) {
+            int kMax = *(int *)((unsigned char *)g + 16);
+            if (kMax > 0 && (*ki < kMax / 6 || (sKkStage[actor] == 0 && *ki < kMax * 3 / 10))) {
+                if (sKkStage[actor] > 0) { cut = 1; battle_log("KAIOKEN-RESERVE actor=%d chara=%d ki=%d/%d: out of the state to keep ki", actor, cid, *ki, kMax); }
+                want = 0;
+            }
+        }
         if (combo >= 0 && want < 1) want = 1; /* round 39: lit by hand, at least x2 */
     }
     if (want > sKkStage[actor] && now >= sKkNext[actor]) {
