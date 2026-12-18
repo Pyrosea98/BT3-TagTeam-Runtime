@@ -251,7 +251,8 @@ static inline int sx_resolve(int source, int target) {
     if (source == 609) { if (target == 254) return 407; if (target == 241) return 406; }      /* Orange Gigante -> Orange / Definitivo */
     if ((source == 610 || source == 611) && target == 229) return 394;                       /* Gas -> Gas Heata (B25 slot 229) */
     if (source == 613 && target == 17) return 17;                                            /* SSJ4 -> Gohan (AF) */
-    if (source == 614 && target == 254) return 306;                                          /* Daima SSJ4 -> Vegeta Daima */
+    if (source == 614 && target == 254) return 306;
+    if (source == 614 && target == 253) return 308; /* round 48: Vegeta Daima SSJ4 -> SSJ3 */                                          /* Daima SSJ4 -> Vegeta Daima */
     if (source == 615 && (target == 7 || target == 8 || target == 9)) return target;         /* GT SSJ2 -> base / SSJ / SSJ3 */
     if (target >= 129 && target < 129 + SX_COUNT) {
         return SX_FIRST_ID + (target - 129);
@@ -262,10 +263,11 @@ static inline int sx_resolve(int source, int target) {
             if (target == 40) return 446;
             return target; /* Trunks DBS forms back to 445/446 */
         }
-        if (source == 551) return (target == 254) ? 351 : target; /* Cabba SSJ2 -> 351/352 */
-        if (source == 552) return (target == 254) ? 367 : target; /* Caulifla SSJ2 -> 367/368 */
-        if (source == 553) return (target == 254) ? 369 : target; /* Kale SSJ2 -> 369/400/370 */
-        if (source == 554) return (target == 254) ? 371 : target; /* Kefla SSJ2 -> 371/372 */
+        /* round 48: 253 is the form below (SSJ / Kale berserk): the second down slot was base twice */
+        if (source == 551) return (target == 254) ? 351 : (target == 253) ? 352 : target; /* Cabba SSJ2 -> 351/352 */
+        if (source == 552) return (target == 254) ? 367 : (target == 253) ? 368 : target; /* Caulifla SSJ2 -> 367/368 */
+        if (source == 553) return (target == 254) ? 369 : (target == 253) ? 370 : target; /* Kale SSJ2 -> 369/400/370 */
+        if (source == 554) return (target == 254) ? 371 : (target == 253) ? 372 : target; /* Kefla SSJ2 -> 371/372 */
         if (source == 557 && target == 254) return 489;
         if (source == 558 && target == 254) return 490;
         if (source == 559 && target == 254) return 491;
@@ -403,10 +405,10 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         sx_set_slots(p, t, c, d, s, 255);
         break;
     }
-    case 551: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 552: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=204;p[0xBA]=204; break; }
-    case 553: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=202;p[0xBA]=202; break; }
-    case 554: { const unsigned char t[4]={255,255,254,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 551: { const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 552: { const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=204;p[0xBA]=204; break; }
+    case 553: { const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); p[0xB4]=206;p[0xAE]=3;p[0xB1]=2;p[0xB7]=202;p[0xBA]=202; break; }
+    case 554: { const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 555: { const unsigned char t[4]={255,255,255,112},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,0}; sx_set_slots(p,t,c,d,s,255); break; }
     /* What If v2 forms 557..580 */
     case 557: case 558: case 559: {
@@ -507,7 +509,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
     case 610: { const unsigned char t[4]={SX_R(611),229,255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,3,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
     case 611: { const unsigned char t[4]={229,255,255,SX_R(610)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; sx_set_slots(p,t,c,d,s,0); break; }
     case 613: { const unsigned char t[4]={255,255,SX_R(564),17},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
-    case 614: { const unsigned char t[4]={255,255,255,254},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }
+    case 614: { const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; /* round 48: SSJ4 -> SSJ3 too */ sx_set_slots(p,t,c,d,s,255); break; }
     case 615: { const unsigned char t[4]={9,255,8,7},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; sx_set_slots(p,t,c,d,s,0); break; }
     case 616: { const unsigned char t[4]={SX_R(617),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; }
     case 617: { const unsigned char t[4]={255,255,255,SX_R(616)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; sx_set_slots(p,t,c,d,s,255); break; }

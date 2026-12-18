@@ -40,6 +40,7 @@ static int sGohanRageTicks[EXH_N], sGohanRageAtkPct[EXH_N], sGohanRageSuperPct[E
 static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
 static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form burns per second (0: none) */
+static int sZeroStamina[EXH_N];     /* Round 48: frames spent in a draining form with no stamina left */
 /* Moro stack cap: moro_def_pct() saturates at 40% at 450 stacks; nothing grows usefully past that. */
 #define MORO_STACK_CAP 450
 static long long sCopiedPower[EXH_N];
@@ -866,6 +867,7 @@ void Port_FormExhaustionReset(void) {
         sHitVanishTicks[i] = 0;
         sHitTimeSkipCd[i] = 0;
         sFormDrainActive[i] = 0;
+        sZeroStamina[i] = 0;
         sCopiedPower[i] = 0;
         sCopiedBonus[i] = 0;
         sCopiedMask[i] = 0;
@@ -2562,6 +2564,11 @@ void Port_FormExhaustionTick(void) {
             }
         }
 
+        /* Round 48 (logs: Vegeta Majin SSJ3 held 14 s at 0 stamina with 38000-67000 ki, the collapse only rolled on a
+           knockdown or a technique's end): 3 s with the bar empty and the form gives way, whatever the fighter does. */
+        if (sFormDrainActive[i] && !is_biological_form && sFormStamina[i] <= 0) { if (sZeroStamina[i] < 100000) sZeroStamina[i]++; }
+        else sZeroStamina[i] = 0;
+
         /* Execute pending exhaustion collapse as soon as the fighter is free / recovered so knockdown get-up never drops it. */
         if (sExhaustionPendingSlot[i] > 0) {
             if (cid != sExhaustionPendingChara[i]) {
@@ -2627,7 +2634,7 @@ void Port_FormExhaustionTick(void) {
         sExhaustionRollCooldown[i] = 0;
         }
         int bigHitThreshold = (is_full_control) ? 45 : (is_experienced_ssj1 || is_experienced_ssj2) ? 42 : 38;
-        if (!is_knockdown && bigHit < bigHitThreshold && !(justFinishedTech && sFormStamina[i] < 20000)) {
+        if (!is_knockdown && bigHit < bigHitThreshold && !(justFinishedTech && sFormStamina[i] < 20000) && sZeroStamina[i] < 90) {
             continue;
         }
 
@@ -2647,7 +2654,7 @@ void Port_FormExhaustionTick(void) {
                 sBigHitTrigger[i] = 0;
                 continue;
             }
-            int guaranteed = (sFormStamina[i] <= 0 && ki < 500);
+            int guaranteed = (sFormStamina[i] <= 0 && (ki < 500 || sZeroStamina[i] >= 90)); /* round 48 */
             int rollPass = guaranteed;
             int prob = 100;
             int rollVal = 0;
@@ -2698,6 +2705,12 @@ void Port_FormExhaustionTick(void) {
                     if (hpPct >= 50) targetDest = 5; /* SSJ2 (100%) */
                     else if (hpPct >= 20) targetDest = (rand() % 100 < 75) ? 5 : 4; /* 75% SSJ2, 25% SSJ1 */
                     else targetDest = (rand() % 100 < 40) ? 4 : 3; /* 40% SSJ1, 60% Base */
+                } else if (cid == 623 || cid == 308) {
+                    /* Round 48: Vegeta Majin / Vegeta (Beta 8 chain) SSJ3 fall as Goku (Fin) SSJ3 does */
+                    int s2 = cid == 623 ? 622 : 307, s1 = cid == 623 ? 621 : 306, b0 = cid == 623 ? 620 : 170;
+                    if (hpPct >= 50) targetDest = s2;
+                    else if (hpPct >= 20) targetDest = (rand() % 100 < 75) ? s2 : s1;
+                    else targetDest = (rand() % 100 < 40) ? s1 : b0;
                 } else if (cid == 9) {
                     /* Goku GT SSJ3 -> SSJ1 or Base */
                     targetDest = (hpPct >= 40) ? 8 : 7;
@@ -3015,6 +3028,21 @@ void Port_FormExhaustionTick(void) {
                                 } else if (dt > bestTier) {
                                     bestTier = dt; foundSlot = s; targetDest = dest;
                                 }
+                            }
+                        }
+                    }
+                    /* Round 48: HP 20..54% on a form with no intermediate two tiers below (SSJ1/SSJ2, or a ladder whose
+                       middle is missing) used to find nothing and stay in form at zero stamina until HP fell under
+                       20%. Fall back to the nearest lower tier of the same family, like the HP >= 55% roll. */
+                    if (foundSlot < 0 && preferMid) {
+                        for (s = 0; s < 4; s++) {
+                            int dest = BtlParam_GetSlotId(chr, s);
+                            if (mappedNeed) dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, dest);
+                            if (dest >= 0 && dest != 255 && dest != cid) {
+                                if (isFreezerUpper && ((dest >= 91 && dest <= 93) || (dest >= 435 && dest <= 437))) continue;
+                                int df, dt;
+                                ct_tier(dest, &df, &dt);
+                                if (df == curFam && dt >= 0 && dt < curTier && dt > bestTier) { bestTier = dt; foundSlot = s; targetDest = dest; }
                             }
                         }
                     }
