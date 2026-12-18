@@ -424,6 +424,8 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
         return t3 >= 0 ? t3 : 40 * 10 + 2 + 0x590 + (damaged ? 4 : 0);
     }
     costume = b8_model_costume_premap(chara, costume);
+    /* round 49d: Yamcha (U.9) Traje 6 (What If Traje 2): his Potencia Maxima wears the What If Kaioken al Limite Traje 2 */
+    if (chara == 558 && costume == 5 && kind == 0) return 0x43000000 | (damaged ? 12317 : 12313);
     if (chara == 727) { chara = 96; costume = 0; }
     else if (chara == 736) { chara = 347; costume = 0; } /* round 49: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (Super) SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
@@ -1744,6 +1746,9 @@ int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity){ if
  int n=count;B8ExploradorFormsRule(chara,forms,&n,capacity);
  if(chara==257&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==515){have=1;break;}if(!have)forms[n++]=515;}
  if(chara==112&&n<capacity){int k,have=0;for(k=0;k<n;k++)if(forms[k]==555){have=1;break;}if(!have)forms[n++]=555;}
+ /* round 49d: Vegeta (Fin) cell: the Principe de la Destruccion (736, Traje 5 only) between SSJ2 (36) and SSJ3 (237) */
+ if(chara==34&&n<capacity){int k,at=n,have=0;for(k=0;k<n;k++){if(forms[k]==736)have=1;if(forms[k]==36)at=k+1;}
+  if(!have){for(k=n;k>at;k--)forms[k]=forms[k-1];forms[at]=736;n++;}}
  /* Beta 2.5 fighters live in their own separate blocks in the modern roster, never mixed into Beta 8 cells. */
  return n;
 }
@@ -2915,6 +2920,7 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 int Port_Beta8CostumeSelectable(int c,int slot){
 if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
 if(c==557)return slot==5; /* round 49: Trajes 7/8 removed */
+if(c==736)return slot==4; /* round 49d: the Principe, Vegeta (Fin) Traje 5 only */
 if(c==558)return slot>=4&&slot<8;
 if(c==559)return slot==5;
 if(c==560)return slot==5;
