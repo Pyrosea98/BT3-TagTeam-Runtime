@@ -353,6 +353,23 @@ static int ms_catalog(MsView *v,int random){int i;
  if(random&&v->roster_count<MS_ROSTER){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}
 return v->roster_count;
 }
+/* Round 56: auto battles do not repeat. The last 60 fighters drawn (kept in bt3_autobattle_recent.txt across runs)
+   are skipped while other draws are possible, so no line-up comes back soon and the whole grid gets its turn. */
+#define MS_AB_RECENT 60
+static int sMsAbRecent[MS_AB_RECENT],sMsAbRecentN,sMsAbRecentLoaded;
+static void ms_ab_recent_load(void){FILE *f;int c;
+ if(sMsAbRecentLoaded)return;sMsAbRecentLoaded=1;f=fopen("bt3_autobattle_recent.txt","r");if(!f)return;
+ while(sMsAbRecentN<MS_AB_RECENT&&fscanf(f,"%d",&c)==1)if(c>=0&&c<100000)sMsAbRecent[sMsAbRecentN++]=c;
+ fclose(f);}
+static int ms_ab_recent(int c){int i;ms_ab_recent_load();for(i=0;i<sMsAbRecentN;i++)if(sMsAbRecent[i]==c)return 1;return 0;}
+static void ms_ab_recent_add(const MsView *v){FILE *f;int i,j;
+ ms_ab_recent_load();
+ for(i=0;i<v->total;i++){int c=v->pick[i].chara;if(c<0||ms_ab_recent(c))continue;
+  if(sMsAbRecentN==MS_AB_RECENT){memmove(sMsAbRecent,sMsAbRecent+1,(MS_AB_RECENT-1)*sizeof(int));sMsAbRecentN--;}
+  sMsAbRecent[sMsAbRecentN++]=c;}
+ f=fopen("bt3_autobattle_recent.txt","w");if(!f)return;
+ for(j=0;j<sMsAbRecentN;j++)fprintf(f,"%d\n",sMsAbRecent[j]);
+ fclose(f);}
 /* Round 33: auto battles (headless.c). A random fighter of the grid: a random cell, a random costume with a model,
    one time in three one of its forms on the select. */
 static int ms_auto_pick(MsView *v,int slot){
@@ -364,6 +381,7 @@ static int ms_auto_pick(MsView *v,int slot){
   if(!Port_ModSelectCostumeOk(c,cost))continue;
   if(Rand_Range(3)==0){ms_refresh_forms(v,c,cost,c);if(v->form_count>1){int f=v->forms[Rand_Range(v->form_count)],tc;if(f!=c){tc=Port_Beta8TransformCostume(c,cost,f);ChrTbl_WrapCostume(f,&tc);if(Port_ModSelectCostumeOk(f,tc)){c=f;cost=tc;}}}v->form_count=0;}
   {int j,dup=0;for(j=0;j<slot;j++)if(v->pick[j].chara==c)dup=1;if(dup)continue;} /* round 40: no fighter twice in one fight */
+  if(tries<30&&v->roster_count>MS_AB_RECENT*2&&ms_ab_recent(c))continue; /* round 56: not one of the last 60 */
   v->slot=slot;v->preset=0;v->pick[slot].chara=c;v->pick[slot].costume=cost;ms_items(v,c,v->pick[slot].items);return 1;
  }
  return 0;
@@ -402,6 +420,7 @@ static int ms_auto_draft(MsView *v){
   for(i=1;i<total;i++)if(!(fair?ms_auto_pick_near(v,i,ref):ms_auto_pick(v,i)))return 0;
   kind=fair;}
  if(!ms_commit_draft(v))return 0;
+ ms_ab_recent_add(v); /* round 56 */
  if(teams>2)at=snprintf(line,sizeof(line),"todos contra todos (%d)",teams);
  else at=snprintf(line,sizeof(line),"%d vs %d",sizes[0],sizes[1]);
  if(at<(int)sizeof(line)-1)at+=snprintf(line+at,sizeof(line)-at,"%s",kind?" (igualada)":" (al azar)");

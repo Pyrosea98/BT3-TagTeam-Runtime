@@ -174,6 +174,7 @@ typedef struct CtBrain{
  int r44MpSaid,r44RingCd,r44RingSaid,r44GrabSaid,r44SupMissAt; /* Round 44a */
  int r41NoReach,r41KiStuck,r41IdleAt,r41IdleSaid,r41IdleN,r41Dash;float r41Pos[3]; /* Round 41: ultimate out of reach, idle watch */
  int r53TradeSaid; /* Round 53: routes held back from a trade (log cap) */
+ int r56ClashSaid; /* Round 56: unanswered beams (log cap) */
  int stBand,stTaken,stDealt,stB1,stVol,stReads,stLowKi,stCorner,stForms,stRetarget,stTok,stLastHp,stLastEHp,stLastTgt,stLastChara;
 
  int sgSince,sgLast,sgOn,sgAwakeCd,sgArmorUntil,sgVanish,sgSaid,sgHitAt[CT_N],stSiege,stAwake,stExit,stTank,stGapEv,stEvClean,stLearnSkip,stRespect,
@@ -1983,8 +1984,13 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
      Now a fighter facing a beam aimed at it answers with a beam of its own (never a rush technique), so the two
      meet head-on and the native beam struggle starts; allies can then join it through the assist system. The
      chance grows with difficulty and with a comparable rival, and drops when far weaker, hurt or surviving. */
-  if(Port_Setting("cpu_beam_clash",1)&&!(ea>=0x11B&&ea<=0x120)&&s->d>12.0f&&s->d<70.0f&&ki>=30000&&!ct_is_moro(cid)
-     &&Port_CamTarget(i)==s->tgt&&Port_CamTarget(s->tgt)==i){
+  /* Round 56 (r51 logs: 0 beam clashes in 20 fights): in a 1 vs 1 the two always face each other, so the mutual
+     lock is not asked for there; up to 90 units (was 70). Why an incoming beam was not answered is logged (capped). */
+  {int mutual=BtlChar_GetCount()<=2||(Port_CamTarget(i)==s->tgt&&Port_CamTarget(s->tgt)==i);
+   if(Port_Setting("cpu_beam_clash",1)&&s->r56ClashSaid<6&&!(ea>=0x11B&&ea<=0x120)&&!(s->d>12.0f&&s->d<90.0f&&ki>=30000&&mutual)){s->r56ClashSaid++;
+    fprintf(stderr,"bt3: cpu beam clash: actor%d does not answer actor%d's beam (d=%d, ki %d, %s)\n",i,s->tgt,(int)s->d,ki,!mutual?"not facing each other":ki<30000?"low ki":"distance");}
+  if(Port_Setting("cpu_beam_clash",1)&&!(ea>=0x11B&&ea<=0x120)&&s->d>12.0f&&s->d<90.0f&&ki>=30000&&!ct_is_moro(cid)
+     &&mutual){
    static const int bp[5]={10,30,45,55,65};static const int sl[3]={3,2,4};
    BtlActJMember *em=BtlMember_GetActive(en);long long myP=Port_CharaPowerValue(cid,m->costume),enP=em?Port_CharaPowerValue(em->chara,em->costume):0;
    int pct=bp[ct_band(i)],k2;
@@ -1996,7 +2002,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
     BtlAct_SetQueue(c,0,ta);ct_note(i,0x106);s->defenseCd=now+ct_jit(i,0xBC2u,90);
     fprintf(stderr,"bt3: cpu beam clash: actor%d answers actor%d's beam with slot%d (d=%d, %d%%)\n",i,s->tgt,sl[k2],(int)s->d,pct);
     return;}
-  }
+  }}
   /* Round 27aj (SuperCombo BT3 Defense; very hard CPU footage): every rush-type Blast 2 crushes a guard, so a
      rush super coming in close is vanished (ki allowing) or stepped around, never guarded. */
   if(ea>=0x11B&&ea<=0x120&&s->d<=30.0f&&cid!=277&&Port_Setting("cpu_expert_defense",1)){
