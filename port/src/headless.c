@@ -129,6 +129,13 @@ int Port_AutoBattleOn(void) {
     return Port_Setting("auto_battles", 0) != 0 && !Port_NetSession() && !Port_NetActive();
 }
 int Port_AutoBattleRunning(void) { return sAbPending; }
+/* Round 51: the auto battle watchdog (Peleas automaticas sin fin.bat) relaunches the game after a crash or a close
+   with BT3_AUTOBATTLE_RESUME=1: the logos, the port credits and the opening movie are left out (the settings stay as
+   they are), and Progress_Main goes straight to the next random fight as usual. */
+int Port_AutoBattleResume(void) {
+    const char *v = getenv("BT3_AUTOBATTLE_RESUME");
+    return v != NULL && v[0] == '1' && Port_AutoBattleOn();
+}
 int Port_AutoBattleDone(void) { return sAbNum; }
 static void ab_pending_flush(void); static void ab_pending_write(const char *line); /* round 40 */
 void Port_AutoBattleBegin(const char *lineup) {

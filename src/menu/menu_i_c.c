@@ -181,7 +181,8 @@ void FirstRun_WaitPartition(s32 pt) {
    character select 537 vertical blanks before the other and the two never agreed again (2026-10-13). */
 extern int Port_Setting(const char *name, int def);
 extern int Port_NetFixedStart(void);
-#define FIRSTRUN_SHOW(name) (Port_NetFixedStart() || !Port_Setting(name, 0))
+extern int Port_AutoBattleResume(void); /* round 51: relaunched by the auto battle watchdog: straight to the fight */
+#define FIRSTRUN_SHOW(name) (Port_NetFixedStart() || (!Port_Setting(name, 0) && !Port_AutoBattleResume()))
 #else
 #define FIRSTRUN_SHOW(name) 1
 #endif
@@ -203,7 +204,7 @@ s32 FirstRun_Main(void) {
     }
 #ifdef PORT
     /* Our port credit follows ALL ISO cards. No button acknowledgement. */
-    if (!Port_NetFixedStart() && Port_Setting("show_credits_at_startup", 1)) {
+    if (!Port_NetFixedStart() && !Port_AutoBattleResume() && Port_Setting("show_credits_at_startup", 1)) {
         extern void Port_StartupCreditsFrame(int frame);
         s32 frame;
         for (frame = 1; frame <= 240; frame++) {
