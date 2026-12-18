@@ -68,9 +68,9 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 487,  49,  48, 3, "Gotenks (U.16/18) Super Saiyajin","12MM",   280000, 100000, 100000, 6, 486 },
     { 488,  50,  48, 3, "Gotenks (U.16/18) Super Saiyajin 3","96MM", 435000, 100000, 100000, 7, 486 },
     /* U.9 Humans */
-    { 489,  25,  12, 8, "Mestre Kuririn (U.9)",            "100M",   160000,  70000, 100000, 6,  -1 }, /* round 30: wiki (Kaioken pasivo, mod_exhaustion_native.inc) */
+    { 489,  25,  12, 6, "Mestre Kuririn (U.9)",            "100M",   160000,  70000, 100000, 6,  -1 }, /* round 30: wiki (Kaioken pasivo, mod_exhaustion_native.inc) */
     { 490,  26,  11, 8, "Android Yamcha (U.9)",            "5MM",    257000,  90000, 100000, 6,  -1 }, /* round 30: wiki */
-    { 491,  27,  14, 8, "Tenshinhan (U.9)",                "150M",   170000,  75000, 100000, 6,  -1 }, /* round 49: base 150M (was the wiki 4.5MM, now reached with Kaioken x30; x100 = 15MM) */
+    { 491,  27,  14, 6, "Tenshinhan (U.9)",                "150M",   170000,  75000, 100000, 6,  -1 }, /* round 49: base 150M (was the wiki 4.5MM, now reached with Kaioken x30; x100 = 15MM) */
     /* Bardock U.3 */
     { 492,  73,  71, 4, "Bardock (U.3)",                   "15M",    120000,  70000, 100000, 5,  -1 },
     { 493,  74,  71, 4, "Bardock (U.3) Super Saiyajin",    "750M",   195000,  85000, 100000, 6, 492 },
@@ -96,7 +96,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     /* Trunks U.12, Cell U.17, Kogu U.6, Broly U.20, Majin Buu U.20, Gast U.7 */
     { 510,  39,  39, 4, "Trunks (U.12)",                   "80M",    150000,  80000, 100000, 5,  -1 },
     { 511,  40,  39, 4, "Trunks (U.12) Super Saiyajin",    "4MM",    250000,  90000, 100000, 6, 510 },
-    { 512, 108, 108, 6, "Cell (U.17)",                     "100MM",  440000, 100000, 100000, 7,  -1 },
+    { 512, 108, 108, 5, "Cell (U.17)",                     "100MM",  440000, 100000, 100000, 7,  -1 },
     { 513, 109, 109, 2, "Cell Jr. (U.17)",                 "8MM",    270000,  90000, 100000, 6,  -1 },
     { 514, 118, 118, 3, "Kogu (U.6)",                      "1.8MM",  220000,  80000, 100000, 6,  -1 },
     { 515, 119, 111, 2, "Kogu Full Power",                 "2.7MM",  235000,  90000, 100000, 6, 257 },
@@ -123,7 +123,8 @@ static inline int mt_file_id(int chara, int costume, int damaged, int kind) {
     if (chara >= 451 && chara <= 461 && costume == 4) c = 0;
     if (chara >= 486 && chara <= 488 && costume == 2) c = 0;
     /* round 30e: Trunks (U.12) is back to his 4 ISO outfits, every one with the Ultra Super Saiyajin (813) */
-    if ((chara == 462 || chara == 512) && costume >= 3 && costume <= 5) c = costume - 3; /* round 30f: Trajes 4..6 = 1..3 with the Estado Kaioken */
+    if (chara == 512 && (costume == 3 || costume == 4)) c = 0; /* round 49: Cell (U.17) Traje 5 = copy of Traje 4 (x100) */
+    else if (chara == 462 && costume >= 3 && costume <= 5) c = costume - 3; /* round 30f: Trajes 4..6 = 1..3 with the Estado Kaioken */
     if (kind == 4) return (int)(0x43000000u + (unsigned)(7000 + s * 12 + 10));
     if (kind < 0 || kind > 3) return -1;
     sub = (kind == 0) ? (damaged ? 4 + c : c) : (kind == 1 ? 8 : 9);
@@ -218,9 +219,9 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 487: { const unsigned char t[4]={MT_R(488),255,255,MT_R(486)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 488: { const unsigned char t[4]={255,255,MT_R(487),MT_R(486)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* U.9 Humans + Kaioken x20 (557=163, 558=164, 559=165) */
-    case 489: { if (costume >= 5) { const unsigned char t[4]={163,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
+    case 489: { if (costume >= 5) { const unsigned char t[4]={163,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } else { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); } break; }
     case 490: { if (costume >= 4) { const unsigned char t[4]={164,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } break; }
-    case 491: { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; } /* round 30d: Tien (U.9) Kaioken x20 on every Traje */
+    case 491: { if (costume >= 5) { const unsigned char t[4]={165,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); } else { const unsigned char t[4]={255,255,255,255},c[4]={0,0,0,0},d[4]={0,0,0,0},s[4]={0,0,0,0}; mt_set_slots(p,t,c,d,s,255); } break; } /* round 49: Trascendental only on Traje 6, like Krillin */
     /* Bardock U.3 */
     case 492: { const unsigned char t[4]={MT_R(493),MT_R(494),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={1,2,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 493: { const unsigned char t[4]={MT_R(494),255,255,MT_R(492)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={1,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }

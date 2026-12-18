@@ -274,6 +274,7 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n);
 static const int kKkSteps[KK_TOP + 1] = {1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
 static int sKkCpuCap[EXH_N], sKkCpuCapUntil[EXH_N], sKfLastMult[EXH_N], sKkBreaks[EXH_N];
 static int sSmallRegenAcc[EXH_N], sSmallRegenPrev[EXH_N], sSmallRegenPause[EXH_N];
+static int sKkTensHold[EXH_N]; /* round 49: seconds of breath after the body gives way */
 /* Round 39: a player's Kaioken is not automatic. L2 + Circle (any player, any pad) lights the Estado Kaioken, which
    then climbs by need as the CPU's does, until L2 + Circle again puts it out (or the ki runs out); inside a Kaioken
    form L2 + Circle takes the next step (x30 only under 35% health) and from the top goes back to the first. The
@@ -317,7 +318,7 @@ static int kk_human_combo(int actor, void *c) {
 static int kk_mastery(int cid) {
     switch (cid) {
     case 0: case 1: case 3: case 20: case 408: case 451: case 463: return 80;
-    case 489: case 491: case 25: case 26: case 27: case 28: case 809: case 512: return 125;
+    case 489: case 491: case 25: case 26: case 27: case 28: case 809: case 512: case 811: return 125;
     default: return 100;
     }
 }
@@ -346,7 +347,7 @@ int Port_KaiokenLit(int actor) { /* 0 off, 1 lit (x2..x5), 2 burning (x10 and up
 int Port_KaiokenCap(int chara, int costume) {
     if (!Port_Setting("r26_mechanics", 1)) return 0;
     switch (chara) {
-    case 489: case 491: return 100;                                  /* Krillin, Tenshinhan (U.9): round 49 x100 */
+    case 489: case 491: return 50;                                   /* Krillin, Tenshinhan (U.9): x50 on every Traje (Traje 6: + Trascendental x50..x100) */
     /* Round 38: the Gokus: the state for the low steps, the form for the dangerous ones */
     case 0:   return (!Port_IsBeta25() && costume == 0) ? 3 : 0;      /* Goku (Inicio) Traje 1: x2..x3 (form: x4) */
     case 1:   return Port_IsBeta25() ? 0 : costume == 4 ? 20 : 10;   /* Goku (Medio): Traje 5 state x20 (its form x30..x50), the rest x10 */
@@ -357,15 +358,16 @@ int Port_KaiokenCap(int chara, int costume) {
     case 465: return 10;                                             /* Pan (U.18), base only: round 49 */
     case 25: case 27: case 28: return (!Port_IsBeta25() && costume == 3) ? 5 : 0; /* Krilin, Tenshinhan, Chaoz What If (Traje 4) */
     case 26:  return (!Port_IsBeta25() && costume == 2) ? 5 : 0;      /* Yamcha What If (Traje 3) */
-    case 809: return 100;                                            /* Videl (U.9): round 49 x100 */
+    case 809: return 30;                                             /* Videl (U.9): x30 */
+    case 811: return Port_IsBeta25() ? 0 : 20;                       /* Trunks (U.9): learned Kaioken, x20 */
     case 463: return 100;                                            /* Uub (U.18): round 49 x100 (his form is the Trascendental) */
-    case 167: return Port_IsBeta25() ? 0 : 20;                       /* Piccolo What If Kaio-Ken */
-    case 23:  return (!Port_IsBeta25() && costume >= 3) ? 50 : 0;    /* Piccolo (Fin) Trajes 4..6: round 49 x50 */
+    case 167: return Port_IsBeta25() ? 0 : 10;                       /* Piccolo What If Kaio-Ken: x10 */
+    case 23:  return (!Port_IsBeta25() && costume >= 3) ? 20 : 0;    /* Piccolo (Fin) Trajes 4..6: x20 */
     case 7: case 8: case 233: return (!Port_IsBeta25() && costume == 3) ? 20 : 0; /* round 49: Goku GT Traje 4: base, SSJ and SSJ4 Full Power */
     case 159: case 561: return (!Port_IsBeta25() && costume == 5) ? 20 : 0;  /* round 49: Gohan del Futuro Traje 6: base and Definitivo */
     case 35:  return (!Port_IsBeta25() && costume == 4) ? 20 : 0;            /* round 49: Vegeta After, in his SSJ */
-    case 462: return costume >= 3 ? 100 : 0;                         /* Piccolo (U.16/18) Trajes 4..6: round 49 x100 */
-    case 512: return costume >= 3 ? 100 : 0;                         /* Cell (U.17) Trajes 4..6: round 49 x100 */
+    case 462: return costume >= 3 ? 20 : 0;                          /* Piccolo (U.16/18) Trajes 4..6: x20 */
+    case 512: return costume == 4 ? 100 : costume == 3 ? 10 : 0;    /* Cell (U.17): Traje 4 x10, Traje 5 (copy of Traje 4) x100 */
     default: return 0;
     }
 }
@@ -406,7 +408,7 @@ static long long kk_rival_power(int actor) {
 static int sKfStep[EXH_N], sKfNext[EXH_N], sKfChara[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int kk_form_range(int chara, int costume, const int **steps, int *n) {
     static const int s4[] = {4}, s2030[] = {20, 30}, s1020[] = {10, 20}, sBlue[] = {2, 3, 4, 5, 10, 20}, sMax[] = {100, 150, 200};
-    static const int s20[] = {20}, s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100};
+    static const int s20[] = {20}, s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100}, s50100[] = {50, 60, 70, 80, 90, 100};
     extern const char *Port_CharaName(int);
     const char *nm;
     int i, nom = 0;
@@ -423,7 +425,8 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
        Kaioken x50, Traje 4 Maximo Kaioken x60..x100. */
     case 232: if (costume == 4) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s2030; *n = 2; nom = 20; } break;
     case 397: if (costume == 3) { *steps = s60100; *n = 5; nom = 60; } else if (costume == 2) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s20; *n = 1; nom = 20; } break;
-    case 455: case 464: case 557: case 559: *steps = sMax; *n = 3; nom = 100; break;
+    case 455: case 464: *steps = sMax; *n = 3; nom = 100; break;
+    case 557: case 559: *steps = s50100; *n = 6; nom = 50; break; /* Krillin / Tenshinhan (U.9) Traje 6: Trascendental x50..x100 */
     /* Round 49: Goku Blue Kaioken is Blue x2 (its power) and climbs the Kaioken over the Blue up to x20. */
     case 198: case 363: *steps = sBlue; *n = 6; nom = 2; break; /* 363: the Beta 8 id (198 is Amond there; the name check keeps it out) */
     /* Round 49: the What If Kaioken al Limite: x10, and x20 under 35% health. */
@@ -582,11 +585,12 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     }
     while (top < KK_TOP && kKkSteps[top + 1] <= cap) top++;
     if (combo > 0) { /* round 45: the player picks the step */
-        if (combo == 1) { if (!sKkManual[actor]) { sKkManual[actor] = 1; sKkWantH[actor] = 1; } else if (sKkWantH[actor] < top) sKkWantH[actor]++; }
+        /* round 49: one press = one step above the current one (presses made while the body is locked no longer pile up) */
+        if (combo == 1) { if (!sKkManual[actor]) { sKkManual[actor] = 1; sKkWantH[actor] = 1; } else if (sKkWantH[actor] < top && sKkWantH[actor] <= sKkStage[actor]) sKkWantH[actor] = sKkStage[actor] + 1; }
         else if (combo == 2) { if (sKkWantH[actor] > 0) sKkWantH[actor]--; if (sKkWantH[actor] <= 0) { sKkManual[actor] = 0; cut = 1; } }
         else { sKkManual[actor] = 0; sKkWantH[actor] = 0; cut = 1; }
-        battle_log("KAIOKEN-MANUAL actor=%d chara=%d %s -> %s", actor, cid, combo == 1 ? "up (L2 + Square)" : combo == 2 ? "down (L2 + Down + Square)" : "off (L2 + Square held)",
-                   sKkManual[actor] ? "on" : "out");
+        battle_log("KAIOKEN-MANUAL actor=%d chara=%d %s -> %s x%d", actor, cid, combo == 1 ? "up (L2 + Square)" : combo == 2 ? "down (L2 + Down + Square)" : "off (L2 + Square held)",
+                   sKkManual[actor] ? "on" : "out", kKkSteps[sKkWantH[actor] < top ? sKkWantH[actor] : top]);
     }
     if (combo >= 0) { /* a player's Kaioken is the step he picked (none until he lights it) */
         if (sKkManual[actor] && !sKkOff[actor] && now >= sKkLock[actor]) {
@@ -662,11 +666,21 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
             int floorHp = hpMax / 100 * 15, d = hpMax / 10000 * (strain[lv] * mp / 100);
             if (g->health - d > floorHp) g->health -= d;
         }
-        sKkTens[actor] += tens[lv] * mp / 100;
-        if (lv <= 1) sKkTens[actor] -= 20;
+        /* Round 49: the strain is measured against the fighter's own top step: up to 40% of it the body recovers,
+           40-70% it fills slowly (~40 s), above 70% fast (10-15 s at the top). Before, it only filled from x3 up, so
+           after a break (left at 700) every climb past x20 broke again at once. */
+        {
+            int r = cap > 0 ? kKkSteps[lv] * 100 / cap : 100, dt;
+            if (r <= 40) dt = -30;
+            else if (r <= 70) dt = 25 * mp / 100;
+            else dt = (r >= 100 ? 90 : 70) * mp / 100;
+            if (sKkTensHold[actor] > 0) { sKkTensHold[actor]--; if (dt > 0) dt = 0; }
+            sKkTens[actor] += dt;
+            (void)tens;
+        }
         if (sKkTens[actor] < 0) sKkTens[actor] = 0;
         if (sKkTens[actor] >= 1000 && lv >= 2) {
-            sKkTens[actor] = 700; sKkStage[actor]--; sKkNext[actor] = now + 120;
+            sKkTens[actor] = 500; sKkTensHold[actor] = 3; sKkStage[actor]--; sKkNext[actor] = now + 120;
             kk_after_drop(actor, cid, kKkSteps[lv], now);
             if (sKkWantH[actor] > sKkStage[actor]) sKkWantH[actor] = sKkStage[actor];
             if (combo < 0) { /* round 49: the CPU learns where its body gives way */
@@ -967,7 +981,7 @@ void Port_FormExhaustionReset(void) {
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sKfChara[i] = -1; sKfStep[i] = 0; sKfNext[i] = 0; /* round 32 */
-        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkManual[i] = 0; sKkHold[i] = sKkHoldDn[i] = sKkWantH[i] = sKkTens[i] = sKkPunUntil[i] = sKkPunCd[i] = sKkPunSaid[i] = 0; sKkCpuCap[i] = sKkCpuCapUntil[i] = sKfLastMult[i] = sKkBreaks[i] = 0; sSmallRegenAcc[i] = sSmallRegenPrev[i] = sSmallRegenPause[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
+        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkManual[i] = 0; sKkHold[i] = sKkHoldDn[i] = sKkWantH[i] = sKkTens[i] = sKkPunUntil[i] = sKkPunCd[i] = sKkPunSaid[i] = 0; sKkCpuCap[i] = sKkCpuCapUntil[i] = sKfLastMult[i] = sKkBreaks[i] = 0; sSmallRegenAcc[i] = sSmallRegenPrev[i] = sSmallRegenPause[i] = 0; sKkTensHold[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
         sUeEgo[i] = 0;
         sUeLastMilestone[i] = 0;
         sBlackZenkai[i] = 0;

@@ -2936,9 +2936,9 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 
 int Port_Beta8CostumeSelectable(int c,int slot){
 if(c==338)return slot==0||slot==1; /* Mega Super Garlic Jr.: physical c2/c3 are Cacao 325 / Scarface 324 */
-if(c==557)return slot>=5&&slot<8;
+if(c==557)return slot==5; /* round 49: Trajes 7/8 removed */
 if(c==558)return slot>=4&&slot<8;
-if(c==559)return slot>=5&&slot<8;
+if(c==559)return slot==5;
 if(c==560)return slot==5;
 if(c==561)return slot==4||slot==5;
 if(c==562||c==563)return slot==5||slot==6;
