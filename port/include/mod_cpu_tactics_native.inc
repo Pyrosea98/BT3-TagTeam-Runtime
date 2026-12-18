@@ -743,7 +743,13 @@ static void ct_lrn_seed(int i,int chara){CtBrain *s=&sCtB[i];int k;unsigned t;
  if(!Port_Setting("cpu_learn_fighters",1)||chara<0||chara>=CT_LRN_N)return;
  ct_lrn_load();if(s->r42Chara)ct_lrn_bank(i);
  for(k=0;k<3;k++){t=sLrnST[chara][k];s->supTry[k]=(unsigned short)(t>6?6:t);s->supOk[k]=(unsigned short)(t?sLrnSO[chara][k]*s->supTry[k]/t:0);s->r42BaseST[k]=s->supTry[k];s->r42BaseSO[k]=s->supOk[k];}
- for(k=0;k<8;k++){t=sLrnCT[chara][k];s->cbTry[k]=(unsigned short)(t>6?6:t);s->cbOk[k]=(unsigned short)(t?sLrnCO[chara][k]*s->cbTry[k]/t:0);s->r42BaseCT[k]=s->cbTry[k];s->r42BaseCO[k]=s->cbOk[k];}
+ for(k=0;k<8;k++){t=sLrnCT[chara][k];s->cbTry[k]=(unsigned short)(t>6?6:t);s->cbOk[k]=(unsigned short)(t?sLrnCO[chara][k]*s->cbTry[k]/t:0);
+  /* Round 55: a character that has barely tried a route starts from the whole roster's record of it (as 2 tries):
+     with ~800 fighters most have no history of their own, and a route that fails for everyone (the second rush:
+     0 of 19) should not be rediscovered fighter by fighter. Its own tries replace this as they come. */
+  if(t<3&&Port_Setting("cpu_learn_roster_prior",1)){unsigned pt=0,po=0;int q;for(q=0;q<CT_LRN_N;q++){pt+=sLrnCT[q][k];po+=sLrnCO[q][k];}
+   if(pt>=20){s->cbTry[k]=2;s->cbOk[k]=(unsigned short)((po*2+pt/2)/pt);}}
+  s->r42BaseCT[k]=s->cbTry[k];s->r42BaseCO[k]=s->cbOk[k];}
  s->r42Chara=chara+1;
  {unsigned tt=0;for(k=0;k<3;k++)tt+=sLrnST[chara][k];for(k=0;k<8;k++)tt+=sLrnCT[chara][k];
   {unsigned ct=0;for(k=0;k<8;k++)ct+=sLrnCT[chara][k];if(tt)fprintf(stderr,"bt3: cpu learn: actor%d chara%d starts with its record (ultimate %u/%u, Blast 2 %u/%u and %u/%u, combo tries %u)\n",i,chara,sLrnSO[chara][0],sLrnST[chara][0],sLrnSO[chara][1],sLrnST[chara][1],sLrnSO[chara][2],sLrnST[chara][2],ct);}}
@@ -2212,9 +2218,12 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
      With the ki for it, after 1.5 s the CPU takes any fair shot: a beam ultimate from up to 45 units at a rival that
      is not attacking, charging, turned away or reeling; a rush ultimate dashes in first. */
   if(uc>0&&ki>=uc&&BtlAct_CanUseTechnique(c,4)&&!Port_TechBanned(i,ua)&&held>=45&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
-   int fair=!ct_melee_act(s->eAct)&&(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct)||BtlAct_IsTechniqueId(s->eAct)||ct_chance(i,0x41A1u,50));
+   int fair=!ct_melee_act(s->eAct)&&(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct)||BtlAct_IsTechniqueId(s->eAct)||ct_chance(i,0x41A1u,held>=180?85:50));
+   /* Round 54 (r51 logs: 13 of 55 MAX POWER faded, 3 of them with the ki for the ultimate): after 6 s the beam
+      ultimate is taken from up to 70 units, nearly any moment the rival is not attacking. */
+   float reach=urush?16.0f:(held>=180?70.0f:45.0f);
    if(urush&&s->d>16.0f&&s->d<=60.0f){s->mpRushCd=now+20;ct_queue(c,i,0x34);return;}
-   if(fair&&s->d<=(urush?16.0f:45.0f)&&ct_r29_super_ok(i,1)){BtlAct_SetQueue(c,0,ua);ct_note(i,0x106);s->mpUsed=1;
+   if(fair&&s->d<=reach&&ct_r29_super_ok(i,1)){BtlAct_SetQueue(c,0,ua);ct_note(i,0x106);s->mpUsed=1;
     if(s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;if(eg){s->supAt=now?now:1;s->supK=0;s->supLast=1;s->supHp=eg->health;if(s->supTry[0]<60000)s->supTry[0]++;}}
     fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate early in MAX POWER (d=%d, target %d%%, %d s, %s)\n",i,(int)s->d,s->eHpPct,held/30,s->backSeen?"back turned":ct_in_hitstun(s->eAct)?"reeling":s->eAct==0x37?"charging":"open");return;}}
  }
@@ -2222,7 +2231,8 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
       ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!ct_flying(s->eAct))
       ||(s->eHpPct<15&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_is_down(s->eAct)); /* Round 28: a rival at its end */
  if(!good){ /* Round 28: no opening yet: a Violent Rush up close (MAX POWER's own rush), a dash in from mid range */
-  if(s->d<=12.0f&&ct_due(s->mpRushCd)&&ct_r28_may_melee(i)){s->mpRushCd=now+ct_jit(i,0x28A1u,60);if(ct_press(i,CT_BTN_RUSH,6)&&!s->mpRushSaid++)fprintf(stderr,"bt3: cpu brain: actor%d presses a Violent Rush in MAX POWER\n",i);}
+  int kiOk;{int ki=ct_read(g,12),uc=BtlSuper_GetKiCost(c,4);kiOk=uc<=0||ki>=uc+15000;} /* Round 54: never into the ultimate's ki */
+  if(s->d<=12.0f&&kiOk&&ct_due(s->mpRushCd)&&ct_r28_may_melee(i)){s->mpRushCd=now+ct_jit(i,0x28A1u,60);if(ct_press(i,CT_BTN_RUSH,6)&&!s->mpRushSaid++)fprintf(stderr,"bt3: cpu brain: actor%d presses a Violent Rush in MAX POWER\n",i);}
   else if(s->d>12.0f&&s->d<=60.0f&&ct_due(s->mpRushCd)){s->mpRushCd=now+ct_jit(i,0x28A2u,45);ct_queue(c,i,0x34);}
   return;}
  if(!(held>=270||ct_chance(i,0xC71u,pct[band]+20)))return;
