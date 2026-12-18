@@ -428,7 +428,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara == 558 && costume == 5 && kind == 0) return 0x43000000 | (damaged ? 12317 : 12313);
     if (chara == 558 && costume == 6 && kind == 0) return 0x43000000 | (damaged ? 12318 : 12314); /* round 49e: Traje 7 = What If Traje 3 */
     if (chara == 727) { chara = 96; costume = 0; }
-    else if (chara == 736) { chara = 347; costume = 0; } /* round 49: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (Super) SSJ2 */
+    else if (chara == 736) { chara = 424; costume = 0; } /* round 49f: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (Super) SSJ2 = 424 (round 49 pointed at 347, another Beta 2.5 fighter) */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
     else if (chara == 793) { chara = 93; costume = 0; }
     if (chara == 277) costume = 0; /* round 27: Raichi's six versions share the model */ /* round 27: Mecha Freezer (100%) = the stock model */
@@ -828,7 +828,7 @@ if(Port_IsBeta25()){
     still holds the slot's earlier fighter (Dinodroid), so the portraits are the stock ones too. */
  if(chara==727){chara=96;costume=0;}
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
- if(chara==736){chara=347;costume=0;} /* round 49: Vegeta SSJ2 Principe de la Destruccion */
+ if(chara==736){chara=424;costume=0;} /* round 49f: Vegeta SSJ2 Principe de la Destruccion = Vegeta (Super) SSJ2 */
  /* Costume variants first, like the model path (Port_Beta8FileId), also for the 330..417 block. */
  { int cvId = cv_file_id(chara, costume, 0, 4); if (cvId >= 0) return cvId; }
  /* Same model premap for costumes whose physical portrait slot is another fighter (28 c3 = Zeno) or missing (Garlic). */
@@ -1073,7 +1073,7 @@ void *Port_Beta8LoadSmallPortrait(int chara,int costume){
  char path[700];FILE *fp;unsigned char *b;uint32_t h[3];int i;const B8Alias *a;
  if(chara==727){chara=96;costume=0;} /* round 27aq: stock Mecha Freezer's chip */
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
- if(chara==736){chara=347;costume=0;} /* round 49: Vegeta SSJ2 Principe de la Destruccion */
+ if(chara==736){chara=424;costume=0;} /* round 49f: Vegeta SSJ2 Principe de la Destruccion = Vegeta (Super) SSJ2 */
  a=b8_alias(chara);
 
  if(chara==255||chara==285||chara==263||chara==163||chara==281||(chara>=291&&chara<=329)||b8_custom_index(chara)>=0||(chara==59&&costume==0)){
