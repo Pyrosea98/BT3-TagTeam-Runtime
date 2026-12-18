@@ -148,6 +148,91 @@ static void on_sigabrt(int sig) {
     }
 }
 
+/* Round 43: the hang watch. A fight hung once with no report (Appule vs Spice Boys vs Rasin: the log just stops).
+   The game thread beats at every blank (Port_VBlank) and at every fight frame (Battle_Update); a thread of its
+   own looks once a second. If the blanks stop for 15 s while a fight was running (a fight frame in the 5 s before
+   they stopped), it suspends the game thread, writes where it stands (instruction pointer, the game's return
+   addresses on its stack) to the terminal and to bt3_crash.txt, saves bt3_hang.dmp (dbghelp, when there is one)
+   and lets the thread go on: one report a run, nothing closed. A pause or a menu keeps the blanks going. */
+static volatile LONG sHangBeat, sHangFight;
+static HANDLE sHangThread;
+static DWORD hang_stack_words(HANDLE th, CONTEXT *ctx) {
+    uint64_t words[512];
+    SIZE_T got = 0, q;
+    DWORD found = 0;
+    (void)th;
+#ifdef __x86_64__
+    if (ReadProcessMemory(GetCurrentProcess(), (void *)(uintptr_t)ctx->Rsp, words, sizeof(words), &got)) {
+        for (q = 0; q < got / 8 && found < 40; q++) {
+            if (words[q] >= 0x20001000ULL && words[q] < 0x21000000ULL) {
+                crash_hex(words[q]);
+                crash_where((void *)(uintptr_t)words[q]);
+                crash_put("\r\n");
+                found++;
+            }
+        }
+    }
+#endif
+    return found;
+}
+static void hang_report(void) {
+    CONTEXT ctx;
+    if (SuspendThread(sHangThread) == (DWORD)-1) return;
+    ZeroMemory(&ctx, sizeof(ctx));
+    ctx.ContextFlags = CONTEXT_FULL;
+    sCrashOut[0] = GetStdHandle(STD_ERROR_HANDLE);
+    sCrashOut[1] = CreateFileA("bt3_crash.txt", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    crash_put("bt3: hung: the game thread made no progress for 15 s during a fight\r\nlast step reached: ");
+    crash_put(gPortStage);
+    if (GetThreadContext(sHangThread, &ctx)) {
+#ifdef __x86_64__
+        crash_put("\r\nstopped at "); crash_hex(ctx.Rip); crash_where((void *)(uintptr_t)ctx.Rip);
+        crash_put("\r\nrsp "); crash_hex(ctx.Rsp);
+#endif
+        crash_put("\r\nreturn addresses on its stack (innermost first, look them up in the build's map file):\r\n");
+        hang_stack_words(sHangThread, &ctx);
+    }
+    {
+        typedef BOOL (WINAPI *MiniDumpFn)(HANDLE, DWORD, HANDLE, int, void *, void *, void *);
+        HMODULE dbg = LoadLibraryA("dbghelp.dll");
+        MiniDumpFn dump = dbg ? (MiniDumpFn)(void *)GetProcAddress(dbg, "MiniDumpWriteDump") : NULL;
+        HANDLE f = dump ? CreateFileA("bt3_hang.dmp", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+        if (f != INVALID_HANDLE_VALUE) {
+            crash_put(dump(GetCurrentProcess(), GetCurrentProcessId(), f, 0x0 /* MiniDumpNormal */, NULL, NULL, NULL) ? "memory dump: bt3_hang.dmp\r\n" : "memory dump: failed\r\n");
+            CloseHandle(f);
+        }
+    }
+    crash_put("bt3: the same report is in bt3_crash.txt (the game was left running)\r\n");
+    if (sCrashOut[1] != INVALID_HANDLE_VALUE) CloseHandle(sCrashOut[1]);
+    sCrashOut[1] = NULL;
+    ResumeThread(sHangThread);
+}
+static DWORD WINAPI hang_watch(LPVOID unused) {
+    LONG last = -1, lastFight = -1;
+    int still = 0, sinceFight = 1000, said = 0;
+    (void)unused;
+    for (;;) {
+        LONG b, f;
+        Sleep(1000);
+        b = sHangBeat; f = sHangFight;
+        if (f != lastFight) { lastFight = f; sinceFight = 0; } else if (sinceFight < 1000) sinceFight++;
+        if (b != last) { last = b; still = 0; continue; }
+        still++;
+        if (!said && still >= 15 && sinceFight <= still + 5) { said = 1; hang_report(); }
+    }
+    return 0;
+}
+void Port_HangBeat(int fight) {
+    if (fight) { InterlockedIncrement(&sHangFight); return; }
+    InterlockedIncrement(&sHangBeat);
+    if (sHangThread == NULL) {
+        char off[8];
+        if (GetEnvironmentVariableA("BT3_NO_HANG_WATCH", off, sizeof(off)) > 0) { sHangThread = INVALID_HANDLE_VALUE; return; }
+        if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sHangThread, 0, FALSE, DUPLICATE_SAME_ACCESS)) { sHangThread = INVALID_HANDLE_VALUE; return; }
+        { HANDLE t = CreateThread(NULL, 64 * 1024, hang_watch, NULL, 0, NULL); if (t) CloseHandle(t); }
+    }
+}
+
 /* (priority 101: before the other start-up code of the port, which reads the game data and reserves memory) */
 __attribute__((constructor(101))) static void crash_init(void) {
     ULONG sg = 16384;
@@ -256,6 +341,8 @@ static void on_crash_info(int sig, siginfo_t *si, void *ctx) {
     on_crash(sig);
 }
 #endif
+
+void Port_HangBeat(int fight) { (void)fight; } /* round 43: the hang watch is Windows only */
 
 __attribute__((constructor)) static void crash_init(void) {
     static const int sigs[] = {SIGSEGV, SIGFPE, SIGILL, SIGBUS, SIGABRT};

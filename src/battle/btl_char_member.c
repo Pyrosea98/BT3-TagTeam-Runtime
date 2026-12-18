@@ -477,6 +477,7 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         extern int Port_SpecialAdjustDamage(int, int, int);
         if (!(flags & BTL_DMG_EXACT)) amount = Port_SpecialAdjustDamage(chr->side, amount, g->healthMax);
         Port_ExhaustionOnDamage(chr->side, amount, g->healthMax);
+        { extern void Port_CpuCreditDamage(int, int, int, int); Port_CpuCreditDamage(owner, chr->side, amount, g->healthMax); } /* round 43: every hit to its maker (beams and ki too) */
     }
 #endif
     if (!(flags & BTL_DMG_EXACT) && amount >= 10) {

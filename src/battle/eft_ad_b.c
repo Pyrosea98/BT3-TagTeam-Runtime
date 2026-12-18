@@ -774,31 +774,49 @@ s32 EftObj_Destroy(s32 id) {
 
 /* Writes the object's position (used by EftObj_UpdateMtx). No caller. */
 void EftObj_SetPos(s32 id, Vec4 *pos) {
+#ifdef PORT
+    if (!BtlObj_Get(id)) return; /* round 43: no object (its model was refused) */
+#endif
     Vec4_Copy(&BtlObj_Get(id)->pos, pos);
 }
 
 /* Rebuilds the object's matrix from its position and rotation. No caller. */
 void EftObj_UpdateMtx(s32 id) {
+#ifdef PORT
+    if (!BtlObj_Get(id)) return; /* round 43: no object (its model was refused) */
+#endif
     BtlObjXf_Update(BtlObj_Get(id));
 }
 
 /* Starts one of the model's animations. */
 void EftObj_PlayAnim(s32 id, s32 anim, s32 mode) {
+#ifdef PORT
+    if (!BtlObj_Get(id)) return; /* round 43: no object (its model was refused) */
+#endif
     BtlObjAnim_PlayModel(BtlObj_Get(id), anim, mode);
 }
 
 /* Whether an animation is playing. */
 s32 EftObj_IsAnimPlaying(s32 id) {
+#ifdef PORT
+    if (!BtlObj_Get(id)) return 0; /* round 43 */
+#endif
     return BtlObjAnim_GetMode(BtlObj_Get(id)) != 0;
 }
 
 /* Writes the object's rotation (used by EftObj_UpdateMtx). No caller. */
 void EftObj_SetRot(s32 id, Vec4 *rot) {
+#ifdef PORT
+    if (!BtlObj_Get(id)) return; /* round 43: no object (its model was refused) */
+#endif
     Vec4_Copy(&BtlObj_Get(id)->rot, rot);
 }
 
 /* Poses the object: sets its world matrix. */
 void EftObj_SetMtx(s32 id, Mtx44 *m) {
+#ifdef PORT
+    if (!BtlObj_Get(id)) return; /* round 43: no object (its model was refused) */
+#endif
     BtlObjXf_SetMtx(BtlObj_Get(id), m);
 }
 
@@ -806,6 +824,9 @@ void EftObj_SetMtx(s32 id, Mtx44 *m) {
 void EftObj_SetVisible(s32 id, s32 on) {
     EftAdObj *obj = BtlObj_Get(id);
 
+#ifdef PORT
+    if (!obj) return; /* round 43: the prop shot of a refused model (crash 0x13F097 in two auto battles) */
+#endif
     if (on) {
         obj->flags |= 2;
     } else {

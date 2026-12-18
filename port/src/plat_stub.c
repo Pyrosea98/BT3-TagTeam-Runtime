@@ -277,6 +277,7 @@ static void late_wait(void) {
     }
 }
 void Port_VBlank(void) {
+    { extern void Port_HangBeat(int); Port_HangBeat(0); } /* round 43: plat_crash.c, the hang watch */
     Port_LagMark('W'); /* (the game has come to wait for a blank) */
     {
         extern void Port_SessionPoll(void); /* gs/state.c: the state at the first blank is kept; an online session

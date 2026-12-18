@@ -62,6 +62,9 @@ int Port_LycheeStanding(int a) { (void)a; return 0; }
 int Port_LycheeGhost(int a) { (void)a; return 0; }
 int Port_GomahEye(int a) { (void)a; return 0; }
 int Port_TechBanned(int a, int b) { (void)a; (void)b; return 0; } /* round 41: the technique watchdog (mod_exhaustion_native.inc) */
+int BtlChar_IsStage4Or27(void) { return 0; } /* round 44a: the ring sense */
+float BtlChar_RingOutHeight(void) { return 0.0f; }
+float BtlAct_GetGroundY(void *c) { (void)c; return 0.0f; }
 int Port_Beta25Tier(int c, int *f, int *t) { (void)c; *f = 0; *t = -1; return 0; }
 int Port_TargetHuman(int w) { return w >= 0 && w < NA ? human[w] : 1; }
 int Port_Team(int w) { return team[w]; }

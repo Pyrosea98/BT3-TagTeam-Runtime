@@ -220,7 +220,7 @@ static void ab_finish(void) {
     else if (winner == -2) snprintf(result, sizeof(result), "abandonada");
     else if (winner < 0) snprintf(result, sizeof(result), secs < 45 ? "empate (saltada o sin resultado)" : "empate");
     else snprintf(result, sizeof(result), "gana el equipo %d%s", winner + 1,
-                  BattleResult_IsKo() ? " por KO" : BattleResult_IsTimeUp() ? " por tiempo" : "");
+                  BattleResult_IsKo() ? " por KO" : BattleResult_IsTimeUp() ? " por tiempo" : " por salida del ring"); /* round 43: neither KO nor time: the loser touched the ground out of the ring (stages 4 / 27) */
     f = fopen("bt3_autobattle.log", "ab");
     if (f != NULL) {
         fprintf(f, "#%d %s | %s | escenario %d | %s | %d:%02d\n", sAbNum, when, sAbLine, Battle_GetStage(), result,

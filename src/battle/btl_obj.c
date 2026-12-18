@@ -511,6 +511,9 @@ s32 BtlObj_FreeId(s32 id) {
 
 /* Returns the object with this id, NULL if the id is free. */
 BtlObj *BtlObj_Get(s32 id) {
+#ifdef PORT
+    if ((u32)id >= BTL_OBJ_MAX) return NULL; /* round 43: -1 from a refused effect model (EftObj_Create) read the word before the table */
+#endif
     return gBtlObjTbl[id];
 }
 

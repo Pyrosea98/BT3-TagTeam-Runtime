@@ -166,6 +166,15 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   mh_text(d,ImVec2(c.x,c.y-r-28*k),7*k,IM_COL32(124,255,192,255),hint,true,100*k);
   if(!a.reviveRecovering){ImVec2 lo(c.x-22*k,c.y-r-19*k);d->AddRectFilled(lo,ImVec2(lo.x+44*k,lo.y+2*k),IM_COL32(12,24,35,190));d->AddRectFilled(lo,ImVec2(lo.x+44*k*mh_clamp(a.reviveProgress/1000.f),lo.y+2*k),IM_COL32(124,255,192,240));}
  }
+ if(a.kaioken>1){ /* round 45: the Kaioken step over the head, red, and its strain bar (orange, white when nearly full) */
+  bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;float y=c.y-r-(rv?44:28)*k;char kk[32];
+  snprintf(kk,sizeof(kk),"KAIOKEN x%d",a.kaioken);
+  float pulse=a.kaioken>=10?.75f+.25f*sinf(t*10):1.f;
+  mh_text(d,ImVec2(c.x,y),(a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(70*pulse),(int)(60*pulse),255),kk,true,110*k);
+  if(a.kaiokenTension>0){ImVec2 lo(c.x-22*k,y+9*k);float f=mh_clamp(a.kaiokenTension/1000.f);
+   d->AddRectFilled(lo,ImVec2(lo.x+44*k,lo.y+2*k),IM_COL32(35,12,12,190));
+   d->AddRectFilled(lo,ImVec2(lo.x+44*k*f,lo.y+2*k),f>.85f?IM_COL32(255,240,230,250):IM_COL32(255,120,40,240));}
+ }
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}
   float pulse=.5f+.5f*sinf(t*8);mh_arc(d,c,r+2*k,-pi*.5f,pi*1.5f,IM_COL32(255,216,80,(int)(45+55*pulse)),4*k);

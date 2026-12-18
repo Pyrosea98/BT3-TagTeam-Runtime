@@ -1,4 +1,5 @@
 #ifdef PORT
+#include <stdio.h>
 #include "port_body_contacts.h"
 #endif
 /*
@@ -1212,6 +1213,14 @@ void BtlObjBody_UpdateParts(BobjBody *body) {
     StgAabb_SetEmpty(&body->box);
     StgAabb_SetEmpty(&body->centerBox);
     for (;;) {
+#ifdef PORT
+        if (part->part == NULL) { /* round 43: a node the model does not have (cut-short modded models) */
+            if (part->flags & 1) break;
+            part++;
+            continue;
+        }
+        if (part->bone == NULL) Vec4_Copy(&local, &part->offset); else
+#endif
         Vec3_Sub(&local, &part->offset, &part->bone->origin);
         Mtx_MulVec4(&center, &part->part->mtx, &local);
         Mtx_Copy(&m, &part->part->mtx);
@@ -1264,6 +1273,14 @@ void BtlObjBody_Init(BobjObj *obj) {
         for (;;) {
             bp->part = BtlObj_GetNode(obj, bp->node);
             bp->bone = BtlObj_FindBound(obj, bp->node);
+#ifdef PORT
+            if (bp->part == NULL || bp->bone == NULL) { /* round 43: cut-short model: the root stands in (crash in BtlObjBody_UpdateParts, Basil / Kogu / Rozie vs Kettle) */
+                static int said;
+                if (said < 20) { said++; fprintf(stderr, "bt3: model body part on node %d has no %s: the root node stands in\n", (int)bp->node, bp->part == NULL ? "node" : "bounds record"); }
+                if (bp->part == NULL) bp->part = BtlObj_GetNode(obj, 0);
+                if (bp->bone == NULL) bp->bone = BtlObj_FindBound(obj, 0);
+            }
+#endif
             if (bp->flags & 1) {
                 break;
             }
@@ -1379,6 +1396,10 @@ void BtlObjHit_BuildVolumes(BobjObj *obj) {
     for (i = 0; i < BOBJ_ATK_NODE_MAX; i++) {
         if ((1 << i) & hit->nodeMask) {
             part = BtlObj_GetNodeByCode(obj, i);
+#ifdef PORT
+            if (part == NULL) part = BtlObj_GetNode(obj, 0); /* round 43: an attack node the model lacks: from the root (crash in BtlObjHit_BuildVolumes, Vados / Rumsshi / Mule) */
+            if (part == NULL) continue;
+#endif
             if (hit->sphere == 1) {
                 offset.x = hit->x;
                 offset.y = hit->y;

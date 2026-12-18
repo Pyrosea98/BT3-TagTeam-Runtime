@@ -237,6 +237,9 @@ s32 Battle_Update(void) {
     s32 i;
     s32 singleView;
 
+#ifdef PORT
+    { extern void Port_HangBeat(int); Port_HangBeat(1); } /* round 43: the hang watch knows a fight is running */
+#endif
     BtlChars_UpdateInput();
 
     PORT_HEAPCHK("update: after BtlChars_UpdateInput");

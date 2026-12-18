@@ -154,7 +154,7 @@ static inline int sx_file_id(int chara, int costume, int damaged, int kind) {
         c = 0;
     }
     if (chara == 813) { /* round 30e: Ultra SSJ file per Trunks (U.12) outfit (ISO slot 43 order 0,2,3,1 vs slots 39/40) */
-        static const unsigned char kUssj[4] = {0, 3, 2, 1}; /* round 30h: Trajes 3 and 4 swapped, as checked in game */
+        static const unsigned char kUssj[4] = {0, 2, 1, 3}; /* round 46: the 30e match by textures (0,2,3,1) with Trajes 3 and 4 swapped as 30h meant; 30h's {0,3,2,1} swapped Trajes 2 and 3 instead (Traje 2 SSJ -> a wrong Ultra SSJ) */
         c = kUssj[c & 3];
     }
     if (chara == 545) {

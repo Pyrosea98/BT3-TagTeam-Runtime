@@ -1,3 +1,6 @@
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "common.h"
 
 #include "battle/eft_owner.h"
@@ -725,6 +728,13 @@ void EftPropShot_InitProp(EftJTask *task) {
         break;
     }
     prop->obj = EftObj_Create(prop, mgr->model);
+#ifdef PORT
+    if (prop->obj < 0) { /* round 43: the shot flies on without its prop (no model for it in this edition) */
+        static int said;
+        if (said < 20) { said++; fprintf(stderr, "bt3: prop shot 0x%X of object %d has no model: fired without it\n", (unsigned)w->src->def->id, (int)w->src->objId); }
+        return;
+    }
+#endif
     EftObj_SetVisible(prop->obj, 0);
 }
 

@@ -274,6 +274,11 @@ static const int kKkSteps[8] = {1, 2, 3, 4, 5, 10, 20, 30};
    form L2 + Circle takes the next step (x30 only under 35% health) and from the top goes back to the first. The
    CPU keeps the automatic use. */
 static int sKkManual[EXH_N];
+/* Round 45: the player picks the step. L2 + Circle (the game's Blast 1 input, where the Kaioken lives) climbs one step,
+   lighting it at x2; L2 + Down + Circle (d-pad or stick) drops one step, from x2 putting it out; L2 + Circle held 1 s
+   puts it out from any step. (L2 + Cross is the Dragon Dash and L2 + Triangle the Blast 2: both taken.) The input is
+   read on release, so a hold is not also a step. Returns -1 the CPU, 0 nothing, 1 up, 2 down, 3 off. */
+static int sKkHold[EXH_N], sKkHoldDn[EXH_N], sKkWantH[EXH_N], sKkTens[EXH_N];
 static int kk_human_combo(int actor, void *c) {
     extern int Port_TargetHuman(int);
     extern void *BtlChar_GetPad(void *);
@@ -283,7 +288,41 @@ static int kk_human_combo(int actor, void *c) {
     pd = (unsigned char *)BtlChar_GetPad(c);
     if (!pd) return 0;
     held = *(unsigned *)(pd + 0x148); pressed = *(unsigned *)(pd + 0x150);
-    return ((held & 0x100) && (pressed & 0x2000)) || ((held & 0x2000) && (pressed & 0x100)); /* L2 + Circle */
+    if (actor < 0 || actor >= EXH_N) return 0;
+    if ((held & 0x100) && (held & 0x2000)) {                     /* L2 + Circle down */
+        if (sKkHold[actor] == 0) {
+            if (!(pressed & (0x100 | 0x2000))) return 0;           /* (held from before: not a new press) */
+            sKkHold[actor] = 1; sKkHoldDn[actor] = (held & (0x40 | 0x40000)) != 0; return 0;
+        }
+        if (sKkHold[actor] > 0 && ++sKkHold[actor] >= 30) { sKkHold[actor] = -1; return 3; } /* held 1 s: off */
+        if (held & (0x40 | 0x40000)) sKkHoldDn[actor] = 1;
+        return 0;
+    }
+    if (sKkHold[actor] > 0) { int r = sKkHoldDn[actor] ? 2 : 1; sKkHold[actor] = 0; return r; }
+    sKkHold[actor] = 0;
+    return 0;
+}
+/* Round 45: how well a body carries the Kaioken (ki and health cost, strain): Goku, who learned it from King Kai,
+   and Uub pay less; the fighters who borrowed it (Krillin, Tenshinhan, Yamcha, Chaoz, Videl, Cell) pay more. */
+static int kk_mastery(int cid) {
+    switch (cid) {
+    case 0: case 1: case 3: case 20: case 408: case 451: case 463: return 80;
+    case 489: case 491: case 25: case 26: case 27: case 28: case 809: case 512: return 125;
+    default: return 100;
+    }
+}
+/* Round 45: the HUD's "KAIOKEN xN" and its strain bar (fight_panels.c). mult 0 when out. */
+void Port_KaiokenHud(int actor, int *mult, int *tension) {
+    extern int Port_KaiokenFormPct(int);
+    int lv = 0, pct;
+    if (mult) *mult = 0;
+    if (tension) *tension = 0;
+    if (actor < 0 || actor >= EXH_N) return;
+    lv = sKkStage[actor] > 0 && sKkStage[actor] <= 7 && !sKkOff[actor] ? kKkSteps[sKkStage[actor]] : 0;
+    pct = Port_KaiokenFormPct(actor);
+    if (pct > 0) { BtlActJChr *c = BtlChar_Get(actor); BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL; const int *st; int n, nom = m ? kk_form_range(m->chara, &st, &n) : 0; if (nom > 0 && nom * pct / 100 > lv) lv = nom * pct / 100; }
+    if (mult) *mult = lv;
+    if (tension) *tension = sKkTens[actor];
 }
 int Port_KaiokenLit(int actor) { /* 0 off, 1 lit (x2..x5), 2 burning (x10 and up): the charge aura and the bursts */
     int pct, lv;
@@ -436,20 +475,27 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     }
     sKkPrev[actor] = cid;
     if (sKkSore[actor] > 0) sKkSore[actor]--;
-    combo = kk_human_combo(actor, c); /* round 39: -1 the CPU, 1 L2 + Circle this frame */
-    kk_form_tick(actor, cid, g, m, now, kk_form_range(cid, &(const int *){0}, &(int){0}) > 0 ? combo : -1); /* round 32 */
+    combo = kk_human_combo(actor, c); /* round 45 (read once per frame: it keeps the hold) */ /* round 45: -1 the CPU, 0 nothing, 1 up, 2 down, 3 off */
+    kk_form_tick(actor, cid, g, m, now, kk_form_range(cid, &(const int *){0}, &(int){0}) > 0 ? (combo < 0 ? -1 : combo == 1) : -1); /* round 32: inside a form, L2 + Circle takes the next step */
     if (cap <= 0) {
         sKkOff[actor] = 0; sKkStage[actor] = 0;
         if (sKkLook[actor]) { Port_KaiokenLook(actor, 0, 0); sKkLook[actor] = 0; }
         return;
     }
     while (top < 7 && kKkSteps[top + 1] <= cap) top++;
-    if (combo > 0) { /* round 39: the player lights it or puts it out */
-        sKkManual[actor] = !sKkManual[actor];
-        if (!sKkManual[actor]) cut = 1;
-        battle_log("KAIOKEN-MANUAL actor=%d chara=%d %s", actor, cid, sKkManual[actor] ? "on (L2 + Circle)" : "off (L2 + Circle)");
+    if (combo > 0) { /* round 45: the player picks the step */
+        if (combo == 1) { if (!sKkManual[actor]) { sKkManual[actor] = 1; sKkWantH[actor] = 1; } else if (sKkWantH[actor] < top) sKkWantH[actor]++; }
+        else if (combo == 2) { if (sKkWantH[actor] > 0) sKkWantH[actor]--; if (sKkWantH[actor] <= 0) { sKkManual[actor] = 0; cut = 1; } }
+        else { sKkManual[actor] = 0; sKkWantH[actor] = 0; cut = 1; }
+        battle_log("KAIOKEN-MANUAL actor=%d chara=%d %s -> %s", actor, cid, combo == 1 ? "up (L2 + Circle)" : combo == 2 ? "down (L2 + Down + Circle)" : "off (L2 + Circle held)",
+                   sKkManual[actor] ? "on" : "out");
     }
-    if (combo >= 0 && !sKkManual[actor]) { /* a player's Kaioken stays out until he lights it */ }
+    if (combo >= 0) { /* a player's Kaioken is the step he picked (none until he lights it) */
+        if (sKkManual[actor] && !sKkOff[actor] && now >= sKkLock[actor]) {
+            want = sKkWantH[actor] < top ? sKkWantH[actor] : top;
+            if (sKkSore[actor] > 0 && want > sKkStage[actor]) want = sKkStage[actor];
+        }
+    }
     else if (!sKkOff[actor] && now >= sKkLock[actor]) {
         long long own = Port_CharaPowerValue(cid, m->costume), riv = kk_rival_power(actor);
         if (own < 1) own = 1;
@@ -460,14 +506,14 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     }
     if (want > sKkStage[actor] && now >= sKkNext[actor]) {
         sKkStage[actor]++;
-        sKkNext[actor] = now + 60;
+        sKkNext[actor] = now + (combo >= 0 ? 12 : 60); /* round 45: a player's own steps come quick */
         Port_KaiokenLook(actor, 1, BtlSeq_GetState() == 3);
         sKkLook[actor] = 1;
         battle_log("KAIOKEN-STEP actor=%d chara=%d x%d (wants x%d)", actor, cid, kKkSteps[sKkStage[actor]], kKkSteps[want]);
     } else if (want < sKkStage[actor] && (now >= sKkNext[actor] || sKkOff[actor] || now < sKkLock[actor] || cut)) {
         int was = kKkSteps[sKkStage[actor]];
         sKkStage[actor] = (sKkOff[actor] || now < sKkLock[actor] || cut) ? 0 : sKkStage[actor] - 1;
-        sKkNext[actor] = now + 120;
+        sKkNext[actor] = now + (combo >= 0 ? 12 : 120);
         if (was >= 10) sKkSore[actor] = 120;
         battle_log("KAIOKEN-DOWN actor=%d chara=%d x%d -> x%d", actor, cid, was, kKkSteps[sKkStage[actor]]);
     }
@@ -476,20 +522,30 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
     if (BtlChar_FrameMod(30) != 0) return;
     if (on) Port_KaiokenLook(actor, 1, 0); /* a technique's end may have cleared the colour mode */
     if (sKkOff[actor]) {
+        if (sKkTens[actor] > 0) sKkTens[actor] = sKkTens[actor] > 40 ? sKkTens[actor] - 40 : 0;
         if (*ki >= 30000) { sKkOff[actor] = 0; battle_log("KAIOKEN-READY actor=%d chara=%d ki=%d", actor, cid, *ki); }
         return;
     }
     if (on) {
-        static const int cost[8] = {0, 60, 90, 150, 210, 450, 900, 1350}, strain[8] = {0, 0, 0, 0, 0, 25, 50, 75};
-        int lv = sKkStage[actor];
-        *ki = *ki > cost[lv] ? *ki - cost[lv] : 0;
+        /* round 45: by step and by body: x5 starts to hurt, and the strain meter fills; full, the body gives a step */
+        static const int cost[8] = {0, 60, 90, 150, 210, 450, 900, 1350}, strain[8] = {0, 0, 0, 0, 10, 25, 50, 75}, tens[8] = {0, 0, 5, 10, 20, 40, 70, 100};
+        int lv = sKkStage[actor], mp = kk_mastery(cid), kc = cost[lv] * mp / 100;
+        *ki = *ki > kc ? *ki - kc : 0;
         if (strain[lv] > 0 && hpMax > 0) {
-            int floorHp = hpMax / 100 * 15, d = hpMax / 10000 * strain[lv];
+            int floorHp = hpMax / 100 * 15, d = hpMax / 10000 * (strain[lv] * mp / 100);
             if (g->health - d > floorHp) g->health -= d;
         }
-        if (*ki < 5000) { sKkOff[actor] = 1; sKkManual[actor] = 0; battle_log("KAIOKEN-OFF actor=%d chara=%d ki=%d", actor, cid, *ki); }
+        sKkTens[actor] += tens[lv] * mp / 100;
+        if (lv <= 1) sKkTens[actor] -= 20;
+        if (sKkTens[actor] < 0) sKkTens[actor] = 0;
+        if (sKkTens[actor] >= 1000 && lv >= 2) {
+            sKkTens[actor] = 700; sKkStage[actor]--; sKkSore[actor] = 120; sKkNext[actor] = now + 120;
+            if (sKkWantH[actor] > sKkStage[actor]) sKkWantH[actor] = sKkStage[actor];
+            battle_log("KAIOKEN-STRAIN actor=%d chara=%d the body gives way: x%d -> x%d", actor, cid, kKkSteps[lv], kKkSteps[sKkStage[actor]]);
+        }
+        if (*ki < 5000) { sKkOff[actor] = 1; sKkManual[actor] = 0; sKkWantH[actor] = 0; battle_log("KAIOKEN-OFF actor=%d chara=%d ki=%d", actor, cid, *ki); }
         if (sKkStage[actor] >= 5 && BtlChar_FrameMod(180) == 0) { extern void Port_KaiokenPulse(int); Port_KaiokenPulse(actor); } /* round 39: x10 and up burns visibly */
-    }
+    } else if (sKkTens[actor] > 0) sKkTens[actor] = sKkTens[actor] > 40 ? sKkTens[actor] - 40 : 0; /* round 45: the strain eases out of it */
 }
 /* Round 30: per-fighter multipliers of the native stat curves (btl_char_status.c): row 4 melee damage, 6 ki blast,
    7 damage taken (lower = tougher), 8 speed, 9 Blast 2, 10 Ultimate. Offline only (online stays the stock game). */
@@ -779,7 +835,7 @@ void Port_FormExhaustionReset(void) {
         sHildeAdapt[i] = 0;
         sSpecialHitBy[i] = -1;
         sKfChara[i] = -1; sKfStep[i] = 0; sKfNext[i] = 0; /* round 32 */
-        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkManual[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
+        sKkOff[i] = 0; sKkLook[i] = 0; sKkStage[i] = 0; sKkManual[i] = 0; sKkHold[i] = sKkHoldDn[i] = sKkWantH[i] = sKkTens[i] = 0; sKkClock[i] = sKkNext[i] = sKkSore[i] = sKkLock[i] = 0; sKkPrev[i] = -1;
         sUeEgo[i] = 0;
         sUeLastMilestone[i] = 0;
         sBlackZenkai[i] = 0;
