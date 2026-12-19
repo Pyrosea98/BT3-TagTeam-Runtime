@@ -554,6 +554,10 @@ void BtlObjAnim_ClearNodeRot(BobjAnim *anim, s32 node) {
 
 /* Fills every node's local translation and rotation for the current frame: layer 0, then layer 1 mixed in by
    anim.mix, then the blend from the pose stored by BtlObjAnim_StartBlend (not for node 0). */
+#ifdef PORT
+/* Round 64: a fighter whose model was refused (a damaged entry table, or no file) has no nodes. */
+int Port_ObjNoModel(void *o) { return o == NULL || ((BobjObj *)o)->mdl.nodes == NULL; }
+#endif
 void BtlObjAnim_SamplePose(BobjObj *obj) {
     BobjAnimLayer *layer[2];
     Vec4 pos;
@@ -570,6 +574,9 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
     ap = &obj->anim;
     layer[1] = &obj->anim.layer[1];
     layer[0] = &ap->layer[0];
+#ifdef PORT
+    if (obj->mdl.nodes == NULL) return; /* round 64: refused model (logs: two crashes reading 0xA here) */
+#endif
     if (ap->layer[0].data == NULL) {
 #ifdef PORT
         /* A mod model can omit embedded menu motions. Zeroed joints collapse it into its head. */
@@ -686,6 +693,9 @@ void BtlObjAnim_UpdateEvents(BobjObj *obj) {
     if (data == NULL) {
         return;
     }
+#ifdef PORT
+    if (obj->mdl.nodes == NULL) return; /* round 64: refused model */
+#endif
     events = data->event;
     cur = ap->frame + 1.0f / 60.0f;
     prev = ap->prevFrame + 1.0f / 60.0f;
@@ -1582,6 +1592,7 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
     BobjPart *part;
     s32 done;
 #ifdef PORT
+    if (bone == NULL) return; /* round 64: refused model */
     st_restore_body_pose(obj);
     st_restore_still_body_pose(obj);
 #endif

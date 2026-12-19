@@ -7,12 +7,12 @@ if (dm && amount > 0 && Port_Setting("r26_mechanics", 1)) {
     int r26cls = 0;
     switch (dm->chara) { case 630: case 638: case 648: case 659: case 661: case 663: case 676: case 689: case 697: case 714: case 808: r26cls=1; break; case 624: case 627: case 637: case 647: case 658: case 660: case 662: case 675: case 688: case 696: r26cls=2; break; case 751: case 752: case 753: r26cls=3; break; case 629: case 668: case 669: case 701: case 716: case 787: case 790: r26cls=4; break; case 677: case 743: case 754: r26cls=5; break; case 645: r26cls=6; break; case 277: r26cls=7; break; default: break; }
     if (r26cls) {
-        static int sR26Hits[12], sR26Seen, sR26Dodge[12]; /* per fight: sBattleLogFrame restarts at 0 */
-        if (sBattleLogFrame < sR26Seen) { memset(sR26Hits, 0, sizeof(sR26Hits)); memset(sR26Dodge, 0, sizeof(sR26Dodge)); }
+        static int sR26Hits[12], sR26Seen, sR26Dodge[12], sR26DodgeN[12]; /* per fight: sBattleLogFrame restarts at 0 */
+        if (sBattleLogFrame < sR26Seen) { memset(sR26Hits, 0, sizeof(sR26Hits)); memset(sR26Dodge, 0, sizeof(sR26Dodge)); memset(sR26DodgeN, 0, sizeof(sR26DodgeN)); }
         sR26Seen = sBattleLogFrame;
         int h = ++sR26Hits[defSide];
-        if (((r26cls == 1 && h % 4 == 0) || (r26cls == 6 && h % 5 == 0)) && sBattleLogFrame - sR26Dodge[defSide] >= 60) { /* r52: one every 2 s */
-            sR26Dodge[defSide] = sBattleLogFrame;
+        if (((r26cls == 1 && h % 4 == 0) || (r26cls == 6 && h % 5 == 0)) && ai_r26_dodge_allowed(sBattleLogFrame, sR26Dodge[defSide], sR26DodgeN[defSide])) { /* r52/r64: one every 4 s, 20 a fight (Kus: 57 in 11:33) */
+            sR26Dodge[defSide] = sBattleLogFrame; sR26DodgeN[defSide]++;
             amount = 0; BtlAct_Request(dc, 36);
             fprintf(stderr, "bt3: r26 dodge: chara%d side%d\n", dm->chara, defSide);
         } else if (r26cls == 5 && h % 6 == 0) {

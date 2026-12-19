@@ -97,3 +97,6 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 - r61 09be1a4: Android Yamcha (U.9) Potencia Maxima como estado x2..x20 (5MM -> 100MM, sin coste de vida ni tension, HUD "POTENCIA"); los Goku nunca reciben el Traje 4 de SSJ Falso (Bardock SSJ); nombres de las formas Kaioken por traje (tambien en la lista de tecnicas).
 - r62 17d5f63: Goku (Medio Peliculas Z) Trajes 1, 3 y 4 sin SSJ Falso tambien en la tabla de formas (la CPU llegaba).
 - r63 71bc510: proteccion contra el cuelgue de 15 s en colision de escenario (StgCol_SplitStep/StgCol_MoveFighter tope 256 pasos + NaN/radio<=0, ColMesh_WalkNode profundidad<=64 y rango de nodo); CPU: rutas pesadas contra super armor, ultimate en MAX POWER desde 0.5 s ante apertura clara, y dash rapido si esta quieto con d>200.
+
+## Rondas 64-69 (19-dic)
+- r64: estabilidad. Un modelo dañado (tabla de entradas rota o sin archivo) ya no tumba el juego: el luchador sigue sin dibujarse, queda apuntado en bt3_model_broken.txt y no vuelve a salir en el sorteo ni como forma de la CPU (dos crashes de hoy). Las llamas del aura tienen tope (un hueso con posición basura colgaba el juego 15 s). La carga anota cada luchador ("load step"). La esquiva pasiva r26 (Kus y compañía) como mucho una cada 4 s y 20 por pelea. Los fantasmas de XXI/Lychee, 6 como mucho (lychee_ghost_max).

@@ -429,6 +429,10 @@ void BtlChar_Reset(BtlMgrChr *chr) {
     BtlAnim_Play(chr, 0, 0.0f);
     BtlObjAnim_SamplePose(obj);
     BtlObjPose_CalcMatrices(obj);
+#ifdef PORT
+    { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); extern int Port_FightChara(int), Port_FightCostume(int); /* round 64 */
+      if (Port_ObjNoModel(obj)) Port_ModelBrokenNote(side < 2 ? BattleSide_GetMemberChara(side, 0) : Port_FightChara(side - 2), side < 2 ? BattleSide_GetMemberCostume(side, 0) : Port_FightCostume(side - 2), "fight start"); }
+#endif
     chr->memberCount = BattleSide_GetMemberCount(side);
     chr->unk1300 = BattleSide_GetUnk1FC(side);
     chr->unkCF4 = BattleSide_GetUnk200(side);
@@ -540,6 +544,11 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
 #endif
     obj = BtlChar_GetObj(chr);
     BtlChar_SetFlag(chr, 0x12B);
+#ifdef PORT
+    { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); /* round 64 */
+      if (Port_ObjNoModel(obj)) { s32 a = BtlAct_GetCurrent(chr); BtlMgrMember *am = BtlMember_GetActive(chr); int tr = a >= 0xEC && a <= 0xF0;
+        Port_ModelBrokenNote(tr ? chr->newChara : (am ? am->chara : -1), tr ? chr->newCostume : (am ? am->costume : 0), tr ? "transformation" : "load"); } }
+#endif
     #ifdef PORT
     if (storyOutfitLoaded) BtlAnim_Play(chr, 0, 0.0f); else
     if (gtBaseClosing) BtlAnim_Play(chr, 0x1A4, 0.0f); else

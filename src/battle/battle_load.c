@@ -539,6 +539,7 @@ s32 BtlLoad_StepChara(BtlJob *job) {
            parameters and animation/voice requests; CH3 keeps its severed arm. */
         if(job->chara==22&&job->costume==0&&job->variant&&Port_StoryChapter()==6)
             model=Port_Beta8ResolveFile(23,0,1,0,model);
+        { extern void Port_LoadStepLog(int, int, int, int); Port_LoadStepLog((int)job->side, (int)job->chara, (int)job->costume, (int)model); } /* round 64 */
 #endif
 #ifdef PORT
         if (job->side >= 2) {

@@ -1,4 +1,5 @@
 /* 3Hz ordinary CPU transformation planner, ported from prior cpu_tactics.py. */
+#include "ai_pure_r64.h" /* rounds 64-69: pure helpers */
 #ifdef PORT
 #include "mod_cpu_form_tiers.inc"
 #include "mod_power_ratio.h"
@@ -1734,6 +1735,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     }
    }
    if(!wasExhausted&&tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
+   {extern int Port_ModelBroken(int,int);extern int Port_Beta8TransformCostume(int,int,int); /* round 64: a form whose model was refused */
+    if(Port_ModelBroken(dest,Port_Beta8TransformCostume(current,BtlMember_GetActive(c)->costume,dest)))continue;}
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
    {int fr=ct_form_fragile(dest); /* Round 27am */
    if(jump&&!wasExhausted&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */

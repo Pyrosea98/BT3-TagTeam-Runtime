@@ -414,6 +414,7 @@ static void lg_setup(void) {
         for (i = 0; i < sLgN; i++) if (sLg[i].owner == ownerActor[k]) teamSize++;
         want = 10 - teamSize;
         if (want > PORT_FIGHTER_MAX - 2 - sFightCount) want = PORT_FIGHTER_MAX - 2 - sFightCount;
+        if (want > Port_Setting("lychee_ghost_max", 6)) want = Port_Setting("lychee_ghost_max", 6); /* round 64: 12 fighters loaded ran at 23-25 fps */
         if (want <= 0) { fprintf(stderr, "bt3: lychee ghosts: no free fighter slot for actor%d\n", ownerActor[k]); continue; }
         if (rival <= 0) rival = 1000;
         { /* round 27: the rivals' strongest form of their family: the last third of the cast answers it */

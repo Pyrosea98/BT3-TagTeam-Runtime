@@ -1,3 +1,4 @@
+#include "ai_pure_r64.h" /* rounds 64-69: pure helpers */
 /* Native Form Exhaustion & Ki Fatigue System.
    Applies passive Ki drain to hyper-tension forms (SSJ3, Hyper-Divine/UI, 100% Muscular, Golden, Giant Oozarus)
    and triggers progressive/probabilistic down-transformation when reaching 0 Ki on hard knockdown.

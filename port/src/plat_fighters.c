@@ -3146,3 +3146,41 @@ int Port_MatchTransformsAllowed(int actor){
  team=Port_Team(actor);if(team<0||team>=16)return 1;
  snprintf(key,sizeof(key),"match_team_%d_transformations",team);return Port_Setting(key,1)!=0;
 }
+
+/* ---- Round 64: refused models, aura flames and the load log ---- */
+#include "ai_pure_r64.h"
+static unsigned char sModelBroken[1024]; /* bit k: costume k of that character had its model refused */
+static int sModelBrokenLoaded;
+static void model_broken_load(void) {
+    FILE *f; int ch, co;
+    if (sModelBrokenLoaded) return;
+    sModelBrokenLoaded = 1;
+    f = fopen("bt3_model_broken.txt", "r");
+    if (!f) return;
+    while (fscanf(f, "%d %d", &ch, &co) == 2) if (ch >= 0 && ch < 1024 && co >= 0 && co < 8) sModelBroken[ch] |= (unsigned char)(1u << co);
+    fclose(f);
+}
+int Port_ModelBroken(int chara, int costume) {
+    if (chara < 0 || chara >= 1024 || costume < 0 || costume >= 8 || !Port_Setting("model_broken_memory", 1)) return 0;
+    model_broken_load();
+    return (sModelBroken[chara] >> costume) & 1;
+}
+void Port_ModelBrokenNote(int chara, int costume, const char *when) {
+    FILE *f;
+    fprintf(stderr, "bt3: MODEL-FALLBACK chara %d costume %d (%s): its model was refused; the fighter is kept without drawing it and is not drawn or taken as a form again\n", chara, costume, when ? when : "?");
+    if (chara < 0 || chara >= 1024 || costume < 0 || costume >= 8) return;
+    model_broken_load();
+    if ((sModelBroken[chara] >> costume) & 1) return;
+    sModelBroken[chara] |= (unsigned char)(1u << costume);
+    f = fopen("bt3_model_broken.txt", "a");
+    if (f) { fprintf(f, "%d %d\n", chara, costume); fclose(f); }
+}
+int Port_FlameCount(float len, float step) {
+    static int said;
+    int n = ai_flame_count(len, step);
+    if ((!(len == len) || len > 4096.0f) && said < 5) { said++; fprintf(stderr, "bt3: aura flames: a bone %g away ignored (a model being swapped)\n", (double)len); }
+    return n;
+}
+void Port_LoadStepLog(int side, int chara, int costume, int file) {
+    fprintf(stderr, "bt3: load step: side %d chara %d costume %d file %d\n", side, chara, costume, file);
+}
