@@ -317,8 +317,18 @@ static int kk_human_combo(int actor, void *c) {
 }
 /* Round 45: how well a body carries the Kaioken (ki and health cost, strain): Goku, who learned it from King Kai,
    and Uub pay less; the fighters who borrowed it (Krillin, Tenshinhan, Yamcha, Chaoz, Videl, Cell) pay more. */
+/* Round 61: Android Yamcha (U.9) climbs his Potencia Maxima like an Estado Kaioken (x2..x20 over his 5MM: 100MM at
+   the top), on the Trajes that have the Potencia Maxima form. A machine: no health cost, no strain, cheap ki, and
+   no red tint (the HUD calls it POTENCIA). */
+static int kk_android(int cid) { return cid == 490 && !Port_IsBeta25(); }
+int Port_KaiokenNoTint(int actor) {
+    BtlActJChr *c = (actor >= 0 && actor < EXH_N) ? BtlChar_Get(actor) : NULL;
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    return m && kk_android(m->chara);
+}
 static int kk_mastery(int cid) {
     switch (cid) {
+    case 490: return 50; /* round 61: Android Yamcha */
     case 0: case 1: case 3: case 20: case 408: case 451: case 463: return 80;
     case 489: case 491: case 821: case 822: case 823: case 824: case 809: case 512: case 811: return 125;
     default: return 100;
@@ -350,6 +360,7 @@ int Port_KaiokenCap(int chara, int costume) {
     if (!Port_Setting("r26_mechanics", 1)) return 0;
     switch (chara) {
     case 489: case 491: return 50;                                   /* Krillin, Tenshinhan (U.9): x50 on every Traje (Traje 6: + Trascendental x50..x100) */
+    case 490: return (!Port_IsBeta25() && costume >= 4 && costume < 8) ? 20 : 0; /* round 61: Android Yamcha (U.9) Potencia Maxima, Trajes 5-8 */
     /* Round 38: the Gokus: the state for the low steps, the form for the dangerous ones */
     case 0:   return (!Port_IsBeta25() && costume == 0) ? 3 : 0;      /* Goku (Inicio) Traje 1: x2..x3 (form: x4) */
     case 1:   return Port_IsBeta25() ? 0 : costume == 4 ? 20 : 10;   /* Goku (Medio): Traje 5 state x20 (its form x30..x50), the rest x10 */
@@ -673,7 +684,7 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
                          tens[KK_TOP + 1] = {0, 0, 5, 10, 20, 40, 70, 100, 120, 140, 160, 180, 200, 225, 250};
         int lv = sKkStage[actor], mp = kk_mastery(cid), kc = kk_cost_sec(lv) * mp / 100;
         *ki = *ki > kc ? *ki - kc : 0;
-        if (strain[lv] > 0 && hpMax > 0) {
+        if (strain[lv] > 0 && hpMax > 0 && !kk_android(cid)) {
             int floorHp = hpMax / 100 * 15, d = hpMax / 10000 * (strain[lv] * mp / 100);
             if (g->health - d > floorHp) g->health -= d;
         }
@@ -686,6 +697,7 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
             else if (r <= 70) dt = 25 * mp / 100;
             else dt = (r >= 100 ? 90 : 70) * mp / 100;
             if (sKkTensHold[actor] > 0) { sKkTensHold[actor]--; if (dt > 0) dt = 0; }
+            if (kk_android(cid)) dt = -40; /* round 61: a machine does not tire */
             sKkTens[actor] += dt;
             (void)tens;
         }

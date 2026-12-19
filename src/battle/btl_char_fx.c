@@ -1796,6 +1796,7 @@ void Port_KaiokenLook(s32 actor, s32 on, s32 burst) {
     FxChr *chr = (FxChr *)BtlChar_Get(actor);
     FxObj *obj;
     if (chr == NULL || (obj = BtlChar_GetObj(chr)) == NULL) return;
+    { extern int Port_KaiokenNoTint(int); if (on && Port_KaiokenNoTint(actor)) on = 0; } /* round 61: Android Yamcha's Potencia Maxima: no red */
     if (on) {
         if (!(obj->flags & 0x40000)) BtlObj_SetColorMode(obj, 2, 1);
     } else if (obj->flags & 0x40000) {

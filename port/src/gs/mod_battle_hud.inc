@@ -168,8 +168,9 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
  }
  if(a.kaioken>1){ /* round 45: the Kaioken step over the head, red, and its strain bar (orange, white when nearly full) */
   bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;float y=c.y-r-(rv?44:28)*k;char kk[32];
-  if(a.kaiokenTop>=a.kaioken&&a.kaiokenTop>1)snprintf(kk,sizeof(kk),"KAIOKEN x%d / x%d",a.kaioken,a.kaiokenTop); /* round 49: the step and the fighter's top */
-  else snprintf(kk,sizeof(kk),"KAIOKEN x%d",a.kaioken);
+  {const char *kn=a.kaiokenAndroid?"POTENCIA":"KAIOKEN"; /* round 61: Android Yamcha's Potencia Maxima */
+  if(a.kaiokenTop>=a.kaioken&&a.kaiokenTop>1)snprintf(kk,sizeof(kk),"%s x%d / x%d",kn,a.kaioken,a.kaiokenTop); /* round 49: the step and the fighter's top */
+  else snprintf(kk,sizeof(kk),"%s x%d",kn,a.kaioken);}
   float pulse=a.kaioken>=10?.75f+.25f*sinf(t*10):1.f;
   {int g=a.kaioken>=100?255:a.kaioken>=40?150:70; /* round 49: white-hot from x100, brighter from x40 */
    mh_text(d,ImVec2(c.x,y),(a.kaioken>=40?9.f:a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(g*pulse),(int)((g-10)*pulse),255),kk,true,130*k);}

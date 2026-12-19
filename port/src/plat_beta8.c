@@ -2090,6 +2090,10 @@ int Port_Beta8TransformCostume(int source,int costume,int target){
  const MultiverseCharInfo*mt=mt_find(target);const SuperExpCharInfo*sx=sx_find(target);
  if(mt&&mt->costumes>0&&c>=mt->costumes)c=0;
  if(sx&&sx->costumes>0&&c>=sx->costumes)c=0;
+ /* Round 61 (log: Goku (Medio Peliculas Z) Traje 4 -> Kaioken x100 -> SSJ Falso 330 Traje 4, whose model is Bardock
+    SSJ): Traje 4 of 330 is Bardock's own, never handed to a Goku coming in from another form. (No general clamp to
+    the target's costume count: premapped carriers such as Goku (Medio) Traje 5 -> 232 Traje 5 need it.) */
+ if(target==330&&source!=330&&c==3)c=0;
  return c;
 }
 static int b8_transform_costume_raw(int source,int costume,int target){

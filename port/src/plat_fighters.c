@@ -1510,10 +1510,16 @@ int Port_CharaPowerText(int chara, int costume, unsigned short *out, int cap) {
 }
 
 /* Round 49: the name of a form whose identity changes with the costume (the fight HUD). */
+extern int Port_Beta8TransformCostume(int, int, int);
 const char *Port_CharaNameCostume(int chara, int costume) {
-    if (chara == 232 && costume == 4) return "Goku Kaioken x50";
+    /* Round 61: the name says the top of the form's own climb (kk_form_range): Goku (Medio) x20..x30 (Traje 5
+       x30..x50), Goku (Medio Peliculas Z) Trajes 1-2 x20, Traje 3 x30..x50, Traje 4 x60..x100. */
+    if (chara == 232 && costume == 4) return "Goku Kaioken x50 al Límite";
+    if (chara == 232) return "Goku Kaioken x30 al Límite";
     if (chara == 397 && costume == 2) return "Goku Kaioken x50";
-    if (chara == 397 && costume == 3) return "Goku Máximo Kaioken";
+    if (chara == 397 && costume == 3) return "Goku Kaioken x100";
+    if (chara == 397) return "Goku Kaioken x20";
+    if (chara == 558) return "Android Yamcha (U.9) Potencia Máxima";
     return Port_CharaName(chara);
 }
 int Port_CharaNameString(int chara, unsigned short *out, int cap) {
@@ -1954,7 +1960,7 @@ if (chara == 29 && costume == 4) {
                 for(j=0;j<5&&at+1024<cap;j++){
                     int raw=j<4?p[0x98+j]:Port_Beta8ExtraFormField(chara,costume,j,0),cost=j<4?p[0x9c+j]:Port_Beta8ExtraFormField(chara,costume,j,1);
                     int target=Port_Beta8CostumeFormTarget(chara,costume,raw);const char*nm;const char*glyph;
-                    if(raw<0||raw==255)continue;nm=Port_CharaName(target);glyph=j==4||p[0xac]==j?"Ｒ３":dirs[j];
+                    if(raw<0||raw==255)continue;nm=Port_CharaNameCostume(target,Port_Beta8TransformCostume(chara,costume,target));glyph=j==4||p[0xac]==j?"Ｒ３":dirs[j]; /* round 61: the form's name for this costume */
                     if(!nm[0]||cost>9)continue;
                     at+=skill_emit_entry(out+at,cap-at-2,0,cost,nm);out[at++]='\n';
                     at+=skill_name_units(out+at,cap-at-2,"!F%0Transformación: ");at+=skill_name_units(out+at,cap-at-2,nm);out[at++]='\n';

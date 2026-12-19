@@ -36,7 +36,7 @@ typedef struct FpActor {
  int assistKind,assistState,assistHelpers;
  int fusionReadyMask,fusionAccept,fusionProgress;
  int reviveTarget,reviveProgress,reviveRecovering,reviveInsufficient;
- int kaioken,kaiokenTension; /* round 45: the Kaioken step (0 out) and its strain 0..1000 */
+ int kaioken,kaiokenTension,kaiokenAndroid; /* round 61: kaiokenAndroid: the HUD says POTENCIA */ /* round 45: the Kaioken step (0 out) and its strain 0..1000 */
  int kaiokenSore,kaiokenLock,kaiokenTop; /* round 49: sore / locked frames left, the fighter's top step (0: no Kaioken) */
  int present,chara,costume,hp,hpMax,ki,kiMax,blast,blastMax,maxPower,poweredUp,player,team,fusionSeconds,fusionMove,fusionAttack,fusionSwap;
  int visible[4],x[4],y[4];char name[96];
