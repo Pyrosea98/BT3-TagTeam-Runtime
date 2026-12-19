@@ -249,4 +249,23 @@ static inline int ai_maxpower_fallback_b2(int heldTicks, int32_t ki, int32_t ult
 static inline int ai_beam_clash_reach(int band, int32_t ki) {
     return (band >= 3 && ki >= 60000) ? 150 : 90;
 }
+
+/* Round 73: competitive mixup when step 1 is stopped by a frontal guard.
+   Returns: 0 none, 1 grab (0xB5), 2 side-step around guard, 3 low Ground Slash follow-up. */
+static inline int ai_blocked_step1_mix(int band, int32_t dist, int backSeen, uint32_t r100) {
+    if (band < 2 || backSeen) return 0;
+    if (dist <= 8) {
+        if (band >= 3) return r100 < 45u ? 1 : (r100 < 75u ? 3 : 2);
+        return r100 < 60u ? 1 : 0;
+    }
+    if (band >= 3 && dist <= 16) return r100 < 55u ? 2 : 0;
+    return 0;
+}
+
+/* Round 73: subtle humanized reaction jitter under heavy pressure (keeps Very Hard floor 6..8 ticks intact). */
+static inline int ai_reaction_pressure_add(int hpPct, int swarmed) {
+    if (hpPct < 30 && swarmed) return 2;
+    if (swarmed) return 1;
+    return 0;
+}
 #endif

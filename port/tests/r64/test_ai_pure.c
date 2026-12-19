@@ -92,6 +92,10 @@ int main(void) {
     CHECK(ai_volley_cap_ok(2, 4, 1) && !ai_volley_cap_ok(3, 4, 1), "r72 volley cap zoner");
     CHECK(!ai_maxpower_fallback_b2(60, 30000, 80000) && ai_maxpower_fallback_b2(90, 30000, 80000) && !ai_maxpower_fallback_b2(120, 90000, 80000), "r72 maxpower fallback");
     CHECK(ai_beam_clash_reach(4, 65000) == 150 && ai_beam_clash_reach(2, 90000) == 90 && ai_beam_clash_reach(4, 40000) == 90, "r72 beam clash reach");
+    /* Round 73: blocked step-1 mixup and humanized pressure jitter */
+    CHECK(ai_blocked_step1_mix(4, 6, 0, 20) == 1 && ai_blocked_step1_mix(4, 6, 0, 60) == 3 && ai_blocked_step1_mix(4, 6, 0, 85) == 2, "r73 guard mix close");
+    CHECK(ai_blocked_step1_mix(4, 12, 0, 30) == 2 && ai_blocked_step1_mix(4, 6, 1, 10) == 0 && ai_blocked_step1_mix(1, 6, 0, 10) == 0, "r73 guard mix mid/back/easy");
+    CHECK(ai_reaction_pressure_add(25, 1) == 2 && ai_reaction_pressure_add(70, 1) == 1 && ai_reaction_pressure_add(25, 0) == 0, "r73 pressure jitter");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

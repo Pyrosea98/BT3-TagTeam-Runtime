@@ -340,6 +340,7 @@ static int ct_reaction_delay(int who,int *miss){
  if(s->adrenUntil&&!ct_due(s->adrenUntil)){l=3;h=6;}
  d=l+ct_rand(who,0x7E1u,h-l+1);
  if(s->hpPct<50)d+=(50-s->hpPct)/10;
+ d+=ai_reaction_pressure_add(s->hpPct,s->cornerSince!=0); /* Round 73: subtle human slip when cornered/low HP */
  if(s->plan==4&&b<4){d+=2;m+=10;} /* Round 10: under pressure (survive plan) people slip, except at max difficulty */
  if(miss)*miss=ct_chance(who,0x7E2u,m);
  return d;
@@ -448,9 +449,12 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
     s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;ct_stance_set(s,ST_DEFEND,30,now);return;}
    ct_stance_set(s,ST_COVER,35,now); /* round 67: a whiff covers */
    fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm, d=%d, rival action 0x%X)\n",who,kCbName[s->cbRoute&7],k,s->sensed?(int)s->d:-1,s->eAct);s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;
-   /* Round 44a (competitive play): a guard that ate the start is thrown, not hit again */
-   if(s->sensed&&s->eAct==0x38&&s->d<=8.0f&&ct_band(who)>=2&&ct_chance(who,0x44A1u,ct_band_pct(who))){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
-    if(s->r44GrabSaid<10){s->r44GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d throws the guard that stopped its combo (d=%d)\n",who,(int)s->d);}}
+   /* Round 73 (competitive play): adapt when step 1 hits a frontal guard (grab 0xB5, low Ground Slash, or side-step). */
+   if(s->sensed&&s->eAct==0x38){int mx=ai_blocked_step1_mix(ct_band(who),(int)s->d,s->backSeen,(unsigned)ct_rand(who,0x73A1u,100));
+    if(mx==1){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
+     if(s->r44GrabSaid<10){s->r44GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d throws the guard that stopped its combo (d=%d)\n",who,(int)s->d);}}
+    else if(mx==2){s->sideStep^=1;ct_queue(c,who,s->sideStep?0x1D:0x1C);}
+    else if(mx==3){ct_cb_add(s,CT_BTN_DOWN|CT_BTN_BLAST,1,CB_PRESS,0);ct_cb_add(s,CT_BTN_RUSH,3,CB_PRESS,10);s->cbRoute=3;s->cbStep=0;s->cbAt=0;}}
    return;}
   s->cbHp=fg->health;}
  s->cbAt=0;s->cbStep++;
@@ -2395,6 +2399,11 @@ static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
    if(ct_combo_pick(c,i,ct_read(g,12)))fprintf(stderr,"bt3: cpu group: actor%d joins ally actor%d's combo on actor%d\n",i,ally,s->tgt);
    s->cbForce=0;}
   return;}
+ /* Round 73: double-team confirm (Hard/VH): ally holds target in hitstun while I have ki at mid range -> Blast 2 confirm. */
+ if(band>=3&&ct_due(s->relayCd)&&s->d>12.0f&&s->d<=35.0f&&ct_read(g,12)>=40000&&ct_in_hitstun(BtlAct_GetCurrent(tc))&&ct_free(c,i)){
+  s->relayCd=now+ct_jit(i,0xB36u,150);
+  if(ct_chance(i,0xB37u,band>=4?55:35)&&ct_super(c,i,0)){
+   fprintf(stderr,"bt3: cpu group: actor%d confirms Blast 2 on actor%d held by ally actor%d (d=%d)\n",i,s->tgt,ally,(int)s->d);return;}}
  /* flank: the ally is closer to the target than I am, the target is not already showing me its back */
  if(ct_due(s->flankCd)&&s->d>6.0f&&s->d<=28.0f&&best<s->d*s->d&&!Port_ActorBackTurnedTo(s->tgt,i)&&ct_free(c,i)&&!ct_threat(i)){
   s->flankCd=now+ct_jit(i,0xB33u,240);
