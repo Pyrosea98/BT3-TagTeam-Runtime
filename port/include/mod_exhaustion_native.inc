@@ -122,7 +122,45 @@ static int sBattleLogFrame = 0;
 /* Round 41: a beam technique that starts and never fires (Jaco's Blast 2 0x107: BEAM-INIT, then BEAM-END in state 0
    248 / 322 frames later, the fighter frozen in its pose all that time). Followed per actor: begun, inited, fired. */
 static int sStallAt[8], sStallAct[8], sStallInit[8], sStallFired[8], sStallBan[8][4], sStallBanN[8];
-int Port_TechBanned(int actor, int act) { int k; if (actor < 0 || actor >= 8) return 0; for (k = 0; k < sStallBanN[actor]; k++) if (sStallBan[actor][k] == act) return 1; return 0; }
+/* Round 65: a technique the watchdog had to cancel in two different fights (caster free: no clash, scene or freeze)
+   is broken for that character: remembered in bt3_tech_broken.txt ("<chara> <action> <fights>"). */
+static int sTbChara[64], sTbAct[64], sTbN[64], sTbFrame[64], sTbCount, sTbLoaded;
+static void tech_broken_load(void) {
+    FILE *f; int ch, ac, n;
+    if (sTbLoaded) return;
+    sTbLoaded = 1;
+    f = fopen("bt3_tech_broken.txt", "r");
+    if (!f) return;
+    while (sTbCount < 64 && fscanf(f, "%d %x %d", &ch, &ac, &n) == 3) { sTbChara[sTbCount] = ch; sTbAct[sTbCount] = ac; sTbN[sTbCount] = n; sTbFrame[sTbCount] = -1; sTbCount++; }
+    fclose(f);
+}
+static void tech_broken_save(void) {
+    FILE *f = fopen("bt3_tech_broken.txt", "w"); int k;
+    if (!f) return;
+    for (k = 0; k < sTbCount; k++) fprintf(f, "%d %X %d\n", sTbChara[k], sTbAct[k], sTbN[k]);
+    fclose(f);
+}
+static void tech_broken_note(int chara, int act) {
+    int k;
+    if (chara < 0 || !Port_Setting("tech_broken_memory", 1)) return;
+    tech_broken_load();
+    for (k = 0; k < sTbCount; k++) if (sTbChara[k] == chara && sTbAct[k] == act) break;
+    if (k == sTbCount) { if (sTbCount >= 64) return; sTbChara[k] = chara; sTbAct[k] = act; sTbN[k] = 0; sTbFrame[k] = -1; sTbCount++; }
+    if (sTbFrame[k] >= 0 && sBattleLogFrame >= sTbFrame[k]) return; /* once a fight */
+    sTbFrame[k] = sBattleLogFrame; sTbN[k]++;
+    tech_broken_save();
+    if (sTbN[k] == 2) fprintf(stderr, "bt3: technique memory: chara %d's technique 0x%X stalled in 2 fights: the CPU leaves it from now on\n", chara, act);
+}
+static int tech_broken(int chara, int act) {
+    int k;
+    if (chara < 0 || !Port_Setting("tech_broken_memory", 1) || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    tech_broken_load();
+    for (k = 0; k < sTbCount; k++) if (sTbChara[k] == chara && sTbAct[k] == act) return sTbN[k] >= 2;
+    return 0;
+}
+int Port_TechBanned(int actor, int act) { int k; if (actor < 0 || actor >= 8) return 0; for (k = 0; k < sStallBanN[actor]; k++) if (sStallBan[actor][k] == act) return 1;
+    { BtlActJChr *tc = BtlChar_Get(actor); BtlActJMember *tm = tc ? BtlMember_GetActive(tc) : NULL; if (tm && tech_broken(tm->chara, act)) return 1; }
+    return 0; }
 static FILE *sBattleLogFp = NULL;
 
 static void battle_log(const char *fmt, ...) {
@@ -1474,6 +1512,17 @@ void Port_OnSkillApply(void *chrPtr, int slot) {
     }
 }
 
+/* Round 65 (log: Cell (U.17) Traje 4 "wants Habilidad 2 but cannot use it" 5 times, no regeneration: that costume's
+   Habilidad 2 is an evasion, id 12, which the game only takes against an attack). A costume whose Habilidad 2 is an
+   evasion (ids 0xC, 0x32, 0x33, 0x37) does not try the regeneration nor keep bars for it. */
+static int regen_slot_is_evasion(BtlActJChr *c, int actor, int chara, int costume) {
+    extern s32 BtlSkill_GetId(BtlActJChr *, s32);
+    static int said[EXH_N];
+    int id = c ? BtlSkill_GetId(c, 1) : 0;
+    if (!(id == 0xC || id == 0x32 || id == 0x33 || id == 0x37)) return 0;
+    if (actor >= 0 && actor < EXH_N && !said[actor]) { said[actor] = 1; fprintf(stderr, "bt3: REGEN-SKIP chara %d costume %d: its Habilidad 2 is an evasion (id %d), no regeneration\n", chara, costume, id); }
+    return 1;
+}
 int Port_CpuSkillRegenWant(int actor) {
     if (actor < 0 || actor >= EXH_N || sSkillRegenLeft[actor] > 0) return 0;
     BtlActJChr *c = BtlChar_Get(actor);
@@ -1481,6 +1530,7 @@ int Port_CpuSkillRegenWant(int actor) {
     BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
     if (!m || !g || g->health <= 0) return 0;
     if (!namek_cell_regen_spec(m->chara, m->costume, NULL, NULL, NULL)) return 0;
+    if (regen_slot_is_evasion(c, actor, m->chara, m->costume)) return 0; /* round 65 */
     int maxHp = *(int *)((unsigned char *)g + 4);
     if (sSkillRegenUses[actor] >= 2) return 0; /* round 53: no endless run-and-heal: twice a fight */
     /* round 53: 62% (55 before); with the Kaioken lit (it wears the body down) 72% */
@@ -1497,6 +1547,7 @@ int Port_CpuRegenReserve(int actor) {
     BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL;
     int cost = 0;
     if (!m || !g || g->health <= 0 || !namek_cell_regen_spec(m->chara, m->costume, &cost, NULL, NULL)) return 0;
+    if (regen_slot_is_evasion(c, actor, m->chara, m->costume)) return 0; /* round 65: no bars kept for a regeneration it cannot do */
     int maxHp = *(int *)((unsigned char *)g + 4);
     return (maxHp > 0 && g->health < (maxHp * 80) / 100) ? cost : 0;
 }
@@ -2312,6 +2363,7 @@ void Port_FormExhaustionTick(void) {
                 for (slot = 2; slot <= 4; slot++) if (BtlAct_GetTechniqueAction(bc, slot) == sStallAct[a]) refund = BtlSuper_GetKiCost(bc, slot);
                 if (bg && refund > 0) { int k = ct_read(bg, 12) + refund; *(int *)((unsigned char *)bg + 12) = k > 100000 ? 100000 : k; }
                 if (sStallBanN[a] < 4) sStallBan[a][sStallBanN[a]++] = sStallAct[a];
+                { BtlActJMember *sm = BtlMember_GetActive(bc); if (sm && ai_tech_fail_counts(0, 0, 1)) tech_broken_note(sm->chara, sStallAct[a]); } /* round 65 (the loop already skips clashes, scenes and freezes) */
                 BtlAct_Request(bc, 0);
                 battle_log("TECH-STALL actor=%d action=0x%X frames=%d refund=%d", a, sStallAct[a], sBattleLogFrame - sStallAt[a], refund);
                 fprintf(stderr, "bt3: technique watchdog: actor%d's technique 0x%X never fired in 4 s: cancelled (ki %d back), not used again by the CPU this fight\n", a, sStallAct[a], refund);

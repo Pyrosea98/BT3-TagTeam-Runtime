@@ -153,6 +153,7 @@ typedef struct CtBrain{
  int b1Cd; /* Round 27al: next defensive / healing / power-up Blast 1 */
  int cbCd,supAt,supK,supHp,cbHp,cbDeadline,flankUntil,flankDir,flankCd,relayCd,grpLog; /* 27ap: group play */
  int mpAt,mpUsed,mpCd; /* 27au: MAX POWER spent on the ultimate */
+ int mpKi0; /* round 65: ki when MAX POWER began (its drain is measured) */
  int cbForce;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
@@ -2224,10 +2225,20 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki);
    the ultimate (ct_super keeps a rush ultimate to 18 units; beyond, a beam or a Blast 2) into a reeling target up
    close, or at a target in beam range that is not attacking, or after 5 s whatever the moment. Every half second a
    chance by difficulty (Normal 30%, Hard 45%, Very Hard 70%). A MAX POWER that fades unused is logged. */
+static int sCtMpSpend=150; /* round 65: measured MAX POWER drain, ki per tick */
 static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),band=ct_band(i),held,good;static const int pct[5]={0,0,30,45,70};
  if(!BtlChar_TestFlag(c,6)){if(s->mpAt&&!s->mpUsed)fprintf(stderr,"bt3: cpu brain: actor%d's MAX POWER faded unused (ki %d, ultimate costs %d)\n",i,ct_read(g,12),BtlSuper_GetKiCost(c,4));s->mpAt=0;s->mpUsed=0;return;}
- if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;s->mpRushSaid=0;}
+ if(!s->mpAt){s->mpAt=now?now:1;s->mpUsed=0;s->mpCd=now+10;s->mpRushSaid=0;s->mpKi0=ct_read(g,12);}
+ /* Round 65 (log: 35 of 81 MAX POWER faded unused, entered with the ki for the ultimate: MAX POWER drains it). The drain
+    is measured (ki lost per tick, all fighters); when the ki is about to fall under the ultimate's cost, the
+    ultimate goes now, unless into a closed guard or out of reach (then it is let go). */
+ {int held0=now-s->mpAt,ki=ct_read(g,12),uc=BtlSuper_GetKiCost(c,4),ua=BtlAct_GetTechniqueAction(c,4),urush=ua>=0x11B&&ua<=0x120;
+  if(held0>=30&&s->mpKi0>ki){int sp=(s->mpKi0-ki)/held0;if(sp>0)sCtMpSpend=(sCtMpSpend*7+sp)/8;}
+  if(band>=2&&!s->mpUsed&&s->sensed&&s->tgt>=0&&uc>0&&ua>0&&ct_free(c,i)&&BtlAct_CanUseTechnique(c,4)&&!Port_TechBanned(i,ua)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)
+     &&ai_maxpower_fire_now(ki,uc,sCtMpSpend,s->eAct>=0xF0&&s->eAct<=0xF3,(int)s->d,urush?16:45)&&ct_r29_super_ok(i,1)){
+   BtlAct_SetQueue(c,0,ua);ct_note(i,0x106);s->mpUsed=1;
+   fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate before MAX POWER fades (ki %d, ultimate %d, drain %d/tick, d=%d)\n",i,ki,uc,sCtMpSpend,(int)s->d);return;}}
  if(band<2||s->mpUsed||!Port_Setting("cpu_maxpower_ultimates",1)||!ct_due(s->mpCd)||!s->sensed||s->tgt<0||!ct_free(c,i))return;
  s->mpCd=now+15;held=now-s->mpAt;
  /* Round 27av: logged 1 of 15 landed when fired at a free target (91% health, guarding / dodging) or at 72..273
@@ -2245,7 +2256,7 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
   /* Round 63 (log: 28/89 MAX POWER faded unused): clear openings (charging/back turned/reeling) fire at 0.5 s instead of 1.5 s. */
   {int openNow=(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct));
   if(uc>0&&ki>=uc&&BtlAct_CanUseTechnique(c,4)&&!Port_TechBanned(i,ua)&&held>=(openNow?15:45)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
-   int fair=!ct_melee_act(s->eAct)&&(openNow||BtlAct_IsTechniqueId(s->eAct)||ct_chance(i,0x41A1u,held>=180?85:50));
+   int fair=!ct_melee_act(s->eAct)&&(openNow||BtlAct_IsTechniqueId(s->eAct)||(ai_ult_early_ok(0,!(s->eAct>=0xF0&&s->eAct<=0xF3),!urush,(int)s->d)&&ct_chance(i,0x41A1u,held>=180?85:50))); /* round 65: Kus fired 10 early, 8 missed: a free rival only for a beam at 12..40 */
    /* Round 54 (r51 logs: 13 of 55 MAX POWER faded, 3 of them with the ki for the ultimate): after 6 s the beam
       ultimate is taken from up to 70 units, nearly any moment the rival is not attacking. */
    float reach=urush?16.0f:(held>=180?70.0f:45.0f);
@@ -2394,7 +2405,9 @@ static void ct_b1(int i,BtlActJChr *c,BtlActJMember *m){
    is charged for only when this fighter's full ki pays its ultimate and the ultimate can be used at all. */
 static int ct_mp_payable(BtlActJChr *c,BtlActJGauge *g,int i){
  int uc=BtlSuper_GetKiCost(c,4),km=ct_read(g,16),ua=BtlAct_GetTechniqueAction(c,4);CtBrain *s=&sCtB[i];
- if(uc>0&&ua>0&&km>=uc&&!Port_TechBanned(i,ua))return 1;
+ /* Round 65: a full ki that only just pays the ultimate is gone in the 1.5 s MAX POWER needs to find a window (drain
+    measured): such a fighter keeps its stocks unless the rival is close and open. */
+ if(uc>0&&ua>0&&km>=uc&&!Port_TechBanned(i,ua)&&(ai_maxpower_ok(km,uc,sCtMpSpend,45)||(s->sensed&&s->d<=45.0f&&(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct)))))return 1;
  if(!s->r44MpSaid){s->r44MpSaid=1;fprintf(stderr,"bt3: cpu brain: actor%d keeps its stocks: MAX POWER would not pay its ultimate (ki max %d, ultimate %d)\n",i,km,uc);}
  return 0;}
 static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
