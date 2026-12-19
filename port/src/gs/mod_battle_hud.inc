@@ -15,14 +15,24 @@ struct MhTiming {
 };
 struct MhConfig {float background;bool portraits,owner,countdown,timer,es;int controls;};
 static MhConfig sMhConfig;
+extern "C" int Port_IsBeta25(void); /* plat_beta25.c */
+extern "C" int Port_Beta8PortraitFileId(int chara,int costume);
+extern "C" int Port_Beta8HudCostume(int chara,int costume); /* plat_beta8.c: -1 = costume variant */
+extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,int*);
 struct MhPortrait {int key,stamp;SDL_GPUTexture *tex;bool stock;};
 static MhPortrait sMhPortrait[48];static int sMhStamp;
 static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
+ /* Same costume the model loads (separated-fighter slots, reused models); costume variants
+    (mods/pak3us3 11000+) have no small chip, so they go straight to the large portrait. */
+ if(cid==736){cid=459;costume=0;}else if(cid==727){cid=96;costume=0;}else if(cid==728){cid=91;costume=0;}else if(cid==793){cid=93;costume=0;} /* round 29c */
+ /* round 27aq: Mecha Freezer (100%) = the stock Mecha Freezer, also its chip */
+ int hudCostume=Port_Beta8HudCostume(cid,costume),variant=hudCostume<0;
+ if(!variant)costume=hudCostume;
  int key=cid*256+(costume&255)+1,slot=0;char path[700];uint32_t shape[2];FILE *f;uint8_t *rgba;
  for(int i=0;i<48;i++){if(sMhPortrait[i].key==key){sMhPortrait[i].stamp=sMhStamp;if(stock)*stock=sMhPortrait[i].stock;return sMhPortrait[i].tex;}if(sMhPortrait[i].stamp<sMhPortrait[slot].stamp)slot=i;}
  if(sMhPortrait[slot].tex)Ui_TextureFree(sMhPortrait[slot].tex);
  sMhPortrait[slot]={key,sMhStamp,NULL,false};
- for(int k=0;k<3;k++){
+ for(int k=0;k<3&&!Port_IsBeta25()&&!variant;k++){ /* (the beta8 portraits are the Beta 8 roster's) */
   if(k==0&&cid==59&&costume!=0)continue;
   if(k==0)snprintf(path,sizeof(path),"%s/beta8/custom-small-portraits/%03d.rgba",Port_FileRoot(),cid);
   else snprintf(path,sizeof(path),"%s/beta8/small-portraits/%03d-%d.rgba",Port_FileRoot(),cid,k==2?0:costume);
@@ -32,6 +42,32 @@ static SDL_GPUTexture *mh_portrait(int cid,int costume,bool *stock=nullptr){
   rgba=(uint8_t*)SDL_malloc(bytes);if(!rgba){fclose(f);break;}
   if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);continue;}
   fclose(f);sMhPortrait[slot].tex=Ui_Texture(rgba,shape[0],shape[1]);sMhPortrait[slot].stock=k>=1;break;
+ }
+ if(!sMhPortrait[slot].tex&&cid>=0&&cid<1024){ /* also variants and Beta 2.5 standalone (165..252) */
+  int pid=Port_Beta8PortraitFileId(cid,costume);
+  if(pid>=0){
+   unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
+   if(volume>=3&&volume<=7){
+    const char*dir=volume==3?"pak3us3":volume==4?"pak3us4":volume==6?"p25_1":volume==7?"p25_2":"dlc";
+    FILE*df=nullptr;
+    if(volume==3){snprintf(path,sizeof(path),"%s/mods/pak3us3/%05u.bin",Port_FileRoot(),entry);df=fopen(path,"rb");}
+    if(!df){snprintf(path,sizeof(path),"%s/%s/%05u.bin",Port_FileRoot(),dir,entry);df=fopen(path,"rb");}
+    if(df){
+     fseek(df,0,SEEK_END);long n=ftell(df);rewind(df);
+     if(n>0&&n<=16*1024*1024){
+      auto*raw=(unsigned char*)malloc(n);
+      if(raw){
+       if(fread(raw,1,n,df)==(size_t)n){
+        unsigned char*p=nullptr;int w=0,h=0;
+        if(MenuLabels_PortraitRgba(raw,n,&p,&w,&h)){sMhPortrait[slot].tex=Ui_Texture(p,w,h);sMhPortrait[slot].stock=true;}
+       }
+       free(raw);
+      }
+     }
+     fclose(df);
+    }
+   }
+  }
  }
  if(stock)*stock=sMhPortrait[slot].stock;return sMhPortrait[slot].tex;
 }
@@ -129,6 +165,24 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   const char *hint=a.reviveRecovering?(es?"Recuperándose":"Recovering"):a.reviveInsufficient?(es?"Faltan reservas":"Need stocks"):(es?"Reanimando":"Reviving");
   mh_text(d,ImVec2(c.x,c.y-r-28*k),7*k,IM_COL32(124,255,192,255),hint,true,100*k);
   if(!a.reviveRecovering){ImVec2 lo(c.x-22*k,c.y-r-19*k);d->AddRectFilled(lo,ImVec2(lo.x+44*k,lo.y+2*k),IM_COL32(12,24,35,190));d->AddRectFilled(lo,ImVec2(lo.x+44*k*mh_clamp(a.reviveProgress/1000.f),lo.y+2*k),IM_COL32(124,255,192,240));}
+ }
+ if(a.kaioken>1){ /* round 45: the Kaioken step over the head, red, and its strain bar (orange, white when nearly full) */
+  bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;float y=c.y-r-(rv?44:28)*k;char kk[32];
+  {const char *kn=a.kaiokenAndroid?"POTENCIA":"KAIOKEN"; /* round 61: Android Yamcha's Potencia Maxima */
+  if(a.kaiokenTop>=a.kaioken&&a.kaiokenTop>1)snprintf(kk,sizeof(kk),"%s x%d / x%d",kn,a.kaioken,a.kaiokenTop); /* round 49: the step and the fighter's top */
+  else snprintf(kk,sizeof(kk),"%s x%d",kn,a.kaioken);}
+  float pulse=a.kaioken>=10?.75f+.25f*sinf(t*10):1.f;
+  {int g=a.kaioken>=100?255:a.kaioken>=40?150:70; /* round 49: white-hot from x100, brighter from x40 */
+   mh_text(d,ImVec2(c.x,y),(a.kaioken>=40?9.f:a.kaioken>=10?8.f:7.f)*k,IM_COL32(255,(int)(g*pulse),(int)((g-10)*pulse),255),kk,true,130*k);}
+  if(a.kaiokenSore>0){bool es=sMhConfig.es;mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(255,170,120,235),es?"Cuerpo resentido":"Body sore",true,110*k);} /* round 49: the consequence of coming down */
+  if(a.kaiokenTension>0){ImVec2 lo(c.x-22*k,y+9*k);float f=mh_clamp(a.kaiokenTension/1000.f);
+   d->AddRectFilled(lo,ImVec2(lo.x+44*k,lo.y+2*k),IM_COL32(35,12,12,190));
+   d->AddRectFilled(lo,ImVec2(lo.x+44*k*f,lo.y+2*k),f>.85f?IM_COL32(255,240,230,250):IM_COL32(255,120,40,240));}
+ }
+ else if(a.kaiokenLock>0&&a.kaiokenTop>0){ /* round 49: out of x100 / x200 the Kaioken is locked: say for how long */
+  bool es=sMhConfig.es;bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;char kk[48];
+  snprintf(kk,sizeof(kk),es?"Kaioken bloqueado %ds":"Kaioken locked %ds",(a.kaiokenLock+29)/30);
+  mh_text(d,ImVec2(c.x,c.y-r-(rv?44:28)*k),6.5f*k,IM_COL32(200,120,110,230),kk,true,120*k);
  }
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}

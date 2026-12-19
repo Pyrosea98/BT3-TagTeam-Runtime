@@ -1237,9 +1237,13 @@ s32 EftAura_SpawnFlames(EftAura *aura, s32 objId, s32 part, s32 once) {
         Vec4_Sub(&d, &nodePos, &pos);
         len = sqrtf(Vec3_Dot(&d, &d));
         Vec4_Copy(&delta, &d);
+#ifdef PORT
+        { extern int Port_FlameCount(float, float); count = Port_FlameCount(len, step); } /* round 64: 15 s hang */
+#else
         if (step < len) {
             count = len / step + one;
         }
+#endif
     }
     for (i = 0; i < count; i++) {
         if (part < 2) {

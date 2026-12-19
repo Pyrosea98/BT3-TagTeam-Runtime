@@ -356,6 +356,7 @@ static void Port_PatchFighterSkillData(BtlMgrChr *chr){
         Port_Beta8Ssj4Load(chr->objId,m->chara,*(void**)((u8*)obj+0x91c));
         Port_PatchSkillText(m->chara,m->costume,*(void**)((u8*)obj+0x91c),(u8*)obj+0xbc);
         SB_Apply(m->chara,*(void**)((u8*)obj+0x91c),*(void**)((u8*)obj+0x920),*(void**)((u8*)obj+0x924),*(void**)((u8*)obj+0x92c));
+        {extern void Port_PatchFighterSuperData(s32,void*);Port_PatchFighterSuperData(m->chara,*(void**)((u8*)obj+0x92c));}
         /* Recipes are patched after model setup; discard pre-patch normalized copies. */
         {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
     }
@@ -428,6 +429,10 @@ void BtlChar_Reset(BtlMgrChr *chr) {
     BtlAnim_Play(chr, 0, 0.0f);
     BtlObjAnim_SamplePose(obj);
     BtlObjPose_CalcMatrices(obj);
+#ifdef PORT
+    { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); extern int Port_FightChara(int), Port_FightCostume(int); /* round 64 */
+      if (Port_ObjNoModel(obj)) Port_ModelBrokenNote(side < 2 ? BattleSide_GetMemberChara(side, 0) : Port_FightChara(side - 2), side < 2 ? BattleSide_GetMemberCostume(side, 0) : Port_FightCostume(side - 2), "fight start"); }
+#endif
     chr->memberCount = BattleSide_GetMemberCount(side);
     chr->unk1300 = BattleSide_GetUnk1FC(side);
     chr->unkCF4 = BattleSide_GetUnk200(side);
@@ -539,6 +544,11 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
 #endif
     obj = BtlChar_GetObj(chr);
     BtlChar_SetFlag(chr, 0x12B);
+#ifdef PORT
+    { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); /* round 64 */
+      if (Port_ObjNoModel(obj)) { s32 a = BtlAct_GetCurrent(chr); BtlMgrMember *am = BtlMember_GetActive(chr); int tr = a >= 0xEC && a <= 0xF0;
+        Port_ModelBrokenNote(tr ? chr->newChara : (am ? am->chara : -1), tr ? chr->newCostume : (am ? am->costume : 0), tr ? "transformation" : "load"); } }
+#endif
     #ifdef PORT
     if (storyOutfitLoaded) BtlAnim_Play(chr, 0, 0.0f); else
     if (gtBaseClosing) BtlAnim_Play(chr, 0x1A4, 0.0f); else
@@ -613,7 +623,7 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     case 0xF2:
         /* fusion: merge the partner member into the current one */
 #ifdef PORT
-        { extern void Port_FusionControlsCapture(void*,int);extern void Port_FusionClockCapture(void*,int,int);Port_FusionControlsCapture(chr,chr->fusionMember);Port_FusionClockCapture(chr,chr->fusionMember,BtlAct_GetCurrent(chr)); }
+        { extern void Port_FusionControlsCapture(void*,int);extern void Port_FusionClockCapture(void*,int,int,int);Port_FusionControlsCapture(chr,chr->fusionMember);Port_FusionClockCapture(chr,chr->fusionMember,BtlAct_GetCurrent(chr),chr->newChara); }
 #endif
         m = BtlMember_GetActive(chr);
         g = &m->gauge;
@@ -784,6 +794,7 @@ int Port_FormPresentationOwner(void){
  loadOwner=Port_ChangeOwner();
  for(pass=0;pass<6;pass++)for(i=0;i<n&&i<16;i++){
   BtlMgrChr*c=BtlChar_Get(i);int a;if(!c)continue;
+  {extern int Port_QuickTransformActive(int);if(Port_QuickTransformActive(i))continue;} /* round 31: nothing to wait for */
   if(!pass&&Port_DefusionPresenting(i))return loadOwner>=0&&loadOwner<n?loadOwner:i;
   a=pass?*(s32*)((u8*)c+pending[pass-1]):BtlAct_GetCurrent(c);
   if(a>=0xEC&&a<=0xF2)return loadOwner>=0&&loadOwner<n?loadOwner:i;
@@ -901,10 +912,16 @@ void BtlChars_UpdateFreeze(void) {
     }
 #endif
 #ifdef PORT
-    { int owner=Port_FormPresentationOwner();
+    { int owner=Port_FormPresentationOwner(),held=0,free_=0;extern int Port_FormFreezeWants(int,int);extern void Port_FormFreezeNote(int,int,int);
+      /* Round 29 (T3): only the rivals near the transforming fighter (35) or fighting it, and anyone changing form
+         themselves, wait; the rest of the fight goes on (transform_freeze_scope 0: everyone waits, as before) */
       if(owner>=0&&!Port_DefusionPresenting(owner))for(i=0;i<BtlChar_GetCount()&&i<16;i++){
-       chr=BtlChar_Get(i);chr->freezeNext=i!=owner;chr->freezeDelay=0;
+       chr=BtlChar_Get(i);
+       if(i==owner){chr->freezeNext=0;chr->freezeDelay=0;}
+       else if(Port_FormFreezeWants(i,owner)){chr->freezeNext=1;chr->freezeDelay=0;held++;}
+       else free_++;
       }
+      Port_FormFreezeNote(owner>=0&&!Port_DefusionPresenting(owner)?owner:-1,held,free_);
     }
 #endif
 #ifdef PORT
@@ -943,6 +960,25 @@ void BtlChars_UpdateFreeze(void) {
             }
         }
     }
+#ifdef PORT
+    {   /* Round 27aq: a fighter held by a scene (a super's or a transformation's: everyone but its owner is frozen, renewed
+           every frame while it runs) for 10 s is reported, and after 25 s let go: with up to 11 fighters on the field a
+           scene whose end was missed (its owner knocked out, parked or swapped mid-scene) held the others for good. */
+        static int frozenTicks[16];
+        extern int Port_FusionConsumedActor(int), Port_FormPresentationOwner(void);
+        for (i = 0; i < BtlChar_GetCount() && i < 16; i++) {
+            chr = BtlChar_Get(i);
+            if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i) || BtlMember_GetHealthRatio(chr) <= 0.0f) { frozenTicks[i] = 0; continue; } /* Round 28: not a knocked-out fighter */
+            frozenTicks[i]++;
+            if (frozenTicks[i] == 300 || frozenTicks[i] == 540) { /* Round 52: let go after 18 s (was 25) */
+                fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,
+                        frozenTicks[i] / 30, (int)BtlAct_GetCurrent((BtlMgrChr *)chr), Port_FormPresentationOwner(),
+                        frozenTicks[i] == 540 ? ": let go" : "");
+            }
+            if (frozenTicks[i] >= 540) { chr->freeze = chr->freezeNext = chr->freezeDelay = 0; frozenTicks[i] = 0; }
+        }
+    }
+#endif
 }
 
 /* Sets bit 1 of every fighter object's flags: for the fighter with flag 0x12A only, or for all without one. */
@@ -2053,9 +2089,14 @@ void BtlChar_AllocAll(s32 count) {
     gBtlChars->tbl[4] = FILE_TABLE(gCommonRes->data[0], 8);
     gBtlChars->tbl[5] = FILE_TABLE(gCommonRes->data[0], 9);
 #ifdef PORT
-    { extern void Port_Beta8ApplyMemberStats(void*,int);
-      Port_Beta8ApplyMemberStats(gBtlChars->tbl[4],((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16); }
-    {extern int *Port_Beta8MultiverseGaugeRows(int*,int);gBtlChars->tbl[4]=Port_Beta8MultiverseGaugeRows(gBtlChars->tbl[4],((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16);}
+    { extern void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount);
+      Port_InitMemberStats((void **)&gBtlChars->tbl[4], gBtlChars->tbl[4], ((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16); }
+    { extern int *Port_Beta8MultiverseGaugeRows(int*,int);
+      extern int Port_IsBeta25(void);
+      if (!Port_IsBeta25()) {
+          gBtlChars->tbl[4] = Port_Beta8MultiverseGaugeRows((int*)gBtlChars->tbl[4], 1024);
+      }
+    }
 #endif
     BtlChar_ResetAll();
     BtlCharSnd_Init();
@@ -2073,13 +2114,19 @@ void BtlChar_FreeAll(void) {
     gBtlChars = NULL;
 }
 
+/* Returns pointer to common table [0..5] stored in gBtlChars safely on 32/64-bit architectures. */
+void *BtlChar_GetTable(s32 idx) {
+    if (gBtlChars == NULL || idx < 0 || idx >= 6) {
+        return NULL;
+    }
+    return gBtlChars->tbl[idx];
+}
+
 /* Zeroes the manager's state and every fighter, then sets each fighter up from the battle setup. */
 void BtlChar_ResetAll(void) {
 #ifdef PORT
     {extern void Port_StorySbcReleaseRetained(void);Port_StorySbcReleaseRetained();}
-#endif
-#ifdef PORT
-    { extern void Port_FusionClockReset(void),Port_ExtraRoundReset(void);Port_FusionClockReset();Port_ExtraRoundReset();{extern void Port_TakeoverReset(void);Port_TakeoverReset();{extern void Port_TrainingHealthReset(void);Port_TrainingHealthReset();}}{extern void Port_AssistReset(void);Port_AssistReset();}{extern void Port_ReviveReset(void);Port_ReviveReset();{extern void Port_CpuTacticsReset(void);Port_CpuTacticsReset();}} }
+    { extern void Port_FusionClockReset(void),Port_ExtraRoundReset(void);Port_FusionClockReset();Port_ExtraRoundReset();{extern void Port_TakeoverReset(void);Port_TakeoverReset();{extern void Port_TrainingHealthReset(void);Port_TrainingHealthReset();}}{extern void Port_AssistReset(void);Port_AssistReset();}{extern void Port_ReviveReset(void);Port_ReviveReset();{extern void Port_CpuTacticsReset(void);Port_CpuTacticsReset();{extern void Port_FormExhaustionReset(void);Port_FormExhaustionReset();}}} }
 #endif
     s32 i;
     BtlMgrChr *chr;
@@ -2340,7 +2387,7 @@ void BtlChars_UpdateMain(void) {
            its model again) and out of the camera. */
         extern void Port_ExtraConsumedUpdate(void);
         Port_ExtraConsumedUpdate();
-        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();}}}} }
+        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();{extern void Port_FormExhaustionTick(void);Port_FormExhaustionTick();}}}}} }
     }
 #endif
 }
@@ -2395,6 +2442,17 @@ s32 Port_AssistCommitPosition(s32 who,const f32*position,f32 yaw){
 #ifdef PORT
 /* Two independent native reveal flashes/ripples; never takes the global
    single-transformation effect, hides other fighters or adds a camera freeze. */
+/* Round 49: the Kaioken step-up shockwave (Videl (U.9)'s wave, for every Kaioken): the screen ring of the defusion
+   burst, wider and faster the higher the step, and from x40 a white flash on the body. Purely visual. */
+void Port_KaiokenWave(int who,int step){
+ extern int BtlObjFlash_Start(BtlMgrObj*,int),ScrWarp_Spawn(int,void*,float,float,float,float,float),Port_Setting(const char*,int);
+ extern void BtlCharApi_GetNodePos(int,int,void*);BtlMgrChr*c;BtlMgrObj*obj;float point[4],s,rad;int j;
+ if(!Port_Setting("kaioken_wave",1)||who<0||who>=BtlChar_GetCount())return;c=BtlChar_Get(who);obj=BtlChar_GetObj(c);if(!obj)return;
+ if(step>=40)BtlObjFlash_Start(obj,1);BtlCharApi_GetNodePos(c->objId,3,point);
+ for(j=0;j<3;j++)if(!(point[j]>=-1000000&&point[j]<=1000000))return;
+ s=step>=100?.95f:step>=40?.8f:step>=10?.65f:.5f;rad=step>=100?56.f:step>=40?46.f:step>=10?38.f:30.f;
+ ScrWarp_Spawn(c->objId,point,s,step>=40?8.f:6.f,rad,8.f,.15f);
+}
 void Port_DefusionBurst(int who){
  extern int BtlObjFlash_Start(BtlMgrObj*,int),ScrWarp_Spawn(int,void*,float,float,float,float,float);
  extern void BtlCharApi_GetNodePos(int,int,void*);BtlMgrChr*c;BtlMgrObj*obj;float point[4];int j;

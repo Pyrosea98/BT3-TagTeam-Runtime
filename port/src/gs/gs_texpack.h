@@ -23,6 +23,21 @@ int TexPack_Count(void);
 const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw, uint32_t th, uint32_t tcc, uint32_t cbp, uint32_t cpsm,
                            uint32_t *maxAlpha);
 int TexPack_Load(const char *path, TexPackImage *img);
+/* Round 27ar: like TexPack_Load, but a replacement not decoded yet is decoded on a worker thread: 0 with *pending set
+   to its key (the original is drawn meanwhile). TexPack_AsyncGen changes whenever decoded ones arrive (and takes them
+   in); TexPack_Ready(key): it is in memory now, or it failed (either way the waiting is over). */
+int TexPack_LoadAsync(const char *path, TexPackImage *img, uint64_t *pending);
+unsigned TexPack_AsyncGen(void);
+int TexPack_Ready(uint64_t key);
+uint64_t TexPack_KeyOf(const char *path); /* Round 29: the key TexPack_LoadAsync gives `path` */
+/* Texture dump (setting texture_dump, or BT3_TEX_DUMP=1): every texture the pack does not replace is written once
+   to the folder "textures_dump" under the PCSX2 name a replacement for it would need, so the textures the pack lacks
+   (the added characters) can be upscaled and dropped into "textures". TexPack_LastName: the name the last
+   TexPack_Lookup worked out ("" when it could not). */
+int TexPack_Dumping(void);
+int TexPack_AutoHD(void); /* automatic HD of the fighters' textures the pack lacks (gs_texpack.c) */
+const char *TexPack_LastName(void);
+void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h);
 void TexPack_Free(TexPackImage *img);
 
 #endif

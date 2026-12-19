@@ -286,23 +286,32 @@ void MisSel_Draw(void) {
         MisSel_SetRank(i, rank);
     }
     cur = gMisSel->mission;
-    Flash_FindLabel(flash, NULL, "mc_missionkari01", &ref);
-    TextBox_AttachLine(flash, &ref, 0, 0, gMisSel->missions[cur].kind + 0x148, &gMisSel->box[5]);
-    Flash_FindLabel(flash, NULL, "mc_missionkari02", &ref);
-    if (gMisSel->missions[cur].dpRule != 0) {
-        TextBox_AttachLine(flash, &ref, 0, 0, gMisSel->missions[cur].dpRule + 0x156, &gMisSel->box[6]);
-    }
-    for (i = 0; i < MISSEL_ROWS; i++) {
-        if (gMisSel->opps[gMisSel->missions[cur].opp[i]].chara == MISSEL_NONE) {
-            chip = (MTexRes *)MPACK_AT(gMisSel->chips, MISSEL_CHIP_NUM);
-        } else {
-            #ifdef PORT
-            {s32 c=gMisSel->opps[gMisSel->missions[cur].opp[i]].chara;chip=Port_MenuChip(c,gMisSel->opps[gMisSel->missions[cur].opp[i]].costume);if(!chip){s32 donor=Port_Beta8StockAlias(c);if(donor<0||donor>160)donor=0;chip=(MTexRes *)MPACK_AT(gMisSel->chips,donor+1);}}
-#else
-            chip = (MTexRes *)MPACK_AT(gMisSel->chips, gMisSel->opps[gMisSel->missions[cur].opp[i]].chara + 1);
-#endif
+    if (gMisSel->missions != NULL && cur >= 0) {
+        Flash_FindLabel(flash, NULL, "mc_missionkari01", &ref);
+        TextBox_AttachLine(flash, &ref, 0, 0, gMisSel->missions[cur].kind + 0x148, &gMisSel->box[5]);
+        Flash_FindLabel(flash, NULL, "mc_missionkari02", &ref);
+        if (gMisSel->missions[cur].dpRule != 0) {
+            TextBox_AttachLine(flash, &ref, 0, 0, gMisSel->missions[cur].dpRule + 0x156, &gMisSel->box[6]);
         }
-        gMisSel->tex[gMisSelFaceTex[i]] = chip->tex;
+    }
+    if (gMisSel->missions != NULL && gMisSel->opps != NULL && cur >= 0) {
+        for (i = 0; i < MISSEL_ROWS; i++) {
+            chip = NULL;
+            if (gMisSel->chips != NULL) {
+                if (gMisSel->opps[gMisSel->missions[cur].opp[i]].chara == MISSEL_NONE) {
+                    chip = (MTexRes *)MPACK_AT(gMisSel->chips, MISSEL_CHIP_NUM);
+                } else {
+                    #ifdef PORT
+                    {s32 c=gMisSel->opps[gMisSel->missions[cur].opp[i]].chara;chip=Port_MenuChip(c,gMisSel->opps[gMisSel->missions[cur].opp[i]].costume);if(!chip){s32 donor=Port_Beta8StockAlias(c);if(donor<0||donor>160)donor=0;chip=(MTexRes *)MPACK_AT(gMisSel->chips,donor+1);}}
+#else
+                    chip = (MTexRes *)MPACK_AT(gMisSel->chips, gMisSel->opps[gMisSel->missions[cur].opp[i]].chara + 1);
+#endif
+                }
+            }
+            if (chip != NULL) {
+                gMisSel->tex[gMisSelFaceTex[i]] = chip->tex;
+            }
+        }
     }
     uv.x0 = 0;
     uv.y0 = 0x20;

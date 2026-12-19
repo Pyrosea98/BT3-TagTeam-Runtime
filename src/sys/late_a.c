@@ -250,17 +250,37 @@ int Port_WishStageOpen(int id){
     return 1;
 }
 extern int Port_AchievementAsked(int);
+extern int Port_NetSession(void);
+extern int Port_Setting(const char*,int);
+extern void Port_SettingSave(const char*,int),Port_SettingsWrite(void);
+int Port_UnlockContentAllowed(void){return gSaveData!=0&&!Port_NetSession();}
+/* Nightly: unlock every character, stage, song, item and wish without touching story progress. */
+int Port_UnlockContentAll(void){
+    int i,bit;
+    if(!Port_UnlockContentAllowed())return 0;
+    for(i=0;i<161;i++)SAVE_CHARA_WORD(gSaveData,i)|=SAVE_CHARA_MASK(i);
+    for(i=0;i<starts[4];i++)if(wishes[i].kind==1){bit=Wish_CharBit(wishes[i].value);if(bit>=0)SAVE_CHARA_WORD(gSaveData,bit)|=SAVE_CHARA_MASK(bit);}
+    for(i=0;i<35;i++)gSaveData->stageBits|=1ULL<<i;
+    for(i=0;i<4;i++)gSaveData->stageBits|=1ULL<<(56+i);
+    gSaveData->bgmBits|=(1U<<20)-1;
+    for(i=0;i<350;i++)gSaveData->item[i]|=1;
+    for(i=0;i<9;i++){gSaveData->slot[i].flags|=3;gSaveData->slot[i].val[0]|=0xffff;}
+    Port_SettingSave("content_unlock_all",1);
+    Port_SettingsWrite();
+    return 1;
+}
 int Port_WishCodeMask(void){
+    if(Port_Setting("content_unlock_all",0))return 15;
     int mask=0;
     for(int i=0;i<starts[4];i++)
         if(wishes[i].kind==0 && Port_AchievementAsked(i))mask|=1<<wishes[i].value;
     return mask;
 }
 static int Wish_Owned(const WishEntry *w){
-    if(!Port_AchievementAsked((int)(w-wishes)))return 0;
-    if(w->kind==0)return 1;
-    if(w->kind==1)return Port_WishCharaOpen(w->value);
-    if(w->kind==3)return (gSaveData->stageBits&(1ULL<<(56+w->value)))!=0;
+    if(w->kind==0)return Port_Setting("content_unlock_all",0)||Port_AchievementAsked((int)(w-wishes))!=0;
+    if(!gSaveData)return 0;
+    if(w->kind==1){int bit=Wish_CharBit(w->value);return bit>=0 && (SAVE_CHARA_WORD(gSaveData,bit)&SAVE_CHARA_MASK(bit))!=0;}
+    if(w->kind==3)return w->value>=0 && w->value<4 && (gSaveData->stageBits&(1ULL<<(56+w->value)))!=0;
     return 0;
 }
 extern void SpaceWish_StartFarewell(void);
@@ -274,12 +294,29 @@ static void Wish_Grant(const WishEntry *w){
     /* A cheat wish reveals Bulma's combination on the receipt. Entering it
        in her menu still controls discovery and activation. */
 }
+/* Keep the existing weights among eligible dragons, excluding the last invocation. */
+static int Wish_DrawDragon(int extended,int last,int roll){
+    int weights[4]={40,20,20,20},count=extended?4:2,total=0,i;
+    if(!extended)weights[0]=weights[1]=50;
+    for(i=0;i<count;i++)if(i!=last)total+=weights[i];
+    if(total<=0)return 0;
+    roll%=total;if(roll<0)roll+=total;
+    for(i=0;i<count;i++)if(i!=last){if(roll<weights[i])return i;roll-=weights[i];}
+    return 0;
+}
+static int Wish_PickDragon(int extended){
+    int last=Port_Setting("wish_last_dragon",-1);
+    int total=100;
+    if(last>=0&&last<(extended?4:2))total-=extended?(last==0?40:20):50;
+    int dragon=Wish_DrawDragon(extended,last,(int)Rand_Range(total));
+    Port_SettingSave("wish_last_dragon",dragon);
+    Port_SettingsWrite();
+    return dragon;
+}
 static void Wish_Build(ShenWork *work){
-    int r=Rand_Range(100);
     const char *preview=getenv("BT3_WISH_PREVIEW_DRAGON");
-    if(gSaveData->slot[8].flags&1)wishDragon=r<40?0:r<60?1:r<80?2:3;
-    else wishDragon=r<50?0:1;
     if(preview && preview[0]>='0' && preview[0]<='3' && !preview[1])wishDragon=preview[0]-'0';
+    else wishDragon=Wish_PickDragon((gSaveData->slot[8].flags&1)!=0);
     choice=0; confirmYes=0;
     work->dragon=wishDragon==3?2:wishDragon;
     work->wishMax=wishDragon==1?3:1;

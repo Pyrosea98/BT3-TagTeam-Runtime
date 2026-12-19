@@ -73,6 +73,7 @@ s32 Port_Team(s32 i) {
     return Port_StoryTeam(i, i < 2 ? i : Port_FightTeam(i - 2));
 }
 s32 Port_IsEnemy(s32 a, s32 b) {
+    extern int BulmaGuest(int),BulmaGuestOpponent(int,int); if(BulmaGuest(a)||BulmaGuest(b))return BulmaGuestOpponent(a,b);
     return a != b && Port_Team(a) != Port_Team(b);
 }
 /* While a fighter is busy with one of its enemies the target stays: a rush or a throw is a sequence between the
@@ -328,8 +329,12 @@ s32 Port_TargetMark(s32 p, Vec4 *head, Vec4 *feet, s32 *locked) {
     return 1;
 }
 
+static s32 sComView = -1; /* COM vs COM: the fighter L3 chose to watch (-1: the game's own view) */
+
 void Port_TargetReset(void) {
     s32 i;
+
+    sComView = -1;
 
     for (i = 0; i < PORT_FIGHTERS; i++) {
         gPortTarget[i] = i == 0 ? 1 : 0;
@@ -399,15 +404,51 @@ int Port_TakeoverHud(int who){int p;if(Port_NetActive()||BattleReplay_IsActive()
  for(p=0;p<BtlChar_GetCount()&&p<PORT_FIGHTERS;p++)if(sPortWatch[p]==who&&Port_TakeoverCandidate(p)==who)return 1;
  return 0;
 }
+/* COM vs COM (nobody in the fight is a player's): L3 on any pad watches the next standing fighter, either team;
+   a watched fighter that goes down passes the view on. Not online or in a replay. */
+static void Port_UpdateComView(void) {
+    extern u32 Port_PadPressed(s32 pad);
+    s32 count = BtlChar_GetCount(), k, pad, pressed = 0;
+
+    for (k = 0; k < count && k < PORT_FIGHTERS; k++) {
+        if (Port_TargetHuman(k)) {
+            break;
+        }
+    }
+    if (k < count || count < 2 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3 ||
+        !Port_Setting("com_view_cycle", 1)) {
+        sComView = -1;
+        return;
+    }
+    for (pad = 0; pad < 4; pad++) {
+        if (Port_PadPressed(pad) & 0x0002) { /* (L3 in the pad's own button bits: gs_input.c B_L3) */
+            pressed = 1;
+        }
+    }
+    if (!pressed && (sComView < 0 || !BtlChar_IsDead(BtlChar_Get(sComView)))) {
+        return;
+    }
+    for (k = 1; k <= count; k++) {
+        s32 c = ((sComView < 0 ? 0 : sComView) + k) % count;
+        if (!BtlChar_IsDead(BtlChar_Get(c))) {
+            sComView = c;
+            Port_SpectateLog(0, c, 2);
+            return;
+        }
+    }
+}
 static void Port_UpdateSpectate(void) {
     extern u32 Port_PadPressed(s32 pad); /* sys/pad.c: the pad's own buttons pressed this frame, any of the four */
     s32 p;
+
+    Port_UpdateComView();
 
     for (p = 0; p < BtlChar_GetCount() && p < PORT_FIGHTERS; p++) {
         s32 was = sPortWatch[p];
         if(sControlNotice[p]>0)sControlNotice[p]--;
         if(!Port_Setting("spectate_fallen_fighters",1)){sPortWatch[p]=-1;sPortWatchWait[p]=0;continue;}
-        if (BtlChar_GetCount() < 3 || !Port_TargetHuman(p) || !BtlChar_IsDead(BtlChar_Get(p))) {
+        int com_spectate = Port_Setting("duel_team_battle", 0) && (p == 0 && !Port_TargetHuman(0) && !Port_TargetHuman(1));
+        if (BtlChar_GetCount() < 3 || (!Port_TargetHuman(p) && !com_spectate) || !BtlChar_IsDead(BtlChar_Get(p))) {
             sPortWatch[p] = -1;
             sPortWatchWait[p] = 0;
             continue;
@@ -423,11 +464,14 @@ static void Port_UpdateSpectate(void) {
             }
         } else {
             s32 pad = BtlChar_Get(p)->pad;
+            if (pad < 0 && com_spectate) pad = 0;
             int t=Port_TakeoverCandidate(p);
             {extern int Port_StoryActive(void);if(t>=0&&Port_StoryActive()){Port_StoryHandControl(t);continue;}}
             if(t>=0&&(u32)pad<4&&(Port_Pad(pad)->held&PAD_L2)&&(Port_PadPressed(pad)&PAD_SQUARE)){
              int seconds=Port_Setting("takeover_confirmation_seconds",3);if(seconds<1)seconds=1;if(seconds>10)seconds=10;
-             sControlOwner[p]=1;sControlOwner[t]=pad+2;sControlTarget[p]=t+1;sControlNotice[t]=seconds*30;
+             sControlOwner[p]=1;sControlOwner[t]=pad+2;
+             {int q;for(q=0;q<PORT_FIGHTERS;q++)if(sControlTarget[q]==p+1)sControlTarget[q]=t+1;}
+             sControlTarget[p]=t+1;sControlTarget[t]=0;sPortWatch[t]=-1;sPortWatchWait[t]=0;sControlNotice[p]=0;sControlNotice[t]=seconds*30;
              Port_TakeoverApply(BtlChar_Get(p));Port_TakeoverApply(BtlChar_Get(t));
              {extern void BtlInput_Init(void*),BtlAct_ClearQueue(void*);BtlInput_Init(BtlChar_Get(t));BtlAct_ClearQueue(BtlChar_Get(t));}
              Port_SpectateLog(p,t,3);continue;
@@ -444,8 +488,11 @@ s32 Port_Spectated(s32 p) {
     {extern int Port_FusionViewOwner(int);p=Port_FusionViewOwner(p);}
 
     extern int Port_AssistView(int);s32 subject=p,assist;
-    if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
-    else if((u32)p<PORT_FIGHTERS&&sPortWatch[p]>=0&&sPortWatch[p]<BtlChar_GetCount())subject=sPortWatch[p];
+    if(p==0&&sComView>=0&&sComView<BtlChar_GetCount())subject=sComView;
+    else{
+        if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
+        if((u32)subject<PORT_FIGHTERS&&sPortWatch[subject]>=0&&sPortWatch[subject]<BtlChar_GetCount())subject=sPortWatch[subject];
+    }
     assist=Port_AssistView(subject);return assist>=0?assist:subject;
 }
 /* The fighter the gauge of HUD side `side` (0 left, 1 right) shows (hud_a.c, hud_b.c; asked for by the user: "the
@@ -615,6 +662,33 @@ void Port_UpdateTarget(void) {
             sPortTargetHold[i]--;
             continue;
         }
+#ifdef PORT
+        if (!Port_TargetHuman(i)) {
+            extern int Port_GrabCopierTarget(int actor);
+            s32 grabTgt = Port_GrabCopierTarget(i);
+            if (grabTgt >= 0) {
+                gPortTarget[i] = grabTgt;
+                continue;
+            }
+        }
+        /* Round 28d: the CPU brain's own target choice in team fights (committed 4..6 s) */
+        if (!Port_TargetHuman(i)) {
+            extern int Port_CpuBrainTarget(int who, int cur);
+            s32 pick = Port_CpuBrainTarget(i, cur);
+            if (pick >= 0) {
+                gPortTarget[i] = pick;
+                continue;
+            }
+        }
+        if (!Port_TargetHuman(i) && Port_Setting("cpu_threat_bodyguard", 0)) {
+            extern int Port_CpuThreatTarget(int who, int cur);
+            s32 threat = Port_CpuThreatTarget(i, cur);
+            if (threat >= 0) {
+                gPortTarget[i] = threat;
+                continue;
+            }
+        }
+#endif
         for (k = 0; k < count; k++) {
             f32 dist;
 
@@ -1022,6 +1096,27 @@ void BtlOpp_MirrorFlags(BtlFlagChr *chr) {
 }
 
 #ifdef PORT
+/* Round 27ak: facing tests for the CPU brain, by roster index. Same convention as BtlHit_IsFromBehind (facing =
+   rot.y + unk64; pose->yaw is where a fighter is turned). */
+static f32 port_facing(BtlFlagPose *p){return BtlUtil_WrapAngle(p->rot.y+p->unk64);}
+/* 1 when `tgt` shows its back to `me`: it faces the same way as the line from `me` to it (within 90 degrees). */
+s32 Port_ActorBackTurnedTo(s32 tgt, s32 me){
+ BtlFlagChr *t,*m;BtlFlagPose *pt,*pm;f32 dx,dz;
+ if((u32)tgt>=(u32)BtlChar_GetCount()||(u32)me>=(u32)BtlChar_GetCount()||tgt==me)return 0;
+ t=BtlChar_Get(tgt);m=BtlChar_Get(me);if(!t||!m)return 0;
+ pt=BtlChar_GetPos(t);pm=BtlChar_GetPos(m);if(!pt||!pm)return 0;
+ dx=pt->pos.x-pm->pos.x;dz=pt->pos.z-pm->pos.z;
+ if(__builtin_fabsf(dx)<0.0001f&&__builtin_fabsf(dz)<0.0001f)return 0;
+ return __builtin_fabsf(BtlUtil_WrapAngle(port_facing(pt)-atan2f(dx,dz)))<1.5707963f;
+}
+/* 1 when an attack from `atk` would land from behind `def` (BtlHit_IsFromBehind on roster indices). */
+s32 Port_ActorHitFromBehind(s32 atk, s32 def){
+ BtlFlagChr *a,*d;BtlFlagPose *pa,*pd;
+ if((u32)atk>=(u32)BtlChar_GetCount()||(u32)def>=(u32)BtlChar_GetCount()||atk==def)return 0;
+ a=BtlChar_Get(atk);d=BtlChar_Get(def);if(!a||!d)return 0;
+ pa=BtlChar_GetPos(a);pd=BtlChar_GetPos(d);if(!pa||!pd)return 0;
+ return __builtin_fabsf(BtlUtil_WrapAngle(port_facing(pd)-pa->yaw))<1.5707963f;
+}
 void Port_ReviveSpectator(s32 who){
  if((u32)who<PORT_FIGHTERS){sPortWatch[who]=-1;sPortWatchWait[who]=0;sPortTargetHold[who]=0;}
 }

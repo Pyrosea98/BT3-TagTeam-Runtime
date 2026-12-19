@@ -288,12 +288,27 @@ s32 *BtlScene_GetCommonEntry(s32 idx) {
 
 /* Returns entry idx of a pack: base + (offset table word idx, rounded down to 4). */
 s32 *BtlScene_GetPackEntry(s32 *base, s32 idx) {
-    return (s32 *)((u8 *)base + ((u32)base[idx] >> 2 << 2));
+    if (base == NULL || idx < 0) {
+        return NULL;
+    }
+    u32 off = (u32)base[idx];
+    if (off >= 0x80000000u) {
+        return NULL;
+    }
+    return (s32 *)((u8 *)base + ((off >> 2) << 2));
 }
 
 /* Returns the size of entry idx of a pack (next offset - this offset). */
 s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
-    return base[idx + 1] - base[idx];
+    if (base == NULL || idx < 0) {
+        return 0;
+    }
+    u32 off = (u32)base[idx];
+    u32 next = (u32)base[idx + 1];
+    if (off >= 0x80000000u || next >= 0x80000000u || next < off) {
+        return 0;
+    }
+    return (s32)(next - off);
 }
 
 /* Tests bit (bit - 1) of the first word of entry 1 of entry 1 of a character's pack. */
@@ -303,8 +318,15 @@ s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
 s32 BtlScene_TestCharPackBit(s32 side, s32 bit) {
     s32 *pack = BtlScene_GetCharPackEntry(side, 1);
     u32 mask = 1 << (bit - 1);
-    u32 *flags = (u32 *)BtlScene_GetPackEntry(pack, 1);
+    u32 *flags;
 
+    if (pack == NULL) {
+        return 0;
+    }
+    flags = (u32 *)BtlScene_GetPackEntry(pack, 1);
+    if (flags == NULL) {
+        return 0;
+    }
     return (*flags & mask) != 0;
 }
 
@@ -318,10 +340,13 @@ s32 *BtlScene_GetCharPackEntry(s32 side, s32 idx) {
 #endif
     s32 *base = BtlCharApi_GetPlayerObjUnk58(side);
 
-    if (base != NULL) {
-        return (s32 *)((u8 *)base + ((u32)base[idx] >> 2 << 2));
+    if (base != NULL && idx >= 0) {
+        if (base[0] == 0 && base[1] == 0) {
+            return NULL;
+        }
+        return BtlScene_GetPackEntry(base, idx);
     }
-    return base;
+    return NULL;
 }
 
 /* Returns gCommonRes + 0x24 (the stage data pointer). */
@@ -349,6 +374,14 @@ s32 BtlScene_IsTimeStopped(void) {
 s32 BtlScene_IsCharStopped(s32 objId) {
     s32 paused = 1;
     s32 result = BtlCharApi_IsFrozen(objId) != 0;
+#ifdef PORT
+    { /* round 27aq: a parked / fused-away owner does not hold its shots (btl_char_get.c, Port_SceneHeldOnly) */
+        extern void *BtlChar_FindByObjId(s32 objId);
+        extern s32 Port_SceneHeldOnly(void *chr);
+        void *chr = result ? BtlChar_FindByObjId(objId) : NULL;
+        if (chr != NULL) result = Port_SceneHeldOnly(chr) != 0;
+    }
+#endif
 
     if (Battle_GetWork()->flags & BATTLE_FLAG_PAUSE) {
         result = paused;

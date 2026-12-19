@@ -422,11 +422,18 @@ void EftShotTech_UpdateConnected(EftKTask *task) {
 /* Item init: clears the 0x900-byte work, reads speed and scale from the definition and the aim kind from the
    emitter set's header, creates the model when the manager loaded one. */
 void EftShotTech_Init(EftKTask *task, EftKSrc *src) {
-    EftKTask *owner = BtlTask_GetParent(task);
-    EftShotTech *w = task->work;
-    EftShotTechMgr *mgr = owner->work;
+    EftKTask *owner;
+    EftShotTech *w;
+    EftShotTechMgr *mgr;
     EftKDef *def;
     s32 head;
+
+    if (task == NULL || task->work == NULL || src == NULL || src->def == NULL) {
+        return;
+    }
+    owner = BtlTask_GetParent(task);
+    mgr = (owner != NULL) ? owner->work : NULL;
+    w = task->work;
 
     memset(w, 0, sizeof(EftShotTech));
     w->src = src;
@@ -434,23 +441,25 @@ void EftShotTech_Init(EftKTask *task, EftKSrc *src) {
     w->speed = def->shotSpeed;
     w->scale = def->scale;
     w->mgr = mgr;
-    EftEmit_InitState(mgr, w->emit);
-    head = EftEmit_GetHead26(w->mgr);
-    if ((EftEmit_GetHead21(w->mgr) & 1) && EftEmit_GetHead22(w->mgr) == 2) {
-        w->node = 0x15;
-        w->flags |= 0x2000;
-    }
-    if (head & 0x20) {
-        w->flags |= 0x20000;
-    }
-    if (src->slot >= 2) {
-        s32 *pack = mgr->unk318[src->slot];
-        if (pack != NULL) {
-            w->camPack = pack;
+    if (mgr != NULL) {
+        EftEmit_InitState(mgr, w->emit);
+        head = EftEmit_GetHead26(w->mgr);
+        if ((EftEmit_GetHead21(w->mgr) & 1) && EftEmit_GetHead22(w->mgr) == 2) {
+            w->node = 0x15;
+            w->flags |= 0x2000;
         }
-    }
-    if (mgr->modelPack != NULL) {
-        EftShotTech_InitModel(task);
+        if (head & 0x20) {
+            w->flags |= 0x20000;
+        }
+        if (src->slot >= 2) {
+            s32 *pack = mgr->unk318[src->slot];
+            if (pack != NULL) {
+                w->camPack = pack;
+            }
+        }
+        if (mgr->modelPack != NULL) {
+            EftShotTech_InitModel(task);
+        }
     }
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(src->objId));
 }
@@ -577,7 +586,9 @@ void EftShotTech_Update(EftKTask *task) {
         }
         w->flags |= 1;
     }
-    EftShotTech_UpdateParts(src->objId, task, w->mgr);
+    if (w->mgr) {
+        EftShotTech_UpdateParts(src->objId, task, w->mgr);
+    }
     if (advance) {
         task->state++;
     }
@@ -598,10 +609,19 @@ void EftShotTech_Update(EftKTask *task) {
 
 /* Item post-update: steps the emitters and the shots unless time is stopped for the fighter. */
 void EftShotTech_PostUpdate(EftKTask *task) {
-    EftShotTech *w = task->work;
+    EftShotTech *w;
 
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    if (!w->src) {
+        return;
+    }
     if (!BtlScene_IsCharStopped(w->src->objId)) {
-        EftEmit_UpdateAlive(w->mgr, w->emit);
+        if (w->mgr && w->emit) {
+            EftEmit_UpdateAlive(w->mgr, w->emit);
+        }
         EftShotTech_ReapShots(task);
     }
 }
@@ -618,21 +638,29 @@ void EftShotTech_Draw(EftKTask *task) {
 /* Manager init: loads the emitter set from the effect's pack, creates the list of two items, and looks up the
    three camera packs of the character's pack 8 and the model. */
 void EftShotTechMgr_Init(EftKTask *task, EftKSrc *src) {
-    EftShotTechMgr *mgr = task->work;
+    EftShotTechMgr *mgr;
     s32 i;
 
+    if (task == NULL || task->work == NULL) {
+        return;
+    }
+    mgr = task->work;
     EftShot_Nop(sizeof(EftShotTechMgr));
     memset(mgr, 0, sizeof(EftShotTechMgr));
-    EftEmit_LoadSet(src, mgr, 0, src->pack, 0, 4);
-    BtlTask_CreateChildList(task, 2, sizeof(EftShotTech));
-    for (i = 0; i < 3; i++) {
-        s32 *pack = BtlScene_GetCharPackEntry(src->chr, 8);
-        if (pack[i + 2] != pack[i + 1]) {
-            mgr->packs[i] = BtlScene_GetPackEntry(pack, i + 1);
-        }
+    if (src != NULL && src->pack != NULL) {
+        EftEmit_LoadSet(src, mgr, 0, src->pack, 0, 4);
     }
-    if (src->def->flags & 0x20000) {
-        mgr->modelPack = BtlScene_GetPackEntry(src->pack, 1);
+    BtlTask_CreateChildList(task, 2, sizeof(EftShotTech));
+    if (src != NULL) {
+        for (i = 0; i < 3; i++) {
+            s32 *pack = BtlScene_GetCharPackEntry(src->chr, 8);
+            if (pack != NULL && pack[i + 2] != pack[i + 1]) {
+                mgr->packs[i] = BtlScene_GetPackEntry(pack, i + 1);
+            }
+        }
+        if (src->def != NULL && (src->def->flags & 0x20000) && src->pack != NULL) {
+            mgr->modelPack = BtlScene_GetPackEntry(src->pack, 1);
+        }
     }
 }
 
@@ -1225,7 +1253,7 @@ void EftObjTech_TermRings(EftKTask *task) {
    endOnTarget, onTarget, objId and a loop pointer live on the stack in the original: the function uses all nine
    saved registers. */
 void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
-    EftObjTech *w = task->work;
+    EftObjTech *w;
     Vec4 pos;
     s32 endOnTarget = 0;
     s32 onTarget = 0;
@@ -1233,6 +1261,11 @@ void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
     s32 fast;
     s32 g;
     s32 i;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     Vec4_Copy(&pos, (Vec4 *)&w->body.pos);
     fast = w->flags & 8;
@@ -1251,13 +1284,16 @@ void EftObjTech_UpdateEmitters(s32 objId, EftKTask *task, EftKSet *set) {
         if (*set->mask & (1 << g)) {
             u8 *info = set->grp[g].info;
 
+            if (!info) {
+                continue;
+            }
             for (i = 0; i < info[1]; i++) {
                 s32 idx = set->grp[g].base + i;
                 s32 res;
 
                 if (onTarget) {
                     end = endOnTarget;
-                    if (set->parts[idx].unk9 == 0 && set->parts[idx].unk18 > 0.0f) {
+                    if (set->parts && set->parts[idx].unk9 == 0 && set->parts[idx].unk18 > 0.0f) {
                         end = 0;
                         fast = 0;
                     }
@@ -1664,14 +1700,25 @@ skip:
    stops the fighter's technique timers and pins the object on the target. */
 void EftObjTech_PostUpdate(EftKTask *task) {
     Vec4 d;
-    EftObjTech *w = task->work;
-    EftKSrc *src = w->src;
+    EftObjTech *w;
+    EftKSrc *src;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    src = w->src;
+    if (!src) {
+        return;
+    }
 
     EftObjTech_UpdateModelVisible(task);
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->mgr, w->emit);
+    if (w->mgr && w->emit) {
+        EftEmit_UpdateAlive(w->mgr, w->emit);
+    }
     if (task->hit & 1) {
         Vec3_Sub(&d, &task->pos, (Vec4 *)&w->body.pos);
         Vec3_Copy((Vec4 *)&w->body.pos, &task->pos);
@@ -1682,7 +1729,9 @@ void EftObjTech_PostUpdate(EftKTask *task) {
         if (!(task->flags & 2)) {
             EftTechEvt_RequestStop(src->objId);
             w->flags = (w->flags & ~0x20) | 0x400;
-            EftEmit_MarkKind6(w->mgr, w->emit);
+            if (w->mgr && w->emit) {
+                EftEmit_MarkKind6(w->mgr, w->emit);
+            }
         } else {
             w->flags = (w->flags | 2) & ~0x20;
         }
@@ -1809,8 +1858,13 @@ void EftRushShot_CreateModels(EftKTask *task) {
         model->pack = mgr->modelPack;
         model->objId = EftObj_Create(model->arg, model->pack);
         model->unk36 = -1;
-        EftObj_SetVisible(model->objId, 0);
-        EftObj_Nop(model->objId, 0);
+#ifdef PORT
+        if (model->objId >= 0)
+#endif
+        {
+            EftObj_SetVisible(model->objId, 0);
+            EftObj_Nop(model->objId, 0);
+        }
     }
 }
 
@@ -2487,24 +2541,32 @@ void EftRushShot_Nop(void) {
 
 /* Manager init: loads the effect model from the technique's pack and makes room for two projectiles. */
 void EftRushShotMgr_Init(EftTask *task, EftTechArg *arg) {
-    EftRushShotMgrWork *mgr = task->work;
+    EftRushShotMgrWork *mgr;
     EftRushShotMgrWork *next;
     s32 i;
 
+    if (task == NULL || task->work == NULL) {
+        return;
+    }
+    mgr = task->work;
     EftShot_Nop(sizeof(EftRushShotMgrWork));
     memset(mgr, 0, sizeof(EftRushShotMgrWork));
-    EftEmit_LoadSet(arg, mgr, 0, arg->pack, 0, 4);
-    BtlTask_CreateChildList(task, 2, sizeof(EftRushShotWork));
-    if (arg->def->flags & 0x20000) {
-        mgr->sub[0] = BtlScene_GetPackEntry(arg->pack, 1);
+    if (arg != NULL && arg->pack != NULL) {
+        EftEmit_LoadSet(arg, mgr, 0, arg->pack, 0, 4);
     }
-    /* The original addresses sub[i + 1] as "(mgr + 4)->sub[i]": a base pointer one word into the work. */
-    next = (EftRushShotMgrWork *)((u8 *)mgr + 4);
-    for (i = 0; i < 3; i++) {
-        s32 *pack = BtlScene_GetCharPackEntry(arg->side, 8);
+    BtlTask_CreateChildList(task, 2, sizeof(EftRushShotWork));
+    if (arg != NULL) {
+        if (arg->def != NULL && (arg->def->flags & 0x20000) && arg->pack != NULL) {
+            mgr->sub[0] = BtlScene_GetPackEntry(arg->pack, 1);
+        }
+        /* The original addresses sub[i + 1] as "(mgr + 4)->sub[i]": a base pointer one word into the work. */
+        next = (EftRushShotMgrWork *)((u8 *)mgr + 4);
+        for (i = 0; i < 3; i++) {
+            s32 *pack = BtlScene_GetCharPackEntry(arg->side, 8);
 
-        if (pack[i + 2] != pack[i + 1]) {
-            next->sub[i] = BtlScene_GetPackEntry(pack, i + 1);
+            if (pack != NULL && pack[i + 2] != pack[i + 1]) {
+                next->sub[i] = BtlScene_GetPackEntry(pack, i + 1);
+            }
         }
     }
 }

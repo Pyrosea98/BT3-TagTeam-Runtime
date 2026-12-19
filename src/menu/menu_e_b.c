@@ -2725,6 +2725,13 @@ modern_restart:
         /* Scripted scenarios bypass the player selector. */
         if(scenarioLocked){gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);}
         else Port_ModernStageSnapshot(1);
+        {extern int Port_AutoBattleRunning(void);
+         if(!scenarioLocked&&Port_AutoBattleRunning()){
+          /* Round 33: auto battles: a random stage and song, chosen at once */
+          gTeamSel->stage->stage=TS_STAGE_RANDOM;
+          for(i=0;i<gTeamSel->bgmCount;i++)if(gTeamSel->bgmIds[i]==TS_BGM_RANDOM){gTeamSel->stage->bgm=gTeamSel->stage->bgmCursor=i;break;}
+          scenarioLocked=1;gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);
+         }}
     }
 #endif
     ColorFade_StartIn(0, 0, 0, 0x14);

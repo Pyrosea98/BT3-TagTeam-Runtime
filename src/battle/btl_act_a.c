@@ -3202,6 +3202,18 @@ s32 BtlAct_BlowAwayHandler(BtlActBChr *chr, s32 phase) {
         if (PortStages_TournamentRecovery()) {
             *timer = *timer * (1.0f - BtlMember_GetHealthRatio(chr));
         }
+#ifdef PORT
+        /* Round 29 (K): blown away by a far stronger fighter (btl_char_hit.c): x2 doubles the speed, x4 also doubles
+           the flight time. work[10] holds the factor for the run phase. */
+        {
+            extern float Port_KnockbackTake(int);
+            f32 kb = Port_KnockbackTake(chr->player);
+            *(f32 *)&chr->work[10] = kb;
+            if (kb > 2.0f) {
+                *timer = (s32)(*timer * (kb * 0.5f));
+            }
+        }
+#endif
         BtlAnim_Play(chr, sel, blend);
         BtlChar_SetHeldFlag(chr, 0xE);
         BtlChar_GetPos(chr)->fallSpeed = 0.0f;
@@ -3252,6 +3264,11 @@ s32 BtlAct_BlowAwayHandler(BtlActBChr *chr, s32 phase) {
                     break;
             }
         }
+#ifdef PORT
+        if (*(f32 *)&chr->work[10] > 1.0f) {
+            speed *= *(f32 *)&chr->work[10] > 2.0f ? 2.0f : *(f32 *)&chr->work[10];
+        }
+#endif
         BtlMove_Step(chr, 6, 6, sel, speed, 10000.0f);
         BtlMove_ApplyGravity(chr);
         BtlChar_SetFlag(chr, 0x1B);

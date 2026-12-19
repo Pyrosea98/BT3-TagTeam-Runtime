@@ -163,6 +163,7 @@ void BtlMember_LoadParams(BtlMemberChr *chr, s32 member, s32 init, f32 healthPct
         g->healthMax = BtlUtil_Max(g->healthMax, 10000);
 #ifdef PORT
         {extern int Port_ScenarioHealthMax(int,int);g->healthMax=Port_ScenarioHealthMax(chr->side,g->healthMax);}
+        {extern int Port_CostumeHealthMax(int,int,int);g->healthMax=Port_CostumeHealthMax(m->chara,m->costume,g->healthMax);}
         {extern int Port_PotaraHealthBars(int);int bars=Port_PotaraHealthBars(m->chara);if(bars>0&&g->healthMax>bars*10000)g->healthMax=bars*10000;}
 #endif
     }
@@ -392,6 +393,7 @@ void BtlMember_PrevSwitchTarget(BtlMemberChr *chr) {
 /* Only matches with BtlColl_NextPoolMember defined above in this file (bgtz, not bgtzl, after BtlMember_CountAlive). */
 static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int profile,int costume) {
 #ifdef PORT
+    {extern int Port_DragonPowerTier(int,int);if(amount>0&&owner>=0&&Port_DragonPowerTier(owner,chr->side)>=2)return 0;}
     {extern int Port_ReviveProtected(int);if(Port_ReviveProtected(chr->side))return 0;}
     /* BtlMemberChr.side is the actor ID at offset 0 (BtlChar_Init: side=i).
        Do not confuse it with HitChr.side at offset 8, which is the view/team. */
@@ -465,6 +467,19 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
     if (!BtlChar_TestFlag(chr, 3) && !(flags & BTL_DMG_ANY_STATE)) {
         return 0;
     }
+#ifdef PORT
+    /* Merge note: upstream's percent-armor scaling runs before our special adjust / exhaustion feed, so the
+       exhaustion drain sees the damage actually dealt. */
+    {extern int Port_PercentImpact(int,int,int,int,int);
+     amount=Port_PercentImpact(owner,chr->side,profile,costume,amount);}
+    if (amount > 0) {
+        extern void Port_ExhaustionOnDamage(int, int, int);
+        extern int Port_SpecialAdjustDamage(int, int, int);
+        if (!(flags & BTL_DMG_EXACT)) amount = Port_SpecialAdjustDamage(chr->side, amount, g->healthMax);
+        Port_ExhaustionOnDamage(chr->side, amount, g->healthMax);
+        { extern void Port_CpuCreditDamage(int, int, int, int); Port_CpuCreditDamage(owner, chr->side, amount, g->healthMax); } /* round 43: every hit to its maker (beams and ki too) */
+    }
+#endif
     if (!(flags & BTL_DMG_EXACT) && amount >= 10) {
         s32 r = amount % 10;
 
@@ -473,8 +488,6 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         }
     }
 #ifdef PORT
-    extern int Port_PercentImpact(int,int,int,int,int);
-    amount=Port_PercentImpact(owner,chr->side,profile,costume,amount);
     extern int Port_TrainingNoKO(int);
 #endif
     if (Battle_GetMode() == 5 || Battle_GetMode() == 6
@@ -839,7 +852,7 @@ static int combat_damage_with_profile(void *victim,int amount,int flags,int atta
         amount = gap > amount ? 1 : amount / (int)gap;
         flags |= BTL_DMG_NO_KILL;
     }
-    return damage_from(chr,amount,flags,attacker,profile,costume);
+    {extern void BulmaCombatContact(int,int);int before=BtlMember_GetActiveGauge(chr)->health;int result=damage_from(chr,amount,flags,attacker,profile,costume);if(BtlMember_GetActiveGauge(chr)->health<before)BulmaCombatContact(attacker,chr->side);return result;}
 }
 
 int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){
@@ -857,6 +870,7 @@ static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damag
     int amount=Port_AssistQueuedDamage(source,damage,flags);
     s32 lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);
     s32 slot=(flags&0x2000000)?4:(flags&0x1000000)?3:(flags&0x800000)?2:-1;
+    if(source&&victim&&damage>0&&(slot==3||slot==-1)){extern void Port_SpecialCopyOnAttack(void*,void*);Port_SpecialCopyOnAttack(source,victim);}
     if(slot>=2){extern int Port_StoryGenkiCinematicHit(int,int,int);if(lost>0||Port_StoryGenkiCinematicHit(source->side,victim->side,slot)){extern void Port_StoryAttackContact(int,int,int);Port_StoryAttackContact(source->side,victim->side,0x100+slot);}}
     return lost;
 }

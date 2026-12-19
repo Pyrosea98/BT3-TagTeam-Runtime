@@ -255,6 +255,16 @@ s32 ChrView_StepLoad(ChrViewJob *job) {
         job->slot->obj = BtlObj_Create(3, &job->slot->file, 1);
         job->obj = BtlObj_Get(job->slot->obj);
 #ifdef PORT
+        /* Round 30f: a model the loader refuses (mesh data running off readable memory) gives no object; the
+           2026-12-17 crash read it anyway (BtlObjAnim_PlayModel on NULL). Drop this preview and keep the old one. */
+        if (job->obj == NULL) {
+            ChrView_FreeSlot(job->slot);
+            job->slot = NULL;
+            ChrView_SetLoading(0);
+            return 1;
+        }
+#endif
+#ifdef PORT
         /* Earth is behind the opposite side of this stage: turn only this viewer instance. */
         if(sStagePreviewId==41){extern void BtlObjXf_Update(u8*);*(f32 *)(job->obj+0x964)=3.14159265f;BtlObjXf_Update(job->obj);}
 #endif

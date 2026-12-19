@@ -73,18 +73,22 @@ extern "C" void Port_TagTourSurrender(void){
     else if(Port_TagTourObserving())leaveWatchedTournament=true;
 }
 extern "C" int Port_TagTourLeaveRequested(void){return leaveWatchedTournament;}
-extern "C" int Port_TagTourBegin(const TTConfig *config){if(Port_NetActive())return 0;draftOwner=-1;int ok=TT_Begin(&state,config);if(ok){worldFinalTeam=-1;leaveWatchedTournament=false;startTournamentDraw();if(config->type==0)select_world_venue();randomCount=0;configView[0].store(config->players);configView[1].store(config->team_size);configView[2].store(config->type);configView[3].store(config->difficulty);configView[4].store(state.draft_count);active.store(1,std::memory_order_release);views.store(0);}if(ok)fprintf(stderr,"bt3: tag tournament begin: players=%d team=%d type=%d level=%d\n",config->players,config->team_size,config->type,config->difficulty);return ok;}
+extern "C" int Port_TagTourBegin(const TTConfig *config){if(Port_NetActive())return 0;draftOwner=-1;int ok=TT_Begin(&state,config);if(ok&&state.config.difficulty>2)state.config.difficulty=2; /* Very hard (3) only raises CPU levels via Port_TagTourConfig(3); power bands and finals use Hard */
+ if(ok){worldFinalTeam=-1;leaveWatchedTournament=false;startTournamentDraw();if(config->type==0)select_world_venue();randomCount=0;configView[0].store(config->players);configView[1].store(config->team_size);configView[2].store(config->type);configView[3].store(config->difficulty);configView[4].store(state.draft_count);active.store(1,std::memory_order_release);views.store(0);}if(ok)fprintf(stderr,"bt3: tag tournament begin: players=%d team=%d type=%d level=%d\n",config->players,config->team_size,config->type,config->difficulty);return ok;}
 extern "C" void Port_TagTourCancel(void){Grand_Configure(0);active.store(0,std::memory_order_release);views.store(0);TT_Cancel(&state);draftOwner=-1;}
 extern "C" int Port_TagTourActive(void){return active.load(std::memory_order_acquire);}
 extern "C" int Port_TagTourConfig(int f){return active.load(std::memory_order_acquire)&&f>=0&&f<5?configView[f].load():-1;}
 extern "C" int Port_TagTourDraftTeam(void){return TT_DraftTeam(&state);}
+extern "C" int Port_TagTourDraftPos(void){return TT_DraftPos(&state);}
+extern "C" int Port_TagTourDraftCount(void){return TT_DraftCount(&state);}
+extern "C" void Port_TagTourDraftFinish(void){TT_DraftFinish(&state);}
 extern "C" void Port_TagTourDraftCursor(int member){draftOwner=TT_DraftOwner(&state,member<state.config.team_size?member:0);Port_TagTourHudState(TT_DraftTeam(&state),member,draftOwner,0);}
 extern "C" void Port_TagTourDraftStop(void){draftOwner=-1;}
 extern "C" int Port_TagTourDraftMember(int member,int character,int costume,const unsigned short *items){TTFighter f={};f.character=character;f.costume=costume;if(items)memcpy(f.items,items,sizeof(f.items));return TT_SetMember(&state,TT_DraftTeam(&state),member,&f);}
 extern "C" int Port_TagTourCommit(void){draftOwner=-1;return TT_CommitDraft(&state);}
 extern "C" long long Port_CharaPowerValue(int character,int costume);
 extern "C" int Port_TournamentEligible(int character,int costume){
-    if(character==164 || character<0 || character>=330)return 0;
+    if(character==164 || character<0 || character>=TT_CHARACTERS)return 0;
     if(!Grand_Count()){
         const auto *reserved=finalLineup();
         for(int i=0;i<state.config.team_size;i++)
@@ -94,7 +98,7 @@ extern "C" int Port_TournamentEligible(int character,int costume){
 }
 extern "C" int Port_TagTourRandomCatalog(const TTRandomChoice*p,int n,unsigned seed){
  if(!state.active||state.config.type!=4||!p||n<1||n>TT_RANDOM_MAX)return 0;
- for(int i=0;i<n;i++)if(p[i].family<0||p[i].family>=330||p[i].character<0||p[i].character>=330||p[i].costume<0||p[i].costume>=8)return 0;
+ for(int i=0;i<n;i++)if(p[i].family<0||p[i].family>=TT_CHARACTERS||p[i].character<0||p[i].character>=TT_CHARACTERS||p[i].costume<0||p[i].costume>=8)return 0;
  memcpy(randomPool,p,n*sizeof(*p));randomCount=n;randomSeed=seed^Port_TagTourRandomIndex(0xffffffffu);if(!randomSeed)randomSeed=1;fprintf(stderr,"bt3: Yamcha random catalog: %d valid family/form/costume combinations\n",n);return 1;
 }
 extern "C" int Port_TagTourRandomFighter(const int*characters,int n,TTFighter*out){
@@ -106,8 +110,8 @@ extern "C" int Port_TagTourRandomFighter(const int*characters,int n,TTFighter*ou
 // in-band families are excluded. Keep costumes attached to their actual entries.
 struct TourOption {int id,costume,family;long long distance;};
 static TourOption tourOptions[TT_RANDOM_MAX];
-static int tourOptionCount, tourUses[330];
-static bool tourFinal[330];
+static int tourOptionCount, tourUses[TT_CHARACTERS];
+static bool tourFinal[TT_CHARACTERS];
 static void tour_reset(){
     tourOptionCount=0;memset(tourUses,0,sizeof tourUses);memset(tourFinal,0,sizeof tourFinal);
     const auto *line=finalLineup();
@@ -117,12 +121,12 @@ static void tour_reset(){
             ++tourUses[grand_family(team.fighter[m].character)];
 }
 static void tour_add(int id,int costume){
-    if(id<0 || id>=330 || id==164 || tourOptionCount>=TT_RANDOM_MAX)return;
+    if(id<0 || id>=TT_CHARACTERS || id==164 || tourOptionCount>=TT_RANDOM_MAX)return;
     long long d=tournament_distance(Port_CharaPowerValue(id,costume),state.config.difficulty);
     if(d!=LLONG_MAX)tourOptions[tourOptionCount++]={id,costume,grand_family(id),d};
 }
 static bool tour_pick(const bool *used,TTFighter &out){
-    long long distance=LLONG_MAX;int uses=INT_MAX,seen[330]={},choices[330],families[330],n=0;
+    long long distance=LLONG_MAX;int uses=INT_MAX,seen[TT_CHARACTERS]={},choices[TT_CHARACTERS],families[TT_CHARACTERS],n=0;
     for(int i=0;i<tourOptionCount;i++){
         const auto &o=tourOptions[i];int f=o.family;
         if(used[f] || tourFinal[f])continue;
@@ -139,7 +143,7 @@ static bool tour_pick(const bool *used,TTFighter &out){
 }
 static bool tour_fill(bool fillEmpty){
     for(auto &team:state.team){
-        bool used[330]={};
+        bool used[TT_CHARACTERS]={};
         if(team.human){
             for(int m=0;m<team.count;m++)if(team.fighter[m].character>=0)
                 used[grand_family(team.fighter[m].character)]=true;
@@ -163,7 +167,7 @@ extern "C" int Port_TagTourSeed(const TTFighter *roster,int count,unsigned seed)
     state.ready=1;return 1;
 }
 extern "C" int Port_TournamentCompose(const int *ids,int count){
-    if(!ids || count<1 || count>330)return 0;
+    if(!ids || count<1 || count>TT_CHARACTERS)return 0;
     tour_reset();
     for(int i=0;i<count;i++)tour_add(ids[i],0);
     return tour_fill(false);
@@ -174,7 +178,7 @@ extern "C" void Port_TourPair(int left,int right){
     if(Grand_Count() || !state.active || !state.ready || !tourOptionCount ||
        left<0 || left>=TT_TEAMS || right<0 || right>=TT_TEAMS || left==right)return;
     if(state.team[left].eliminated || state.team[right].eliminated)return;
-    bool used[330]={};
+    bool used[TT_CHARACTERS]={};
     const int pair[]={left,right};
     for(int pass=0;pass<3;pass++)for(int id:pair){
         auto &team=state.team[id];
@@ -182,7 +186,7 @@ extern "C" void Port_TourPair(int left,int right){
         if(priority!=pass)continue;
         for(int m=0;m<team.count;m++){
             auto &f=team.fighter[m];
-            if(f.character<0 || f.character>=330)continue;
+            if(f.character<0 || f.character>=TT_CHARACTERS)continue;
             int family=grand_family(f.character);
             if(!team.human && used[family] && tour_pick(used,f))family=grand_family(f.character);
             used[family]=true;

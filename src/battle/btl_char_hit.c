@@ -251,7 +251,7 @@ void BtlHit_ApplyGuard(HitChr *atk, HitChr *def, u32 result) {
         break;
     }
 #ifdef PORT
-    if(Port_PowerArmorTier(atk->player,def->player)>=2){def->react.reaction=2;def->react.unk38=3;return;}
+    {s32 id=BtlAtk_GetId(atk);if(id!=0x55&&id!=0x56&&Port_PowerArmorTier(atk->player,def->player)>=3){def->react.reaction=2;def->react.unk38=3;return;}}
 #endif
     scale = 1.0f;
     switch (result) {
@@ -356,6 +356,19 @@ static inline s32 BtlHit_FormIndex(s32 n, HitGauge *g) {
 
 #ifdef PORT
 extern int Port_PercentArmorActive(void), Port_PercentArmorTier(long long, long long);
+/* Nightly: World/series tournament finals raise the finalists' power to the rank's floor. */
+extern int Port_WorldFinalRank(int);
+extern long long Port_WorldFinalPower(int,long long),Port_CharaPowerValue(int,int);
+static long long tournament_actor_power(int actor,int character,int costume){
+ long long p=Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+ /* Round 27: the live power of the fighter's own body (Gomah's adaptation, Moro's absorptions, Broly's fury, copied
+    power...) counts for the percent armour too, as it already did for the classic power tiers. */
+ {extern long long Port_ActorEffectivePower(int);HitChr*c=(actor>=0&&actor<BtlChar_GetCount())?BtlChar_Get(actor):NULL;HitMember*m=c?BtlMember_GetActive(c):NULL;
+  if(m&&m->chara==character&&m->costume==costume){long long e=Port_ActorEffectivePower(actor);if(e>p)p=e;}}
+ return p;
+}
+/* Nightly: Sim Dragon runs compare live effective powers (-1 when not in a Sim Dragon fight). */
+extern int Port_DragonPowerTier(int,int);
 
 static int percent_armor_tier(int by, int at) {
     extern long long Port_CharaPowerValue(int, int);
@@ -369,8 +382,9 @@ static int percent_armor_tier(int by, int at) {
     d = defender ? BtlMember_GetActive(defender) : NULL;
     if (!a || !d)
         return 0;
-    return Port_PercentArmorTier(Port_CharaPowerValue(a->chara, a->costume),
-                                Port_CharaPowerValue(d->chara, d->costume));
+    {extern long long Port_LycheeDefensePower(int), Port_ShantsaDefensePower(int);
+     return Port_PercentArmorTier(tournament_actor_power(by, a->chara, a->costume),
+                                d->chara == 277 ? Port_LycheeDefensePower(d->costume) : d->chara == 652 ? Port_ShantsaDefensePower(d->costume) : tournament_actor_power(at, d->chara, d->costume));}
 }
 
 int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
@@ -381,8 +395,9 @@ int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
     if(!src || !dst) return amount;
     __typeof__(BtlMember_GetActive(src)) a=BtlMember_GetActive(src), b=BtlMember_GetActive(dst);
     if(!a || !b) return amount;
-    long long attack=Port_CharaPowerValue(profile>=0?profile:a->chara,profile>=0?costume:a->costume);
-    long long defense=Port_CharaPowerValue(b->chara,b->costume);
+    long long attack=tournament_actor_power(by,profile>=0?profile:a->chara,profile>=0?costume:a->costume);
+    long long defense=tournament_actor_power(at,b->chara,b->costume);
+    {extern long long Port_LycheeDefensePower(int),Port_ShantsaDefensePower(int);if(b->chara==277)defense=Port_LycheeDefensePower(b->costume);if(b->chara==652)defense=Port_ShantsaDefensePower(b->costume);} /* round 27; round 36 Shantsa */
     if(attack<=0 || defense<=attack || Port_PercentArmorTier(attack,defense)!=2) return amount;
     unsigned long long x=attack, y=defense, value=0;
     if(x <= (~0ULL)/(unsigned)amount) value=x*(unsigned)amount/y;
@@ -399,25 +414,57 @@ int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
 }
 
 int Port_PowerArmorStopsDamage(int by, int at) {
+    {int tier=Port_DragonPowerTier(by,at);if(tier>=0)return tier>=2;}
     return Port_PercentArmorActive() && percent_armor_tier(by, at) == 2;
 }
 
 /* Shared by body, grab, blast and technique contact paths. Actor indices, not team/view indices. */
-int Port_PowerArmorTier(int by,int at){
+static int pa_tier_base(int by,int at);
+/* Round 29: a CPU awakened under a siege (mod_cpu_tactics_native.inc) has super armour (tier 2) for half a second */
+int Port_PowerArmorTier(int by,int at){extern int Port_CpuSiegeArmor(int);int t=pa_tier_base(by,at);
+ if(t<2&&by!=at&&by>=0&&at>=0&&at<BtlChar_GetCount()&&Port_CpuSiegeArmor(at))t=2;return t;}
+/* Round 29 (K): the stronger fighter sends the weaker one flying further: x2 when the attacker has armour against the
+   defender (tiers 1-2), x4 with super armour (3-4). Body hits only; never online, in replays or in scripted fights.
+   Read once by the blown-away actions (btl_act_a.c, Port_KnockbackTake). */
+static float sKbMul[16];
+static void pa_knock_note(int by,int at,int react){extern int Port_Setting(const char*,int),Port_ScenarioActive(void);int t;float m=1.0f;
+ if(at<0||at>=16)return;
+ if(react!=2&&Port_Setting("power_gap_knockback",1)&&!Port_ScenarioActive()){t=Port_PowerArmorTier(at,by);
+  if(t>=3)m=(float)Port_Setting("power_gap_knockback_super",4);else if(t>=1)m=(float)Port_Setting("power_gap_knockback_armor",2);
+  if(m<1.0f)m=1.0f;if(m>6.0f)m=6.0f;}
+ sKbMul[at]=m;
+ if(m>1.0f){extern void Port_KnockLog(int,int,int,int);Port_KnockLog(by,at,Port_PowerArmorTier(at,by),(int)(m*10.0f+0.5f));}}
+float Port_KnockbackTake(int at){float m;if(at<0||at>=16)return 1.0f;m=sKbMul[at];sKbMul[at]=0.0f;return m>=1.0f?m:1.0f;}
+static int pa_tier_base(int by,int at){
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int),Port_SequencePartner(int);
- extern long long Port_CharaPowerValue(int,int);extern int Port_StoryActorPower(int,int);
- HitChr *atk,*def;HitMember *a,*d;long long ap,dp;int eraA,eraD;
+ extern long long Port_CharaPowerValue(int,int),Port_ActorEffectivePower(int);extern int Port_StoryActorPower(int,int);
+ HitChr *atk,*def;HitMember *a,*d;long long ap,dp,eap,edp;int eraA,eraD;
  if(by<0||at<0||by==at||by>=BtlChar_GetCount()||at>=BtlChar_GetCount()||Port_NetActive()||BattleReplay_IsActive())return 0;
  if(Port_StoryHeld(by)||Port_StoryHeld(at)||Port_SequencePartner(by)>=0||Port_SequencePartner(at)>=0)return 0;
- if (Port_PercentArmorActive()) return percent_armor_tier(by, at);
+ /* Dragon tiers are upstream's 0..2 scale: lift all-contact (2) to our 4. */
+ {int tier=Port_DragonPowerTier(by,at);if(tier>=0)return tier>=2?4:tier;}
+ if (Port_PercentArmorActive()) {
+  /* Merge note: upstream's percent armor returns 0..2 (1 = physical, 2 = all contact); callers here use our
+     0..4 PA_Tier scale (4 = all contact), so the all-contact tier is lifted to 4. Tier 1 keeps meaning physical. */
+  int pt = percent_armor_tier(by, at);
+  return pt >= 2 ? 4 : pt;
+ }
  atk=BtlChar_Get(by);def=BtlChar_Get(at);if(!atk||!def)return 0;
  a=BtlMember_GetActive(atk);d=BtlMember_GetActive(def);if(!a||!d)return 0;
  ap=Port_CharaPowerValue(a->chara,a->costume);dp=Port_CharaPowerValue(d->chara,d->costume);
+ ap=Port_WorldFinalPower(Port_WorldFinalRank(by),ap);dp=Port_WorldFinalPower(Port_WorldFinalRank(at),dp);
+ eap=Port_ActorEffectivePower(by);edp=Port_ActorEffectivePower(at);
+ if(eap>ap)ap=eap;if(edp>dp)dp=edp;
  eraA=Port_StoryActorPower(by,a->chara);eraD=Port_StoryActorPower(at,d->chara);if(eraA>0)ap=eraA;if(eraD>0)dp=eraD;
  {extern int Port_BattleScaleMode(void);int mode=Port_BattleScaleMode();if(mode<2)return 0;}
- return PA_Tier(ap,dp);
+ {
+  int t = PA_Tier(ap, dp);
+  if ((d->chara == 540 || d->chara == 541) && t < 4 && ap <= dp * 2) t++;
+  return t;
+ }
 }
 int Port_Case07PowerTier(int source, int target) {
+    {int tier=Port_DragonPowerTier(source,target);if(tier>=0)return tier;}
     if (Port_PercentArmorActive())
         return percent_armor_tier(source, target);
     extern int Port_BattleScaleMode(void);
@@ -426,15 +473,19 @@ int Port_Case07PowerTier(int source, int target) {
     HitMember *d = BtlMember_GetActive(BtlChar_Get(target));
     if (Port_BattleScaleMode() < 2 || !a || !d)
         return 0;
-    return PA_Tier(Port_CharaPowerValue(a->chara, a->costume),
-                   Port_CharaPowerValue(d->chara, d->costume));
+    {
+        /* Merge note: callers expect upstream's 0..2 scale (2 = all contact); our PA_Tier is 0..4. */
+        int t = PA_Tier(tournament_actor_power(source, a->chara, a->costume),
+                        tournament_actor_power(target, d->chara, d->costume));
+        return t >= 4 ? 2 : t >= 2 ? 1 : 0;
+    }
 }
 
 /* Sequences can suppress flinch handling, but still have an identifiable damage owner. */
 long long Port_CombatPowerGapForProfile(int by, int at, int profile, int costume) {
     extern int Port_BattleScaleMode(void), Port_NetActive(void), BattleReplay_IsActive(void);
     extern int Port_StoryActive(void), Port_ScenarioActive(void);
-    extern long long Port_CharaPowerValue(int, int);
+    extern long long Port_CharaPowerValue(int, int), Port_ActorEffectivePower(int);
     HitChr *attacker, *defender;
     HitMember *a, *d;
     long long attackPower, defensePower;
@@ -450,10 +501,14 @@ long long Port_CombatPowerGapForProfile(int by, int at, int profile, int costume
     d = defender ? BtlMember_GetActive(defender) : NULL;
     if (!a || !d)
         return 0;
-    attackPower = profile>=0 ? Port_CharaPowerValue(profile,costume)
-                             : Port_CharaPowerValue(a->chara,a->costume);
-    defensePower = Port_CharaPowerValue(d->chara, d->costume);
-    return PA_Tier(attackPower, defensePower) == 2 ? defensePower / attackPower : 0;
+    attackPower = tournament_actor_power(by, profile>=0 ? profile : a->chara, profile>=0 ? costume : a->costume);
+    defensePower = tournament_actor_power(at, d->chara, d->costume);
+    {
+        long long eap = Port_ActorEffectivePower(by), edp = Port_ActorEffectivePower(at);
+        if (eap > attackPower) attackPower = eap;
+        if (edp > defensePower) defensePower = edp;
+    }
+    return PA_Tier(attackPower, defensePower) >= 4 ? defensePower / attackPower : 0;
 }
 long long Port_CombatPowerGap(int by,int at){
     return Port_CombatPowerGapForProfile(by,at,-1,0);
@@ -496,9 +551,6 @@ s32 BtlHit_CheckGrab(HitChr *a, HitChr *b) {
     }
     BtlChar_ClearFlag(a, 0x4C);
     BtlChar_ClearFlag(a, 0x4D);
-#ifdef PORT
-    if(Port_PowerArmorTier(a->player,b->player)>=2)return 0;
-#endif
     n = BtlMember_GetActive(b)->costume;
     n = BtlHit_FormIndex(n, BtlMember_GetActiveGauge(b));
     if (BtlParam_GetFlags(b) & (0x1000000 << n)) {
@@ -609,9 +661,6 @@ s32 BtlHit_IsVoid(HitChr *atk, HitChr *def) {
                 return 1;
             }
         }
-        if (behind) {
-            return 1;
-        }
     }
     return 0;
 }
@@ -662,6 +711,14 @@ s32 BtlHit_CheckDodge(HitChr *atk, HitChr *def) {
         free = 0;
         counted = 0;
         paid = 0;
+#ifdef PORT
+        /* Round 27ak: a CPU defender may read this attack and vanish (the window a guard press opens). */
+        {extern int Port_CpuHitDefense(int,int,int);
+         if (def->unk1068 <= 0 && (flags & 1) && BtlHit_GetHitNo(atk) == 0 &&
+             Port_CpuHitDefense(def->player, atk->player, BtlHit_IsFromBehind(atk, def) ? 0x10 : 0)) {
+             def->unk1068 = 2;
+         }}
+#endif
         lvl = def->unk1068;
         half = 0;
         if (flags & 0x4000000) {
@@ -770,6 +827,11 @@ s32 BtlHit_CheckDodge(HitChr *atk, HitChr *def) {
 s32 BtlHit_CheckArmor(HitChr *atk, HitChr *def) {
     s32 ret;
 
+#ifdef PORT
+    if (BtlAtk_GetId(atk) == 0x55 || BtlAtk_GetId(atk) == 0x56) {
+        return 0;
+    }
+#endif
     if (!(BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x200)) {
         return 0;
     }
@@ -800,7 +862,16 @@ s32 BtlHit_CheckGuard(HitChr *atk, HitChr *def, s32 *full) {
         return 0;
     }
     guard = BtlColl_GetGuardKind(def);
-    if (BtlChar_GetObj(atk)->hitNo == 0 && (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) && def->unk1070 > 0) {
+#ifdef PORT
+    /* Round 27ak: a CPU defender may Z-Counter this attack (the one-frame window of UP + RUSH). */
+    {extern int Port_CpuHitDefense(int,int,int);
+     if (def->unk1070 <= 0 && BtlAtk_GetId(atk) != 0x55 && BtlAtk_GetId(atk) != 0x56 && BtlChar_GetObj(atk)->hitNo == 0 &&
+         (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) &&
+         Port_CpuHitDefense(def->player, atk->player, 1 | (BtlHit_IsFromBehind(atk, def) ? 0x10 : 0))) {
+         def->unk1070 = 1;
+     }}
+#endif
+    if (BtlAtk_GetId(atk) != 0x55 && BtlAtk_GetId(atk) != 0x56 && BtlChar_GetObj(atk)->hitNo == 0 && (BtlAnim_GetFlags(BtlAnim_GetId(def)) & 0x31) && def->unk1070 > 0) {
         BtlHit_ApplyGuard(atk, def, 8);
         *full = 0;
         return 1;
@@ -898,10 +969,18 @@ s32 BtlHit_CheckThrowBreak(HitChr *atk, HitChr *def) {
         return 1;
     }
     if ((BtlParam_GetFlags(def) & 0x4000) && (BtlAtk_GetFlags(atk) & 0x4000)) {
-        BtlChar_SetFlag(atk, 0x7A);
-        BtlCharSnd_PlayCommon(def, 0x44);
-        BtlChar_PlayVoice(atk, 0);
-        return 1;
+#ifdef PORT
+        HitMember *am = BtlMember_GetActive(atk);
+        if (am && am->chara == 545) {
+            /* Seven-Three grab copy bypasses throw-armor bit 0x4000. */
+        } else
+#endif
+        {
+            BtlChar_SetFlag(atk, 0x7A);
+            BtlCharSnd_PlayCommon(def, 0x44);
+            BtlChar_PlayVoice(atk, 0);
+            return 1;
+        }
     }
     if (!BtlChar_IsFree(def)) {
         return 0;
@@ -1381,7 +1460,7 @@ static void port_blood_arm(HitChr *atk, s32 react, s32 kind) {
     }
     /* Poder: el que pega tiene que estar a la altura. PA_Tier 1 = el rival nos saca 5x (los fisicos no
        lo mueven), 2 = 50x. En los dos casos, nada de sangre. */
-    if (Port_PowerArmorTier(atk->player, atk->status.target) != 0) {
+    if (Port_PowerArmorTier(atk->player, atk->status.target) >= 2) {
         return;
     }
     /* Hay personajes que no sangran (familia Buu, Baby parasito, robots, gelatinas): ni sangre ni desgaste. */
@@ -1494,7 +1573,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
             }
         }
         lvl -= BtlAtk_GetUnk2C(atk);
-        if (lvl > 0 && (af & 4)) {
+        if (kind != 0x55 && kind != 0x56 && lvl > 0 && (af & 4)) {
             react = 2;
             if (BtlParam_GetFlags(def) & 4) {
                 drain = 1;
@@ -1512,9 +1591,21 @@ void BtlHit_ApplyHit(HitChr *atk) {
         }
     }
     if (react == 1) {
-        BtlChar_SetHeldFlag(atk, 0x5C);
-        return;
+#ifdef PORT
+        if (kind == 0x55 || kind == 0x56) {
+            react = (kind == 0x56) ? 0x16 : 0x14;
+        } else
+#endif
+        {
+            BtlChar_SetHeldFlag(atk, 0x5C);
+            return;
+        }
     }
+#ifdef PORT
+    if ((kind == 0x55 || kind == 0x56) && react != 0x14 && react != 0x16 && react != 0x25) {
+        react = (kind == 0x56) ? 0x16 : 0x14;
+    }
+#endif
     if (react == 0x14) {
         if (BtlParam_GetFlags(atk) & 0x200) {
             react = 0x25;
@@ -1529,7 +1620,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
         launch = 1;
         break;
     default:
-        if (def->unkE18 > 0) {
+        if (kind != 0x55 && kind != 0x56 && def->unkE18 > 0) {
             react = 2;
         }
         break;
@@ -1548,11 +1639,16 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
 #endif
 #ifdef PORT
-    {int tier=Port_PowerArmorTier(atk->player,def->player);
-     if(tier>=2||(tier==1&&PA_Physical(kind,BtlAct_GetCurrent(atk),react))){react=2;launch=0;drain=0;def->react.back=back;}
+    if ((af & 4) && kind != 0x55 && kind != 0x56) {
+     int tier=Port_PowerArmorTier(atk->player,def->player);
+     int phys=PA_Physical(kind,BtlAct_GetCurrent(atk),react);
+     if(tier>=4||(tier>=2&&phys)||(tier==1&&!launch&&phys)){react=2;launch=0;drain=0;def->react.back=back;}
     }
 #endif
     def->react.reaction = react;
+#ifdef PORT
+    pa_knock_note(atk->player, def->player, react);
+#endif
 #ifdef PORT
     Port_GrabRecoil(atk->player, def->player, react, BtlAtk_GetPushOnHit(atk));
 #endif
@@ -1600,6 +1696,10 @@ void BtlHit_ApplyHit(HitChr *atk) {
     }
 #ifdef PORT
     port_blood_arm(atk, react, kind);
+    {
+        extern void Port_SpecialCombatOnHit(void *atk, void *def, s32 kind);
+        Port_SpecialCombatOnHit(atk, def, kind);
+    }
 #endif
     if (af & 0x10000) {
         BtlChar_SetFxBit(atk, 0x25);

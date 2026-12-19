@@ -1327,12 +1327,30 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         {   /* a frame over budget: where the time went and what was created in it */
             extern unsigned gGpuNewTex, gGpuNewTexPixels, gGpuNewPipes;
             extern uint64_t gGpuTexNs, gGpuPipeNs, gGpuEndNs;
-            if (work > 33366700ull && getenv("BT3_GS_VERBOSE") != NULL) {
+            static unsigned slowLines; /* Round 27ap: the first 300 frames over 45 ms are always explained in the log */
+            if (work > 33366700ull && (getenv("BT3_GS_VERBOSE") != NULL || (work > 45000000ull && slowLines++ < 300))) {
                 fprintf(stderr, "slow: frame %u: %.1f ms = game %.1f ms + display list %.1f ms; %u new textures (%u pixels), %u new pipelines\n",
                         sFrame, (double)work / 1e6, (double)(tChain - start) / 1e6, (double)(t - tChain) / 1e6, gGpuNewTex, gGpuNewTexPixels,
                         gGpuNewPipes);
-                fprintf(stderr, "slow:   of the display list time: texture decoding %.1f ms, pipeline creation %.1f ms, submitting the frame %.1f ms\n",
-                        (double)gGpuTexNs / 1e6, (double)gGpuPipeNs / 1e6, (double)gGpuEndNs / 1e6);
+                { extern unsigned GsGpu_TexMb(void);
+                fprintf(stderr, "slow:   of the display list time: texture decoding %.1f ms, pipeline creation %.1f ms, submitting the frame %.1f ms (textures held %u MB)\n",
+                        (double)gGpuTexNs / 1e6, (double)gGpuPipeNs / 1e6, (double)gGpuEndNs / 1e6, GsGpu_TexMb()); }
+                { /* Round 27aq: and of the game's part */
+                    extern unsigned long long gPortProfNs[4], gPortIoBytes, gPortIoBigNs;
+                    extern unsigned gPortProfN[4];
+                    extern char gPortIoBig[96];
+                    fprintf(stderr, "slow:   of the game time: file reads %u (%.1f ms, %llu KB%s%s %.1f ms), CPU tactics %.1f ms, CPU input %.1f ms (%u), ghosts %.1f ms\n",
+                            gPortProfN[0], (double)gPortProfNs[0] / 1e6, gPortIoBytes >> 10, gPortProfN[0] ? "; slowest " : "",
+                            gPortProfN[0] ? gPortIoBig : "", gPortProfN[0] ? (double)gPortIoBigNs / 1e6 : 0.0,
+                            (double)gPortProfNs[1] / 1e6, (double)gPortProfNs[2] / 1e6, gPortProfN[2], (double)gPortProfNs[3] / 1e6);
+                }
+            }
+            {
+                extern unsigned long long gPortProfNs[4], gPortIoBytes, gPortIoBigNs;
+                extern unsigned gPortProfN[4];
+                memset(gPortProfNs, 0, sizeof(gPortProfNs));
+                memset(gPortProfN, 0, sizeof(gPortProfN));
+                gPortIoBytes = gPortIoBigNs = 0;
             }
             /* per second: where the work goes (the game's own code, walking the list, and of that the GPU side) */
             sumGame += tChain - start > waited ? tChain - start - waited : 0;

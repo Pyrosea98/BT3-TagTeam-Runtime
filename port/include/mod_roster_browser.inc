@@ -15,7 +15,7 @@ extern void Port_RosterItemPublish(int,int,int,int,const char*);
 extern int PortA11y_Utf8(char*,int,const u16*);
 static int rb_cell(int cid){int i,j;for(i=0;i<97;i++){if(sMsAuthored[i].id==cid)return i;for(j=0;j<sMsAuthored[i].formCount;j++)if(sMsAuthored[i].form[j]==cid)return i;}return -1;}
 static int rb_owner(int cid){int owner=Port_Beta8SelectFormOwner(cid);return owner>=0?owner:cid;}
-static void rb_read(int cid,int set,u16*out){int cell=rb_cell(cid);memset(out,0,16);if(cell>=0)memcpy(out,gSaveData->custom[cell].item[set],16);else Port_RosterPresetRead(rb_owner(cid),set,out);}
+static void rb_read(int cid,int set,u16*out){int cell=rb_cell(cid),k,j,empty=1;memset(out,0,16);if(cell>=0){memcpy(out,gSaveData->custom[cell].item[set],16);return;}Port_RosterPresetRead(rb_owner(cid),set,out);for(j=0;j<8;j++)if(out[j]){empty=0;break;}if(empty&&set>=0&&set<3&&gSaveData){for(k=0;k<97;k++){for(j=0;j<8;j++)if(gSaveData->custom[k].item[set][j]){memcpy(out,gSaveData->custom[k].item[set],16);return;}}}}
 extern void Port_RosterEditFocus(int);
 extern int Port_PcSaveCommit(const void *);
 extern s32 McCard_Checksum(u32 *,s32,s32);
@@ -143,10 +143,10 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
 #include "kaio_edit_input.inc"
  }else{
   int delta=(repeat&(PAD_LEFT|PAD_LSTICK_LEFT))?-1:(repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))?1:(repeat&(PAD_UP|PAD_LSTICK_UP))?-(v.phase==2?3:MS_COLS):(repeat&(PAD_DOWN|PAD_LSTICK_DOWN))?(v.phase==2?3:MS_COLS):0;
-  if(delta){if(v.phase==2)v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);else v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;Snd_PlaySe(1,0);}
+  if(delta){if(v.phase==2){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);/* Carry the outfit across forms like the main selector does: costume 0 is not selectable for every form. */c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}else{v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;}Snd_PlaySe(1,0);}
   if(v.phase==1&&(pressed&(PAD_L1|PAD_R1))){v.cursor=MS_Move(v.cursor,pressed&PAD_R1?MS_PAGE:-MS_PAGE,v.roster_count);Snd_PlaySe(1,0);}
   if(v.phase==1&&cmd>=2000&&cmd<2000+v.roster_count){v.cursor=cmd-2000;v.costume=0;}
-  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count)v.form_cursor=cmd-3000;
+  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count&&cmd-3000!=v.form_cursor){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=cmd-3000;/* Same outfit carry as the pad path: a stale outfit can be unselectable for the clicked form. */c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
   cid=ms_view_chara(&v);
   if(pressed&(PAD_L2|PAD_R2)){v.costume=ms_next_costume(cid,v.costume,pressed&PAD_R2?1:-1);Snd_PlaySe(1,0);if(v.phase==2)ms_refresh_forms(&v,cid,v.costume,cid);}
   if(pressed&PAD_TRIANGLE){Snd_PlaySe(1,2);if(v.phase==2){v.phase=1;v.form_count=0;}else if(v.slot>0){v.slot--;v.total=count;}else done=1;}

@@ -39,6 +39,8 @@ struct Save{struct{int chara;}rec[1];}save,*gSaveData=&save;
 static int promoted;static int ChrGrid_PromoteAdded(ChrGridCell*out,int cap,ChrGridCell*in,int count){
  (void)in;(void)count;assert(cap==promoted);for(int i=0;i<cap;i++){out[i].id=i%161;out[i].count=0;}return cap;
 }
+int Port_IsBeta25(void){return 0;}
+void Port_Beta25NoteCell(int a, const int *b, int c){(void)a;(void)b;(void)c;}
 struct View{int gridCount,gridOutCount;ChrGridCell *grid;ChrGridCell gridBuf[165];unsigned canary;};
 static struct View entry,bracket,*gEntrySel=&entry,*gBracket=&bracket;
 static void *sPortTournamentGrid,*sPortBracketGrid;static int tag,allocated;

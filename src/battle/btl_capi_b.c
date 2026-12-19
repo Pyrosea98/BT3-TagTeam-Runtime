@@ -591,6 +591,27 @@ s32 BtlCharApi_PickFusionSlot(s32 objId) {
     if (chr == NULL) {
         return 0;
     }
+#ifdef PORT
+    {
+        static s32 sCpuFusionPref[16] = { -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1 };
+        s32 valid[3], vn = 0, idx = objId & 15, prefValid = 0;
+        for (i = 0; i < 3; i++) {
+            cost = BtlParam_GetCostAE(chr, i);
+            if (cost != 0) {
+                valid[vn++] = i;
+                if (i == sCpuFusionPref[idx]) prefValid = 1;
+            }
+        }
+        if (vn >= 2) {
+            if (!prefValid) sCpuFusionPref[idx] = valid[Rand_Range(vn)];
+            cost = BtlParam_GetCostAE(chr, sCpuFusionPref[idx]);
+            if (blast < cost) return -1;
+            i = sCpuFusionPref[idx];
+            sCpuFusionPref[idx] = -1;
+            return i;
+        }
+    }
+#endif
     for (i = 0; i < 3; i++) {
         cost = BtlParam_GetCostAE(chr, i);
         if (cost != 0 && !(blast < cost)) {
@@ -970,8 +991,11 @@ s32 BtlCharApi_GetStunTimer(s32 objId) {
 /* Buttons the open prompt (fighter +0x1594 >= 2) wants, as bits of the fighter's button word: 4 with flag 0xA3, else
    0x08 plus the direction bit 0x10 / 0x20 / 0x40 / 0x80 of the prompt's entry; 0 with flag 0xA2 or no prompt. */
 s32 BtlCharApi_GetPromptButtons(s32 objId) {
+    extern void *BtlChar_GetTable(s32 idx);
     BtlCapiBChr *chr = BtlChar_FindByObjId(objId);
+    BtlCapiBPrompt *prompts;
     BtlCapiBPrompt *p;
+    s32 row;
 
     if (chr == NULL) {
         return 0;
@@ -979,7 +1003,15 @@ s32 BtlCharApi_GetPromptButtons(s32 objId) {
     if (chr->switchPrompt < 2) {
         return 0;
     }
-    p = &gBtlChars->prompts[BtlSuper_GetPromptRowIndex(chr, chr->switchPrompt)];
+    prompts = (BtlCapiBPrompt *)BtlChar_GetTable(5);
+    if (prompts == NULL) {
+        return 0;
+    }
+    row = BtlSuper_GetPromptRowIndex(chr, chr->switchPrompt);
+    if (row < 0 || row >= 19) {
+        return 0;
+    }
+    p = &prompts[row];
     if (BtlChar_TestFlag(chr, 0xA2)) {
         return 0;
     }

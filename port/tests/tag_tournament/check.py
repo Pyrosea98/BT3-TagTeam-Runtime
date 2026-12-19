@@ -29,6 +29,16 @@ void BattleSetup_SetRule(int s,int,int,int,int,int stage,int){split=s;stageRule=
 void BattleSetup_SetMember(int s,int m,int c,int costume,int,int,float,void *items){sides[s].chara[m]=c;sides[s].costume[m]=costume;if(items)memcpy(sides[s].items[m],items,16);}
 void BattleSetup_Finish(){}int Bracket_PickStage(int){return 4;}int Rand_Range(int){return 0;}
 extern "C" int Port_NetActive(){return 0;}
+#include "grand_individual.h"
+extern "C" int PortStages_GrandTournamentIsland(void){return -1;}
+extern "C" int Port_WorldStage(int); /* defined in tag_tournament.cpp; gives the block-scope C++ redeclaration C linkage */
+extern "C" void Port_Dbg3(const char*,int,int,int,int){}
+/* Nightly 20261211: tag_tournament.cpp now draws World venues, seeds from the clock and reads team/power data. */
+extern "C" const char *PortStages_File(int){return "";}
+extern "C" {int gPortExtraStageCount;int gPortExtraStages[128];}
+extern "C" unsigned long long SDL_GetPerformanceCounter(void){return 1;}
+extern "C" int Port_Team(int actor){return actor&1;}
+extern "C" long long Port_CharaPowerValue(int c,int){return 1000+c;}
 extern "C" void Port_TagTourHudState(int,int,int,int){}
 void draft(const TTConfig& config){
  assert(Port_TagTourBegin(&config));

@@ -1,12 +1,13 @@
 #include "../../include/grand_individual.h"
+#define GRAND_IDS 1024 /* all character ids (stock, natives, Beta 2.5, Multiverse, Super Expansion) */
 // The game thread owns the draw. Only the immutable bracket snapshot reaches the renderer.
 enum GrandRound { GrandGroups=0, GrandSemifinal=3, GrandChampionship=4 };
 static struct GrandDraw {
     int count, group, round, winner, eliminated;
     TTFighter entrants[GRAND_GROUP_MAX*(GRAND_GROUP_MAX+1)];
     int qualified[GRAND_GROUP_MAX];
-    int catalog[330], catalogCount, uses[330];
-    long long distances[330];
+    int catalog[GRAND_IDS], catalogCount, uses[GRAND_IDS];
+    long long distances[GRAND_IDS];
     unsigned seed;
 } grand;
 static std::atomic<int> grandCountView{0};
@@ -80,7 +81,7 @@ static unsigned grand_random(unsigned count){
 }
 // Draw a family first, then one eligible form from that family.
 static int grand_pick(const bool *used,const bool *reserved){
-    int forms[330]={}, counts[330]={}, families[330], size=0;
+    int forms[GRAND_IDS]={}, counts[GRAND_IDS]={}, families[GRAND_IDS], size=0;
     long long bestDistance=LLONG_MAX;int bestUses=INT_MAX;
     for(int i=0;i<grand.catalogCount;i++){
         const int id=grand.catalog[i], family=grand_family(id);
@@ -96,7 +97,7 @@ static int grand_pick(const bool *used,const bool *reserved){
     return size?forms[families[grand_random(size)]]:-1;
 }
 static bool grand_fill_group(){
-    bool used[330]={},reserved[330]={};
+    bool used[GRAND_IDS]={},reserved[GRAND_IDS]={};
     const int n=grand.count, offset=grand.group*n;
     for(int i=0;i<grand.group;i++)
         used[grand_family(grand.entrants[grand.qualified[i]].character)]=true;
@@ -113,7 +114,7 @@ static bool grand_fill_group(){
     return true;
 }
 extern "C" void Grand_Seed(const int *catalog,int count,unsigned seed){
-    if(grand.count<2 || !catalog || count<1 || count>330){Grand_Configure(0);return;}
+    if(grand.count<2 || !catalog || count<1 || count>GRAND_IDS){Grand_Configure(0);return;}
     const int guests[3][4]={{55,25,27,23},{14,39,31,23},{2,32,40,16}};
     const int level=state.config.difficulty;
     grand.entrants[0]=state.team[0].fighter[0];
@@ -125,7 +126,7 @@ extern "C" void Grand_Seed(const int *catalog,int count,unsigned seed){
         finalist={};finalist.character=id;
     }
     grand.seed=seed;
-    for(int i=0;i<count;i++)if(catalog[i]>=0 && catalog[i]<330 && catalog[i]!=164){
+    for(int i=0;i<count;i++)if(catalog[i]>=0 && catalog[i]<GRAND_IDS && catalog[i]!=164){
         long long d=tournament_distance(Port_CharaPowerValue(catalog[i],0),level);
         if(d==LLONG_MAX)continue;
         grand.distances[grand.catalogCount]=d;
@@ -153,7 +154,7 @@ extern "C" int Grand_Advance(){
     if(grand.round==GrandSemifinal){
         grand.qualified[0]=grand_id(grand.winner);
         // Keep the semifinal winner and the authored final whenever their families differ.
-        bool used[330]={},fixed[330]={};
+        bool used[GRAND_IDS]={},fixed[GRAND_IDS]={};
         used[grand_family(grand.entrants[grand.qualified[0]].character)]=true;
         for(int slot=1;slot<grand.count;slot++)
             fixed[grand_family(grand.entrants[grand.count*grand.count+slot].character)]=true;

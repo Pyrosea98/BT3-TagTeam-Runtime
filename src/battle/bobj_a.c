@@ -1,4 +1,5 @@
 #ifdef PORT
+#include <stdio.h>
 #include "port_body_contacts.h"
 #endif
 /*
@@ -553,6 +554,10 @@ void BtlObjAnim_ClearNodeRot(BobjAnim *anim, s32 node) {
 
 /* Fills every node's local translation and rotation for the current frame: layer 0, then layer 1 mixed in by
    anim.mix, then the blend from the pose stored by BtlObjAnim_StartBlend (not for node 0). */
+#ifdef PORT
+/* Round 64: a fighter whose model was refused (a damaged entry table, or no file) has no nodes. */
+int Port_ObjNoModel(void *o) { return o == NULL || ((BobjObj *)o)->mdl.nodes == NULL; }
+#endif
 void BtlObjAnim_SamplePose(BobjObj *obj) {
     BobjAnimLayer *layer[2];
     Vec4 pos;
@@ -569,6 +574,9 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
     ap = &obj->anim;
     layer[1] = &obj->anim.layer[1];
     layer[0] = &ap->layer[0];
+#ifdef PORT
+    if (obj->mdl.nodes == NULL) return; /* round 64: refused model (logs: two crashes reading 0xA here) */
+#endif
     if (ap->layer[0].data == NULL) {
 #ifdef PORT
         /* A mod model can omit embedded menu motions. Zeroed joints collapse it into its head. */
@@ -685,6 +693,9 @@ void BtlObjAnim_UpdateEvents(BobjObj *obj) {
     if (data == NULL) {
         return;
     }
+#ifdef PORT
+    if (obj->mdl.nodes == NULL) return; /* round 64: refused model */
+#endif
     events = data->event;
     cur = ap->frame + 1.0f / 60.0f;
     prev = ap->prevFrame + 1.0f / 60.0f;
@@ -851,7 +862,15 @@ typedef struct BobjLayerBuf {
 
 /* Layer 1 becomes layer 0: copies its decoded motion, id and length, and restarts at frame 0. */
 void BtlObjAnim_PromoteLayer(BobjObj *obj) {
-    BobjAnimPlayer *ap = &obj->anim;
+    BobjAnimPlayer *ap;
+
+    if (obj == NULL) {
+        return;
+    }
+    ap = &obj->anim;
+    if (ap->layer[0].data == NULL || ap->layer[1].data == NULL) {
+        return;
+    }
 
     *(BobjLayerBuf *)ap->layer[0].data = *(BobjLayerBuf *)ap->layer[1].data;
     ap->layer[0].id = ap->layer[1].id;
@@ -1204,6 +1223,14 @@ void BtlObjBody_UpdateParts(BobjBody *body) {
     StgAabb_SetEmpty(&body->box);
     StgAabb_SetEmpty(&body->centerBox);
     for (;;) {
+#ifdef PORT
+        if (part->part == NULL) { /* round 43: a node the model does not have (cut-short modded models) */
+            if (part->flags & 1) break;
+            part++;
+            continue;
+        }
+        if (part->bone == NULL) Vec4_Copy(&local, &part->offset); else
+#endif
         Vec3_Sub(&local, &part->offset, &part->bone->origin);
         Mtx_MulVec4(&center, &part->part->mtx, &local);
         Mtx_Copy(&m, &part->part->mtx);
@@ -1256,6 +1283,14 @@ void BtlObjBody_Init(BobjObj *obj) {
         for (;;) {
             bp->part = BtlObj_GetNode(obj, bp->node);
             bp->bone = BtlObj_FindBound(obj, bp->node);
+#ifdef PORT
+            if (bp->part == NULL || bp->bone == NULL) { /* round 43: cut-short model: the root stands in (crash in BtlObjBody_UpdateParts, Basil / Kogu / Rozie vs Kettle) */
+                static int said;
+                if (said < 20) { said++; fprintf(stderr, "bt3: model body part on node %d has no %s: the root node stands in\n", (int)bp->node, bp->part == NULL ? "node" : "bounds record"); }
+                if (bp->part == NULL) bp->part = BtlObj_GetNode(obj, 0);
+                if (bp->bone == NULL) bp->bone = BtlObj_FindBound(obj, 0);
+            }
+#endif
             if (bp->flags & 1) {
                 break;
             }
@@ -1371,6 +1406,10 @@ void BtlObjHit_BuildVolumes(BobjObj *obj) {
     for (i = 0; i < BOBJ_ATK_NODE_MAX; i++) {
         if ((1 << i) & hit->nodeMask) {
             part = BtlObj_GetNodeByCode(obj, i);
+#ifdef PORT
+            if (part == NULL) part = BtlObj_GetNode(obj, 0); /* round 43: an attack node the model lacks: from the root (crash in BtlObjHit_BuildVolumes, Vados / Rumsshi / Mule) */
+            if (part == NULL) continue;
+#endif
             if (hit->sphere == 1) {
                 offset.x = hit->x;
                 offset.y = hit->y;
@@ -1553,6 +1592,7 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
     BobjPart *part;
     s32 done;
 #ifdef PORT
+    if (bone == NULL) return; /* round 64: refused model */
     st_restore_body_pose(obj);
     st_restore_still_body_pose(obj);
 #endif
@@ -2484,6 +2524,21 @@ s32 BtlObj_GetEyeFrame(BObj *obj) {
 void *BObjFile_GetEntry(BObjFile *file, s32 n) {
     u32 *buf = file->buf;
 
+#ifdef PORT
+    /* Round 34: a damaged mod model whose table points past its own file (the auto battles' crash in
+       Res_RelocateOffsets): the entry is left out and said once, instead of reading outside the file. */
+    if (file->size > 0 && (u32)(n + 2) * 4u <= (u32)file->size && buf[n + 1] != buf[n] && (buf[n] >> 2 << 2) >= (u32)file->size) {
+        extern void Port_ModelEntryBad(int id, int entry, unsigned off, int size); /* port/src/headless.c */
+        static int said[16], saidN;
+        int k, seen = 0;
+        for (k = 0; k < saidN; k++) seen |= said[k] == file->id;
+        if (!seen) {
+            if (saidN < 16) said[saidN++] = file->id;
+            Port_ModelEntryBad(file->id, n, buf[n], file->size);
+        }
+        return NULL;
+    }
+#endif
     if (buf[n + 1] != buf[n]) {
         return (u8 *)buf + (buf[n] >> 2 << 2);
     }
@@ -3485,4 +3540,8 @@ void Port_StoryKneelUpper(void*raw,int capture){
   if(capture){pose[n]=p->rot;valid|=1u<<n;}else if(valid&(1u<<n))p->rot=pose[n];}
  if(!capture)BtlObjPose_CalcMatrices(o);
 }
+#endif
+
+#ifdef PORT
+#include "mod_ragdoll.inc" /* physical hit reactions, drawing only */
 #endif

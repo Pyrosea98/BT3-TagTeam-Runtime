@@ -41,6 +41,47 @@ extern BtlFlagRoster *gBtlChars;
 #ifdef PORT
 extern void *BtlMember_GetActive(void*);
 #include "mod_gogetto_voice.h"
+/* The stock character whose streamed lines fighter `actor` speaks: from its LOGICAL id (the active member, as
+   GV_StreamDonor does) through Port_StreamVoiceDonor (plat_beta8.c), never the model-derived object id, which
+   for added fighters addresses another character's lines or other data. 0x56 (the body-swap voice) is kept.
+   Online: both copies run this same mapping, so the stream (and the length the match counts) stays identical;
+   a copy without this change would play other lines than one with it. */
+s32 Port_StreamVoiceForActor(s32 actor, s32 objChara) {
+    extern int Port_StreamVoiceDonor(int logical);
+    s32 logical = objChara;
+    if (objChara == 0x56) {
+        return objChara;
+    }
+    if (actor >= 0 && actor < BtlChar_GetCount()) {
+        BtlFlagChr *chr = BtlChar_Get(actor);
+        int *member = chr != NULL ? (int *)BtlMember_GetActive(chr) : NULL;
+        if (member != NULL && member[0] >= 0) {
+            logical = member[0];
+        }
+    }
+    {
+        extern int Port_IsBeta25(void);
+        s32 gv = GV_StreamDonor(logical, -1);
+        if (gv >= 0) {
+            return gv;
+        }
+        if (Port_IsBeta25()) {
+            return objChara; /* (2.5 mode: unchanged, the donor table is Beta 8's) */
+        }
+    }
+    return Port_StreamVoiceDonor(logical);
+}
+/* The fighter's LOGICAL id (active member), or `objChara` when there is none. */
+s32 Port_LogicalCharaForActor(s32 actor, s32 objChara) {
+    if (actor >= 0 && actor < BtlChar_GetCount()) {
+        BtlFlagChr *chr = BtlChar_Get(actor);
+        int *member = chr != NULL ? (int *)BtlMember_GetActive(chr) : NULL;
+        if (member != NULL && member[0] >= 0) {
+            return member[0];
+        }
+    }
+    return objChara;
+}
 #endif
 /* Sample bank of request kinds 0..3; none for the rest. Defined here: this object's first rodata. */
 const s32 gBtlSndBankMask[8] = { 4, 8, 0x10, 0x20, -1, -1, -1, -1 };
@@ -288,7 +329,7 @@ void BtlCharSnd_PlayRequests(void) {
         case 6:
             BtlCharSnd_CalcVolPan(&req->pos, &vol, &pan, req->p.near, req->p.far);
 #ifdef PORT
-            {int*member=BtlMember_GetActive(chr);if(member)chara=GV_StreamDonor(member[0],chara);}
+            chara = Port_StreamVoiceForActor(owner, chara); /* (logical id -> stock stream donor; GV_StreamDonor inside) */
 #endif
             Voice_PlayCharaEx(owner, chara, req->p.id, vol, pan);
             break;

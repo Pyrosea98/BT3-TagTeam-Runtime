@@ -142,6 +142,16 @@ void BtlObjDraw_Draw(void) {
     if (BtlObjVis_TestFlags(BTL_OBJ_FLAG_VISIBLE)) {
         Gfx_ClearScreen(0xFFFFFF, 0xFF000000);
         BtlObjLight_FindRes0();
+#ifdef PORT
+        { /* physical hit reactions: the drawn pose only, put back below (port/include/mod_ragdoll.inc) */
+            extern void Port_RagdollFrame(void), Port_RagdollApply(void *obj);
+            void *n_;
+            Port_RagdollFrame();
+            for (n_ = List_GetHead(BtlObj_GetUsedList()); n_ != NULL; n_ = List_GetNext(n_)) {
+                Port_RagdollApply((u8 *)n_ + 0x10);
+            }
+        }
+#endif
         BtlObjDraw_DrawLists(count);
         BtlObj_BeginDraw();
         if (BtlObjVis_TestFlags(BTL_OBJ_FLAG_FADE)) {
@@ -149,5 +159,8 @@ void BtlObjDraw_Draw(void) {
         }
         BtlObjDraw_DrawShadows(count);
         BtlObjDraw_End();
+#ifdef PORT
+        { extern void Port_RagdollRestore(void); Port_RagdollRestore(); }
+#endif
     }
 }

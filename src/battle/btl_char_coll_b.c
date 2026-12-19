@@ -1428,7 +1428,13 @@ static int port_big_accept(s32 objId,BtlCollHit *hit,int wantedTier,int owner) {
     if(!chr||owner<0||owner>=16)return 0;
     if(!BtlChar_TestFlag(chr,0x52)||!BtlChar_IsFree(chr))return 0;
     if(!Port_BigDeflectMatch(chr->side,owner))return 0;
-    if(Port_PowerArmorTier(owner,chr->side)!=wantedTier)return 0;
+    {   /* Merge note: percent armor's all-contact tier comes back as 4 (see Port_PowerArmorTier); it is the
+           upstream tier 2 here. */
+        extern int Port_PercentArmorActive(void);
+        int tier=Port_PowerArmorTier(owner,chr->side);
+        if(Port_PercentArmorActive()&&tier==4)tier=2;
+        if(tier!=wantedTier)return 0;
+    }
     if(BtlColl_IsFacing(chr,BtlColl_GetHitDir(chr,hit,NULL)))return 0;
     if(!BtlMember_HasBlast(chr,300000))return 0;
     len=Vec3_Length(&hit->vel);
@@ -1676,6 +1682,12 @@ s32 BtlColl_TryAbsorb(s32 objId, BtlCollHit *hit) {
             BtlMember_AddMaxPower(chr, amount * 30000 / 100000);
         }
     }
+#ifdef PORT
+    {
+        extern void Port_MoroOnBeamAbsorb(void *defChr, void *atkChr, int kiAmount, int isBlast);
+        Port_MoroOnBeamAbsorb(chr, (hit->owner != NULL) ? BtlChar_Get(hit->owner->side) : NULL, amount, hit->type == BTL_HIT_BLAST);
+    }
+#endif
     BtlChar_SetFxBit(chr, 0x37);
     if (alt) {
         BtlChar_SetFlag(chr, 0x6B);

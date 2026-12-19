@@ -1,3 +1,5 @@
+#ifndef MOD_BIG_BEAM_PROBE_INC
+#define MOD_BIG_BEAM_PROBE_INC
 /* Prepared-state private test only. Stock/ki are seeded; character power
  * labels and normal combat tables are never changed by this fixture. */
 #include <stdlib.h>
@@ -6,7 +8,7 @@ void Port_BigBeamFixtureSetup(int defender,int attacker,int slot){
     extern int Port_BeamFixtureMode(void);
     const char *outfit=getenv("BT3_COSTUME");
     int costume=outfit?atoi(outfit):0;
-    if(defender<0||defender>329||attacker<0||attacker>329||slot<2||slot>4)return;
+    if(defender<0||defender>1023||attacker<0||attacker>1023||slot<2||slot>4)return; /* mod roster ids extend to 1024 */
     if(costume<0||costume>7)return;
     Battle_ClearWork();BattleSetup_SetRule(0,Port_BeamFixtureMode(),8,0,7,1,0);
     BattleSetup_SetSide(0,1,0,1,1,1,0,NULL);
@@ -51,3 +53,4 @@ static void big_beam_fixture_tick(void){
        Port_Dbg3("beam fixture health change frame/defender/attacker/stock",gGsFrame,d->health,a->health,d->blast);
      }}
 }
+#endif

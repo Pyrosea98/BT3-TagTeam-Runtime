@@ -18,7 +18,7 @@ extern void Port_StateTouch(void *p, unsigned long n); /* gs/state.c */
 
 extern const char *Port_FileRoot(void); /* plat_file.c: BT3_DATA or "gamedata" */
 
-enum { SLOTS = 32 };
+enum { SLOTS = 256 };
 static struct { char rel[128]; FILE *fp; long size; unsigned long used; } sSlot[SLOTS];
 static unsigned long sClock;
 static volatile int sLock;
@@ -100,6 +100,14 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
     }
     if (fp == NULL) {
         snprintf(path, n, "%s/%s", Port_FileRoot(), rel);
+        fp = fopen(path, "rb");
+    }
+    if (fp == NULL && strncmp(rel, "pak3us4/", 8) == 0) {
+        snprintf(path, n, "%s/dlc/%s", Port_FileRoot(), rel + 8);
+        fp = fopen(path, "rb");
+    }
+    if (fp == NULL && strncmp(rel, "dlc/", 4) == 0) {
+        snprintf(path, n, "%s/pak3us4/%s", Port_FileRoot(), rel + 4);
         fp = fopen(path, "rb");
     }
     return fp;

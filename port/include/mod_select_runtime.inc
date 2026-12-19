@@ -34,6 +34,7 @@ int Port_ModSelectCommit(const MsView *v){
 int Port_ModSelectPlanCount(void){return sMsReady&&Port_ModSelectEnabled()?sMsPlan.total:0;}
 int Port_ModSelectItems(int actor,unsigned short *out){MsPick p;int i;if(!out||!Port_ModSelectPlan(&p,actor))return 0;for(i=0;i<8;i++)out[i]=(unsigned short)p.items[i];return 1;}
 int Port_ModSelectPlan(MsPick *out,int actor){int slot;if(!out||!Port_ModSelectPlanCount())return 0;slot=MS_RootSlot(&sMsPlan,actor);if(slot<0)return 0;*out=sMsPlan.pick[slot];return 1;}
+static void lg_setup(void); /* mod_lychee_ghosts.inc: Raichi's ghosts fill his team's free slots */
 static int ms_fight_setup(int mode,int replay,int script){
  int i,stage,bgm;MsPick p;
  if(!Port_ModSelectPlanCount()||replay||script||((mode!=0)&&(mode!=6||sMsPlan.mode!=3)))return 0;
@@ -53,6 +54,7 @@ static int ms_fight_setup(int mode,int replay,int script){
   if(bgm>=0)Battle_SetBgm(bgm);
   if(stage>=0||bgm>=0)fprintf(stderr,"bt3: scenario rules route stage=%d bgm=%d\n",stage,bgm);
  }
+ lg_setup();
  sMsFight=1;sLast=EXTRA_IN;fight_log();return 1;
 }
 

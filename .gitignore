@@ -36,3 +36,6 @@ port/build_release/
 /stages/
 /songs/
 /textures/
+
+# Local timestamped backups (keep them outside the repo)
+*.bak_*

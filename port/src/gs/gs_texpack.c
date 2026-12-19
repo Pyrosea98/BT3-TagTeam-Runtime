@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #define XXH_INLINE_ALL
 #include "../../third_party/xxhash/xxhash.h"
 #include "gs_internal.h"
@@ -41,7 +44,11 @@ static uint32_t bucket_of(uint64_t tex, uint64_t clut, uint32_t bits) {
 }
 
 static const char *find(uint64_t tex, uint64_t clut, uint32_t bits, int pal) {
-    uint32_t h = bucket_of(tex, clut, bits) & (sBuckets - 1);
+    uint32_t h;
+    if (sCount == 0) {
+        return NULL; /* dumping with no pack */
+    }
+    h = bucket_of(tex, clut, bits) & (sBuckets - 1);
     while (sBucket[h] != 0) {
         const Entry *e = &sEntries[sBucket[h] - 1];
         if (e->tex == tex && e->clut == clut && e->bits == bits && e->pal == pal) {
@@ -50,6 +57,173 @@ static const char *find(uint64_t tex, uint64_t clut, uint32_t bits, int pal) {
         h = (h + 1) & (sBuckets - 1);
     }
     return NULL;
+}
+
+static char sLastName[64];
+extern int Port_Setting(const char *name, int def);
+int TexPack_Dumping(void) { return getenv("BT3_TEX_DUMP") != NULL || Port_Setting("texture_dump", 0) != 0; }
+const char *TexPack_LastName(void) { return sLastName; }
+/* Automatic HD for the textures no pack has (the added characters): the fighters' textures without a replacement
+   are written to textures_dump/pending while playing; when the game closes they move to textures_dump/work and the
+   AI upscaler next to the game (upscaler/realesrgan-ncnn-vulkan.exe, Real-ESRGAN anime model, 4x) is started
+   without a window and at low priority, writing textures/AutoHD; the next start loads them as part of the pack.
+   Setting texture_hd_auto (default on; it does nothing without the upscaler). */
+#define AUTOHD_EXE "upscaler/realesrgan-ncnn-vulkan.exe"
+static int sAuto = -1;
+static uint64_t sSeen[4096]; /* names already written or found on disk this session (hash, open addressing) */
+static int seen_add(const char *name) {
+    uint64_t h = XXH3_64bits(name, strlen(name)) | 1;
+    uint32_t i = (uint32_t)h & 4095, n;
+    for (n = 0; n < 4096; n++, i = (i + 1) & 4095) {
+        if (sSeen[i] == h) { return 0; }
+        if (sSeen[i] == 0) { sSeen[i] = h; return 1; }
+    }
+    return 0; /* full: write nothing more this session */
+}
+static int path_exists(const char *path) {
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path, &info);
+}
+int TexPack_AutoHD(void) {
+    if (sAuto < 0) {
+        sAuto = Port_Setting("texture_hd_auto", 1) != 0 && path_exists(AUTOHD_EXE);
+    }
+    return sAuto;
+}
+/* Round 27an: the PNGs are written by a worker thread, not inside the frame that met the texture (a fight met ~350
+   new fighter textures, each one a PNG encode in the middle of a frame). A file is written beside the folder and
+   renamed into it, so the upscaler never sees half a file. A full queue (256) writes in place, as before. */
+typedef struct {char file[160];uint32_t *px;uint32_t w,h;} TpDumpJob;
+#define TP_DUMP_Q 256
+static TpDumpJob sDq[TP_DUMP_Q];static int sDqHead,sDqTail,sDqState;static SDL_Mutex *sDqLock;static SDL_Condition *sDqWake;
+static SDL_AtomicInt sDqBusy;
+static void dump_write(const char *file,uint32_t *px,uint32_t w,uint32_t h){
+    char tmp[200];SDL_Surface *surface=SDL_CreateSurfaceFrom((int)w,(int)h,SDL_PIXELFORMAT_RGBA32,(void *)px,(int)w*4);
+    if(surface==NULL)return;
+    snprintf(tmp,sizeof(tmp),"textures_dump/%s.tmp",file+sizeof("textures_dump/pending/")-1);
+    if(SDL_SavePNG(surface,tmp)){if(!SDL_RenamePath(tmp,file))SDL_RemovePath(tmp);}
+    SDL_DestroySurface(surface);}
+static int SDLCALL dump_worker(void *unused){
+    (void)unused;
+    for(;;){TpDumpJob j;
+        SDL_LockMutex(sDqLock);while(sDqHead==sDqTail)SDL_WaitCondition(sDqWake,sDqLock);
+        j=sDq[sDqTail];sDqTail=(sDqTail+1)%TP_DUMP_Q;SDL_UnlockMutex(sDqLock);
+        dump_write(j.file,j.px,j.w,j.h);free(j.px);SDL_AddAtomicInt(&sDqBusy,-1);}
+    return 0;}
+static int dump_queue(const char *file,const uint32_t *rgba,uint32_t w,uint32_t h){
+    uint32_t *px;int next;
+    if(sDqState==0){sDqLock=SDL_CreateMutex();sDqWake=SDL_CreateCondition();
+        sDqState=(sDqLock&&sDqWake&&SDL_CreateThread(dump_worker,"bt3-texdump",NULL))?1:-1;}
+    if(sDqState<0)return 0;
+    px=malloc((size_t)w*h*4);if(px==NULL)return 0;memcpy(px,rgba,(size_t)w*h*4);
+    SDL_LockMutex(sDqLock);next=(sDqHead+1)%TP_DUMP_Q;
+    if(next==sDqTail){SDL_UnlockMutex(sDqLock);free(px);return 0;}
+    snprintf(sDq[sDqHead].file,sizeof(sDq[sDqHead].file),"%s",file);sDq[sDqHead].px=px;sDq[sDqHead].w=w;sDq[sDqHead].h=h;sDqHead=next;
+    SDL_AddAtomicInt(&sDqBusy,1);SDL_SignalCondition(sDqWake);SDL_UnlockMutex(sDqLock);return 1;}
+/* At exit, before the files are handed to the upscaler: up to 3 s for the queue to empty. */
+static void dump_flush(void){int n;for(n=0;n<300&&sDqState>0&&SDL_GetAtomicInt(&sDqBusy)>0;n++)SDL_Delay(10);}
+/* Writes textures_dump/pending/<name>.png once (not when it is waiting or already upscaled). The pixels are the GS's
+   own (alpha 0x80 = opaque), the form a pack's replacements take too. */
+void TexPack_Dump(const uint32_t *rgba, uint32_t w, uint32_t h) {
+    char file[160];
+    SDL_Surface *surface;
+    if (sLastName[0] == '\0' || rgba == NULL || w < 8 || h < 8 || !seen_add(sLastName)) {
+        return;
+    }
+    snprintf(file, sizeof(file), "textures/AutoHD/%s.png", sLastName);
+    if (path_exists(file)) { return; }
+    snprintf(file, sizeof(file), "textures_dump/work/%s.png", sLastName);
+    if (path_exists(file)) { return; }
+    snprintf(file, sizeof(file), "textures_dump/pending/%s.png", sLastName);
+    if (path_exists(file)) { return; }
+    SDL_CreateDirectory("textures_dump/pending");
+    if (dump_queue(file, rgba, w, h)) { return; }
+    surface = SDL_CreateSurfaceFrom((int)w, (int)h, SDL_PIXELFORMAT_RGBA32, (void *)rgba, (int)w * 4);
+    if (surface != NULL) {
+        SDL_SavePNG(surface, file);
+        SDL_DestroySurface(surface);
+    }
+}
+static SDL_EnumerationResult SDLCALL autohd_tidy(void *data, const char *dir, const char *name) {
+    char done[300], file[300];
+    (void)data;
+    (void)dir;
+    snprintf(file, sizeof(file), "textures_dump/work/%s", name);
+    snprintf(done, sizeof(done), "textures/AutoHD/%s", name);
+    if (path_exists(done)) {
+        SDL_RemovePath(file); /* upscaled: the source is no longer needed */
+    }
+    return SDL_ENUM_CONTINUE;
+}
+static SDL_EnumerationResult SDLCALL autohd_move(void *data, const char *dir, const char *name) {
+    char from[300], to[300];
+    (void)dir;
+    snprintf(from, sizeof(from), "textures_dump/pending/%s", name);
+    snprintf(to, sizeof(to), "textures_dump/work/%s", name);
+    if (SDL_RenamePath(from, to)) {
+        ++*(int *)data;
+    }
+    return SDL_ENUM_CONTINUE;
+}
+static SDL_EnumerationResult SDLCALL autohd_count(void *data, const char *dir, const char *name) {
+    (void)dir;
+    (void)name;
+    ++*(int *)data;
+    return SDL_ENUM_CONTINUE;
+}
+static void autohd_run(void) {
+    int moved = 0, waiting = 0;
+    if (!TexPack_AutoHD()) {
+        return;
+    }
+    dump_flush();
+#ifdef _WIN32
+    /* The updater script next to the upscaler (scripts/roster_hd/actualizar_hd.ps1) does this and more: it also
+       makes HD the textures of game files added or changed since its last run (a new character). */
+    if (path_exists("upscaler/actualizar_hd.ps1")) {
+        char cmd[300] = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden "
+                        "-File \"upscaler\\actualizar_hd.ps1\"";
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        memset(&si, 0, sizeof(si));
+        si.cb = sizeof(si);
+        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            fprintf(stderr, "texpack: HD updater started\n");
+            return;
+        }
+    }
+#endif
+    SDL_CreateDirectory("textures_dump/work");
+    SDL_EnumerateDirectory("textures_dump/pending", autohd_move, &moved);
+    SDL_EnumerateDirectory("textures_dump/work", autohd_count, &waiting);
+    if (waiting == 0) {
+        return;
+    }
+    SDL_CreateDirectory("textures/AutoHD");
+#ifdef _WIN32
+    {
+        char cmd[512] = "\"upscaler\\realesrgan-ncnn-vulkan.exe\" -i \"textures_dump\\work\" -o \"textures\\AutoHD\" "
+                        "-n realesrgan-x4plus-anime -s 4 -f png -m \"upscaler\\models\"";
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        memset(&si, 0, sizeof(si));
+        si.cb = sizeof(si);
+        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            fprintf(stderr, "texpack: auto HD started for %d new textures (%d moved this session)\n", waiting, moved);
+        }
+    }
+#endif
+}
+static void autohd_init(void) {
+    if (!TexPack_AutoHD()) {
+        return;
+    }
+    SDL_EnumerateDirectory("textures_dump/work", autohd_tidy, NULL);
+    atexit(autohd_run);
 }
 
 /* "1dd4c76113969303-56e3d4469d2ad392-00005e54.dds" */
@@ -121,6 +295,7 @@ void TexPack_Init(void) {
 
     if (root[0] == '\0' || !SDL_GetPathInfo(root, &info) || info.type != SDL_PATHTYPE_DIRECTORY) {
         free(dir);
+        autohd_init(); /* no pack yet: the automatic HD can still make one */
         return;
     }
     strcpy(dir, root);
@@ -129,6 +304,7 @@ void TexPack_Init(void) {
     }
     SDL_EnumerateDirectory(dir, walk, NULL);
     free(dir);
+    autohd_init();
     if (sCount == 0) {
         return;
     }
@@ -161,7 +337,8 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
     int pal = psm == 0x13 || psm == 0x14;
 
     *maxAlpha = 255;
-    if (sCount == 0) {
+    sLastName[0] = '\0';
+    if (sCount == 0 && !TexPack_Dumping() && !TexPack_AutoHD()) {
         return NULL;
     }
     if (psm == 0x13) { bw = 16; bh = 16; }
@@ -197,7 +374,11 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
     while ((1u << hl) < th) { hl++; }
     bits = psm | wl << 6 | hl << 10 | (tcc & 1) << 14;
     if (!pal) {
-        return find(tex, 0, bits, 0);
+        snprintf(sLastName, sizeof(sLastName), "%016llx-%08x", (unsigned long long)tex, bits);
+        {
+            const char *path = find(tex, 0, bits, 0);
+            return path != NULL ? path : find(tex, 0, bits | 1u << 14, 0); /* the roster's own: TCC set */
+        }
     }
     if (cpsm != 0) {
         return NULL; /* 16-bit palettes are expanded with TEXA there: not seen in this game */
@@ -217,9 +398,21 @@ const char *TexPack_Lookup(uint32_t tbp, uint32_t tbw, uint32_t psm, uint32_t tw
                 *maxAlpha = clut[i] >> 24;
             }
         }
+        snprintf(sLastName, sizeof(sLastName), "%016llx-%016llx-%08x", (unsigned long long)tex,
+                 (unsigned long long)XXH3_64bits(&clut[lo], (hi - lo + 1) * 4), bits);
         path = find(tex, XXH3_64bits(&clut[lo], (hi - lo + 1) * 4), bits, 1);
         if (path == NULL) {
             path = find(tex, XXH3_64bits(clut, count * 4), bits, 1);
+        }
+        if (path == NULL) {
+            /* The roster's own HD textures (scripts/make_roster_hd.py) are named with the palette's alpha cleared
+               and TCC set: the game gives each fighter's palette an alpha of its own every frame (the dimming
+               pass of ObjDraw_AddClutPass), which the files cannot know. */
+            uint32_t norm[256];
+            for (i = lo; i <= hi; i++) {
+                norm[i] = clut[i] & 0xFFFFFFu;
+            }
+            path = find(tex, XXH3_64bits(&norm[lo], (hi - lo + 1) * 4), bits | 1u << 14, 1);
         }
         if (getenv("BT3_TEX_LOG") != NULL) { /* which textures a pack has and which it has not, by the name it would need */
             fprintf(stderr, "texpack: %s %ux%u %u-bit %llx-%llx-%08x%s%s\n", path != NULL ? "found  " : "missing", tw, th, psm == 0x13 ? 8u : 4u,
@@ -291,7 +484,125 @@ static int load_png(const char *path, TexPackImage *img) {
     return 1;
 }
 
+static int tp_load_disk(const char *path, TexPackImage *img);
+/* Round 27aq: replacements over texture_hd_max_size pixels a side (default 512; 0 = no limit) keep only their levels
+   from that size down. AutoHD makes every fighter texture 4x (a 256 one: 1024 x 1024, 5.6 MB with its levels),
+   which filled the video memory; 2x still looks HD at this game's resolution and takes a quarter of it. */
+static void tp_cap(TexPackImage *img){
+    static int maxSide=-1;int skip=0,l;uint32_t total=0;uint8_t *f;
+    if(maxSide<0){maxSide=Port_Setting("texture_hd_max_size",512);if(maxSide<0)maxSide=0;}
+    if(maxSide==0||img->file==NULL)return;
+    while(skip+1<img->levels&&((img->w>>skip)>(uint32_t)maxSide||(img->h>>skip)>(uint32_t)maxSide))skip++;
+    if(skip==0)return;
+    for(l=skip;l<img->levels;l++)total+=img->bytes[l];
+    f=SDL_malloc(total?total:1);if(f==NULL)return;
+    total=0;for(l=skip;l<img->levels;l++){memcpy(f+total,img->data[l],img->bytes[l]);img->data[l-skip]=f+total;img->bytes[l-skip]=img->bytes[l];total+=img->bytes[l];}
+    for(l=img->levels-skip;l<img->levels;l++){img->data[l]=NULL;img->bytes[l]=0;}
+    SDL_free(img->file);img->file=f;img->w=img->w>>skip?img->w>>skip:1;img->h=img->h>>skip?img->h>>skip:1;img->levels-=skip;}
+/* Round 27an: decoded replacements kept in memory (setting texture_hd_cache_mb, default 1024; 0 = off; the least
+   recently used goes first). The renderer's texture cache drops what was not drawn for 2 s, and each return of such
+   a texture (a strong hit's sparks, a form's model, a portrait) read and decoded its file again inside that frame:
+   the slowdowns on strong hits. A cached image is lent: img->file stays NULL, so TexPack_Free leaves it alone, and
+   nothing is dropped from the cache before the renderer has copied it (it copies right after the load). */
+#define TP_CACHE_N 4096
+typedef struct {uint64_t key;uint8_t *file;size_t size,off[TEXPACK_MAX_LEVELS];uint32_t w,h,bytes[TEXPACK_MAX_LEVELS],last;int format,levels;} TpCache;
+#define sClockAge(t) (sTpcClock-(t))
+static TpCache sTpc[TP_CACHE_N];static size_t sTpcBytes;static uint32_t sTpcClock;static int sTpcMb=-1;static unsigned sTpcHits,sTpcMiss;
+static void tpc_drop(TpCache *e){SDL_free(e->file);sTpcBytes-=e->size;memset(e,0,sizeof(*e));}
+static void tpc_lend(TpCache *e,TexPackImage *img){int l;memset(img,0,sizeof(*img));img->w=e->w;img->h=e->h;img->format=e->format;img->levels=e->levels;
+    for(l=0;l<e->levels;l++){img->data[l]=e->file+e->off[l];img->bytes[l]=e->bytes[l];}e->last=++sTpcClock;}
 int TexPack_Load(const char *path, TexPackImage *img) {
+    uint64_t key;size_t sz,cap;int i,slot=-1,l;
+    if(sTpcMb<0){int ram=SDL_GetSystemRAM(),def=ram>0?ram/8:1024;if(def>3072)def=3072;if(def<512)def=512; /* Round 27ap: 1 GB filled in one fight */
+        sTpcMb=Port_Setting("texture_hd_cache_mb",def);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}
+    if(sTpcMb==0){if(!tp_load_disk(path,img))return 0;tp_cap(img);return 1;}
+    key=XXH3_64bits(path,strlen(path))|1;
+    for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key){tpc_lend(&sTpc[i],img);sTpcHits++;return 1;}
+    if(!tp_load_disk(path,img))return 0;
+    tp_cap(img);
+    sTpcMiss++;
+    if((sTpcMiss&255)==0)fprintf(stderr,"texpack: memory cache %u MB, %u hits, %u decoded\n",(unsigned)(sTpcBytes>>20),sTpcHits,sTpcMiss);
+    if(img->file==NULL||img->levels<=0)return 1;
+    sz=(size_t)(img->data[img->levels-1]-img->file)+img->bytes[img->levels-1];cap=(size_t)sTpcMb<<20;
+    if(sz>cap/4)return 1;
+    for(;;){int lru=-1;uint32_t age=0;
+        if(sTpcBytes+sz<=cap){for(i=0;i<TP_CACHE_N&&slot<0;i++)if(!sTpc[i].key)slot=i;if(slot>=0)break;}
+        for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key&&(lru<0||sClockAge(sTpc[i].last)>age)){lru=i;age=sClockAge(sTpc[i].last);}
+        if(lru<0)return 1;tpc_drop(&sTpc[lru]);}
+    {TpCache *e=&sTpc[slot];e->key=key;e->file=img->file;e->size=sz;e->w=img->w;e->h=img->h;e->format=img->format;e->levels=img->levels;
+     for(l=0;l<img->levels;l++){e->off[l]=(size_t)(img->data[l]-img->file);e->bytes[l]=img->bytes[l];}
+     sTpcBytes+=sz;tpc_lend(e,img);}
+    return 1;
+}
+/* ---- Round 27ar: decoding replacements on a worker thread ----------------------------------------------------
+   A replacement met for the first time was read and decoded inside the frame that drew it (21 ms a slow frame in the
+   last log, up to 150 ms for a fighter's set). Now the frame draws the original and a worker decodes the file; the
+   finished images are taken into the memory cache on the main thread (TexPack_AsyncGen), so the cache and the images
+   it lends are only ever touched there. Setting texture_hd_async (1; 0 = decode in the frame as before). */
+#define TP_AQ 256
+typedef struct {uint64_t key;char path[520];} TpReq;
+typedef struct {uint64_t key;TexPackImage img;int ok;} TpDone;
+static TpReq sAqReq[TP_AQ];static TpDone sAqDone[TP_AQ];static int sAqRh,sAqRt,sAqDh,sAqDt,sAqState;
+static uint64_t sAqFly[TP_AQ],sAqBad[TP_AQ];static int sAqBadN;static unsigned sAqGen;
+static SDL_Mutex *sAqLock;static SDL_Condition *sAqWake;
+static void tpc_init(void){if(sTpcMb<0){int ram=SDL_GetSystemRAM(),def=ram>0?ram/8:1024;if(def>3072)def=3072;if(def<512)def=512;
+    sTpcMb=Port_Setting("texture_hd_cache_mb",def);if(sTpcMb<0)sTpcMb=0;if(sTpcMb>8192)sTpcMb=8192;}}
+/* keeps img (the cache owns its file from now on) or frees it */
+static void tpc_put(uint64_t key,TexPackImage *img){size_t sz,cap=(size_t)sTpcMb<<20;int i,slot=-1,l;
+    if(img->file==NULL||img->levels<=0){SDL_free(img->file);return;}
+    sz=(size_t)(img->data[img->levels-1]-img->file)+img->bytes[img->levels-1];
+    if(sz>cap/4){SDL_free(img->file);return;}
+    for(;;){int lru=-1;uint32_t age=0;
+        if(sTpcBytes+sz<=cap){for(i=0;i<TP_CACHE_N&&slot<0;i++)if(!sTpc[i].key)slot=i;if(slot>=0)break;}
+        for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key&&(lru<0||sClockAge(sTpc[i].last)>age)){lru=i;age=sClockAge(sTpc[i].last);}
+        if(lru<0){SDL_free(img->file);return;}tpc_drop(&sTpc[lru]);}
+    {TpCache *e=&sTpc[slot];e->key=key;e->file=img->file;e->size=sz;e->w=img->w;e->h=img->h;e->format=img->format;e->levels=img->levels;
+     for(l=0;l<img->levels;l++){e->off[l]=(size_t)(img->data[l]-img->file);e->bytes[l]=img->bytes[l];}
+     sTpcBytes+=sz;e->last=++sTpcClock;}}
+static int tpc_has(uint64_t key){int i;for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key)return 1;return 0;}
+static int SDLCALL aq_worker(void *unused){
+    (void)unused;
+    for(;;){TpReq r;TpDone d;int next;
+        SDL_LockMutex(sAqLock);while(sAqRh==sAqRt)SDL_WaitCondition(sAqWake,sAqLock);
+        r=sAqReq[sAqRt];sAqRt=(sAqRt+1)%TP_AQ;SDL_UnlockMutex(sAqLock);
+        memset(&d,0,sizeof(d));d.key=r.key;d.ok=tp_load_disk(r.path,&d.img);if(d.ok)tp_cap(&d.img);
+        for(;;){SDL_LockMutex(sAqLock);next=(sAqDh+1)%TP_AQ;
+            if(next!=sAqDt){sAqDone[sAqDh]=d;sAqDh=next;SDL_UnlockMutex(sAqLock);break;}
+            SDL_UnlockMutex(sAqLock);SDL_Delay(2);}} /* (the main thread empties it every frame something waits) */
+    return 0;}
+static void aq_drain(void){int got=0,i;
+    if(sAqState<=0)return;
+    for(;;){TpDone d;SDL_LockMutex(sAqLock);if(sAqDt==sAqDh){SDL_UnlockMutex(sAqLock);break;}d=sAqDone[sAqDt];sAqDt=(sAqDt+1)%TP_AQ;SDL_UnlockMutex(sAqLock);
+        for(i=0;i<TP_AQ;i++)if(sAqFly[i]==d.key){sAqFly[i]=0;break;}
+        if(d.ok){sTpcMiss++;tpc_put(d.key,&d.img);}else{sAqBad[sAqBadN++%TP_AQ]=d.key;}
+        got=1;}
+    if(got)sAqGen++;}
+unsigned TexPack_AsyncGen(void){aq_drain();return sAqGen;}
+uint64_t TexPack_KeyOf(const char *path){return XXH3_64bits(path,strlen(path))|1;}
+int TexPack_Ready(uint64_t key){int i;if(tpc_has(key))return 1;for(i=0;i<TP_AQ;i++)if(sAqBad[i]==key)return 1;return 0;}
+int TexPack_LoadAsync(const char *path, TexPackImage *img, uint64_t *pending){
+    uint64_t key;int i,free_=-1,next;size_t n=strlen(path);
+    *pending=0;tpc_init();
+    if(sTpcMb==0||n>=sizeof(sAqReq[0].path))return TexPack_Load(path,img);
+    if(sAqState==0){TexPackImage dummy;memset(&dummy,0,sizeof(dummy));tp_cap(&dummy); /* (its setting is read here, not on the worker) */
+        if(!Port_Setting("texture_hd_async",1))sAqState=-1;
+        else{SDL_Thread *t;sAqLock=SDL_CreateMutex();sAqWake=SDL_CreateCondition();
+            t=sAqLock&&sAqWake?SDL_CreateThread(aq_worker,"bt3-texdecode",NULL):NULL;sAqState=t?1:-1;if(t)SDL_DetachThread(t);}}
+    if(sAqState<0)return TexPack_Load(path,img);
+    aq_drain();
+    key=XXH3_64bits(path,n)|1;
+    for(i=0;i<TP_CACHE_N;i++)if(sTpc[i].key==key){tpc_lend(&sTpc[i],img);sTpcHits++;return 1;}
+    for(i=0;i<TP_AQ;i++)if(sAqBad[i]==key)return 0; /* a file that does not decode: the original, for good */
+    for(i=0;i<TP_AQ;i++){if(sAqFly[i]==key){*pending=key;return 0;}if(!sAqFly[i]&&free_<0)free_=i;}
+    if(free_<0)return TexPack_Load(path,img);
+    SDL_LockMutex(sAqLock);next=(sAqRh+1)%TP_AQ;
+    if(next==sAqRt){SDL_UnlockMutex(sAqLock);return TexPack_Load(path,img);}
+    sAqReq[sAqRh].key=key;memcpy(sAqReq[sAqRh].path,path,n+1);sAqRh=next;SDL_SignalCondition(sAqWake);SDL_UnlockMutex(sAqLock);
+    sAqFly[free_]=key;*pending=key;
+    if((sTpcMiss&255)==0&&sTpcMiss)fprintf(stderr,"texpack: memory cache %u MB, %u hits, %u decoded\n",(unsigned)(sTpcBytes>>20),sTpcHits,sTpcMiss);
+    return 0;}
+
+static int tp_load_disk(const char *path, TexPackImage *img) {
     size_t size = 0;
     uint8_t *f;
     uint32_t w, h, mips, flags, fourcc, bpp, blk, at = 128, level;

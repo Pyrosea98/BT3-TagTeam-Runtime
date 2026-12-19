@@ -1,3 +1,6 @@
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "common.h"
 
 #include "battle/eft_owner.h"
@@ -418,8 +421,13 @@ s32 EftMulti_IsPartKind5(EftJSet *set, s32 group, s32 part) {
 
 /* Runs every emitter of the set for this frame, except the parts of kind 5. */
 void EftMulti_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
-    EftMulti *w = task->work;
+    EftMulti *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
@@ -440,6 +448,9 @@ void EftMulti_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
             }
 #endif
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 if (!EftMulti_IsPartKind5(set, info[0], j)) {
                     s32 res;
@@ -524,6 +535,9 @@ void EftMulti_Update(EftJTask *task) {
             if (EftShot_TestBits(src->objId, 2)) {
                 EftAim_GetDir(&w->dir, w->unk390, src->objId);
                 task->state = 1;
+#ifdef PORT
+                { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(2, src->objId, (int)(w->speed * 100.0f), w->flags, task->state); }
+#endif
             }
             break;
         case 2:
@@ -584,12 +598,22 @@ void EftMulti_Update(EftJTask *task) {
 /* Post-update callback of an item: follows the head moved by the stage test. */
 void EftMulti_PostUpdate(EftJTask *task) {
     Vec4 d;
-    EftMulti *w = task->work;
+    EftMulti *w;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    if (!w->src) {
+        return;
+    }
 
     if (BtlScene_IsCharStopped(w->src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->set, w->emit);
+    if (w->set && w->emit) {
+        EftEmit_UpdateAlive(w->set, w->emit);
+    }
     if ((u16)(task->hit & 1)) {
         Vec3_Sub(&d, &task->pos, &w->head);
         Vec3_Copy(&w->head, &task->pos);
@@ -659,6 +683,10 @@ void EftPropShot_InitProp(EftJTask *task) {
     EftPropShotMgr *mgr = parent->work;
     EftProp *prop = &w->prop;
 
+    if (!w || !w->src || (u32)w->src < 0x1000 || !w->src->def || (u32)w->src->def < 0x1000) {
+        return;
+    }
+
     memset(prop, 0, sizeof(EftProp));
     switch (w->src->def->id) {
     case 0x165:
@@ -700,6 +728,13 @@ void EftPropShot_InitProp(EftJTask *task) {
         break;
     }
     prop->obj = EftObj_Create(prop, mgr->model);
+#ifdef PORT
+    if (prop->obj < 0) { /* round 43: the shot flies on without its prop (no model for it in this edition) */
+        static int said;
+        if (said < 20) { said++; fprintf(stderr, "bt3: prop shot 0x%X of object %d has no model: fired without it\n", (unsigned)w->src->def->id, (int)w->src->objId); }
+        return;
+    }
+#endif
     EftObj_SetVisible(prop->obj, 0);
 }
 
@@ -794,6 +829,9 @@ void EftPropShot_AddHit(EftJTask *task) {
     r = w->radius * EftEmit_GetTrailWidth(w->emit);
     rec->task = task;
     rec->src = w->src;
+    if (!w->src || (u32)w->src < 0x1000 || !w->src->def || (u32)w->src->def < 0x1000) {
+        return;
+    }
     switch (w->src->def->shape) {
     case 1: {
         void *a = EftHitArena_AllocBox();
@@ -823,7 +861,11 @@ void EftPropShot_AddHit(EftJTask *task) {
 void EftPropShot_UpdateBlur(EftJTask *task) {
     EftJVec pos;
     EftPropShot *w = task->work;
-    EftJSrc *src = w->src;
+    EftJSrc *src = w ? w->src : NULL;
+
+    if (!src || (u32)src < 0x1000 || !src->def || (u32)src->def < 0x1000) {
+        return;
+    }
 
     if (src->def->blurOn != 2) {
         s32 bits[6] = { 2, 4, 8, 0x10, 0x20, 0x40 };
@@ -863,8 +905,13 @@ void EftPropShot_UpdateBlur(EftJTask *task) {
 
 /* Runs every emitter of the set for this frame. */
 void EftPropShot_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
-    EftPropShot *w = task->work;
+    EftPropShot *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
@@ -885,6 +932,9 @@ void EftPropShot_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) 
             }
 #endif
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 s32 res;
 
@@ -993,6 +1043,9 @@ void EftPropShot_Update(EftJTask *task) {
                     BtlCharApi_ObjSetFlag100(src->objId, 1);
                 }
                 task->state = 1;
+#ifdef PORT
+                { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(2, src->objId, (int)(w->speed * 100.0f), w->flags, task->state); }
+#endif
             }
             break;
         case 2:
@@ -1074,16 +1127,29 @@ void EftPropShot_Update(EftJTask *task) {
 /* Post-update callback of an item: shows the prop and follows the head moved by the stage test. */
 void EftPropShot_PostUpdate(EftJTask *task) {
     EftJVec d;
-    EftPropShot *w = task->work;
-    EftJSrc *src = w->src;
+    EftPropShot *w;
+    EftJSrc *src;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    src = w->src;
+    if (!src) {
+        return;
+    }
 
     EftPropShot_ShowProp(task);
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->set, w->emit);
+    if (w->set && w->emit) {
+        EftEmit_UpdateAlive(w->set, w->emit);
+    }
     if (task->unk4 & 1) {
-        EftEmit_MarkKind6(w->set, w->emit);
+        if (w->set && w->emit) {
+            EftEmit_MarkKind6(w->set, w->emit);
+        }
     }
     if ((u16)(task->hit & 1)) {
         Vec3_Sub(&d, &task->pos, &w->head);
@@ -1230,8 +1296,13 @@ void EftBlast_UpdateBlur(EftJTask *task) {
 
 /* Runs every emitter of the set for this frame. */
 void EftBlast_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
-    EftBlast *w = task->work;
+    EftBlast *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
@@ -1252,6 +1323,9 @@ void EftBlast_UpdateParts(s32 objId, EftJTask *task, EftJSet *set, s32 mode) {
             }
 #endif
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 s32 res;
 
@@ -1333,6 +1407,7 @@ void EftBlast_Init(EftJTask *task, EftJSrc *arg) {
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(src->objId));
 #ifdef PORT
     big_beam_register(task);
+    { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(1, src->objId, (int)(w->speed * 100.0f), w->flags, def->flags); }
 #endif
 }
 
@@ -1349,6 +1424,7 @@ void EftBlast_Term(EftJTask *task) {
         EftShot_SetHeldFlagA8(src->objId);
     }
 #ifdef PORT
+    { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(3, src->objId, task->state, w->flags, task->hit); }
     big_beam_forget(task);
 #endif
 }
@@ -1413,6 +1489,9 @@ void EftBlast_Update(EftJTask *task) {
                     }
                 }
                 task->state = 1;
+#ifdef PORT
+                { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(2, src->objId, (int)(w->speed * 100.0f), w->flags, task->state); }
+#endif
             }
             break;
         case 1:
@@ -1497,8 +1576,17 @@ void EftBlast_Update(EftJTask *task) {
 /* Post-update callback of an item: reacts to what the hit pass reported and follows the corrected head. */
 void EftBlast_PostUpdate(EftJTask *task) {
     EftJVec d;
-    EftBlast *w = task->work;
-    EftJSrc *src = w->src;
+    EftBlast *w;
+    EftJSrc *src;
+
+    if (!task || !task->work) {
+        return;
+    }
+    w = task->work;
+    src = w->src;
+    if (!src) {
+        return;
+    }
 #ifdef PORT
     if(big_beam_post(task))return;
 #endif
@@ -1506,10 +1594,14 @@ void EftBlast_PostUpdate(EftJTask *task) {
     if (BtlScene_IsCharStopped(src->objId)) {
         return;
     }
-    EftEmit_UpdateAlive(w->set, w->emit);
+    if (w->set && w->emit) {
+        EftEmit_UpdateAlive(w->set, w->emit);
+    }
     if (task->unk4 & 1) {
-        EftEmit_MarkKind6(w->set, w->emit);
-        if (src->def->flags & 0x10000) {
+        if (w->set && w->emit) {
+            EftEmit_MarkKind6(w->set, w->emit);
+        }
+        if (src->def && (src->def->flags & 0x10000)) {
             w->flags &= ~0x10;
         }
         w->flags |= 0x2000;
@@ -1811,8 +1903,13 @@ s32 EftShotTech_UpdateShots(s32 objId, EftJTask *task) {
 
 /* Runs every emitter of the set for this frame; the "muzzle" emitters (kind 4) use the muzzle position. */
 void EftShotTech_UpdateParts(s32 objId, EftJTask *task, EftJSet *set) {
-    EftJShotTech *w = task->work;
+    EftJShotTech *w;
     s32 g;
+
+    if (!task || !task->work || !set || !set->mask) {
+        return;
+    }
+    w = task->work;
 
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
@@ -1833,6 +1930,9 @@ void EftShotTech_UpdateParts(s32 objId, EftJTask *task, EftJSet *set) {
             }
 #endif
 
+            if (!info) {
+                continue;
+            }
             for (j = 0; j < info[1]; j++) {
                 s32 res;
                 s32 alt;
@@ -1845,8 +1945,10 @@ void EftShotTech_UpdateParts(s32 objId, EftJTask *task, EftJSet *set) {
                 res = EftEmit_GetFlagsFromReq(set, w->emit, objId, g, j, w->flags & 1, w->flags & 4);
                 if (res != 0) {
                     alt = 0;
-                    if ((u8)(EftEmit_GetHead26(w->mgr) & 1)) {
-                        alt = set->parts[set->grp[info[0]].base + j].type == 4;
+                    if (w->mgr && (u8)(EftEmit_GetHead26(w->mgr) & 1)) {
+                        if (set->parts && info[0] < 19) {
+                            alt = set->parts[set->grp[info[0]].base + j].type == 4;
+                        }
                     }
                     if (alt) {
                         EftEmit_SpawnOwn(set, w->emit, w->nodes, &w->muzzlePos, &w->muzzleDir, g, j, res, w->scale);
@@ -1951,7 +2053,14 @@ void EftShotTech_UpdateSubs(EftJTask *task) {
     EftJSrc *src = w->src;
     s32 opp = BtlCharApi_GetOpponentObjId(src->objId);
 
-    if (EftShot_TestBits(opp, 0x80)) {
+    if (EftShot_TestBits(opp, 0x80)
+#ifdef PORT
+        /* Round 39: a technique has 8 sub-effects at most. The opponent's bit 0x80 can stay set (the opponent changed,
+           a third fighter), so the count kept climbing every frame and read def->subAngle / wrote w->subs past their
+           8 entries: crash in EftShotTech_UpdateSubs (Goku Medio Peliculas vs Freezer, with a third fighter). */
+        && w->subCount >= 0 && w->subCount < 8
+#endif
+    ) {
         s32 n = w->subCount;
         EftJDef *def = src->def;
         s32 kind = def->subKind[n];
@@ -1970,6 +2079,11 @@ void EftShotTech_UpdateSubs(EftJTask *task) {
         if (i < 0) {
             i = 0;
         }
+#ifdef PORT
+        if (i > 7) {
+            i = 7;
+        }
+#endif
         if (w->flags & 0x80000) {
             EftStreak_Stop(w->subs[i]);
             w->subs[i] = NULL;

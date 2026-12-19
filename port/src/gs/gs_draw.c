@@ -132,8 +132,39 @@ typedef struct Tex {
     int battleText; /* the source texture has Battle font artwork, even with Original selected */
     uint32_t ow, oh, rw, rh; /* then: the original's size and the replacement's */
     uint32_t amax;           /* and the largest alpha byte of the original */
+    uint32_t bytes;          /* Round 27aq: its size in video memory (all levels) */
+    uint64_t hdKey;          /* Round 27ar: its HD replacement is being decoded (gs_texpack.c, TexPack_LoadAsync) */
+    unsigned char hdDeferred; /* Round 29b fix: HD held back by the per-frame upload budget */
+    unsigned hdGen;
 } Tex;
 static Tex sTex[MAX_TEX];
+/* Round 27aq: a video-memory budget for the texture cache (setting gpu_texture_budget_mb, default 1536; 0 = none).
+   The cache only swept itself once 8192 textures were held; with HD replacements (a 4x AutoHD texture is 5.6 MB
+   with its levels) the video memory grew all session: frames slowed (the driver paging textures) and then the
+   graphics library could not get memory for a frame's data and the game closed (SDL_PushGPUVertexUniformData).
+   Over budget, the same sweep runs (at most once a frame): what was not drawn for 2 s goes. */
+/* Round 27ar: an entry drawn with the original while its replacement decodes: once that is in memory the entry
+   goes stale (a TEX0 no texture has) and the next lookup makes the HD one; the stale one is swept like any other. */
+/* Round 29 (T4): the per-frame budget of HD uploads (texpack_upload_per_frame, 0 = no limit) */
+static unsigned sHdFrame=~0u;static int sHdUsed,sHdCap=-1;static unsigned sHdCapAt;
+static void hd_budget_frame(void){if(sHdFrame!=gGsFrame){sHdFrame=gGsFrame;sHdUsed=0;if(sHdCap<0||gGsFrame-sHdCapAt>=300u){sHdCap=Port_Setting("texpack_upload_per_frame",0);sHdCapAt=gGsFrame;}}}
+static int hd_upload_deferred(void){hd_budget_frame();if(sHdCap<=0)return 0;if(sHdUsed>=sHdCap)return 1;sHdUsed++;return 0;}
+/* Round 29b fix: a held-back texture is rebuilt only when this frame's budget has room. Without this every held-back
+   texture was dropped and decoded again every frame (logged: 300+ ms of decoding a frame, about 1 fps, black screen). */
+static int hd_budget_full(void){hd_budget_frame();return sHdCap>0&&sHdUsed>=sHdCap;}
+static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;if(c->hdDeferred&&hd_budget_full())return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
+    if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
+static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
+/* Round 57 (logged: a 13-fighter Lychee fight at 26 fps, 17% of frames over 45 ms, 888 MB of textures in use under a
+   359 MB budget): when everything held is being drawn the budget sweep cannot get under it, and it ran again nearly
+   every frame: textures destroyed and decoded again, the whole table rehashed. A sweep that frees under a tenth
+   now waits 10 s (300 frames) before the next budget sweep; the full-cache sweep and the choke sweep still run. */
+static unsigned sTexBudgetBackoff;static int sTexBudgetBackoffSaid;
+static int tex_over_budget(void){
+    if(sTexBudgetMb<0){sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);if(sTexBudgetMb<0)sTexBudgetMb=0;}
+    if(sTexBudgetBackoff&&gGsFrame<sTexBudgetBackoff&&gGsFrame+600u>sTexBudgetBackoff)return 0;
+    if(sTexBudgetMb==0||sTexBytes<=((uint64_t)sTexBudgetMb<<20)||sTexBudgetFrame==gGsFrame)return 0;
+    sTexBudgetFrame=gGsFrame;return 1;}
 static uint16_t sTexBucket[TEX_BUCKETS]; /* index + 1 of a cache entry, 0 = empty (open addressing) */
 static Tex *sLast; /* the entry the previous lookup returned */
 static int sBloodActor=-1,sBloodPart=-1;
@@ -360,6 +391,8 @@ static GsTex texture_get(int ctx) {
     Tex *t;
     uint64_t tex_t0;
     TexPackImage pack;
+    uint64_t hdKey = 0; /* round 27ar */
+    int hdDefer = 0;    /* round 29 */
     uint32_t packMaxAlpha = 255, rw = tw, rh = th;
     int packFormat = GS_TEXFMT_RGBA8, replaced = 0, menuText = 0, sharedText = 0, battleText = 0;
 
@@ -397,7 +430,7 @@ static GsTex texture_get(int ctx) {
         gen^=(uint32_t)(sBloodActor+1)*0x9E3779B9u^piece*0x85EBCA6Bu;
     }
     gen^=(uint32_t)bloodState*0x27D4EB2Du^(uint32_t)(bloodState>>32)*0x165667B1u;
-    if (sLast != NULL && sLast->tex0 == t0 && sLast->texa == texa && sLast->gen == gen) {
+    if (sLast != NULL && sLast->tex0 == t0 && sLast->texa == texa && sLast->gen == gen && !tex_hd_arrived(sLast)) {
         sLast->last = gGsFrame;
         if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,NULL,0,1);
         return sLast->tex; /* the common case: the same texture as the previous primitive */
@@ -406,7 +439,7 @@ static GsTex texture_get(int ctx) {
         uint32_t h = tex_bucket(t0, texa, gen);
         while (sTexBucket[h] != 0) {
             Tex *c = &sTex[sTexBucket[h] - 1];
-            if (c->tex0 == t0 && c->texa == texa && c->gen == gen) {
+            if (c->tex0 == t0 && c->texa == texa && c->gen == gen && !tex_hd_arrived(c)) {
                 c->last = gGsFrame;
                 sLast = c;
                 if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,NULL,0,1);
@@ -418,15 +451,18 @@ static GsTex texture_get(int ctx) {
     if (sBackend->texSlotsLeft() <= 0) {
         return gsWhite;
     }
-    if (gsTexCount == MAX_TEX) {
+    {int overBudget = gsTexCount != MAX_TEX && tex_over_budget();
+    if (gsTexCount == MAX_TEX || overBudget) {
         /* full: drop everything not used for two seconds (or, failing that, not used this frame) in one sweep */
         unsigned keep = gGsFrame > 120 ? gGsFrame - 120 : 0;
         int pass, n;
-        for (pass = 0; pass < 2 && gsTexCount == MAX_TEX; pass++, keep = gGsFrame) {
+        uint64_t sweepBefore = sTexBytes; /* round 57 */
+        for (pass = 0; pass < (overBudget ? 1 : 2) && (gsTexCount == MAX_TEX || overBudget); pass++, keep = gGsFrame) {
             for (n = 0, i = 0; i < (uint32_t)gsTexCount; i++) {
                 if (sTex[i].last >= keep) {
                     sTex[n++] = sTex[i];
                 } else {
+                    sTexBytes -= sTex[i].bytes;
                     sBackend->texDestroy(sTex[i].tex);
                 }
             }
@@ -441,16 +477,33 @@ static GsTex texture_get(int ctx) {
             }
             sTexBucket[h] = (uint16_t)(i + 1);
         }
+        if (overBudget && sweepBefore - sTexBytes < sweepBefore / 10) { /* round 57: the working set is over the budget */
+            sTexBudgetBackoff = gGsFrame + 300u;
+            if (sTexBudgetBackoffSaid < 5) {
+                sTexBudgetBackoffSaid++;
+                fprintf(stderr, "bt3: texture budget sweep freed only %u of %u MB (budget %d MB): next one in 10 s\n",
+                        (unsigned)((sweepBefore - sTexBytes) >> 20), (unsigned)(sweepBefore >> 20), sTexBudgetMb);
+            }
+        }
         if (gsTexCount == MAX_TEX) {
             return gsWhite; /* this one frame uses more textures than the cache holds */
         }
-    }
+    }}
     tex_t0 = gpu_now();
     /* a texture pack's replacement for this texture, if there is one (gs_texpack.c) */
-    if (sTexPackOn && TexPack_Count() != 0) {
+    if ((sTexPackOn && TexPack_Count() != 0) || TexPack_Dumping() || (TexPack_AutoHD() && sBloodActor >= 0)) {
         const char *path = TexPack_Lookup(tbp, tbw, psm, tw, th, (uint32_t)((t0 >> 34) & 1), cbp, cpsm, &packMaxAlpha);
-        if (path != NULL && TexPack_Load(path, &pack)) {
+        if (!sTexPackOn) { path = NULL; } /* dumping only */
+        if (path != NULL && TexPack_LoadAsync(path, &pack, &hdKey)) {
             packFormat = pack.format & 3;
+            /* Round 29 (T4): texpack_upload_per_frame N > 0 sends at most N HD replacements to the GPU per frame
+               (a transformation brings dozens at once: the frame that submits them hitched 12..105 ms). The rest
+               show their original pixels this frame and are retried from the next (hdGen one behind). */
+            if (hd_upload_deferred()) {
+                TexPack_Free(&pack);
+                hdKey = TexPack_KeyOf(path);
+                hdDefer = 1;
+            } else
             if (sBackend->texSlotsLeft() >= pack.levels) {
                 replaced = 1;
                 gGpuTexReplaced++;
@@ -490,6 +543,7 @@ static GsTex texture_get(int ctx) {
         for(y=0;y<th;y++) for(x=0;x<tw;x++) px[y*tw+x]=Gs_Expand(Gs_VramRead(tbp,tbw,psm,x,y),psm);
     }
     if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,px,px?tw*th*4:0,0);
+    if(px&&!replaced&&!hdKey&&(TexPack_Dumping()||(TexPack_AutoHD()&&sBloodActor>=0)))TexPack_Dump(px,tw,th); /* texture dump / automatic HD of the fighters (gs_texpack.h) */
     if(px&&!replaced&&sBloodActor>=0&&sBloodActor<16&&sBloodPart>=0&&sBloodPart<64) {
         const char *dir=getenv("BT3_BLOOD_SURFACE_DUMP");
         static uint64_t seen[16];uint64_t bit=UINT64_C(1)<<sBloodPart;
@@ -590,6 +644,10 @@ static GsTex texture_get(int ctx) {
     t->rw = rw;
     t->rh = rh;
     t->amax = replaced ? packMaxAlpha : 255u;
+    t->hdKey = replaced ? 0 : hdKey;
+    t->hdGen = t->hdKey ? TexPack_AsyncGen() - (hdDefer ? 1u : 0u) : 0;
+    t->hdDeferred = (unsigned char)hdDefer;
+    {uint32_t b = 0; int l; if (replaced) { for (l = 0; l < pack.levels; l++) b += pack.bytes[l]; } else b = rw * rh * 4; t->bytes = b; sTexBytes += b;}
     return t->tex;
 }
 
@@ -1571,6 +1629,27 @@ static void terrain_prof_frame(void){
  for(i=0;i<TP_SLOTS;i++){__atomic_store_n(&sTpUs[i],0u,__ATOMIC_RELAXED);__atomic_store_n(&sTpN[i],0u,__ATOMIC_RELAXED);sTpMax[i]=0;}
  start=now;frames=0;worst=0;rb=sTerrainCache.builds;rf=sTerrainCache.failures;tb=Port_TerrainProfInfo(0);th=Port_TerrainProfInfo(1);
 }
+/* Round 27an: hitch log. A frame over 45 ms (at most 200 lines a run, loads of 3 s and more left out) goes to the
+   log with the terrain work done inside it: crater commits (collision walls), structure updates, render-cache
+   builds. A slowdown with no hitch line is the game's own slow motion, not a stall. */
+static unsigned sHitchUs[2],sHitchN[2];
+unsigned Port_HitchNow(void){return (unsigned)(SDL_GetTicksNS()/1000u);}
+void Port_HitchAdd(int slot,unsigned t0){if(slot<0||slot>1)return;__atomic_fetch_add(&sHitchUs[slot],Port_HitchNow()-t0,__ATOMIC_RELAXED);__atomic_fetch_add(&sHitchN[slot],1u,__ATOMIC_RELAXED);}
+/* Round 29b: per fight (Port_HitchFightReset / Port_HitchFightReport, from the CPU brain): frames, average fps, frames
+   over 45 ms, the worst one; the 200 hitch lines are counted per fight (one long fight used them all before). */
+static unsigned sFpFrames,sFpHitch,sFpWorst,sHitchLines;static unsigned long long sFpUs;
+void Port_HitchFightReset(void){sFpFrames=sFpHitch=sFpWorst=sHitchLines=0;sFpUs=0;}
+void Port_HitchFightReport(void){if(!sFpFrames||!sFpUs)return;
+ fprintf(stderr,"bt3: fight perf: %u frames, %.1f fps average, %u frames over 45 ms (%.1f%%), worst %.1f ms\n",sFpFrames,sFpFrames*1e6/(double)sFpUs,sFpHitch,sFpHitch*100.0/sFpFrames,sFpWorst/1000.0);}
+static void hitch_frame(void){
+ static unsigned last;static uint64_t rb;unsigned now=Port_HitchNow(),d=now-last,cu,cn,su,sn;uint64_t b=sTerrainCache.builds;
+ cu=__atomic_exchange_n(&sHitchUs[0],0u,__ATOMIC_RELAXED);cn=__atomic_exchange_n(&sHitchN[0],0u,__ATOMIC_RELAXED);
+ su=__atomic_exchange_n(&sHitchUs[1],0u,__ATOMIC_RELAXED);sn=__atomic_exchange_n(&sHitchN[1],0u,__ATOMIC_RELAXED);
+ if(last&&d<3000000u){sFpFrames++;sFpUs+=d;if(d>sFpWorst)sFpWorst=d;if(d>45000u)sFpHitch++;}
+ if(last&&d>45000u&&d<3000000u&&sHitchLines<200){sHitchLines++;
+  fprintf(stderr,"bt3: hitch: a frame took %u.%u ms (crater commits %u: %u.%u ms; structures %u: %u.%u ms; terrain render builds %u)\n",
+   d/1000u,d/100u%10u,cn,cu/1000u,cu/100u%10u,sn,su/1000u,su/100u%10u,(unsigned)(b-rb));}
+ last=now;rb=b;}
 static void gs_draw_vu4_stage(int ctx,const float*vertices,uint32_t count,const float*consts);
 void GsGpu_DrawVu4(int ctx,const float*vertices,uint32_t count,const float*consts){unsigned t0;
  if(!sTerrainStagePass||Port_TerrainProfOn()<=0){gs_draw_vu4_stage(ctx,vertices,count,consts);return;}
@@ -4489,8 +4568,35 @@ static void skip_decide(void) {
     }
 }
 
+/* Round 27av: the graphics card choking. A crash log (nvoglv64.dll reading 0x108 under SDL's submit) came after
+   ~100 frames of 180..350 ms spent only in handing the frame to the driver, on the character select, with no new
+   texture: the driver paging video memory. The budget sweep only runs when a texture is made, which that screen
+   never does. Now, after 3 frames in a row whose hand-over takes over 100 ms, what was not drawn for 2 s is
+   freed right here, on the drawing thread, between frames (at most every 10 s; setting gpu_choke_sweep, 1). */
+unsigned GsGpu_TexMb(void){return (unsigned)(sTexBytes>>20);}
+static void tex_choke(uint64_t endNs){
+    static int run,on=-1;static unsigned lastAt;unsigned keep,i,n,before;
+    if(on<0)on=Port_Setting("gpu_choke_sweep",1);
+    if(!on)return;
+    run=endNs>80000000ull?run+1:0; /* round 40: 2 frames over 80 ms (was 3 over 100: the driver fell right after) */
+    if(run<2||(lastAt&&gGsFrame-lastAt<300))return;
+    run=0;lastAt=gGsFrame?gGsFrame:1;keep=gGsFrame>60?gGsFrame-60:0;before=(unsigned)(sTexBytes>>20);
+    for(n=0,i=0;i<(unsigned)gsTexCount;i++){if(sTex[i].last>=keep)sTex[n++]=sTex[i];else{sTexBytes-=sTex[i].bytes;sBackend->texDestroy(sTex[i].tex);}}
+    i=(unsigned)gsTexCount-n;gsTexCount=(int)n;sLast=NULL;memset(sTexBucket,0,sizeof(sTexBucket));
+    for(n=0;n<(unsigned)gsTexCount;n++){uint32_t h=tex_bucket(sTex[n].tex0,sTex[n].texa,sTex[n].gen);
+        while(sTexBucket[h]!=0)h=(h+1)&(TEX_BUCKETS-1);sTexBucket[h]=(uint16_t)(n+1);}
+    fprintf(stderr,"bt3: the graphics card takes %.0f ms per frame: %u textures not drawn for 2 s freed (%u MB -> %u MB)\n",
+            (double)endNs/1e6,i,before,(unsigned)(sTexBytes>>20));
+    /* Round 40: the card choked at this size (633 MB on the select, then nvoglv64.dll fell, twice): from now on, and in
+       the next runs (saved), the cache's budget stays at three quarters of it, so the select never climbs back there. */
+    {int want=(int)(before*3/4);if(want<256)want=256;
+     if(sTexBudgetMb<0)sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);
+     if(before>=320&&(sTexBudgetMb==0||sTexBudgetMb>want)){sTexBudgetMb=want;Port_SettingSave("gpu_texture_budget_mb",want);
+      fprintf(stderr,"bt3: texture budget lowered to %d MB (the card choked at %u MB)\n",want,before);}}
+}
 void GsGpu_FrameEnd(void) {
     terrain_prof_frame();
+    hitch_frame();
     sTerrainWallsViews=0;sLiquidViews=0;sLiquidPass=0;
     if(sTerrainCache.valid){TdState t;if(!Port_TerrainSnapshot(&t))TC_Clear(&sTerrainCache);}
     if (gPortResim) { /* a frame that is only being re-run: nothing was recorded, nothing is shown */
@@ -4597,6 +4703,6 @@ void GsGpu_FrameEnd(void) {
             menu_labels_apply();
         }
     }
-    gGpuEndNs += gpu_now() - t0;
+    {uint64_t e = gpu_now() - t0; gGpuEndNs += e; if (sBackend != NULL) tex_choke(e);}
     skip_decide();
 }

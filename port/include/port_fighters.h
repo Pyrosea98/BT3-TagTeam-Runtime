@@ -28,6 +28,7 @@ int Port_FightRoster(void);   /* 0, or the fight is of the sides' own team roste
    is how many are in the roster (0 until the objects are made). */
 extern int gPortExtraSlot[PORT_EXTRA_MAX], gPortExtraObj[PORT_EXTRA_MAX];
 extern int gPortExtraObjs;
+int Port_IsFormAllowed(int currentChara, int costume, int targetChara);
 
 #ifdef __cplusplus
 }

@@ -451,7 +451,7 @@ static void tournament_draw(){
   float xx=260*k;dl->AddRect(ImVec2(xx,cy-4*k),ImVec2(xx+8*k,cy+4*k),IM_COL32(240,132,200,255),0,0,1.5f*k);
   label(es?"Omitir CPU vs CPU":"Skip CPU vs CPU",xx+13*k,IM_COL32(255,245,226,255),145*k);
  }
- char title[96];if(stage==2&&sTagTourHud[0].load()>=0)snprintf(title,sizeof(title),es?"Equipo %d - P%d - Miembro %d":"Team %d - P%d - Member %d",sTagTourHud[0].load()+1,sTagTourHud[2].load()+1,sTagTourHud[1].load()+1);
+ char title[128];if(stage==2&&sTagTourHud[0].load()>=0){int t=sTagTourHud[0].load();if(t>=4||(t>0&&Port_TagTourConfig(0)==0))snprintf(title,sizeof(title),es?"Contendientes CPU %d · Triángulo: el resto al azar":"CPU Contenders %d · Triangle: rest random",t+1);else snprintf(title,sizeof(title),es?"Equipo %d - P%d - Miembro %d":"Team %d - P%d - Member %d",t+1,sTagTourHud[2].load()+1,sTagTourHud[1].load()+1);}
  else if(stage==3)snprintf(title,sizeof(title),es?"Torneo - Ronda %d":"Tournament - Round %d",round+1);
  else snprintf(title,sizeof(title),"%s",stage==2?(es?"Torneo - Participantes":"Tournament - Entrants"):(es?"Torneo - Ajustes":"Tournament - Setup"));
  if(world&&stage==3&&screen.x>=590*k)

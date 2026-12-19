@@ -671,14 +671,14 @@ void Bracket_FillEntrants(LBracket *b) {
             if((b->entrant[n].unk2&0xFF00)==0x5400)used[b->entrant[n].unk2&255]=1;}
         if(Grand_Count()){
             extern int Port_ExtraCharaOk(int,char *,int);
-            int catalog[330],usedChara[330]={0},total=0;
+            int catalog[1024],usedChara[1024]={0},total=0; /* merge: our roster ids reach past 330 */
             char why[160];
-            usedChara[b->entrant[0].chara]=1;
-            for(int cell=0;cell<b->gridCount && total<330;cell++){
+            if((unsigned)b->entrant[0].chara<1024u)usedChara[b->entrant[0].chara]=1;
+            for(int cell=0;cell<b->gridCount && total<1024;cell++){
                 LChrCell *entry=&b->grid[cell];
                 for(int form=-1;form<entry->formCount && form<7;form++){
                     int id=form<0?entry->id:entry->form[form];
-                    if(id<0||id>=330||usedChara[id]||(id>LCHR_ID_MAX&&!Port_Beta8HasEntry(id)))continue;
+                    if(id<0||id>=1024||usedChara[id]||(id>LCHR_ID_MAX&&!Port_Beta8HasEntry(id)))continue;
                     usedChara[id]=1;
                     if(Port_ExtraCharaOk(id,why,sizeof(why)))catalog[total++]=id;
                 }
@@ -689,17 +689,17 @@ void Bracket_FillEntrants(LBracket *b) {
         if(!Port_TagTourSeed(roster,17,1+Port_TagTourRandomIndex(0xfffffffeu))){Port_TagTourCancel();return;}
         if(!Grand_Count()){
             extern int Port_ExtraCharaOk(int,char *,int);
-            int catalog[330],total=0,seen[330]={0};
+            int catalog[1024],total=0,seen[1024]={0}; /* merge: our roster ids reach past 330 */
             char why[160];
-            for(int i=0;i<b->gridCount && total<330;i++){
+            for(int i=0;i<b->gridCount && total<TT_CHARACTERS;i++){ /* Port_TournamentCompose accepts up to TT_CHARACTERS entries */
                 LChrCell *family=&b->grid[i];
-                if(family->id<0 || family->id>=330)continue;
+                if(family->id<0 || family->id>=1024)continue;
                 int forms=family->formCount<7?family->formCount:7;
                 int first=Port_TagTourRandomIndex(forms+1);
                 for(int k=0;k<=forms;k++){
                     int index=(first+k)%(forms+1);
                     int id=index?family->form[index-1]:family->id;
-                    if(id<0 || id>=330 || seen[id] || id==boss)continue;
+                    if(id<0 || id>=1024 || seen[id] || id==boss)continue;
                     if(id>LCHR_ID_MAX && !Port_Beta8HasEntry(id))continue;
                     if(!Port_ExtraCharaOk(id,why,sizeof(why)))continue;
                     seen[id]=1;catalog[total++]=id;
@@ -798,7 +798,7 @@ void Bracket_NextMatch(LBracket *b) {
         if (b->entrant[b->match_[b->match].ent[0]].flags & LTOUR_ENT_PLAYER) {
             break;
         }
-    } while (!(b->entrant[b->match_[b->match].ent[1]].flags & LTOUR_ENT_PLAYER));
+    } while (b->match < 15 && !(b->entrant[b->match_[b->match].ent[1]].flags & LTOUR_ENT_PLAYER));
 }
 
 /*
@@ -878,6 +878,7 @@ void Port_TagTourSkip(LBracket *b){
     b->match_[b->match].flags|=LTOUR_MATCH_DONE;
     Bracket_StartWin(b);
 }
+
 #endif
 
 /* Starts the movie of the current match's two chips meeting, and starts loading their large pictures. */
@@ -922,6 +923,26 @@ void Bracket_StartWin(LBracket *b) {
 }
 
 /* One step of the background loader of the two fighters' large pictures (files 0x2F9 + character). */
+/* Size of the bracket's unpacked picture buffers (menu_k_b.c allocates imageRes[] with it). */
+#define LBRK_IMAGE_RAW_BYTES 0x20800
+
+/* A compressed picture whose header promises more than the buffers hold must never be decoded: Bpe_Decode has no
+   limit and writes on past the end (Power Scale, 28-10: some fighter/costume pictures crashed the bracket). Such a
+   picture is replaced by the game's own large picture of the character (file 0x2F9 + character; 0 for added
+   fighters), loaded at once. */
+static void Bracket_UnpackImage(LBracket *b, s32 side) {
+    s32 *head = (s32 *)b->imageFile[side];
+    s32 chara = b->entrant[b->match_[b->match].ent[side]].chara;
+
+    if (head[0] <= 0 || head[0] > LBRK_IMAGE_RAW_BYTES || head[1] <= 0 || head[1] > MCHAR_FACE_PACKED_BYTES - 8) {
+        File_LoadSync((chara <= 160 ? chara : 0) + 0x2F9, b->imageFile[side], MCHAR_FACE_PACKED_BYTES);
+        if (head[0] <= 0 || head[0] > LBRK_IMAGE_RAW_BYTES || head[1] <= 0 || head[1] > MCHAR_FACE_PACKED_BYTES - 8) {
+            File_LoadSync(0x2F9, b->imageFile[side], MCHAR_FACE_PACKED_BYTES);
+        }
+    }
+    Sprite_Unpack(b->imageFile[side], b->imageRes[side], NULL);
+}
+
 void Bracket_UpdateImages(LBracket *b) {
     s32 chara[2];
     MTexRes *res;
@@ -945,8 +966,8 @@ void Bracket_UpdateImages(LBracket *b) {
         }
         break;
     case LBRK_LOAD_UNPACK:
-        Sprite_Unpack(b->imageFile[0], b->imageRes[0], NULL);
-        Sprite_Unpack(b->imageFile[1], b->imageRes[1], NULL);
+        Bracket_UnpackImage(b, 0);
+        Bracket_UnpackImage(b, 1);
         res = b->imageRes[0];
         Res_RelocateOffsets(&res, res, res);
         b->texVs[6] = MTEX(res, 0);
@@ -970,8 +991,8 @@ void Bracket_LoadImages(LBracket *b) {
     chara[1] = b->entrant[b->match_[b->match].ent[1]].chara;
     File_LoadSync(Port_Beta8PortraitResolve(chara[0],b->entrant[b->match_[b->match].ent[0]].costume,(chara[0]<=160?chara[0]:0)+0x2F9), b->imageFile[0], MCHAR_FACE_PACKED_BYTES);
     File_LoadSync(Port_Beta8PortraitResolve(chara[1],b->entrant[b->match_[b->match].ent[1]].costume,(chara[1]<=160?chara[1]:0)+0x2F9), b->imageFile[1], MCHAR_FACE_PACKED_BYTES);
-    Sprite_Unpack(b->imageFile[0], b->imageRes[0], NULL);
-    Sprite_Unpack(b->imageFile[1], b->imageRes[1], NULL);
+    Bracket_UnpackImage(b, 0);
+    Bracket_UnpackImage(b, 1);
     res = b->imageRes[0];
     Res_RelocateOffsets(&res, res, res);
     b->texVs[6] = MTEX(res, 0);
@@ -1154,7 +1175,7 @@ void Bracket_SetupBattle(LBracket *b) {
     if(Port_TagTourActive()){
         struct TTTeam a,c;int humans=0,m;
         if(Port_TagTourTeam(b->entrant[b->match_[b->match].ent[0]].unk2-0x5400,&a)&&Port_TagTourTeam(b->entrant[b->match_[b->match].ent[1]].unk2-0x5400,&c))
-            for(m=0;m<5;m++)humans+=(a.owner[m]>=0)+(c.owner[m]>=0);
+            for(m=0;m<5;m++)humans+=(a.human&&a.owner[m]>=0)+(c.human&&c.owner[m]>=0);
         screenMode=humans>=2?1:0;
     }
 #endif
@@ -1182,11 +1203,15 @@ void Bracket_SetupBattle(LBracket *b) {
         int right=b->entrant[b->match_[b->match].ent[1]].unk2-0x5400;
         int swap=!(b->entrant[b->match_[b->match].ent[0]].flags&LTOUR_ENT_PLAYER);
         if(Port_TagTourMatch(left,right,swap)){
-            int side;for(side=0;side<2;side++){struct TTTeam team;int m,id=side==(swap?1:0)?left:right;
+            int side,cpuLv=b->cpu[LTOUR_PROG->level*LTOUR_ROUND_NUM+b->round].cpuLevel;
+            int tourDiff=Port_TagTourConfig(3);
+            if(tourDiff>=3){cpuLv=26+b->round;if(cpuLv>29)cpuLv=29;}
+            else if(tourDiff==2&&cpuLv<(20+b->round))cpuLv=20+b->round;
+            for(side=0;side<2;side++){struct TTTeam team;int m,id=side==(swap?1:0)?left:right;
                 Port_TagTourTeam(id,&team);
-                BattleSetup_SetSide(side,team.owner[0]>=0?0:2,side,team.count,1,1,0,0);
+                BattleSetup_SetSide(side,(team.human&&team.owner[0]>=0)?0:2,side,team.count,1,1,0,0);
                 for(m=0;m<team.count;m++)BattleSetup_SetMember(side,m,team.fighter[m].character,team.fighter[m].costume,0,
-                    b->cpu[LTOUR_PROG->level*LTOUR_ROUND_NUM+b->round].cpuLevel,m==0?health[side]:100.0f,(void*)team.fighter[m].items);
+                    cpuLv,m==0?health[side]:100.0f,(void*)team.fighter[m].items);
             }
         }
     }
@@ -1291,3 +1316,46 @@ s32 Bracket_DrawDragonBall(s32 tour, s32 level, s32 second) {
     return list[Rand_Range(count)];
 }
 
+#ifdef PORT
+extern int Port_Setting(const char *name, int def);
+void Port_TagTourResolveByes(LBracket *b){
+    int k, both[8], none[8], bothCount = 0, noneCount = 0;
+    if (!b || !Port_TagTourActive() || !Port_Setting("tour_eight_bye", 0)) return;
+    for (k = 0; k < 8; k++) {
+        int e0 = b->match_[k].ent[0], e1 = b->match_[k].ent[1];
+        if (e0 < 0 || e0 >= 17 || e1 < 0 || e1 >= 17) continue;
+        int c0 = (b->entrant[e0].unk2 >= 0x5400 && b->entrant[e0].unk2 < 0x5408);
+        int c1 = (b->entrant[e1].unk2 >= 0x5400 && b->entrant[e1].unk2 < 0x5408);
+        if (c0 && c1) both[bothCount++] = k;
+        else if (!c0 && !c1) none[noneCount++] = k;
+    }
+    int swaps = bothCount < noneCount ? bothCount : noneCount;
+    for (k = 0; k < swaps; k++) {
+        int kc = both[k], kf = none[k];
+        int tmp = b->match_[kc].ent[1];
+        b->match_[kc].ent[1] = b->match_[kf].ent[0];
+        b->match_[kf].ent[0] = tmp;
+    }
+    for (k = 0; k < 8; k++) {
+        if (b->match_[k].flags & LTOUR_MATCH_DONE) continue;
+        int e0 = b->match_[k].ent[0], e1 = b->match_[k].ent[1];
+        if (e0 < 0 || e0 >= 17 || e1 < 0 || e1 >= 17) continue;
+        int c0 = (b->entrant[e0].unk2 >= 0x5400 && b->entrant[e0].unk2 < 0x5408);
+        int c1 = (b->entrant[e1].unk2 >= 0x5400 && b->entrant[e1].unk2 < 0x5408);
+        if (c0 == c1) continue;
+        int winner = c0 ? e0 : e1;
+        int loser = c0 ? e1 : e0;
+        b->match_[k].flags |= LTOUR_MATCH_DONE;
+        int next_idx = b->match_[k].next;
+        if (next_idx >= 8 && next_idx < 16) {
+            if (b->match_[k].flags & LTOUR_MATCH_TO_LEFT) b->match_[next_idx].ent[0] = winner;
+            else if (b->match_[k].flags & LTOUR_MATCH_TO_RIGHT) b->match_[next_idx].ent[1] = winner;
+        }
+        b->entrant[loser].flags |= LTOUR_ENT_LOST;
+        b->entrant[winner].pos = 0x10 + k;
+        b->entrant[winner].health = 100.0f;
+    }
+    b->round = 1;
+    b->match = 8;
+}
+#endif

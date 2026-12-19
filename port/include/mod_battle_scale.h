@@ -21,7 +21,7 @@ static float PS_Strength(long long power,int mode){
  }
  /* Keep the accepted upper-tier quarter-root curve. Below Omega use a
     gentler exponent rather than flattening most of the roster at0.25. */
- z=lp-logf(8.e13f);v=expf(z*(z<0.f?.1f:.25f));
+ z=lp-logf(8.e13f);v=expf(z*(z<0.f?.25f:.30f));
  return v;
 }
 #endif

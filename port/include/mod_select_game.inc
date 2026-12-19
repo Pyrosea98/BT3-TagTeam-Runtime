@@ -28,13 +28,26 @@ extern void Port_ModSelectTrace(int,int,int);
 extern int Port_ModSelectTakeMouse(void);
 extern int Port_Beta8FormList(int,int*,int);
 extern int Port_Beta8IsAnyTransform(int);
+extern int Port_HasBeta25DLC(void),Port_IsBeta25(void);
+extern int Port_RosterPotaraRead(int),Port_RosterPotaraWrite(int,int);
 static int ms_next_costume(int c,int current,int delta){int n=ChrTbl_WrapCostume(c,NULL),next=current,k;if(n<1||n>8)return current;for(k=0;k<n;k++){next=(next+(delta<0?-1:1)+n)%n;if(Port_Beta8CostumeSelectable(c,next)&&Port_ModSelectCostumeOk(c,next))return next;}return current;}
 static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].chara<0)return i;return -1;}
+/* The roster root outfit that yields `form` wearing `formOutfit` (-1: none). The form reel is gated by the
+   root and its outfit (Port_Beta8FormAllowed rules are keyed on the base), never by the hovered form. */
+static int ms_root_outfit(int root,int form,int formOutfit){
+ int n=ChrTbl_WrapCostume(root,NULL),k;if(form==root)return formOutfit;if(root<0||n<1)return -1;if(n>8)n=8;
+ if(formOutfit>=0&&formOutfit<n&&Port_ModSelectCostumeOk(root,formOutfit)&&Port_Beta8FormAllowed(root,formOutfit,form)&&Port_Beta8TransformCostume(root,formOutfit,form)==formOutfit)return formOutfit;
+ for(k=0;k<n;k++)if(Port_ModSelectCostumeOk(root,k)&&Port_Beta8FormAllowed(root,k,form)&&Port_Beta8TransformCostume(root,k,form)==formOutfit)return k;
+ return -1;
+}
 extern int Port_WishCharaOpen(int);
 static void ms_refresh_forms(MsView*v,int source,int outfit,int keep){
- int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,count=0;
- if(!n){n=sMsCatalog[v->cursor].formCount;if(n>MS_FORMS)n=MS_FORMS;for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
- for(i=0;i<n;i++)if(Port_WishCharaOpen(all[i])&&Port_Beta8FormAllowed(source,outfit,all[i])&&Port_ModSelectCostumeOk(all[i],0))v->forms[count++]=all[i];
+ int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,count=0,base=v->roster[v->cursor],bo=ms_root_outfit(base,source,outfit);
+ if(!n){n=sMsCatalog[v->cursor].formCount;if(n>(int)(sizeof(sMsCatalog[0].form)/sizeof(sMsCatalog[0].form[0])))n=(int)(sizeof(sMsCatalog[0].form)/sizeof(sMsCatalog[0].form[0]));for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
+ for(i=0;i<n;i++){int tc,ok,selectStandalone=(base==291&&all[i]>=291&&all[i]<=294);
+  if(bo>=0){tc=all[i]==source?outfit:all[i]==base?bo:Port_Beta8TransformCostume(base,bo,all[i]);ok=all[i]==source||Port_Beta8FormAllowed(base,bo,all[i]);}
+  else{tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);ok=all[i]==base||Port_Beta8FormAllowed(source,outfit,all[i]);}
+  if(Port_WishCharaOpen(all[i])&&(selectStandalone||ok)&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
  v->form_count=count;v->form_cursor=0;for(i=0;i<count;i++)if(v->forms[i]==keep)v->form_cursor=i;
 }
 static int ms_favorite(int chara, int toggle) {
@@ -50,7 +63,7 @@ static void ms_potara_status(MsView *view) {
  int chara = ms_view_chara(view);
  view->potara_available = (view->phase == 1 || view->phase == 2) &&
      view->mode >= 1 && view->mode <= 3 && !Port_ScenarioActive() &&
-     chara >= 0 && Port_ModSelectSaveCell(chara) >= 0;
+     chara >= 0 && chara < MS_CHARACTERS; /* fighters without a save cell use the roster-potara sidecar */
  if (view->potara_available) {
   view->potara_red = Port_PotaraRedEnabled(chara);
   view->potara_bars = Port_PotaraHealthBars(chara);
@@ -100,24 +113,53 @@ static int ms_save_cell(int chara){
  }return -1;
 }
 int Port_ModSelectSaveCell(int chara){return ms_save_cell(chara);}
+static int ms_potara_identity(int chara){
+ int owner=Port_Beta8SelectFormOwner(chara),i,j;
+ if(owner>=0)return owner;
+ for(i=0;i<(int)(sizeof(sMsAuthored)/sizeof(sMsAuthored[0]));++i)
+  if(sMsAuthored[i].id==chara)return chara;
+ for(i=0;i<(int)(sizeof(sMsAuthored)/sizeof(sMsAuthored[0]));++i)
+  for(j=0;j<sMsAuthored[i].formCount;++j)
+   if(sMsAuthored[i].form[j]==chara)return sMsAuthored[i].id;
+ return chara;
+}
+static int ms_potara_cell(int chara){
+ int owner=ms_potara_identity(chara),i;
+ if(owner<161){
+  int cell=ms_save_cell(owner);
+  return cell>=0?cell:ms_save_cell(chara);
+ }
+ /* A separately selectable alias must not edit its model donor's options. */
+ for(i=0;i<97&&i<(int)(sizeof(sMsAuthored)/sizeof(sMsAuthored[0]));++i)
+  if(sMsAuthored[i].id==owner)return i;
+ return -1;
+}
+static unsigned ms_potara_value(int chara){
+ if(chara<0||chara>=MS_CHARACTERS)return 0;
+ int cell=ms_potara_cell(chara);
+ if(cell>=0)return gSaveData->custom[cell].unk36;
+ unsigned saved=(unsigned)Port_RosterPotaraRead(ms_potara_identity(chara));
+ if(saved&MS_POTARA_ROSTER_SET)return saved&SAVE_CUSTOM_POTARA_RESERVED_MASK;
+ /* Preserve old alias settings as a read-only fallback until this character is edited. */
+ cell=ms_save_cell(ms_potara_identity(chara));
+ return cell>=0?gSaveData->custom[cell].unk36&SAVE_CUSTOM_POTARA_RESERVED_MASK:0;
+}
 int Port_PotaraRedEnabled(int chara){
- int cell=ms_save_cell(chara);
- return cell>=0&&(gSaveData->custom[cell].unk36&SAVE_CUSTOM_POTARA_RED)!=0;
+ return (ms_potara_value(chara)&SAVE_CUSTOM_POTARA_RED)!=0;
 }
 int Port_PotaraHealthBars(int chara){
- int cell=ms_save_cell(chara),bars;
- if(cell<0)return 0;
- bars=gSaveData->custom[cell].unk36&SAVE_CUSTOM_POTARA_HP_MASK;
+ int bars=ms_potara_value(chara)&SAVE_CUSTOM_POTARA_HP_MASK;
  return bars>=1&&bars<=100?bars:0;
 }
 void Port_PotaraSetOptions(int chara,int red,int healthBars){
- int cell=ms_save_cell(chara);u16 value;
- if(cell<0)return;
- value=gSaveData->custom[cell].unk36&~SAVE_CUSTOM_POTARA_RESERVED_MASK;
+ if(chara<0||chara>=MS_CHARACTERS)return;
+ int cell=ms_potara_cell(chara);u16 value=ms_potara_value(chara)&~SAVE_CUSTOM_POTARA_RESERVED_MASK;
  if(red)value|=SAVE_CUSTOM_POTARA_RED;
  if(healthBars>=1&&healthBars<=100)value|=(u16)healthBars;
- gSaveData->custom[cell].unk36=value;
- gProgress->flags|=1;
+ if(cell>=0){
+  gSaveData->custom[cell].unk36=value;
+  gProgress->flags|=1;
+ }else Port_RosterPotaraWrite(ms_potara_identity(chara),MS_POTARA_ROSTER_SET|value);
 }
 static void rb_read(int,int,u16*);
 static void ms_items(MsView*v,int chara,int*out){int j;u16 custom[8];const u16*items=NULL;if(v->preset>=1&&v->preset<=3){rb_read(chara,v->preset-1,custom);items=custom;}if(v->preset>=4&&v->preset<18&&gSaveData->rec[v->preset-4].chara==chara)items=TS_SAVE->rec[v->preset-4].items.id;for(j=0;j<8;j++)out[j]=items?items[j]:0;}
@@ -128,6 +170,28 @@ static int ms_family(int cid){
   if(sMsAuthored[i].id==cid)return cid;
   for(j=0;j<sMsAuthored[i].formCount;j++)if(sMsAuthored[i].form[j]==cid)return sMsAuthored[i].id;
  }return cid;
+}
+/* Session-only hover history, indexed by mode, team and ordinal in that team. */
+typedef struct {int valid,chara,costume;} MsLastPick;
+static MsLastPick sMsLastPick[3][MS_MAX][MS_UI_MAX];
+static MsLastPick *ms_last_pick(const MsView *v,int slot){
+ if(v->mode<1||v->mode>3||slot<0||slot>=v->total||Port_ScenarioActive())return NULL;
+ int team=MS_Side(v,slot),ordinal=0,i;
+ if(team<0||team>=MS_MAX)return NULL;
+ for(i=0;i<slot;++i)if(MS_Side(v,i)==team)++ordinal;
+ return ordinal<MS_UI_MAX?&sMsLastPick[v->mode-1][team][ordinal]:NULL;
+}
+static void ms_focus_last(MsView *v){
+ MsLastPick *last=ms_last_pick(v,v->slot);
+ if(!last||!last->valid)return;
+ int i,root=ms_family(last->chara),pass;
+ for(pass=0;pass<2;++pass)for(i=0;i<v->roster_count;++i)
+  if(v->roster[i]==(pass?root:last->chara)){
+  v->cursor=i;
+  {int c=pass&&v->roster[i]!=last->chara?ms_root_outfit(v->roster[i],last->chara,last->costume):last->costume;
+  v->costume=c>=0&&Port_ModSelectCostumeOk(v->roster[i],c)?c:0;}
+  return;
+ }
 }
 /* Juan: duplicates are allowed again, including multiple forms of one family. */
 static int ms_taken(const MsView*v,int cid){(void)v;(void)cid;return 0;}
@@ -178,8 +242,8 @@ static int ms_fill(MsView *v){int i,saved=v->slot;if(v->roster_count<1)return 0;
 
 static int ms_tour_init(MsView *v){
  struct TTTeam team;int i,t=Port_TagTourDraftTeam();
- if(!Port_TagTourActive()||t<0||!Port_TagTourTeam(t,&team)||team.count!=sMsTourSize)return 0;
- v->mode=4;v->phase=1;v->a=v->total=team.count;v->team_count=0;v->stage=t;
+ if(!Port_TagTourActive()||t<0||!Port_TagTourTeam(t,&team)||(!Port_Setting("tour_rivals",0)&&team.count!=sMsTourSize))return 0;
+ v->mode=4;v->phase=1;v->a=v->total=sMsTourSize;v->team_count=0;v->stage=t;
  v->slot=0;v->cursor=0;v->player_count=Port_TagTourConfig(0);
  for(i=0;i<MS_MAX;i++){memset(&v->pick[i],0,sizeof(v->pick[i]));v->pick[i].chara=-1;v->pick[i].pad=i<team.count?team.owner[i]:-1;}
  return 1;
@@ -202,7 +266,15 @@ static int ms_yamcha_draw(MsView*v){
  ms_review(v);return 1;
 }
 static int ms_commit_draft(MsView *v){
- int i;if(!sMsTourOutput)return Port_ModSelectCommit(v);
+ int i;
+ if(!sMsTourOutput){
+  if(!Port_ModSelectCommit(v))return 0;
+  for(i=0;i<v->total;++i){
+   MsLastPick *last=ms_last_pick(v,i);
+   if(last){last->valid=1;last->chara=v->pick[i].chara;last->costume=v->pick[i].costume;}
+  }
+  return 1;
+ }
  if(!MS_TournamentValid(v))return 0;
  for(i=0;i<v->total;i++)if(!Port_ModSelectCostumeOk(v->pick[i].chara,v->pick[i].costume))return 0;
  memcpy(sMsTourOutput,v->pick,v->total*sizeof(MsPick));return 1;
@@ -227,12 +299,50 @@ static int ms_catalog(MsView *v,int random){int i;
  {static TsCell cells[MS_ROSTER],custom[14];int count=0,customCount=0,n=sizeof(sMsAuthored)/sizeof(sMsAuthored[0]);
   ChrGrid_Build(&count,cells,&n,sMsAuthored,&customCount,custom);
   for(i=0;i<count&&v->roster_count<MS_ROSTER;i++){
-   int cid=cells[i].id;if(cid<0||cid>=MS_CHARACTERS||(cid>=161&&cid<=164)||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0))continue;
+   int cid=cells[i].id;if(cid==20&&Port_HasBeta25DLC())continue; /* round 38: 408 stands for him */
+   if(cid<0||cid>=MS_CHARACTERS||(cid>=161&&cid<=164)||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0))continue;
    sMsCatalog[v->roster_count]=cells[i];v->roster[v->roster_count++]=cid;
   }
  }
  /* Verified fighters share IDs with stock menu markers: insert only after marker filtering. */
- {static const int ids[]={265,285,161,163,164,291,300,301,317,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,MS_FORMS);}}}
+ {static const int ids[]={115,116,265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263,620};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ /* 301: Yajirobe (Juan approved, power 970) */have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<MS_ROSTER&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));}}}
+ /* Separate Beta 2.5 Latino roster blocks (never mixed into Beta 8 cells) */
+ /* Round 38: 408 Goku (Medio Peliculas Z) is back (round 32 left it out): base -> Kaioken x20 al Limite (397) -> SSJ Falso (330),
+    with the Estado Kaioken x2..x10; the Beta 8 cell 20 is left out instead, so there is only one. */
+ if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
+  static const int b25_cells[]={
+#include "r26_cells.inc"
+356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,422,423,429,435,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586,599,600,601,602,605,607,610,612,616,618}; /* 364/425/404 live only in 418/423/435 reels; 599..618: new bases (forms via Port_Beta8FormList) */
+  int k,j,have;
+  for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
+   int cid=b25_cells[k];have=0;
+   for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   if(!have&&v->roster_count<MS_ROSTER&&Port_Beta8SelectFormOwner(cid)<0&&Port_ModSelectCostumeOk(cid,0)){
+    int at=v->roster_count++;v->roster[at]=cid;
+    memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
+    sMsCatalog[at].id=cid;
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));
+   }
+  }
+ }
+ /* Dragon Ball Multiverse Tribute v1 independent roster block (451..522) */
+ if(!Port_IsBeta25()){
+  static const int mt_cells[]={451,457,462,463,465,467,469,470,474,478,481,482,484,486,489,490,491,492,495,497,499,503,504,506,510,512,513,516,519,522};
+  int k,j,have;
+  for(k=0;k<(int)(sizeof(mt_cells)/sizeof(mt_cells[0]));k++){
+   int cid=mt_cells[k];have=0;
+   for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   /* Round 30g: say why a Multiverse fighter stays out of the grid (the roster is full, he is a form, or no model) */
+   if(!have&&(v->roster_count>=MS_ROSTER||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0)))
+    fprintf(stderr,"bt3: modern select: Multiverse fighter %d left out (roster %d/%d, form of %d, model ok %d)\n",cid,v->roster_count,MS_ROSTER,Port_Beta8SelectFormOwner(cid),Port_ModSelectCostumeOk(cid,0));
+   if(!have&&v->roster_count<MS_ROSTER&&Port_Beta8SelectFormOwner(cid)<0&&Port_ModSelectCostumeOk(cid,0)){
+    int at=v->roster_count++;v->roster[at]=cid;
+    memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
+    sMsCatalog[at].id=cid;
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));
+   }
+  }
+ }
  for(int j=0,n=0;j<v->roster_count;){
   int keep=Port_WishCharaOpen(v->roster[j]);
   if(keep){sMsCatalog[n]=sMsCatalog[j];v->roster[n++]=v->roster[j];}
@@ -243,10 +353,92 @@ static int ms_catalog(MsView *v,int random){int i;
  if(random&&v->roster_count<MS_ROSTER){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}
 return v->roster_count;
 }
+/* Round 56: auto battles do not repeat. The last 60 fighters drawn (kept in bt3_autobattle_recent.txt across runs)
+   are skipped while other draws are possible, so no line-up comes back soon and the whole grid gets its turn. */
+#define MS_AB_RECENT 60
+static int sMsAbRecent[MS_AB_RECENT],sMsAbRecentN,sMsAbRecentLoaded;
+static void ms_ab_recent_load(void){FILE *f;int c;
+ if(sMsAbRecentLoaded)return;sMsAbRecentLoaded=1;f=fopen("bt3_autobattle_recent.txt","r");if(!f)return;
+ while(sMsAbRecentN<MS_AB_RECENT&&fscanf(f,"%d",&c)==1)if(c>=0&&c<100000)sMsAbRecent[sMsAbRecentN++]=c;
+ fclose(f);}
+static int ms_ab_recent(int c){int i;ms_ab_recent_load();for(i=0;i<sMsAbRecentN;i++)if(sMsAbRecent[i]==c)return 1;return 0;}
+static void ms_ab_recent_add(const MsView *v){FILE *f;int i,j;
+ ms_ab_recent_load();
+ for(i=0;i<v->total;i++){int c=v->pick[i].chara;if(c<0||ms_ab_recent(c))continue;
+  if(sMsAbRecentN==MS_AB_RECENT){memmove(sMsAbRecent,sMsAbRecent+1,(MS_AB_RECENT-1)*sizeof(int));sMsAbRecentN--;}
+  sMsAbRecent[sMsAbRecentN++]=c;}
+ f=fopen("bt3_autobattle_recent.txt","w");if(!f)return;
+ for(j=0;j<sMsAbRecentN;j++)fprintf(f,"%d\n",sMsAbRecent[j]);
+ fclose(f);}
+/* Round 33: auto battles (headless.c). A random fighter of the grid: a random cell, a random costume with a model,
+   one time in three one of its forms on the select. */
+static int ms_auto_pick(MsView *v,int slot){
+ int tries,c,cost,n;
+ for(tries=0;tries<40;tries++){
+  v->cursor=Rand_Range(v->roster_count);c=v->roster[v->cursor];if(c<0)continue;
+  n=ChrTbl_WrapCostume(c,NULL);if(n>8)n=8;cost=n>1?Rand_Range(n):0;
+  if(!Port_ModSelectCostumeOk(c,cost))cost=0;
+  if(!Port_ModSelectCostumeOk(c,cost))continue;
+  {extern int Port_ModelBroken(int,int);if(Port_ModelBroken(c,cost))continue;} /* round 64: a refused model is not drawn again */
+  if(Rand_Range(3)==0){ms_refresh_forms(v,c,cost,c);if(v->form_count>1){int f=v->forms[Rand_Range(v->form_count)],tc;if(f!=c){tc=Port_Beta8TransformCostume(c,cost,f);ChrTbl_WrapCostume(f,&tc);if(Port_ModSelectCostumeOk(f,tc)&&!Port_ModelBroken(f,tc)){c=f;cost=tc;}}}v->form_count=0;}
+  {int j,dup=0;for(j=0;j<slot;j++)if(v->pick[j].chara==c)dup=1;if(dup)continue;} /* round 40: no fighter twice in one fight */
+  if(tries<30&&v->roster_count>MS_AB_RECENT*2&&ms_ab_recent(c))continue; /* round 56: not one of the last 60 */
+  v->slot=slot;v->preset=0;v->pick[slot].chara=c;v->pick[slot].costume=cost;ms_items(v,c,v->pick[slot].items);return 1;
+ }
+ return 0;
+}
+/* Round 34: balanced draws. A fighter whose power is close to `ref` (the first one drawn): of up to 25 draws the one
+   with the smallest ratio, at once when within 3 times. */
+static int ms_auto_pick_near(MsView *v,int slot,long long ref){
+ extern long long Port_CharaPowerValue(int,int);
+ int k,bc=-1,bk=0,bi[8];long long best=-1; /* (integers only: no __floatdidf in this port) */
+ for(k=0;k<25;k++){long long p,r,big,small;
+  if(!ms_auto_pick(v,slot))break;
+  p=Port_CharaPowerValue(v->pick[slot].chara,v->pick[slot].costume);if(p<=0||ref<=0)return 1;
+  big=p>ref?p:ref;small=p>ref?ref:p;r=big/(small/100>0?small/100:1); /* ratio x100 */
+  if(best<0||r<best){best=r;bc=v->pick[slot].chara;bk=v->pick[slot].costume;memcpy(bi,v->pick[slot].items,sizeof(bi));}
+  if(big<=small*3)return 1;
+ }
+ if(bc<0)return 0;
+ v->pick[slot].chara=bc;v->pick[slot].costume=bk;memcpy(v->pick[slot].items,bi,sizeof(bi));return 1;
+}
+/* Half the fights 1 vs 1, a quarter two teams of 1 to 3 (3 fighters or more), a quarter 3 or 4 each on his own. */
+static int ms_auto_draft(MsView *v){
+ extern void Port_AutoBattleBegin(const char*);extern const char *Port_CharaName(int);
+ int kind=Rand_Range(100),sizes[4],teams,t,i,k,total=0,at;char line[480];
+ if(kind<50){teams=2;sizes[0]=sizes[1]=1;}
+ else if(kind<75){teams=2;do{sizes[0]=1+Rand_Range(3);sizes[1]=1+Rand_Range(3);}while(sizes[0]+sizes[1]<3);}
+ else{teams=3+Rand_Range(2);for(t=0;t<teams;t++)sizes[t]=1;}
+ for(t=0;t<teams;t++)total+=sizes[t];
+ v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
+ for(i=0,t=0,k=0;i<total;i++){
+  memset(&v->pick[i],0,sizeof(v->pick[i]));v->pick[i].team=t;v->pick[i].pad=-1;v->pick[i].chara=-1;
+  if(++k>=sizes[t]){t++;k=0;}
+ }
+ {extern long long Port_CharaPowerValue(int,int);int fair=Rand_Range(100)<80;long long ref;
+  if(!ms_auto_pick(v,0))return 0;
+  ref=Port_CharaPowerValue(v->pick[0].chara,v->pick[0].costume);
+  for(i=1;i<total;i++)if(!(fair?ms_auto_pick_near(v,i,ref):ms_auto_pick(v,i)))return 0;
+  kind=fair;}
+ if(!ms_commit_draft(v))return 0;
+ ms_ab_recent_add(v); /* round 56 */
+ if(teams>2)at=snprintf(line,sizeof(line),"todos contra todos (%d)",teams);
+ else at=snprintf(line,sizeof(line),"%d vs %d",sizes[0],sizes[1]);
+ if(at<(int)sizeof(line)-1)at+=snprintf(line+at,sizeof(line)-at,"%s",kind?" (igualada)":" (al azar)");
+ for(t=0;t<teams&&at<(int)sizeof(line)-1;t++){
+  at+=snprintf(line+at,sizeof(line)-at," | equipo %d:",t+1);
+  for(i=0;i<total&&at<(int)sizeof(line)-1;i++)if(v->pick[i].team==t){
+   const char *name=Port_CharaName(v->pick[i].chara);
+   at+=snprintf(line+at,sizeof(line)-at," %s (%d, traje %d)",name&&name[0]?name:"?",v->pick[i].chara,v->pick[i].costume+1);
+  }
+ }
+ Port_AutoBattleBegin(line);
+ return 1;
+}
 static int ms_run(MsPick *tourOutput,int tourSize){
  sMsTourOutput=tourOutput;sMsTourSize=tourSize;
  MsView v;int i,ret=0,viewer=0,last=-1,lastCost=-1,settle=0,old=-1,oldCost=-1,quitting=0;
- int frameCursor,framePhase,frameCost;
+ int frameCursor,framePhase,frameCost,frameSlot;
  unsigned pressed,repeat;Pad *pad;int cursors[4]={0},costumes[4]={0};
  Port_ModSelectClear();memset(&v,0,sizeof(v));v.active=1;v.mode=Port_ModesFight();v.player_count=Port_ModSelectPlayerCount();
  /* TeamSel can arrive here with the menu's loader freeze bit still set. That bit is a gate for the
@@ -256,6 +448,11 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  {int fixed=sMsTourOutput?-1:ms_story_fixed(&v);if(fixed>=0)return fixed;}
  v.a=MS_Size(Port_Setting("mod_team_a",5));if(sMsTourOutput)v.mode=4;
  if(!ms_catalog(&v,1))return 0;
+ {extern int Port_AutoBattleOn(void);
+  if(!sMsTourOutput&&Port_AutoBattleOn()&&!Port_ScenarioActive()&&Port_ModesFight()!=3){
+   int k;for(k=0;k<5;k++)if(ms_auto_draft(&v))return 1;
+   fprintf(stderr,"bt3: auto battle: no valid draft\n");return 0;
+  }}
  Port_ModSelectTrace(0,v.mode,v.roster_count);
  {int p;for(p=0;p<4;p++){int team=p&1;if(Port_CoopActive()){int t,m;for(t=0;t<2;t++)for(m=0;m<10;m++)if(Port_CoopMemberPad(t,m)==p)team=t;}v.human_team[p]=team;}}
  if(sMsTourOutput){if(!ms_tour_init(&v))return 0;if(Port_TagTourConfig(2)==4&&(!ms_yamcha_catalog(&v)||!ms_yamcha_draw(&v)))return 0;Port_ModSelectPublish(&v);}
@@ -293,11 +490,11 @@ static int ms_run(MsPick *tourOutput,int tourSize){
     Pad *other=Port_Pad(p);int slot=ms_slot_for_pad(&v,p);
     if(slot>=0&&(other->pressed||other->repeat)){
      cursors[v.pad]=v.cursor;costumes[v.pad]=v.costume;
-     v.pad=p;v.slot=slot;v.cursor=cursors[p];v.costume=costumes[p];break;
+     v.pad=p;v.slot=slot;v.cursor=cursors[p];v.costume=costumes[p];ms_focus_last(&v);break;
     }
    }
   }
-  frameCursor=v.cursor;framePhase=v.phase;frameCost=v.costume;
+  frameCursor=v.cursor;framePhase=v.phase;frameCost=v.costume;frameSlot=v.slot;
   pad=Port_Pad(v.pad);
   pressed=pad->pressed;repeat=pad->repeat;
   if(ms_potara_input(&v,pad)){
@@ -329,7 +526,9 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    if(v.mode==4&&Port_TagTourConfig(2)==4){if(pressed&PAD_SQUARE){if(!ms_yamcha_draw(&v))v.error=1;goto ms_publish;}if((pressed&PAD_TRIANGLE)||click==-2){quitting=1;goto ms_end_frame;}}
    if((pressed&PAD_TRIANGLE)||click==-2){
     if(Port_ScenarioActive()){quitting=1;goto ms_end_frame;}
-    v.slot=v.total-1;v.pick[v.slot].chara=-1;v.phase=1;v.cursor=0;v.costume=0;
+    if(v.mode==4&&v.total<sMsTourSize){v.slot=v.total;v.total=v.a=sMsTourSize;}
+    else{v.slot=v.total-1;v.pick[v.slot].chara=-1;}
+    v.phase=1;v.cursor=0;v.costume=0;
    }else if((pressed&PAD_CROSS)||click==-1){if(ms_commit_draft(&v)){ret=1;quitting=1;goto ms_end_frame;}v.error=1;}
   }else if(v.phase==2){
    int delta=0;
@@ -337,7 +536,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    else if(repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))delta=1;
    else if(repeat&(PAD_UP|PAD_LSTICK_UP))delta=-3;
    else if(repeat&(PAD_DOWN|PAD_LSTICK_DOWN))delta=3;
-   if(delta){int c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+   if(delta){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
    if(pressed&(PAD_L2|PAD_R2)){
     int root=v.forms[v.form_cursor],c=ms_next_costume(root,v.costume,pressed&PAD_R2?1:-1);if(c>=0&&Port_ModSelectCostumeOk(root,c)){v.costume=c;ms_refresh_forms(&v,root,c,root);}
    }
@@ -374,18 +573,18 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      if(count>0&&Port_ModSelectCostumeOk(v.roster[v.cursor],c))v.costume=c;
     }
     if(pressed&PAD_TRIANGLE){if(v.slot>0){v.slot--;v.pick[v.slot].chara=-1;}else {if(v.mode==4||Port_ScenarioActive()){quitting=1;goto ms_end_frame;}v.phase=0;v.cursor=0;}}
+    else if(v.mode==4&&v.slot>=1&&(pressed&PAD_START)){v.total=v.slot;v.a=v.slot;ms_review(&v);}
     else if(pressed&PAD_SQUARE){if(ms_fill(&v))ms_review(&v);else v.error=1;}
     else if(pressed&PAD_CROSS){
      if(ms_taken(&v,v.roster[v.cursor])){v.error=2;goto ms_publish;}
      if(v.roster[v.cursor]<0){int random=ms_random(&v);if(random<0){v.error=2;goto ms_publish;}ms_accept(&v,random,0);if(v.slot<0)ms_review(&v);goto ms_publish;}
-     v.form_count=Port_Beta8FormList(v.roster[v.cursor],v.forms,MS_FORMS);
-     if(!v.form_count){v.form_count=sMsCatalog[v.cursor].formCount;
-     if(v.form_count>MS_FORMS)v.form_count=MS_FORMS;
-     for(i=0;i<v.form_count;i++)v.forms[i]=sMsCatalog[v.cursor].form[i];
+     /* Never offer a form whose model is missing. Same filter as the costume refresh (incl. 291 reel). */
+     ms_refresh_forms(&v,v.roster[v.cursor],v.costume,v.roster[v.cursor]);
+     if(v.form_count>0){
+      MsLastPick *last=ms_last_pick(&v,v.slot);
+      v.form_cursor=0;v.phase=2;
+      if(last&&last->valid)for(i=0;i<v.form_count;++i)if(v.forms[i]==last->chara){v.form_cursor=i;break;}
      }
-     /* Never offer a form whose model is missing. */
-     {int n=0,f;for(f=0;f<v.form_count;f++)if(Port_Beta8FormAllowed(v.roster[v.cursor],v.costume,v.forms[f])&&Port_ModSelectCostumeOk(v.forms[f],0))v.forms[n++]=v.forms[f];v.form_count=n;}
-     if(v.form_count>0){v.form_cursor=0;v.phase=2;}
      else{
       ms_accept(&v,v.roster[v.cursor],v.costume);
       if(v.slot<0)ms_review(&v);
@@ -394,6 +593,11 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    }
   }
  ms_publish:
+  if(v.phase==1&&(frameSlot!=v.slot||framePhase==0||framePhase==3)){
+   ms_focus_last(&v);
+   i=ms_owner(&v);
+   cursors[i]=v.cursor;costumes[i]=v.costume;
+  }
   ms_disabled(&v);
   if(pressed&PAD_TRIANGLE)Snd_PlaySe(1,2);
   else if(pressed&(PAD_CROSS|PAD_SQUARE))Snd_PlaySe(1,v.error?7:1);
@@ -418,7 +622,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  Port_ChrViewTournament(0);Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);
  Port_ModSelectTrace(ret?3:4,v.a,v.total-v.a);
  if(!ret)Port_ModSelectClear();
- return ret;
+ return ret?(v.mode==4?v.total:ret):0;
 }
 
 int Port_ModSelectRun(void){return ms_run(NULL,0);}

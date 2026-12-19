@@ -31,7 +31,7 @@ extern long Port_FileSize(const char *rel); /* plat_fcache.c */
 extern void Port_TestSlow(int what, int amount); /* gs/net.c: testing, a machine that is slow at this */
 extern size_t Port_FileReadAt(const char *rel, long offset, void *buf, size_t bytes);
 
-static char sPartDir[8][64];
+static char sPartDir[8][64] = { "", "", "", "pak3us3", "", "dlc", "p25_1", "p25_2" };
 char gPortMoviePath[512]; /* host path of the movie file opened last */
 int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size);
 extern void *Port_LowAlloc(size_t size); /* plat_mem.c */
@@ -173,7 +173,17 @@ int ADXF_LoadPartitionNw(int ptid, char *fname, void *dir, void *ptinfo) {
         snprintf(sPartDir[3], sizeof(sPartDir[3]), "pak3us3");
     }
     if (sPartDir[4][0] == '\0') {
-        snprintf(sPartDir[4], sizeof(sPartDir[4]), "pak3us4");
+        extern int Port_IsBeta25(void);
+        snprintf(sPartDir[4], sizeof(sPartDir[4]), Port_IsBeta25() ? "dlc" : "pak3us4");
+    }
+    if (sPartDir[5][0] == '\0') {
+        snprintf(sPartDir[5], sizeof(sPartDir[5]), "dlc");
+    }
+    if (sPartDir[6][0] == '\0') {
+        snprintf(sPartDir[6], sizeof(sPartDir[6]), "p25_1");
+    }
+    if (sPartDir[7][0] == '\0') {
+        snprintf(sPartDir[7], sizeof(sPartDir[7]), "p25_2");
     }
     return 0;
 }
@@ -222,6 +232,10 @@ int ADXF_GetFsizeSct(void *h) {
 int ADXF_ReadNw(void *h, int nsct, void *buf) {
     PortFile *f = h;
     size_t got;
+    extern unsigned long long Port_NowNs(void), gPortIoBytes, gPortIoBigNs;
+    extern char gPortIoBig[96];
+    extern void Port_ProfAdd(int, unsigned long long);
+    unsigned long long t0 = Port_NowNs(), dt;
 
     Port_TestSlow(0, nsct);
     if (nsct > f->sizeSct - f->posSct) {
@@ -231,6 +245,10 @@ int ADXF_ReadNw(void *h, int nsct, void *buf) {
     memset((uint8_t *)buf + got, 0, (size_t)nsct * SECTOR - got);
     f->posSct += nsct;
     f->stat = STAT_READEND;
+    dt = Port_NowNs() - t0; /* round 27aq: file reads, for the slow-frame report */
+    Port_ProfAdd(0, dt);
+    gPortIoBytes += got;
+    if (dt > gPortIoBigNs) { gPortIoBigNs = dt; snprintf(gPortIoBig, sizeof(gPortIoBig), "%s", f->rel); }
     return nsct;
 }
 

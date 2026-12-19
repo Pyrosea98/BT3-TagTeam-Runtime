@@ -246,6 +246,13 @@ s32 BtlChar_IsFrozen(BtlCharGetChr *chr) {
     return chr->freeze > 0;
 }
 
+#ifdef PORT
+/* Round 27aq: the hit-stop / scene hold alone, for effects (btl_scene.c). A parked or fused-away fighter reads as
+   frozen above (its logic must not run), but its shots then hung in the air for good: a Raichi ghost who faded with a
+   super out left the blast frozen on the field. Its effects finish instead. */
+s32 Port_SceneHeldOnly(BtlCharGetChr *chr) { return chr != NULL && chr->freeze > 0; }
+#endif
+
 /* 1 when the fighter is alive, flag 0xBE is clear and counter 0xFE0 has run out. */
 s32 BtlChar_IsFree(BtlCharGetChr *chr) {
     if (BtlChar_IsDead(chr) || BtlChar_TestFlag(chr, 0xBE)) {

@@ -39,6 +39,11 @@ extern u64 EftVram_AddClut(EftUPtclTex *tex);                     /* uploads the
 
 /* Copies entries a (image) and b (palette) of a texture set into the work and remembers b as the cache slot. */
 void EftPtcl_PickTexture(EftUPtclWork *w, EftUPtclTex *tex, s32 a, s32 b) {
+#ifdef PORT
+    if (w == NULL || (u64)tex < 0x10000 || a < 0 || b < 0) {
+        return;
+    }
+#endif
     w->texA = tex[a];
     w->texB = tex[b];
     w->arg.texIdx = b;
@@ -47,6 +52,11 @@ void EftPtcl_PickTexture(EftUPtclWork *w, EftUPtclTex *tex, s32 a, s32 b) {
 /* The emitter's TEX0 for this frame: uploads image and palette the first time the set's entry is used and
    caches the value in the set; later emitters of the frame take the cached value. */
 void EftPtcl_UploadTexture(EftUPtclWork *w, EftUPtclWork *w2) {
+#ifdef PORT
+    if (w == NULL || w2 == NULL || (u64)w2->arg.res < 0x10000 || (u32)w2->arg.texIdx >= 32U) {
+        return;
+    }
+#endif
     if (!(w2->arg.res->uploaded & (1U << w2->arg.texIdx))) {
         w->tex0 = EftVram_AddImage(&w->texA, 1, 0);
         w->tex0 |= (u64)EftVram_AddClut(&w->texB) << 37;

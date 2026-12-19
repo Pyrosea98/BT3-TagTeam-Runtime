@@ -4,6 +4,9 @@
 #include "../../include/tag_tournament_port.h"
 #include "../../include/b8_selection_rules.h"
 extern "C" int Port_Beta8CostumeIdentity(int,int);
+extern "C" int Port_KaiokenCap(int,int);
+extern "C" int Port_Beta8PortraitFileId(int,int);
+extern "C" int MenuLabels_PortraitRgba(const void*,size_t,unsigned char**,int*,int*);
 #include "mod_power_display.h"
 extern "C" int Port_ModernStageActive(void);
 static std::atomic<unsigned> sMsSequence{0};
@@ -26,7 +29,7 @@ static bool ms_snapshot(MsView &v){
 // Render-thread caches use original selection chips, never cropped overhead faces.
 extern "C" const char *PortStages_File(int);
 struct MsArt {int key,stamp;SDL_GPUTexture *tex;};
-static MsArt sMsArt[128];static int sMsArtStamp,sMsStageUploads;
+static MsArt sMsArt[512];static int sMsArtStamp,sMsStageUploads;
 
 static void ms_stage_art_path(char *path,size_t n,const char *directory,const char *filename) {
  const char *root=getenv("BT3_STAGE_ART");
@@ -34,9 +37,10 @@ static void ms_stage_art_path(char *path,size_t n,const char *directory,const ch
  else snprintf(path,n,"%s/beta8/mod-select/stages/%s/%s.rgba",Port_FileRoot(),directory,filename);
 }
 static SDL_GPUTexture *ms_art_lookup(int cid,bool stage,bool *pending){
+ if(!stage&&(cid==445||cid==446))cid=(cid==445)?39:40;
  const char *file = stage && pending ? PortStages_File(cid) : "";
- int key=cid+1+(*file?2000:stage?1000:0),slot=0;char path[700];uint32_t wh[2];
- for(int i=0;i<128;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
+ int key=cid+1+(*file?20000:stage?10000:0) /* ids reach 1024: keep chip/stage/external keys apart */,slot=0;char path[700];uint32_t wh[2];
+ for(int i=0;i<512;i++){if(sMsArt[i].key==key){sMsArt[i].stamp=++sMsArtStamp;return sMsArt[i].tex;}if(sMsArt[i].stamp<sMsArt[slot].stamp)slot=i;}
  if(stage&&pending){
   if(sMsStageUploads<=0){*pending=true;return nullptr;}
   --sMsStageUploads;
@@ -46,7 +50,35 @@ static SDL_GPUTexture *ms_art_lookup(int cid,bool stage,bool *pending){
   ms_stage_art_path(path,sizeof(path),"external",file);
  else
   snprintf(path,sizeof(path),"%s/beta8/mod-select/%s/%03d.rgba",Port_FileRoot(),stage?"stages":"chips",cid);
- FILE*f=fopen(path,"rb");if(!f)return nullptr;
+ FILE*f=fopen(path,"rb");
+ if(!f&&!stage&&cid>=330&&cid<1024){
+  int pid=Port_Beta8PortraitFileId(cid,0);
+  if(pid>=0){
+   unsigned volume=((unsigned)pid>>24)&15,entry=(unsigned)pid&0xffffff;
+   if(volume>=3&&volume<=7){
+    const char*dir=volume==3?"pak3us3":volume==4?"pak3us4":volume==6?"p25_1":volume==7?"p25_2":"dlc";
+    FILE*df=nullptr;
+    if(volume==3){snprintf(path,sizeof(path),"%s/mods/pak3us3/%05u.bin",Port_FileRoot(),entry);df=fopen(path,"rb");}
+    if(!df){snprintf(path,sizeof(path),"%s/%s/%05u.bin",Port_FileRoot(),dir,entry);df=fopen(path,"rb");}
+    if(df){
+     fseek(df,0,SEEK_END);long n=ftell(df);rewind(df);
+     if(n>0&&n<=16*1024*1024){
+      auto*raw=(unsigned char*)malloc(n);
+      if(raw){
+       if(fread(raw,1,n,df)==(size_t)n){
+        unsigned char*rgba=nullptr;int w=0,h=0;
+        if(MenuLabels_PortraitRgba(raw,n,&rgba,&w,&h)){sMsArt[slot].tex=Ui_Texture(rgba,w,h);}
+       }
+       free(raw);
+      }
+     }
+     fclose(df);
+    }
+   }
+  }
+  return sMsArt[slot].tex;
+ }
+ if(!f)return nullptr;
  if(fread(wh,4,2,f)!=2||!wh[0]||!wh[1]||wh[0]>1024||wh[1]>1024){fclose(f);return nullptr;}
  size_t bytes=(size_t)wh[0]*wh[1]*4;auto *rgba=(uint8_t*)SDL_malloc(bytes);if(!rgba){fclose(f);return nullptr;}
  if(fread(rgba,1,bytes,f)!=bytes||fgetc(f)!=EOF){SDL_free(rgba);fclose(f);return nullptr;}fclose(f);
@@ -388,8 +420,16 @@ static void mod_select_draw(){
   if(!name||!*name){snprintf(line,sizeof(line),es?"Personaje %d":"Fighter %d",cid);name=line;}
   char clean[180];snprintf(clean,sizeof(clean),"%s",name);char *cut=strchr(clean,'[');if(!cut)cut=strchr(clean,',');if(cut)*cut=0;
   text(clean,sz.x*.48f,100*k,28,gold,sz.x*.49f-edge);
+  if(((cid>=17&&cid<=19)||cid==564||cid==613)&&v.costume==4)snprintf(line,sizeof(line),es?"Gohan (AF)   /   P%d elige":"Gohan (AF)   /   P%d choosing",v.pad+1);else if(const char*cl=Port_Beta8CostumeLabel(cid,v.costume,es))snprintf(line,sizeof(line),es?"Traje %d (%s)   /   P%d elige":"Costume %d (%s)   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),cl,v.pad+1);else
   snprintf(line,sizeof(line),es?"Traje %d   /   P%d elige":"Costume %d   /   P%d choosing",B8CostumeDisplayNumber(cid,v.costume),v.pad+1);
-  text(line,sz.x*.48f,142*k,16,white,sz.x*.48f-edge);
+  {const int kkc=cid>=0?Port_KaiokenCap(cid,v.costume):0; /* round 30f: the Estado Kaioken in red, with a pulsing red glow on the fighter */
+   text(line,sz.x*.48f,142*k,16,kkc>0?IM_COL32(255,92,72,255):white,sz.x*.48f-edge);
+   if(kkc>0){const float pulse=0.75f+0.25f*SDL_sinf((float)SDL_GetTicks()*0.004f);
+    const ImU32 clear=IM_COL32(255,40,30,0),glow=IM_COL32(255,40,30,(int)(72*pulse));
+    const ImVec2 a(left+(sz.x-left)*0.30f,255*k),b(sz.x-edge,sz.y-185*k);
+    dl->AddRectFilledMultiColor(a,b,clear,clear,glow,glow);
+    const float cx=(a.x+b.x)*.5f,cy=a.y+(b.y-a.y)*.6f;
+    for(int r=0;r<4;r++)dl->AddCircleFilled(ImVec2(cx,cy),(70+r*30)*k,IM_COL32(255,50,40,(int)((24-r*5)*pulse)),48);}}
   if(v.preset==0)snprintf(line,sizeof(line),es?"Potaras: normal":"Potaras: normal");
   else if(v.preset<=3)snprintf(line,sizeof(line),es?"Potaras: personalizado %d":"Potaras: custom set %d",v.preset);
   else snprintf(line,sizeof(line),es?"Potaras: personaje guardado %d":"Potaras: saved character %d",v.preset-3);

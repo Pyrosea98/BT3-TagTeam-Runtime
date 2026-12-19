@@ -1,5 +1,11 @@
 #include "common.h"
 #include "battle/btl_char_status.h"
+#ifdef PORT
+extern float Port_StatRowMul(int actor, int row); /* round 30: mod_exhaustion_native.inc; the object starts with its actor id */
+#define PORT_STAT_ROW(chr, row, v) ((v) * Port_StatRowMul(*(const s32 *)(chr), (row)))
+#else
+#define PORT_STAT_ROW(chr, row, v) (v)
+#endif
 
 /*
  * Fighter stat modifiers, 0x1C2FF0..0x1C3CA8. See battle/btl_char_status.h for the structures.
@@ -351,7 +357,7 @@ s32 BtlStat_GetBlastGainBonus(BtlStatChr *chr) {
 
 /* Curve row 4 at level 1. */
 f32 BtlStat_GetMeleeDamageScale(BtlStatChr *chr) {
-    return BtlStat_EvalCurve(BtlStat_GetLevel1(chr), 4);
+    return PORT_STAT_ROW(chr, 4, BtlStat_EvalCurve(BtlStat_GetLevel1(chr), 4));
 }
 
 /* Curve row 5 at level 1. */
@@ -361,27 +367,27 @@ f32 BtlStat_GetGuardKiCostScale(BtlStatChr *chr) {
 
 /* Curve row 6 at level 1. */
 f32 BtlStat_GetKiBlastDamageScale(BtlStatChr *chr) {
-    return BtlStat_EvalCurve(BtlStat_GetLevel1(chr), 6);
+    return PORT_STAT_ROW(chr, 6, BtlStat_EvalCurve(BtlStat_GetLevel1(chr), 6));
 }
 
 /* Curve row 7 at level 2. */
 f32 BtlStat_GetScale7(BtlStatChr *chr) {
-    return BtlStat_EvalCurve(BtlStat_GetLevel2(chr), 7);
+    return PORT_STAT_ROW(chr, 7, BtlStat_EvalCurve(BtlStat_GetLevel2(chr), 7));
 }
 
 /* Curve row 8 at level 3. */
 f32 BtlStat_GetSpeedScale(BtlStatChr *chr) {
-    return BtlStat_EvalCurve(BtlStat_GetLevel3(chr), 8);
+    return PORT_STAT_ROW(chr, 8, BtlStat_EvalCurve(BtlStat_GetLevel3(chr), 8));
 }
 
 /* Curve row 9 at level 5. */
 f32 BtlStat_GetBlast2DamageScale(BtlStatChr *chr) {
-    return BtlStat_EvalCurve(BtlStat_GetLevel5(chr), 9);
+    return PORT_STAT_ROW(chr, 9, BtlStat_EvalCurve(BtlStat_GetLevel5(chr), 9));
 }
 
 /* Curve row 10 at level 6. */
 f32 BtlStat_GetUltimateDamageScale(BtlStatChr *chr) {
-    return BtlStat_EvalCurve(BtlStat_GetLevel6(chr), 10);
+    return PORT_STAT_ROW(chr, 10, BtlStat_EvalCurve(BtlStat_GetLevel6(chr), 10));
 }
 
 /* Curve row 11 at level 0. */

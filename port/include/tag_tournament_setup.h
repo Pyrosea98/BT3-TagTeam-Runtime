@@ -29,7 +29,7 @@ static int TT_SetupStep(struct TTSetup *u,unsigned pressed,unsigned repeat){
  if(row==0){value=&u->config.players;limit=5;}
  else if(row==1){value=&u->config.team_size;limit=5;}
  else if(row==2){value=&u->config.type;limit=5;}
- else if(row==3){value=&u->config.difficulty;limit=3;}
+ else if(row==3){value=&u->config.difficulty;limit=4;}
  else if(row<8&&row-4<u->config.players){value=&u->config.player_team[row-4];limit=4;}
  if(value&&dir){int start=row==1?1:0;*value=(*value-start+dir+limit)%limit+start;u->error=0;if(row==2){u->one_for_all=0;u->cursor=2;}}
  if((pressed&0x200)&&row==8){struct TTState check;if(u->one_for_all||TT_Begin(&check,&u->config))return 1;u->error=1;}

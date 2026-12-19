@@ -125,7 +125,7 @@ typedef struct BattleRes {
 #define BTL_FILE_OBJECT 0xC1C        /* + id, for ids >= 0x100 */
 
 #define BTL_STAGE_BUF_SIZE 0x6CB800
-#define BTL_BANK_BUF_SIZE 0x90800
+#define BTL_BANK_BUF_SIZE 0x100000
 #define BTL_MEMBER_BUF_SIZE 0x1000
 
 #define BTL_JOB_COUNT 8

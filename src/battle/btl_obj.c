@@ -511,6 +511,9 @@ s32 BtlObj_FreeId(s32 id) {
 
 /* Returns the object with this id, NULL if the id is free. */
 BtlObj *BtlObj_Get(s32 id) {
+#ifdef PORT
+    if ((u32)id >= BTL_OBJ_MAX) return NULL; /* round 43: -1 from a refused effect model (EftObj_Create) read the word before the table */
+#endif
     return gBtlObjTbl[id];
 }
 
@@ -549,6 +552,7 @@ void BtlObj_Setup(BtlObj *obj, s32 type, BtlResSlot *res, s32 id, s32 active) {
     BtlObjMdl_Destroy(obj);
     BtlObjMdl_Create(type, obj, res);
 #ifdef PORT
+    if (!obj->unk04) { obj->active = 0; obj->id = id; return; } /* Round 29e: model refused (round 40: fighters too, instead of the crash) */
     /* Damage-costume reloads can reuse the same object, fighter and table addresses. */
     {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
 #endif
@@ -572,6 +576,9 @@ s32 BtlObj_Create(s32 type, BtlResSlot *res, s32 active) {
     }
     obj = BtlObj_Get(id);
     BtlObj_Setup(obj, type, res, id, active);
+#ifdef PORT
+    if (type != BTL_OBJ_TYPE_CHARA && !obj->unk04) { BtlObj_FreeId(id); return -1; } /* Round 29e */
+#endif
     if (type == BTL_OBJ_TYPE_CHARA) {
         obj->charaWork = BtlObj_GetCharaWork(id);
         BtlObjFlash_Reset(obj);

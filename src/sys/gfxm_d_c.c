@@ -84,19 +84,29 @@ void ObjSeam_Transform(ObjDrawObj *obj, ObjDrawView *view) {
     ObjSeamVtx *vtx;
     s32 i;
 
-    if (obj->mdl.model->seamOfs != 0) {
-        sec = (ObjSeamSec *)((u8 *)obj->mdl.model + obj->mdl.model->seamOfs);
-        vtx = (ObjSeamVtx *)((u8 *)obj->mdl.model + sec->vtxOfs);
-        Mtx_MakeNormalLight(&work.light, &view->lightDir, &D_002EC2C0, &D_002EC2C0);
-        work.k.w = 0.5f;
-        for (i = 0; i < sec->vtxCount; i++) {
-            ObjDrawPart *part = BtlObj_FindBound(obj, vtx[i].node);
-            ObjDrawNode *node = BtlObj_GetNode(obj, vtx[i].node);
-
-            ObjSeam_TransformVtx(&vtx[i], &work, &node->mtxA, &part->ofsA);
-        }
-        Vu0_InitAxisRegs();
+    if (!obj || !obj->mdl.model || !view) {
+        return;
     }
+    if (obj->mdl.model->seamOfs <= 0 || obj->mdl.model->seamOfs >= 0x400000) {
+        return;
+    }
+    sec = (ObjSeamSec *)((u8 *)obj->mdl.model + obj->mdl.model->seamOfs);
+    if (sec->vtxCount <= 0 || sec->vtxCount > 5000 || sec->vtxOfs <= 0 || sec->vtxOfs >= 0x400000) {
+        return;
+    }
+    vtx = (ObjSeamVtx *)((u8 *)obj->mdl.model + sec->vtxOfs);
+    Mtx_MakeNormalLight(&work.light, &view->lightDir, &D_002EC2C0, &D_002EC2C0);
+    work.k.w = 0.5f;
+    for (i = 0; i < sec->vtxCount; i++) {
+        ObjDrawPart *part = BtlObj_FindBound(obj, vtx[i].node);
+        ObjDrawNode *node = BtlObj_GetNode(obj, vtx[i].node);
+
+        if (!part || !node) {
+            continue;
+        }
+        ObjSeam_TransformVtx(&vtx[i], &work, &node->mtxA, &part->ofsA);
+    }
+    Vu0_InitAxisRegs();
 }
 
 /* Draws the seam triangles twice: base texture in the view's colour, then the shading ramp through context 2. */
@@ -125,123 +135,143 @@ void ObjSeam_Draw(ObjDrawObj *obj, ObjDrawState *state, ObjDrawView *view) {
     s32 tbp;
     s32 clutTbp;
 
-    if (obj->mdl.model->seamOfs != 0) {
-        sec = (ObjSeamSec *)((u8 *)obj->mdl.model + obj->mdl.model->seamOfs);
-        mdl = &obj->mdl;
-        model = mdl->model;
-        tri = (ObjSeamTri *)((u8 *)model + sec->triOfs);
-        tbp = model->tbp;
-        clutTbp = model->clutTbp;
-        rawBase = tri->tex0Base;
-        rawShade = tri->tex0Shade;
-        tbpBase = (s32)(rawBase & 0x3FFF) + tbp;
-        cbpBase = (s32)((rawBase >> 37) & 0x3FFF) + model->cbp;
-        tbpShade = (s32)(rawShade & 0x3FFF) + 0x3D40;
-        cbpShade = (s32)((rawShade >> 37) & 0x3FFF) + clutTbp;
-        tex0Base = (rawBase & ~0x3FFF) | tbpBase;
-        tex0Shade = (rawShade & ~0x3FFF) | tbpShade;
-        tex0Base = (tex0Base & 0xFFF8001FFFFFFFFF) | ((u64)cbpBase << 37);
-        tex0Shade = (tex0Shade & 0xFFF8001FFFFFFFFF) | ((u64)cbpShade << 37);
-        vtx = (ObjSeamVtx *)((u8 *)model + sec->vtxOfs);
-        p = Dma_BeginDirect();
-        regBase = tex0Base | 0x400000000;
-        regShade = tex0Shade | 0x400000000;
-        for (pass = 0; pass < 2; pass++) {
-            if (pass == 0) {
-                color.v[0] = view->color.x;
-                color.v[1] = view->color.y;
-                color.v[2] = view->color.z;
-                p[0] = GIF_TAG(2, 0, 1);
-                p[1] = GIF_REG_AD;
-                p += 2;
-                p[0] = 0;
-                p[1] = GS_TEXFLUSH;
-                p += 2;
-                p[0] = regBase;
-                p[1] = GS_TEX0_1;
-                p += 2;
-                tag = p;
-                p += 2;
-                for (i = 0, n = 0; i < sec->triCount; i++) {
-                    if (vtx[tri[i].idx[0]].xyz.w[3] & 0x8000) {
-                        continue;
-                    }
-                    if (vtx[tri[i].idx[1]].xyz.w[3] & 0x8000) {
-                        continue;
-                    }
-                    if (vtx[tri[i].idx[2]].xyz.w[3] & 0x8000) {
-                        continue;
-                    }
-                    *(u128 *)p = vtx[tri[i].idx[0]].stBase;
-                    p += 2;
-                    *(u128 *)p = color.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[0]].xyz.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[1]].stBase;
-                    p += 2;
-                    *(u128 *)p = color.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[1]].xyz.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[2]].stBase;
-                    p += 2;
-                    *(u128 *)p = color.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[2]].xyz.q;
-                    p += 2;
-                    n++;
-                }
-                tag[0] = (n * 3) | 0x8000 | ((u64)0xC0B7 << 46);
-                tag[1] = 0x412;
-            } else if (pass == 1) {
-                p[0] = GIF_TAG(2, 0, 1);
-                p[1] = GIF_REG_AD;
-                p += 2;
-                p[0] = 0;
-                p[1] = GS_TEXFLUSH;
-                p += 2;
-                p[0] = regShade;
-                p[1] = 7;
-                p += 2;
-                tag = p;
-                p += 2;
-                for (i = 0, n = 0; i < sec->triCount; i++) {
-                    if (vtx[tri[i].idx[0]].xyz.w[3] & 0x8000) {
-                        continue;
-                    }
-                    if (vtx[tri[i].idx[1]].xyz.w[3] & 0x8000) {
-                        continue;
-                    }
-                    if (vtx[tri[i].idx[2]].xyz.w[3] & 0x8000) {
-                        continue;
-                    }
-                    *(u128 *)p = vtx[tri[i].idx[0]].stShade;
-                    p += 2;
-                    *(u128 *)p = color.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[0]].xyz.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[1]].stShade;
-                    p += 2;
-                    *(u128 *)p = color.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[1]].xyz.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[2]].stShade;
-                    p += 2;
-                    *(u128 *)p = color.q;
-                    p += 2;
-                    *(u128 *)p = vtx[tri[i].idx[2]].xyz.q;
-                    p += 2;
-                    n++;
-                }
-                tag[0] = (n * 3) | 0x8000 | ((u64)0xC4B7 << 46);
-                tag[1] = 0x412;
-            }
-        }
-        Dma_EndDirect(p);
+    if (!obj || !obj->mdl.model || !state || !view) {
+        return;
     }
+    if (obj->mdl.model->seamOfs <= 0 || obj->mdl.model->seamOfs >= 0x400000) {
+        return;
+    }
+    sec = (ObjSeamSec *)((u8 *)obj->mdl.model + obj->mdl.model->seamOfs);
+    if (sec->triCount <= 0 || sec->triCount > 5000 || sec->vtxCount <= 0 || sec->vtxCount > 5000) {
+        return;
+    }
+    if (sec->triOfs <= 0 || sec->triOfs >= 0x400000 || sec->vtxOfs <= 0 || sec->vtxOfs >= 0x400000) {
+        return;
+    }
+    mdl = &obj->mdl;
+    model = mdl->model;
+    tri = (ObjSeamTri *)((u8 *)model + sec->triOfs);
+    tbp = model->tbp;
+    clutTbp = model->clutTbp;
+    rawBase = tri->tex0Base;
+    rawShade = tri->tex0Shade;
+    tbpBase = (s32)(rawBase & 0x3FFF) + tbp;
+    cbpBase = (s32)((rawBase >> 37) & 0x3FFF) + model->cbp;
+    tbpShade = (s32)(rawShade & 0x3FFF) + 0x3D40;
+    cbpShade = (s32)((rawShade >> 37) & 0x3FFF) + clutTbp;
+    tex0Base = (rawBase & ~0x3FFF) | tbpBase;
+    tex0Shade = (rawShade & ~0x3FFF) | tbpShade;
+    tex0Base = (tex0Base & 0xFFF8001FFFFFFFFF) | ((u64)cbpBase << 37);
+    tex0Shade = (tex0Shade & 0xFFF8001FFFFFFFFF) | ((u64)cbpShade << 37);
+    vtx = (ObjSeamVtx *)((u8 *)model + sec->vtxOfs);
+    p = Dma_BeginDirect();
+    regBase = tex0Base | 0x400000000;
+    regShade = tex0Shade | 0x400000000;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass == 0) {
+            color.v[0] = view->color.x;
+            color.v[1] = view->color.y;
+            color.v[2] = view->color.z;
+            p[0] = GIF_TAG(2, 0, 1);
+            p[1] = GIF_REG_AD;
+            p += 2;
+            p[0] = 0;
+            p[1] = GS_TEXFLUSH;
+            p += 2;
+            p[0] = regBase;
+            p[1] = GS_TEX0_1;
+            p += 2;
+            tag = p;
+            p += 2;
+            for (i = 0, n = 0; i < sec->triCount; i++) {
+                if (tri[i].idx[0] < 0 || tri[i].idx[0] >= sec->vtxCount ||
+                    tri[i].idx[1] < 0 || tri[i].idx[1] >= sec->vtxCount ||
+                    tri[i].idx[2] < 0 || tri[i].idx[2] >= sec->vtxCount) {
+                    continue;
+                }
+                if (vtx[tri[i].idx[0]].xyz.w[3] & 0x8000) {
+                    continue;
+                }
+                if (vtx[tri[i].idx[1]].xyz.w[3] & 0x8000) {
+                    continue;
+                }
+                if (vtx[tri[i].idx[2]].xyz.w[3] & 0x8000) {
+                    continue;
+                }
+                *(u128 *)p = vtx[tri[i].idx[0]].stBase;
+                p += 2;
+                *(u128 *)p = color.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[0]].xyz.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[1]].stBase;
+                p += 2;
+                *(u128 *)p = color.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[1]].xyz.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[2]].stBase;
+                p += 2;
+                *(u128 *)p = color.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[2]].xyz.q;
+                p += 2;
+                n++;
+            }
+            tag[0] = (n * 3) | 0x8000 | ((u64)0xC0B7 << 46);
+            tag[1] = 0x412;
+        } else if (pass == 1) {
+            p[0] = GIF_TAG(2, 0, 1);
+            p[1] = GIF_REG_AD;
+            p += 2;
+            p[0] = 0;
+            p[1] = GS_TEXFLUSH;
+            p += 2;
+            p[0] = regShade;
+            p[1] = 7;
+            p += 2;
+            tag = p;
+            p += 2;
+            for (i = 0, n = 0; i < sec->triCount; i++) {
+                if (tri[i].idx[0] < 0 || tri[i].idx[0] >= sec->vtxCount ||
+                    tri[i].idx[1] < 0 || tri[i].idx[1] >= sec->vtxCount ||
+                    tri[i].idx[2] < 0 || tri[i].idx[2] >= sec->vtxCount) {
+                    continue;
+                }
+                if (vtx[tri[i].idx[0]].xyz.w[3] & 0x8000) {
+                    continue;
+                }
+                if (vtx[tri[i].idx[1]].xyz.w[3] & 0x8000) {
+                    continue;
+                }
+                if (vtx[tri[i].idx[2]].xyz.w[3] & 0x8000) {
+                    continue;
+                }
+                *(u128 *)p = vtx[tri[i].idx[0]].stShade;
+                p += 2;
+                *(u128 *)p = color.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[0]].xyz.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[1]].stShade;
+                p += 2;
+                *(u128 *)p = color.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[1]].xyz.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[2]].stShade;
+                p += 2;
+                *(u128 *)p = color.q;
+                p += 2;
+                *(u128 *)p = vtx[tri[i].idx[2]].xyz.q;
+                p += 2;
+                n++;
+            }
+            tag[0] = (n * 3) | 0x8000 | ((u64)0xC4B7 << 46);
+            tag[1] = 0x412;
+        }
+    }
+    Dma_EndDirect(p);
 }
 
 /* Builds the rotation whose third row is `dir` and whose other rows are perpendicular to it and to the vertical. */
@@ -759,9 +789,15 @@ u32 ObjDraw_SetLight(ObjDrawObj *obj, ObjDrawView *view) {
 /* Draws one object in the current view: texture uploads, the CLUT pass, the lit model and its seams. */
 #include "vidrio.inc"
 void BtlObjDraw_DrawModel(ObjDrawObj *obj) {
-    ObjDrawState *state = &obj->state;
-    ObjDrawView *view = obj->state.view;
+    ObjDrawState *state;
+    ObjDrawView *view;
     u32 mask;
+
+    if (!obj || !obj->mdl.model || !obj->state.view) {
+        return;
+    }
+    state = &obj->state;
+    view = obj->state.view;
 
     ObjDraw_UploadTextures(obj);
     BtlObjDraw_SetEnv();
@@ -781,10 +817,16 @@ void BtlObjDraw_DrawModel(ObjDrawObj *obj) {
 
 /* Draws the distance-fade layer of one object: its fade texture over the parts that have flag 1. */
 void BtlObjDraw_DrawModelFade(ObjDrawObj *obj) {
-    ObjDrawMdl *mdl = &obj->mdl;
-    ObjDrawView *view = obj->state.view;
+    ObjDrawMdl *mdl;
+    ObjDrawView *view;
     ObjDrawPkt *pkt;
     u64 tex0;
+
+    if (!obj || !obj->mdl.model || !obj->mdl.tex || !obj->state.view) {
+        return;
+    }
+    mdl = &obj->mdl;
+    view = obj->state.view;
 
     TexFile_UploadOne(mdl->tex, obj->mdl.model->fadeTex, mdl->model->fadeTbp, mdl->model->fadeCbp);
     Dma_AddTexFlush();

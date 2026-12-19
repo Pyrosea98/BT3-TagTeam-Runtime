@@ -51,7 +51,7 @@ extern int BtlChar_TestFlag(void GAME_PTR chr, unsigned n);
 
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size); /* plat_file.c */
 #define FACE_FILE 0x2F9 /* the large portraits (the character select's): file FACE_FILE + character of partition 1 */
-#define CHARA_MAX 330 /* stock roster, native aliases and Yajirobe (301) */
+#define CHARA_MAX 1024 /* stock roster, native aliases, Yajirobe (301), Beta 2.5 (330..450), Multiverse (451..522), Super Expansion (523+) */
 
 /* include/battle/btl_char_member.h: BtlMemberChr */
 #define CHR_ACTIVE 0x994
@@ -90,7 +90,7 @@ static void portrait_path(int side, int slot, int chara, int costume) {
     }
     id=Port_Beta8PortraitFileId(chara,costume);
     if(id>=0){if(!Port_FilePath((id>>24)&15,id&0xffffff,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0;}
-    else if(!Port_FilePath(1,FACE_FILE+chara-1,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0;
+    else if(chara<1||chara>160||!Port_FilePath(1,FACE_FILE+chara-1,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0; /* stock faces only */
 
 }
 
@@ -209,9 +209,21 @@ static void read_actors(FpState *st){
   a->blast=rd(m,0x54);a->blastMax=rd(m,0x58);a->maxPower=rd(m,0x5c);a->poweredUp=BtlChar_TestFlag(c,6);a->player=Port_TargetHuman(i)?rd(c,4)+1:0;a->team=Port_Team(i);a->fusionSeconds=Port_FusionClockSeconds(i);a->fusionMove=a->fusionAttack=-1;a->fusionSwap=0;
   {extern int Port_FusionControlPads(int,int*,int*),Port_FusionControlSeconds(int);if(Port_FusionControlPads(i,&a->fusionMove,&a->fusionAttack)){a->player=a->fusionAttack+1;a->fusionSwap=Port_FusionControlSeconds(i);}}
 
-  snprintf(a->name,sizeof(a->name),"%s",Port_CharaName(a->chara));
+  {
+   extern int Port_SpecialCopiedChara(int);
+   int copied = Port_SpecialCopiedChara(i);
+   if (copied >= 0) {
+    snprintf(a->name,sizeof(a->name),"%s [+%s]",Port_CharaName(a->chara),Port_CharaName(copied));
+   } else {
+    extern const char *Port_CharaNameCostume(int,int);
+    snprintf(a->name,sizeof(a->name),"%s",Port_CharaNameCostume(a->chara,a->costume)); /* round 49 */
+   }
+  }
   {extern void Port_ReviveHud(int,int*,int*,int*,int*);Port_ReviveHud(i,&a->reviveTarget,&a->reviveProgress,&a->reviveRecovering,&a->reviveInsufficient);}
   {extern void Port_AssistHud(int,int*,int*,int*);Port_AssistHud(i,&a->assistKind,&a->assistState,&a->assistHelpers);}
+  {extern void Port_KaiokenHud(int,int*,int*);Port_KaiokenHud(i,&a->kaioken,&a->kaiokenTension);} /* round 45 */
+  {extern int Port_KaiokenNoTint(int);a->kaiokenAndroid=Port_KaiokenNoTint(i);} /* round 61 */
+  {extern void Port_KaiokenHudEx(int,int*,int*,int*);Port_KaiokenHudEx(i,&a->kaiokenSore,&a->kaiokenLock,&a->kaiokenTop);} /* round 49 */
   {extern int Port_FusionReadyMask(void GAME_PTR),Port_FusionConsentHud(int),Port_FusionClockProgress(int);a->fusionReadyMask=Port_FusionReadyMask(c);a->fusionAccept=Port_FusionConsentHud(i);a->fusionProgress=Port_FusionClockProgress(i);}
   sHudLastAlive[i]=*a;
   BtlCharApi_GetNodePos(rd(c,12),0x30,&head);

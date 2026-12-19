@@ -27,6 +27,9 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
     ObjMdlMesh *mesh;
     u32 v;
 
+    if (chain == NULL || (u64)chain < 0x10000) {
+        return;
+    }
     if (single != 0) {
         for (p = chain; *p != MDLTEX_VIF_END; p++) {
             if (*p == MDLTEX_VIF_TEX) {
@@ -52,7 +55,7 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
     } else {
         mesh = chain;
         for (;;) {
-            if (mesh->enabled != 0) {
+            if (mesh->enabled != 0 && mesh->vif != NULL && (u64)mesh->vif >= 0x10000) {
                 for (p = mesh->vif; *p != MDLTEX_VIF_END; p++) {
                     if (*p == MDLTEX_VIF_TEX) {
                         if ((p[MDLTEX_TEX0A_LO] & 0x3FFF) < minTbp) {
@@ -64,14 +67,14 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
                     }
                 }
             }
-            if (mesh->last != 0) {
+            if (mesh->last != 0 || mesh->next == 0) {
                 break;
             }
             mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);
         }
         mesh = chain;
         for (;;) {
-            if (mesh->enabled != 0) {
+            if (mesh->enabled != 0 && mesh->vif != NULL && (u64)mesh->vif >= 0x10000) {
                 for (p = mesh->vif; *p != MDLTEX_VIF_END; p++) {
                     if (*p == MDLTEX_VIF_TEX) {
                         v = (p[MDLTEX_TEX0A_LO] & 0x3FFF) - minTbp + tbp;
@@ -84,7 +87,7 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
                     }
                 }
             }
-            if (mesh->last != 0) {
+            if (mesh->last != 0 || mesh->next == 0) {
                 break;
             }
             mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);

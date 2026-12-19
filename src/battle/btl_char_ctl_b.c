@@ -139,6 +139,10 @@ void BtlChange_Update(void) {
         Port_StoryNappaOutfitOwns(q->cur->player,q->cur->chara,q->cur->costume,q->cur->variant))
        q->state=BTL_CHANGE_READY;}
     Port_ChangeRefill();
+    /* Round 31c: a quick transformation's request whose action is gone is retired (mod_quick_transform.inc) */
+    {extern int Port_QuickTransformOrphan(int,int,int);
+     if(q->cur&&q->cur->kind==BTL_CHANGE_KIND_CHARA&&q->state!=BTL_CHANGE_DONE&&
+        Port_QuickTransformOrphan(q->cur->player,q->cur->chara,q->state==BTL_CHANGE_LOADED))q->state=BTL_CHANGE_DONE;}
 #endif
     if (q->state == BTL_CHANGE_DONE) {
         q->state = BTL_CHANGE_IDLE;
@@ -243,7 +247,7 @@ void BtlChange_SetLoaded(void) {
 s32 BtlChange_IsLoadedFor(s32 player) {
     BtlChangeQueue *q = &gBtlChars->change;
 
-    if (q->cur == NULL) {
+    if (q->cur == NULL || q->state == BTL_CHANGE_DONE) {
         return 0;
     }
     if (q->cur->player != player) {
@@ -281,7 +285,7 @@ s32 BtlChange_GetPlayer(void) {
 void BtlChange_SetReady(s32 player) {
     BtlChangeQueue *q = &gBtlChars->change;
 
-    if (q->cur != NULL && q->cur->player == player) {
+    if (q->cur != NULL && q->cur->player == player && q->state != BTL_CHANGE_DONE) {
         q->state = BTL_CHANGE_READY;
     }
 }

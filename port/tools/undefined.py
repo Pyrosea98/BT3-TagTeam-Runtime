@@ -270,8 +270,18 @@ def main():
         if r.returncode:
             print("FAILED", f.name, "\n".join(l for l in r.stderr.splitlines() if "error" in l)[:600])
         else:
+            if f.name == "ui.cpp" and (ROOT / "port/abi/sim_power_runtime.cpp").exists():
+                oc = PREFIX + "objcopy" if WIN else "objcopy"
+                subprocess.run([oc,
+                    "--redefine-sym", "Port_DragonPrepareFight=Port_DragonPrepareFightOriginal",
+                    "--redefine-sym", "Port_DragonResult=Port_DragonResultOriginal",
+                    "--redefine-sym", "_ZL9dragonRun=Port_SimRunSnapshot",
+                    "--globalize-symbol=Port_SimRunSnapshot",
+                    str(o)], check=True)
             objs.append(str(o))
     for f in [ROOT / "src/port/vu0_a.c", ROOT / "src/port/vu0_b.c"] + sorted((ROOT / "port/src").glob("*.c")):
+        if f.name in ("plat_terrain_ch8.c", "plat_terrain_progressive.c", "plat_terrain_stress.c"):
+            continue
         o = OBJ / ("pc_" + f.stem + ".o")
         names = ["-include", "vu0_names.h", "-DREF_VU0_EXTERN_ARITH"] if f.parent.name == "port" and f.parent.parent.name == "src" else []
         soft = [] if f.name in ("plat_libm.c", "plat_fastvec.c") else ["-msoft-float", "-mno-sse", "-mno-mmx", "-DSF_FAST_CALLS", "-include", "math.h", "-include", "stdlib.h", "-include", "port_libm.h"]
@@ -298,9 +308,45 @@ def main():
         if r.returncode:
             print("FAILED", f.name, r.stderr.splitlines()[0][:150])
         else:
+            if f.name == "plat_terrain.c" and (ROOT / "port/abi/cache_large_pc.c").exists():
+                oc = PREFIX + "objcopy" if WIN else "objcopy"
+                subprocess.run([oc,
+                    "--redefine-sym", "Port_TerrainReset=Port_TerrainResetLegacy",
+                    "--redefine-sym", "Port_TerrainConfigure=Port_TerrainConfigureLegacy",
+                    "--redefine-sym", "Port_TerrainRemeshBox=Port_TerrainRemeshBoxLegacy",
+                    "--redefine-sym", "Port_TerrainProfInfo=Port_TerrainProfInfoLegacy",
+                    str(o)], check=True)
             objs.append(str(o))
             if getattr(r, "pending", None):
                 pending.append(r.pending)
+    abi_dir = ROOT / "port/abi"
+    if abi_dir.is_dir():
+        for f in sorted(abi_dir.glob("*.c")) + sorted(abi_dir.glob("*.cpp")):
+            o = OBJ / ("abi_" + f.stem + ".o")
+            if f.suffix == ".cpp":
+                cmd = ["g++", "-m32", "-std=c++17", "-c", "-O2", "-g", "-fno-pic", "-fno-exceptions",
+                       "-fno-rtti", "-w", "-Iinclude", "-Iport/include", "-Iport/src", "-Iport/abi", str(f), "-o", str(o)]
+            else:
+                cmd = ["gcc", "-m32", "-std=gnu99", "-c", "-O2", "-g", "-fno-pic", "-fno-strict-aliasing",
+                       "-w", "-Iinclude", "-Iport/include", "-Iport/src", "-Iport/abi", str(f), "-o", str(o)]
+            r = run(cmd, cwd=ROOT, capture_output=True, text=True)
+            if r.returncode:
+                print("FAILED", f.name, "\n".join(l for l in r.stderr.splitlines() if "error" in l)[:400])
+            else:
+                objs.append(str(o))
+    if WIN:
+        bolts_o = ROOT / "port/release/effective-native/private_island_bolts.o"
+        if bolts_o.exists():
+            dst_bolts = OBJ / "private_island_bolts.o"
+            shutil.copy2(bolts_o, dst_bolts)
+            oc = PREFIX + "objcopy" if WIN else "objcopy"
+            subprocess.run([oc,
+                "--redefine-sym", "IslandBoltsStart=IslandPrivate_Unused_IslandBoltsStart",
+                "--redefine-sym", "IslandBoltsTick=IslandPrivate_Unused_IslandBoltsTick",
+                "--redefine-sym", "IslandBoltsRender=IslandPrivate_Unused_IslandBoltsRender",
+                "--redefine-sym", "IslandBoltsStop=IslandPrivate_Unused_IslandBoltsStop",
+                str(dst_bolts)], check=True)
+            objs.append(str(dst_bolts))
     if pending:  # the macOS build's second step, now that every definition of the program is listed (macwin.py)
         import macwin
         macwin.sigs([ll for ll, _, _ in pending])

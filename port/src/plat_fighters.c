@@ -1,7 +1,11 @@
 #include "tag_tournament_port.h"
+#include "plat_beta25.h"
 #include "b8_selection_rules.h"
 #include "mod_power_units.h"
 #include "mod_power_display.h"
+#include "mod_multiverse.h"
+#include "mod_super_exp.h"
+#include "mod_costume_variants.h"
 /*
  * Extra fighters (the experiment of more than two fighters): who they are, and whether a fight has them.
  *
@@ -51,7 +55,19 @@
 #include "plat_fighters.h"
 #include "port_fighters.h"
 
-#define CHARA_COUNT 330  /* stock roster plus explicitly aliased native identities */
+#ifndef GAME_PTR
+#if defined(__x86_64__) && defined(__clang__)
+#undef __ptr32
+#undef __uptr
+#define GAME_PTR *__ptr32 __uptr
+#else
+#define GAME_PTR *
+#endif
+#endif
+struct PortProgressStub { int unk0, baseFile; };
+extern struct PortProgressStub GAME_PTR gProgress;
+__attribute__((weak)) struct PortProgressStub GAME_PTR gProgress = NULL;
+#define CHARA_COUNT 1024  /* stock roster, Beta 8 aliases, Beta 2.5 (330..450), Multiverse (451..522), Super Expansion (523+) */
 #define NAME_COUNT CHARA_COUNT /* Beta8: the mod's named roster goes past the stock 161 */
 #define EXTRA_MAX PORT_EXTRA_MAX /* extra fighters a fight can have so far */
 #define FILE_CHARA 0x590 /* file ids of character c: c * 10 + this is its model, + 8 and + 9 its two animation files
@@ -60,6 +76,7 @@
 extern int Port_Setting(const char *name, int def); /* plat_settings.c */
 extern void Port_SettingSave(const char *name, int value);
 extern void Port_SettingsWrite(void);
+__attribute__((weak)) int Battle_GetMode(void) { return 0; }
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size); /* plat_file.c */
 extern int Port_NetActive(void);                                    /* gs/net.c */
 extern int PortA11y_Utf8(char *out, int cap, const uint16_t *str); /* gs/a11y.c: the game's text as UTF-8 */
@@ -221,6 +238,7 @@ static int fight_add(int chara, int costume, int team, int level, int member) {
 }
 
 #include "mod_select_runtime.inc"
+#include "mod_lychee_ghosts.inc"
 
 /* BT3_EXTRA_FIGHTERS=<character>:<team>[:<level>],... (the tests): any number of extra fighters, in any fight. */
 static void fight_from_list(const char *p) {
@@ -255,7 +273,12 @@ static int fight_mode(int *forced) {
         int m = atoi(e);
         return m > PORT_MODE_NONE && m < PORT_MODE_COUNT ? m : PORT_MODE_NONE;
     }
-    return Port_TagTourActive()?PORT_MODE_TEAM:Port_ModesFight();
+    if (Port_TagTourActive()) return PORT_MODE_TEAM;
+    if (Port_Setting("duel_team_battle", 0) && Battle_GetMode() == 0) {
+        int battleType = gProgress != NULL ? ((int GAME_PTR)gProgress)[393] : 0;
+        if (battleType != 0) return PORT_MODE_TEAM;
+    }
+    return Port_ModesFight();
 }
 
 static void fight_log(void) {
@@ -289,6 +312,7 @@ int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay,
     if(sMsReady)Port_ModSelectResult(-1);
     sMsFight=0;
     sFightCount = 0;
+    lg_clear();
     sFightRoster = 0;
     sFightFrom = "";
     sFightSplit = split;
@@ -572,8 +596,6 @@ int Port_TestRoster(int side, int index) {
 #else
 #define GAME_PTR *
 #endif
-extern struct { int unk0, baseFile; } GAME_PTR gProgress;
-
 #define NAMES_FILE_DEFAULT 449 /* gProgress->baseFile on the USA disc: pzs3us1/00448.bin */
 #define NAMES_MEMBER 2
 #define NAMES_UNPACKED_MAX (64u * 1024 * 1024)
@@ -668,6 +690,9 @@ static void names_read(void) {
         for (c = 0; c < NAME_COUNT; c++) {
             text_line(res + formAt, size - formAt, c, sPowerLabels[c], sizeof(sPowerLabels[c]));
             if (text_line(res + name, size - name, c, sNames[c], 40) > 0) {
+                if (c == 94 && strcmp(sNames[94], "Freezer Forma Fina[7]") == 0) {
+                    snprintf(sNames[94], sizeof(sNames[94]), "Freezer Forma Final[7]");
+                }
                 /* as the select shows it: the form after the name when it says something else */
                 if (!power_field_value(sPowerLabels[c], c, 0) &&
                     text_line(res + formAt, size - formAt, c, form, 24) > 0 && strcmp(form, sNames[c]) != 0) {
@@ -690,13 +715,44 @@ static void names_read(void) {
    window (its thread only). */
 const char *Port_CharaName(int chara) {
     if(chara==329)return "Bardock Super Saiyajin Dios";
+    if(chara==167&&!Port_IsBeta25())return "Piccolo What If Kaio-Ken"; /* round 30f: was the duplicate "Piccoro (Medio) Saga Namek" */
+    if(!Port_IsBeta25())switch(chara){ /* round 38: the Kaioken forms hold the dangerous steps now (the state has the low ones) */
+    case 231:return "Goku Kaioken al Límite[4]";
+    case 232:return "Goku Kaioken x20 al Límite[7]";
+    case 397:return "Goku Kaioken x20[7]"; /* round 49: per costume in Port_CharaNameCostume */
+    case 455:return "Goku (U.18) Máximo Kaioken";
+    case 557:return "Mestre Kuririn (U.9) Kaioken Trascendental";
+    case 559:return "Tenshinhan (U.9) Kaioken Trascendental";
+    case 560:return "Goku (Fin) Kaioken x20 al Límite";
+    case 581:return "Krilin Kaioken al Límite";
+    case 582:return "Tenshinhan Kaioken al Límite";
+    case 583:return "Yamcha Kaioken al Límite";
+    case 584:return "Chaoz Kaioken al Límite";
+    default:break;}
     static int tries;
+if (Port_IsBeta25()) { const char *n25 = Port_Beta25CharaName(chara); if (n25 && n25[0]) return n25; }
+if (chara >= 330 && chara <= 417) { const char *n25 = Port_Beta25NameDirect(chara - 330 + 165); if (n25 && n25[0]) return n25; }
+if (chara >= 418 && chara <= 450) {
+    static const char *const kB25StockNames[] = {
+        "Goku (Super)[7]", "Goku Super Saiyajin[15]", "Goku Super Saiyajin 2[20]", "Goku Super Saiyajin 3[25]",
+        "Goku Ultra Instinto Señal[80]", "Vegeta (Super)[7]", "Vegeta Super Saiyajin 2[20]", "Vegeta Mega Instinto[160]",
+        "Black Goku[7]", "Jiren[80]", "Hit[55]", "Bills[160]",
+        "Vegetto Blue[160]", "Gogeta Super Saiyajin 2[45]", "Gogeta Super Saiyajin 3[45]",
+        "Gogeta Super Saiyajin Dios[80]", "Vegeta Super Saiyajin 3[25]",
+        "Freezer 1ª Forma (Super)[7]", "Freezer 2ª Forma (Super)[7]", "Freezer 3ª Forma (Super)[7]",
+        "Freezer Forma Final (Super)[7]", "Freezer 100% De Poder (Super)[7]",
+        "Gohan (Dragon Ball Super)[7]", "Gohan (DBS) Super Saiyajin[15]", "Gohan (DBS) Super Saiyajin 2[15]", "Gohan (DBS) Definitivo[35]",
+        "Piccolo (Super)[7]", "Trunks (DBS)[7]", "Trunks (DBS) Super Saiyajin[15]",
+        "Vegetto (Super)[35]", "Super Vegetto (Super)[45]", "Gogeta (Super)[25]", "Super Gogeta (Super)[45]"
+    };
+    return kB25StockNames[chara - 418];
+}
     const char *dragon=Port_Beta8DragonName(chara);if(dragon)return dragon;
     if(chara==291)return "Super Buu (Multiverse)";
     if(chara==292)return "Buu (Vegeta absorbed)";
     if(chara==293)return "Buu (Goku absorbed)";
     if(chara==294)return "Buu (Full Power)";
-    if(chara==295)return "Mecha Freezer (forma mejorada)";
+    if(chara==295)return "Freezer 5a Forma"; /* round 29c: was "Mecha Freezer (forma mejorada)" */
     if(chara==296)return "King Cold (Segunda forma)";
     if(chara==297)return "King Cold (Tercera forma)";
     if(chara==298)return "King Cold (Forma final)";
@@ -730,6 +786,11 @@ const char *Port_CharaName(int chara) {
     if(chara==306)return "Vegeta (Daima) Super Saiyajin";
     if(chara==307)return "Vegeta (Daima) Super Saiyajin 2";
     if(chara==308)return "Vegeta (Daima) Super Saiyajin 3";
+    if(chara==736)return "Vegeta SSJ2 Príncipe de la Destrucción"; /* round 49: Vegeta After */
+    if(chara==620)return "Vegeta Majin";
+    if(chara==621)return "Vegeta Majin Super Saiyajin";
+    if(chara==622)return "Vegeta Majin Super Saiyajin 2";
+    if(chara==623)return "Vegeta Majin Super Saiyajin 3";
     if (chara == 247) return "Gokoro";
     if (chara == 210) {
         return "Spopovich"; /* the mod's Spopovich cell (costume 0 only) */
@@ -864,6 +925,14 @@ const char *Port_CharaName(int chara) {
     if (chara == 288) return "Giant Gomah";
     if (chara == 289) return "Super Gomah (giant)";
     if (chara == 290) return "Rilld (Final Form)";
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) return mt->name;
+    }
+    {
+        const SuperExpCharInfo *sx = sx_find(chara);
+        if (sx != NULL) return sx->name;
+    }
     if (sNamesState == 0 && tries++ % 60 == 0) {
         names_read();
     }
@@ -872,7 +941,198 @@ const char *Port_CharaName(int chara) {
 
 /* Explicit logical identities take precedence over the costume/model donor.
    A legacy single value (or the final value in a list) also covers later costumes. */
+static const char *const kB25StockPowers[] = {
+    "110.000M", "5.5B", "11B", "44B",
+    "50.000B", "110.000M", "11B", "200.000B",
+    "100.000M", "45.000B", "450B", "5T",
+    "2.5T", "110.000B", "440.000B",
+    "800.000B", "34.000M",
+    "12.000M", "24.000M", "48.000M", "110.000M", "150.000M",
+    "75M", "3.750M", "7.500M", "80.000M",
+    "8MM", "400M", "20.000M", "1.200B", "60.000B", "1.100B", "55.000B"
+};
+
+static const char *costume_power_override(int chara, int costume) {
+    const CostumeVariantEntry *cv = cv_find(chara, costume);
+    if (cv != NULL && cv->powerOverride) return cv->powerOverride;
+    if (chara == 524 && costume >= 3 && costume <= 6) { /* round 27: Tagoma (Ginyu) Trajes 4..7 */
+        static const char *const p[4] = {"90.000", "150M", "1MM", "8MM"};
+        return p[costume - 3];
+    }
+    if (chara == 23 && costume >= 3 && costume <= 5) { /* round 30f: Piccolo (Fin) Estado Kaioken Trajes = Trajes 1..3 */
+        static const char *const p[3] = {"520M", "410M", "1.500M"};
+        return p[costume - 3];
+    }
+    if (chara == 277) return "86"; /* round 27: Raichi reads (and hits) as 86 units; his defence is Port_LycheeDefensePower */
+    if (chara == 652) return "90"; /* round 36: Shantsa, the same: his defence is Port_ShantsaDefensePower */
+    if (chara == 754 && costume >= 3 && costume <= 6) return "20B"; /* round 27: XXI Trajes 4..6, his true power */
+    if (chara == 91 && costume != 2) return "530.000"; /* round 27: Freezer 1a forma (Namek); Traje 3 keeps its own.
+       27av: Freezer Super 435 keeps his table value (12.000M; 2nd form 24.000M, same x2 as Namek 530.000 -> 1M) */
+    if (chara == 443 && costume == 2) return "400B";
+    if (chara == 60 && costume == 1) return "60B";
+    if (chara == 60 && costume == 2) return "200B";
+    if (chara == 528 && costume == 1) return "12.000B";
+    if (chara == 390) {
+        if (costume == 2) return "24MM";
+        if (costume == 3) return "104MM";
+        if (costume == 4) return "2B";
+        if (costume == 5) return "20B";
+        if (costume == 6) return "450B";
+    }
+    if (chara == 445) return "110M";
+    if (chara == 446) return "5.5MM";
+    if (chara == 545) {
+        if (costume == 1) return "20MM";
+        if (costume == 2) return "50MM";
+        if (costume >= 3 && costume <= 6) return "88MM";
+    }
+    /* Bardock (73, 314, 315, 199, 329): Traje 3 (c2), Traje 4 (c3), Traje 5 (c4) */
+    if (costume == 2) {
+        if (chara == 73)  return "50.000";
+        if (chara == 314) return "2.5M";
+        if (chara == 112) return "100MM";
+        if (chara == 159) return "10M";
+        if (chara == 160) return "500M";
+        if (chara == 163) return "1MM";
+        if (chara == 39)  return "30M";
+        if (chara == 40)  return "1.5MM";
+        if (chara == 312) return "3MM";
+        if (chara == 74)  return "45M";
+        if (chara == 193) return "2.25MM";
+    } else if (costume == 3 || costume == 4) {
+        if (chara == 39)  return "80M";
+        if (chara == 40)  return "4MM";
+        if (chara == 312) return "8MM";
+        if (chara == 313) return "32MM";
+    }
+    if (costume == 3) {
+        if (chara == 73)  return "70M";
+        if (chara == 81)  return "45M";
+        if (chara == 243) return "2.25MM";
+        if (chara == 110) return "500MM";
+        if (chara == 53)  return "25B";
+        if (chara == 249) return "50B";
+        if (chara == 172) return "200B";
+        if (chara == 314) return "3.5MM";
+        if (chara == 315) return "28MM";
+        if (chara == 159) return "85M";
+        if (chara == 160) return "4.25MM";
+        if (chara == 163) return "8.5MM";
+        if (chara == 281) return "34MM";
+    } else if (costume == 4) {
+        if (chara == 73)  return "70M";
+        if (chara == 314) return "3.5MM";
+        if (chara == 315) return "28MM";
+        if (chara == 199) return "280MM";
+        if (chara == 329) return "560MM";
+    }
+    {
+        const char *cvp = cv_power_override(chara, costume);
+        if (cvp != NULL) return cvp;
+    }
+    return NULL;
+}
+
+static int port_ref_health_max(int cid);
+
+int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
+    {
+        int cvhp = cv_hp_override(chara, costume);
+        if (cvhp > 0) return cvhp;
+    }
+    if (chara == 524 && costume >= 3 && costume <= 6) { static const int h[4] = {60000, 150000, 220000, 300000}; return h[costume - 3]; }
+    if (chara == 277) { extern int Port_LycheeHealth(int); return Port_LycheeHealth(costume); } /* round 27: per version */
+    if (chara == 652) { extern int Port_ShantsaHealth(int); return Port_ShantsaHealth(costume); } /* round 36: per version */
+    if (chara == 754 && costume >= 3 && costume <= 6) return 800000; /* round 27: XXI Trajes 4..6 (20B) */
+    if (chara == 443 && costume == 2) return 650000;
+    if (chara == 60 && costume == 1) return 650000;
+    if (chara == 60 && costume == 2) return 750000;
+    if (chara == 528 && costume == 1) return 550000;
+    if (chara == 390) {
+        if (costume == 2) return 310000;
+        if (costume == 3) return 445000;
+        if (costume == 4) return 680000;
+        if (costume == 5) return 915000;
+        if (costume == 6) return 1200000;
+    }
+    if (chara == 66  && costume == 1) return 60000;
+    if (chara == 191 && costume == 1) return 80000;
+    if (chara == 445) return 150000;
+    if (chara == 446) return 260000;
+    if (chara == 359 && (costume == 1 || costume == 3)) return 200000;
+    if (chara == 545) {
+        if (costume == 1) return 225000;
+        if (costume == 2) return 280000;
+        if (costume >= 3 && costume <= 6) return 340000;
+        return 175000;
+    }
+    if (costume == 2) {
+        if (chara == 73)  return 60000;
+        if (chara == 314) return 100000;
+        if (chara == 112) return 440000;
+        if (chara == 159) return 115000;
+        if (chara == 160) return 185000;
+        if (chara == 163) return 205000;
+        if (chara == 39)  return 130000;
+        if (chara == 40)  return 220000;
+        if (chara == 312) return 240000;
+        if (chara == 74)  return 145000;
+        if (chara == 193) return 230000;
+    } else if (costume == 3 || costume == 4) {
+        if (chara == 39)  return 150000;
+        if (chara == 40)  return 255000;
+        if (chara == 312) return 275000;
+        if (chara == 313) return 310000;
+    }
+    if (costume == 1 && (chara == 74 || chara == 193)) {
+        int refHp = port_ref_health_max((chara == 74) ? 81 : 243);
+        if (refHp > 0) return refHp;
+    }
+    if (costume == 3) {
+        if (chara == 73)  return 140000;
+        if (chara == 81)  return 145000;
+        if (chara == 243) return 230000;
+        if (chara == 110) return 600000;
+        if (chara == 53)  return 920000;
+        if (chara == 249) return 960000;
+        if (chara == 172) return 1050000;
+        if (chara == 314) return 245000;
+        if (chara == 315) return 320000;
+        if (chara == 112) return 310000;
+        if (chara == 159) return 150000;
+        if (chara == 160) return 255000;
+        if (chara == 163) return 275000;
+        if (chara == 281) return 310000;
+    } else if (costume == 4) {
+        if (chara == 73)  return 140000;
+        if (chara == 314) return 245000;
+        if (chara == 315) return 320000;
+        if (chara == 199) return 570000;
+        if (chara == 329) return 710000;
+    }
+    return baseHp;
+}
+
 static long long chara_power_value(int chara, int costume) {
+    {
+        const char *ov = costume_power_override(chara, costume);
+        if (ov != NULL) return power_field_value(ov, chara, costume);
+    }
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) return power_field_value(mt->power, chara, costume);
+    }
+    {
+        const SuperExpCharInfo *sx = sx_find(chara);
+        if (sx != NULL) return power_field_value(sx->power, chara, costume);
+    }
+    if (chara >= 330 && chara <= 417) {
+        const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
+        if (f25 && f25[0]) return power_field_value(f25, chara, costume);
+    }
+    if (chara >= 418 && chara <= 450) {
+        return power_field_value(kB25StockPowers[chara - 418], chara, costume);
+    }
     const char *value = B8PowerText(chara);
     if (chara == 301)
         return 970;
@@ -885,14 +1145,107 @@ static long long chara_power_value(int chara, int costume) {
     return power_field_value(value, chara, costume);
 }
 
+/* Round 27: Raichi's defence power, by version (Traje 1..6: 100MM, 10MM, 2B, 20B, 200B, 500B). */
+long long Port_LycheeDefensePower(int costume) {
+    extern const char *Port_LycheeVersionLabel(int);
+    return power_field_value(Port_LycheeVersionLabel(costume), 277, costume);
+}
+/* Round 36: Shantsa's defence power, by version (Traje 1..6: 10MM, 25MM, 50MM, 75MM, 100MM, 100MM). */
+long long Port_ShantsaDefensePower(int costume) {
+    extern const char *Port_ShantsaVersionLabel(int);
+    return power_field_value(Port_ShantsaVersionLabel(costume), 652, costume);
+}
+
 long long Port_CharaPowerValue(int chara, int costume) {
     return chara_power_value(chara, costume);
 }
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
+    {
+        const char *ov = costume_power_override(chara, costume);
+        if (ov != NULL) {
+            if (chara == 389 && costume >= 2 && costume <= 6)
+                snprintf(out, cap, "%s (Moro Envejecido)", ov);
+            else
+                snprintf(out, cap, "%s", ov);
+            return 1;
+        }
+    }
+    {
+        const MultiverseCharInfo *mt = mt_find(chara);
+        if (mt != NULL) {
+            snprintf(out, cap, "%s", mt->power);
+            return 1;
+        }
+    }
+    {
+        const SuperExpCharInfo *sx = sx_find(chara);
+        if (sx != NULL) {
+            snprintf(out, cap, "%s", sx->power);
+            return 1;
+        }
+    }
+    if (chara >= 330 && chara <= 417) {
+        const char *f25 = Port_Beta25FormDirect(chara - 330 + 165);
+        if (f25 && f25[0]) {
+            if (chara == 359 && costume == 0) {
+                snprintf(out, cap, "%s (Inmortal)", f25);
+                return 1;
+            }
+            if (chara == 359 && costume == 2) {
+                snprintf(out, cap, "%s (Inmortal - No FS)", f25);
+                return 1;
+            }
+            if (chara == 359 && costume == 3) {
+                snprintf(out, cap, "%s (No FS)", f25);
+                return 1;
+            }
+            /* DBS Goku/Vegeta forms (332/344/363/364, 346/348/349/366) live in this
+               330..417 range, so their UI / PFE labels must be emitted here. */
+            if ((chara == 332 || chara == 344 || chara == 363 || chara == 364) &&
+                (costume == 5 || costume == 6)) {
+                snprintf(out, cap, "%s (UI)", f25);
+                return 1;
+            }
+            if ((chara == 346 || chara == 348 || chara == 349 || chara == 366) &&
+                (costume == 5 || costume == 6)) {
+                snprintf(out, cap, "%s (%s)", f25, costume == 5 ? "PFE" : "PFE + UE");
+                return 1;
+            }
+            if ((chara == 355 || chara == 357) && costume >= 4) {
+                snprintf(out, cap, "%s (%s)", f25, costume == 5 ? "Zenkai Max - No FS" : "No FS");
+                return 1;
+            }
+            snprintf(out, cap, "%s", f25);
+            return 1;
+        }
+    }
+    if (chara >= 418 && chara <= 450) {
+        if ((chara == 418 || chara == 419 || chara == 420 || chara == 421) &&
+            (costume == 5 || costume == 6)) {
+            snprintf(out, cap, "%s (UI)", kB25StockPowers[chara - 418]);
+            return 1;
+        }
+        if ((chara == 423 || chara == 424) &&
+            (costume == 5 || costume == 6)) {
+            snprintf(out, cap, "%s (%s)", kB25StockPowers[chara - 418], costume == 5 ? "PFE" : "PFE + UE");
+            return 1;
+        }
+        if (chara == 426 && costume >= 4) {
+            snprintf(out, cap, "%s (%s)", kB25StockPowers[chara - 418], costume == 5 ? "Zenkai Max - No FS" : "No FS");
+            return 1;
+        }
+        snprintf(out, cap, "%s", kB25StockPowers[chara - 418]);
+        return 1;
+    }
     long long power = Port_CharaPowerValue(chara, costume);
     if (power <= 0)
         return 0;
+    /* merge: upstream dropped the per-character "MAX" label check; keep "MAX" only for a parsed PU_MAX value. */
+    if (power >= PU_MAX) {
+        snprintf(out, cap, "%s", "MAX");
+        return 1;
+    }
     PU_Format(power, out, cap, Port_Setting("mod_language", 1) == 1);
     return 1;
 }
@@ -1030,6 +1383,7 @@ int Port_ModelUsable(int chara, int costume, int variant) {
     if (chara < 0 || costume < 0) {
         return 0;
     }
+    if (Port_IsBeta25() && chara >= 165 && chara <= 252) { model = Port_Beta25FileId(chara, costume, variant != 0, 0); if (model >= 0) return Port_ModelFileOk(model); }
     model=Port_Beta8FileId(chara,costume,variant!=0,0);
     if(model>=0)return Port_ModelFileOk(model);
     if(chara>160)return 0;
@@ -1155,6 +1509,30 @@ int Port_CharaPowerText(int chara, int costume, unsigned short *out, int cap) {
     return 1;
 }
 
+/* Round 49: the name of a form whose identity changes with the costume (the fight HUD). */
+extern int Port_Beta8TransformCostume(int, int, int);
+const char *Port_CharaNameCostume(int chara, int costume) {
+    /* Round 61: the name says the top of the form's own climb (kk_form_range): Goku (Medio) x20..x30 (Traje 5
+       x30..x50), Goku (Medio Peliculas Z) Trajes 1-2 x20, Traje 3 x30..x50, Traje 4 x60..x100. */
+    if (chara == 232 && costume == 4) return "Goku Kaioken x50 al Límite";
+    if (chara == 232) return "Goku Kaioken x30 al Límite";
+    if (chara == 397 && costume == 2) return "Goku Kaioken x50";
+    if (chara == 397 && costume == 3) return "Goku Kaioken x100";
+    if (chara == 397) return "Goku Kaioken x20";
+    if (chara == 558) return "Android Yamcha (U.9) Potencia Máxima";
+    return Port_CharaName(chara);
+}
+int Port_CharaNameString(int chara, unsigned short *out, int cap) {
+    const char *name = Port_CharaName(chara);
+    int n;
+    if (cap < 2 || name == NULL || name[0] == '\0')
+        return 0;
+    out[0] = 0xFEFF;
+    n = skill_name_units(out + 1, cap - 2, name);
+    out[n + 1] = 0;
+    return 1;
+}
+
 /* Rewrites the transformation/fusion page of a character's skill-list text (the model's entry 0x2D + language,
    UTF-16) from the live BtlParam. The mod added transformation and fusion links, but the disc text still lists
    only the stock ones (and some characters had no fusion lines at all). The page is found structurally: the page
@@ -1257,6 +1635,38 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
             fclose(lg);
         }
     }
+if (chara == 29 && costume == 4) {
+        /* Vegeta (Explorador) costume 5: the Oozaru target becomes the GT costume 3 SSJ4 form. */
+        for (i = 0; i < 4; i++) {
+            if ((p[0x98 + i] == 30 || p[0x98 + i] == 244)) {
+                p[0x98 + i] = 244;
+                p[0x9C + i] = 1;
+                p[0xA0 + i] = 2;
+                p[0xA4 + i] = 4;
+                p[0xA8 + i] = 255;
+                p[0xAC] = (unsigned char)i;
+            }
+        }
+        {
+            FILE *lg = fopen("bt3_fusion.log", "a");
+            if (lg != NULL) {
+                fprintf(lg, "costume5: chara=29 costume=%d target0=%d target3=%d default=%d\n",
+                        costume, p[0x98], p[0x9B], p[0xAC]);
+                fclose(lg);
+            }
+        }
+    }
+    /* Goku/Vegeta (Fin) transformation limits on native param (param+152..155 -> p[0x98..0x9B]) */
+    if (Port_Setting("goku_vegeta_form_limits", 0) || Port_IsBeta25()) { /* (the 2.5: the Buu rule, always) */
+        extern int Port_Beta8FormSlotTarget(int, int, int);
+        for (i = 0; i < 4; i++) {
+            int t = p[0x98 + i];
+            int mapped = Port_Beta8FormSlotTarget(chara, i, t);
+            if (mapped != 0xFF && !Port_IsFormAllowed(chara, costume, mapped)) {
+                p[0x98 + i] = 0xFF;
+            }
+        }
+    }
     /* Split hybrid entries must not inherit unrelated fusion recipes from a
        Vegetto/Gogeta animation donor. Only explicitly authored pairs below apply. */
     {static const int hybrid[]={214,215,216,218,219,220,221,222,223,224,225,226,229,230,234,235,238,239,241};
@@ -1267,9 +1677,9 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
        initiating direction. SSJ4 potara59 costume0 is the new normal Vegetto. */
     {
         static const int pairs[][4]={{3,34,110,51},{4,35,53,52},{5,36,249,166},{6,237,172,149},{200,202,54,59}};
-        int n,j,other;
+        int n,j,other,fch=Port_Beta8FusionStockId(chara); /* Vegeta Majin 620..623 fuses as 34/35/36/237 */
         for(n=0;n<5;n++){
-            other=chara==pairs[n][0]?pairs[n][1]:chara==pairs[n][1]?pairs[n][0]:-1;
+            other=fch==pairs[n][0]?pairs[n][1]:fch==pairs[n][1]?pairs[n][0]:-1;
             if(other<0)continue;
             for(j=0;j<3;j++){
                 p[0xB4+j]=p[0xAE + j]=p[0xB1+j]=p[0xB7+j]=255;
@@ -1284,13 +1694,17 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
             /* Retain the costume3 Gokhan route beside the two Fin pair routes. */
             if(chara==3&&costume==2){p[0xB4+2]=214;p[0xAE + 2]=1;p[0xB1+2]=2;p[0xB7+2]=21;for(i=0;i<4;i++)p[0xBA+8+i]=21;}
         }
+        /* The wipe above also removed the What-If Vegehan recipe (Vegeta Fin 34 / Vegeta Majin 620 + Gohan 17 ->
+           SX 616, potara, cost 3) that Port_Beta8PatchCostumeFormParam authored: re-add it in the free third slot,
+           same layout, so Vegehan can be started from Vegeta's side too (Port_Beta8FusionResult resolves it). */
+        if(fch==34&&p[0xB4 + 2]==255){p[0xB4 + 2]=SX_R(616);p[0xAE + 2]=3;p[0xB1 + 2]=2;p[0xB7 + 2]=17;p[0xBA + 8]=17;p[0xBA + 9]=p[0xBA + 10]=p[0xBA + 11]=255;}
         if(chara==21){
             p[0xB4]=214;p[0xAE]=1;p[0xB1]=2;p[0xB7]=3;for(i=0;i<4;i++)p[0xBA+i]=3;
         }
     }
     /* The GT base pair is not in the stock tables: Goku (GT) costume 3 + Vegeta (GT) fuses into
        Vegetto GT (215). Add the recipe to the live parameter block so the page and CanFuse both see it. */
-    if (chara == 7 || chara == 122) {
+    if ((chara == 7 || chara == 122) && !(chara == 122 && costume == 2)) {
         int wantPartner = chara == 7 ? 122 : 7;
         int have = -1, freeSlot = -1;
 
@@ -1546,7 +1960,7 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
                 for(j=0;j<5&&at+1024<cap;j++){
                     int raw=j<4?p[0x98+j]:Port_Beta8ExtraFormField(chara,costume,j,0),cost=j<4?p[0x9c+j]:Port_Beta8ExtraFormField(chara,costume,j,1);
                     int target=Port_Beta8CostumeFormTarget(chara,costume,raw);const char*nm;const char*glyph;
-                    if(raw<0||raw==255)continue;nm=Port_CharaName(target);glyph=j==4||p[0xac]==j?"Ｒ３":dirs[j];
+                    if(raw<0||raw==255)continue;nm=Port_CharaNameCostume(target,Port_Beta8TransformCostume(chara,costume,target));glyph=j==4||p[0xac]==j?"Ｒ３":dirs[j]; /* round 61: the form's name for this costume */
                     if(!nm[0]||cost>9)continue;
                     at+=skill_emit_entry(out+at,cap-at-2,0,cost,nm);out[at++]='\n';
                     at+=skill_name_units(out+at,cap-at-2,"!F%0Transformación: ");at+=skill_name_units(out+at,cap-at-2,nm);out[at++]='\n';
@@ -1949,8 +2363,781 @@ int Port_FusionPartnerPad(int who,int member){extern void*BtlChar_Get(int);exter
  if(target<0||Port_FusionConsumedActor(target)||!Port_TargetHuman(target))return -1;c=BtlChar_Get(target);return c?*(int*)((unsigned char*)c+4):-1;}
 
 #include "mod_revive_native.inc"
+#include "mod_cpu_threat_native.inc"
 #include "mod_assists_native.inc"
 #include "mod_training_health_native.inc"
+
+
+/* Beta 2.5: 1 when character `chara` is Vegeta's Ultra Ego, by its name (asked once per id). */
+static int b25_vegeta_ultra_ego(int chara) {
+    static signed char known[300];
+    const char *n;
+    char low[96];
+    int i;
+
+    if (chara < 0 || chara >= 300) {
+        return 0;
+    }
+    if (chara == 72 || chara == 233 || chara == 234) {
+        return 1;
+    }
+    if (known[chara] == 0) {
+        n = Port_CharaName(chara);
+        for (i = 0; n != NULL && n[i] != '\0' && i < 95; i++) {
+            low[i] = (char)((n[i] >= 'A' && n[i] <= 'Z') ? n[i] + 32 : n[i]);
+        }
+        low[i] = '\0';
+        known[chara] = (strstr(low, "vegeta") && !strstr(low, "vegetto") && !strstr(low, "vegito") &&
+                        strstr(low, "ego")) ? 1 : -1;
+        if (known[chara] > 0) {
+            fprintf(stderr, "bt3: beta25: %d (%s) is Vegeta Ultra Ego: not reached by transforming\n", chara, n);
+        }
+    }
+    return known[chara] > 0;
+}
+
+int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
+    extern int Port_Setting(const char *key, int def);
+    extern int Port_IsBeta25(void);
+    extern int Port_IsFormExhausted(int targetChara);
+    if (Port_IsFormExhausted(targetChara)) {
+        return 0; /* Form collapsed from exhaustion and is on 10s cooldown */
+    }
+    if (currentChara == 728 || currentChara == 794 || currentChara == 793 || currentChara == 803 || currentChara == 804 || currentChara == 764) {
+        if (costume != 1 && targetChara == 764) return 0; /* round 29c: Freezer (U.8) Traje 1 -> 5a forma */
+        if (costume == 1 && targetChara == 804) return 0; /*             Traje 2 -> Majin */
+    }
+    if (currentChara == 735 || currentChara == 796 || currentChara == 737 || currentChara == 797 || currentChara == 798 || currentChara == 820) {
+        if (costume != 1 && targetChara == 820) return 0; /* round 30: Cooler (U.8) Traje 1 -> 5a forma */
+        if (costume == 1 && targetChara == 798) return 0; /*           Traje 2 -> Majin Cooler */
+    }
+    if ((currentChara == 79 || currentChara == 121) && (costume == 0 || costume == 1) && targetChara == 196) {
+        return 0; /* Turles Traje 1 y 2 sin Ozaru */
+    }
+    if (currentChara == 123 && costume == 0 && targetChara == 124) {
+        return 0; /* Slug Traje 1 sin Forma Gigante */
+    }
+    if (currentChara == 267 || (currentChara >= 291 && currentChara <= 294) || currentChara == 60) {
+        return 0; /* Bio Broly, Super Buu Multiverse (291..294) y Bills/Whis/Merus (60) son formas independientes */
+    }
+    if (currentChara == 444 && costume == 1 && (targetChara == 406 || targetChara == 407 || targetChara == 241 || targetChara == 242)) {
+        return 0; /* Piccolo (Super) Traje 2 sin Definitivo ni Orange */
+    }
+    if (currentChara == 73 && costume == 1 && (targetChara == 314 || targetChara == 315 || targetChara == 199 || targetChara == 329)) {
+        return 0; /* Vegeta Fin Traje 2 sin SSJ3 ni superiores (Traje 5 conserva SSJ3) */
+    }
+    if ((currentChara >= 506 && currentChara <= 508) && costume != 4 && targetChara == 509) {
+        return 0; /* Kakarotto U.13 Trajes 1..4 sin Ozaru Dorado (solo Traje 5) */
+    }
+    if (currentChara >= 529 && currentChara <= 531 && costume == 0 && (targetChara == 531 || targetChara == 532)) {
+        return 0; /* Gohan (FnF) Traje 1 solo hasta SSJ */
+    }
+    if (currentChara >= 529 && currentChara <= 531 && costume == 1 && targetChara == 532) {
+        return 0; /* Gohan (FnF) Traje 2 solo hasta SSJ2 */
+    }
+    if (currentChara >= 535 && currentChara <= 538 && costume == 0 && targetChara == 539) {
+        return 0; /* Frost Traje 1 sin 100% (solo Traje 2) */
+    }
+    if (currentChara == 112 && costume != 3 && targetChara == 555) {
+        return 0; /* Majin Buu Trajes 1..3 sin Skinny Majin Buu */
+    }
+    if (currentChara == 112 && costume == 3 && targetChara != 555) {
+        return 0; /* Majin Buu Traje 4 solo transforma a Skinny Majin Buu */
+    }
+    if ((currentChara == 445 || currentChara == 446 || currentChara == 549 || currentChara == 556) && costume >= 4 && targetChara == 550) {
+        return 0; /* Trunks (DBS) Trajes 5..7 sin SSJ Rage */
+    }
+    if ((currentChara == 445 || currentChara == 446) && (targetChara == 354 || targetChara == 358)) {
+        return 0;
+    }
+    /* What If v2 form restrictions by costume */
+    if (currentChara == 489 && targetChara == 557 && costume < 5) return 0;
+    if (currentChara == 491 && targetChara == 559 && costume < 5) return 0; /* round 49: Tien (U.9) Trascendental only on Traje 6 */
+    if (currentChara == 490 && targetChara == 558 && costume < 4) return 0;
+    /* round 30d: Tien (U.9) Kaioken x20 on every Traje */
+    if ((currentChara >= 3 && currentChara <= 6) && targetChara == 560 && costume != 5) return 0;
+    if ((currentChara == 159 || currentChara == 160 || currentChara == 163 || currentChara == 281) && targetChara == 561 && costume < 4) return 0;
+    if ((currentChara == 482 || currentChara == 483) && targetChara == 562 && costume < 5) return 0;
+    if ((currentChara == 484 || currentChara == 485) && targetChara == 563 && costume < 5) return 0;
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && targetChara == 564 && costume != 3 && costume != 4) return 0;
+    if (currentChara == 17 && targetChara == 21 && costume == 3) return 0;
+    /* Round 6 costume-gated forms: Gohan (AF) = Gohan (Adulto) costume 4 is the only route to SSJ4 613 (and it skips
+       Definitivo 21); Piccolo Orange 407 and Vegeta Daima SSJ 306 reach their giant / SSJ4 only from extra costume 1. */
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 564) && targetChara == 613 && costume != 4) return 0;
+    if ((currentChara == 17 || currentChara == 18 || currentChara == 19) && costume == 4 && targetChara == 21) return 0;
+    if (targetChara == 615 || currentChara == 615) return 0; /* Goku GT SSJ2 removed (round 9) */
+    if ((currentChara == 66 || currentChara == 191) && targetChara == 67) return 0; /* Roshi: single Max Power form (191) */
+    if ((currentChara == 260 || currentChara == 287) && targetChara == 289 && costume == 1) return 0; /* Gomah costume 2: no giant */
+    if (currentChara == 407 && targetChara == 609 && costume != 1) return 0;
+    if (currentChara == 306 && targetChara == 614 && costume != 1) return 0;
+    if (currentChara >= 620 && currentChara <= 622 && targetChara == 623 && costume != 1) return 0; /* Vegeta Majin costume 1: up to SSJ2 */
+    if (((currentChara == 323 && targetChara == 326) || (currentChara == 324 && targetChara == 327)) && costume != 1) return 0; /* Shorty / Scarface: Great Ape only on costume 2 */
+    if ((currentChara == 118 || currentChara == 173) && targetChara == 119 && costume >= 4) return 0; /* Saga Garlick Jr: only the saga Super form 173 */
+    if ((currentChara == 46 || currentChara == 47) && targetChara == 565 && costume != 2) return 0;
+    if ((currentChara == 44 || currentChara == 45) && targetChara == 566 && costume != 3) return 0;
+    if ((currentChara == 48 || currentChara == 49 || currentChara == 50) && targetChara == 567 && costume != 0 && costume != 2) return 0;
+    if (currentChara == 77) {
+        if (costume < 2) return 0;
+        if (costume <= 3 && targetChara == 568) return 0;
+        if (costume >= 4 && targetChara == 188) return 0;
+    }
+    if (currentChara == 80) {
+        if (costume <= 2) return 0;
+        if (costume <= 4 && targetChara == 569) return 0;
+        if (costume >= 5 && targetChara == 175) return 0;
+    }
+    if (currentChara == 121 && targetChara == 570 && costume != 4) return 0;
+    if (currentChara == 571 && targetChara == 572 && costume < 2) return 0;
+    if ((currentChara == 131 || currentChara == 132 || currentChara == 133) && (targetChara == 573 || targetChara == 574) && costume < 3) return 0;
+    if ((currentChara == 131 || currentChara == 132 || currentChara == 133 || currentChara == 573 || currentChara == 574) && targetChara == 575 && costume != 4) return 0;
+    if ((currentChara == 25 && targetChara == 581) || (currentChara == 27 && targetChara == 582) ||
+        (currentChara == 26 && targetChara == 583) || (currentChara == 28 && targetChara == 584)) return 0; /* round 49c: only the What If 821..824 */
+    if (currentChara == 71) {
+        if (costume == 4 && targetChara != 585) return 0;
+        if (costume != 4 && targetChara == 585) return 0;
+    }
+    if (currentChara == 586 && targetChara == 587 && costume != 1) return 0;
+    if (currentChara == 128 && targetChara == 588 && costume != 2) return 0;
+    if (currentChara == 128 && costume == 2 && targetChara != 588) return 0;
+    if ((currentChara == 418 || currentChara == 419 || currentChara == 420 || currentChara == 421 ||
+         currentChara == 332 || currentChara == 344 || currentChara == 363 || currentChara == 364)) {
+        if ((costume == 1 || costume == 2 || costume == 6 || costume == 7) && targetChara == 363) return 0;
+        if (costume < 6 && targetChara == 364) return 0;
+        if ((costume < 5 || costume == 7) && (targetChara == 422 || targetChara == 377 || targetChara == 401)) return 0;
+    }
+    if ((currentChara == 423 || currentChara == 346 || currentChara == 424 || currentChara == 348 ||
+         currentChara == 349 || currentChara == 366)) {
+        if (targetChara == 365 || targetChara == 347) return 0;
+        if ((costume == 1 || costume == 2) && targetChara == 366) return 0;
+        if (costume != 6 && targetChara == 425) return 0;
+    }
+    if (currentChara == 360 && (costume == 0 || costume == 2) && targetChara == 417) return 0;
+    if (currentChara == 359 && costume >= 2 && (targetChara == 360 || targetChara == 417)) return 0;
+    if ((currentChara == 426 || currentChara == 355 || currentChara == 357) && costume >= 4 &&
+        (targetChara == 360 || targetChara == 417)) return 0;
+    if ((currentChara == 122 || currentChara == 240 || currentChara == 236) && costume == 2 && targetChara == 38) return 0;
+    if (currentChara == 389 && costume >= 1) return 0;
+    if (currentChara == 390 && costume >= 1 && targetChara == 391) return 0;
+    if ((currentChara >= 31 && currentChara <= 33) && targetChara == 589 && costume != 2) return 0;
+    if (currentChara == 75) {
+        if (costume == 0) return 0;
+        if (costume == 1 && targetChara != 174) return 0;
+        if (costume == 2 && targetChara != 590) return 0;
+    }
+    if (currentChara == 190) {
+        if (costume == 0) return 0;
+        if (costume == 1 && targetChara != 328) return 0;
+        if (costume == 2 && targetChara != 591) return 0;
+    }
+    if (Port_IsBeta25()) {
+        /* The 2.5, always (with or without the setting): no Majin Buu transforms; Frieza colors 1 and 2 stop at
+           Full Power (95), color 3 at Golden Frieza (185; 239 is Black Frieza). Every other form is kept. */
+        extern int Port_Beta25HasCostume(int chara, int costume);
+        if (currentChara >= 112 && currentChara <= 117) {
+            return 0;
+        }
+        /* Ultra Ego / Mega Instinto (72, 233, 234) is never reached via in-battle transformation */
+        if (targetChara == 72 || targetChara == 233 || targetChara == 234) {
+            return 0;
+        }
+        /* Gohan (Adulto): Estado Definitivo (21) es su tope; nunca pasa a Gohan Bestia (246) ni a ninguna forma superior */
+        if (currentChara >= 17 && currentChara <= 21) {
+            if (targetChara == 246 || (targetChara > 21 && targetChara != 255)) {
+                return 0;
+            }
+        }
+        /* Gohan Bestia (246) no se alcanza mediante transformacion en combate */
+        if (targetChara == 246 && currentChara != 246) {
+            return 0;
+        }
+        /* Vegeta Blue Evolution (201): block transformation upward */
+        if (currentChara == 201) {
+            if (targetChara != 201 && targetChara != 184 && targetChara != 183 && targetChara != 63 && targetChara != 181 && targetChara != 60) {
+                return 0;
+            }
+        }
+        {
+            /* Nothing past Vegeta Blue Evolution (201) in its own cell of the 2.5 grid (that is Ultra Ego). */
+            extern int Port_Beta25Tier(int chara, int *family, int *tier);
+            int ef = 0, et = -1, tf = 0, tt = -1;
+            if (Port_Beta25Tier(201, &ef, &et) && Port_Beta25Tier(targetChara, &tf, &tt) && tf == ef && tt > et) {
+                return 0;
+            }
+        }
+        if (targetChara != currentChara && b25_vegeta_ultra_ego(targetChara)) {
+            return 0; /* Vegeta (Super) does not reach Ultra Ego by transforming */
+        }
+        if (((currentChara == 51 || currentChara == 52) && (targetChara == 53 || targetChara == 54)) ||
+            ((currentChara == 53 || currentChara == 54) && (targetChara == 51 || targetChara == 52))) {
+            return 0; /* Vegito and Gogeta are separate fusions */
+        }
+        if (Port_Setting("goku_vegeta_form_limits", 0) && costume == 0) {
+            if (currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149) {
+                if (targetChara != 51 && targetChara != 52 && targetChara != 166 && targetChara != 149) {
+                    return 0; /* Vegetto Color 1 stops at SSJ3 in 2.5 */
+                }
+            }
+            if (currentChara == 53 || currentChara == 110 || currentChara == 59 || currentChara == 58 || currentChara == 249 || currentChara == 172) {
+                if (targetChara != 110 && targetChara != 53 && targetChara != 249 && targetChara != 172 && targetChara != 58 && targetChara != 229) {
+                    return 0; /* Gogeta Color 1 stops at SSJ3 in 2.5 */
+                }
+            }
+            if (currentChara == 131 || currentChara == 132 || currentChara == 133) {
+                int allow_lssj_ext = ((costume >= 3 && (targetChara == 573 || targetChara == 574)) ||
+                                      (costume == 4 && targetChara == 575));
+                if (targetChara != 131 && targetChara != 132 && targetChara != 133 && !allow_lssj_ext) {
+                    return 0; /* Broly stops at LSSJ in 2.5 (except Traje 4 -> LSSJ2/3, Traje 5 -> LSSJ4) */
+                }
+            }
+        }
+        if (costume == 2 && (currentChara == 94 || currentChara == 95) && targetChara == 185) {
+            return 1; /* Frieza color 3 -> Golden Frieza color 1 (the one exception to keeping the color) */
+        }
+        if (targetChara >= 0 && targetChara != 255 && !Port_Beta25HasCostume(targetChara, costume)) {
+            return 0; /* the form has no variant of this color: no switching to another color */
+        }
+        /* Frieza rules in Beta 2.5:
+           - Black Frieza (239) is never reached from any form of Frieza (91..95) or Golden Frieza (185)
+           - Colors 0 and 1 stop at Full Power (95), cannot reach Golden Frieza (185)
+           - Color 3 (costume == 2) can reach Golden Frieza (185), but Golden Frieza cannot transform to Black Frieza (239)
+        */
+        if (targetChara == 239 && ((currentChara >= 91 && currentChara <= 95) || currentChara == 185)) {
+            return 0;
+        }
+        if ((currentChara >= 91 && currentChara <= 95) || currentChara == 185) {
+            if ((costume == 0 || costume == 1) && (targetChara == 185 || targetChara == 239)) {
+                return 0;
+            }
+            if (costume == 2 && currentChara == 185 && targetChara == 239) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    if (currentChara == 93 && (costume == 0 || costume == 4) && targetChara == 94) {
+        return 0; /* Freezer Traje 1 y 5 pasan a 4a Forma (596) y 50% (597) en vez de Forma Final (94) */
+    }
+    if (((currentChara >= 91 && currentChara <= 95) || currentChara == 596 || currentChara == 597) && costume != 0 && targetChara == 95) {
+        return 0; /* Freezer (Z): solo Traje 1 puede pasar a 100% de Poder (95) */
+    }
+    if (((currentChara >= 91 && currentChara <= 95) || currentChara == 596 || currentChara == 597) && costume != 0 && costume != 4 && (targetChara == 596 || targetChara == 597)) {
+        return 0; /* 4a Forma (596) y 50% (597) solo en Traje 1 y Traje 5 */
+    }
+    if ((currentChara >= 105 && currentChara <= 108) && costume == 3 && targetChara == 108) {
+        return 0; /* Cell Traje 4: todas sus formas menos Super Perfecto */
+    }
+    if (!Port_Setting("goku_vegeta_form_limits", 0)) {
+        return 1;
+    }
+    if (targetChara < 0 || targetChara == 255) {
+        return 0;
+    }
+    if (currentChara >= 112 && currentChara <= 117) {
+        return 0; /* No Majin Buu transforms (Fat, Evil, Super, both absorptions, Kid). */
+    }
+
+    int is_b25 = Port_IsBeta25();
+    int g_ssj4 = is_b25 ? -1 : 200;
+    int v_ssj3 = is_b25 ? -1 : 237;
+    int v_ssj4 = is_b25 ? -1 : 202;
+    int gohan_ssj4 = is_b25 ? -1 : 250;
+    int broly_ssj3 = is_b25 ? -1 : 248;
+    int broly_ssj4 = is_b25 ? -1 : 217;
+
+    int is_goku = (currentChara == 3 || currentChara == 4 || currentChara == 5 || currentChara == 6 || (g_ssj4 > 0 && currentChara == g_ssj4));
+    int is_vegeta = (currentChara == 34 || currentChara == 35 || currentChara == 36 || (v_ssj3 > 0 && currentChara == v_ssj3) || (v_ssj4 > 0 && currentChara == v_ssj4));
+    int is_gohan = (currentChara == 17 || currentChara == 18 || currentChara == 19 || currentChara == 20 || currentChara == 21);
+    int is_vegetto = (currentChara == 51 || currentChara == 52 || currentChara == 166 || currentChara == 149 || currentChara == 59 ||
+                      currentChara == 215 || currentChara == 220 || currentChara == 221 || currentChara == 222);
+    int is_gogeta = (currentChara == 53 || currentChara == 110 || currentChara == 172 || currentChara == 249 || currentChara == 58 ||
+                     currentChara == 224 || currentChara == 225 || currentChara == 226 || currentChara == 229);
+    int is_broly_classic = (currentChara == 131 || currentChara == 132 || currentChara == 133);
+    int is_broly_ssj3 = (broly_ssj3 > 0 && currentChara == broly_ssj3);
+    int is_broly_ssj4 = (broly_ssj4 > 0 && currentChara == broly_ssj4);
+
+    if (is_vegetto) {
+        /* Vegetto Color 1 (costume 0): Lista blanca estricta (Base 51, SSJ 52, SSJ2 166, SSJ3 149).
+           Cualquier forma superior (SSJ4 59/223/237 o externa) queda 100% bloqueada. */
+        if (costume == 0) {
+            if (targetChara != 51 && targetChara != 52 && targetChara != 166 && targetChara != 149) {
+                return 0;
+            }
+        }
+    }
+    else if (is_gogeta) {
+        /* Gogeta Color 1 (costume 0): Lista blanca estricta (Base 110, SSJ 53, SSJ2 249, SSJ3 172/58/229).
+           Cualquier forma superior (SSJ4 54/230/241 o externa) queda 100% bloqueada. */
+        if (costume == 0) {
+            if (targetChara != 110 && targetChara != 53 && targetChara != 249 && targetChara != 172 && targetChara != 58 && targetChara != 229) {
+                return 0;
+            }
+        }
+    }
+
+    if (is_broly_classic) {
+        /* Broly Clásico: Trajes 1..3 solo Base (131), SSJ (132), LSSJ (133).
+           Traje 4 (costume 3) desbloquea LSSJ2 (573) y LSSJ3 (574);
+           Traje 5 (costume 4) desbloquea además LSSJ4 (575).
+           Denegado cualquier salto a SSJ3 (248), SSJ4 (217) u otra forma. */
+        int allow_lssj_ext = ((costume >= 3 && (targetChara == 573 || targetChara == 574)) ||
+                              (costume == 4 && targetChara == 575));
+        if (targetChara != 131 && targetChara != 132 && targetChara != 133 && !allow_lssj_ext) {
+            return 0;
+        }
+    }
+    else if (is_broly_ssj3) {
+        /* Broly SSJ3 (248): no subir a SSJ4 (217) */
+        if (broly_ssj4 > 0 && targetChara == broly_ssj4) {
+            return 0;
+        }
+    }
+    else if (is_broly_ssj4) {
+        /* Broly SSJ4 (217): no subir de forma */
+        if (targetChara != currentChara && targetChara != 133 && targetChara != 132 && targetChara != 131) {
+            return 0;
+        }
+    }
+
+    if (is_gohan) {
+        /* Gohan (Adulto): Estado Definitivo (21) es su tope; denegado SSJ4 (250) o cualquier forma superior */
+        if (gohan_ssj4 > 0 && targetChara == gohan_ssj4) {
+            return 0;
+        }
+        /* SSJ3 564 (costumes 3/4) and SSJ4 613 (Gohan AF, costume 4) are gated per costume above; the cap is for the stock reel. */
+        if (targetChara > 21 && targetChara != 255 && targetChara != 564 && targetChara != 613) {
+            return 0;
+        }
+    }
+
+    if (is_goku) {
+        /* Goku (Fin) Color 1 (costume 0) y Color 3 (costume 2): hasta Super Saiyajin 3.
+           Denegados SSJ4 (200), SSJ God / Dios (57) y cualquier otra forma superior. */
+        if (costume == 0 || costume == 2) {
+            if (targetChara != 3 && targetChara != 4 && targetChara != 5 && targetChara != 6) {
+                return 0;
+            }
+        }
+    }
+    else if (is_vegeta) {
+        /* Vegeta (Fin) Color 1 (costume 0): Lista blanca estricta hasta SSJ2 (34, 35, 36).
+           Denegados SSJ3 (237), SSJ4 (202) y cualquier otra forma. */
+        if (costume == 0) {
+            if (targetChara != 34 && targetChara != 35 && targetChara != 36) {
+                return 0;
+            }
+        }
+        /* Vegeta (Fin) Color 4 (costume 3): Lista blanca estricta hasta SSJ3 (34, 35, 36, 237).
+           Denegado SSJ4 (202) y cualquier otra forma superior. */
+        else if (costume == 3) {
+            if (targetChara != 34 && targetChara != 35 && targetChara != 36 && targetChara != 237) {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
+static unsigned int sExtendedParamTbl[1024 * 4];
+static int port_ref_health_max(int cid) {
+    return (cid >= 0 && cid < 1024) ? (int)sExtendedParamTbl[cid * 4 + 0] : 0;
+}
+
+static const struct {
+    int hp;
+    int ki;
+    int unk8;
+    int blast;
+} sBeta25DlcStats[88] = {
+    /* CID 165 (file 00024.bin) */ {   80000,  50000, 100000, 4 }, /*   8.0 barras */
+    /* CID 166 (file 00050.bin) */ { 1050000, 100000, 100000, 7 }, /* 105.0 barras (Vegetto SSJ2) */
+    /* CID 167 (file 00076.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 168 (file 00102.bin) */ {   30000,  80000, 100000, 2 }, /*   3.0 barras */
+    /* CID 169 (file 00128.bin) */ {  350000,  60000, 100000, 4 }, /*  35.0 barras ([35]) */
+    /* CID 170 (file 00154.bin) */ {   30000,  20000, 100000, 2 }, /*   3.0 barras */
+    /* CID 171 (file 00180.bin) */ {  150000, 100000, 100000, 6 }, /*  15.0 barras */
+    /* CID 172 (file 00206.bin) */ {  150000,  60000, 100000, 6 }, /*  15.0 barras */
+    /* CID 173 (file 00232.bin) */ {   40000,  40000, 100000, 4 }, /*   4.0 barras */
+    /* CID 174 (file 00258.bin) */ {   50000,  40000, 100000, 4 }, /*   5.0 barras */
+    /* CID 175 (file 00284.bin) */ {   60000,  40000, 100000, 4 }, /*   6.0 barras */
+    /* CID 176 (file 00310.bin) */ {   60000,  40000, 100000, 4 }, /*   6.0 barras */
+    /* CID 177 (file 00336.bin) */ { 1150000, 100000, 100000, 7 }, /* 115.0 barras (Vegetto Dios) */
+    /* CID 178 (file 00362.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 179 (file 00388.bin) */ {  600000, 100000, 100000, 7 }, /*  60.0 barras */
+    /* CID 180 (file 00414.bin) */ {   40000,  40000, 100000, 3 }, /*   4.0 barras */
+    /* CID 181 (file 00440.bin) */ {  200000,  80000, 100000, 6 }, /*  20.0 barras */
+    /* CID 182 (file 00466.bin) */ {  250000,  90000, 100000, 7 }, /*  25.0 barras */
+    /* CID 183 (file 00492.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 184 (file 00518.bin) */ {  600000, 100000, 100000, 7 }, /*  60.0 barras */
+    /* CID 185 (file 00544.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 186 (file 00570.bin) */ {  140000,  80000, 100000, 6 }, /*  14.0 barras */
+    /* CID 187 (file 00596.bin) */ {  150000,  80000, 100000, 5 }, /*  15.0 barras */
+    /* CID 188 (file 00622.bin) */ {   40000,  40000, 100000, 3 }, /*   4.0 barras */
+    /* CID 189 (file 00648.bin) */ {  250000, 100000, 100000, 6 }, /*  25.0 barras */
+    /* CID 190 (file 00674.bin) */ {  250000,  90000, 100000, 7 }, /*  25.0 barras */
+    /* CID 191 (file 00700.bin) */ {   30000,      0, 100000, 2 }, /*   3.0 barras */
+    /* CID 192 (file 00726.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 193 (file 00752.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 194 (file 00778.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras (Zamas Inmortal Traje 1) */
+    /* CID 195 (file 00804.bin) */ { 1200000, 100000, 100000, 7 }, /* 120.0 barras (Zamas Fusion) */
+    /* CID 196 (file 00830.bin) */ {   80000,  40000, 100000, 4 }, /*   8.0 barras */
+    /* CID 197 (file 00856.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 198 (file 00882.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 199 (file 00908.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 200 (file 00934.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 201 (file 00960.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 202 (file 00986.bin) */ {  140000,  80000, 100000, 6 }, /*  14.0 barras */
+    /* CID 203 (file 01012.bin) */ {  150000,  80000, 100000, 6 }, /*  15.0 barras */
+    /* CID 204 (file 01038.bin) */ {  150000, 100000, 100000, 7 }, /*  15.0 barras */
+    /* CID 205 (file 01064.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 206 (file 01090.bin) */ {  550000, 100000, 100000, 7 }, /*  55.0 barras */
+    /* CID 207 (file 01116.bin) */ {  650000, 100000, 100000, 7 }, /*  65.0 barras */
+    /* CID 208 (file 01142.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 209 (file 01168.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 210 (file 01194.bin) */ {   30000,  20000, 100000, 2 }, /*   3.0 barras */
+    /* CID 211 (file 01220.bin) */ {   50000,  40000, 100000, 4 }, /*   5.0 barras */
+    /* CID 212 (file 01246.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 213 (file 01272.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 214 (file 01298.bin) */ {  300000, 100000, 100000, 6 }, /*  30.0 barras */
+    /* CID 215 (file 01324.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 216 (file 01350.bin) */ { 1000000, 100000, 100000, 6 }, /* 100.0 barras */
+    /* CID 217 (file 01376.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 218 (file 01402.bin) */ {  100000,  40000, 100000, 5 }, /*  10.0 barras */
+    /* CID 219 (file 01428.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 220 (file 01454.bin) */ {  600000, 100000, 100000, 7 }, /*  60.0 barras */
+    /* CID 221 (file 01480.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 222 (file 01506.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 223 (file 01532.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 224 (file 01558.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 225 (file 01584.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 226 (file 01610.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 227 (file 01636.bin) */ {   20000,      0, 100000, 2 }, /*   2.0 barras */
+    /* CID 228 (file 01662.bin) */ {   60000,  40000, 100000, 4 }, /*   6.0 barras */
+    /* CID 229 (file 01688.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 230 (file 01714.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 231 (file 01740.bin) */ {   50000,  40000, 100000, 4 }, /*   5.0 barras */
+    /* CID 232 (file 01766.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 233 (file 01792.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 234 (file 01818.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 235 (file 01844.bin) */ {  350000, 100000, 100000, 7 }, /*  35.0 barras */
+    /* CID 236 (file 01870.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 237 (file 01896.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 238 (file 01922.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 239 (file 01948.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras */
+    /* CID 240 (file 01974.bin) */ { 1600000, 100000, 100000, 7 }, /* 160.0 barras */
+    /* CID 241 (file 02000.bin) */ {  600000, 100000, 100000, 6 }, /*  60.0 barras */
+    /* CID 242 (file 02026.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 243 (file 02052.bin) */ {   60000,  60000, 100000, 4 }, /*   6.0 barras */
+    /* CID 244 (file 02078.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 245 (file 02104.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 246 (file 02130.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 247 (file 02156.bin) */ {   80000,  60000, 100000, 5 }, /*   8.0 barras */
+    /* CID 248 (file 02182.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 249 (file 02208.bin) */ { 1000000, 100000, 100000, 7 }, /* 100.0 barras */
+    /* CID 250 (file 02234.bin) */ {  800000, 100000, 100000, 7 }, /*  80.0 barras */
+    /* CID 251 (file 02260.bin) */ { 1400000, 100000, 100000, 7 }, /* 140.0 barras ([160] 2.5T) */
+    /* CID 252 (file 02286.bin) */ { 1300000, 100000, 100000, 8 }  /* 130.0 barras (Zamas Fusion Corrupto) */
+};
+
+static int sBeta25StatsLoaded = 0;
+static struct {
+    int hp;
+    int ki;
+    int unk8;
+    int blast;
+} sBeta25DlcRuntimeStats[88];
+
+static void b25_load_dlc_stats(void) {
+    if (sBeta25StatsLoaded) return;
+    extern const char *Port_FileRoot(void);
+    int c;
+    for (c = 0; c < 88; c++) {
+        sBeta25DlcRuntimeStats[c].hp = sBeta25DlcStats[c].hp;
+        sBeta25DlcRuntimeStats[c].ki = sBeta25DlcStats[c].ki;
+        sBeta25DlcRuntimeStats[c].unk8 = sBeta25DlcStats[c].unk8;
+        sBeta25DlcRuntimeStats[c].blast = sBeta25DlcStats[c].blast;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/dlc/%05d.bin", Port_FileRoot(), c * 26 + 24);
+        FILE *fp = fopen(path, "rb");
+        if (fp != NULL) {
+            int buf[4];
+            if (fread(buf, 4, 4, fp) == 4 && buf[0] > 0) {
+                sBeta25DlcRuntimeStats[c].hp = buf[0];
+                sBeta25DlcRuntimeStats[c].ki = buf[1];
+                sBeta25DlcRuntimeStats[c].unk8 = buf[2];
+                sBeta25DlcRuntimeStats[c].blast = buf[3];
+            }
+            fclose(fp);
+        }
+    }
+    /* Asegurar overrides corregidos incluso si existe dlc/*.bin en disco */
+    {
+        static const int kFixedCids[] = { 167, 169, 179, 181, 182, 184, 185, 186, 190, 195, 199, 202, 204, 205, 206, 207, 214, 235, 237, 242 }; /* 169: Gran Mono Ozaru Dorado (334), dlc/00128.bin kept 80000 */
+        int k;
+        for (k = 0; k < (int)(sizeof(kFixedCids) / sizeof(kFixedCids[0])); k++) {
+            int idx = kFixedCids[k] - 165;
+            sBeta25DlcRuntimeStats[idx].hp = sBeta25DlcStats[idx].hp;
+            sBeta25DlcRuntimeStats[idx].ki = sBeta25DlcStats[idx].ki;
+            sBeta25DlcRuntimeStats[idx].unk8 = sBeta25DlcStats[idx].unk8;
+            sBeta25DlcRuntimeStats[idx].blast = sBeta25DlcStats[idx].blast;
+        }
+    }
+    sBeta25StatsLoaded = 1;
+}
+
+void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount) {
+    extern int Port_IsBeta25(void);
+    extern void Port_Beta8ApplyMemberStats(void *rows, int count);
+    int count = (origCount > 0 && origCount <= 320) ? origCount : 164;
+
+    if (origTbl4 != NULL) {
+        memcpy(sExtendedParamTbl, origTbl4, (size_t)count * 16);
+    }
+    /* Alinear estados base, sin transformacion y formas vanilla (0..160) con la escala de Multiverse y Super */
+    if (!Port_IsBeta25()) {
+        static const struct { int cid, hp, ki, blast; } kVanillaBarUpgrades[] = {
+            {   0,  60000,  40000, 4 }, /* Goku (Early) */
+            {   1, 100000,  70000, 5 }, /* Goku (Med) */
+            {   2, 120000,  80000, 5 }, /* Goku (Med) SSJ */
+            {   3, 120000,  80000, 6 }, /* Goku (End) */
+            {   4, 180000,  80000, 6 }, /* Goku (End) SSJ */
+            {   5, 220000,  90000, 6 }, /* Goku (End) SSJ2 */
+            {   6, 300000, 100000, 7 }, /* Goku (End) SSJ3 */
+            {   7, 120000,  80000, 6 }, /* Goku (GT) */
+            {   8, 180000,  80000, 6 }, /* Goku (GT) SSJ */
+            {   9, 300000, 100000, 7 }, /* Goku (GT) SSJ3 */
+            {  10, 450000, 100000, 7 }, /* Goku (GT) SSJ4 */
+            {  12, 100000,  70000, 5 }, /* Vegeta (Inicio) */
+            {  13,  60000,  40000, 4 }, /* Kid Gohan */
+            {  14, 100000,  70000, 5 }, /* Teen Gohan */
+            {  15, 140000,  80000, 6 }, /* Teen Gohan SSJ */
+            {  16, 200000,  90000, 6 }, /* Teen Gohan SSJ2 */
+            {  17, 100000,  80000, 6 }, /* Gohan Adult */
+            {  18, 160000,  80000, 6 }, /* Gohan Adult SSJ */
+            {  19, 200000,  90000, 6 }, /* Gohan Adult SSJ2 */
+            {  20, 120000,  80000, 5 }, /* Great Saiyaman */
+            {  21, 350000, 100000, 7 }, /* Ultimate Gohan */
+            {  22,  70000,  50000, 5 }, /* Piccolo (Early) */
+            {  23, 180000,  80000, 6 }, /* Piccolo (End) */
+            {  24,  80000,  60000, 5 }, /* Nail */
+            {  25,  80000,  60000, 5 }, /* Krillin */
+            {  26,  80000,  60000, 5 }, /* Yamcha */
+            {  27,  90000,  60000, 5 }, /* Tien */
+            {  28,  50000,  40000, 4 }, /* Chiaotzu */
+            {  29,  70000,  50000, 4 }, /* Vegeta (Scouter) */
+            {  30, 100000,  60000, 5 }, /* Vegeta (Scouter) Great Ape */
+            {  31, 100000,  70000, 5 }, /* Vegeta */
+            {  32, 140000,  80000, 6 }, /* Vegeta SSJ */
+            {  33, 180000,  90000, 6 }, /* Super Vegeta */
+            {  34, 120000,  80000, 6 }, /* Vegeta (End) */
+            {  35, 180000,  80000, 6 }, /* Vegeta (End) SSJ */
+            {  36, 220000,  90000, 6 }, /* Vegeta (End) SSJ2 */
+            {  37, 220000, 100000, 6 }, /* Majin Vegeta */
+            {  38, 450000, 100000, 7 }, /* Vegeta (GT) SSJ4 */
+            {  39, 100000,  80000, 5 }, /* Trunks (Sword) */
+            {  40, 140000,  80000, 6 }, /* Trunks (Sword) SSJ */
+            {  41, 100000,  80000, 5 }, /* Trunks */
+            {  42, 160000,  80000, 6 }, /* Trunks Dai Ni Dankai */
+            {  43, 180000, 100000, 6 }, /* Super Trunks */
+            {  44, 100000,  80000, 5 }, /* Kid Trunks */
+            {  45, 140000,  80000, 6 }, /* Kid Trunks SSJ */
+            {  46, 100000,  80000, 5 }, /* Goten */
+            {  47, 140000,  80000, 6 }, /* Goten SSJ */
+            {  48, 220000,  90000, 6 }, /* Gotenks */
+            {  49, 280000, 100000, 6 }, /* Gotenks SSJ */
+            {  50, 360000, 100000, 7 }, /* Gotenks SSJ3 */
+            {  51, 350000, 100000, 7 }, /* Vegetto */
+            {  52, 450000, 100000, 7 }, /* Super Vegetto */
+            {  53, 320000, 100000, 7 }, /* Super Gogeta */
+            {  54, 550000, 100000, 7 }, /* Gogeta SSJ4 */
+            {  56,  40000,  40000, 3 }, /* Videl */
+            {  57, 650000, 100000, 7 }, /* Goku SSJ Dios */
+            {  58, 200000,  90000, 6 }, /* Supremo Kaiosama */
+            {  59, 650000, 100000, 7 }, /* Vegetto SSJ4 */
+            {  60,1000000, 100000, 7 }, /* Beerus */
+            {  61, 220000,  90000, 6 }, /* Paikuhan */
+            {  62, 140000,  60000, 5 }, /* Tapion */
+            {  63, 100000,  60000, 5 }, /* Pan */
+            {  64, 240000,  90000, 6 }, /* Uub */
+            {  66,  50000,  40000, 4 }, /* Maestro Roshi */
+            {  68,  50000,  40000, 4 }, /* Abuelo Gohan */
+            {  71,  70000,  50000, 4 }, /* King Vegeta */
+            {  72, 120000,  80000, 5 }, /* Gohan (GT) / King Vegeta GA */
+            {  73,  80000,  60000, 5 }, /* Bardock */
+            {  74, 120000,  80000, 5 }, /* Trunks (GT) / Bardock GA */
+            {  75,  70000,  50000, 4 }, /* Celipa */
+            {  76, 420000, 100000, 7 }, /* Eis Shenron */
+            {  77,  70000,  50000, 4 }, /* Raditz */
+            {  79,  50000,  40000, 3 }, /* Saibamen */
+            {  80,  80000,  60000, 4 }, /* Nappa */
+            {  81, 110000,  70000, 5 }, /* Goten (GT) */
+            {  82,  80000,  60000, 5 }, /* Zarbon */
+            {  84,  80000,  60000, 4 }, /* Dodoria */
+            {  85,  80000,  60000, 4 }, /* Cui */
+            {  86,  90000,  60000, 5 }, /* Ginyu */
+            {  87,  80000,  60000, 5 }, /* Recoome */
+            {  88,  80000,  60000, 5 }, /* Burter */
+            {  89,  80000,  60000, 5 }, /* Jeice */
+            {  90,  60000,  40000, 4 }, /* Guldo */
+            {  91, 120000,  80000, 5 }, /* Frieza 1st */
+            {  92, 140000,  80000, 5 }, /* Frieza 2nd */
+            {  93, 160000,  80000, 5 }, /* Frieza 3rd */
+            {  94, 200000,  90000, 6 }, /* Frieza Final */
+            {  95, 240000, 100000, 6 }, /* Frieza 100% */
+            {  96, 200000,  90000, 6 }, /* Mecha Frieza */
+            {  97, 180000,  80000, 6 }, /* King Cold */
+            { 100, 160000,  80000, 6 }, /* Android 16 */
+            { 101, 150000,  80000, 6 }, /* Android 17 */
+            { 102, 150000,  80000, 6 }, /* Android 18 */
+            { 103, 100000, 100000, 5 }, /* Android 19 */
+            { 104, 100000, 100000, 5 }, /* Android 20 */
+            { 105, 140000,  80000, 5 }, /* Cell 1st */
+            { 106, 180000,  80000, 6 }, /* Cell 2nd */
+            { 107, 240000,  90000, 6 }, /* Perfect Cell */
+            { 108, 320000, 100000, 7 }, /* Super Perfect Cell */
+            { 109, 160000,  80000, 6 }, /* Cell Jr. */
+            { 110, 280000, 100000, 6 }, /* Gogeta */
+            { 111, 220000,  90000, 6 }, /* Dabura */
+            { 112, 260000,  90000, 6 }, /* Majin Buu */
+            { 113, 240000,  90000, 6 }, /* Majin Buu (Evil) */
+            { 114, 280000, 100000, 7 }, /* Super Buu */
+            { 115, 340000, 100000, 7 }, /* Buu Gotenks */
+            { 116, 380000, 100000, 7 }, /* Buu Gohan */
+            { 117, 320000, 100000, 7 }, /* Kid Buu */
+            { 118,  80000,  60000, 5 }, /* Garlic Jr */
+            { 119, 120000,  80000, 7 }, /* Super Garlic Jr */
+            { 120, 100000,  60000, 5 }, /* Wheelo */
+            { 121,  80000,  60000, 5 }, /* Turles */
+            { 122, 120000,  80000, 6 }, /* Vegeta GT Base */
+            { 123, 120000,  80000, 5 }, /* Slug */
+            { 124, 160000,  80000, 6 }, /* Slug Giant */
+            { 125,  90000,  60000, 5 }, /* Sauza */
+            { 126, 120000,  80000, 5 }, /* Cooler */
+            { 127, 180000,  80000, 6 }, /* Cooler Final */
+            { 128, 200000,  90000, 6 }, /* Metal Cooler */
+            { 129, 140000,  80000, 6 }, /* Android 13 */
+            { 130, 200000,  90000, 6 }, /* Android 13 Fusion */
+            { 131, 120000,  80000, 5 }, /* Broly */
+            { 132, 180000,  80000, 6 }, /* Broly SSJ */
+            { 133, 280000, 100000, 7 }, /* Broly LSSJ */
+            { 134, 100000,  60000, 5 }, /* Zangya */
+            { 135, 160000,  80000, 6 }, /* Bojack */
+            { 136, 200000,  90000, 6 }, /* Bojack 100% */
+            { 137, 260000,  90000, 6 }, /* Janemba */
+            { 138, 340000, 100000, 7 }, /* Super Janemba */
+            { 139, 380000, 100000, 7 }, /* Hildegarn */
+            { 140, 260000,  90000, 6 }, /* Baby Vegeta */
+            { 141, 300000, 100000, 6 }, /* Super Baby 1 */
+            { 142, 350000, 100000, 7 }, /* Super Baby 2 */
+            { 143, 420000, 100000, 7 }, /* Gran Mono Baby */
+            { 144, 450000, 100000, 7 }, /* Super 17 */
+            { 145, 450000, 100000, 7 }, /* Neo Shenron */
+            { 146, 450000, 100000, 7 }, /* Syn Shenron */
+            { 147, 550000, 100000, 7 }, /* Omega Shenron */
+            { 149, 550000, 100000, 7 }, /* Vegetto SSJ3 */
+            { 153, 300000, 100000, 7 }, /* Hatchiyack */
+            { 155,  80000,  50000, 5 }, /* Demon King Piccolo (costume HP: c0 rejuvenated 80000, c1 old 70000 in mod_costume_variants.h) */
+            { 159, 120000,  80000, 5 }, /* Future Gohan */
+            { 160, 160000,  80000, 6 }, /* Future Gohan SSJ */
+        };
+        int v;
+        for (v = 0; v < (int)(sizeof(kVanillaBarUpgrades) / sizeof(kVanillaBarUpgrades[0])); v++) {
+            int cid = kVanillaBarUpgrades[v].cid;
+            if ((int)sExtendedParamTbl[cid * 4 + 0] < kVanillaBarUpgrades[v].hp) {
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kVanillaBarUpgrades[v].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kVanillaBarUpgrades[v].ki;
+                if ((int)sExtendedParamTbl[cid * 4 + 3] < kVanillaBarUpgrades[v].blast) {
+                    sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kVanillaBarUpgrades[v].blast;
+                }
+            }
+        }
+    }
+
+    if (Port_IsBeta25()) {
+        b25_load_dlc_stats();
+        if (sExtendedParamTbl[164 * 4 + 0] == 0) {
+            sExtendedParamTbl[164 * 4 + 0] = 30000;
+            sExtendedParamTbl[164 * 4 + 1] = 100000;
+            sExtendedParamTbl[164 * 4 + 2] = 100000;
+            sExtendedParamTbl[164 * 4 + 3] = 2;
+        }
+        int c;
+        for (c = 0; c < 88; c++) {
+            int cid = 165 + c;
+            sExtendedParamTbl[cid * 4 + 0] = (unsigned int)sBeta25DlcRuntimeStats[c].hp;
+            sExtendedParamTbl[cid * 4 + 1] = (unsigned int)sBeta25DlcRuntimeStats[c].ki;
+            sExtendedParamTbl[cid * 4 + 2] = (unsigned int)sBeta25DlcRuntimeStats[c].unk8;
+            sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
+        }
+    } else {
+        Port_Beta8ApplyMemberStats(sExtendedParamTbl, 1024); /* also alias rows above 619 (Vegeta Majin 620..623) */
+        if (Port_HasBeta25DLC()) {
+            int c;
+            b25_load_dlc_stats();
+            for (c = 0; c < 88; c++) {
+                int cid = 330 + c;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)sBeta25DlcRuntimeStats[c].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)sBeta25DlcRuntimeStats[c].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)sBeta25DlcRuntimeStats[c].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)sBeta25DlcRuntimeStats[c].blast;
+            }
+            {
+                static const int kB25StockStats[33][4] = {
+                    {  150000,  80000, 100000, 6 }, {  200000,  80000, 100000, 6 }, {  250000,  90000, 100000, 7 }, {  300000, 100000, 100000, 7 },
+                    {  900000, 100000, 100000, 7 }, {  150000,  80000, 100000, 6 }, {  250000,  90000, 100000, 7 }, { 1400000, 100000, 100000, 7 },
+                    {  150000,  80000, 100000, 6 }, {  800000, 100000, 100000, 7 }, {  550000, 100000, 100000, 7 }, { 1000000, 100000, 100000, 7 },
+                    { 1200000, 100000, 100000, 7 }, { 1050000, 100000, 100000, 7 }, { 1150000, 100000, 100000, 7 },
+                    { 1300000, 100000, 100000, 7 }, {  250000, 100000, 100000, 6 },
+                    {  240000,  90000, 100000, 6 }, {  280000, 100000, 100000, 6 }, {  320000, 100000, 100000, 6 },
+                    {  380000, 100000, 100000, 7 }, {  430000, 100000, 100000, 7 },
+                    {  140000,  80000, 100000, 5 }, {  160000,  80000, 100000, 6 }, {  200000,  90000, 100000, 6 }, {  350000, 100000, 100000, 6 },
+                    {  180000,  80000, 100000, 6 }, {  180000,  80000, 100000, 5 }, {  220000,  90000, 100000, 6 },
+                    {  750000, 100000, 100000, 7 }, {  950000, 100000, 100000, 7 }, {  700000, 100000, 100000, 7 }, {  950000, 100000, 100000, 7 }
+                };
+                for (c = 0; c < 33; c++) {
+                    int cid = 418 + c;
+                    sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kB25StockStats[c][0];
+                    sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kB25StockStats[c][1];
+                    sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kB25StockStats[c][2];
+                    sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kB25StockStats[c][3];
+                }
+            }
+            /* Beta 8 reviewed rows for Beta 2.5 copies (330/331/352/356/361/408) win over dlc/*.bin; ids < 330 are unchanged. */
+            Port_Beta8ApplyMemberStats(sExtendedParamTbl, 1024);
+        }
+        {
+            int m;
+            for (m = 0; m < MT_COUNT; m++) {
+                int cid = MT_FIRST_ID + m;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kMultiverseChars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kMultiverseChars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kMultiverseChars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kMultiverseChars[m].blast;
+            }
+            for (m = 0; m < SX_COUNT; m++) {
+                int cid = SX_FIRST_ID + m;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kSuperExpChars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kSuperExpChars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kSuperExpChars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kSuperExpChars[m].blast;
+            }
+            /* Round 27: the round 26 roster (624..808) kept the health of the model it borrows (XXI fought with 120000
+               of his 550000): its own rows, as Multiverse and Super above. */
+            for (m = 0; m <= R26_LAST_ID - R26_FIRST_ID; m++) {
+                int cid = R26_FIRST_ID + m;
+                if (kR26Chars[m].id != cid || kR26Chars[m].hp <= 0) continue;
+                sExtendedParamTbl[cid * 4 + 0] = (unsigned int)kR26Chars[m].hp;
+                sExtendedParamTbl[cid * 4 + 1] = (unsigned int)kR26Chars[m].ki;
+                sExtendedParamTbl[cid * 4 + 2] = (unsigned int)kR26Chars[m].unk8;
+                sExtendedParamTbl[cid * 4 + 3] = (unsigned int)kR26Chars[m].blast;
+            }
+        }
+    }
+
+    if (tbl4_out != NULL) {
+        *tbl4_out = sExtendedParamTbl;
+    }
+}
 
 /* Explicit permission for every real local team, independent of CPU tactics. */
 int Port_MatchTransformsAllowed(int actor){
@@ -1958,4 +3145,42 @@ int Port_MatchTransformsAllowed(int actor){
  if(Port_NetActive()||BattleReplay_IsActive()||Port_StoryActive()||Port_ScenarioActive())return 1;
  team=Port_Team(actor);if(team<0||team>=16)return 1;
  snprintf(key,sizeof(key),"match_team_%d_transformations",team);return Port_Setting(key,1)!=0;
+}
+
+/* ---- Round 64: refused models, aura flames and the load log ---- */
+#include "ai_pure_r64.h"
+static unsigned char sModelBroken[1024]; /* bit k: costume k of that character had its model refused */
+static int sModelBrokenLoaded;
+static void model_broken_load(void) {
+    FILE *f; int ch, co;
+    if (sModelBrokenLoaded) return;
+    sModelBrokenLoaded = 1;
+    f = fopen("bt3_model_broken.txt", "r");
+    if (!f) return;
+    while (fscanf(f, "%d %d", &ch, &co) == 2) if (ch >= 0 && ch < 1024 && co >= 0 && co < 8) sModelBroken[ch] |= (unsigned char)(1u << co);
+    fclose(f);
+}
+int Port_ModelBroken(int chara, int costume) {
+    if (chara < 0 || chara >= 1024 || costume < 0 || costume >= 8 || !Port_Setting("model_broken_memory", 1)) return 0;
+    model_broken_load();
+    return (sModelBroken[chara] >> costume) & 1;
+}
+void Port_ModelBrokenNote(int chara, int costume, const char *when) {
+    FILE *f;
+    fprintf(stderr, "bt3: MODEL-FALLBACK chara %d costume %d (%s): its model was refused; the fighter is kept without drawing it and is not drawn or taken as a form again\n", chara, costume, when ? when : "?");
+    if (chara < 0 || chara >= 1024 || costume < 0 || costume >= 8) return;
+    model_broken_load();
+    if ((sModelBroken[chara] >> costume) & 1) return;
+    sModelBroken[chara] |= (unsigned char)(1u << costume);
+    f = fopen("bt3_model_broken.txt", "a");
+    if (f) { fprintf(f, "%d %d\n", chara, costume); fclose(f); }
+}
+int Port_FlameCount(float len, float step) {
+    static int said;
+    int n = ai_flame_count(len, step);
+    if ((!(len == len) || len > 4096.0f) && said < 5) { said++; fprintf(stderr, "bt3: aura flames: a bone %g away ignored (a model being swapped)\n", (double)len); }
+    return n;
+}
+void Port_LoadStepLog(int side, int chara, int costume, int file) {
+    fprintf(stderr, "bt3: load step: side %d chara %d costume %d file %d\n", side, chara, costume, file);
 }

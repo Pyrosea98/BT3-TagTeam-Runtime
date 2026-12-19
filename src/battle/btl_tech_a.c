@@ -414,7 +414,17 @@ s32 BtlCtrl_GetTechPromptPad1(s32 side, s32 *row, s32 *kind, s32 *idx) {
         return 0;
     }
     r = BtlSuper_GetPromptRowIndex(chr, n);
-    rowp = &gBtlChars->promptRows[r];
+    if (r < 0 || r >= 19) {
+        return 0;
+    }
+    {
+        extern void *BtlChar_GetTable(s32 idx);
+        BtlTechPromptRow *prompts = (BtlTechPromptRow *)BtlChar_GetTable(5);
+        if (prompts == NULL) {
+            return 0;
+        }
+        rowp = &prompts[r];
+    }
     k = 0;
     switch (rowp->kind[col]) {
         case 0:
@@ -476,7 +486,15 @@ s32 BtlCtrl_GetSwitchPrompt(s32 side, s32 *buttons, s32 *count, s32 *kind, s32 *
     if (n < 0) {
         return 0;
     }
-    row = &gBtlChars->promptRows[BtlSuper_GetPromptRowIndex(chr, n)];
+    {
+        extern void *BtlChar_GetTable(s32 idx);
+        BtlTechPromptRow *prompts = (BtlTechPromptRow *)BtlChar_GetTable(5);
+        s32 r = BtlSuper_GetPromptRowIndex(chr, n);
+        if (prompts == NULL || r < 0 || r >= 19) {
+            return 0;
+        }
+        row = &prompts[r];
+    }
     cnt = 0;
     k = 0;
     if (BtlChar_TestFlag(chr, 0xA2)) {
@@ -695,7 +713,13 @@ s32 BtlCtrl_TestMemberUnk70(s32 player) {
 
 /* Row of an attack action in the roster's table. */
 static inline BtlTechAtkAction *BtlAtk_GetActionRow(s32 n) {
-    return &gBtlChars->atkActions[n];
+    static const BtlTechAtkAction sDummyAtk = {{0}, 0xFF, {0}};
+    extern void *BtlChar_GetTable(s32 idx);
+    BtlTechAtkAction *tbl = (BtlTechAtkAction *)BtlChar_GetTable(3);
+    if (tbl == NULL || n < 0) {
+        return (BtlTechAtkAction *)&sDummyAtk;
+    }
+    return &tbl[n];
 }
 
 /* weak / medium / full record by charge */
@@ -995,6 +1019,9 @@ s32 BtlAtk_GetPriority(BtlTechChr *chr) {
 }
 
 /* Damage of one hit: record damage * curve row 4, ability changes, divided by the animation's hit count. */
+#ifdef PORT
+static u32 Port_NormalizeMelee(BtlTechChr *chr,u32 value){BtlAtkRecord*tbl=STC_atk(chr);u32 old=0;int i;if(!value||!tbl)return value;for(i=0;i<163;i++){u32 d=(u32)tbl[i].damage|((u32)tbl[i].damageHi<<16);if(d>old)old=d;}if(old>3000u){u64 n=((u64)value*2000ULL)/(u64)old;return n<1ULL?1u:(u32)n;}return value;}
+#endif
 s32 BtlAtk_GetDamage(BtlTechChr *chr) {
     s32 id;
     BtlTechObj *obj = BtlChar_GetObj(chr);
@@ -1007,7 +1034,7 @@ s32 BtlAtk_GetDamage(BtlTechChr *chr) {
     s32 hits;
 
 #ifdef PORT
-    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive())raw=MD_Profile(m->chara,m->costume,id,raw);}
+    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){raw=Port_NormalizeMelee(chr,raw);raw=MD_Profile(m->chara,m->costume,id,raw);}}
 #endif
     if (raw > 0x7FFFFFFFu) {
         raw = 0x7FFFFFFFu;
@@ -1034,7 +1061,7 @@ s32 BtlAtk_GetGuardDamage(BtlTechChr *chr) {
     s32 val = BtlAtk_GetRecord(chr, &id)->guardDamage;
     s32 hits;
 
-    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive())val=MD_Offense(m->chara,m->costume,val);}
+    {BtlTechMember*m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){val=(s32)Port_NormalizeMelee(chr,(u32)(val>0?val:0));val=MD_Offense(m->chara,m->costume,val);}}
     val = MD_FloatScale(val,BtlStat_GetMeleeDamageScale(chr));
     if (BtlAct_TestPoweredSkill(chr, 0x10)) {
         if ((u32)id < 0xB) {

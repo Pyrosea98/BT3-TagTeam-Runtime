@@ -740,6 +740,116 @@ static s32 BtlAct_DefusePresent(BtlActHChr *chr, s32 phase) {
  * 0xEC: transformation. Lead-in 0x177 (camera cut 4), loop 0x178 until the model is in memory, closing 0x179
  * (camera cut 6, voice 0x22). Pushes back with BtlActChange_PushBack during the lead-in and the loop.
  */
+#ifdef PORT
+/*
+ * Round 31: the quick transformation (port/include/mod_quick_transform.inc decides it when the transformation is
+ * queued). The act of transforming inside the fight: no camera cut, no hit-stop on the opponent (0x125) and every
+ * fighter still drawn (0x12A), no push back, no extra stage time. The powering-up pose 0x177 with the
+ * transformation's aura, light and sound while the new model loads (at least 6 frames), then the closing 0x179 on
+ * the new body with the shout, a small shake, and the action ends 10 frames later.
+ */
+static void BtlActChange_SetQuickFlags(BtlActHChr *chr) {
+    BtlChar_SetFlag(chr, 0x42);
+    BtlChar_SetFlag(chr, 0x43);
+    BtlChar_SetFlag(chr, 0x44);
+    BtlChar_SetFlag(chr, 0x45);
+    BtlChar_SetFlag(chr, 0x46);
+    BtlChar_SetFlag(chr, 0xBB);
+    BtlChar_SetFlag(chr, 0x3F);
+    BtlChar_SetFlag(chr, 0x128);
+    BtlChar_SetFlag(chr, 0x1B);
+    BtlChar_SetFlag(chr, 0x1A);
+    BtlChar_SetFlag(chr, 0x136);
+    chr->holdAction = 1;
+}
+extern void Port_QuickTransformEnd(void *actor);
+static void BtlAct_QuickPresent(BtlActHChr *chr, s32 phase) {
+    if (phase == 0) {
+        BtlActHPose *pose = BtlChar_GetPos(chr);
+        BtlAnim_Play(chr, 0x177, 0.0f);
+        BtlAnim_PlaySub(chr, 0x178);
+        pose->unk98 = 0.0f;
+        pose->unk9C = 0.0f;
+        BtlMove_SetHeading(chr, pose->rot.y, 0.0f);
+        BtlChar_SetHeldFlag(chr, 0xE);
+        BtlChar_SetFlag(chr, 0x29);
+        BtlChar_SavePlacement(chr);
+        BtlEvent_Raise(chr->player, 0x20);
+        chr->work[10] = 0;
+        chr->work[11] = 0;
+        chr->holdAction = 1; /* round 31c: held from the first frame, like the flags set while it runs */
+    }
+    if (phase == 1) {
+        chr->work[10]++;
+        if (chr->actionFrame == 1) {
+            extern int Port_QuickTransformRequest(int player, int chara);
+            BtlCharSnd_PlayCommon(chr, 0x54);
+            BtlChar_SetFxBit(chr, 0);
+            if (Port_QuickTransformRequest(chr->player, chr->form.chara)) {
+                BtlChange_RequestChara(chr->player, chr->form.chara, chr->form.costume, chr->form.variant,
+                                       chr->form.animChara, chr->form.unk1C, chr->form.voiceChara);
+            }
+        }
+        switch (BtlAnim_GetId(chr)) {
+        case 0x177:
+        case 0x178:
+            if (BtlAnim_GetId(chr) == 0x177) {
+                if (BtlAnim_Advance(chr, 0)) {
+                    BtlAnim_RequestSubToMain(chr);
+                }
+            } else {
+                BtlAnim_AdvanceLoop(chr, 0);
+            }
+            if (chr->work[10] >= 6 && BtlChange_IsLoadedFor(chr->player)) {
+                BtlAnim_Request(chr, 0x179, 0.0f);
+                BtlMember_SubBlast(chr, Port_EggTransformPay(chr, chr->form.cost));
+                BtlChange_SetReady(chr->player);
+            }
+            break;
+        case 0x179:
+            if (BtlAnim_IsNew(chr)) {
+                extern void Port_FormShowLog(int player, int frames, int fast);
+                Port_FormShowLog(chr->player, chr->work[10], 2);
+                chr->work[11] = chr->work[10];
+                {extern void Port_QuickTransformRevealed(int player);Port_QuickTransformRevealed(chr->player);}
+                BtlChange_SetDone(chr->player);
+                BtlChar_SetFlag(chr, 0xF5);
+                BtlChar_SetFlag(chr, 0x55);
+                BtlChar_SetFxBit(chr, 1);
+                BtlChar_PlayVoice(chr, 0x22);
+                if (BtlParam_GetFlags(chr) & 0x40000) {
+                    BtlCharSnd_PlayCommon(chr, 0x4C);
+                } else {
+                    BtlCharSnd_PlayCommon(chr, 0x53);
+                }
+            }
+            if (BtlAnim_WasNew(chr)) {
+                ChrCam_AddShake(chr, 2.0f, 0.25f);
+                BtlChar_Vibrate(chr, 0.6f, 0.3f);
+            }
+            if (!chr->work[1] && (BtlAnim_Advance(chr, 0) || chr->work[10] - chr->work[11] >= 10)) {
+                chr->work[1] = 1;
+                BtlEvent_Raise(chr->player, 0x5A);
+                BtlChar_SetFxBit(chr, 2);
+            }
+            break;
+        }
+        BtlMove_Step(chr, 6, 6, 7, 0.0f, BTL_KMH(100.0f));
+        BtlMove_BrakeVertical(chr);
+        BtlActChange_SetQuickFlags(chr);
+        BtlChar_SetFxBit(chr, 0x10);
+        BtlChar_SetFxBit(chr, 0x14);
+    }
+    if (phase == 2 && chr->work[1] != 0) {
+        BtlActChange_Finish(chr);
+    }
+    if (phase == 3) {
+        BtlChar_SetFlag(chr, 0x37);
+        BtlEvent_Raise(chr->player, 0x4D);
+        Port_QuickTransformEnd(chr);
+    }
+}
+#endif
 s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
     BtlActHPose *pose;
     s32 waiting;
@@ -747,9 +857,14 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
 #ifdef PORT
     {
         extern s32 Port_DefuseStyle(BtlActHChr *chr, s32 phase);
+        extern int Port_QuickTransformStyle(void *actor, int phase);
         if (Port_DefuseStyle(chr, phase)) {
             BtlAct_DefusePresent(chr, phase);
             goto decide;
+        }
+        if (Port_QuickTransformStyle(chr, phase)) {
+            BtlAct_QuickPresent(chr, phase);
+            return 0;
         }
     }
 #endif
@@ -769,6 +884,9 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
     }
     if (phase == 1) {
         waiting = 0;
+#ifdef PORT
+        chr->work[10]++; /* Round 29: frames since the transformation started (work[11]: paid on the fast path) */
+#endif
         if (chr->actionFrame == 1) {
             BtlCharSnd_PlayCommon(chr, 0x54);
             BtlChar_PlayVoice(chr, 0xE);
@@ -778,6 +896,21 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
         }
         switch (BtlAnim_GetId(chr)) {
         case 0x177:
+#ifdef PORT
+            /* Round 29 (T2): a form already in memory (a repeat, a step-down) skips the rest of the lead-in after
+               12 frames: the cost is paid and the model swapped exactly as the loop below does, once. */
+            {
+                extern int Port_TransformFastOk(int player);
+                if (chr->work[10] >= 12 && !chr->work[11] && Port_TransformFastOk(chr->player) &&
+                    BtlChange_IsLoadedFor(chr->player)) {
+                    chr->work[11] = 1;
+                    BtlAnim_Request(chr, 0x179, 0.0f);
+                    BtlMember_SubBlast(chr, Port_EggTransformPay(chr, chr->form.cost));
+                    BtlChange_SetReady(chr->player);
+                    break;
+                }
+            }
+#endif
             if (BtlAnim_Advance(chr, 0)) {
                 BtlAnim_RequestSubToMain(chr);
             }
@@ -788,6 +921,11 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
             BtlAnim_AdvanceLoop(chr, 0);
             waiting = 1;
             BtlActChange_PushBack(chr);
+#ifdef PORT
+            if (chr->work[11]) {
+                break; /* (paid on the fast path) */
+            }
+#endif
             if (BtlChange_IsLoadedFor(chr->player)) {
                 BtlAnim_Request(chr, 0x179, 0.0f);
                 BtlMember_SubBlast(chr,
@@ -802,6 +940,12 @@ s32 BtlAct_TransformA(BtlActHChr *chr, s32 phase) {
             break;
         case 0x179:
             if (BtlAnim_IsNew(chr)) {
+#ifdef PORT
+                {
+                    extern void Port_FormShowLog(int player, int frames, int fast);
+                    Port_FormShowLog(chr->player, chr->work[10], chr->work[11]);
+                }
+#endif
                 BtlChange_SetDone(chr->player);
                 BtlChar_SetFlag(chr, 0xF5);
                 BtlChar_SetFlag(chr, 0x55);
@@ -2066,6 +2210,9 @@ void BtlSkill_Apply(BtlActIChr *chr, s32 slot) {
         chr->slotOn[idx] = 1;
     }
     BtlMember_SubBlast(chr, BtlSkill_GetBlastCost(chr, slot));
+#ifdef PORT
+    {extern void Port_OnSkillApply(void*,int);Port_OnSkillApply(chr,slot);}
+#endif
 }
 
 /* Per-frame countdown of the skill timers (not while time is stopped). */
@@ -2445,6 +2592,28 @@ s32 BtlDecide_Main(BtlActIChr *chr, s32 mask) {
             return 1;
         }
     }
+#ifdef PORT
+    {
+        extern int Port_IsMoroChr(void *chr);
+        int isMoroAbsorb = Port_IsMoroChr(chr);
+        if ((mask & 0x1000000) && ((BtlParam_GetFlags2(chr) & 0x20) || isMoroAbsorb)) {
+            if ((BtlParam_GetFlags(chr) & 2) || isMoroAbsorb) {
+                if (BtlMove_IsBlastIncoming(chr, 1, 1, 1, 90.0f) && TEST(0x2B)) {
+                    BtlAct_SetQueue(chr, 0, 0x3D);
+                    return 1;
+                }
+            } else if (BtlMove_IsBlastIncoming(chr, 1, 1, 0, 90.0f) && TEST(0x2B)) {
+                BtlAct_SetQueue(chr, 0, 0x3B);
+                return 1;
+            }
+        }
+        if ((mask & 0x2000000) && ((BtlParam_GetFlags2(chr) & 0x20) || isMoroAbsorb) && BtlMove_IsBlastIncoming(chr, 0, 1, 0, 5.0f)
+            && TEST(0x27)) {
+            BtlAct_SetQueue(chr, 0, 0x3C);
+            return 1;
+        }
+    }
+#else
     if ((mask & 0x1000000) && (BtlParam_GetFlags2(chr) & 0x20)) {
         if (BtlParam_GetFlags(chr) & 2) {
             if (BtlMove_IsBlastIncoming(chr, 1, 1, 1, 90.0f) && TEST(0x2B)) {
@@ -2461,6 +2630,7 @@ s32 BtlDecide_Main(BtlActIChr *chr, s32 mask) {
         BtlAct_SetQueue(chr, 0, 0x3C);
         return 1;
     }
+#endif
     if ((mask & 0x80000) && TEST(0x22)) {
         if (BtlChar_TestFlag(chr, 5)) {
             if (__builtin_fabsf(BtlOpp_GetYawFromFacing(chr)) > 1.7f) {
@@ -2944,7 +3114,14 @@ s32 BtlDecide_QueueAttack(BtlActIChr *chr, s32 id) {
         return 0;
     }
     idx = id - 0x70;
-    rec = &gBtlChars->attackTbl[idx];
+    {
+        extern void *BtlChar_GetTable(s32 idx);
+        BtlActIAttackRec *atkTable = (BtlActIAttackRec *)BtlChar_GetTable(3);
+        if (atkTable == NULL) {
+            return 0;
+        }
+        rec = &atkTable[idx];
+    }
     if (!BtlAct_TestAttackSkill(chr, idx)) {
         return 0;
     }

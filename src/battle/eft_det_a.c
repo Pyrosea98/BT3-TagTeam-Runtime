@@ -1158,6 +1158,9 @@ void EftDet_FighterPass(void) {
                 }
                 if (ok) {
                     list->rec[i].shape.hitFlags |= EFT_DET_HIT_FIGHTER;
+#ifdef PORT
+                    if (list->rec[i].type == 1) { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(4, list->rec[i].objId, target, list->rec[i].shape.hitFlags, list->rec[i].type); }
+#endif
                     EftHit_MarkLastHit(rec);
 #ifdef PORT
                     {

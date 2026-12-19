@@ -25,6 +25,7 @@
 #include "net_chat.h"
 
 extern "C" int Port_Setting(const char *name, int def);
+extern "C" int Port_AutoBattleDone(void); /* Round 33: headless.c */
 extern "C" int Port_MapProfilesAvailable(void);
 #include "mod_settings_l10n.inc"
 
@@ -1338,6 +1339,20 @@ static void video_tab(PortVideo &v) {
         ImGui::EndDisabled();
         ImGui::SetItemTooltip(mod_l10n("Put a pack's files (PCSX2 naming, .dds or .png) into a folder \"textures\" next to the game."));
     }
+    {   /* texture dump for making HD replacements of the textures a pack lacks (gs_texpack.h) */
+        bool dump = Port_Setting("texture_dump", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Dump textures the pack lacks (for HD upscaling)"), &dump)) {
+            Port_SettingSave("texture_dump", dump ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("Writes every texture without a replacement to the folder \"textures_dump\" under its PCSX2 name.\nPlay with the characters to cover, upscale the files and copy them into \"textures\". Turn it off afterwards."));
+        bool autoHd = Port_Setting("texture_hd_auto", 1) != 0;
+        if (ImGui::Checkbox(mod_l10n("Automatic HD for fighters the pack lacks"), &autoHd)) {
+            Port_SettingSave("texture_hd_auto", autoHd ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("Needs the folder \"upscaler\" (Real-ESRGAN) next to the game. Fighters' textures with no HD version are\nsaved while playing and upscaled 4x in the background when the game closes; they show in HD from the next start."));
+    }
 }
 
 static void effects_tab(PortVideo &v) {
@@ -1357,6 +1372,15 @@ static void effects_tab(PortVideo &v) {
     ImGui::Spacing();
     ImGui::SliderInt(mod_l10n("Glow strength"), &v.glow, 0, 200, "%d%%", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(mod_l10n("100%% is what the PlayStation 2 draws; the default here is 60%%."));
+    ImGui::Spacing();
+    {   /* physical hit reactions (port/include/mod_ragdoll.inc): drawing only */
+        bool rd = Port_Setting("ragdoll_fx", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Physical hit reactions (Euphoria style)"), &rd)) {
+            Port_SettingSave("ragdoll_fx", rd ? 1 : 0);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("The fighters' bodies react to hits with physics and go limp on a KO or a heavy hit.\nOnly what is drawn: hits, collisions, online play and replays do not change."));
+    }
 }
 
 // ---- "an update is available" ----
@@ -1784,6 +1808,60 @@ static void experiments_tab(void) {
     if (last > 0 && last < (int)(sizeof(kLast) / sizeof(kLast[0])) && (on || last == 1)) {
         ImGui::TextDisabled("%s", mod_l10n(kLast[last]));
     }
+    ImGui::Spacing();
+    ImGui::SeparatorText(mod_l10n("Classic Duel"));
+    {
+        bool duelTeam = Port_Setting("duel_team_battle", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Classic Duel: Team Battle"), &duelTeam)) {
+            Port_SettingSave("duel_team_battle", duelTeam);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Allow full team battles and COM vs COM spectator in the classic Duel menu."));
+    }
+    ImGui::Spacing();
+    ImGui::SeparatorText(mod_l10n("Tag Tournament"));
+    {
+        const char *rivalOpts[] = {
+            mod_l10n("Random (16)"),
+            mod_l10n("You choose (16)"),
+            mod_l10n("You choose (8)")
+        };
+        int rivals = Port_Setting("tour_rivals", 0);
+        if (rivals < 0 || rivals > 2) rivals = 0;
+        if (ImGui::Combo(mod_l10n("Rival teams"), &rivals, rivalOpts, 3)) {
+            Port_SettingSave("tour_rivals", rivals);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Choose whether to pick rival teams manually (16 or 8 teams) or keep them random."));
+
+        bool eightBye = Port_Setting("tour_eight_bye", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Tournament of 8: Direct to quarterfinals"), &eightBye)) {
+            Port_SettingSave("tour_eight_bye", eightBye);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Resolve first round byes directly to quarter-finals with full health."));
+
+        bool mixedSizes = Port_Setting("tour_mixed_sizes", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Random team sizes (1-5)"), &mixedSizes)) {
+            Port_SettingSave("tour_mixed_sizes", mixedSizes);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("CPU teams draw random sizes from 1 to 5 fighters."));
+
+        bool dlcMix = Port_Setting("tour_dlc_mix", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("50% DLC rivals"), &dlcMix)) {
+            Port_SettingSave("tour_dlc_mix", dlcMix);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Swap half of the CPU rival roster with DLC fighters."));
+
+        bool discCostumes = Port_Setting("tour_disc_costumes", 0) != 0;
+        if (ImGui::Checkbox(mod_l10n("Disc costumes only"), &discCostumes)) {
+            Port_SettingSave("tour_disc_costumes", discCostumes);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip("%s", mod_l10n("Pick random costumes only among models that exist on the disc."));
+    }
 }
 
 // The Controls tab's part for the sticks: each stick of the player's controller as it is now (the dot), its deadzone
@@ -2050,10 +2128,10 @@ static void mod_fusion_settings(){
 
         bool timed=Port_Setting("fusion_duration_enabled",1)!=0;
         if(ImGui::Checkbox(mod_l10n("Timed Fusion Dance"),&timed)){Port_SettingSave("fusion_duration_enabled",timed);Port_SettingsWrite();}
-        int seconds=Port_Setting("fusion_duration_seconds",100);
-        if(ImGui::SliderInt(mod_l10n("Fusion time budget"),&seconds,1,300,"%d seconds")){Port_SettingSave("fusion_duration_seconds",seconds);Port_SettingsWrite();}
+        int seconds=Port_Setting("fusion_duration_seconds",180);
+        if(ImGui::SliderInt(mod_l10n("Fusion time budget"),&seconds,1,400,"%d seconds")){Port_SettingSave("fusion_duration_seconds",seconds);Port_SettingsWrite();}
         ImGui::SetItemTooltip(mod_l10n("Applies to the next dance fusion. Preselected fused characters are permanent."));
-        int cooldown=Port_Setting("fusion_dance_cooldown_seconds",10);
+        int cooldown=Port_Setting("fusion_dance_cooldown_seconds",40);
         if(ImGui::SliderInt(mod_l10n("Dance fusion cooldown"),&cooldown,0,300,"%d seconds")){Port_SettingSave("fusion_dance_cooldown_seconds",cooldown);Port_SettingsWrite();}
         ImGui::SetItemTooltip("%s",mod_l10n("After separation, both partners must wait before another Fusion Dance. Counts combat time; 0 disables the cooldown. Potara is unaffected."));
         bool byForm=Port_Setting("fusion_time_by_form",1)!=0;
@@ -2102,7 +2180,7 @@ static void mod_training_settings(){
  ImGui::TextWrapped("%s",es?"Cada transformación tiene sus propios requisitos de personajes y reservas.":"Each transformation has its own fighter and stock requirements.");}
  const char *policies[]={mod_l10n("Native"),mod_l10n("More often"),mod_l10n("When outmatched")};
  const char *presets[]={mod_l10n("Standard margin"),mod_l10n("Aggressive"),mod_l10n("Always")};
- int allies=Port_Setting("cpu_transform_allies",0),enemies=Port_Setting("cpu_transform_enemies",0),preset=Port_Setting("cpu_tactics_preset",0);
+ int allies=Port_Setting("cpu_transform_allies",1),enemies=Port_Setting("cpu_transform_enemies",1),preset=Port_Setting("cpu_tactics_preset",1);
  ImGui::SeparatorText(mod_l10n("CPU transformation tactics"));
  if(ImGui::Combo(mod_l10n("Allied CPU transformations"),&allies,policies,3)){Port_SettingSave("cpu_transform_allies",allies);Port_SettingsWrite();}
  if(ImGui::Combo(mod_l10n("Enemy CPU transformations"),&enemies,policies,3)){Port_SettingSave("cpu_transform_enemies",enemies);Port_SettingsWrite();}
@@ -2114,10 +2192,63 @@ static void mod_training_settings(){
  int chance=Port_Setting("npc_transform_chance_percent",100);
  if(ImGui::SliderInt(mod_l10n("CPU transformation chance"),&chance,0,100,"%d%%")){Port_SettingSave("npc_transform_chance_percent",chance);Port_SettingsWrite();}
  static int policyCid;const char *exceptionLabels[]={mod_l10n("Follow global rules"),mod_l10n("Allow this character"),mod_l10n("Block this character")};
- if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<295;i++){ImGui::PushID(i);if(ImGui::Selectable(Port_CharaName(i),i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
+ if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<1024;i++){const char *cn=Port_CharaName(i);if(!cn||!cn[0])continue;ImGui::PushID(i);if(ImGui::Selectable(cn,i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
  char exceptionKey[48];snprintf(exceptionKey,sizeof(exceptionKey),"cpu_transform_%d",policyCid);int exception=Port_Setting(exceptionKey,0);
  if(ImGui::Combo(mod_l10n("Character policy"),&exception,exceptionLabels,3)){Port_SettingSave(exceptionKey,exception);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Character exceptions override global bans. Chance still applies. Only CPU ordinary transformations are restricted; player transformations and fusion are unchanged."));
+ bool threat=Port_Setting("cpu_threat_bodyguard",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("CPU threat and bodyguard targeting"),&threat)){Port_SettingSave("cpu_threat_bodyguard",threat);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs prioritize the most dangerous enemy based on distance, Ki, super attacks and form tier. If an ally is reviving, the healthiest teammate acts as bodyguard to intercept approaching enemies."));
+ bool fusionExp=Port_Setting("cpu_fury_pride_fusion",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("Emergency fusion, fury and pride"),&fusionExp)){Port_SettingSave("cpu_fury_pride_fusion",fusionExp);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs trigger emergency fusion when health drops below 15%. Bonded allies enter a temporary fury state with full Ki when a teammate falls, and proud fighters refuse to switch out after a KO."));
+ bool bt4=Port_Setting("cpu_bt4_tactics",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("BT4 mechanics: fatigue, blast, evade"),&bt4)){Port_SettingSave("cpu_bt4_tactics",bt4);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs revert to base form when suffering prolonged low-Ki fatigue, use defensive blast waves when low on health, and earn stock rewards for clean dodges against super attacks."));
+ bool retreat=Port_Setting("cpu_retreat_rescue",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("Tactical retreat and combo rescue"),&retreat)){Port_SettingSave("cpu_retreat_rescue",retreat);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("CPUs execute defensive backdashes to create space when low on health or Ki, and attempt vanishing escapes when trapped in enemy hitstun combos."));
+ bool dbsTiers=Port_Setting("cpu_dbs_form_tiers",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("DBS transformation trees"),&dbsTiers)){Port_SettingSave("cpu_dbs_form_tiers",dbsTiers);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Integrates DBS progression trees (Trunks Rage, Jiren, Toppo, Cell Max) into CPU form tier evaluation for characters verified in the ISO."));
+ bool adaptive=Port_Setting("cpu_adaptive_learning",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("Adaptive learning, anti-patterns and DDA"),&adaptive)){Port_SettingSave("cpu_adaptive_learning",adaptive);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Tracks opponent habits to anticipate repeated techniques, adapts CPU tactics when penalized by previous patterns, and dynamically balances difficulty according to match momentum."));
+ bool formLimits=Port_Setting("goku_vegeta_form_limits",0)!=0;
+ if(ImGui::Checkbox(mod_l10n("Goku/Vegeta (End) Transformation Limits"),&formLimits)){Port_SettingSave("goku_vegeta_form_limits",formLimits);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Restricts Goku (End) and Vegeta (End) transformations by starting costume: Goku C1 and C3 up to SSJ3 (no SSJ4/God); Vegeta C1 up to SSJ2, Vegeta C4 up to SSJ3. Gohan (Adult) top form is Ultimate (no SSJ4). Vegetto and Gogeta C1 cannot reach SSJ4. No Majin Buu transforms."));
+ bool assistIntercept=Port_Setting("cpu_team_assist_intercept",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("Team assist combo intercept"),&assistIntercept)){Port_SettingSave("cpu_team_assist_intercept",assistIntercept);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("In multi-fighter battles, the closest free teammate intercepts enemies attacking or grabbing allies by firing Ki blasts or rushing to break the combo."));
+ bool exhaustion=Port_Setting("form_exhaustion_enabled",1)!=0;
+ if(ImGui::Checkbox(mod_l10n("Form exhaustion and Ki fatigue"),&exhaustion)){Port_SettingSave("form_exhaustion_enabled",exhaustion);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",mod_l10n("Hyper-tension forms (SSJ3, 100% Power, Super Trunks, etc.) passively drain Ki. When Ki reaches 0, suffering a hard knockdown collapses the form to lower tiers or Base with a 10s recovery cooldown."));
+ {bool es=Port_Setting("mod_language",1)==1;
+ ImGui::SeparatorText(es?"Cerebro de combate de la CPU":"CPU combat brain");
+ auto cpuToggle=[&](const char *key,int def,const char *en,const char *esl){bool v=Port_Setting(key,def)!=0;if(ImGui::Checkbox(es?esl:en,&v)){Port_SettingSave(key,v);Port_SettingsWrite();}};
+ int vh=Port_Setting("cpu_very_hard_mode",0);const char *vhNames[]={es?"Seguir la dificultad del menu":"Follow the menu difficulty",es?"Maxima dificultad para CPUs rivales":"Max difficulty for enemy CPUs",es?"Maxima dificultad para todas las CPUs":"Max difficulty for every CPU"};
+ if(vh<0||vh>2)vh=0;if(ImGui::Combo(es?"Modo Muy Dificil":"Very Hard mode",&vh,vhNames,3)){Port_SettingSave("cpu_very_hard_mode",vh);Port_SettingsWrite();}
+ int hz=Port_Setting("cpu_reaction_humanize",1);const char *hzNames[]={es?"Instantaneos":"Instant",es?"Humanos":"Human",es?"Mas humanos":"More human"};
+ if(hz<0||hz>2)hz=1;if(ImGui::Combo(es?"Reflejos de la CPU":"CPU reactions",&hz,hzNames,3)){Port_SettingSave("cpu_reaction_humanize",hz);Port_SettingsWrite();}
+ cpuToggle("cpu_input_hold",1,"Held buttons (charge, guard, rush presses)","Botones mantenidos (carga, guardia, pulsaciones de rafaga)");
+ cpuToggle("cpu_defense_mix",1,"Defense mix: guard, vanish, side step","Defensa mixta: guardia, desvanecerse, paso lateral");
+ cpuToggle("cpu_punish_windows",1,"Punish recovery windows","Castigar ventanas de recuperacion");
+ cpuToggle("cpu_spacing_ai",1,"Spacing by fighter archetype","Distancia segun el arquetipo del luchador");
+ cpuToggle("cpu_transform_windows",1,"Transform and fuse in safe windows","Transformarse y fusionarse en momentos seguros");
+ cpuToggle("cpu_smart_tag",1,"Smart tag switching","Relevos inteligentes");
+ cpuToggle("cpu_character_ai",1,"Character-specific CPU mechanics","Mecanicas de CPU propias de cada personaje");
+ cpuToggle("cpu_personality",1,"CPU personality and anti-repetition","Personalidad de la CPU y anti-repeticion");
+ cpuToggle("cpu_beam_clash",1,"CPU answers beams with beams (beam clashes)","La CPU responde rafagas con rafagas (choques de energia)");
+ cpuToggle("cpu_learn_player",1,"CPU learns your habits between fights","La CPU aprende tus habitos entre peleas");
+ cpuToggle("cpu_resource_cheats",1,"Allow CPU free Ki/stock bonuses","Permitir bonus gratis de Ki/reservas a la CPU");
+ cpuToggle("cpu_tactics_story",1,"Use these tactics in story battles","Usar estas tacticas en las batallas de historia");
+ cpuToggle("kaioken_l2_square",1,"Kaioken on L2 + Square (up; L2 + Down + Square down; hold 1 s off). Off: the old L2 + Circle","Kaioken con L2 + Cuadrado (sube; L2 + Abajo + Cuadrado baja; mantener 1 s lo apaga). Apagado: el antiguo L2 + Circulo");
+ cpuToggle("kaioken_wave",1,"Kaioken: shockwave on every step up","Kaioken: onda expansiva en cada subida");
+ cpuToggle("form_step_downs",1,"Forms drop one tier at a time (exhaustion and step-down)","Las formas bajan de escalon en escalon (desgaste y bajada)");
+ cpuToggle("clash_watchdog",1,"Clash watchdog (unstick frozen clashes)","Vigilante de choques (destraba choques bloqueados)");
+ cpuToggle("gomah_adaptation",1,"Gomah / Super Gomah: adapts to damage and keeps growing stronger","Gomah / Super Gomah: se adapta al dano recibido y se hace cada vez mas fuerte");
+ cpuToggle("tapion_hildegarn_seal",1,"Tapion (U.3) Hildegarn mode: unstable seal and phantom body","Tapion (U.3) Modo Hildegarn: sello inestable y cuerpo fantasma");
+ ImGui::TextWrapped("%s",es?"Muy Dificil (nivel 29) aplica todas las tacticas; los niveles inferiores las usan con menos frecuencia. Nunca en linea ni en repeticiones.":"Very Hard (level 29) applies every tactic; lower levels use them less often. Never online or in replays.");}
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
@@ -2314,6 +2445,20 @@ static void mod_battle_match_settings(bool es) {
 
 static void mod_battle_rules_settings() {
     const bool es = Port_Setting("mod_language", 1) == 1;
+    /* Round 31b: the quick transformation, at the top of Battle rules (it was under CPU / Training) */
+ {int qt=Port_Setting("transform_quick",1);const char *qm[]={mod_l10n("Off"),mod_l10n("Automatic"),mod_l10n("Always")};
+  if(qt<0||qt>2)qt=1;
+  ImGui::SeparatorText(mod_l10n("Transformations"));
+  if(ImGui::Combo(mod_l10n("Quick transformation"),&qt,qm,3)){Port_SettingSave("transform_quick",qt);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",mod_l10n("Transform without stopping the fight: no camera close-up and nobody frozen, a moment with the form's aura and light. Automatic: dropping a form, the Kaioken, muscle power-ups, the veterans' Super Saiyajin and any form already shown in the fight (the first time keeps its animation). Always: every one except giants, Great Apes, fusions and absorptions. Never online or in replays."));}
+    /* Round 33: auto battles (port/src/headless.c) */
+ {bool on=Port_Setting("auto_battles",0)!=0;int n=Port_Setting("auto_battles_count",0);
+  ImGui::SeparatorText(es?"Peleas automáticas":"Auto battles");
+  if(ImGui::Checkbox(es?"Peleas automáticas CPU contra CPU":"CPU vs CPU auto battles",&on)){Port_SettingSave("auto_battles",on?1:0);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es?"El juego monta solo peleas al azar, una tras otra: 1 contra 1 (la mitad), por equipos y todos contra todos, con luchadores, formas, trajes, escenario y música al azar. Cada resultado queda en bt3_autobattle.log, en la carpeta del juego. Empieza al iniciar el juego o al entrar en Batalla por equipos (SELECT en el menú principal). Al desactivarlo termina la pelea en curso y vuelve a los menús.":"The game sets up random fights by itself, one after another: 1 vs 1 (half of them), teams and every one for himself, with random fighters, forms, costumes, stage and music. Each result goes to bt3_autobattle.log in the game's folder. It starts when the game starts or on entering Team Battle (SELECT on the main menu). Switching it off ends the current fight and goes back to the menus.");
+  if(ImGui::SliderInt(es?"Número de peleas (0: sin fin)":"Number of fights (0: endless)",&n,0,200)){Port_SettingSave("auto_battles_count",n);Port_SettingsWrite();}
+  if(Port_AutoBattleDone()>0)ImGui::Text(es?"Peleas hechas en esta sesión: %d":"Fights done this session: %d",Port_AutoBattleDone());
+ }
     if (ImGui::BeginTabBar("BattleRulesTabs")) {
         if (ImGui::BeginTabItem(es ? "Poder###Power" : "Power###Power")) {
             if (ImGui::BeginChild("PowerOptions")) mod_power_settings(es);
@@ -3050,6 +3195,9 @@ static bool frame_build(void) {
         ImGui_ImplSDLGPU3_NewFrame();
     }
     ImGui_ImplSDL3_NewFrame();
+    if (ImGui::GetIO().DisplaySize.x <= 0.0f || ImGui::GetIO().DisplaySize.y <= 0.0f) {
+        return false;
+    }
     fonts_apply(); // (a face chosen for the fight panels, between two frames)
     ImGui::NewFrame();
     if (modMenu && !arcade && !sOpen && !sQuit) arcade_shooter_prewarm();
