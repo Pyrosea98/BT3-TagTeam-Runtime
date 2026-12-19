@@ -154,6 +154,7 @@ typedef struct CtBrain{
  int cbCd,supAt,supK,supHp,cbHp,cbDeadline,flankUntil,flankDir,flankCd,relayCd,grpLog; /* 27ap: group play */
  int mpAt,mpUsed,mpCd; /* 27au: MAX POWER spent on the ultimate */
  int mpKi0; /* round 65: ki when MAX POWER began (its drain is measured) */
+ int stance,stanceUntil,r67AbortSaid; /* round 67: event stance (press / cover / defend) */
  int cbForce;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
@@ -412,6 +413,13 @@ static void ct_cb_add(CtBrain *s,unsigned b,int cnt,int kind,int gap){
 static int ct_isqrt(unsigned v){unsigned r=0,b=1u<<30;while(b>v)b>>=2;while(b){if(v>=r+b){v-=r+b;r=(r>>1)+b;}else r>>=1;b>>=2;}return (int)r;}
 static int ct_ucb(int ok,int tries,int total){int lg=1;unsigned tt=(unsigned)(total>2?total:2);
  if(tries<=0)return 160;while(tt>>=1)lg++;return ok*100/tries+ct_isqrt((unsigned)(lg*2000/tries));}
+/* Round 67 (after Sparking! Zero's strategy switch): an event stance for 35-50 ticks. Landing a route or a hit
+   presses (routes more likely), a whiff covers (ki blasts), a hit taken defends. A Q8 factor on the chance of an
+   intent (0 melee, 1 ki, 2 defence), from Hard up, offline only (the brain is). */
+static void ct_stance_set(CtBrain *s,int st,int ticks,int now){s->stance=st;s->stanceUntil=now+ticks;}
+static int ct_stance_pct(CtBrain *s,int pct,int intent){int left=s->stanceUntil-ct_now(),v;
+ if(!Port_Setting("cpu_event_stance",1))return pct;
+ v=pct*ai_stance_mult_q8(s->stance,left>0?left:0,intent)/256;return v>95?95:v<0?0:v;}
 static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int now,int n){
  int k;BtlActJChr *fe;
  if(s->cbStep>=s->cbN||s->holdButtons||s->press)return;
@@ -424,6 +432,14 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
  if(k>0){BtlActJGauge *fg;int conf;fe=(s->tgt>=0&&s->tgt<n)?BtlChar_Get(s->tgt):0;fg=fe?BtlMember_GetActiveGauge(fe):0;
   conf=fe&&fg&&!BtlChar_IsDead(fe)&&(ct_in_hitstun(BtlAct_GetCurrent(fe))||fg->health<s->cbHp);
   if(!conf){if(fe&&fg&&!BtlChar_IsDead(fe)&&now<s->cbDeadline)return;
+   /* Round 67 (log: 47 of 52 drops at step 1; 14 of 18 starts against a rival rushing too, 0x44): a first step that
+      met the rival's own attack is a trade, not a whiff. The route is called off without counting as a failure and
+      the fighter turns to its defence for a second. */
+   if(k==1&&ct_band(who)>=2&&s->sensed&&(s->eAct==0x44||s->eAct==0x12E||ct_melee_act(s->eAct))&&!ct_in_hitstun(s->eAct)){
+    if(s->cbTry[s->cbRoute&7])s->cbTry[s->cbRoute&7]--;
+    if(s->r67AbortSaid<8){s->r67AbortSaid++;fprintf(stderr,"bt3: cpu combo: actor%d calls off %s at step 1: the rival attacks back (action 0x%X), defends\n",who,kCbName[s->cbRoute&7],s->eAct);}
+    s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;ct_stance_set(s,ST_DEFEND,30,now);return;}
+   ct_stance_set(s,ST_COVER,35,now); /* round 67: a whiff covers */
    fprintf(stderr,"bt3: cpu combo: actor%d drops %s at step %d (no hit to confirm, d=%d, rival action 0x%X)\n",who,kCbName[s->cbRoute&7],k,s->sensed?(int)s->d:-1,s->eAct);s->cbN=s->cbStep=0;s->cbAt=0;s->lrBucket=0;
    /* Round 44a (competitive play): a guard that ate the start is thrown, not hit again */
    if(s->sensed&&s->eAct==0x38&&s->d<=8.0f&&ct_band(who)>=2&&ct_chance(who,0x44A1u,ct_band_pct(who))){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
@@ -437,7 +453,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
    s->holdHp=g?g->health:0;s->holdTgt=s->tgt;break;
   default:if(!ct_super(c,who,BtlChar_TestFlag(c,6)?1:0)){s->cbN=s->cbStep=0;return;}break; /* 27at: in MAX POWER the ultimate */
  }
- if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;
+ if(k>0&&s->cbStep>=s->cbN){if(s->cbOk[s->cbRoute&7]<60000)s->cbOk[s->cbRoute&7]++;ct_stance_set(s,ST_PRESS,50,now); /* round 67 */
   if(s->lrBucket>0){sLrOk[s->lrBucket-1]++;s->lrBucket=0;}
   fprintf(stderr,"bt3: cpu combo: actor%d lands %s\n",who,kCbName[s->cbRoute&7]);}
 }
@@ -546,7 +562,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(!s->cbForce&&band>=2&&s->sensed&&!ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)&&(ct_melee_act(s->eAct)||s->eAct==0x44||s->eAct==0x12E)){
   if(s->r53TradeSaid<6){s->r53TradeSaid++;fprintf(stderr,"bt3: cpu combo: actor%d holds its route: rival is attacking (action 0x%X)\n",who,s->eAct);}
   return 0;}
- if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,md?use[4]:use[band])))return 0;
+ if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,ct_stance_pct(s,md?use[4]:use[band],0))))return 0; /* round 67: event stance */
  if(!s->cbForce&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
@@ -563,6 +579,11 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(s->sensed&&s->eAct==0x38&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;}
  /* Round 53: a rival turned away takes ~20% more and cannot guard: the long routes that end in a Blast 2 */
  if(s->sensed&&s->backSeen){w[0]+=15;if(ki>=30000)w[1]+=30;if(band>=3)w[7]+=15;}
+ /* Round 67 (log: rush > heavy finish > Blast 2 landed 1 of 18, ground slash > tornado > technique > Blast 2 1 of 12):
+    against a rival face on with the ki to vanish (2 bars, 40 000), a route that ends in a Blast 2 after a vanishable
+    finish is a gift; the safe routes (rush > rushing technique, the second rush, the smashes) take its place. */
+ if(band>=3&&s->sensed&&!s->backSeen&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *fe=BtlChar_Get(s->tgt);BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;
+  if(fg&&ai_pick_ender(ct_read(fg,12)/20000,0,0,1,band,(unsigned)ct_rand(who,0xA79u,100))==0){w[1]/=3;w[6]/=3;w[0]+=8;w[5]+=6;}}
  for(k=0;k<8;k++){
   if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
   {int tot=0,q;for(q=0;q<8;q++)tot+=s->cbTry[q];w[k]=w[k]*(20+ct_ucb((int)s->cbOk[k],(int)s->cbTry[k],tot))/100;} /* Round 44b: UCB1 (was the plain success rate after 4 tries) */
@@ -1857,7 +1878,8 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
     health), drifting back toward calm. Confident fighters press and take risks; frustrated ones turn cautious,
     except the proud, whose frustration turns into rage. */
  if(now-s->moodTick>=30||now<s->moodTick){int dE=s->lastEHpPct-s->eHpPct,dO=s->lastOwnPct-s->hpPct,ms;
-  if(s->moodTick){if(dE>0&&dE<60)s->mood+=dE*3;if(dO>0&&dO<60)s->mood-=dO*3;}
+  if(s->moodTick){if(dE>0&&dE<60)s->mood+=dE*3;if(dO>0&&dO<60)s->mood-=dO*3;
+   if(ct_band(i)>=2){if(dO>=3&&dO<60)ct_stance_set(s,ST_DEFEND,45,now);else if(dE>=3&&dE<60)ct_stance_set(s,ST_PRESS,50,now);}} /* round 67 */
   if(s->mood>0)s->mood-=2;else if(s->mood<0)s->mood+=2;
   if(s->mood>100)s->mood=100;if(s->mood<-100)s->mood=-100;
   ms=s->mood>=50?1:s->mood<=-50?-1:0;
@@ -2785,7 +2807,10 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    if(ct_queue(c,i,0x34)){s->stEngage++;return;}}}
  /* ki volleys from 20 (8 while waiting a turn), keeping 30000 ki for the defence; zoners like them more */
  if(ki>=30000&&s->d>=(deny?8.0f:20.0f)&&s->d<=60.0f&&!ct_threat(i)){int pct=deny?60:(s->trait&CT_TR_ZONER)?55:30;
-  if(ct_chance(i,0x2A02u,pct)){int shots=2+ct_rand(i,0x2A03u,band>=3?5:3);
+  if(ct_chance(i,0x2A02u,ct_stance_pct(s,pct,1))){int shots=2+ct_rand(i,0x2A03u,band>=3?5:3);
+   /* Round 67 (competitive BT3: short volleys, never long predictable ones): from Very Hard 2-3 blasts, and against a
+      guard or a sway 1-2 that cut it, then the step-in comes at once. */
+   if(ai_tool_ok(band,TOOL_KIBLAST_CANCEL)){shots=2+ct_rand(i,0x2A04u,2);if(s->eAct==0x38||(s->eAct>=0x20&&s->eAct<=0x24)){shots=1+ct_rand(i,0x2A05u,2);s->engageCd=0;}}
    if(ct_press(i,CT_BTN_BLAST,shots)){s->stVol++;ct_note(i,0x2B);
     if(s->volSaid<30){s->volSaid++;fprintf(stderr,"bt3: cpu brain: actor%d fires a ki volley (%d blasts, d=%d)%s\n",i,shots,(int)s->d,deny?" while waiting its turn":"");}
     return;}}}
