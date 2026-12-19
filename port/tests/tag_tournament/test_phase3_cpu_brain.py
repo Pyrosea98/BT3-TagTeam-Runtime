@@ -229,7 +229,7 @@ int main(void) {
     setup(2);
     frame = 777; { unsigned a = ct_rng(0, 5), b = ct_rng(0, 5), c2 = ct_rng(1, 5), d = ct_rng(0, 6); assert(a == b && a != c2 && a != d); }
     { int seen[3] = {0, 0, 0}; for (f = 0; f < 3000; f++) { int miss, dl; frame = 9000 + f; levels[0] = 29; sCtB[0].hpPct = 100;
-        dl = ct_reaction_delay(0, &miss); assert(dl >= 5 && dl <= 6); seen[0] += miss;
+        dl = ct_reaction_delay(0, &miss); assert(dl >= 6 && dl <= 8); /* round 68: Very Hard 6-8 */ seen[0] += miss;
         levels[0] = 21; dl = ct_reaction_delay(0, &miss); assert(dl >= 7 && dl <= 9); seen[1] += miss;
         levels[0] = 13; dl = ct_reaction_delay(0, &miss); assert(dl >= 11 && dl <= 14); seen[2] += miss; }
       assert(seen[0] > 150 && seen[0] < 450 && seen[1] > 400 && seen[1] < 800 && seen[2] > 850 && seen[2] < 1250); }

@@ -329,7 +329,7 @@ static void ct_pref_range(int who,int cid,float *lo,float *hi){
    / 20%, Normal 12..22 / 35% (Easy and Very Easy slower still); fatigue +1 tick per 10% HP lost below 50%;
    adrenaline (>=15% HP lost within 150 ticks) gives 3..6 ticks for 90 ticks. */
 static int ct_reaction_delay(int who,int *miss){
- static const int lo[5]={20,16,11,7,5},hi[5]={34,28,14,9,6},mp[5]={65,50,35,20,10}; /* Round 28: human reaction times */
+ static const int lo[5]={20,16,11,7,6},hi[5]={34,28,14,9,8},mp[5]={65,50,35,20,10}; /* Round 28: human reaction times; round 68: Very Hard 6-8 ticks (Phillip, the Melee AI that plays like a person: 13-21 frames at 60) */
  int mode=Port_Setting("cpu_reaction_humanize",1),b,l,h,m,d;CtBrain *s=&sCtB[who];
  if(miss)*miss=0;
  if(mode<=0)return 0;
@@ -3005,6 +3005,9 @@ int Port_CpuHitDefense(int def,int atk,int kind){
  {int *ca=&s->counterAt[kind&1];if(*ca&&now>=*ca&&now-*ca<25)return 0;*ca=now?now:1;}
  ki=ct_read(g,12);if(ki<CT_KI_RESERVE){s->stLowKi++;return 0;}
  band=ct_band(def);pct=(kind&1)?zp[band]:vp[band];
+ /* Round 68 (BT3: a vanish chain is won by the one with more ki): no vanish into a chain it would lose. */
+ if(!(kind&1)&&band>=2&&Port_Setting("cpu_vanish_by_ki",1)){BtlActJChr *ac=BtlChar_Get(atk);BtlActJGauge *ag=ac?BtlMember_GetActiveGauge(ac):0;
+  if(ag&&!ai_vanish_chain_ok(ki,ct_read(ag,12),10)){static int saidV[CT_N];if(saidV[def]<6){saidV[def]++;fprintf(stderr,"bt3: cpu brain: actor%d does not vanish actor%d's attack: it would lose the chain (ki %d vs %d)\n",def,atk,ki,ct_read(ag,12));}return 0;}}
  {static const int cap[5]={0,0,1,2,3}; /* Round 28: a run of reads within 3 s is capped per difficulty */
   if(now-s->readRunAt>90||now<s->readRunAt)s->readRun=0;if(s->readRun>=cap[band])return 0;}
  if((kind&1)&&m->chara==277)return 0; /* Raichi never trades blows */
