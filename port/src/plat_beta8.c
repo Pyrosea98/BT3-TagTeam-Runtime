@@ -374,6 +374,7 @@ static int b8_model_costume_premap(int chara, int costume) {
     if (chara == 23 && costume >= 3 && costume <= 5) costume -= 3; /* round 30f: Piccolo (Fin) Trajes 4..6 = 1..3 with the Estado Kaioken */
     if (chara >= 3 && chara <= 6 && costume == 5) costume = 4;
     if (chara == 60 && (costume == 2 || costume == 3)) costume = 0; /* round 27: Bills Traje 3 (70B) / Traje 4 (200B) */
+    if ((chara == 97 || (chara >= 296 && chara <= 298)) && costume == 3) costume = 0; /* Round 72: King Cold Traje 4 reuses Traje 1 model/portrait/stats */
     if (chara == 156 && costume == 1) costume = 0; /* round 27: Arale Traje 2 (550B) */
     if (chara == 232 && costume == 4) costume = 0; /* round 39b: Kaioken x20 Traje 5 = Traje 1 model */
     if (chara == 524 && costume >= 2) costume = 1; /* round 27: Tagoma Trajes 3..7 (Ginyu) = Traje 2 */
@@ -524,6 +525,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
    -1 leaves the stock table alone. */
 int Port_Beta8CostumeCount(int chara,int *costume) { if (Port_IsBeta25()) return Port_Beta25CostumeCount(chara, costume); { const MultiverseCharInfo *mt = mt_find(chara); if (mt != NULL) { if (costume && (*costume < 0 || *costume >= mt->costumes)) *costume = 0; return mt->costumes; } } { const SuperExpCharInfo *sx = sx_find(chara); if (sx != NULL) { if (costume && (*costume < 0 || *costume >= sx->costumes)) *costume = 0; return sx->costumes; } } if (chara == 23) { if (costume && (*costume < 0 || *costume >= 6)) *costume = 0; return 6; } /* round 30f: Piccolo (Fin) + 3 Estado Kaioken Trajes */ if (chara == 445 || chara == 446) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (chara == 444) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; } /* costume 4: Orange Gigante carrier (base model) */ if (chara == 170) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* costume 1: SSJ4 carrier (alias model) */ if (chara == 323 || chara == 324) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } /* costume 2 (UI 3): variant model idx 77/78, no Great Ape */ if (chara == 260 || chara == 287) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Gomah: costume 2 (index 1) = no giant form */ if (chara == 326 || chara == 327) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } /* Shorty / Scarface: costume 1 = no Great Ape, costume 2 (index 1) = with Great Ape; same alias model */ /* Team Bardock forms moved to 195/197 */ if (chara == 112) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara >= 440 && chara <= 443) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 66) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
 if (chara == 67) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; }
+if (chara == 97 || (chara >= 296 && chara <= 299)) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } /* Round 72: King Cold Traje 4 */
 if (chara == 71) { if (costume && (*costume < 0 || *costume >= 5)) *costume = 0; return 5; }
 if (chara == 128) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; }
 if (chara == 122 || chara == 240 || chara == 236 || chara == 38) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 81 || chara == 243) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 74 || chara == 193) { if (costume && (*costume < 0 || *costume >= 3)) *costume = 0; return 3; } if (chara == 110 || chara == 53 || chara == 249 || chara == 172) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if ((chara >= 435 && chara <= 439) || chara == 350) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara == 191 || chara == 351 || chara == 352 || chara == 367 || chara == 368 || chara == 369 || chara == 370 || chara == 400 || chara == 371 || chara == 372) { if (costume && (*costume < 0 || *costume >= 2)) *costume = 0; return 2; } if (chara >= 105 && chara <= 108) { if (costume && (*costume < 0 || *costume >= 4)) *costume = 0; return 4; } if (chara == 389) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (chara == 390) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; } if (b25_is_goku_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 8)) *costume = 0; return 8; } if (b25_is_vegeta_dbs(chara)) { if (costume && (*costume < 0 || *costume >= 7)) *costume = 0; return 7; }
@@ -2072,7 +2074,8 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source==95&&costume==0&&target==94)return 597;
  if((source==31||source==32)&&costume==0&&target==33)return 255;
  if((source==309||source==310)&&costume==3&&(target==196||target==122))return 255;
- if((source==297||source==298)&&costume==0&&(target==128||target==96))return 255;
+ /* Round 72: Traje 1 stops at 297; Traje 4 (costume 3) allows 298 (Forma Final) and stops before 299 (Gigante). */
+ if(((source==297||source==298)&&costume==0&&(target==128||target==96))||(source==298&&costume==3&&target==96))return 255;
  if((source==77&&costume==0)||((source==79||source==121)&&(costume==0||costume==1)))return 255;
  if(source==123&&costume==0&&target==124)return 255;
  if(source==284&&target==46)return 13;
@@ -2266,6 +2269,9 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  }
  if(source==297&&costume==0){
   for(j=0;j<4;j++)if(p[0x98+j]==128){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
+ }
+ if(source==298&&costume==3){ /* Round 72: King Cold Traje 4 hides Forma Gigante (96->299) */
+  for(j=0;j<4;j++)if(p[0x98+j]==96){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;if(p[0xac]==j)p[0xac]=255;}
  }
  if(source==29){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
@@ -2842,6 +2848,7 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  if(base==324)return costume==1&&target==327;
  if(base==31&&costume==0&&target==33)return 0;
  if(base==97&&costume==0&&(target==298||target==299))return 0;
+ if(base==97&&costume==3&&target==299)return 0; /* Round 72: King Cold Traje 4 stops at Forma Final (298) */
  if(base==1&&costume==4)return target==232;
  if(base==91){if(costume!=4&&target==295)return 0;if(costume!=0&&target==95)return 0;if((costume==0||costume==4)&&target==94)return 0;if(costume!=0&&costume!=4&&(target==596||target==597))return 0;}
  if((base==806||base==799||base==800)&&costume==1&&(target==801||target==802))return 0; /* round 27: Cold = Ginyu Traje 2 stops at Forma Final */
@@ -2972,6 +2979,7 @@ if(c==77&&slot>=0&&slot<5)return 1;
 if(c==80&&slot>=0&&slot<6)return 1;
 if(c==60&&slot>=0&&slot<4)return 1;
 if(c==277&&slot>=0&&slot<6)return 1;
+if((c==97||(c>=296&&c<=299))&&slot>=0&&slot<4)return 1; /* Round 72: King Cold Traje 4 selectable */
 if(c==121&&slot>=0&&slot<5)return 1;
 if((c>=131&&c<=133)&&slot>=0&&slot<5)return 1;if((c==29||c==91)&&slot>=0&&slot<6)return 1;if((c==71||c==80||(c>=105&&c<=108))&&slot>=0&&slot<4)return 1;if((c==75||c==190||c==31||c==32||c==33||c==195||c==197)&&slot>=0&&slot<3)return 1;if((c==323||c==324)&&slot>=0&&slot<3)return 1;return B8CostumeSelectable(c,slot);}
 int Port_Beta8NextCostume(int c,int current,int delta,int count){return B8NextOwnedCostume(c,current,delta,count);}
@@ -3000,6 +3008,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==754&&costume==6)return es?"20 B Mec. Raichi Full Total":"20 B Raichi mech. Full Total"; /* ghosts up to the gods (level 6) */
  if(chara==277&&costume>=0&&costume<6){extern const char*Port_LycheeVersionLabel(int);return Port_LycheeVersionLabel(costume);}
  if(chara==652&&costume>=0&&costume<6){extern const char*Port_ShantsaCostumeLabel(int,int);return Port_ShantsaCostumeLabel(costume,es);} /* round 36: his version and how far his illusions reach */
+ if(chara==97&&costume==3)return es?"Hasta Forma Final":"Up to Final Form"; /* Round 72 */
  if(chara==806&&costume==1)return es?"Hasta Forma Final":"Up to Final Form";
  if(chara==806&&costume==2)return es?"Hasta la 5a forma":"Up to the 5th form";
  if(chara==155){if(costume==0)return es?"Rejuvenecido":"Rejuvenated";if(costume==1)return es?"Anciano":"Old";}

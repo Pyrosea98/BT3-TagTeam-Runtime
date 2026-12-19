@@ -87,6 +87,11 @@ int main(void) {
     CHECK(ai_tier1_hold_stamina(15000, 30, 40, 1) == 1, "r71 hold when HP low");
     CHECK(ai_tier1_hold_stamina(15000, 60, 40, 1) == 0, "r71 allow rest when safe");
     CHECK(ai_tier1_hold_stamina(43490, 30, 10, 0) == 0, "r71 allow drop if base >= rival");
+    /* Round 72: volley cap, MAX POWER Blast 2 fallback, beam clash reach */
+    CHECK(ai_volley_cap_ok(0, 4, 0) && ai_volley_cap_ok(1, 4, 0) && !ai_volley_cap_ok(2, 4, 0), "r72 volley cap hard/vh");
+    CHECK(ai_volley_cap_ok(2, 4, 1) && !ai_volley_cap_ok(3, 4, 1), "r72 volley cap zoner");
+    CHECK(!ai_maxpower_fallback_b2(60, 30000, 80000) && ai_maxpower_fallback_b2(90, 30000, 80000) && !ai_maxpower_fallback_b2(120, 90000, 80000), "r72 maxpower fallback");
+    CHECK(ai_beam_clash_reach(4, 65000) == 150 && ai_beam_clash_reach(2, 90000) == 90 && ai_beam_clash_reach(4, 40000) == 90, "r72 beam clash reach");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

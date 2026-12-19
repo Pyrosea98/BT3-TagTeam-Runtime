@@ -601,7 +601,8 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
     against a rival face on with the ki to vanish (2 bars, 40 000), a route that ends in a Blast 2 after a vanishable
     finish is a gift; the safe routes (rush > rushing technique, the second rush, the smashes) take its place. */
  if(band>=3&&s->sensed&&!s->backSeen&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *fe=BtlChar_Get(s->tgt);BtlActJGauge *fg=fe?BtlMember_GetActiveGauge(fe):0;
-  if(fg&&ai_pick_ender(ct_read(fg,12)/20000,0,0,1,band,(unsigned)ct_rand(who,0xA79u,100))==0){w[1]/=3;w[6]/=3;w[0]+=8;w[5]+=6;}}
+  if(fg&&ai_pick_ender(ct_read(fg,12)/20000,0,0,1,band,(unsigned)ct_rand(who,0xA79u,100))==0){w[1]/=3;w[6]/=3;w[0]+=8;w[5]+=6;}
+  else if(fg&&ct_read(fg,12)>=20000){w[1]/=2;w[6]/=2;w[0]+=10;w[5]+=8;}} /* Round 72: deprioritize lowest-landing B2 routes (7/76, 3/59) */
  for(k=0;k<8;k++){
   if(k==s->cbLast&&s->cbTry[k])w[k]/=3; /* the option anti-repetition system: vary the route */
   {int tot=0,q;for(q=0;q<8;q++)tot+=s->cbTry[q];w[k]=w[k]*(20+ct_ucb((int)s->cbOk[k],(int)s->cbTry[k],tot))/100;} /* Round 44b: UCB1 (was the plain success rate after 4 tries) */
@@ -2043,9 +2044,10 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   /* Round 56 (r51 logs: 0 beam clashes in 20 fights): in a 1 vs 1 the two always face each other, so the mutual
      lock is not asked for there; up to 90 units (was 70). Why an incoming beam was not answered is logged (capped). */
   {int mutual=BtlChar_GetCount()<=2||(Port_CamTarget(i)==s->tgt&&Port_CamTarget(s->tgt)==i);
-   if(Port_Setting("cpu_beam_clash",1)&&s->r56ClashSaid<6&&!(ea>=0x11B&&ea<=0x120)&&!(s->d>12.0f&&s->d<90.0f&&ki>=30000&&mutual)){s->r56ClashSaid++;
+   float clashReach=(float)ai_beam_clash_reach(ct_band(i),ki); /* Round 72: 150 on Hard/VH with ki >= 60000 */
+   if(Port_Setting("cpu_beam_clash",1)&&s->r56ClashSaid<6&&!(ea>=0x11B&&ea<=0x120)&&!(s->d>12.0f&&s->d<clashReach&&ki>=30000&&mutual)){s->r56ClashSaid++;
     fprintf(stderr,"bt3: cpu beam clash: actor%d does not answer actor%d's beam (d=%d, ki %d, %s)\n",i,s->tgt,(int)s->d,ki,!mutual?"not facing each other":ki<30000?"low ki":"distance");}
-  if(Port_Setting("cpu_beam_clash",1)&&!(ea>=0x11B&&ea<=0x120)&&s->d>12.0f&&s->d<90.0f&&ki>=30000&&!ct_is_moro(cid)
+  if(Port_Setting("cpu_beam_clash",1)&&!(ea>=0x11B&&ea<=0x120)&&s->d>12.0f&&s->d<clashReach&&ki>=30000&&!ct_is_moro(cid)
      &&mutual){
    static const int bp[5]={10,30,45,55,65};static const int sl[3]={3,2,4};
    BtlActJMember *em=BtlMember_GetActive(en);long long myP=Port_CharaPowerValue(cid,m->costume),enP=em?Port_CharaPowerValue(em->chara,em->costume):0;
@@ -2311,7 +2313,11 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
    if(urush&&s->d>16.0f&&s->d<=60.0f){s->mpRushCd=now+20;ct_queue(c,i,0x34);return;}
    if(fair&&s->d<=reach&&ct_r29_super_ok(i,1)){BtlAct_SetQueue(c,0,ua);ct_note(i,0x106);s->mpUsed=1;
     if(s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;if(eg){s->supAt=now?now:1;s->supK=0;s->supLast=1;s->supHp=eg->health;if(s->supTry[0]<60000)s->supTry[0]++;}}
-    fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate early in MAX POWER (d=%d, target %d%%, %d s, %s)\n",i,(int)s->d,s->eHpPct,held/30,s->backSeen?"back turned":ct_in_hitstun(s->eAct)?"reeling":s->eAct==0x37?"charging":"open");return;}}}
+    fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate early in MAX POWER (d=%d, target %d%%, %d s, %s)\n",i,(int)s->d,s->eHpPct,held/30,s->backSeen?"back turned":ct_in_hitstun(s->eAct)?"reeling":s->eAct==0x37?"charging":"open");return;}
+  /* Round 72 (log: 10/12 post-r71 MAX POWER faded unused with ki < ultimate cost): spend it on Blast 2 / close-in rush. */
+  if(ai_maxpower_fallback_b2(held,ki,uc)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
+   if(ct_super(c,i,0)){s->mpUsed=1;fprintf(stderr,"bt3: cpu brain: actor%d spends MAX POWER on Blast 2 (ki %d < ult %d, d=%d)\n",i,ki,uc,(int)s->d);return;}
+   if(s->d>12.0f&&s->d<=60.0f&&ct_due(s->mpRushCd)){s->mpRushCd=now+20;ct_queue(c,i,0x34);return;}}}}
  }
  good=(ct_in_hitstun(s->eAct)&&!ct_flying(s->eAct)&&s->d<=18.0f)
       ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!ct_flying(s->eAct))
@@ -2356,7 +2362,7 @@ static void ct_r41_idle(int i,BtlActJChr *c,BtlActJGauge *g){
  /* Round 52 (r51 logs: 44 "stood still 2 s"; Vegetto mirrors waited on each other): Very Hard 0.7 s, Hard 1 s, else
     2 s (far away: two thirds of it); from range not always the same dash: a ki volley first sometimes. */
  /* Round 63 (log: idle d=508 right after transform; 152 idle events in last 20 fights): dash in promptly when very far. */
- {int lim=ct_band(i)>=4?20:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)lim=10;else if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;}
+ {int lim=ct_band(i)>=4?18:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)lim=10;else if(s->d>25.0f&&ct_band(i)>=3)lim=ct_band(i)>=4?18:30;else if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;} /* Round 72: less idle in mid-range */
  s->r41IdleAt=now?now:1;s->r41IdleN++;
  if(s->d>12.0f){if(ct_band(i)>=3&&s->d<=60.0f&&ct_chance(i,0x52A1u+(unsigned)s->r41IdleN,40))ct_press(i,CT_BTN_BLAST,3);else ct_queue(c,i,0x34);}
  else if(ct_r28_may_melee(i))ct_press(i,CT_BTN_RUSH,6);else ct_queue(c,i,0x34);
@@ -2846,14 +2852,17 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    if(s->d<=10.0f){s->cbForce=1;if(ct_combo_pick(c,i,ki))s->stEngage++;s->cbForce=0;return;}
    if(ct_queue(c,i,0x34)){s->stEngage++;return;}}}
  /* ki volleys from 20 (8 while waiting a turn), keeping 30000 ki for the defence; zoners like them more */
+ {static int sR72VolStreak[CT_N];
  if(ki>=30000&&s->d>=(deny?8.0f:20.0f)&&s->d<=60.0f&&!ct_threat(i)){int pct=deny?60:(s->trait&CT_TR_ZONER)?55:30;
+  /* Round 72 (log: ki 26.6-30.2% vs melee 4.8-5.2%): cap consecutive volleys and force a dash-in instead of ki spam. */
+  if(!deny&&!ai_volley_cap_ok(sR72VolStreak[i],band,(s->trait&CT_TR_ZONER)!=0)){sR72VolStreak[i]=0;ct_queue(c,i,0x34);return;}
   if(ct_chance(i,0x2A02u,ct_stance_pct(s,pct,1))){int shots=2+ct_rand(i,0x2A03u,band>=3?5:3);
    /* Round 67 (competitive BT3: short volleys, never long predictable ones): from Very Hard 2-3 blasts, and against a
       guard or a sway 1-2 that cut it, then the step-in comes at once. */
    if(ai_tool_ok(band,TOOL_KIBLAST_CANCEL)){shots=2+ct_rand(i,0x2A04u,2);if(s->eAct==0x38||(s->eAct>=0x20&&s->eAct<=0x24)){shots=1+ct_rand(i,0x2A05u,2);s->engageCd=0;}}
-   if(ct_press(i,CT_BTN_BLAST,shots)){s->stVol++;ct_note(i,0x2B);
+   if(ct_press(i,CT_BTN_BLAST,shots)){s->stVol++;if(!deny)sR72VolStreak[i]++;ct_note(i,0x2B);
     if(s->volSaid<30){s->volSaid++;fprintf(stderr,"bt3: cpu brain: actor%d fires a ki volley (%d blasts, d=%d)%s\n",i,shots,(int)s->d,deny?" while waiting its turn":"");}
-    return;}}}
+    return;}}}}
  /* a charged ki blast from range */
  if(ki>=35000&&s->d>40.0f&&s->d<=80.0f&&ct_chance(i,0x2A04u,(s->trait&CT_TR_ZONER)?35:15)&&ct_hold(i,CT_BTN_BLAST,18,32,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT)){
   s->stVol++;if(s->volSaid<30){s->volSaid++;fprintf(stderr,"bt3: cpu brain: actor%d fires a charged ki blast (d=%d)\n",i,(int)s->d);}return;}

@@ -1519,8 +1519,9 @@ static int regen_slot_is_evasion(BtlActJChr *c, int actor, int chara, int costum
     extern s32 BtlSkill_GetId(BtlActJChr *, s32);
     static int said[EXH_N];
     int id = c ? BtlSkill_GetId(c, 1) : 0;
-    if (!(id == 0xC || id == 0x32 || id == 0x33 || id == 0x37)) return 0;
-    if (actor >= 0 && actor < EXH_N && !said[actor]) { said[actor] = 1; fprintf(stderr, "bt3: REGEN-SKIP chara %d costume %d: its Habilidad 2 is an evasion (id %d), no regeneration\n", chara, costume, id); }
+    /* Round 72 (log: chara 106 logged "skill action 254" repeatedly): 254 means no Habilidad 2 exists on this slot. */
+    if (!(id == 0xC || id == 0x32 || id == 0x33 || id == 0x37 || id == 254)) return 0;
+    if (actor >= 0 && actor < EXH_N && !said[actor]) { said[actor] = 1; fprintf(stderr, "bt3: REGEN-SKIP chara %d costume %d: its Habilidad 2 is %s (id %d), no regeneration\n", chara, costume, id == 254 ? "absent" : "an evasion", id); }
     return 1;
 }
 int Port_CpuSkillRegenWant(int actor) {

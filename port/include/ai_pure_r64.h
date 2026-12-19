@@ -232,4 +232,21 @@ static inline int ai_tier1_hold_stamina(int32_t stamina, int hpPct, int32_t riva
     if (stamina < 20000 && rivalDist > 25 && hpPct >= 35) return 0;
     return 1;
 }
+
+/* Round 72 (log: ki 26.6-30.2% vs melee 4.8-5.2%): cap consecutive ki volleys before forcing a close-in dash. */
+static inline int ai_volley_cap_ok(int streak, int band, int isZoner) {
+    int cap = isZoner ? 3 : (band >= 3 ? 2 : 4);
+    return streak < cap;
+}
+
+/* Round 72 (log: 10/12 post-r71 MAX POWER faded unused, 173/474 overall): after 3 s without enough ki for the
+   ultimate, spend the rest of MAX POWER on a Blast 2 / close-in rush rather than letting it expire. */
+static inline int ai_maxpower_fallback_b2(int heldTicks, int32_t ki, int32_t ultCost) {
+    return (heldTicks >= 90 && ultCost > 0 && ki < ultCost) ? 1 : 0;
+}
+
+/* Round 72: extend beam clash answer reach to 150 on Hard/Very Hard when ki >= 60000 for more beam struggles. */
+static inline int ai_beam_clash_reach(int band, int32_t ki) {
+    return (band >= 3 && ki >= 60000) ? 150 : 90;
+}
 #endif
