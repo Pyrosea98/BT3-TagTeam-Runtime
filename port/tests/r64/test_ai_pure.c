@@ -81,6 +81,12 @@ int main(void) {
     }
     CHECK(ai_weight_update(100, 50, 20, 120) == 120 && ai_weight_update(30, -50, 20, 120) == 20, "weight band");
     CHECK(ai_melee_target(0) == 45 && ai_melee_target(2) == 15, "melee targets");
+    /* Round 71: mixed tier-1 stamina hold */
+    CHECK(ai_tier1_hold_stamina(43490, 80, 40, 1) == 1, "r71 hold at 43% stamina");
+    CHECK(ai_tier1_hold_stamina(15000, 80, 10, 1) == 1, "r71 hold when rival close");
+    CHECK(ai_tier1_hold_stamina(15000, 30, 40, 1) == 1, "r71 hold when HP low");
+    CHECK(ai_tier1_hold_stamina(15000, 60, 40, 1) == 0, "r71 allow rest when safe");
+    CHECK(ai_tier1_hold_stamina(43490, 30, 10, 0) == 0, "r71 allow drop if base >= rival");
     printf("%s: %d of %d checks passed\n", fails ? "FAILED" : "PASS ai_pure", total - fails, total);
     return fails != 0;
 }

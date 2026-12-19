@@ -223,4 +223,13 @@ static inline int ai_melee_target(int arch) {
     static const int t[4] = {45, 30, 15, 25};
     return (arch >= 0 && arch < 4) ? t[arch] : 30;
 }
+
+/* Round 71 (log: Goku 231 dropped to base 8000 at stamina 43490 against Vegeta 18000):
+   mixed stamina rule for tier-1 draining forms when the base is weaker than the rival.
+   Return 1 to HOLD the form, 0 to allow stepping down (only when stamina < 20%, far away, and HP >= 35%). */
+static inline int ai_tier1_hold_stamina(int32_t stamina, int hpPct, int32_t rivalDist, int destWeaker) {
+    if (!destWeaker) return 0;
+    if (stamina < 20000 && rivalDist > 25 && hpPct >= 35) return 0;
+    return 1;
+}
 #endif

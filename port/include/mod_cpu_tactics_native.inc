@@ -591,6 +591,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   /* Round 70 (SuperCombo BT3: charged attacks crush a guard, a low Ground Slash needs a low guard, grabs go through):
      a guard held half a second or more is mixed up: the grab up close, or the low ground slash, besides the smash. */
   if(band>=3&&Port_Setting("cpu_guard_mix",1)){int gt=ct_now()-s->r70GuardAt,e=ai_pick_ender(0,0,gt,1,band,(unsigned)ct_rand(who,0x7A04u,100));
+   /* Round 71: 0xB5 verified in src/battle/btl_act_h.c (BtlAct_GrabDash, yawMode=2, throw 0xB7/0xBB). */
    if(e==3&&s->d<=8.0f&&ct_queue(c,who,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",who,gt,(int)s->d);}return 1;}
    if(e==2||e==3)w[3]+=20;}}
  if(s->r69Guard&&!s->backSeen){w[4]+=20;w[7]+=10;s->r69Guard=0;} /* round 69: it tends to guard next: a smash breaks it */
@@ -1635,7 +1636,13 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     /* Round 31d (logs: Vegeta Majin SSJ2 622 -> base 620 at 17% stamina, no SSJ slot between, then straight back to
        SSJ2 at 13% health): a drop that skips a tier to a form the rival out-powers only wastes the next climb. Hold
        the form instead (the exhaustion collapse still comes if the stamina runs out). */
-    if(pick>=0&&!(family>0&&tier>=2)){}
+    /* Round 71 (log: Goku 231 dropped to base 8000 at stamina 43490 vs Vegeta 18000):
+       general mixed stamina rule for all tier-1 draining forms when the base is weaker than the rival. */
+    if(pick>=0&&tier==1){int distNow=sCtB[who].sensed?(int)sCtB[who].d:0;
+     if(ai_tier1_hold_stamina(st,ownHpPct,distNow,Port_CharaPowerValue(pickDest,m->costume)<threatPow)){
+      if(!s->stHoldSaid){s->stHoldSaid=1;fprintf(stderr,"bt3: cpu stamina: actor%d holds tier-1 %d (stamina %d, hp %d%%, d=%d): weaker base %d\n",who,current,st,ownHpPct,distNow,pickDest);}
+      pick=-1;}}
+    else if(pick>=0&&!(family>0&&tier>=2)){}
     else if(pick>=0){int pf,pt;ct_tier(pickDest,&pf,&pt);
      if(pf==family&&pt>=0&&pt<tier-1&&Port_CharaPowerValue(pickDest,m->costume)<threatPow){
       if(!s->stHoldSaid){s->stHoldSaid=1;fprintf(stderr,"bt3: cpu stamina: actor%d holds %d (stamina %d): the only drop, %d, is %d tiers down and weaker than the rival\n",who,current,st,pickDest,tier-pt);}

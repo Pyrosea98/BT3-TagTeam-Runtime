@@ -143,7 +143,11 @@ int Port_RosterCurveHealth(int chara,int costume,int native){int curve,lo,hi;
  lo=curve-curve*15/100;hi=curve+curve*15/100;lo=lo/1000*1000;hi=hi/1000*1000;
  {int r=native<lo?lo:native>hi?hi:native,mn=native/100*60,mx=native/100*140; /* Round 52: within +-40% of the authored value */
   if(r<mn)r=(mn+999)/1000*1000;if(r>mx)r=mx/1000*1000;return r;}}
-int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_BattleScaleMode();
+int Port_BattleScaleHealth(int chara,int costume,int native){int mode;
+ /* Round 71 (log: fight 465870 loaded native 80000/70000 HP when sBtRoundPreset stayed stale at 3):
+    refresh preset on character load before computing battle health so every fight honors power_scale_preset. */
+ if(!Port_StoryActive()&&!Port_ScenarioActive()&&!Port_NetActive()&&!BattleReplay_IsActive())sBtRoundPreset=Port_Setting("power_scale_preset",3);
+ mode=Port_BattleScaleMode();
  if(mode==2){int fixed=Port_RosterCurveHealth(chara,costume,native);static int said[1024];
   if(fixed!=native&&chara>=0&&chara<1024&&said[chara]!=fixed){said[chara]=fixed;{extern void Port_RosterHealthLog(int,int,int,int);Port_RosterHealthLog(chara,costume,native,fixed);}}
   native=fixed;}
@@ -154,8 +158,8 @@ int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_Battl
  if(mode==-1)return 60000;
  if(mode==3)return chara==301&&!Port_StoryActive()?30000:native;
  if(mode==2){float strength=PS_Strength(Port_CharaPowerValue(chara,costume),mode),hp;
- /* Compression must not discard authored HP or make weaker fighters paper. */
- hp=(float)(native>60000?native:60000)*(strength>1.f?strength:1.f);
+ /* Round 71: lower mode-2 HP floor from 60000 to 40000 to match kBtHpVal[0] across the low-power roster. */
+ hp=(float)(native>40000?native:40000)*(strength>1.f?strength:1.f);
  return hp>=2147483648.f?2147483647:(int)hp;
  }
  if(mode==1)return (int)(60000.f*PS_Strength(Port_CharaPowerValue(chara,costume),mode));
