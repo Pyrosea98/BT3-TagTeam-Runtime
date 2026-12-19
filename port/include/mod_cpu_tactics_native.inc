@@ -155,6 +155,7 @@ typedef struct CtBrain{
  int mpAt,mpUsed,mpCd; /* 27au: MAX POWER spent on the ultimate */
  int mpKi0; /* round 65: ki when MAX POWER began (its drain is measured) */
  int stance,stanceUntil,r67AbortSaid; /* round 67: event stance (press / cover / defend) */
+ int r69Guard; /* round 69: the rival model expects a guard */
  int cbForce;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
@@ -413,6 +414,11 @@ static void ct_cb_add(CtBrain *s,unsigned b,int cnt,int kind,int gap){
 static int ct_isqrt(unsigned v){unsigned r=0,b=1u<<30;while(b>v)b>>=2;while(b){if(v>=r+b){v-=r+b;r=(r>>1)+b;}else r>>=1;b>>=2;}return (int)r;}
 static int ct_ucb(int ok,int tries,int total){int lg=1;unsigned tt=(unsigned)(total>2?total:2);
  if(tries<=0)return 160;while(tt>>=1)lg++;return ok*100/tries+ct_isqrt((unsigned)(lg*2000/tries));}
+/* Round 69: the rival model inside a fight (bigrams of its action classes, as seen by each CPU fighter: 16 x 16 u8,
+   a full cell halves its row). Very Hard reads it: a rival that tends to attack next is not walked into with a
+   route, a rival that tends to guard next meets a smash. Reset at every fight start; offline only (the brain is). */
+static uint8_t sCtBig[CT_N][16][16];
+static int ct_r69_cls(int a){return ai_act_class(a,BtlAct_IsAttackId(a),ct_in_hitstun(a),ct_is_down(a),ct_flying(a),ct_is_evasive(a),BtlAct_IsTechniqueId(a));}
 /* Round 67 (after Sparking! Zero's strategy switch): an event stance for 35-50 ticks. Landing a route or a hit
    presses (routes more likely), a whiff covers (ki blasts), a hit taken defends. A Q8 factor on the chance of an
    intent (0 melee, 1 ki, 2 defence), from Hard up, offline only (the brain is). */
@@ -563,6 +569,10 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
   if(s->r53TradeSaid<6){s->r53TradeSaid++;fprintf(stderr,"bt3: cpu combo: actor%d holds its route: rival is attacking (action 0x%X)\n",who,s->eAct);}
   return 0;}
  if(s->cbStep<s->cbN||(!s->cbForce&&!ct_chance(who,0xA74u,ct_stance_pct(s,md?use[4]:use[band],0))))return 0; /* round 67: event stance */
+ /* Round 69: the rival model. A rival that attacks next (60% of at least 4 times from what it does now) is let come. */
+ if(!s->cbForce&&s->sensed&&ai_tool_ok(md?4:band,TOOL_BIGRAM)&&Port_Setting("cpu_rival_model",1)){int conf=0,nx=ai_bigram_predict(sCtBig[who],ct_r69_cls(s->eAct),&conf);
+  if(conf>=60&&(nx==AC_RUSH||nx==AC_SMASH)){static int saidB[CT_N];if(saidB[who]<6){saidB[who]++;fprintf(stderr,"bt3: cpu brain: actor%d reads the rival's habit (attacks next, %d%%): lets it come\n",who,conf);}ct_stance_set(s,ST_DEFEND,20,ct_now());return 0;}
+  s->r69Guard=(conf>=60&&nx==AC_GUARD);}
  if(!s->cbForce&&ct_r29_learn_skip(who))return 0; /* Round 29: a combo that keeps failing against this rival action waits */
  s->cbForce=0;
  tgtGiant=s->sensed&&s->tgt>=0&&Port_ActorIsGiant(s->tgt);selfGiant=Port_ActorIsGiant(who);
@@ -577,6 +587,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  /* Round 42 (competitive play): a rival guarding face on blocks plain rushes and launchers; a fully charged smash
     or Heavy Finish crushes the guard. Turned away it cannot guard: every route is open (and hits ~20% harder). */
  if(s->sensed&&s->eAct==0x38&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;}
+ if(s->r69Guard&&!s->backSeen){w[4]+=20;w[7]+=10;s->r69Guard=0;} /* round 69: it tends to guard next: a smash breaks it */
  /* Round 53: a rival turned away takes ~20% more and cannot guard: the long routes that end in a Blast 2 */
  if(s->sensed&&s->backSeen){w[0]+=15;if(ki>=30000)w[1]+=30;if(band>=3)w[7]+=15;}
  /* Round 67 (log: rush > heavy finish > Blast 2 landed 1 of 18, ground slash > tornado > technique > Blast 2 1 of 12):
@@ -1865,6 +1876,7 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  }
  la=s->eAct;s->eLastAct=la;s->eAct=ea;s->lastD=s->d;s->d=d;s->closing=s->lastD-d;
  ct_r44_note(i,la,ea); /* Round 44b */
+ if(la!=ea&&i<CT_N){int pc=ct_r69_cls(la),cc=ct_r69_cls(ea);if(pc!=cc)ai_bigram_record(sCtBig[i],pc,cc);} /* round 69 */
  if(ct_is_down(ea)&&!ct_is_down(la))s->eDownAt=now;
  /* Round 11: fight memory. Each chunk of health we lose (>=1%) is booked to what the foe was doing; the counts
     halve when they grow large so recent habits weigh more. */
@@ -2851,7 +2863,7 @@ static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(vo
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  /* Round 28c (G): a marker at the start, and the report once one team alone stands for 3 s */
- if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;qt_reset();fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
+ if(n>0&&!sR28Started){extern void Port_HitchFightReset(void) __attribute__((weak));sR28Started=1;qt_reset();memset(sCtBig,0,sizeof(sCtBig));fprintf(stderr,"bt3: cpu fight: start (%d fighters)\n",n);if(Port_HitchFightReset)Port_HitchFightReset();}
  if(n>1&&!sR28Reported){int t,teams=0,seen[CT_N],j;
   for(t=0;t<n&&t<CT_N;t++){BtlActJChr *x=BtlChar_Get(t);BtlActJGauge *xg=x?BtlMember_GetActiveGauge(x):0;int tm;
    if(!x||BtlChar_IsDead(x)||!xg||xg->health<=0)continue;tm=Port_Team(t);
