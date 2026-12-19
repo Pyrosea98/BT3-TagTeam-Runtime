@@ -423,8 +423,19 @@ s32 ColMesh_CollectBox(s32 max, u16 *buf, ColMesh *mesh, ColBox *box) {
     return gColWalkCount;
 }
 
+#ifdef PORT
+/* Round 63: bounds and recursion-depth guards for ColMesh_WalkNode against corrupt/cyclic BVH nodes. */
+static s32 sColWalkNodeLimit = 0;
+static s32 sColWalkDepth = 0;
+#endif
 /* Tree walk of ColMesh_WalkBox: calls the callback for every leaf whose box overlaps `box`. */
 void ColMesh_WalkNode(ColNode *nodes, ColBox *box, s32 idx) {
+#ifdef PORT
+    if (idx < 0 || (sColWalkNodeLimit > 0 && idx >= sColWalkNodeLimit) || sColWalkDepth > 64) {
+        return;
+    }
+    sColWalkDepth++;
+#endif
     ColNode *node = &nodes[idx];
 
     if (ColNode_TestBox(node, box)) {
@@ -432,11 +443,17 @@ void ColMesh_WalkNode(ColNode *nodes, ColBox *box, s32 idx) {
             s32 ret = gColWalkCb(node, gColWalkCtx);
 
             gColWalkCount |= ret;
+#ifdef PORT
+            sColWalkDepth--;
+#endif
             return;
         }
         ColMesh_WalkNode(nodes, box, node->left);
         ColMesh_WalkNode(nodes, box, node->right);
     }
+#ifdef PORT
+    sColWalkDepth--;
+#endif
 }
 
 /* Calls `cb(leaf, ctx)` for every leaf of a mesh whose box overlaps `box`; returns the OR of the results. */
@@ -527,6 +544,10 @@ s32 ColMesh_WalkBox(ColMesh *mesh, ColBox *box, void *ctx, ColMeshCb cb) {
     gColWalkCb = cb;
     gColWalkCtx = ctx;
     gColWalkCount = 0;
+#ifdef PORT
+    sColWalkNodeLimit = mesh->nodeCount;
+    sColWalkDepth = 0;
+#endif
     ColMesh_WalkNode(nodes, box, 0);
 #ifdef PORT
     if(prof)Port_TerrainProfAdd(2,profT0);

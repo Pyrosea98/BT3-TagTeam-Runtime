@@ -555,7 +555,7 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
     string ending in a Blast 2. */
  if(band>=3)w[7]=12;
  if(md&&ki>=30000&&!selfGiant)w[6]=20;
- if(tgtGiant){w[4]+=60;w[7]+=20;w[2]=w[3]=w[6]=0;} /* light hits bounce off super armour */
+ if(tgtGiant||(s->sensed&&s->tgt>=0&&ct_r29_armor(who,s->tgt)>=2)){w[4]+=60;w[7]+=20;w[2]=w[3]=w[6]=0;} /* Round 63: heavy smash routes vs giant or super armour */
  /* Round 42 (competitive play): a rival guarding face on blocks plain rushes and launchers; a fully charged smash
     or Heavy Finish crushes the guard. Turned away it cannot guard: every route is open (and hits ~20% harder). */
  if(s->sensed&&s->eAct==0x38&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;}
@@ -2239,15 +2239,17 @@ static void ct_maxpower(int i,BtlActJChr *c,BtlActJGauge *g){
      ultimate: the ultimate waited 9 s for a perfect opening while the ki leaked into Violent Rushes and vanishes.
      With the ki for it, after 1.5 s the CPU takes any fair shot: a beam ultimate from up to 45 units at a rival that
      is not attacking, charging, turned away or reeling; a rush ultimate dashes in first. */
-  if(uc>0&&ki>=uc&&BtlAct_CanUseTechnique(c,4)&&!Port_TechBanned(i,ua)&&held>=45&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
-   int fair=!ct_melee_act(s->eAct)&&(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct)||BtlAct_IsTechniqueId(s->eAct)||ct_chance(i,0x41A1u,held>=180?85:50));
+  /* Round 63 (log: 28/89 MAX POWER faded unused): clear openings (charging/back turned/reeling) fire at 0.5 s instead of 1.5 s. */
+  {int openNow=(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct));
+  if(uc>0&&ki>=uc&&BtlAct_CanUseTechnique(c,4)&&!Port_TechBanned(i,ua)&&held>=(openNow?15:45)&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)){
+   int fair=!ct_melee_act(s->eAct)&&(openNow||BtlAct_IsTechniqueId(s->eAct)||ct_chance(i,0x41A1u,held>=180?85:50));
    /* Round 54 (r51 logs: 13 of 55 MAX POWER faded, 3 of them with the ki for the ultimate): after 6 s the beam
       ultimate is taken from up to 70 units, nearly any moment the rival is not attacking. */
    float reach=urush?16.0f:(held>=180?70.0f:45.0f);
    if(urush&&s->d>16.0f&&s->d<=60.0f){s->mpRushCd=now+20;ct_queue(c,i,0x34);return;}
    if(fair&&s->d<=reach&&ct_r29_super_ok(i,1)){BtlAct_SetQueue(c,0,ua);ct_note(i,0x106);s->mpUsed=1;
     if(s->tgt>=0&&s->tgt<BtlChar_GetCount()){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJGauge *eg=en?BtlMember_GetActiveGauge(en):0;if(eg){s->supAt=now?now:1;s->supK=0;s->supLast=1;s->supHp=eg->health;if(s->supTry[0]<60000)s->supTry[0]++;}}
-    fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate early in MAX POWER (d=%d, target %d%%, %d s, %s)\n",i,(int)s->d,s->eHpPct,held/30,s->backSeen?"back turned":ct_in_hitstun(s->eAct)?"reeling":s->eAct==0x37?"charging":"open");return;}}
+    fprintf(stderr,"bt3: cpu brain: actor%d fires its ultimate early in MAX POWER (d=%d, target %d%%, %d s, %s)\n",i,(int)s->d,s->eHpPct,held/30,s->backSeen?"back turned":ct_in_hitstun(s->eAct)?"reeling":s->eAct==0x37?"charging":"open");return;}}}
  }
  good=(ct_in_hitstun(s->eAct)&&!ct_flying(s->eAct)&&s->d<=18.0f)
       ||(BtlAct_IsTechniqueId(s->eAct)&&s->d>=20.0f&&s->d<=70.0f)||(held>=270&&s->d<=25.0f&&!ct_melee_act(s->eAct)&&!ct_flying(s->eAct))
@@ -2291,7 +2293,8 @@ static void ct_r41_idle(int i,BtlActJChr *c,BtlActJGauge *g){
  if(!s->r41IdleAt||dx*dx+dz*dz>9.0f||!ct_free(c,i)){s->r41IdleAt=now?now:1;s->r41Pos[0]=p[0];s->r41Pos[1]=p[1];s->r41Pos[2]=p[2];return;}
  /* Round 52 (r51 logs: 44 "stood still 2 s"; Vegetto mirrors waited on each other): Very Hard 0.7 s, Hard 1 s, else
     2 s (far away: two thirds of it); from range not always the same dash: a ki volley first sometimes. */
- {int lim=ct_band(i)>=4?20:ct_band(i)>=3?30:60;if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;}
+ /* Round 63 (log: idle d=508 right after transform; 152 idle events in last 20 fights): dash in promptly when very far. */
+ {int lim=ct_band(i)>=4?20:ct_band(i)>=3?30:60;if(s->d>200.0f&&ct_band(i)>=2)lim=10;else if(s->d>60.0f)lim=lim*2/3;if(now-s->r41IdleAt<lim)return;}
  s->r41IdleAt=now?now:1;s->r41IdleN++;
  if(s->d>12.0f){if(ct_band(i)>=3&&s->d<=60.0f&&ct_chance(i,0x52A1u+(unsigned)s->r41IdleN,40))ct_press(i,CT_BTN_BLAST,3);else ct_queue(c,i,0x34);}
  else if(ct_r28_may_melee(i))ct_press(i,CT_BTN_RUSH,6);else ct_queue(c,i,0x34);

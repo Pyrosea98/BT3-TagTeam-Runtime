@@ -278,14 +278,32 @@ s32 StgCol_TraceSphere(s32 zoneIdx, StgColSweep *seg, StgColVec *hitPos, f32 *fr
 /* The `do { } while (0)` is needed to match: the original keeps `scale = 1.0f` in front of the branch although its
    only use is in the other block; without loop notes around that use the compiler moves the load next to it. */
 s32 StgCol_SplitStep(StgColVec *out, StgColVec *delta, f32 radius, f32 dist) {
+#ifdef PORT
+    /* Round 63 (log: bt3_crash.txt hang 15s in StgCol_UpdateFighter -> ColMesh_WalkNode):
+       guard NaN / zero radius and cap sweep sub-steps so a huge delta cannot hang the frame. */
+    if (!(dist >= 0.0f) || !(radius > 0.001f)) {
+        Vec4_Copy(out, delta);
+        return 1;
+    }
+#endif
     s32 n = dist / (radius * 0.5f);
     f32 scale = 1.0f;
 
     do {
+#ifdef PORT
+        if (n <= 0) {
+            Vec4_Copy(out, delta);
+            return 1;
+        }
+        if (n > 255) {
+            n = 255;
+        }
+#else
         if (n == 0) {
             Vec4_Copy(out, delta);
             return 1;
         }
+#endif
         n++;
         scale /= n;
         Vec3_Scale(out, delta, scale);
@@ -417,6 +435,11 @@ s32 StgCol_MoveFighter(StgColFighter *obj, StgColPushCtx *ctx, s32 zoneIdx, s32 
     const int cinematicBody = Port_Case06TurlesBodyContact(obj->objId);
 #endif
 
+#ifdef PORT
+    /* Round 63: belt-and-suspenders cap on sweep iterations in StgCol_MoveFighter. */
+    if (steps < 1) steps = 1;
+    if (steps > 256) steps = 256;
+#endif
     if (!crossZones) {
         zone = BtlStage_GetZone(zoneIdx);
         cur = zoneIdx;
