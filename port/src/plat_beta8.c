@@ -2007,6 +2007,9 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source>=330&&source<=450){
   int k;
   if(target<0||target==255)return target;
+  /* Round 62 (log: Goku (Medio Peliculas Z) Traje 4 -> Kaioken x100 -> SSJ Falso, through the CPU's ordinary
+     transform): only Traje 2 has the SSJ Falso; the form-list rule (round 39/49) never reached the form table. */
+  if((source==408||source==397)&&costume!=1&&(target==165||target==330))return 255;
   /* Color 2 y 7 (costume 1 y 6) de Goku Super, Vegeta Super & Gohan DBS stops before top form */
   if((costume==1||costume==2||costume==6||costume==7)&&b25_is_goku_dbs(source)&&target==198)return 255;
   if((costume==1||costume==2)&&b25_is_vegeta_dbs(source)&&target==201)return 255;
