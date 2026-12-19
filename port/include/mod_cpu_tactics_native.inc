@@ -2079,18 +2079,17 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
   held=now-(cid==813?sUssjAt[i]:sSsjAt[i]);
   closing=sTrPrevD[i]>0&&(float)sTrPrevD[i]-s->d>=1.5f;sTrPrevD[i]=(int)s->d;
   if((melee&&s->d<=22.0f)||s->d<=9.0f)sTrExch[i]=now;
-  /* Round 59 (log: 11 switches in one fight against Vegeta SSJ2, each a transformation the rival hit through; taken
-     96%): 3 switches a minute, SSJ held 8 s, Ultra SSJ held 12 s, and he leaves the Ultra SSJ only with the rival
-     really away (60+) or firing from range, not after every knock-away. */
+  /* Round 60: the fluid style stays (4 switches a minute, SSJ 5 s, Ultra SSJ 8 s); what round 59 keeps is the exit:
+     he leaves the Ultra SSJ with the rival really away (60+) or firing from range, not after every knock-away
+     that throws him 35 out only for the rival to come straight back. */
   for(trK=0;trK<4;trK++)if(!sTrSw[i][trK]||now-sTrSw[i][trK]>=1800)trBudget++;
-  if(trBudget>0)trBudget--;
   if(trBusy||!trBudget)return;
-  if(cid==511&&held>=240&&!shot&&!(melee&&s->d<=9.0f)&&!ct_in_hitstun(BtlAct_GetCurrent(c))&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){ /* round 46: not under the blow itself: as the rival comes in */
+  if(cid==511&&held>=150&&!shot&&!(melee&&s->d<=9.0f)&&!ct_in_hitstun(BtlAct_GetCurrent(c))&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){ /* round 46: not under the blow itself: as the rival comes in */
    sCtStyleUntil[i]=now+90;
    if(ct_transform_to(c,i,813)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
     fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> Ultra SSJ (d=%.0f, rival %s)\n",i,s->d,melee?"attacking":closing?"closing in":"on top of him");}
    else s->charCd=now+12;return;}
-  if(cid==813&&held>=360&&((s->d>=60.0f&&now-sTrExch[i]>=120)||(shot&&s->d>=35.0f)||(held>=900&&!melee&&s->d>=35.0f&&now-sTrExch[i]>=150))){
+  if(cid==813&&held>=240&&((s->d>=60.0f&&now-sTrExch[i]>=90)||(shot&&s->d>=35.0f)||(held>=600&&!melee&&s->d>=35.0f&&now-sTrExch[i]>=120))){
    sCtStyleUntil[i]=now+90;
    if(ct_transform_to(c,i,511)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
     fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> SSJ (d=%.0f, %s)\n",i,s->d,shot?"rival firing":s->d>=22.0f?"rival at range":"exchange over");}
