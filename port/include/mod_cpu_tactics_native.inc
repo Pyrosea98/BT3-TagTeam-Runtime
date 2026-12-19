@@ -2079,14 +2079,18 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
   held=now-(cid==813?sUssjAt[i]:sSsjAt[i]);
   closing=sTrPrevD[i]>0&&(float)sTrPrevD[i]-s->d>=1.5f;sTrPrevD[i]=(int)s->d;
   if((melee&&s->d<=22.0f)||s->d<=9.0f)sTrExch[i]=now;
+  /* Round 59 (log: 11 switches in one fight against Vegeta SSJ2, each a transformation the rival hit through; taken
+     96%): 3 switches a minute, SSJ held 8 s, Ultra SSJ held 12 s, and he leaves the Ultra SSJ only with the rival
+     really away (60+) or firing from range, not after every knock-away. */
   for(trK=0;trK<4;trK++)if(!sTrSw[i][trK]||now-sTrSw[i][trK]>=1800)trBudget++;
+  if(trBudget>0)trBudget--;
   if(trBusy||!trBudget)return;
-  if(cid==511&&held>=150&&!shot&&!(melee&&s->d<=9.0f)&&!ct_in_hitstun(BtlAct_GetCurrent(c))&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){ /* round 46: not under the blow itself: as the rival comes in */
+  if(cid==511&&held>=240&&!shot&&!(melee&&s->d<=9.0f)&&!ct_in_hitstun(BtlAct_GetCurrent(c))&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(s->hpPct<50&&s->d<=14.0f))){ /* round 46: not under the blow itself: as the rival comes in */
    sCtStyleUntil[i]=now+90;
    if(ct_transform_to(c,i,813)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
     fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> Ultra SSJ (d=%.0f, rival %s)\n",i,s->d,melee?"attacking":closing?"closing in":"on top of him");}
    else s->charCd=now+12;return;}
-  if(cid==813&&held>=240&&((s->d>=35.0f&&now-sTrExch[i]>=90)||(held>=600&&!melee&&s->d>=22.0f&&now-sTrExch[i]>=90))){
+  if(cid==813&&held>=360&&((s->d>=60.0f&&now-sTrExch[i]>=120)||(shot&&s->d>=35.0f)||(held>=900&&!melee&&s->d>=35.0f&&now-sTrExch[i]>=150))){
    sCtStyleUntil[i]=now+90;
    if(ct_transform_to(c,i,511)){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
     fprintf(stderr,"bt3: cpu style: actor%d Trunks (U.12) -> SSJ (d=%.0f, %s)\n",i,s->d,shot?"rival firing":s->d>=22.0f?"rival at range":"exchange over");}
@@ -2129,8 +2133,17 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    fprintf(stderr,"bt3: cpu brain: actor%d picks actor%d's body (hp %d%%)\n",i,best,s->hpPct);}
   {extern int BtlAct_GetQueued(BtlActJChr*);extern void BtlAct_ClearQueue(BtlActJChr*);if(!ready&&BtlAct_GetQueued(c)==0xB5)BtlAct_ClearQueue(c);} /* no plain grabs */
   if(ready&&ct_due(s->charCd)&&ct_free(c,i)&&s->sensed){
-   if(s->d<=20.0f){BtlAct_SetQueue(c,0,0xB5);s->charCd=now+60;fprintf(stderr,"bt3: cpu brain: actor%d grabs for the body change (hp %d%%)\n",i,s->hpPct);return;}
-   if(s->d<=75.0f){BtlAct_SetQueue(c,0,0x34);s->charCd=now+35;return;} /* dash in */
+   /* Round 59 (log: Tagoma grabbed 46 times over two fights, never landed one; Cold = Ginyu swapped at once through
+      his rush ultimate): a contact technique of the body (a grab super or a rush) arms the swap too and lands far
+      more often, so it goes first; a plain grab only from close in and never into the rival's own attack (an
+      attack beats a grab), best against a guard or a fighter who is down or recovering. */
+   {extern int Port_BodyChangeContactSlot(void*);int cs=Port_BodyChangeContactSlot(c);
+    if(cs>=2&&s->d<=45.0f&&BtlAct_CanUseTechnique(c,cs)){BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,cs));ct_note(i,0x106);s->charCd=now+90;
+     fprintf(stderr,"bt3: cpu brain: actor%d uses its contact technique (slot%d) for the body change (hp %d%%)\n",i,cs,s->hpPct);return;}}
+   if(s->d<=14.0f&&!ct_melee_act(s->eAct)){static int gSaid[CT_N];BtlAct_SetQueue(c,0,0xB5);s->charCd=now+(s->eAct>=0xF0&&s->eAct<=0xF3?45:75);
+    if(gSaid[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d grabs for the body change (hp %d%%, rival act 0x%X)\n",i,s->hpPct,s->eAct);return;}
+   if(s->d<=14.0f){s->charCd=now+15;}                                 /* the rival is swinging: let the guard / counter code answer */
+   else if(s->d<=75.0f){BtlAct_SetQueue(c,0,0x34);s->charCd=now+35;return;} /* dash in */
   }
  }}
  /* Round 27: Saibaman. Badly hurt (<=25%) or far outpowered (x5): charge ki, then the ultimate (self-destruct). */

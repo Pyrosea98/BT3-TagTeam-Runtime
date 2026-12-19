@@ -448,7 +448,7 @@ void BObjChainB_Build(BObj *obj) {
                 break;
             }
 #ifdef PORT
-            if (bound->next <= 0 || ++guard > 4096) {
+            if (bound->next <= 0 || bound->next > 0x4000 || (bound->next & 3) || ++guard > 4096) { /* r59 */
                 break;
             }
 #endif
@@ -843,7 +843,9 @@ void BObjChainA_Build(BObj *obj) {
                 break;
             }
 #ifdef PORT
-            if (bound->next <= 0 || ++guard > 4096) {
+            /* r59: a 32-byte placeholder file (Freezer Super's Blast 2 0x107 prop: "model file 0, entry 2 past the
+               file") gave a table of garbage whose next record was ~800 MB away: records are small and aligned */
+            if (bound->next <= 0 || bound->next > 0x4000 || (bound->next & 3) || ++guard > 4096) {
                 break;
             }
 #endif

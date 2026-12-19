@@ -1373,6 +1373,14 @@ static int namek_cell_regen_spec(int cid, int costume, int *cost, int *pct, int 
         case 407: c = 2; p = 20; break;
         case 107: case 108: c = 2; p = 20; k = 5000; break;
         case 512: c = 3; p = 20; k = 5000; break;
+        /* Round 59: Slug (a Namekian: he regrows his arm in the film) and the Metal Coolers (the Big Gete Star rebuilds
+           them, again and again) regenerate through their Habilidad 2 like the Piccolos and Cell: 2 bars, twice a
+           fight for the CPU, which keeps the bars back for it under 80% health. */
+        case 123: c = 2; p = 15; break;                    /* Slug */
+        case 124: c = 2; p = 18; break;                    /* Slug Gigante */
+        case 128: c = 2; p = 16; break;                    /* Metal Cooler */
+        case 588: if (Port_IsBeta25()) return 0; c = 2; p = 18; break; /* Metal Cooler (5ta Forma) */
+        case 747: if (Port_IsBeta25()) return 0; c = 2; p = 16; break; /* Clan de Slug */
         case 359:
             if (costume != 0 && costume != 2) return 0;
             c = 4; p = 18; break;
