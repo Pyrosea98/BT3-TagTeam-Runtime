@@ -1921,6 +1921,11 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         }
     }
 #include "r26_mechanics.inc"
+    /* Round 66: despair. After 5 minutes of a fight, +1% damage every 10 s (at most +60%), offline: no fight drags on. */
+    if (amount > 0 && !Port_NetActive() && !BattleReplay_IsActive() && Port_Setting("fight_despair", 1)) {
+        int dq = ai_despair_q8(sBattleLogFrame / 2);
+        if (dq > 256) { static int saidD; amount = (int)((long long)amount * dq / 256); if (!saidD || sBattleLogFrame - saidD > 1800) { saidD = sBattleLogFrame; fprintf(stderr, "bt3: fight despair: %d s in, damage x%d.%02d\n", sBattleLogFrame / 60, dq / 256, (dq % 256) * 100 / 256); } }
+    }
     if (dm && hilde_is_chara(dm->chara) && maxHp > 0) {
         int act = BtlAct_GetCurrent(dc);
         int isAttacking = (act >= 0x30 && act <= 0xB0);

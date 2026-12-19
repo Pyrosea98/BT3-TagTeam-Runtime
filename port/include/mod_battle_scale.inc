@@ -1,5 +1,6 @@
 /* Private local battle tables. Rebuilt from original object tables after every form/costume change. */
 #include "mod_battle_scale.h"
+#include "ai_pure_r64.h" /* round 66 */
 #include "mod_power_armor.h"
 static StCombatData sBtCombat[16];
 static int sBtCostume[16],sBtMode[16],sBtRoundPreset=3;
@@ -146,6 +147,10 @@ int Port_BattleScaleHealth(int chara,int costume,int native){int mode=Port_Battl
  if(mode==2){int fixed=Port_RosterCurveHealth(chara,costume,native);static int said[1024];
   if(fixed!=native&&chara>=0&&chara<1024&&said[chara]!=fixed){said[chara]=fixed;{extern void Port_RosterHealthLog(int,int,int,int);Port_RosterHealthLog(chara,costume,native,fixed);}}
   native=fixed;}
+ /* Round 66 (log: Sidra / Helles 12:26 and Helles / Kus 11:33 with 1 150 000 each, 5.6 x the roster median 204 000):
+    an absolute ceiling of 2.5 x the median, offline only; a god still has 2-10 x the health of a mid fighter. */
+ if(native>0&&!Port_NetActive()&&!BattleReplay_IsActive()&&Port_Setting("hp_ceiling",1)){int capd=ai_hp_cap(native,Port_Setting("hp_ceiling_median",204000),0);
+  if(capd<native){static int saidC[1024];if(chara>=0&&chara<1024&&saidC[chara]!=capd){saidC[chara]=capd;{extern void Port_RosterHealthLog(int,int,int,int);Port_RosterHealthLog(chara,costume,native,capd);}}native=capd;}}
  if(mode==-1)return 60000;
  if(mode==3)return chara==301&&!Port_StoryActive()?30000:native;
  if(mode==2){float strength=PS_Strength(Port_CharaPowerValue(chara,costume),mode),hp;
