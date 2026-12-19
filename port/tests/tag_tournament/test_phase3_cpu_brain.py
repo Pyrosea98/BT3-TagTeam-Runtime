@@ -65,6 +65,7 @@ int Port_TechBanned(int a, int b) { (void)a; (void)b; return 0; } /* round 41: t
 int BtlChar_IsStage4Or27(void) { return 0; } /* round 44a: the ring sense */
 float BtlChar_RingOutHeight(void) { return 0.0f; }
 float BtlAct_GetGroundY(void *c) { (void)c; return 0.0f; }
+float BtlAct_GetHeight(void *c) { (void)c; return 0.0f; } /* round 70 */
 int Port_Beta25Tier(int c, int *f, int *t) { (void)c; *f = 0; *t = -1; return 0; }
 int Port_TargetHuman(int w) { return w >= 0 && w < NA ? human[w] : 1; }
 int Port_Team(int w) { return team[w]; }

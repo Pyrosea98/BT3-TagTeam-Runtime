@@ -156,6 +156,7 @@ typedef struct CtBrain{
  int mpKi0; /* round 65: ki when MAX POWER began (its drain is measured) */
  int stance,stanceUntil,r67AbortSaid; /* round 67: event stance (press / cover / defend) */
  int r69Guard; /* round 69: the rival model expects a guard */
+ int r70DashAt,r70ApproachCd,r70GuardAt,r70Said,r70GrabSaid; /* round 70: 3D approach, guard mix */
  int cbForce;unsigned short supTry[3],supOk[3]; /* Round 27an: combo roll pacing; Blast 2 tries / hits */
  int sensed,tgt,eAct,eLastAct,eChara,eHpPct,hpPct,eDownAt;float d,lastD,closing;
  int winKind,winOpen,winClose,winNew;
@@ -586,7 +587,12 @@ static int ct_combo_pick(BtlActJChr *c,int who,int ki){
  if(tgtGiant||(s->sensed&&s->tgt>=0&&ct_r29_armor(who,s->tgt)>=2)){w[4]+=60;w[7]+=20;w[2]=w[3]=w[6]=0;} /* Round 63: heavy smash routes vs giant or super armour */
  /* Round 42 (competitive play): a rival guarding face on blocks plain rushes and launchers; a fully charged smash
     or Heavy Finish crushes the guard. Turned away it cannot guard: every route is open (and hits ~20% harder). */
- if(s->sensed&&s->eAct==0x38&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;}
+ if(s->sensed&&s->eAct==0x38&&!s->backSeen){int q;for(q=0;q<8;q++)if(q!=4&&q!=7)w[q]/=4;w[4]+=40;if(band>=3)w[7]+=25;
+  /* Round 70 (SuperCombo BT3: charged attacks crush a guard, a low Ground Slash needs a low guard, grabs go through):
+     a guard held half a second or more is mixed up: the grab up close, or the low ground slash, besides the smash. */
+  if(band>=3&&Port_Setting("cpu_guard_mix",1)){int gt=ct_now()-s->r70GuardAt,e=ai_pick_ender(0,0,gt,1,band,(unsigned)ct_rand(who,0x7A04u,100));
+   if(e==3&&s->d<=8.0f&&ct_queue(c,who,0xB5)){if(s->r70GrabSaid<8){s->r70GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d grabs a guard held %d ticks (d=%d)\n",who,gt,(int)s->d);}return 1;}
+   if(e==2||e==3)w[3]+=20;}}
  if(s->r69Guard&&!s->backSeen){w[4]+=20;w[7]+=10;s->r69Guard=0;} /* round 69: it tends to guard next: a smash breaks it */
  /* Round 53: a rival turned away takes ~20% more and cannot guard: the long routes that end in a Blast 2 */
  if(s->sensed&&s->backSeen){w[0]+=15;if(ki>=30000)w[1]+=30;if(band>=3)w[7]+=15;}
@@ -1876,6 +1882,7 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  }
  la=s->eAct;s->eLastAct=la;s->eAct=ea;s->lastD=s->d;s->d=d;s->closing=s->lastD-d;
  ct_r44_note(i,la,ea); /* Round 44b */
+ if(ea==0x38&&la!=0x38)s->r70GuardAt=now; /* round 70: how long the rival has been guarding */
  if(la!=ea&&i<CT_N){int pc=ct_r69_cls(la),cc=ct_r69_cls(ea);if(pc!=cc)ai_bigram_record(sCtBig[i],pc,cc);} /* round 69 */
  if(ct_is_down(ea)&&!ct_is_down(la))s->eDownAt=now;
  /* Round 11: fight memory. Each chunk of health we lose (>=1%) is booked to what the foe was doing; the counts
@@ -2810,6 +2817,20 @@ static void ct_r28_act(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  if(band>=2&&ki<35000&&nearD>30.0f&&ct_charge_safe(i)){
   if(ct_charge(c,i,30,75,CT_HOLD_UNTIL_KI_FULL|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0)){s->kiTryAt=now?now:1;s->kiTryKi=ki;}
   return;}
+ /* Round 70 (competitive BT3: rising or sinking breaks the line of a beam and closes in at an angle; actions 0x14 ascend
+    and 0x15 descend are held with R1 / R2, BTLB_ASCEND 0x800 / BTLB_DESCEND 0x1000, and end when the button is let
+    go). Against a rival firing a technique or a charged ki blast at 15..60, the fighter rises (or sinks when it is
+    already high) for 10-14 ticks, then dashes in: it comes from above or below instead of straight down the beam. */
+ {extern float BtlAct_GetHeight(void*);
+  if(s->r70DashAt&&ct_due(s->r70DashAt)){s->r70DashAt=0;if(s->sensed&&s->d>12.0f&&ct_queue(c,i,0x34))return;}
+  if(ai_tool_ok(band,TOOL_3D_APPROACH)&&Port_Setting("cpu_3d_approach",1)&&s->sensed&&ct_due(s->r70ApproachCd)&&s->d>=15.0f&&s->d<=60.0f
+     &&(BtlAct_IsTechniqueId(s->eAct)||s->eAct==0xAF||s->eAct==0xB1)){
+   int mv=ai_neutral_move((int)s->d,s->eAct==0x37,0,1,ki/20000,(unsigned)ct_rand(i,0x7A01u,100));
+   s->r70ApproachCd=now+ct_jit(i,0x7A02u,90);
+   if(mv==2&&ct_chance(i,0x7A03u,band>=4?70:band>=3?55:40)){unsigned b=BtlAct_GetHeight(c)>25.0f?0x1000u:0x800u;
+    if(ct_hold(i,b,10,14,CT_HOLD_CANCEL_ON_HIT)){s->r70DashAt=now+15;
+     if(s->r70Said<8){s->r70Said++;fprintf(stderr,"bt3: cpu brain: actor%d %s out of the line of actor%d's attack (d=%d), then dashes in\n",i,b==0x800u?"rises":"sinks",s->tgt,(int)s->d);}
+     return;}}}}
  /* Round 28c (C): step in. Pressing, finishing, enraged, cornered, relentless or far stronger fighters with a free
     turn dash in from 10..20 and start the combo from 10 (logged: Freezer fired volleys at 16-17 units, no combo) */
  if(band>=2&&!deny&&ct_due(s->engageCd)&&Port_Setting("cpu_engage",1)&&s->d<=20.0f){
