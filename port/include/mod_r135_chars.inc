@@ -420,4 +420,11 @@ static const SuperExpCharInfo kR135Chars[R135_LAST_ID - R135_FIRST_ID + 1] = {
     { 1245, 121, 2, "Doola (Kakumei) Sacrificio", "10.000B", 1010000, 100000, 100000, 7, 1244 },
     { 1246, 427, 1, "Dromel (Kakumei)", "2T", 1180000, 95000, 100000, 7, -1 },
     { 1247, 427, 1, "Dromel (Kakumei) Destructor", "4T", 1180000, 95000, 100000, 7, 1246 },
+    { 1248, 378, 2, "Amaron (Kakumei)", "100.000B", 1180000, 95000, 100000, 7, -1 },
+    { 1249, 378, 2, "Amaron (Kakumei) Destructor", "200.000B", 1180000, 95000, 100000, 7, 1248 },
+    { 1250, 381, 2, "Amaron (Kakumei) Furia desatada", "280.000B", 1180000, 95000, 100000, 7, 1248 },
+    { 1251, 101, 3, "Pepino (Kakumei)", "450M", 185000, 85000, 100000, 6, -1 },
+    { 1252, 101, 3, "Pepino (Kakumei) Armadura Kebia", "300B", 1020000, 100000, 100000, 7, 1251 },
+    { 1253, 101, 3, "Pepino (Kakumei) Kebia evolucionada", "15.000B", 1010000, 100000, 100000, 7, 1251 },
+    { 1254, 139, 5, "Mahoraga", "100M", 160000, 70000, 100000, 6, -1 },
 };

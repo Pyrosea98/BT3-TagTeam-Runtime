@@ -73,6 +73,12 @@ static MechR124Wheel sR124W[EXH_N];
 static int r124_on(void);
 static void r124_reset(int i);
 static void r124_tick(int i);
+#include "mech_r148.h" /* round 148: Pepino's armour (mod_r148_mechs.inc) */
+static MechR148Kebia sR148[EXH_N];
+#include "mech_r149.h" /* round 149: the guest with the wheel (mod_r149_mechs.inc) */
+static MechR149 sR149[EXH_N];
+static int sR149In[EXH_N];
+static int sR148In[EXH_N];
 static int r124_hilde_hit(int d, int amount, int maxHp, int isAttacking);
 static void r124_hilde_drain(int d, int adapt);
 static void r124_hud(int i, int chara, int *o);
@@ -506,7 +512,7 @@ static int kk_android(int cid) { return cid == 490 && !Port_IsBeta25(); }
 int Port_KaiokenNoTint(int actor) {
     BtlActJChr *c = (actor >= 0 && actor < EXH_N) ? BtlChar_Get(actor) : NULL;
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
-    return m && kk_android(m->chara);
+    return !m ? 0 : kk_android(m->chara) ? 1 : kak_kebia(m->chara) ? 2 : 0; /* round 148: 2 Pepino, Impulso Kebia */
 }
 static int kk_mastery(int cid) {
     cid = r135_twin(cid); /* round 135 */
@@ -902,6 +908,7 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
             else if (r <= 70) dt = 25 * mp / 100;
             else dt = (r >= 100 ? 90 : 70) * mp / 100;
             if (sKkTensHold[actor] > 0) { sKkTensHold[actor]--; if (dt > 0) dt = 0; }
+            if (dt > 0 && kak_kebia(cid)) dt = dt * 3 / 4; /* round 148: the machine carries part of it */
             if (kk_android(cid)) dt = -40; /* round 61: a machine does not tire */
             sKkTens[actor] += dt;
             (void)tens;
@@ -1143,6 +1150,7 @@ int Port_HitTimeSkipStart(int actor, int wantLag) {
 int Port_TimeBlind(int att, int def) {
     extern int Port_IsEnemy(int, int);
     if (att < 0 || att >= EXH_N || def < 0 || def >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    { extern int Port_ActorWheelTurns(int); if (Port_ActorWheelTurns(def) >= 2) return 0; } /* round 149: two turns in, nothing is hidden from him */
     return (sTsBlind[att] > 0 && Port_IsEnemy(att, def)) ? 1 : 0;
 }
 /* The fighter's own clock: animations (btl_char_mgr.c) and the movement speed row (btl_char_status.c). */
@@ -4005,11 +4013,13 @@ void Port_FormExhaustionTick(void) {
 }
 
 #include "mod_r120_saitama_shaggy.inc"
+#include "mod_r148_mechs.inc"
 #include "mod_r124_wheel.inc"
+#include "mod_r149_mechs.inc"
 /* Round 128: what the mechanic of a fighter is worth when drawing even fights (ai_r128.h). */
 int Port_R128MechTier(int c, int costume) {
     if (Port_IsBeta25()) return 0;
-    if (gomah_eye_fixed(c, costume) || r120_is_saitama(c) || r120_is_shaggy(c)) return 3;
+    if (gomah_eye_fixed(c, costume) || r120_is_saitama(c) || r120_is_shaggy(c) || kak_wheel(c)) return 3;
     if (gomah_eye_holder(c) || r6_is_bergamo(c) || ue_is_chara(c) || moro_is_chara(c) || hilde_is_chara(c)) return 2;
     return black_is_chara(c) || broly_tier(c) > 0 || c == 606 ? 1 : 0;
 }

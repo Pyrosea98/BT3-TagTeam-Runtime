@@ -11,6 +11,7 @@
    Off in netplay and replays and with the option "mech_wheel" off (the old rules then, unchanged). */
 
 static int sR125BaseMax[EXH_N], sR125Chara[EXH_N], sR125Logged[EXH_N]; /* round 125: r125_tick */
+static int r149_hud_wheel(int i, int chara, int *o);
 static int r124_on(void) { return !Port_NetActive() && !BattleReplay_IsActive() && Port_Setting("mech_wheel", 1); }
 
 static void r124_reset(int i) {
@@ -192,7 +193,7 @@ static void r125_tick(int i) {
     if (mx <= 0) return;
     if (sR125Chara[i] != m->chara + 1) { sR125Chara[i] = m->chara + 1; sR125BaseMax[i] = mx; sR125Logged[i] = mx; }
     k = r124_kind_of(m->chara);
-    if (k == MECH_R124_KIND_SAITAMA || k == MECH_R124_KIND_SHAGGY) {
+    if (k == MECH_R124_KIND_SAITAMA || k == MECH_R124_KIND_SHAGGY || (r120_on() && r149_is(m->chara))) {
         int rv = r120_rival(i), pct;
         BtlActJChr *rc = rv >= 0 ? BtlChar_Get(rv) : NULL;
         BtlActJGauge *rg = rc ? BtlMember_GetActiveGauge(rc) : NULL;
@@ -223,6 +224,7 @@ static void r124_hud(int i, int chara, int *o) {
     int k;
     o[6] = 0; o[7] = 0;
     if (i < 0 || i >= EXH_N || !r124_on()) return;
+    if (r149_hud_wheel(i, chara, o)) return; /* round 149 */
     k = r124_kind_of(chara);
     if (!k || sR124W[i].kind != k) return;
     if (k == MECH_R124_KIND_GOMAH && r128_on() && !r128_eye(i, chara)) return;

@@ -187,6 +187,139 @@ static void mh_mech_pulse(ImDrawList *d, ImVec2 bc, float barW, float barH, cons
  }
 }
 
+/* Round 149: the panel of the guest with the wheel (mech_r149_pack): his golden wheel, turned as far as the one over his
+   head, inside a ring that fills on the way to the next turn; an ornate bar with the same progress; and five medallions,
+   one per kind of blow, with an icon and three marks (I, II, III). What it is learning now beats; what it has just learnt
+   flashes and is named. With reduced effects nothing moves but everything still reads. */
+#include "hud_r129.h"
+static HudR129 mh_frame(const FpActor &a);
+static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t);
+static const unsigned int kMhAdaptCol[5] = { 0xFF8A3Cu, 0x58C8FFu, 0xFFD94Au, 0xFF5C7Au, 0xC58BFFu };
+static void mh_adapt_icon(ImDrawList *d, int kind, ImVec2 c, float r, ImU32 col, float k) {
+ const float w = 1.0f * k;
+ switch (kind) {
+ case 0: /* a fist: four knuckles and the thumb */
+  d->AddRectFilled(ImVec2(c.x - r * .62f, c.y - r * .10f), ImVec2(c.x + r * .62f, c.y + r * .52f), col, r * .18f);
+  for (int i = 0; i < 4; i++) d->AddCircleFilled(ImVec2(c.x + (i - 1.5f) * r * .34f, c.y - r * .20f), r * .22f, col, 8);
+  d->AddLine(ImVec2(c.x - r * .34f, c.y + r * .20f), ImVec2(c.x + r * .22f, c.y + r * .20f), IM_COL32(16, 12, 8, 215), w * .8f);
+  break;
+ case 1: /* a ball of ki with its rays */
+  d->AddCircleFilled(c, r * .36f, col, 12);
+  for (int i = 0; i < 6; i++) { float a = i * 1.0471976f + .52f; d->AddLine(ImVec2(c.x + cosf(a) * r * .52f, c.y + sinf(a) * r * .52f), ImVec2(c.x + cosf(a) * r * .80f, c.y + sinf(a) * r * .80f), col, w * .8f); }
+  break;
+ case 2: /* a beam: a wide head and its trail */
+  d->AddTriangleFilled(ImVec2(c.x - r * .82f, c.y), ImVec2(c.x + r * .25f, c.y - r * .30f), ImVec2(c.x + r * .25f, c.y + r * .30f), col);
+  d->AddCircleFilled(ImVec2(c.x + r * .34f, c.y), r * .42f, col, 12);
+  break;
+ case 3: /* a cut: two crossed slashes */
+  d->AddTriangleFilled(ImVec2(c.x - r * .72f, c.y + r * .66f), ImVec2(c.x + r * .10f, c.y - r * .16f), ImVec2(c.x + r * .76f, c.y - r * .72f), col);
+  d->AddTriangleFilled(ImVec2(c.x - r * .72f, c.y + r * .66f), ImVec2(c.x + r * .76f, c.y - r * .72f), ImVec2(c.x + r * .22f, c.y + r * .12f), col);
+  d->AddLine(ImVec2(c.x - r * .58f, c.y - r * .48f), ImVec2(c.x + r * .54f, c.y + r * .56f), col, w * .8f);
+  break;
+ default: { /* an ultimate: a four-pointed star */
+  const float in = r * .24f, out = r * .86f;
+  for (int i = 0; i < 4; i++) { float a = i * 1.5707963f;
+   d->AddTriangleFilled(ImVec2(c.x + cosf(a) * out, c.y + sinf(a) * out), ImVec2(c.x + cosf(a + .7853982f) * in, c.y + sinf(a + .7853982f) * in), ImVec2(c.x + cosf(a - .7853982f) * in, c.y + sinf(a - .7853982f) * in), col); }
+  d->AddCircleFilled(c, r * .30f, col, 10); }
+ }
+}
+static float mh_adapt_panel(ImDrawList *d, const FpActor &a, float cx, float y, float k, float t, bool effects, int actor, bool es) {
+ static const char *const nm[5][2] = { { "MELEE", "GOLPES" }, { "KI", "KI" }, { "BEAMS", "ENERGÍA" }, { "CUTS", "CORTES" }, { "ULTIMATES", "DEFINITIVOS" } };
+ static const char *const lv[4] = { "", "I", "II", "III" };
+ const float kPi = 3.14159265f, kEighth = kPi * .25f;
+ const int bits = a.mechAux, taught = (bits >> 10 & 7) - 1, learning = (bits >> 13 & 7) - 1;
+ const bool alight = a.mechStyle == 1, stand = (bits >> 24 & 1) == 0;
+ const float f = a.mechMax > 0 ? mh_clamp((float)a.mechVal / a.mechMax) : 0;
+ WheelView v = mh_wheel_view_from_actor(a); v.kind = 11;
+ WheelHudAnim &an = g_mh_wheel_anim[actor >= 0 && actor < FP_ACTORS ? actor : 0];
+ mh_wheel_sync_anim(an, v, t);
+ float dt = t - an.eventT; if (dt < 0 || v.eventType == 0) dt = 10.f;
+ const float beat = effects ? .5f + .5f * sinf(t * 7.f) : .8f;
+ y -= 3.f * k;
+ /* the plate behind everything: dark lacquer, a gold thread and two diamonds */
+ const ImVec2 lo(cx - 33.f * k, y + 7.6f * k), hi(cx + 47.f * k, y + 26.4f * k), w(cx - 38.f * k, y + 16.f * k);
+ const float R = 12.2f * k;
+ d->AddRectFilledMultiColor(lo, hi, IM_COL32(34, 24, 12, 214), IM_COL32(14, 11, 10, 196), IM_COL32(8, 7, 9, 196), IM_COL32(22, 16, 10, 214));
+ d->AddLine(ImVec2(lo.x + 6 * k, lo.y), ImVec2(hi.x, lo.y), IM_COL32(226, 178, 84, 225), .9f * k);
+ d->AddLine(ImVec2(lo.x + 6 * k, hi.y), ImVec2(hi.x, hi.y), IM_COL32(226, 178, 84, 225), .9f * k);
+ d->AddLine(ImVec2(lo.x + 6 * k, lo.y + 1.4f * k), ImVec2(hi.x - 1.2f * k, lo.y + 1.4f * k), IM_COL32(120, 84, 34, 150), .5f * k);
+ for (int e = 0; e < 2; e++) { ImVec2 q(hi.x, e ? hi.y : lo.y); d->AddQuadFilled(ImVec2(q.x - 2 * k, q.y), ImVec2(q.x, q.y - 2 * k), ImVec2(q.x + 2 * k, q.y), ImVec2(q.x, q.y + 2 * k), IM_COL32(255, 220, 130, 245)); }
+ d->AddLine(ImVec2(hi.x, lo.y + 2 * k), ImVec2(hi.x, hi.y - 2 * k), IM_COL32(226, 178, 84, 200), .9f * k);
+ /* the wheel */
+ if (alight) d->AddCircleFilled(w, R * (1.34f + .06f * beat), IM_COL32(255, 196, 72, (int)(26 + 34 * beat)), 32);
+ d->AddCircleFilled(ImVec2(w.x, w.y + k), R * 1.16f, IM_COL32(0, 0, 0, 130), 32);
+ d->AddCircleFilled(w, R * 1.10f, IM_COL32(20, 15, 10, 235), 32);
+ d->AddCircle(w, R * 1.06f, IM_COL32(88, 64, 28, 230), 40, 2.1f * k); /* the ring on the way to the next turn */
+ if (f > .004f) {
+  mh_arc(d, w, R * 1.06f, -kPi * .5f, -kPi * .5f + 2 * kPi * f, IM_COL32(255, 206, 92, 255), 2.1f * k);
+  mh_arc(d, w, R * 1.06f, -kPi * .5f, -kPi * .5f + 2 * kPi * f, IM_COL32(255, 246, 206, 190), .8f * k);
+  float ea = -kPi * .5f + 2 * kPi * f; d->AddCircleFilled(ImVec2(w.x + cosf(ea) * R * 1.06f, w.y + sinf(ea) * R * 1.06f), (1.5f + .4f * beat) * k, IM_COL32(255, 255, 255, 250), 10);
+ }
+ { float ang = (float)(bits >> 16 & 255) / 256.f * 2 * kPi, rr = R * .70f;
+  if (dt < .28f && effects) ang += (mh_wheel_ease_turn(dt / .28f) - 1.f) * kEighth * .4f;
+  const ImU32 dark = IM_COL32(96, 62, 18, 255), gold = alight ? IM_COL32(255, 232, 150, 255) : IM_COL32(230, 176, 70, 255), light = IM_COL32(255, 244, 204, 235);
+  for (int i = 0; i < 8; i++) { /* spokes with their knob, a step brighter on the turns already given */
+   float q = ang - kPi * .5f + i * kEighth, ca = cosf(q), sa = sinf(q); bool on = i < (v.turns > 8 ? 8 : v.turns);
+   ImVec2 in(w.x + ca * R * .20f, w.y + sa * R * .20f), out(w.x + ca * rr * 1.18f, w.y + sa * rr * 1.18f);
+   d->AddLine(in, out, dark, 2.3f * k); d->AddLine(in, out, on ? light : gold, 1.2f * k);
+   d->AddCircleFilled(out, 1.75f * k, dark, 10); d->AddCircleFilled(out, 1.30f * k, on ? light : gold, 10);
+  }
+  d->AddCircle(w, rr, dark, 32, 2.7f * k); d->AddCircle(w, rr, gold, 32, 1.6f * k);
+  mh_arc(d, w, rr, kPi * 1.10f, kPi * 1.62f, light, .7f * k); /* the light on the metal */
+  d->AddCircleFilled(w, R * .27f, dark, 16); d->AddCircleFilled(w, R * .21f, gold, 16);
+  d->AddCircleFilled(w, R * .11f, stand ? IM_COL32(255, 255, 255, 255) : IM_COL32(170, 40, 40, 255), 10); /* red once he has stood up from death */
+ }
+ { char n[12]; snprintf(n, sizeof(n), "%d", v.turns > 99 ? 99 : v.turns); /* the turns, on a seal under the wheel */
+  ImVec2 s(w.x, w.y + R * 1.14f); d->AddCircleFilled(s, 3.9f * k, IM_COL32(226, 178, 84, 255), 16); d->AddCircleFilled(s, 3.1f * k, IM_COL32(40, 18, 10, 255), 16);
+  mh_text(d, ImVec2(s.x, s.y - 2.8f * k), 5.6f * k, IM_COL32(255, 240, 200, 255), n, true, 6.4f * k); }
+ /* the bar */
+ { const float x0 = cx - 23.f * k, x1 = cx + 42.f * k, yb = y + 10.4f * k, H = 4.2f * k, m = yb + H * .5f, c0 = 2.1f * k;
+  ImVec2 o[6] = { ImVec2(x0 - c0, m), ImVec2(x0, yb - .9f * k), ImVec2(x1, yb - .9f * k), ImVec2(x1 + c0 + .9f * k, m), ImVec2(x1, yb + H + .9f * k), ImVec2(x0, yb + H + .9f * k) };
+  d->AddConvexPolyFilled(o, 6, IM_COL32(10, 8, 8, 240));
+  const float xf = x0 + (x1 - x0) * f, half = x0 + (xf - x0) * .55f;
+  if (f > .004f) {
+   d->AddRectFilledMultiColor(ImVec2(x0, yb), ImVec2(half, yb + H), IM_COL32(120, 66, 18, 255), IM_COL32(216, 140, 36, 255), IM_COL32(190, 112, 24, 255), IM_COL32(92, 46, 12, 255));
+   d->AddRectFilledMultiColor(ImVec2(half, yb), ImVec2(xf, yb + H), IM_COL32(216, 140, 36, 255), IM_COL32(255, 238, 168, 255), IM_COL32(255, 206, 90, 255), IM_COL32(190, 112, 24, 255));
+   d->AddRectFilled(ImVec2(x0, yb + .3f * k), ImVec2(xf, yb + H * .36f), IM_COL32(255, 255, 255, 58));
+   if (effects) { float g = fmodf(t * .55f, 1.4f), gx = x0 + (x1 - x0) * g, gw = 5.f * k; /* a gleam that crosses the metal */
+    float a0 = gx < x0 ? x0 : gx, a1 = gx + gw > xf ? xf : gx + gw; if (a1 > a0) d->AddRectFilledMultiColor(ImVec2(a0, yb), ImVec2(a1, yb + H), IM_COL32(255, 255, 255, 0), IM_COL32(255, 255, 255, 130), IM_COL32(255, 255, 255, 130), IM_COL32(255, 255, 255, 0)); }
+   d->AddLine(ImVec2(xf, yb - .4f * k), ImVec2(xf, yb + H + .4f * k), IM_COL32(255, 255, 255, (int)(170 + 80 * beat)), 1.f * k);
+  }
+  for (int i = 1; i < 8; i++) { float x = x0 + (x1 - x0) * i / 8.f; d->AddLine(ImVec2(x, yb + (i & 1 ? H * .55f : 0)), ImVec2(x, yb + H), IM_COL32(0, 0, 0, i & 1 ? 100 : 165), .7f * k); }
+  d->AddPolyline(o, 6, f > .97f ? IM_COL32(255, 255, 255, (int)(150 + 100 * beat)) : IM_COL32(238, 194, 100, 240), ImDrawFlags_Closed, .9f * k);
+ }
+ /* the five medallions */
+ for (int i = 0; i < 5; i++) {
+  const int l = bits >> (2 * i) & 3; const unsigned int rgb = kMhAdaptCol[i]; const ImVec2 c(cx - 17.f * k + i * 13.4f * k, y + 20.2f * k); const float r = 3.9f * k;
+  const bool now = i == learning && l < 3, fresh = i == taught && dt < 1.6f; const float pop = fresh ? 1.f - dt / 1.6f : 0;
+  if (now) d->AddCircle(c, r + (.7f + .5f * beat) * k, mh_col_rgba(rgb, .35f + .55f * beat), 20, .9f * k);
+  if (fresh) d->AddCircleFilled(c, r * (1.25f + .9f * pop), mh_col_rgba(rgb, .55f * pop), 20);
+  d->AddCircleFilled(c, r, l ? mh_col_rgba(rgb, .20f + .16f * l) : IM_COL32(26, 24, 26, 235), 20);
+  d->AddCircle(c, r, l >= 3 ? IM_COL32(255, 236, 170, 255) : l ? mh_col_rgba(rgb, .95f) : IM_COL32(112, 100, 84, 220), 20, (l >= 3 ? 1.1f : .8f) * k);
+  mh_adapt_icon(d, i, c, r * .80f, l ? IM_COL32(255, 255, 255, 250) : IM_COL32(140, 130, 118, 225), k);
+  for (int j = 0; j < 3; j++) { /* I, II, III */
+   ImVec2 q(c.x + 6.7f * k, c.y + (1 - j) * 2.7f * k); const float s = 1.15f * k; const bool on = j < l;
+   d->AddQuadFilled(ImVec2(q.x - s, q.y), ImVec2(q.x, q.y - s), ImVec2(q.x + s, q.y), ImVec2(q.x, q.y + s), on ? mh_col_rgba(rgb, 1.f) : IM_COL32(54, 48, 44, 235));
+   if (on) d->AddCircleFilled(q, .42f * k, IM_COL32(255, 255, 255, 220), 6);
+  }
+ }
+ /* the turn: a shock ring, sparks, the heal, and what he has learnt instead of the title */
+ if (effects && dt < .5f) { float u = dt / .5f, inv = 1 - u;
+  d->AddCircle(w, R * (1.1f + 1.0f * (1 - inv * inv)), IM_COL32(255, 232, 160, (int)(225 * inv)), 36, (.5f + 1.8f * inv) * k);
+  if (dt < .16f) d->AddCircleFilled(w, R, IM_COL32(255, 248, 220, (int)(190 * (1 - dt / .16f))), 28);
+  for (int i = 0; i < 12; i++) { float sd = (float)(an.lastSeq * 31 + i * 17), q = mh_hash(sd) * 2 * kPi, ds = R * (1.1f + (.7f + mh_hash(sd + .5f)) * u);
+   d->AddLine(ImVec2(w.x + cosf(q) * ds, w.y + sinf(q) * ds), ImVec2(w.x + cosf(q) * (ds - 3 * k * inv), w.y + sinf(q) * (ds - 3 * k * inv)), i & 1 ? IM_COL32(255, 255, 255, (int)(240 * inv)) : IM_COL32(255, 200, 90, (int)(240 * inv)), .9f * k); }
+ }
+ if (an.lastHealPct > 0 && dt < 1.1f) { char hb[16]; float u = dt / 1.1f; snprintf(hb, sizeof(hb), "+%u%%", (unsigned)an.lastHealPct);
+  mh_text(d, ImVec2(w.x, w.y - R * 1.2f - 7 * k - (effects ? 6.f * k * u : 0)), 7.f * k, IM_COL32(130, 255, 160, (int)(255 * (1 - u * u))), hb, true); }
+ { char s[96]; ImU32 col; float size = 6.4f * k;
+  if (taught >= 0 && dt < 1.6f) { int l = bits >> (2 * taught) & 3; snprintf(s, sizeof(s), es ? "¡ADAPTADO!  %s %s" : "ADAPTED!  %s %s", nm[taught][es], lv[l]); col = mh_col_rgba(kMhAdaptCol[taught], 1.f); size = (6.9f + (dt < .2f && effects ? 1.6f * (1 - dt / .2f) : 0)) * k; }
+  else if (alight) { snprintf(s, sizeof(s), es ? "ADAPTACIÓN TOTAL  ·  %d%% DEL RIVAL" : "FULLY ADAPTED  ·  %d%% OF RIVAL", a.mechPct); col = IM_COL32(255, 244, (int)(170 + 70 * beat), 255); }
+  else { snprintf(s, sizeof(s), es ? "ADAPTACIÓN  ·  %d%% DEL RIVAL" : "ADAPTATION  ·  %d%% OF RIVAL", a.mechPct); col = IM_COL32(255, 226, 152, 250); }
+  mh_text(d, ImVec2(cx + 9.f * k, y + .2f * k), size, col, s, true, 96 * k); }
+ { const HudR129 fr = mh_frame(a); if (fr.host == 1) mh_wear_line(d, a, cx + 9.f * k, y + 28.2f * k, k, t); }
+ return 26 * k;
+}
 /* In mh_mech_bar, after the bar: the wheel / the dial left of the bar, or the pulse around it. */
 static void mh_mech_bar_wheel_hook(ImDrawList *d, const FpActor &a, float cx, float y, float k, float t, bool effects, int actor) {
  if (!a.mechWheelPack && !a.mechWheelFill) return; /* the wheel option off, or nothing yet */

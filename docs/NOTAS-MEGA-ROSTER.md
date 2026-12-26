@@ -687,10 +687,24 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 149: un invitado que se adapta
+- **Invitado nuevo**, junto a 825-827, con 5 trajes que cambian su poder base (100M, 1.000M, 10.000M, 100.000M y 1B). No se transforma: se adapta.
+- **La rueda:** cada golpe que recibe la llena; al completarse, gira, le cura un poco y aprende un nivel más del tipo de golpe que más ha recibido (golpes, ki, energía, cortes o definitivos): evita el 15, 30 y 45 % (definitivos, 40 % como mucho). Con los valores del primer diseño (35, 65 y 85 %) ganaba 9 de cada 10 peleas; siguen disponibles con `r149_step=0`.
+- **Su poder** es una parte del rival más fuerte que le ha golpeado: del 30 % al 115 % en ocho giros, con un tope de 80 veces su base que cada giro posterior dobla.
+- **Barra propia:** la rueda dorada con el mismo giro, el avance hasta la siguiente adaptación y un medallón por tipo de golpe con su nivel (I, II, III); avisa de lo que acaba de aprender.
+- **La rueda de su cabeza gira de verdad** según aprende (45 grados por adaptación).
+- **Consejo:** alterna tipos de ataque y guarda el definitivo para rematar.
+
+### Ronda 148: Dragon Ball Kakumei (4)
+- **Personajes nuevos:** Amaron (con y sin capa) y Pepino (uniforme y herido), con modelos hechos desde cero.
+- **Amaron:** Destructor usa la energía de la destrucción; Furia desatada pega mucho más, pero también recibe más.
+- **Pepino:** «Impulso Kebia» (x5, x10 y x20) en su cuerpo. La Kebia evolucionada aprende de los rivales más fuertes, hasta doblar su poder, durante 75 segundos de núcleo.
+- **Arreglo de luz** en las piezas de modelo propias: ya no salen oscuras.
+
 ### Ronda 147: Dragon Ball Kakumei (3)
 - **Personajes nuevos:** Piccolo, Krillin, Yamcha, Tenshinhan, Salaga, Doola y Dromel, con técnicas de nombre propio, versión dañada, retrato y miniatura.
 - **Piccolo:** con capa y pesas es más lento y aguanta más; «Sin pesas» gana velocidad, y «Definitivo» potencia sus técnicas. Se regenera siempre.
-- **Salaga, Forma demoníaca:** piel violeta y cuernos de hueso; pega más fuerte y aguanta más.
+- **Salaga, Forma demoníaca:** piel más oscura, orejas y cuernos más grandes; pega más fuerte y aguanta más.
 - **Doola, Sacrificio:** pega más, pero también recibe más y se le va la vida poco a poco (hasta quedarse en un 10 %).
 - **Dromel (U.14):** de armadura, resistente; como Destructor usa la energía de la destrucción.
 - **Krillin, Yamcha y Tenshinhan:** «Poder máximo» refuerza lo mejor de cada uno (Kienzan, Colmillo del Lobo y Kikoho).
@@ -701,7 +715,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Personajes nuevos:** Rey Sadala, Cabba, Caulifla, Kale, Kefla, Freezer y Beerus.
 - **Caulifla y Kefla** llegan a Super Saiyajin 3. Kefla sale solo de Caulifla y Kale de Kakumei con el Traje 4, con los Potara.
 - **Kale:** el SSJ controlado y el Legendario controlado gastan la mitad.
-- **Freezer, Golden destructor:** Hakai con un 12 % de probabilidad.
+- **Freezer, Golden destructor:** su energía de la destrucción (Hakai) quita un 12 % de fuerza a los golpes débiles del rival.
 - **Beerus:** Ultra Ego (crece al recibir golpes), Supernova y Ego e Instinto (crece y además esquiva uno de cada cinco golpes).
 - **Arreglo del desgaste:** una forma marcada con desgaste cuyo original no gastaba ya no sale gratis.
 

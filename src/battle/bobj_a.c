@@ -1790,6 +1790,21 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
         }
 #endif
         Vec3_Copy((Vec4 *)local.m[3], &part->pos);
+#ifdef PORT
+        if (bone->id == 0x33 && obj->type == 0) { /* round 149: the wheel over the guest's head, on its own bone, turns as he adapts */
+            extern int Port_WheelBone(int objId, float *deg);
+            static const f32 at[3] = {0.0f, -3.55f, 0.15f}; /* its centre, from the head's bone (train/g30.py) */
+            f32 deg, t[3];
+            s32 i_, j_;
+            if (Port_WheelBone(*(s32 *)((u8 *)obj + 0x10), &deg)) {
+                Quat w;
+                Quat_FromAxisAngle(&w, 0.0f, 0.9759f, -0.2182f, deg * 0.01745329f);
+                Quat_ToMtx(&local, &w);
+                for (i_ = 0; i_ < 3; i_++) for (t[i_] = at[i_], j_ = 0; j_ < 3; j_++) t[i_] -= at[j_] * local.m[j_][i_];
+                local.m[3][0] = bone->rest.x + t[0]; local.m[3][1] = bone->rest.y + t[1]; local.m[3][2] = bone->rest.z + t[2]; local.m[3][3] = 1.0f;
+            }
+        }
+#endif
         Mtx_Mul(&part->mtx, &part->parent, &local);
         Vu0Cur_LoadMtx(&part->mtx);
         if (bone->pop != 0) {

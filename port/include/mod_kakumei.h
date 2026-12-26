@@ -36,9 +36,13 @@ static inline int kak_mastered(int c) {
     return kak_calm(c) || (k && k->owner == R135_ID_KALE_KAKUMEI && k->tier > 0);
 }
 /* percent that the energy of destruction takes off a weak blow. Beerus has his own by his twin; 0 none */
-static inline int kak_hakai(int c) { return kak_is(c, R135_ID_FREEZER_KAKUMEI, 3) ? 12 : 0; }
+static inline int kak_hakai(int c) { return kak_is(c, R135_ID_FREEZER_KAKUMEI, 3) ? 12 : kak_is(c, R135_ID_AMARON_KAKUMEI, 1) ? 15 : 0; } /* round 148: + Amaron, destroyer */
 /* "Ego e Instinto" of Beerus: he slips away from one hit of each five; 0 never */
 static inline int kak_dodge_every(int c) { return kak_is(c, R135_ID_BEERUS_KAKUMEI, 3) ? 5 : 0; }
+/* round 148: Pepino: 1 his body (the state "Impulso Kebia"), 2 the armour, 3 the evolved one (mech_r148.h); 0 anyone else */
+static inline int kak_kebia(int c) { const R135Card *k = r135_card(c); return k && k->owner == R135_ID_PEPINO_KAKUMEI ? 1 + k->tier : 0; }
+/* round 149: the guest with the wheel (mech_r149.h) */
+static inline int kak_wheel(int c) { const R135Card *k = r135_card(c); return k && k->owner == R135_ID_GUEST_WHEEL ? 1 : 0; }
 /* round 147: "Sacrificio" of Doola: the life it takes, tenths of % a second; it stops at a tenth of his health */
 static inline int kak_burn10(int c) { return kak_is(c, R135_ID_DOOLA_KAKUMEI, 1) ? 6 : 0; }
 /* wear look (see mod_exhaustion_native.inc), 0 its twin's: 7 purple, 11 magenta, 14 crimson, 15 Legendary green */
@@ -49,6 +53,8 @@ static inline int kak_wear_look(int c) {
     if (k->owner == R135_ID_BEERUS_KAKUMEI) return k->tier == 1 ? 7 : k->tier == 2 ? 20 : 6;
     if (k->owner == R135_ID_SALAGA_KAKUMEI || k->owner == R135_ID_DROMEL_KAKUMEI) return 7;
     if (k->owner == R135_ID_DOOLA_KAKUMEI) return 15;
+    if (k->owner == R135_ID_AMARON_KAKUMEI) return k->tier == 1 ? 7 : 11;
+    if (k->owner == R135_ID_PEPINO_KAKUMEI) return 21;
     return 0;
 }
 /* the passive of each one. hpPct: health left */
@@ -91,6 +97,17 @@ static inline int kak_passive(int c, int row, int hpPct) {
         return !k->tier ? 100 : blow ? 118 : tech || ki ? 112 : hurt ? 110 : 100;
     case R135_ID_DROMEL_KAKUMEI: /* the armour, and then the destroyer (his energy of destruction, by his twin) */
         return !k->tier ? (hurt ? 94 : 100) : tech ? 110 : ki ? 108 : hurt ? 96 : 100;
+    /* ---- Round 148 ---- */
+    case R135_ID_AMARON_KAKUMEI: /* the hunter of Sadala; destroyer, his techniques erase; unmasked, he only wants to break */
+        if (k->tier == 0) return blow ? 104 : hurt ? 96 : 100;
+        if (k->tier == 1) return tech ? 112 : ki ? 108 : hurt ? 94 : 100;
+        return blow ? 118 : speed ? 106 : hurt ? 108 : 100;
+    case R135_ID_PEPINO_KAKUMEI: /* the fists of the Tsufuru science: quick alone, hard inside the armour */
+        if (k->tier == 0) return speed ? 105 : tech ? 104 : 100;
+        if (k->tier == 1) return hurt ? 90 : ki ? 106 : 100;
+        return hurt ? 90 : blow || tech ? 106 : speed ? 104 : 100;
+    case R135_ID_GUEST_WHEEL: /* round 149: blade and brute strength; his own ki is the least of it */
+        return blow ? 108 : ki ? 92 : 100;
     }
     return 100;
 }
@@ -126,6 +143,9 @@ static inline const char *kak_label(int c, int costume, int es) {
         {R135_ID_SALAGA_KAKUMEI, {{"Ropa roja y azul - Forma demoniaca", "Red and blue clothes - Demonic form"}, {"Ropa rota - Forma demoniaca", "Torn clothes - Demonic form"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_DOOLA_KAKUMEI, {{"Ropa roja y azul - Sacrificio", "Red and blue clothes - Sacrifice"}, {"Ropa rota - Sacrificio", "Torn clothes - Sacrifice"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_DROMEL_KAKUMEI, {{"Armadura granate - Destructor", "Maroon armor - Destroyer"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_AMARON_KAKUMEI, {{"Con capa - Hasta Furia desatada", "With cape - Up to Unleashed Fury"}, {"Sin capa - Hasta Furia desatada", "No cape - Up to Unleashed Fury"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_PEPINO_KAKUMEI, {{"Uniforme - Impulso Kebia", "Uniform - Kebia Boost"}, {"Uniforme - Hasta Kebia evolucionada", "Uniform - Up to evolved Kebia"}, {"Herido - Hasta Kebia evolucionada", "Wounded - Up to evolved Kebia"}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_GUEST_WHEEL, {{"Clasico - Base 100M", "Classic - Base 100M"}, {"Vendajes - Base 1.000M", "Bandages - Base 1,000M"}, {"De la sombra - Base 10.000M", "From the shadow - Base 10,000M"}, {"Hakama roja - Base 100.000M", "Red hakama - Base 100,000M"}, {"Adaptacion completa - Base 1B", "Full adaptation - Base 1B"}, {0, 0}}},
         {R135_ID_GOTENKS_KAKUMEI, {{"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}}},
     };
     const R135Card *k = r135_card(c);

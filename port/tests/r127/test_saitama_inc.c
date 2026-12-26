@@ -13,7 +13,7 @@ typedef struct { int chara, costume; } BtlActJMember;
 typedef struct { int health, max, z[12]; } BtlActJGauge;
 static BtlActJChr A[EXH_N]; static BtlActJMember M[EXH_N]; static BtlActJGauge G[EXH_N];
 static int team[EXH_N], cam[EXH_N], act[EXH_N], cnt, frozen, prog = 1, net;
-static long long base[1024]; static int logs[8];
+static long long base[2048]; static int logs[8];
 static int sBattleLogFrame;
 static int sMoroAbsorbed[EXH_N], sBrolyFury[EXH_N], sHildeAdapt[EXH_N], sUeEgo[EXH_N], sGomahAdapt[EXH_N];
 static void battle_log(const char *f, ...) { char b[300]; va_list v; va_start(v, f); vsnprintf(b, sizeof b, f, v); va_end(v);
@@ -66,7 +66,21 @@ static int ct_read(void *p, int o) { return *(int *)((unsigned char *)p + o); }
 #else
 static int r128_on(void) { return 0; } static int r128_eye(int a, int c) { (void)a; (void)c; return 1; }
 #endif
+#include "mod_kakumei.h" /* round 148 */
+#include "mech_r148.h"
+static MechR148Kebia sR148[EXH_N]; static int sR148In[EXH_N], sFormStamina[EXH_N];
 #include "mod_r120_saitama_shaggy.inc"
+#include "mod_r148_mechs.inc"
+/* round 149: the guest with the wheel has its own test (tests/r149) */
+static int r149_is(int c) { (void)c; return 0; }
+static void r149_reset(int i) { (void)i; }
+static long long r149_power(int i, int c, long long p) { (void)i; (void)c; return p; }
+static int r149_kind(BtlActJChr *a, int t, int h) { (void)a; (void)t; (void)h; return 0; }
+static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m) { (void)i; (void)c; (void)m; }
+static int r149_give(int i, int o, BtlActJMember *m, BtlActJChr *dc, BtlActJMember *dm, int a, int t, int k) { (void)i; (void)o; (void)m; (void)dc; (void)dm; (void)t; (void)k; return a; }
+static int r149_take(int i, int o, BtlActJChr *c, BtlActJMember *m, int a, int k) { (void)i; (void)o; (void)c; (void)m; (void)k; return a; }
+static void r149_hud(int i, int c, int *o) { (void)i; (void)c; (void)o; }
+static int r149_hud_wheel(int i, int c, int *o) { (void)i; (void)c; (void)o; return 0; }
 #include "mod_r124_wheel.inc"
 #ifdef R128_REAL
 #include "mod_r128_gomah.inc"

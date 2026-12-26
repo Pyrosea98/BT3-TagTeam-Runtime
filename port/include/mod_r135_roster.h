@@ -4,7 +4,7 @@
 #ifndef MOD_R135_ROSTER_H
 #define MOD_R135_ROSTER_H
 #define R135_FIRST_ID 828
-#define R135_LAST_ID  1247
+#define R135_LAST_ID  1254
 #define R135_TAIL_ID  1156 /* round 145: the last of the forms added later, before the fighters of round 145 on */
 #define R135_ID_GOTEN_NEW_HOPE 828
 #define R135_ID_KRILLIN_NEW_HOPE 832
@@ -82,6 +82,9 @@
 #define R135_ID_SALAGA_KAKUMEI 1242
 #define R135_ID_DOOLA_KAKUMEI 1244
 #define R135_ID_DROMEL_KAKUMEI 1246
+#define R135_ID_AMARON_KAKUMEI 1248
+#define R135_ID_PEPINO_KAKUMEI 1251
+#define R135_ID_GUEST_WHEEL 1254
 typedef struct { const char *power; int hp; int file; short moves; unsigned char movesCostume; short voice; unsigned char to[4], down[4]; unsigned char kform, kstate; } R135Outfit; /* kform: what its Kaioken form multiplies by; kstate: top of the Estado Kaioken */
 typedef struct { short id, twin, owner, family; signed char tier, kaioken; short row; unsigned char costumes, rage; short mech; unsigned char mechCostume, fury, wear, regen; } R135Card;
 /* mech: whose own mechanic it has (Zenkai, Ego, Moro, Namekian regeneration...), 0 its twin's; mechCostume: as in that Traje of his;
@@ -2194,6 +2197,26 @@ static const R135Outfit kR135Outfits[] = {
     { "10.000B", 1010000, 30821, 121, 1, -1, {255,255,255,226}, {0,0,0,1}, 0, 0 }, /* 1245 Traje 2: Doola (Kakumei) Sacrificio */
     { "2T", 1180000, 30822, 427, 0, -1, {227,255,255,255}, {0,0,0,0}, 0, 0 }, /* 1246 Traje 1: Dromel (Kakumei) */
     { "4T", 1180000, 30823, 378, 0, -1, {255,255,255,226}, {0,0,0,1}, 0, 0 }, /* 1247 Traje 1: Dromel (Kakumei) Destructor */
+    { "100.000B", 1180000, 30824, 136, 0, -1, {227,228,255,255}, {0,0,0,0}, 0, 0 }, /* 1248 Traje 1: Amaron (Kakumei) */
+    { "100.000B", 1180000, 30825, 136, 0, -1, {227,228,255,255}, {0,0,0,0}, 0, 0 }, /* 1248 Traje 2: Amaron (Kakumei) */
+    { "200.000B", 1180000, 30826, 374, 0, -1, {228,255,255,226}, {0,0,0,1}, 0, 0 }, /* 1249 Traje 1: Amaron (Kakumei) Destructor */
+    { "200.000B", 1180000, 30827, 374, 0, -1, {228,255,255,226}, {0,0,0,1}, 0, 0 }, /* 1249 Traje 2: Amaron (Kakumei) Destructor */
+    { "280.000B", 1180000, 30828, 136, 1, -1, {255,255,227,226}, {0,0,1,1}, 0, 0 }, /* 1250 Traje 1: Amaron (Kakumei) Furia desatada */
+    { "280.000B", 1180000, 30828, 136, 1, -1, {255,255,227,226}, {0,0,1,1}, 0, 0 }, /* 1250 Traje 2: Amaron (Kakumei) Furia desatada */
+    { "450M", 185000, 30829, 101, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 20 }, /* 1251 Traje 1: Pepino (Kakumei) */
+    { "450M", 185000, 30829, 101, 0, -1, {227,228,255,255}, {0,0,0,0}, 0, 20 }, /* 1251 Traje 2: Pepino (Kakumei) */
+    { "450M", 185000, 30830, 101, 0, -1, {227,228,255,255}, {0,0,0,0}, 0, 20 }, /* 1251 Traje 3: Pepino (Kakumei) */
+    { 0, 0, 0, 0, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 },
+    { "300B", 1020000, 30831, 128, 0, -1, {228,255,255,226}, {0,0,0,1}, 0, 0 }, /* 1252 Traje 2: Pepino (Kakumei) Armadura Kebia */
+    { "300B", 1020000, 30831, 128, 0, -1, {228,255,255,226}, {0,0,0,1}, 0, 0 }, /* 1252 Traje 3: Pepino (Kakumei) Armadura Kebia */
+    { 0, 0, 0, 0, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 },
+    { "15.000B", 1010000, 30832, 201, 0, -1, {255,255,227,226}, {0,0,1,1}, 0, 0 }, /* 1253 Traje 2: Pepino (Kakumei) Kebia evolucionada */
+    { "15.000B", 1010000, 30832, 201, 0, -1, {255,255,227,226}, {0,0,1,1}, 0, 0 }, /* 1253 Traje 3: Pepino (Kakumei) Kebia evolucionada */
+    { "100M", 160000, 30833, 138, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 }, /* 1254 Traje 1: the guest with the wheel */
+    { "1MM", 200000, 30834, 138, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 }, /* 1254 Traje 2: the guest with the wheel */
+    { "10MM", 280000, 30835, 138, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 }, /* 1254 Traje 3: the guest with the wheel */
+    { "100MM", 435000, 30836, 138, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 }, /* 1254 Traje 4: the guest with the wheel */
+    { "1B", 700000, 30837, 138, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 }, /* 1254 Traje 5: the guest with the wheel */
 };
 static const R135Card kR135Cards[] = {
     { 828, 482, 828, 2100, 0, 0, 0, 7, 6, 0, 0, 0, 2, 0 },
@@ -2616,6 +2639,13 @@ static const R135Card kR135Cards[] = {
     { 1245, 136, 1244, 2174, 1, 0, 2103, 2, 0, 0, 0, 0, 1, 0 },
     { 1246, 373, 1246, 2175, 0, 0, 2105, 1, 0, 0, 0, 0, 2, 0 },
     { 1247, 374, 1246, 2175, 1, 0, 2106, 1, 0, 0, 0, 0, 1, 0 },
+    { 1248, 136, 1248, 2176, 0, 0, 2107, 2, 0, 0, 0, 0, 2, 0 },
+    { 1249, 374, 1248, 2176, 1, 0, 2109, 2, 0, 0, 0, 0, 1, 0 },
+    { 1250, 136, 1248, 2176, 2, 0, 2111, 2, 0, 0, 0, 1, 1, 0 },
+    { 1251, 101, 1251, 2177, 0, 0, 2113, 3, 0, 0, 0, 0, 2, 0 },
+    { 1252, 128, 1251, 2177, 1, 0, 2116, 3, 0, 0, 0, 0, 1, 0 },
+    { 1253, 201, 1251, 2177, 2, 0, 2119, 3, 0, 0, 0, 0, 1, 0 },
+    { 1254, 138, 1254, 2178, 0, 0, 2122, 5, 0, 0, 0, 0, 2, 0 },
 };
 static inline const R135Card *r135_card(int c) { return c >= R135_FIRST_ID && c <= R135_LAST_ID ? &kR135Cards[c - R135_FIRST_ID] : (const R135Card *)0; }
 static inline const R135Outfit *r135_outfit(int c, int costume) {

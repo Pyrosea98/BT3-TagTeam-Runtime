@@ -148,6 +148,7 @@ extern int Port_IsFormExhausted(int);
 extern int Port_SpecialCopiedChara(int);
 /* New-character getters (mod_exhaustion_native.inc / new-character work): Bergamo's stacks from hits received,
    Ganos True Form's percent growth, whether the actor is a giant. */
+extern int Port_ActorWheelTurns(int),Port_ActorWheelKnows(int,int); /* round 149 */
 extern int Port_ActorBergamoStacks(int),Port_ActorGanosGrowth(int),Port_ActorIsGiant(int),Port_ActorGomahAdapt(int),Port_WasActorExhausted(int);
 typedef struct CtBrain{
  unsigned holdButtons,press;int holdStart,holdUntil,holdFlags,holdHp,holdTgt,pressStart,pressEnd;
@@ -350,6 +351,7 @@ static int ct_arch(int who,int cid){
  if(ct_is_moro(cid))return Port_ActorMoroStacks(who)>=200?CT_RUSHER:CT_BALANCED;
  if(cid==545){int cc=Port_SpecialCopiedChara(who);if(cc>0&&cc!=545)return ct_arch_of(cc);}
  if(ct_is_bergamo(cid))return Port_ActorBergamoStacks(who)>=40?CT_RUSHER:CT_BALANCED;
+ if(Port_ActorWheelTurns(who)>=0)return Port_ActorWheelTurns(who)>=4?CT_RUSHER:CT_BALANCED; /* round 149 */
  if(ct_is_gomah(cid))return Port_ActorGomahAdapt(who)>=120?CT_RUSHER:CT_BALANCED; /* adapted Gomah walks through hits */
  if(!Port_IsBeta25()&&cid==606){int gr=Port_ActorGanosGrowth(who);return gr<30?CT_ZONER:gr>=60?CT_RUSHER:CT_BALANCED;}
  if(r135_mech(cid)==425&&Port_ActorEgo(who)>=80)return CT_RUSHER;
@@ -1142,6 +1144,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
    if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE){if(k>0&&ct_band(who)>=2&&!BtlChar_TestFlag(c,6))continue;sc-=15;}} /* Round 28: never empty the defence's ki on a Blast 2 */
   {int tot=(int)s->supTry[0]+(int)s->supTry[1]+(int)s->supTry[2];sc+=(ct_ucb((int)s->supOk[k],(int)s->supTry[k],tot)-60)*2/5;} /* Round 44b: UCB1 */
   sc+=ct_r110_blast_sc(who,act); /* Round 110: Blast 2 tags */
+  if(s->tgt>=0&&Port_ActorWheelTurns(s->tgt)>=0)sc-=20*Port_ActorWheelKnows(s->tgt,k==0?4:rush?3:2)+(k==0&&s->eHpPct>45?40:0); /* round 149: what his wheel knows least; the ultimate kept to finish */
   if(sc>bestSc){bestSc=sc;best=k;bestAct=act;}}
  if(best<0)return 0;
  if(!ct_r29_super_ok(who,BtlChar_TestFlag(c,6)))return 0; /* Round 29: one Blast 2 per target every 4 s among allies */
@@ -2545,6 +2548,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
    if(r135_mech(cid)==425){int ego=Port_ActorEgo(i);if(ego<50)pct/=2;else if(ego>=80)pct=pct*6/10;} /* UE Vegeta: tanks for ego, then trades */
    if(ct_is_bergamo(cid)&&Port_ActorBergamoStacks(i)<40)pct=pct*3/10;                    /* Bergamo eats hits early */
    if(ct_is_gomah(cid)&&Port_ActorGomahAdapt(i)<120&&s->hpPct>40)pct=pct*4/10;          /* Gomah adapts by taking hits */
+   {int wt=Port_ActorWheelTurns(i);if(wt>=0&&wt<4&&s->hpPct>30)pct=pct*4/10;} /* round 149: he lets the light blows in: they turn his wheel */
   }
   pct+=s->hurtBy[0]>s->hurtBy[1]?(s->hurtBy[0]>12?20:s->hurtBy[0]):0; /* Round 11: rushes keep landing: guard them more */
   if(ct_r29_gap(i))pct+=30; /* Round 29: an outmatched fighter lives on evasion */
@@ -2579,6 +2583,7 @@ static int ct_punish_char(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,i
  if(charAi){
   if(ct_is_hakai(cid)&&(s->eAct==0xEA||s->eHpPct<20)&&ct_super(c,i,1)){fprintf(stderr,"bt3: cpu brain: actor%d hakai finisher\n",i);return 1;}
   if(ct_is_bergamo(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return 1;   /* burst Bergamo down before he stacks */
+  if(s->tgt>=0&&Port_ActorWheelTurns(s->tgt)>=0&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return 1; /* round 149: before his wheel turns */
   if(ct_is_gomah(s->eChara)&&ct_band(i)>=2&&ki>=CT_KI_RESERVE&&ct_super(c,i,0))return 1;     /* and Gomah before he adapts */
   if(!Port_IsBeta25()&&cid==599&&kind==4&&s->d>35.0f&&ct_hold(i,CT_BTN_BLAST,20,35,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT))return 1; /* Granolah snipes a charging foe */
  }
@@ -3233,7 +3238,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
  else if(tgt>=0&&mp>0&&ep>=mp*2&&s->hpPct<=60&&s->hpPct<s->eHpPct+15&&!ct_can_reach_power(c,ep))plan=4; /* Round 16: outclassed, no form left: play it safe, wait for openings */
  else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&ep<=mp*2&&s->hpPct>=35&&!ct_can_reach_power(c,ep)&&!ct_outnumbered(i))plan=2; /* bait only 1v1, a moderate gap, and no form reaches the foe */
- else if((tgt>=0&&Port_WasActorExhausted(tgt))||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||
+ else if((tgt>=0&&Port_WasActorExhausted(tgt))||(tgt>=0&&Port_ActorWheelTurns(tgt)>=0)||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||
          s->hpPct>=s->eHpPct+((s->trait&CT_TR_COUNTER)?30:(s->trait&CT_TR_RELENTLESS)?10:20)||(s->moodState>0&&s->hpPct>=s->eHpPct))plan=1; /* Round 20: style and confidence set the bar */
  /* Round 11: team play. An ally that is charging, or badly hurt, under the same foe's pressure: press that foe so
     the ally gets room (cover). */

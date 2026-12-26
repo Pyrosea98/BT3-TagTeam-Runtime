@@ -30,7 +30,7 @@ int main(void) {
     check("146B Kefla: only the two of Traje 4, with the Potara", ok && (r135_fu_has(C, 3) & 2) && (r135_fu_has(K, 3) & 2) && !r135_fu_has(C, 2) && !r135_fu_has(K, 2));
     for (ok = 1, c = R135_FIRST_ID; c <= R135_LAST_ID; c++) {
         int o = r135_card(c)->owner, r = r135_card(c)->tier;
-        if ((kak_hakai(c) > 0) != (o == F && r == 3) || (kak_dodge_every(c) > 0) != (o == B && r == 3)) ok = 0;
+        if ((kak_hakai(c) > 0) != ((o == F && r == 3) || c == R135_ID_AMARON_KAKUMEI + 1) || (kak_dodge_every(c) > 0) != (o == B && r == 3)) ok = 0;
         if (kak_mastered(c) != (kak_calm(c) || (o == K && r > 0))) ok = 0;
     }
     check("146C the Hakai of Freezer, the dodge of Beerus and the control of Kale: only theirs", ok);

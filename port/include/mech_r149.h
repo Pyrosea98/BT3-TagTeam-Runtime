@@ -1,0 +1,145 @@
+/* Round 149: the guest with the wheel. He adapts to whatever hits him. Pure: whole numbers, no game types, 30 ticks a
+   second (the fight's own step).
+   - Five kinds of blow: 0 melee, 1 ki blasts, 2 energy techniques, 3 cutting / rushing techniques, 4 ultimates. Each
+     one he takes fills the wheel (25 % the first of a kind since the last turn, 20 % the next, 2 % a second of
+     analysis). A full wheel turns: what fed it most is learnt one level deeper (I / II / III: 35 / 65 / 85 % of it
+     avoided; ultimates 70 % at most). A turn needs its time: 12 s the first, 1.5 s more each one after it; several
+     rivals feed the same wheel, so they do not turn it faster.
+   - His power is a share of the strongest rival that has hit him, worked out again at each turn and never lower:
+     30, 45, 60, 72, 84, 94, 102, 108, 115 %. It stops at 80 times his own; past the eighth turn each one doubles
+     that limit, never above 115 % of the rival.
+   - Each turn heals: 10, 8, 6, 5 %, then 3 %. Turn 4: his blows go through half the guard. Turn 6: his ultimate cuts
+     through what the rival resists. Turn 8: the wheel stays alight. Once a fight, a mortal blow of a kind he already
+     knows leaves him standing. */
+#ifndef MECH_R149_H
+#define MECH_R149_H
+#define MECH_R149_HZ 30
+#define MECH_R149_KINDS 5
+#define MECH_R149_CEIL 80
+#define MECH_R149_FULL 8
+#define MECH_R149_NEW_PM 250
+#define MECH_R149_AGAIN_PM 200
+#define MECH_R149_TIME_PM 20
+#define MECH_R149_TECH_PM 200
+#define MECH_R149_TECH_CD (25 * MECH_R149_HZ)
+#define MECH_R149_TOP 9200000000000000000LL
+typedef struct {
+    int turns, fill, wait, sec, techCd, saved, awake, lastKind, taught;
+    int known[MECH_R149_KINDS], fed[MECH_R149_KINDS];
+    long long ref, power; /* the strongest that has hit him; what he fights with (0: his own) */
+    int angle;            /* the wheel over his head, 1/256 of a degree */
+} MechR149;
+
+/* How hard he is, measured in fights without a screen (4 steps; 0 as first planned, where
+   he won nine fights of ten; 3, the one he comes with, about six of ten): the wait, what he avoids, the heal. */
+static int mech_r149_soft = 3;
+static inline int mech_r149_step(void) { return mech_r149_soft < 0 ? 0 : mech_r149_soft > 3 ? 3 : mech_r149_soft; }
+static inline int mech_r149_wait(int turns) {
+    static const short w[4][2] = {{360, 45}, {420, 60}, {450, 75}, {480, 90}};
+    return w[mech_r149_step()][0] + turns * w[mech_r149_step()][1];
+}
+static inline int mech_r149_pct(int turns) {
+    static const unsigned char p[9] = {30, 45, 60, 72, 84, 94, 102, 108, 115};
+    return p[turns < 0 ? 0 : turns > 8 ? 8 : turns];
+}
+static inline int mech_r149_avoid(int kind, int level) {
+    static const unsigned char a[4][4] = {{0, 35, 65, 85}, {0, 28, 50, 70}, {0, 22, 40, 58}, {0, 15, 30, 45}}, u[4] = {70, 60, 50, 40};
+    int p = mech_r149_step(), v = a[p][level < 0 ? 0 : level > 3 ? 3 : level];
+    return kind == 4 && v > u[p] ? u[p] : v;
+}
+static inline int mech_r149_heal_pct(int turn) {
+    static const unsigned char h[4][6] = {{0, 10, 8, 6, 5, 3}, {0, 7, 6, 4, 3, 2}, {0, 5, 4, 3, 3, 2}, {0, 4, 3, 3, 2, 2}};
+    return h[mech_r149_step()][turn < 0 ? 0 : turn > 5 ? 5 : turn];
+}
+static inline void mech_r149_reset(MechR149 *s) {
+    int k;
+    s->turns = s->fill = s->sec = s->techCd = s->saved = s->awake = 0;
+    s->lastKind = s->taught = -1; s->wait = mech_r149_wait(0); s->ref = s->power = 0; s->angle = 0;
+    for (k = 0; k < MECH_R149_KINDS; k++) s->known[k] = s->fed[k] = 0;
+}
+/* the most he can reach now */
+static inline long long mech_r149_ceil(const MechR149 *s, long long own) {
+    long long c = own > MECH_R149_TOP / MECH_R149_CEIL ? MECH_R149_TOP : own * MECH_R149_CEIL;
+    int t;
+    for (t = s->turns; t > MECH_R149_FULL; t--) { if (c > MECH_R149_TOP / 2) return MECH_R149_TOP; c *= 2; }
+    return c;
+}
+static inline void mech_r149_measure(MechR149 *s, long long own) {
+    long long want, c = mech_r149_ceil(s, own);
+    if (s->ref <= 0) return;
+    want = s->ref / 100 * mech_r149_pct(s->turns) + s->ref % 100 * mech_r149_pct(s->turns) / 100;
+    if (want > c) want = c;
+    if (want > s->power) s->power = want;
+}
+static inline long long mech_r149_power(const MechR149 *s, long long own) { return s->power > own ? s->power : own; }
+/* a blow of 'kind' from a rival of power 'rival' */
+static inline void mech_r149_hit(MechR149 *s, int kind, long long own, long long rival) {
+    int add;
+    if (kind < 0 || kind >= MECH_R149_KINDS) return;
+    if (rival > s->ref) s->ref = rival;
+    if (!s->awake) { s->awake = 1; mech_r149_measure(s, own); }
+    add = s->fed[kind] ? MECH_R149_AGAIN_PM : MECH_R149_NEW_PM;
+    s->fed[kind] += add; s->lastKind = kind;
+    s->fill += add;
+    if (s->fill > 1000) s->fill = 1000;
+}
+/* his own technique "Giro de la rueda": 1 if it counts (once each 25 s) */
+static inline int mech_r149_spin(MechR149 *s) {
+    if (s->techCd > 0) return 0;
+    s->techCd = MECH_R149_TECH_CD; s->awake = 1;
+    s->fill += MECH_R149_TECH_PM;
+    if (s->fill > 1000) s->fill = 1000;
+    return 1;
+}
+/* what the wheel learns now: what fed it most and is not known to the end; -1 nothing */
+static inline int mech_r149_lesson(const MechR149 *s) {
+    int k, best = -1;
+    for (k = 0; k < MECH_R149_KINDS; k++)
+        if (s->fed[k] > 0 && s->known[k] < 3 && (best < 0 || s->fed[k] > s->fed[best])) best = k;
+    return best;
+}
+/* One tick. 1: the wheel turns now (what it learnt in *lesson, -1 nothing new). */
+static inline int mech_r149_tick(MechR149 *s, long long own, int *lesson) {
+    int k, want;
+    if (s->techCd > 0) s->techCd--;
+    if (s->awake && ++s->sec >= MECH_R149_HZ) { s->sec = 0; s->fill += MECH_R149_TIME_PM; if (s->fill > 1000) s->fill = 1000; }
+    if (s->awake && s->wait > 0) s->wait--;
+    /* the wheel moves as he learns: most of the step with the bar, the rest at once when it turns */
+    want = (s->turns * 1000 + s->fill * 6 / 10) * 45 * 256 / 1000;
+    if (s->angle < want) { k = (want - s->angle) / 8; s->angle += k > 24 ? k : 24; if (s->angle > want) s->angle = want; }
+    if (s->fill < 1000 || s->wait > 0) return 0;
+    k = mech_r149_lesson(s);
+    if (k >= 0) s->known[k]++;
+    s->taught = k;
+    if (lesson) *lesson = k;
+    if (s->turns < 250) s->turns++;
+    s->fill = 0; s->wait = mech_r149_wait(s->turns);
+    for (k = 0; k < MECH_R149_KINDS; k++) s->fed[k] = 0;
+    mech_r149_measure(s, own);
+    return 1;
+}
+/* For the panel on the screen: 0-9 the five levels, 10-12 what the last turn taught + 1, 13-15 what it is learning now
+   + 1, 16-23 the wheel's angle (1/256 of a round), 24 his one stand already used, 25 his own spin ready. */
+static inline int mech_r149_pack(const MechR149 *s) {
+    int k, b = 0;
+    for (k = 0; k < MECH_R149_KINDS; k++) b |= (s->known[k] & 3) << (2 * k);
+    b |= (s->taught + 1) << 10;
+    b |= (mech_r149_lesson(s) + 1) << 13;
+    b |= (s->angle % (360 * 256)) / 360 << 16;
+    if (s->saved) b |= 1 << 24;
+    if (s->techCd <= 0) b |= 1 << 25;
+    return b;
+}
+/* what is left of a blow of this kind */
+static inline int mech_r149_taken(const MechR149 *s, int kind, int amount) {
+    if (kind < 0 || kind >= MECH_R149_KINDS || amount <= 0) return amount;
+    amount = (int)((long long)amount * (100 - mech_r149_avoid(kind, s->known[kind])) / 100);
+    return amount < 1 ? 1 : amount;
+}
+/* once: a mortal blow of a kind he knows leaves him with 1 */
+static inline int mech_r149_survives(MechR149 *s, int kind, int amount, int health) {
+    if (s->saved || health <= 1 || amount < health || kind < 0 || kind >= MECH_R149_KINDS || s->known[kind] < 1) return 0;
+    s->saved = 1;
+    return 1;
+}
+#endif
