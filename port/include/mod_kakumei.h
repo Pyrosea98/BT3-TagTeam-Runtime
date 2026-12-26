@@ -28,6 +28,72 @@ static inline int kak_calm(int c) {
     const R135Card *k = r135_card(c);
     return k && k->fury == 1 && (k->twin == 381 || k->twin == 382);
 }
+/* ---- Round 146: the warriors of Sadala, Freezer and Beerus ---- */
+static inline int kak_is(int c, int owner, int tier) { const R135Card *k = r135_card(c); return k && k->owner == owner && k->tier == tier; }
+/* a power that no longer rules its owner: Broly's mastered forms and Kale's controlled ones */
+static inline int kak_mastered(int c) {
+    const R135Card *k = r135_card(c);
+    return kak_calm(c) || (k && k->owner == R135_ID_KALE_KAKUMEI && k->tier > 0);
+}
+/* percent that the energy of destruction takes off a weak blow. Beerus has his own by his twin; 0 none */
+static inline int kak_hakai(int c) { return kak_is(c, R135_ID_FREEZER_KAKUMEI, 3) ? 12 : 0; }
+/* "Ego e Instinto" of Beerus: he slips away from one hit of each five; 0 never */
+static inline int kak_dodge_every(int c) { return kak_is(c, R135_ID_BEERUS_KAKUMEI, 3) ? 5 : 0; }
+/* round 147: "Sacrificio" of Doola: the life it takes, tenths of % a second; it stops at a tenth of his health */
+static inline int kak_burn10(int c) { return kak_is(c, R135_ID_DOOLA_KAKUMEI, 1) ? 6 : 0; }
+/* wear look (see mod_exhaustion_native.inc), 0 its twin's: 7 purple, 11 magenta, 14 crimson, 15 Legendary green */
+static inline int kak_wear_look(int c) {
+    const R135Card *k = r135_card(c);
+    if (!k || !k->tier) return 0;
+    if (k->owner == R135_ID_KEFLA_KAKUMEI || k->owner == R135_ID_KALE_KAKUMEI) return 15;
+    if (k->owner == R135_ID_BEERUS_KAKUMEI) return k->tier == 1 ? 7 : k->tier == 2 ? 20 : 6;
+    if (k->owner == R135_ID_SALAGA_KAKUMEI || k->owner == R135_ID_DROMEL_KAKUMEI) return 7;
+    if (k->owner == R135_ID_DOOLA_KAKUMEI) return 15;
+    return 0;
+}
+/* the passive of each one. hpPct: health left */
+static inline int kak_passive(int c, int row, int hpPct) {
+    const R135Card *k = r135_card(c);
+    int blow = row == 4, ki = row == 6, hurt = row == 7, speed = row == 8, tech = row == 9 || row == 10;
+    if (!k) return 100;
+    switch (k->owner) {
+    case R135_ID_REY_SADALA_KAKUMEI: /* the first king: he does not give ground, and less with his back to the wall */
+        return blow ? 108 : hurt ? (hpPct < 40 ? 86 : 93) : 100;
+    case R135_ID_CABBA_KAKUMEI: /* the lesson of Vegeta: his pride wakes up when he is losing */
+        return hpPct < 40 ? (blow || tech ? 115 : speed ? 108 : 100) : tech ? 104 : 100;
+    case R135_ID_CAULIFLA_KAKUMEI: /* the prodigy: faster in each new level */
+        return speed ? 104 + 2 * (k->tier > 3 ? 3 : k->tier) : blow ? 105 : 100;
+    case R135_ID_KALE_KAKUMEI: /* the legendary power under control: hard to hurt, heavy shots */
+        return !k->tier ? 100 : hurt ? 92 : blow || ki ? 108 : 100;
+    case R135_ID_KEFLA_KAKUMEI: /* the two sisters: the speed of one and the power of the other */
+        return speed ? 106 : ki || tech ? 108 : 100;
+    case R135_ID_FREEZER_KAKUMEI: /* the destroyer: the Hakai in his techniques */
+        return k->tier != 3 ? 100 : tech || ki ? 112 : speed ? 104 : 100;
+    case R135_ID_BEERUS_KAKUMEI:
+        if (k->tier == 1) return blow ? 115 : hurt ? 90 : speed ? 95 : 100;   /* Ultra Ego: he takes it and gives it back */
+        if (k->tier == 2) return tech ? 118 : ki ? 112 : hurt ? 106 : 100;      /* Supernova: everything outward, no guard */
+        if (k->tier == 3) return blow || tech ? 108 : hurt ? 94 : speed ? 112 : 100; /* Ego and Instinct in one */
+        break;
+    /* ---- Round 147 ---- */
+    case R135_ID_PICCOLO_KAKUMEI: /* the weights slow him and cover him; without them, fast; Ultimate, his techniques */
+        if (k->tier == 0) return speed ? 95 : hurt ? 96 : 100;
+        if (k->tier == 1) return speed ? 112 : 100;
+        return tech ? 110 : hurt ? 94 : speed ? 105 : 100;
+    case R135_ID_KRILLIN_KAKUMEI: /* the cleverest of the humans: he slips away and cuts */
+        return speed ? 104 : tech ? (k->tier ? 114 : 106) : 100;
+    case R135_ID_YAMCHA_KAKUMEI: /* the Wolf Fang: fists before anything else */
+        return blow ? (k->tier ? 112 : 106) : speed ? 104 : 100;
+    case R135_ID_TENSHINHAN_KAKUMEI: /* the Kikoho: more than his body can give */
+        return tech ? (k->tier ? 118 : 108) : hurt && k->tier ? 104 : 100;
+    case R135_ID_SALAGA_KAKUMEI: /* the demon of the clan: horns, bone and hide */
+        return blow ? (k->tier ? 112 : 104) : hurt && k->tier ? 90 : 100;
+    case R135_ID_DOOLA_KAKUMEI: /* the life he gives up: everything hits harder, him too */
+        return !k->tier ? 100 : blow ? 118 : tech || ki ? 112 : hurt ? 110 : 100;
+    case R135_ID_DROMEL_KAKUMEI: /* the armour, and then the destroyer (his energy of destruction, by his twin) */
+        return !k->tier ? (hurt ? 94 : 100) : tech ? 110 : ki ? 108 : hurt ? 96 : 100;
+    }
+    return 100;
+}
 /* percent of each stat curve (mod_exhaustion_native.inc, Port_StatRowMul): 4 blows, 6 ki blast, 7 damage taken, 8 speed, 9/10 techniques */
 static inline int kak_row_pct(int c, int costume, int row) {
     switch (kak_ego_instinct(c, costume)) {
@@ -46,6 +112,20 @@ static inline const char *kak_label(int c, int costume, int es) {
         {R135_ID_BROLY_SAGAS_SUPER, {{"Llegada a la Tierra", "Arrival on Earth"}, {"Contra Goku y Vegeta", "Against Goku and Vegeta"}, {"El final de la pelea - Legendario", "The end of the fight - Legendary"}, {"De vuelta en Vampa - Legendario", "Back on Vampa - Legendary"}, {"Super Hero - Poder dominado", "Super Hero - Mastered power"}, {"Super Hero, al limite - Poder dominado", "Super Hero, at his limit - Mastered power"}}},
         {R135_ID_GOTEN_KAKUMEI, {{"Fusion con el Traje 1 de Trunks", "Fuses with Trunks Costume 1"}, {"Ropa de calle - Fusion con el Traje 2", "Street clothes - Fuses with Costume 2"}, {"Con Whis - Fusion con el Traje 3", "With Whis - Fuses with Costume 3"}, {"Con Whis, gastado - Fusion con el Traje 4", "With Whis, worn - Fuses with Costume 4"}, {"Con Whis, roto - Fusion con el Traje 5", "With Whis, torn - Fuses with Costume 5"}}},
         {R135_ID_TRUNKS_KAKUMEI, {{"Fusion con el Traje 1 de Goten", "Fuses with Goten Costume 1"}, {"Ropa de calle - Fusion con el Traje 2", "Street clothes - Fuses with Costume 2"}, {"Con Whis - Fusion con el Traje 3", "With Whis - Fuses with Costume 3"}, {"Con Whis, gastado - Fusion con el Traje 4", "With Whis, worn - Fuses with Costume 4"}, {"Con Whis, roto - Fusion con el Traje 5", "With Whis, torn - Fuses with Costume 5"}}},
+        {R135_ID_REY_SADALA_KAKUMEI, {{"Abrigo rojo", "Red coat"}, {"Abrigo rojo - Super Saiyajin", "Red coat - Super Saiyan"}, {"Armadura de combate - Super Saiyajin", "Battle armor - Super Saiyan"}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_CABBA_KAKUMEI, {{"Armadura de Sadala", "Sadala armor"}, {"Armadura rota", "Torn armor"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_CAULIFLA_KAKUMEI, {{"Hasta Super Saiyajin 2", "Up to Super Saiyan 2"}, {"Ropa rota - Hasta Super Saiyajin 3", "Torn clothes - Up to Super Saiyan 3"}, {"Hasta Super Saiyajin 3", "Up to Super Saiyan 3"}, {"Con capa - Fusion con el Traje 4 de Kale", "With cape - Fuses with Kale Costume 4"}, {0, 0}, {0, 0}}},
+        {R135_ID_KALE_KAKUMEI, {{"Hasta Legendaria controlada", "Up to controlled Legendary"}, {"Ropa rota - Hasta Legendaria 2", "Torn clothes - Up to Legendary 2"}, {"Hasta Legendaria 2", "Up to Legendary 2"}, {"Con capa - Fusion con el Traje 4 de Caulifla", "With cape - Fuses with Caulifla Costume 4"}, {0, 0}, {0, 0}}},
+        {R135_ID_KEFLA_KAKUMEI, {{"Hasta Super Saiyajin 3", "Up to Super Saiyan 3"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_FREEZER_KAKUMEI, {{"Hasta Golden", "Up to Golden"}, {"Ropa de destructor - Hasta Golden destructor", "Destroyer attire - Up to Destroyer Golden"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_BEERUS_KAKUMEI, {{"Hasta Ultra Ego", "Up to Ultra Ego"}, {"Capa blanca - Hasta Ego e Instinto", "White cape - Up to Ego and Instinct"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_PICCOLO_KAKUMEI, {{"Con capa y pesas", "Cape and weights"}, {"Sin capa", "No cape"}, {"Dogi roto", "Torn gi"}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_KRILLIN_KAKUMEI, {{"Dogi de la Tortuga", "Turtle gi"}, {"Ropa de entrenamiento", "Training clothes"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_YAMCHA_KAKUMEI, {{"Dogi de la Tortuga", "Turtle gi"}, {"Ropa de entrenamiento", "Training clothes"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_TENSHINHAN_KAKUMEI, {{"Dogi clasico", "Classic gi"}, {"Sin camiseta", "Shirtless"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_SALAGA_KAKUMEI, {{"Ropa roja y azul - Forma demoniaca", "Red and blue clothes - Demonic form"}, {"Ropa rota - Forma demoniaca", "Torn clothes - Demonic form"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_DOOLA_KAKUMEI, {{"Ropa roja y azul - Sacrificio", "Red and blue clothes - Sacrifice"}, {"Ropa rota - Sacrificio", "Torn clothes - Sacrifice"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_DROMEL_KAKUMEI, {{"Armadura granate - Destructor", "Maroon armor - Destroyer"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_GOTENKS_KAKUMEI, {{"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}}},
     };
     const R135Card *k = r135_card(c);

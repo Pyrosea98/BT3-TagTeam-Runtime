@@ -332,11 +332,11 @@ static void ct_personality(int who,int cid){
  s->baseAggr=s->aggr;s->baseCaution=s->caution;s->plan=0;s->planUntil=0;
 }
 /* ---- archetypes ---- */
-static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||cid==600);}
+static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||cid==600||kak_hakai(cid)||(r135_card(cid)&&(r135_twin(cid)==429||r135_twin(cid)==374)));} /* round 146: + the new gods */
 static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(r135_mech(cid)==607||cid==608);}
 static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==287||cid==289||(cid==260&&!Port_Setting("mech_one_attack",1)));} /* round 128: he adapts with the Eye on */
 static int ct_arch_of(int cid){
- if(kak_calm(cid))return CT_BALANCED; /* round 145: the mastered Broly chooses, he does not just rush */
+ if(kak_mastered(cid)||kak_dodge_every(cid))return CT_BALANCED; /* round 145: the mastered Broly chooses, he does not just rush */
  cid=r135_twin(cid); /* Round 135 */
  if(ct_broly_kind(cid))return CT_RUSHER;
  if(Port_IsBeta25())return CT_BALANCED;
@@ -1487,7 +1487,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int maxHp=ct_read(g,4);
    int ki=ct_read(g,12);
    if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
-   else if(Port_Setting("cpu_character_ai",1)&&ct_broly_kind(BtlMember_GetActive(c)->chara)&&!kak_calm(BtlMember_GetActive(c)->chara)&&Port_ActorBrolyFury(i)>=100) ; /* Broly in fury never retreats */
+   else if(Port_Setting("cpu_character_ai",1)&&ct_broly_kind(BtlMember_GetActive(c)->chara)&&!kak_mastered(BtlMember_GetActive(c)->chara)&&Port_ActorBrolyFury(i)>=100) ; /* Broly in fury never retreats */
    else if((act==11||act==0||act==10||act==12||act==13) && ct_read(c,0x94c)==-1 && BtlChar_IsFree(c) && maxHp>0 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     float *p1=(float*)BtlChar_GetPos(c);
     int nearCount=0, nearAllies=0, j;

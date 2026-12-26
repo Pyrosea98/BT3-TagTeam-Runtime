@@ -687,6 +687,24 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 147: Dragon Ball Kakumei (3)
+- **Personajes nuevos:** Piccolo, Krillin, Yamcha, Tenshinhan, Salaga, Doola y Dromel, con técnicas de nombre propio, versión dañada, retrato y miniatura.
+- **Piccolo:** con capa y pesas es más lento y aguanta más; «Sin pesas» gana velocidad, y «Definitivo» potencia sus técnicas. Se regenera siempre.
+- **Salaga, Forma demoníaca:** piel violeta y cuernos de hueso; pega más fuerte y aguanta más.
+- **Doola, Sacrificio:** pega más, pero también recibe más y se le va la vida poco a poco (hasta quedarse en un 10 %).
+- **Dromel (U.14):** de armadura, resistente; como Destructor usa la energía de la destrucción.
+- **Krillin, Yamcha y Tenshinhan:** «Poder máximo» refuerza lo mejor de cada uno (Kienzan, Colmillo del Lobo y Kikoho).
+- **Auras:** morada para el Ultra Ego de Beerus, el Freezer destructor, Salaga demoníaco y Dromel destructor; verde para Kefla de SSJ a SSJ3.
+- **Voces:** las formas transformadas de Vegeta, Gohan, Broly, Gotenks, Cabba, Kale, Freezer, Piccolo y Salaga usan su propio banco de voz, y no el de la forma base.
+
+### Ronda 146: Dragon Ball Kakumei (2)
+- **Personajes nuevos:** Rey Sadala, Cabba, Caulifla, Kale, Kefla, Freezer y Beerus.
+- **Caulifla y Kefla** llegan a Super Saiyajin 3. Kefla sale solo de Caulifla y Kale de Kakumei con el Traje 4, con los Potara.
+- **Kale:** el SSJ controlado y el Legendario controlado gastan la mitad.
+- **Freezer, Golden destructor:** Hakai con un 12 % de probabilidad.
+- **Beerus:** Ultra Ego (crece al recibir golpes), Supernova y Ego e Instinto (crece y además esquiva uno de cada cinco golpes).
+- **Arreglo del desgaste:** una forma marcada con desgaste cuyo original no gastaba ya no sale gratis.
+
 ### Ronda 145: los luchadores de Dragon Ball Kakumei y el Kaioken Trascendido de Uub
 - **Personajes nuevos (Kakumei):** Goku, Vegeta, Gohan, Broly, Goten, Trunks y Gotenks, cada uno con sus Trajes, formas, técnicas con nombre propio, versión dañada, retrato y miniatura.
 - **Broly (Sagas Super):** aparte del Broly (Super), que no cambia. Seis Trajes.

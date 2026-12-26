@@ -957,6 +957,11 @@ float Port_StatRowMul(int actor, int row) {
         return 1.0f;
     }
     { int kp = kak_row_pct(m->chara, m->costume, row); if (kp != 100) return (float)kp / 100.0f; } /* round 145: Ego and Instinct */
+    if (r135_card(m->chara)) { /* round 146: the passives of Sadala's warriors, Freezer and Beerus */
+        BtlActJGauge *kg = BtlMember_GetActiveGauge(c);
+        int kmx = kg ? ct_read(kg, 4) : 0, kp = kak_passive(m->chara, row, kmx > 0 ? (int)((long long)kg->health * 100 / kmx) : 100);
+        if (kp != 100) return (float)kp / 100.0f;
+    }
     switch (m->chara) {
     case 490: case 558: /* Android Yamcha (U.9): a cyborg body (round 30f) */
         if (row == 7) return 0.85f;
@@ -1499,6 +1504,7 @@ static int moro_is_chara(int cid) {
 }
 
 static int moro_target_immune(int cid) {
+    if (kak_hakai(cid)) return 1; /* round 146: Freezer, destroyer */
     cid = r135_twin(cid); /* round 135 */
     /* Angeles, Dioses de la Destruccion, Majins y Androides/Artificiales son inmunes a Moro */
     if (cid == 343 || cid == 413 || cid == 414 || (Port_IsBeta25() && (cid == 178 || cid == 248 || cid == 249))) return 1; /* Angeles */
@@ -2364,7 +2370,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (dm && amount > 0 && Port_Setting("ui_dodge", 1)) {
         int uc = r135_twin(dm->chara); /* round 143: the new fighters too, by their twin (none of their Ultra Instincts ever dodged) */
         int un = Port_IsBeta25() ? dm->chara : ((uc >= 330 && uc <= 417) ? uc - 165 : -1);
-        int every = (un == 212 || un == 236) ? 5 : (un == 178 || un == 248 || un == 249) ? 4 : 0;
+        int every = (un == 212 || un == 236) ? 5 : (un == 178 || un == 248 || un == 249) ? 4 : kak_dodge_every(dm->chara); /* round 146: Beerus, Ego and Instinct */
         if (every) {
             static int sUiHits[EXH_N];
             if (++sUiHits[defSide] % every == 0) {
@@ -2396,7 +2402,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (sHildeAdapt[defSide] > 45) sHildeAdapt[defSide] = 45;
         }
     }
-    if (dm && (r135_twin(dm->chara) == 60 || r135_twin(dm->chara) == 374 || r135_twin(dm->chara) == 429 || (r135_twin(dm->chara) == 600 && !Port_IsBeta25())) && hitIdx >= 0 && hitIdx < EXH_N && maxHp > 0 && amount < (maxHp / 15)) {
+    if (dm && (r135_twin(dm->chara) == 60 || r135_twin(dm->chara) == 374 || r135_twin(dm->chara) == 429 || (r135_twin(dm->chara) == 600 && !Port_IsBeta25()) || kak_hakai(dm->chara)) && hitIdx >= 0 && hitIdx < EXH_N && maxHp > 0 && amount < (maxHp / 15)) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         if (ac && BtlAct_GetCurrentClass(ac) < 2) {
             int hakaiPct = (r135_twin(dm->chara) == 60 || r135_twin(dm->chara) == 429 || r135_twin(dm->chara) == 600) ? 15 : 12; /* Bills (stock 60 / DBS 429), Champa 600, Toppo 374 */
@@ -3031,6 +3037,12 @@ void Port_FormExhaustionTick(void) {
         if (g->health > 0 && maxHp > 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             int rate10 = roster_regen_rate10(cid, m->costume);
             small_regen_tick(i, cid, g, maxHp); /* round 49 */
+            { int burn = kak_burn10(cid), low = maxHp / 10; /* round 147: Doola's Sacrifice */
+              if (burn > 0 && g->health > low) {
+                static int sBurnAcc[EXH_N];
+                sBurnAcc[i] += maxHp / 100 * burn; /* 1/600 of 1% a frame */
+                if (sBurnAcc[i] >= 600) { g->health -= sBurnAcc[i] / 600; sBurnAcc[i] %= 600; if (g->health < low) g->health = low; }
+              } }
             if (rate10 > 0 && g->health < maxHp) {
                 sZamasRegenAcc[i] += maxHp * rate10;
                 int add = sZamasRegenAcc[i] / 60000;
@@ -3389,6 +3401,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 736) ws = 25;
                 else if (cid == 801 || cid == 802 || cid == 295) ws = 26;
             }
+            if (kak_wear_look(own135)) ws = kak_wear_look(own135); /* round 146 */
             if (ws > 0 && sWearStyle[i] != 8 && sWearStyle[i] != 13) sWearStyle[i] = ws;
         }
         cid = own135;
@@ -3421,7 +3434,8 @@ void Port_FormExhaustionTick(void) {
                 int pct = Port_KaiokenFormPct(i);
                 if (pct > 0) { step = step * pct / 100; if (step < 3) step = 3; }
             }
-            if (step > 1 && kak_calm(own135)) { step = 1; period = 1; } /* round 145: Broly's mastered forms: half the wear */
+            if (step == 0 && r135_wear(own135) == 1) { step = 2; period = 1; } /* round 146: its card says it wears; its twin (a base form) has no rate of its own */
+            if (step > 1 && kak_mastered(own135)) { step = 1; period = 1; } /* round 145: Broly's mastered forms: half the wear */
             if (wornNoWay) { step = 0; sFormStamina[i] = 100000; } /* Round 133 */
             sFormDrainRate[i] = step > 0 ? step * 300 / period : 0; /* Round 29b: step * 10 stamina every `period` frames at 30 Hz */
             if (step > 0) {
