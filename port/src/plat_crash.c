@@ -269,6 +269,23 @@ void Port_HangBeat(int fight) {
     }
 }
 
+/* Round 143: the launcher writes data/game.log for good (90 MB logged). At the start, over 64 MB, it is copied to
+   game.log.old and begun again: the launcher holds the file open, so it cannot be renamed. */
+static void trim_game_log(void) {
+    HANDLE e = GetStdHandle(STD_ERROR_HANDLE), h;
+    BY_HANDLE_FILE_INFORMATION a, b;
+    int same;
+    if (e == NULL || e == INVALID_HANDLE_VALUE || GetFileType(e) != FILE_TYPE_DISK || !GetFileInformationByHandle(e, &a)) return;
+    if (!a.nFileSizeHigh && a.nFileSizeLow <= 64u * 1024u * 1024u) return;
+    h = CreateFileA("data/game.log", 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    same = GetFileInformationByHandle(h, &b) && a.dwVolumeSerialNumber == b.dwVolumeSerialNumber && a.nFileIndexHigh == b.nFileIndexHigh && a.nFileIndexLow == b.nFileIndexLow;
+    CloseHandle(h);
+    if (!same || !CopyFileA("data/game.log", "data/game.log.old", FALSE)) return;
+    SetFilePointer(e, 0, NULL, FILE_BEGIN);
+    SetEndOfFile(e);
+}
+
 /* (priority 101: before the other start-up code of the port, which reads the game data and reserves memory) */
 __attribute__((constructor(101))) static void crash_init(void) {
     ULONG sg = 16384;
@@ -292,6 +309,7 @@ __attribute__((constructor(101))) static void crash_init(void) {
             fprintf(stderr, "bt3: auto battles: the game started again by itself\n");
         }
      }}
+    trim_game_log();
     /* nothing held back in a buffer: what was printed before a crash is in the log */
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);

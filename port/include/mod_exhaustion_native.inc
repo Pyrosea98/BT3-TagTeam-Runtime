@@ -267,6 +267,14 @@ static int tech_broken(int chara, int act) {
 int Port_TechBanned(int actor, int act) { int k; if (actor < 0 || actor >= 8) return 0; for (k = 0; k < sStallBanN[actor]; k++) if (sStallBan[actor][k] == act) return 1;
     { BtlActJChr *tc = BtlChar_Get(actor); BtlActJMember *tm = tc ? BtlMember_GetActive(tc) : NULL; if (tm && tech_broken(tm->chara, act)) return 1; }
     return 0; }
+#include "ai_r143.h"
+/* Round 143 (log: Goku Black stood 5 s): a CPU technique begun on the very first frame, under the rivals' opening
+   transformations, never fires. None in the first two thirds of a second. Setting cpu_opening_wait (1). */
+int Port_TechOpening(int actor) {
+    extern int Port_TargetHuman(int);
+    if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3 || !Port_Setting("cpu_opening_wait", 1)) return 0;
+    return ai_r143_opening(sBattleLogFrame, Port_TargetHuman(actor));
+}
 static FILE *sBattleLogFp = NULL;
 
 static void battle_log(const char *fmt, ...) {
@@ -2340,7 +2348,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
        round 26 roster will join this list. A dodged hit does no damage and the fighter vanishes behind the attacker.
        Counted per side, not random, so online play and replays stay in step. Setting ui_dodge (default on). */
     if (dm && amount > 0 && Port_Setting("ui_dodge", 1)) {
-        int un = Port_IsBeta25() ? dm->chara : ((dm->chara >= 330 && dm->chara <= 417) ? dm->chara - 165 : -1);
+        int uc = r135_twin(dm->chara); /* round 143: the new fighters too, by their twin (none of their Ultra Instincts ever dodged) */
+        int un = Port_IsBeta25() ? dm->chara : ((uc >= 330 && uc <= 417) ? uc - 165 : -1);
         int every = (un == 212 || un == 236) ? 5 : (un == 178 || un == 248 || un == 249) ? 4 : 0;
         if (every) {
             static int sUiHits[EXH_N];
@@ -2373,10 +2382,10 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (sHildeAdapt[defSide] > 45) sHildeAdapt[defSide] = 45;
         }
     }
-    if (dm && (dm->chara == 60 || dm->chara == 374 || dm->chara == 429 || (dm->chara == 600 && !Port_IsBeta25())) && hitIdx >= 0 && hitIdx < EXH_N && maxHp > 0 && amount < (maxHp / 15)) {
+    if (dm && (r135_twin(dm->chara) == 60 || r135_twin(dm->chara) == 374 || r135_twin(dm->chara) == 429 || (r135_twin(dm->chara) == 600 && !Port_IsBeta25())) && hitIdx >= 0 && hitIdx < EXH_N && maxHp > 0 && amount < (maxHp / 15)) {
         BtlActJChr *ac = BtlChar_Get(hitIdx);
         if (ac && BtlAct_GetCurrentClass(ac) < 2) {
-            int hakaiPct = (dm->chara == 60 || dm->chara == 429 || dm->chara == 600) ? 15 : 12; /* Bills (stock 60 / DBS 429), Champa 600, Toppo 374 */
+            int hakaiPct = (r135_twin(dm->chara) == 60 || r135_twin(dm->chara) == 429 || r135_twin(dm->chara) == 600) ? 15 : 12; /* Bills (stock 60 / DBS 429), Champa 600, Toppo 374 */
             amount = (int)((long long)amount * (100 - hakaiPct) / 100);
         }
     }

@@ -29,11 +29,11 @@ static int ct_r126_testing(void){ct_r126_load();return !Port_Setting("cpu_r133_e
 static void ct_r126_assign(int i){extern int Port_AutoBattlePairPhase(void);int ph;if(i<0||i>=CT_N)return;
  sR126On[i]=sR126Meas[i]=0;ct_r126_fighter_reset(i);if(!Port_Setting("cpu_punish_r126",1)||Port_NetActive()||BattleReplay_IsActive()||Port_TargetHuman(i))return;
  ct_r126_load();sR126On[i]=sR126Verdict>=0;if(!ct_r126_testing())return;
- ph=Port_AutoBattlePairPhase();
+ ph=ct_pair_phase();
  if(ph==1){sR126On[i]=((Port_Team(i)^sR126Flip)&1);sR126PairOn[i]=sR126On[i];sR126PairHave[i]=1;sR126PairOk[i]=0;sR126Meas[i]=1;}
  else if(ph==2&&sR126PairHave[i]){sR126On[i]=!sR126PairOn[i];sR126Meas[i]=1;}
  else sR126PairHave[i]=0;}
-static void ct_r126_finish(int quit){extern int Port_AutoBattlePairPhase(void);int i,j,ph=Port_AutoBattlePairPhase(),n=0,v;long long sum=0;
+static void ct_r126_finish(int quit){extern int Port_AutoBattlePairPhase(void);int i,j,ph=ct_pair_phase(),n=0,v;long long sum=0;
  if(Port_NetActive()||BattleReplay_IsActive())return;
  ct_r126_load();
  if(!quit&&ct_r126_testing()){

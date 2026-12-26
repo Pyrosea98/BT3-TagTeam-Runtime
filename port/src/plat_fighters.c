@@ -115,6 +115,16 @@ int Port_ExtraCount(void) {
 /* Local players (the Experiments tab; setting local_players, 2..4): in a two-player Team Battle or Free-for-All of
    the modes page, controller 3 plays team 1's second member and controller 4 team 2's; the screen is then in
    quarters (src/battle/btl_cam.c). 2: the game's own two. */
+/* Round 143: a diary of the game's own. Over `cap` bytes when first opened in a session, it is kept as name.old and begun again. */
+FILE *Port_LogOpen(const char *name, unsigned cap) {
+    static const char *seen[8]; static int n; int i; long sz; FILE *f; char old[96];
+    for (i = 0; i < n; i++) if (!strcmp(seen[i], name)) return fopen(name, "a");
+    if (n < 8) seen[n++] = name;
+    f = fopen(name, "rb");
+    if (f) { fseek(f, 0, SEEK_END); sz = ftell(f); fclose(f);
+        if (sz < 0 || (unsigned)sz > cap) { snprintf(old, sizeof(old), "%s.old", name); remove(old); rename(name, old); } }
+    return fopen(name, "a");
+}
 #include "mod_coop_native.inc"
 static int sMatchPlayers;
 /* Match selection is transient; never overwrite the saved local setup. */
@@ -1656,7 +1666,7 @@ void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
         p[0xAD] = 0;
     }
     {
-        FILE *lg = fopen("bt3_fusion.log", "a");
+        FILE *lg = Port_LogOpen("bt3_fusion.log", 1u << 20);
         if (lg != NULL) {
             fprintf(lg, "form patch: chara=%d costume=%d targets=%d,%d,%d,%d default=%d\n",
                     chara, costume, p[0x98], p[0x99], p[0x9A], p[0x9B], p[0xAC]);
@@ -1676,7 +1686,7 @@ if (chara == 29 && costume == 4) {
             }
         }
         {
-            FILE *lg = fopen("bt3_fusion.log", "a");
+            FILE *lg = Port_LogOpen("bt3_fusion.log", 1u << 20);
             if (lg != NULL) {
                 fprintf(lg, "costume5: chara=29 costume=%d target0=%d target3=%d default=%d\n",
                         costume, p[0x98], p[0x9B], p[0xAC]);
@@ -2277,10 +2287,13 @@ void Port_DlcAudit(void *cellsv, int count, int mode) {
     FILE *fp;
     int i, j;
 
+    {static unsigned said[16];static int n;unsigned key=(unsigned)mode<<16^(unsigned)count;
+     for(i=0;i<n;i++)if(said[i]==key)return; /* Round 143: once a session each, not at every select (274 MB logged) */
+     if(n<16)said[n++]=key;}
     if (cells == NULL) {
         return;
     }
-    fp = fopen("bt3_dlc.log", "a");
+    fp = Port_LogOpen("bt3_dlc.log", 4u << 20);
     if (fp == NULL) {
         return;
     }
@@ -2315,7 +2328,7 @@ void Port_DlcLog(int base, int candidate, int isForm) {
         seen[count][1] = candidate;
         count++;
     }
-    fp = fopen("bt3_dlc.log", "a");
+    fp = Port_LogOpen("bt3_dlc.log", 4u << 20);
     if (fp == NULL) {
         return;
     }

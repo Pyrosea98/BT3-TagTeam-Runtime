@@ -687,6 +687,20 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 143: la CPU acaba lo que empieza, y retratos con su color
+- **Inicio de pelea:** la CPU ya no lanza una técnica en el primer fotograma, bajo las transformaciones de los rivales. Nunca llegaba a salir y el luchador se quedaba parado unos 5 segundos.
+- **MAX POWER:** cuando el definitivo cuesta la barra entera, la CPU ya no lo dispara a ciegas nada más entrar, no gasta el ki en acercarse si desde ahí llega, y si le falta un poco lo recarga en vez de conformarse con un Blast 2.
+- **Técnicas que se perdían:** una carga de ki aún pulsada anulaba la técnica recién pedida. Ahora se suelta antes.
+- **Aprendizaje:** cuenta cada técnica cuando empieza de verdad, venga del cerebro o de la IA del juego. Antes contaba como fallos las que no llegaban a salir y no veía otras.
+- **Castigos:** si el rival acaba de esquivar uno, la CPU solo intenta los que le llegan con más margen.
+- **Menos esperas:** a mucha distancia reacciona en la mitad de tiempo.
+- **Ultra Instinto:** la esquiva automática no funcionaba en ningún personaje What-If o de la ronda 135 en adelante (Goku Sagas, Goku DEATH BATTLE, Bardock, Yamcha, Trunks del Futuro, Saibai). Ahora esquivan uno de cada cinco golpes, como el Goku con Ultra Instinto del plantel.
+- **IA medida:** cada pelea repetida con los bandos cambiados, 190 parejas: la nueva gana las dos en 23, pierde las dos en 14 y empata en 153. No es peor; la mejora es pequeña y no queda demostrada.
+- **Animaciones:** diez movimientos de personajes añadidos no cabían en la memoria del juego y salían quietos (uno de Gohan SSJ4). Ahora se ajustan solos.
+- **Tirón al acabar la pelea:** los informes y el guardado de lo aprendido se reparten en varios fotogramas.
+- **Registros:** los archivos de registro ya no crecen sin límite; al pasar de su tope se guarda una copia y se empieza de nuevo.
+- **Retratos de los personajes nuevos:** salían en espejo y sin la sombra que pone el juego, que es la que da color al pelo Dios y Blue. Rehechos todos.
+
 ### Ronda 142: Vegeta GT con Super Saiyajin 3 y Goku Black sin poder divino
 - **Vegeta (GT), Trajes 4, 5 y 6 nuevos:** la ropa y las técnicas del Traje 2, con un SSJ3 propio (modelo sano y roto, retrato y miniatura) entre el SSJ2 y el SSJ4, un SSJ4 Full Power por encima (10B; pelaje más encendido y pelo caoba) y sin Ozaru Dorado. El 4 no se fusiona. El 5 se fusiona con los Trajes 1 a 3 de Goku (GT). El 6 tiene el poder del Traje 4 de Goku (GT), de 6.250M en base a 25B en SSJ4 y 50B en Full Power, y solo se fusiona con él. Los Trajes 1 a 3 no cambian.
 - **Fusión en SSJ3:** Goku (GT) y Vegeta (GT) se fusionan también en SSJ3: Gogeta SSJ3 con la danza y Vegetto GT SSJ3 con los Potara.

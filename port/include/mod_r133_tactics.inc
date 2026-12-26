@@ -261,13 +261,13 @@ static void ct_r133_assign(int i){extern int Port_AutoBattlePairPhase(void);int 
  sR133Prev[i]=sR133Due[i]=sR133Late[i]=sR133Next[i]=sR133Grab[i]=sR133La[i]=sR133Down[i]=sR133KdDue[i]=sR133Done[i]=sR133EHp[i]=sR133Said[i]=sR133Save[i]=sR133Mode[i]=sR133Meas[i]=0;
  sR133Mask[i]=Port_NetActive()||BattleReplay_IsActive()||Port_TargetHuman(i)||ct_band(i)<1?0:ct_r133_settings();
  {static int seq=-1;if(ct_l132_worker()&&sL132Seq!=seq){seq=sL132Seq;sR133Loaded=0;ai_r133_ctx_model_reset(&sR133M);ai_r133_ctx_zero(sR133Ctl,(int)sizeof(sR133Ctl));ai_r133_ctx_zero(sR133Tal,(int)sizeof(sR133Tal));}}
- ct_r133_load();ex=Port_Setting("cpu_r133_exam",0);ph=Port_AutoBattlePairPhase();if(ex<1||!ct_r97_tuning()||!ph)return;
+ ct_r133_load();ex=Port_Setting("cpu_r133_exam",0);ph=ct_pair_phase();if(ex<1||!ct_r97_tuning()||!ph)return;
  b=ex>=7?sR133Pair%6+1:ex;sR133Blk=b;k=b==6?31:1<<(b-1);
  if(ph==1){sR133POn[i]=(Port_Team(i)^(sR133Pair/6))&1;sR133POk[i]=0;}
  else sR133POn[i]=!sR133POn[i];
  sR133Mask[i]=sR133POn[i]?k:0;sR133Meas[i]=1;}
 static int ct_r133_variety(int i){int k,n=0,top=0;for(k=1;k<320;k++){n+=sR133Hist[i][k];if(sR133Hist[i][k]>top)top=sR133Hist[i][k];}return n>=10?1000-top*1000/n:500;}
-static void ct_r133_finish(int quit){extern int Port_AutoBattlePairPhase(void);int i,k,ph=Port_AutoBattlePairPhase(),n=0,v;long long sum=0,var=0;
+static void ct_r133_finish(int quit){extern int Port_AutoBattlePairPhase(void);int i,k,ph=ct_pair_phase(),n=0,v;long long sum=0,var=0;
  if(Port_NetActive()||BattleReplay_IsActive())return;
  for(i=0;i<CT_N&&i<BtlChar_GetCount();i++)for(k=0;k<4;k++)if(sR133Try[i][k].at)ct_r133_end(i,&sR133Try[i][k]);
  if(!quit&&ph&&Port_Setting("cpu_r133_exam",0)>0&&ct_r97_tuning()){

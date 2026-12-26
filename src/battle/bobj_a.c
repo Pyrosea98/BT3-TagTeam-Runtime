@@ -384,6 +384,17 @@ static int Port_AnimValidateChannels(BobjAnim *a, u32 size) {
     }
     return 1;
 }
+#include "anim_shrink.h"
+/* Round 143: twelve motions of the added characters (Gohan SSJ4's 0x177 among them) decode to more than a layer
+   holds and were replaced by the standing pose. They are decoded apart and given fewer keys in between. */
+static s32 Port_AnimFit(const void *src, void *buf) {
+    static u8 big[ANIM_SHRINK_MAX + 256];
+    static unsigned short map[ANIM_SHRINK_MAX / 4];
+    s32 size = 0;
+    if (((const u32 *)src)[1] < 16 || ((const u32 *)src)[1] > ANIM_SHRINK_MAX) return 0; /* its packed size: two files hold something else there */
+    Bpe_Decode((void *)src, big, &size);
+    return size == *(const s32 *)src ? (s32)anim_shrink(big, (unsigned)size, (u8 *)buf, BOBJ_WORK_LAYER_SIZE, map) : 0;
+}
 #endif
 
 /* Returns motion `anim` of an object: ids below 0x19E are decompressed into buf, the others (the model's own
@@ -402,6 +413,10 @@ BobjAnim *BtlObjAnim_Load(BobjObj *obj, void *buf, s32 anim, s32 *size) {
 #ifdef PORT
         /* BPE's first word is the decoded size; reject before writing past
            either 48 KiB native animation layer. */
+        if (*(u32 *)motionData > BOBJ_WORK_LAYER_SIZE && *(u32 *)motionData <= ANIM_SHRINK_MAX) { /* Round 143 */
+            *size = Port_AnimFit(motionData, buf);
+            return *size && Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size) ? (BobjAnim *)buf : NULL;
+        }
         if (*(u32 *)motionData < 0x94 ||
             *(u32 *)motionData > BOBJ_WORK_LAYER_SIZE) {
             *size = 0;

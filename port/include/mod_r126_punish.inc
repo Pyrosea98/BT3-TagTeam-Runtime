@@ -11,13 +11,14 @@ static AiR126PunishLearn sR126Ln[4];
 static int sR126Tal[AI_R126_WIN_SLOTS][AI_R126_LEARN_ACTS][10]; /* [0] tries, [1..9] results (8, 9 since round 128) */
 static int sR128St[CT_N],sR128Rec[CT_N],sR128Own0[CT_N]; /* round 128: its attack began, the tick the rival acted again, the action it was in */
 static int sR126Hist[AI_R126_LEARN_ACTS][12];                  /* ticks to the first own hit, by 4 */
+static int sR143Ev[CT_N]; /* round 143: punishes the rival dodged, one off for each that lands */
 static int sR126Util,sR126Cancel,sR126Loaded,sR126Verdict,sR126Flip;
 static AiR126Sprt sR126Ab;
 static int sR126PairHave[CT_N],sR126PairOn[CT_N],sR126PairSc[CT_N],sR126PairOk[CT_N],sR126Meas[CT_N];
 static const char *const kR126Act[AI_R126_ACT_COUNT]={"none","quick hit","short combo","long combo","smash","grab","ki blast","technique","dash and hit","approach","ki charge"};
 static int ct_r126_arch(int i){CtBrain *s=&sCtB[i];return Port_ActorIsGiant(i)?3:(s->trait&CT_TR_ZONER)?2:(s->trait&CT_TR_RELENTLESS)?0:1;}
 static int ct_r126_ok(int i){return i>=0&&i<CT_N&&sR126On[i]&&ct_r110_lv(i)>1&&Port_Setting("cpu_punish_r126",1);}
-static void ct_r126_fighter_reset(int i){if(i<0||i>=CT_N)return;sR126Run[i]=sR126Force[i]=sR126Said[i]=0;ai_r126_zero(&sR126Plan[i],(int)sizeof(sR126Plan[i]));}
+static void ct_r126_fighter_reset(int i){if(i<0||i>=CT_N)return;sR126Run[i]=sR126Force[i]=sR126Said[i]=0;sR143Ev[i]=0;ai_r126_zero(&sR126Plan[i],(int)sizeof(sR126Plan[i]));}
 static void ct_r126_fill(int i,BtlActJChr *c,int rem,AiR126PunishIn *in){CtBrain *s=&sCtB[i];BtlActJGauge *g=BtlMember_GetActiveGauge(c);int k,ap=(int)(s->closing*256.0f);
  ai_r126_zero(in,(int)sizeof(*in));in->enabled=1;in->win_kind=s->winKind;in->rem_ticks=rem;in->dist_q8=(int)(s->d*256.0f);
  in->approach_speed_q8=ai_r126_clamp(ap,256,1024);in->own_ki=g?ct_read(g,12):0;in->own_ki_max=100000;
@@ -26,12 +27,16 @@ static void ct_r126_fill(int i,BtlActJChr *c,int rem,AiR126PunishIn *in){CtBrain
  in->own_hp_pct=s->hpPct;in->rival_hp_pct=s->eHpPct;in->rival_guarding=ct_is_guard_act((uint16_t)s->eAct)?1:0;in->rival_back=s->backSeen?1:0;
  in->rival_in_air=(s->eAct==0xD5||s->eAct==0xD6||s->eAct==0xDF)?1:0;in->rival_on_ground=(ct_is_down(s->eAct)&&!(s->eAct>=0xE1&&s->eAct<=0xE5))?1:0; /* getting up: standing by the time it lands */
  in->step=ct_r110_lv(i);in->arch=ct_r126_arch(i);}
+/* Round 143 (392 punishes logged: 64 dodged, the first cause of failure, nearly all begun with 0 to 2 ticks to spare):
+   a rival that has just dodged one is given only those with more time to spare, 2 ticks a dodge, up to 6; one that
+   lands takes a step back. Setting cpu_punish_margin (1). */
+static int ct_r143_evaded(int i){int n=sR143Ev[i];return Port_Setting("cpu_punish_margin",1)&&ct_r143_on(i)?(n>3?6:n*2):0;}
 /* A window opened: 1 = a punish is on its way. */
 static int ct_r126_sched(int i,BtlActJChr *c,BtlActJMember *m){CtBrain *s=&sCtB[i];AiR126PunishIn in;AiR126PunishOut out;int miss=0,delay,roll,now=ct_now(),k=s->winNew,w;
  if(m->chara==277)return 0; /* Raichi never attacks */
  delay=ct_reaction_delay(i,&miss);delay=ct_r110_delay(i,k==3?AI_R110_REACT_RUSH_HSM:AI_R110_REACT_Z_COUNTER,delay,&miss);if(k==2&&delay<12)delay=12;
  if(miss){s->punishCd=now+ct_jit(i,0x9A2u,20);return 0;}
- ct_r126_fill(i,c,s->winClose-now-delay,&in);
+ ct_r126_fill(i,c,s->winClose-now-delay-ct_r143_evaded(i),&in);
  roll=ct_rand(i,0x1261u+(unsigned)k,100);if(s->trait&CT_TR_COUNTER)roll-=12;if(ct_r110_lv(i)>=3&&s->hpPct<50)roll-=5;if(ct_md(i)||(r135_mech(m->chara)==425&&Port_ActorEgo(i)>=80))roll=0;
  ai_r126_punish_pick(&in,&sR126Ln[in.arch],roll,&out);sR126Force[i]=0;
  /* A foe charging ki, guard-crashed or dropped out of its form: a technique (about 46 ticks to fire in the logs, longer
@@ -63,7 +68,7 @@ static void ct_r126_begin(int i,int act,int est){CtBrain *s=&sCtB[i];BtlActJChr 
 static int ct_punish_char(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,int kind);
 /* The reaction is due (window kind already checked open and the fighter idle). */
 static void ct_r126_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){CtBrain *s=&sCtB[i];AiR126PunishIn in;AiR126PunishOut next,plan=sR126Plan[i];AiR126RecheckRes rr;int now=ct_now(),atk;
- ct_r126_fill(i,c,s->winClose-now,&in);atk=ct_melee_act(s->eAct)||(BtlAct_IsTechniqueId(s->eAct)&&s->winKind!=AI_R118_PW_CHARGE);
+ ct_r126_fill(i,c,s->winClose-now-ct_r143_evaded(i),&in);atk=ct_melee_act(s->eAct)||(BtlAct_IsTechniqueId(s->eAct)&&s->winKind!=AI_R118_PW_CHARGE);
  if(!atk&&ct_punish_char(c,i,g,m,s->winKind)){ct_r126_begin(i,AI_R126_ACT_TECH,AI_R126_ACT_TBL[AI_R126_ACT_TECH].startup_ticks);s->punishCd=now+ct_jit(i,0x9A3u,45);return;}
  if(sR126Force[i]&&!atk){next=plan;rr=AI_R126_RECHECK_KEEP;}
  else rr=ai_r126_punish_recheck(&plan,&in,&sR126Ln[in.arch],0,atk,0,&next);
@@ -83,7 +88,7 @@ static void ct_r126_tick(int i,BtlActJChr *c){AiR126EvalIn ev;AiR126EvalRes r;Bt
  drop=sR126Last[i]-eg->health;sR126Last[i]=eg->health;
  if(drop>0){who=Port_R111LastHitBy(t,ct_now());if(who==i)sR126Own[i]=1;else if(who>=0)sR126Ally[i]=1;else if((long long)drop*400>=mx)sR126Own[i]=1;} /* unseen by the hook (beams): from 0.25 % up, so a form's own drain does not count */
  if(!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c))sR126El[i]++; /* a cinematic does not use up the time */
- if(ct_melee_act(own)||BtlAct_IsAttackId(own)||BtlAct_IsTechniqueId(own)||(act==AI_R126_ACT_DASH_HIT&&(own==0x34||ct_flying(own)))
+ if(ct_melee_act(own)||own==0x44||BtlAct_IsAttackId(own)||BtlAct_IsTechniqueId(own)||(act==AI_R126_ACT_DASH_HIT&&(own==0x34||ct_flying(own)))
    ||(act==AI_R126_ACT_KI_BLAST&&own!=sR128Own0[i]&&own>15&&!ct_in_hitstun(own)))sR128St[i]=1;
  if(!sR128Rec[i]&&sR126El[i]>1&&(ct_is_guard_act((uint16_t)ea)||ct_is_evasive(ea)||ct_melee_act(ea)))sR128Rec[i]=sR126El[i];
  ai_r126_zero(&ev,(int)sizeof(ev));ev.act=act;ev.est_impact_ticks=est;ev.elapsed_ticks=sR126El[i];ev.dist_q8=(int)(sCtB[i].d*256.0f);ev.self_actor=i;
@@ -98,6 +103,7 @@ static void ct_r126_tick(int i,BtlActJChr *c){AiR126EvalIn ev;AiR126EvalRes r;Bt
   else if(r==AI_R126_EVAL_LATE&&k==AI_R128_MISS_WHIFF)r=AI_R126_EVAL_WHIFF;}
  sR126Run[i]=0;w=ai_r126_clamp(sR126Win[i],0,AI_R126_WIN_SLOTS-1);ok=r==AI_R126_EVAL_OWN_HIT;
  ai_r126_learn_update(&sR126Ln[ct_r126_arch(i)],w,act,r);sR126Tal[w][act][0]++;sR126Tal[w][act][(int)r]++;
+ if(ok){if(sR143Ev[i])sR143Ev[i]--;}else if(r==AI_R126_EVAL_EVADED&&sR143Ev[i]<3)sR143Ev[i]++; /* Round 143 */
  if(ok){sR126Hist[act][ai_r126_clamp(sR126El[i]/4,0,11)]++;}
  sR111A[i][11]++;if(ok)sR111A[i][12]++;if(w==8){sR111A[i][26]++;if(ok)sR111A[i][27]++;}if(w>=9&&w<=13){sR111A[i][28]++;if(ok)sR111A[i][29]++;}
  ai_r110_on_obstruct_result(&sR110L[i],ok);

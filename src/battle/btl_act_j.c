@@ -1101,6 +1101,9 @@ s32 BtlAct_CanUseTechnique(BtlActJChr *chr, s32 slot) {
     if ((u32)(slot - 2) >= 3) {
         return 0;
     }
+#ifdef PORT
+    {extern int Port_TechOpening(int);if(Port_TechOpening(chr->player))return 0;} /* Round 143 */
+#endif
     if (BtlChar_TestMemberUnk70(chr)) {
         return 0;
     }

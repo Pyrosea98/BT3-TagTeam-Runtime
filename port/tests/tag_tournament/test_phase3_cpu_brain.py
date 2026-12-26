@@ -374,7 +374,7 @@ int main(void) {
       acts[3] = 200; assert(ct_r29_super_ok(0, 0)); armor[0][3] = 0; acts[3] = 11;
       /* H: the end-of-fight report at the KO (state 4), where the brain no longer ticks */
       setup(2); for (t = 0; t < 10; t++) { frame = 38000 + t; Port_CpuTacticsTick(); } assert(sR28Started && !sR28Reported);
-      state = 4; Port_CpuTacticsTick(); assert(sR28Reported); state = 3;
+      state = 4; Port_CpuTacticsTick(); assert(!sR28Reported && sR143End == 1); /* round 143: one step a frame */ for (t = 0; t < 11; t++) Port_CpuTacticsTick(); assert(sR28Reported); state = 3;
       /* I: a transformation holds only the rivals near it or fighting it */
       setup(4); pos[0][0] = 0; pos[1][0] = 20; pos[2][0] = 200; pos[3][0] = 300; gPortTarget[2] = 1; gPortTarget[3] = 2; gPortTarget[1] = 2;
       assert(Port_FormFreezeWants(1, 0) && !Port_FormFreezeWants(2, 0) && !Port_FormFreezeWants(3, 0));
