@@ -2,6 +2,7 @@
    wheel on the screen is that one, fed from here. Off with the option "saitama_shaggy_mechanics" as the other guests,
    and in netplay and replays. */
 static int sR149Act[EXH_N];
+static int sR151Regen = 100; /* round 151: how hard he regenerates, % (option "r149_regen", 0-200) */
 static MechR124Wheel sR149W[EXH_N]; /* only what the screen, the sound and the flash need */
 static int r149_is(int c) { return !Port_IsBeta25() && kak_wheel(c); }
 static void r149_reset(int i) { mech_r149_reset(&sR149[i]); sR149In[i] = 0; sR149Act[i] = -1; mech_r124_wheel_reset(&sR149W[i], MECH_R124_KIND_SAITAMA); }
@@ -31,7 +32,7 @@ static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m) {
     long long own;
     int a, lesson = -1, snd, fx;
     if (!r149_is(m->chara)) { if (sR149In[i]) r149_reset(i); return; }
-    if (!sR149In[i]) { mech_r149_soft = Port_Setting("r149_step", 3); r149_reset(i); sR149In[i] = 1; battle_log("WHEEL149-IN actor=%d costume=%d", i, m->costume); }
+    if (!sR149In[i]) { mech_r149_soft = Port_Setting("r149_step", 3); sR151Regen = Port_Setting("r149_regen", 100); r149_reset(i); sR149In[i] = 1; battle_log("WHEEL149-IN actor=%d costume=%d", i, m->costume); }
     if (!g || g->health <= 0 || BtlChar_IsFrozen(c) || ChrCam_IsCutActive(c)) return;
     own = Port_CharaPowerValue(m->chara, m->costume);
     a = BtlAct_GetCurrent(c);
@@ -43,14 +44,14 @@ static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m) {
     }
     if (mech_r149_tick(s, own, &lesson)) {
         long long riv = r120_rival_power(i);
-        int mx = *(int *)((unsigned char *)g + 4), before = g->health, heal = mech_r149_heal_pct(s->turns);
+        int mx = *(int *)((unsigned char *)g + 4), before = g->health, heal = mech_r149_mend(s, before, mx, sR151Regen);
         mech_r124_wheel_turn(w);
-        w->pending_heal_pm = 0; w->last_heal_pm = heal * 10; w->turns = s->turns;
-        g->health += (int)((long long)mx * heal / 100);
-        if (g->health > mx) g->health = mx;
-        battle_log("WHEEL149-TURN actor=%d turns=%d learnt=%s level=%d vs_rival=%d%% hp=%d->%d", i, s->turns, lesson < 0 ? "-" : nm[lesson],
-                   lesson < 0 ? 0 : s->known[lesson], mech_r123_vs_rival_pct(Port_ActorEffectivePower(i), riv), before, g->health);
+        w->pending_heal_pm = 0; w->last_heal_pm = mx > 0 ? (int)((long long)(heal + s->owed) * 1000 / mx) : 0; w->turns = s->turns;
+        g->health += heal;
+        battle_log("WHEEL149-TURN actor=%d turns=%d learnt=%s level=%d vs_rival=%d%% hp=%d->%d owed=%d", i, s->turns, lesson < 0 ? "-" : nm[lesson],
+                   lesson < 0 ? 0 : s->known[lesson], mech_r123_vs_rival_pct(Port_ActorEffectivePower(i), riv), before, g->health, s->owed);
     }
+    g->health += mech_r149_regen(s, g->health, *(int *)((unsigned char *)g + 4), sR151Regen); /* round 151 */
     w->fill_pm = mech_r124_clamp(s->fill, 0, 999);
     mech_r124_wheel_tick(w, 1, 1);
     snd = mech_r124_wheel_pop_snd(w); fx = mech_r124_wheel_pop_fx(w);

@@ -69,6 +69,18 @@ int main(void) {
     { MechR149 z; int b; mech_r149_reset(&z); b = mech_r149_pack(&z); CK((b & 0xFFFFFF) == 0 && !(b >> 24 & 1) && (b >> 25 & 1), "panel, fresh");
       z.known[3] = 2; z.fed[4] = 5; z.taught = 3; z.angle = 90 * 256; z.saved = 1; z.techCd = 9; b = mech_r149_pack(&z);
       CK((b >> 6 & 3) == 2 && (b >> 10 & 7) == 4 && (b >> 13 & 7) == 5 && (b >> 16 & 255) == 64 && (b >> 24 & 3) == 1, "panel, packed"); }
+    { int h, g, t; /* round 151: the regeneration */
+      mech_r149_reset(&s); CK(mech_r149_regen(&s, 100, 30000, 100) == 0 && mech_r149_mend(&s, 100, 30000, 100) == 0, "nothing before he adapts");
+      s.turns = 1; h = 10000; g = mech_r149_mend(&s, h, 30000, 100); CK(g == 2333 && g + s.owed == 7000, "35 %% of what he lost, a third at once");
+      for (h += g, t = 0; t < 90; t++) { s.calm = 0; h += mech_r149_regen(&s, h, 30000, 100); }
+      CK(h == 17000 && s.owed == 0, "the rest in three seconds, blows or not");
+      s.turns = 9; g = mech_r149_mend(&s, 10000, 30000, 100); CK(g + s.owed == 11000, "55 %% at the most");
+      g = mech_r149_mend(&s, 30000, 30000, 100); CK(g == 0 && s.owed == 0, "never past his health");
+      CK(mech_r149_mend(&s, 0, 30000, 100) == 0 && mech_r149_regen(&s, 0, 30000, 100) == 0, "the fallen stay down");
+      mech_r149_reset(&s); s.turns = 8; for (h = 20000, t = 0; t < 120 + 300; t++) h += mech_r149_regen(&s, h, 30000, 100);
+      CK(h == 20000 + 300 * 13, "ten calm seconds at the eighth turn: 13 %%");
+      mech_r149_hit(&s, 0, 100, 100); CK(s.calm == 0 && mech_r149_regen(&s, 20000, 30000, 100) == 0, "a blow stops it");
+      g = mech_r149_mend(&s, 2000000000, 2100000000, 200); CK(g > 0 && s.owed > 0 && g + s.owed <= 100000000, "big bars"); }
     mech_r149_soft = 3; mech_r149_reset(&s); CK(s.wait == 480 && mech_r149_avoid(0, 3) == 45 && mech_r149_avoid(4, 3) == 40 && mech_r149_heal_pct(1) == 4 && mech_r149_heal_pct(9) == 2, "the step he comes with");
     if (!bad) puts("PASS 149E the wheel turns with what he learns");
     printf(bad ? "FAIL r149 %d\n" : "r149 ok %d\n", bad);

@@ -8,7 +8,10 @@
    - His power is a share of the strongest rival that has hit him, worked out again at each turn and never lower:
      30, 45, 60, 72, 84, 94, 102, 108, 115 %. It stops at 80 times his own; past the eighth turn each one doubles
      that limit, never above 115 % of the rival.
-   - Each turn heals: 10, 8, 6, 5 %, then 3 %. Turn 4: his blows go through half the guard. Turn 6: his ultimate cuts
+   - Each turn heals: 10, 8, 6, 5 %, then 3 % of his whole health at the least; since round 151, 35 to 55 % of all he has
+     lost if that is more: a third at once, the rest in three seconds. Once he has adapted he also mends by himself
+     after four seconds without a blow, faster with each turn.
+     Turn 4: his blows go through half the guard. Turn 6: his ultimate cuts
      through what the rival resists. Turn 8: the wheel stays alight. Once a fight, a mortal blow of a kind he already
      knows leaves him standing. */
 #ifndef MECH_R149_H
@@ -28,6 +31,7 @@ typedef struct {
     int known[MECH_R149_KINDS], fed[MECH_R149_KINDS];
     long long ref, power; /* the strongest that has hit him; what he fights with (0: his own) */
     int angle;            /* the wheel over his head, 1/256 of a degree */
+    int owed, dose, calm; /* round 151: health still to come from the last turn, each tick's share, ticks without a blow */
 } MechR149;
 
 /* How hard he is, measured in fights without a screen (4 steps; 0 as first planned, where
@@ -54,8 +58,33 @@ static inline int mech_r149_heal_pct(int turn) {
 static inline void mech_r149_reset(MechR149 *s) {
     int k;
     s->turns = s->fill = s->sec = s->techCd = s->saved = s->awake = 0;
-    s->lastKind = s->taught = -1; s->wait = mech_r149_wait(0); s->ref = s->power = 0; s->angle = 0;
+    s->lastKind = s->taught = -1; s->wait = mech_r149_wait(0); s->ref = s->power = 0; s->angle = 0; s->owed = s->dose = s->calm = 0;
     for (k = 0; k < MECH_R149_KINDS; k++) s->known[k] = s->fed[k] = 0;
+}
+/* Round 151: the wheel has turned (count it first). What he recovers at once; the rest comes with mech_r149_regen.
+   'force': 0-200 %, the option "r149_regen". */
+#define MECH_R149_MEND (3 * MECH_R149_HZ)
+#define MECH_R149_CALM (4 * MECH_R149_HZ)
+static inline int mech_r149_mend_pct(int turn) { return turn < 1 ? 0 : turn > 5 ? 55 : 30 + 5 * turn; }
+static inline int mech_r149_mend(MechR149 *s, int health, int max, int force) {
+    long long lost = max > health ? (long long)max - health : 0, h, least = (long long)max * mech_r149_heal_pct(s->turns) / 100;
+    if (health <= 0 || max <= 0) return 0;
+    force = force < 0 ? 0 : force > 200 ? 200 : force;
+    h = lost * mech_r149_mend_pct(s->turns) / 100 * force / 100;
+    if (h < least) h = least;
+    if (h > lost) h = lost;
+    s->owed = (int)(h - h / 3); s->dose = s->owed / MECH_R149_MEND + 1;
+    return (int)(h / 3);
+}
+/* one tick: the health he gets back now */
+static inline int mech_r149_regen(MechR149 *s, int health, int max, int force) {
+    int h = 0;
+    if (health <= 0 || max <= 0) return 0;
+    if (s->owed > 0) { h = s->owed < s->dose ? s->owed : s->dose; s->owed -= h; }
+    if (s->calm < MECH_R149_CALM) s->calm++;
+    else if (s->turns > 0 && force > 0) /* 0.6 % a second after the first turn, 1.3 % from the eighth on */
+        h += (int)((long long)max * (5 + (s->turns > 8 ? 8 : s->turns)) * (force > 200 ? 200 : force) / 100 / (1000 * MECH_R149_HZ));
+    return h > max - health ? (max > health ? max - health : 0) : h;
 }
 /* the most he can reach now */
 static inline long long mech_r149_ceil(const MechR149 *s, long long own) {
@@ -76,6 +105,7 @@ static inline long long mech_r149_power(const MechR149 *s, long long own) { retu
 static inline void mech_r149_hit(MechR149 *s, int kind, long long own, long long rival) {
     int add;
     if (kind < 0 || kind >= MECH_R149_KINDS) return;
+    s->calm = 0;
     if (rival > s->ref) s->ref = rival;
     if (!s->awake) { s->awake = 1; mech_r149_measure(s, own); }
     add = s->fed[kind] ? MECH_R149_AGAIN_PM : MECH_R149_NEW_PM;

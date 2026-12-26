@@ -687,6 +687,12 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 151: regeneración del invitado con rueda
+- **Al adaptarse:** recupera del 35 % (primer giro) al 55 % (quinto en adelante) de toda la vida que ha perdido, un tercio al momento y el resto en tres segundos aunque le sigan pegando. Antes curaba solo del 4 al 2 % de su vida.
+- **Entre golpes:** desde su primera adaptación, tras cuatro segundos sin recibir daño se regenera solo, del 0,6 al 1,3 % por segundo según los giros.
+- **Cómo ganarle:** golpear seguido corta esa segunda curación; un final fuerte antes de que gire la rueda, la primera.
+- **Opción:** `r149_regen` (100 de serie; 0 deja la cura anterior, 200 el doble).
+
 ### Ronda 150: caras, cuellos y trajes
 - **Cara y cuerpo:** las cabezas y cuerpos de los trajes nuevos usan la misma sombra y el mismo tono de piel, sanos y rotos. Antes la cara salía de otro color que el cuello en Goku, Vegeta, Gohan, Broly y muchos más.
 - **Uniforme de Sadala:** azul rey, peto blanco, tirantes amarillos, faja lila y guantes y botas marrones, como en la serie. Lo llevan Vegeta (Kakumei) Trajes 1 y 2, Broly (Kakumei) Traje 3, el Rey Sadala Traje 2 y Cabba en su azul.
