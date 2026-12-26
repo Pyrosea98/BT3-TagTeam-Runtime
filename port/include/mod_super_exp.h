@@ -5,6 +5,7 @@
 
 #include "mod_r26_roster.h"
 #include "mod_r135_roster.h"
+#include "mod_kakumei.h"
 #define SX_FIRST_ID 523
 #define SX_LAST_ID  619
 #define SX_COUNT    (SX_LAST_ID - SX_FIRST_ID + 1) /* 97: tokens SX_R() span 129..225 */
@@ -338,6 +339,7 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         int up = 0;
         for (j = 0; o && j < 4; j++) if (o->to[j] != 255) {
             d[j] = o->down[j]; c[j] = !d[j]; s[j] = (unsigned char)(d[j] ? 1 : up++ ? 2 : 1);
+            if (kak_ego_instinct(source, costume)) c[j] = 0; /* round 145: he masters both, the change costs nothing */
         }
         sx_set_slots(p, o ? o->to : none, c, d, s, up ? 0 : 255);
         return;

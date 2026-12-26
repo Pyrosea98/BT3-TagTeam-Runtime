@@ -36,7 +36,7 @@ static const MultiverseCharInfo kMultiverseChars[MT_COUNT] = {
     { 462,  23,  23, 6, "Piccolo (U.16/18)",               "8MM",    270000,  90000, 100000, 6,  -1 },
     /* Uub U.18 */
     { 463,  64,  64, 4, "Uub (U.18)",                      "1MM",    200000,  85000, 100000, 6,  -1 },
-    { 464,  65,  64, 4, "Uub (U.18) Kaioken Trascendental","100MM",  440000, 100000, 100000, 7, 463 },
+    { 464,  65,  64, 4, "Uub (U.18) Máximo Kaioken",       "100MM",  440000, 100000, 100000, 7, 463 },
     /* Pan U.18 & U.16 */
     { 465,  63,  63, 3, "Pan (U.18)",                      "15M",    120000,  60000, 100000, 5,  -1 },
     { 466, 157,  63, 2, "Pan (U.18) Super Saiyajin",       "750M",   195000,  80000, 100000, 6, 465 },
@@ -188,8 +188,8 @@ static inline void mt_patch_forms(int source, int costume, unsigned char *p) {
     case 460: { const unsigned char t[4]={MT_R(461),255,MT_R(459),MT_R(457)},c[4]={1,0,0,0},d[4]={0,0,1,1},s[4]={2,0,1,1}; mt_set_slots(p,t,c,d,s,0); break; }
     case 461: { const unsigned char t[4]={255,255,MT_R(460),MT_R(457)},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; mt_set_slots(p,t,c,d,s,255); break; }
     /* Uub U.18 */
-    case 463: { const unsigned char t[4]={MT_R(464),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={2,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
-    case 464: { const unsigned char t[4]={255,255,255,MT_R(463)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }
+    case 463: { const unsigned char t[4]={MT_R(464),(unsigned char)r26_token(463, 807),255,255},c[4]={1,1,0,0},d[4]={0,0,0,0},s[4]={2,3,0,0}; /* round 145: + Kaioken Trascendido (807) */ mt_set_slots(p,t,c,d,s,0); break; }
+    case 464: { const unsigned char t[4]={(unsigned char)r26_token(464, 807),255,255,MT_R(463)},c[4]={1,0,0,0},d[4]={0,0,0,1},s[4]={2,0,0,1}; mt_set_slots(p,t,c,d,s,0); break; }
     /* Pan U.18 / U.16 */
     case 465: { const unsigned char t[4]={MT_R(466),255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; mt_set_slots(p,t,c,d,s,0); break; }
     case 466: { const unsigned char t[4]={255,255,255,MT_R(465)},c[4]={0,0,0,0},d[4]={0,0,0,1},s[4]={0,0,0,1}; mt_set_slots(p,t,c,d,s,255); break; }

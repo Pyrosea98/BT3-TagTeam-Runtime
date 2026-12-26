@@ -138,6 +138,10 @@ static const R26FormLink kR26FormLinks[] = {
     { 733, 227, 236 },
     { 733, 228, 240 },
     { 733, 229, 122 },
+    { 463, 226, 807 }, /* round 145: Uub (U.18) Kaioken Trascendido */
+    { 464, 226, 807 },
+    { 807, 226, 464 },
+    { 807, 227, 463 },
     { 0, 0, 0 } /* end */
 };
 static inline int r26_resolve(int source, int target) {

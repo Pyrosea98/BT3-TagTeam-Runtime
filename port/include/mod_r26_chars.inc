@@ -184,7 +184,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 804, 95, 1, "Freezer (U.8) 5a Forma", "1.5MM", 213000, 90000, 100000, 6, 728 },
     { 0 }, /* 805: free */
     { 806, 86, 3, "Cold = Ginyu (U.8)", "150M", 160000, 80000, 100000, 6, -1 },
-    { 0 }, /* 807: free */
+    { 807, 64, 4, "Uub (U.18) Kaioken Trascendido", "200MM", 500000, 100000, 100000, 7, 463 }, /* round 145 (by hand): DB Multiverse, chapter 82 */
     { 808, 58, 3, "Merus (Mortal)", "300.000B", 1100000, 100000, 100000, 7, -1 },
     { 809, 102, 4, "Videl (U.9)", "20M", 129000, 75000, 100000, 5, -1 },
     { 810, 89, 4, "Abuelo Gohan (U.9)", "10M", 114000, 65000, 100000, 5, -1 },

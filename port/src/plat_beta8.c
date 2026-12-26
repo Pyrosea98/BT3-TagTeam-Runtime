@@ -440,6 +440,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     if (chara == 727) { chara = 96; costume = 0; }
     else if (chara == 736) { chara = 459; costume = 0; } /* round 49g: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (U.18) SSJ2 (459): model, animations and attacks, closest to Vegeta (Fin) */
     else if (chara == 749) { if (kind == 0) return 0x43000000 | (30952 + (damaged ? 6000 : 0)); chara = 38; costume = 1; } /* round 142: his SSJ4 Full Power: the moves of the SSJ4 */
+    else if (chara == 807) { if (kind == 0) return 0x43000000 | (30954 + (costume & 3) + (damaged ? 6000 : 0)); chara = 464; } /* round 145: Uub (U.18) Kaioken Trascendido: his own four bodies, the moves of his Maximo Kaioken */
     else if (chara == 733) { if (kind == 0) return 0x43000000 | (30950 + (damaged ? 6000 : 0)); chara = 236; costume = 1; } /* round 142: Vegeta (GT) SSJ3: his own body, the moves of his SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
     else if (chara == 793) { chara = 93; costume = 0; }
@@ -881,6 +882,7 @@ if(Port_IsBeta25()){
  else if(chara==728){chara=91;costume=0;}else if(chara==793){chara=93;costume=0;} /* round 29c */
  if(chara==736){chara=459;costume=0;} /* round 49g: Vegeta SSJ2 Principe de la Destruccion = Vegeta (U.18) SSJ2 */
  if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume)||r142_is_vgt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
+ if(chara==807)return (int)(0x43000000u|(30958u+(unsigned)(costume&3))); /* round 145: Uub (U.18) Kaioken Trascendido */
  if(chara==749)return (int)(0x43000000u|30953u);
  if(chara==733)return (int)(0x43000000u|30951u); /* round 142: Vegeta (GT) SSJ3 */
  /* Round 122: the guests 825..827 have no portrait of their own in their mods; a missing packed portrait made the
@@ -1361,7 +1363,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int f_goku[]={451,455,452,453,454,456};
         static const int f_veg[]={457,458,459,460,461};
         static const int f_pic[]={462};
-        static const int f_uub[]={463,464};
+        static const int f_uub[]={463,464,807}; /* round 145: + Kaioken Trascendido */
         static const int f_pan18[]={465,466};
         static const int f_pan16[]={467,468};
         static const int f_vid[]={469};
@@ -1388,7 +1390,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int f_gast[]={522};
         switch (id) {
         case 451: src=f_goku; n=6; break; case 457: src=f_veg; n=5; break;
-        case 462: src=f_pic; n=1; break;  case 463: src=f_uub; n=2; break;
+        case 462: src=f_pic; n=1; break;  case 463: src=f_uub; n=3; break;
         case 465: src=f_pan18; n=2; break;case 467: src=f_pan16; n=2; break;
         case 469: src=f_vid; n=1; break;  case 470: src=f_vegetto; n=4; break;
         case 474: src=f_gohan; n=4; break;case 478: src=f_bra; n=3; break;case 481: src=f_mbra; n=1; break;
@@ -3162,6 +3164,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
  if(chara==122&&costume==5)return es?"GT experimentado, SSJ3 y SSJ4 Full Power - Fusion con Goku GT T4":"Seasoned GT, SSJ3 and SSJ4 Full Power - Fuses with Goku GT Costume 4";
  if(chara==R135_ID_GOKU_BLACK_WHAT_IF&&costume>=0&&costume<8){static const char*const e[8]={"Zenkai normal - Estado Kaioken hasta x20","Zenkai Potenciado - Estado Kaioken hasta x20","Sin poder divino - Zenkai normal","Sin poder divino - Zenkai Potenciado","Black del manga - Sin SSJ4 ni Kaioken","Enmascarado - Sin poder divino - Zenkai normal","Ropa de Zamasu - Sin poder divino - Zenkai normal","Dogi roto - Sin SSJ4 ni Kaioken"},
   *const n[8]={"Normal Zenkai - Kaioken State up to x20","Enhanced Zenkai - Kaioken State up to x20","No divine power - Normal Zenkai","No divine power - Enhanced Zenkai","Manga Black - No SSJ4, no Kaioken","Masked - No divine power - Normal Zenkai","Zamasu's clothes - No divine power - Normal Zenkai","Torn gi - No SSJ4, no Kaioken"};return es?e[costume]:n[costume];}
+ {const char*kl=kak_label(chara,costume,es);if(kl)return kl;} /* round 145 */
  {extern int Port_KaiokenCap(int,int);int kk=Port_KaiokenCap(chara,costume);if(kk>0){static char b[80];
    if(gogeta)snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d - Fusion: Gogeta":"Kaioken State up to x%d - Fusion: Gogeta",kk);
    else snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d":"Kaioken State up to x%d",kk);return b;}

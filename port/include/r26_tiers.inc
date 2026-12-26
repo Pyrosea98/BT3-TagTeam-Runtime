@@ -2,6 +2,7 @@
 if(chara>=624&&chara<=824){switch(chara){
 case 813:*family=257;*tier=2;return;
 case 749:*family=19;*tier=5;return;
+case 807:*family=242;*tier=2;return; /* round 145: Uub (U.18) Kaioken Trascendido */
 case 733:*family=19;*tier=3;return; /* round 142 */
 case 736:*family=5;*tier=3;return;
 case 821:*family=272;*tier=0;return;

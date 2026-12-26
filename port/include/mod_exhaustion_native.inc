@@ -557,7 +557,7 @@ int Port_KaiokenCap(int chara, int costume) {
     case 809: return 30;                                             /* Videl (U.9): x30 */
     case 811: return Port_IsBeta25() ? 0 : 20;                       /* Trunks (U.9): learned Kaioken, x20 */
     case 344: return Port_IsBeta25() ? 0 : 20;                       /* round 137: Goku (Super) Blue: x20 without leaving the Blue */
-    case 463: return 100;                                            /* Uub (U.18): round 49 x100 (his form is the Trascendental) */
+    case 463: return 50;                                             /* Uub (U.18): round 145: x2..x50 (Maximo Kaioken 464 covers x50..x100, Trascendido 807 up to x200) */
     case 167: return Port_IsBeta25() ? 0 : 10;                       /* Piccolo What If Kaio-Ken: x10 */
     case 23:  return (!Port_IsBeta25() && costume >= 3) ? 20 : 0;    /* Piccolo (Fin) Trajes 4..6: x20 */
     case 7: case 8: case 233: return (!Port_IsBeta25() && costume == 3) ? 20 : 0; /* round 49: Goku GT Traje 4: base, SSJ and SSJ4 Full Power */
@@ -604,7 +604,7 @@ static long long kk_rival_power(int actor) {
    Tenshinhan, Yamcha, Chaoz): x2 / x3 / x4 / x5 / x10. Goku Blue Kaioken: x10 / x20. */
 static int sKfStep[EXH_N], sKfNext[EXH_N], sKfChara[EXH_N] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int kk_form_range(int chara, int costume, const int **steps, int *n) {
-    static const int s4[] = {4}, s20[] = {20}, s2030[] = {20, 30}, s1020[] = {10, 20}, sBlue[] = {2, 3, 4, 5, 10, 20}, sMax[] = {100, 150, 200}; /* Round 77: remove x11..x19 */
+    static const int s4[] = {4}, s20[] = {20}, s2030[] = {20, 30}, s1020[] = {10, 20}, sBlue[] = {2, 3, 4, 5, 10, 20}, sTras[] = {120, 150, 200}; /* Round 77: remove x11..x19 */
     static const int s3050[] = {30, 40, 50}, s60100[] = {60, 70, 80, 90, 100}, s50100[] = {50, 60, 70, 80, 90, 100};
     extern const char *Port_CharaName(int);
     const char *nm;
@@ -637,7 +637,8 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
     case 232: if (costume == 4) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s2030; *n = 2; nom = 20; } break; /* Round 77 */
     case 397: if (costume == 3) { *steps = s60100; *n = 5; nom = 60; } else if (costume == 2) { *steps = s3050; *n = 3; nom = 30; } else { *steps = s20; *n = 1; nom = 20; } break; /* Round 77 */
     case 455: *steps = s50100; *n = 6; nom = 100; break; /* Round 76: Goku (U.18) Maximo Kaioken x50..x100, capped at x100 */
-    case 464: *steps = sMax; *n = 3; nom = 100; break; /* Uub (U.18) unchanged */
+    case 464: *steps = s50100; *n = 6; nom = 100; break; /* round 145: Uub (U.18) Maximo Kaioken x50..x100 */
+    case 807: *steps = sTras; *n = 3; nom = 200; break; /* round 145: Uub (U.18) Kaioken Trascendido: x120, x150 (under 75% health), x200 (under 40%) */
     case 557: case 559: *steps = s50100; *n = 6; nom = 50; break; /* Krillin / Tenshinhan (U.9) Traje 6: Trascendental x50..x100 */
     /* Round 49: Goku Blue Kaioken is Blue x2 (its power) and climbs the Kaioken over the Blue up to x20. */
     case 198: case 363: *steps = sBlue; *n = 6; nom = 2; break; /* Round 77: remove x11..x19 */
@@ -652,6 +653,7 @@ static int kk_form_range(int chara, int costume, const int **steps, int *n) {
 }
 /* Round 49: the health (%) under which a form's step opens (101: always open). */
 static int kk_form_gate(int chara, int mult) {
+    if (chara == 807) return mult >= 200 ? 40 : mult >= 150 ? 75 : 101; /* round 145 */
     if (mult >= 200) return 25;
     if (mult >= 150) return 50;
     if (mult == 30) return 35;
@@ -697,7 +699,7 @@ static void kk_form_tick(int actor, int cid, BtlActJGauge *g, BtlActJMember *m, 
     sKfLastMult[actor] = st[sKfStep[actor]];
     { /* round 38/49: the steps over the form's own burn health (never under 15%): x10 0.25%/s, x20 0.5, x30 0.75,
          x150 2, x200 3; x10 and up pulse the aura, faster the higher */
-      int mlt = st[sKfStep[actor]], b = mlt <= nom ? 0 : mlt >= 200 ? 300 : mlt >= 150 ? 200 : mlt >= 30 ? 75 : mlt >= 20 ? 50 : mlt >= 10 ? 25 : 0;
+      int mlt = st[sKfStep[actor]], b = mlt <= nom && cid != 807 ? 0 : mlt >= 200 ? 300 : mlt >= 150 ? 200 : mlt >= 30 ? 75 : mlt >= 20 ? 50 : mlt >= 10 ? 25 : 0;
       if (b > 0 && hpMax > 0 && BtlChar_FrameMod(30) == 0) {
           int floorHp = hpMax / 100 * 15, d = hpMax / 10000 * b;
           if (g->health - d > floorHp) g->health -= d;
@@ -921,6 +923,14 @@ static void u9_kaioken_tick(int actor, int cid, BtlActJGauge *g) {
 }
 /* Round 30: per-fighter multipliers of the native stat curves (btl_char_status.c): row 4 melee damage, 6 ki blast,
    7 damage taken (lower = tougher), 8 speed, 9 Blast 2, 10 Ultimate. Offline only (online stays the stock game). */
+/* Round 145: Uub (U.18): what his own Kaioken adds to him. Maximo Kaioken (464): a steady push. Kaioken Trascendido
+   (807): the inflated body of the manga, harder and faster than the number says, and it breaks sooner (row 7: more is worse). */
+static float uub_passive(int cid, int row) {
+    if (Port_IsBeta25()) return 1.0f;
+    if (cid == 464) return row == 4 ? 1.08f : row == 8 ? 1.05f : 1.0f;
+    if (cid != 807) return 1.0f;
+    return row == 4 ? 1.25f : row == 6 ? 1.05f : row == 7 ? 1.10f : row == 8 ? 1.12f : row == 9 || row == 10 ? 1.15f : 1.0f;
+}
 float Port_StatRowMul(int actor, int row) {
     extern int Port_NetActive(void), BattleReplay_IsActive(void);
     if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 1.0f;
@@ -932,9 +942,10 @@ float Port_StatRowMul(int actor, int row) {
       if (pct > 0 && pct != 100 && (row == 4 || row == 6 || row == 7 || row == 9 || row == 10 || row == 8)) {
         long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
         float f = eff >= own ? ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f) : 1.0f / ps_off_ratio(own, eff, row == 7 ? 2.0f : 4.0f);
-        if (row == 7) return 1.0f / f;
-        if (row == 8) return f > 1.0f ? 1.0f + (f - 1.0f) * 0.2f : 1.0f;
-        return f;
+        { float ub = uub_passive(m->chara, row);
+        if (row == 7) return ub / f;
+        if (row == 8) return ub * (f > 1.0f ? 1.0f + (f - 1.0f) * 0.2f : 1.0f);
+        return f * ub; }
       } }
     if (Port_KaiokenCap(m->chara, m->costume) > 0) { /* round 30f: the Estado Kaioken reaches his blows and his guard */
         long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
@@ -945,6 +956,7 @@ float Port_StatRowMul(int actor, int row) {
         if (row == 8) return (sKkSore[actor] > 0 ? 0.85f : 1.0f) * (f > 1.5f ? 1.15f : 1.0f + (f - 1.0f) * 0.3f);
         return 1.0f;
     }
+    { int kp = kak_row_pct(m->chara, m->costume, row); if (kp != 100) return (float)kp / 100.0f; } /* round 145: Ego and Instinct */
     switch (m->chara) {
     case 490: case 558: /* Android Yamcha (U.9): a cyborg body (round 30f) */
         if (row == 7) return 0.85f;
@@ -953,6 +965,7 @@ float Port_StatRowMul(int actor, int row) {
     case 491: case 559: /* Tenshinhan (U.9) and his Kaioken x20: his ki techniques hit harder */
         if (row == 6 || row == 9 || row == 10) return 1.3f;
         break;
+    case 464: case 807: return uub_passive(m->chara, row); /* round 145 */
     case 813: /* Trunks (U.12) Ultra Super Saiyajin: strength and toughness, paid with speed (round 30g: sharper) */
         if (row == 4) return 1.5f;
         if (row == 9 || row == 10) return 1.25f;
@@ -1963,6 +1976,7 @@ static int small_regen_rate100(int cid) {
     case 22: case 23: case 24: case 105: case 106: case 152: case 153: case 155:
     case 406: case 407: case 444: case 462: case 497: case 498: return 15;
     case 107: case 108: case 512: return 30;
+    case 463: case 464: return Port_IsBeta25() ? 0 : 15; /* round 145: Uub (U.18), Majin Buu's reincarnation: his body mends itself (not while the Trascendido tears it) */
     default: return 0;
     }
 }
@@ -3179,9 +3193,11 @@ void Port_FormExhaustionTick(void) {
                     sHitCleanHits[i] = 0;
                 }
             }
+            int kakKeep = kak_ego_pair(sFormStaminaChara[i], cid, m->costume) ? sFormStamina[i] : -1; /* round 145: the change does not rest him */
             sFormStaminaChara[i] = cid;
             sFormStamina[i] = 100000;
-            if (sR113Up[i] && Port_Setting("form_wear_fatigue", 1)) sFormStamina[i] = ai_r113_fat_start(sWearFat[i], 100000);
+            if (kakKeep >= 0) { sFormStamina[i] = kakKeep; sR113Up[i] = 0; }
+            else if (sR113Up[i] && Port_Setting("form_wear_fatigue", 1)) sFormStamina[i] = ai_r113_fat_start(sWearFat[i], 100000);
             sR113Up[i] = 0;
             sRecentShock[i] = 0;
         }
@@ -3274,7 +3290,7 @@ void Port_FormExhaustionTick(void) {
                        cid == 590 || cid == 591 || cid == 593 || cid == 595 || cid == 617 || cid == 619 ||
                        (!Port_IsBeta25() && (cid == 225 || cid == 235 || cid == 40 || cid == 193 || cid == 243 || cid == 246))); /* Beta 8 Gogetto / Gogetto Potara SSJ; Round 126: Trunks, and Trunks / Goten / Gohan GT */
         int is_dai_san_dankai = (norm == 24 || norm == 27 || cid == 589 || (!Port_IsBeta25() && cid == 43)); /* Round 126: Trunks (33 s) */
-        int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 496 ||
+        int is_kaioken_heavy = (cid == 397 || cid == 363 || cid == 364 || norm == 198 || cid == 455 || cid == 464 || cid == 807 || cid == 496 ||
                                 cid == 557 || cid == 559 || cid == 560 || /* 558 Android Yamcha: no Kaioken (round 30f) */
                                 cid == 581 || cid == 582 || cid == 583 || cid == 584 ||
                                 (Port_IsBeta25() && cid == 232) ||
@@ -3385,7 +3401,7 @@ void Port_FormExhaustionTick(void) {
         if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) {
             static int sDrainFrame[EXH_N];
             int step = 0, period = 1;
-            if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : 10; period = 1; }
+            if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : cid == 807 ? 12 : 10; period = 1; } /* round 145: the Trascendido wears the body out sooner */
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = ((cid == 344 || cid == 349) && m->costume == 2) ? 5 : 4; period = 1; } /* round 113: Goku / Vegeta Super Traje 3 (Resurreccion de F): Blue not mastered */
@@ -3405,6 +3421,7 @@ void Port_FormExhaustionTick(void) {
                 int pct = Port_KaiokenFormPct(i);
                 if (pct > 0) { step = step * pct / 100; if (step < 3) step = 3; }
             }
+            if (step > 1 && kak_calm(own135)) { step = 1; period = 1; } /* round 145: Broly's mastered forms: half the wear */
             if (wornNoWay) { step = 0; sFormStamina[i] = 100000; } /* Round 133 */
             sFormDrainRate[i] = step > 0 ? step * 300 / period : 0; /* Round 29b: step * 10 stamina every `period` frames at 30 Hz */
             if (step > 0) {
@@ -3718,7 +3735,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 396) targetDest = 408;                  /* Kaioken x3 -> Base */
                 else if (cid == 231) targetDest = 0;                    /* Goku Inicio Kaioken -> Base */
                 else if (cid == 455) targetDest = 451;                  /* Goku U18 KKx20 -> Base */
-                else if (cid == 464) targetDest = 463;                  /* Uub Kaioken Trascendental -> Base */
+                else if (cid == 464 || cid == 807) targetDest = 463;    /* Uub (U.18) Maximo Kaioken / Kaioken Trascendido -> Base */
                 else if (cid == 496) targetDest = 495;                  /* Tapion Modo Hildegarn -> Base */
                 else if (cid == 557) targetDest = 489;                  /* Krilin U9 KKx20 -> Base */
                 else if (cid == 558) targetDest = 490;                  /* Yamcha U9 KKx20 -> Base */

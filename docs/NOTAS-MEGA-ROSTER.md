@@ -6,9 +6,9 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
 
 ## Kaioken
 - **Controles:** L2 + Cuadrado sube un escalón (la primera pulsación lo enciende en x2). L2 + Abajo + Cuadrado baja uno. Mantener L2 + Cuadrado 1 s lo apaga. L2 + Círculo vuelve a ser solo el Blast 1. Ajuste `kaioken_l2_square` (apagado = control antiguo).
-- **Escalones:** x2, x3, x4, x5, x10, x20 … x100. El «Máximo Kaioken» de Goku (U.18) y el «Kaioken Trascendental» de Uub llegan a x150 (vida < 50 %) y x200 (vida < 25 %); el Trascendental de Krilin y Tien (U.9) va de x50 a x100. El daño sigue con tope x4.
+- **Escalones:** x2, x3, x4, x5, x10, x20 … x100. El «Máximo Kaioken» de Goku (U.18) llega a x150 (vida < 50 %) y x200 (vida < 25 %); el de Uub cambió en la ronda 145; el Trascendental de Krilin y Tien (U.9) va de x50 a x100. El daño sigue con tope x4.
 - **Límites por personaje:**
-  - x100: Uub (U.18), Goku (U.18) y Cell (U.17) traje 5 (nuevo, copia del traje 4).
+  - x100: Goku (U.18) y Cell (U.17) traje 5 (nuevo, copia del traje 4).
   - x50: Krilin y Tien (U.9) en todos sus trajes; solo el traje 6 tiene además el Kaioken Trascendental (x50–x100). Se quitan sus trajes 7 y 8.
   - x30: Videl (U.9).
   - x20: Piccolo (U.16/18) y Piccolo (Fin) en sus trajes con Kaioken, y Trunks (U.9) (nuevo, técnica aprendida).
@@ -44,7 +44,7 @@ Qué cambia en cada ronda, para jugadores y para quien revise el PR. Una línea 
   - Gohan del Futuro traje 6.
   - Vegeta After (Vegeta Fin traje 5): base → SSJ con Kaioken x20 → SSJ2 → **SSJ2 «Príncipe de la Destrucción»** → SSJ3. El Príncipe (id 736) lleva el modelo y las técnicas de Vegeta (Super) SSJ2 y vale 10.500M (SSJ2 de Goku Fin + 5 %). Con el poder de Babidi hace un 15 % más de daño, recibe un 15 % menos y gasta estamina como un SSJ3; no tiene Kaioken. El SSJ3 de este traje baja primero al Príncipe.
 - **Etiqueta «Fusión: Gogeta»** en el traje 5 de Goku (U.18) y Vegeta (U.18).
-- **Renombrados:** 455 «Máximo Kaioken», y 557/559/464 «Kaioken Trascendental». En el HUD, el nombre de la forma Kaioken de Goku Medio y de Goku Medio Películas cambia según el traje («Kaioken x20», «Kaioken x50», «Máximo Kaioken»).
+- **Renombrados:** 455 «Máximo Kaioken», y 557/559 «Kaioken Trascendental» (el 464 es «Máximo Kaioken» desde la ronda 145). En el HUD, el nombre de la forma Kaioken de Goku Medio y de Goku Medio Películas cambia según el traje («Kaioken x20», «Kaioken x50», «Máximo Kaioken»).
 
 ## Regeneración
 - La Habilidad 2 de namekianos y Cell nunca se usaba porque costaba 3–4 barras: en los logs, la CPU la intentó unas 80 veces sin tener barras. Ahora cuesta 2 (3 para Cell U.17). La CPU la usa por debajo del 55 % de vida.
@@ -686,6 +686,19 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Kaioken con poderes de miles de B:** desde 4.500B, cualquier escalón contaba como el máximo (9T); ahora multiplica lo que dice. La misma cuenta se corrige en Ultra Ego, Zenkai, Moro y Broly.
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
+
+### Ronda 145: los luchadores de Dragon Ball Kakumei y el Kaioken Trascendido de Uub
+- **Personajes nuevos (Kakumei):** Goku, Vegeta, Gohan, Broly, Goten, Trunks y Gotenks, cada uno con sus Trajes, formas, técnicas con nombre propio, versión dañada, retrato y miniatura.
+- **Broly (Sagas Super):** aparte del Broly (Super), que no cambia. Seis Trajes.
+- **Furia de Broly:** cada golpe que da o recibe le sube la furia, y con ella el poder y la probabilidad de evitar golpes (hasta un 25 %; el Legendario sin dominar, hasta un 45 %). El poder no tiene tope. Se ve en una barra.
+- **Vegeta (Kakumei), Traje 5:** alterna Ultra Ego y Ultra Instinto en plena pelea; lo que uno gana, el otro lo pierde.
+- **Gotenks (Kakumei):** solo lo forman Goten y Trunks de Kakumei, con el mismo Traje.
+- **Uub (U.18), Kaioken Trascendido:** forma nueva en sus cuatro Trajes, con el cuerpo hinchado y la camiseta reventada del manga. x120 de entrada, x150 por debajo del 75 % de vida y x200 por debajo del 40 %. Golpea más fuerte y más rápido, aguanta menos y se quema por dentro; al agotarse cae a base.
+- **Escalones de Uub:** la base llega a x50, el Máximo Kaioken (la forma que tenía) va de x50 a x100 y el Trascendido, por encima.
+- **Pasiva de Uub:** su cuerpo se regenera poco a poco, por ser la reencarnación de Majin Buu; no mientras usa el Trascendido.
+- **Texturas corregidas:** varios modelos montados desde la ronda 135 usaban la capa de brillo del original en lugar de su color (petos grises, cinturones y botas sin dibujo). Vueltos a montar todos, sanos y dañados, con sus retratos: entre otros Bardock, Raditz, Nappa, Turles, Broly, Trunks, Freezer, Cell, Bojack, Dabura y Janemba.
+- **Otros retoques de modelos:** Gohan (Kakumei) del Pride Trooper y del Priorato, con proporciones normales; sus gafas, solo con la chaqueta y sin transformar. Turles (What-If), con rastreador solo en estado base y con armadura saiyan. La melena del SSJ3 ya no se abre por detrás.
+- **Créditos:** Dragon Ball Kakumei es de Darkows, Poisson Labo y Reenko; Dragon Ball Multiverse, de Salagir y Asura. Los modelos están hechos a partir de los del juego.
 
 ### Ronda 144: 35 trajes para los What-If
 Todos con traje dañado, retrato y miniatura propios; cada uno llega hasta las formas que le corresponden.

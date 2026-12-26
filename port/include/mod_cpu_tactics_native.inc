@@ -336,6 +336,7 @@ static int ct_is_hakai(int cid){return !Port_IsBeta25()&&(cid==429||cid==374||ci
 static int ct_is_bergamo(int cid){return !Port_IsBeta25()&&(r135_mech(cid)==607||cid==608);}
 static int ct_is_gomah(int cid){return !Port_IsBeta25()&&(cid==287||cid==289||(cid==260&&!Port_Setting("mech_one_attack",1)));} /* round 128: he adapts with the Eye on */
 static int ct_arch_of(int cid){
+ if(kak_calm(cid))return CT_BALANCED; /* round 145: the mastered Broly chooses, he does not just rush */
  cid=r135_twin(cid); /* Round 135 */
  if(ct_broly_kind(cid))return CT_RUSHER;
  if(Port_IsBeta25())return CT_BALANCED;
@@ -1314,7 +1315,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
      as a miss, so landing, collapsing back to base and transforming again also ended in a 10 s back-off. */
   static int sPendTries[CT_N];
   if(ps->failCount>0&&ps->failFrom!=cur){ps->failCount=0;ps->failFrom=-1;}
-  if(cur==511||cur==813){ps->failCount=0;ps->failFrom=-1;} /* round 37: Trunks (U.12): no pending ordinary pick in SSJ / Ultra SSJ */
+  if(cur==511||cur==813||kak_ego_instinct(cur,BtlMember_GetActive(c)->costume)){ps->failCount=0;ps->failFrom=-1;} /* round 37: Trunks (U.12): no pending ordinary pick in SSJ / Ultra SSJ */
   if(!ps->failCount)sPendTries[i]=0;
   /* Round 31c: never while a transformation is already running (0xEC..0xF0): restarting it orphans its model load */
   if(ps->failCount>=1&&ps->failFrom==cur&&ps->age>=sPendAt[i]&&BtlChar_IsFree(c)&&!Port_ClashActorBusy(i)
@@ -1486,7 +1487,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
    int maxHp=ct_read(g,4);
    int ki=ct_read(g,12);
    if(sCpuRetreatCooldown[i]>0) sCpuRetreatCooldown[i]--;
-   else if(Port_Setting("cpu_character_ai",1)&&ct_broly_kind(BtlMember_GetActive(c)->chara)&&Port_ActorBrolyFury(i)>=100) ; /* Broly in fury never retreats */
+   else if(Port_Setting("cpu_character_ai",1)&&ct_broly_kind(BtlMember_GetActive(c)->chara)&&!kak_calm(BtlMember_GetActive(c)->chara)&&Port_ActorBrolyFury(i)>=100) ; /* Broly in fury never retreats */
    else if((act==11||act==0||act==10||act==12||act==13) && ct_read(c,0x94c)==-1 && BtlChar_IsFree(c) && maxHp>0 && !BtlChar_IsFrozen(c) && !ChrCam_IsCutActive(c)){
     float *p1=(float*)BtlChar_GetPos(c);
     int nearCount=0, nearAllies=0, j;
@@ -1958,7 +1959,7 @@ static int sR127Look[CT_N],sR127Wait[CT_N]; /* the form check's log, ticks waiti
 extern int Port_KaiokenFormPct(int) __attribute__((weak));
 static long long ct_battle_power(int actor,int character,int costume);
 static long long ct_r127_goku(int actor,int character,long long p){int pct;
- if(character!=455||Port_IsBeta25())return p;
+ if((character!=455&&character!=464&&character!=807)||Port_IsBeta25())return p; /* round 145: and Uub (U.18)'s */
  pct=Port_KaiokenFormPct?Port_KaiokenFormPct(actor):0;
  return pct>0&&pct<100?p*pct/100:p;}
 /* Goku (U.18) keeps the Blast stock of his next form while the rival is a match for him. */
@@ -1998,10 +1999,11 @@ static int sCtStyleUntil[CT_N];
 static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->player:-1;
  /* Round 30i: a window left from an earlier fight (the clock starts again each fight) no longer counts: the 30g logs
     show the planner taking 511 -> 813 at the start of a fight, then the style rule undoing it. */
- if(((cur==511&&dst==813)||(cur==813&&dst==511))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]&&sCtStyleUntil[who]-ct_now()<=90))return 0;
+ if(((cur==511&&dst==813)||(cur==813&&dst==511)||kak_ego_pair(cur,dst,cos))&&!(who>=0&&who<CT_N&&sCtStyleUntil[who]&&ct_now()<=sCtStyleUntil[who]&&sCtStyleUntil[who]-ct_now()<=90))return 0;
  /* Round 30g: the CPU never drops Trunks (U.12) back to base on its own (the 30f logs: "vuelve a base" and a stamina
     step-down 813 -> 510), and climbs base -> SSJ first; the style rule does the rest. */
  if(((cur==511||cur==813)&&dst==510)||(cur==510&&dst==813))return 0;
+ if(kak_ego_instinct(cur,cos)&&!kak_ego_instinct(dst,cos))return 0; /* round 145: Ego and Instinct: he does not step down on his own */
  return Port_IsFormAllowed(cur,cos,dst);}
 #define Port_IsFormAllowed(a,b,d) ct_form_allowed(c,a,b,d)
 static int ct_can_reach_power(BtlActJChr *c,long long threat){
@@ -2030,7 +2032,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  if(scope<1||scope>2)return -1;
  s=&sCpuTactics[who];if(s->age<s->nextEval)return -1;s->nextEval=s->age+10;
  m=BtlMember_GetActive(c);g=BtlMember_GetActiveGauge(c);current=m->chara;
- if(current==511||current==813){s->triedSlot=0;return -1;} /* round 37: Trunks (U.12) in SSJ / Ultra SSJ: his style decides (ct_char_ai); from base the ordinary system climbs */
+ if(current==511||current==813||kak_ego_instinct(current,m->costume)){s->triedSlot=0;return -1;} /* round 37: Trunks (U.12) in SSJ / Ultra SSJ: his style decides (ct_char_ai); from base the ordinary system climbs */
  if(s->chara!=current){s->chara=current;s->lastHp=g->health;sCpuHpWindow[who]=g->health;sCpuHpWindowAge[who]=s->age;}
  if(sCpuHpWindow[who]<=0)sCpuHpWindow[who]=g->health;
  int hpDropPct5s=(ct_read(g,4)>0&&sCpuHpWindow[who]>g->health)?(int)((long long)(sCpuHpWindow[who]-g->health)*100/ct_read(g,4)):0;
@@ -2320,7 +2322,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    {extern int Port_ModelBroken(int,int);extern int Port_Beta8TransformCostume(int,int,int); /* round 64: a form whose model was refused */
     if(Port_ModelBroken(dest,Port_Beta8TransformCostume(current,BtlMember_GetActive(c)->costume,dest)))continue;}
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
-   if(dest==455&&!Port_IsBeta25())pw/=2; /* round 127: it enters at x50 of x100 */
+   if((dest==455||dest==464)&&!Port_IsBeta25())pw/=2; /* round 127: it enters at x50 of x100 (round 145: Uub (U.18) too) */
+   if(dest==807)pw=pw/5*3; /* round 145: the Trascendido enters at x120 of x200 */
    {int fr=ct_form_fragile(dest); /* Round 27am */
    if(jump&&!wasExhausted&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */
    if(jump||(wasExhausted&&battered)){
@@ -2701,10 +2704,41 @@ static int ct_transform_to(BtlActJChr *c,int who,int destId){
  }
  return 0;
 }
+/* Round 145: Vegeta (Kakumei) Traje 5, "Ego and Instinct", as Trunks (U.12) with his two styles: the Ultra Instinct for speed and
+   dodging (rival far, firing from range, an Ultimate on its way), the Ultra Ego for the exchange (rival on top of him or coming in,
+   or to finish him). Each one at least 8 s, at most 4 changes a minute, never while a change is running. */
+static int sKakAt[CT_N],sKakWas[CT_N],sKakSw[CT_N][4],sKakD[CT_N],sKakExch[CT_N];
+static void ct_kak_style(int i,BtlActJChr *c,BtlActJMember *m){
+ CtBrain *s=&sCtB[i];int cid=m->chara,now=ct_now(),st=kak_ego_instinct(cid,m->costume),k,o,ea,melee,shot,closing,held,want=0,budget=0,rhp=100;
+ BtlActJChr *en;BtlActJGauge *eg;extern int BtlAct_GetQueued(BtlActJChr*);
+ if(!st){sKakWas[i]=0;return;}
+ if(s->tgt<0||!ct_due(s->charCd)||!ct_free(c,i))return;
+ if(now<sKakAt[i]){sKakAt[i]=now;for(k=0;k<4;k++)sKakSw[i][k]=0;sKakExch[i]=now;} /* another fight: its clock starts again */
+ if(cid!=sKakWas[i]){
+  if(kak_ego_pair(sKakWas[i],cid,m->costume)){for(o=0,k=1;k<4;k++)if(sKakSw[i][k]<sKakSw[i][o])o=k;sKakSw[i][o]=now?now:1;}
+  sKakWas[i]=cid;sKakAt[i]=now;
+ }
+ en=BtlChar_Get(s->tgt);if(!en)return;
+ eg=BtlMember_GetActiveGauge(en);if(eg&&ct_read(eg,4)>0)rhp=(int)((long long)eg->health*100/ct_read(eg,4));
+ ea=BtlAct_GetCurrent(en);melee=ct_melee_act(ea);shot=BtlAct_IsTechniqueId(ea);
+ closing=sKakD[i]>0&&(float)sKakD[i]-s->d>=1.5f;sKakD[i]=(int)s->d;
+ if((melee&&s->d<=22.0f)||s->d<=9.0f)sKakExch[i]=now;
+ for(k=0;k<4;k++)if(!sKakSw[i][k]||now-sKakSw[i][k]>=1800)budget++;
+ held=now-sKakAt[i];
+ if(!budget||held<240||ct_in_hitstun(BtlAct_GetCurrent(c))||Port_QuickTransformRunning(i)||(BtlAct_GetCurrent(c)>=0xEC&&BtlAct_GetCurrent(c)<=0xF0))return;
+ if(st==1)want=!shot&&!(melee&&s->d<=9.0f)&&((s->d<=22.0f&&(melee||closing))||s->d<=9.0f||(rhp<25&&s->d<=30.0f));
+ else want=(shot&&s->d>=14.0f)||(s->d>=45.0f&&now-sKakExch[i]>=90)||(s->hpPct<20&&s->d>=22.0f);
+ if(!want)return;
+ sCtStyleUntil[i]=now+90;
+ if(ct_transform_to(c,i,kak_ego_other(cid,m->costume))){BtlAct_Request(c,BtlAct_GetQueued(c));s->sgArmorUntil=now+30;s->charCd=now+40;
+  fprintf(stderr,"bt3: cpu style: actor%d Vegeta (Kakumei) -> %s (d=%.0f, %s)\n",i,st==1?"Ultra Ego":"Ultra Instinct",s->d,shot?"rival firing":melee?"attacking":closing?"closing in":"range");}
+ else s->charCd=now+12;
+}
 /* P2: character mechanics that are not reactions. */
 static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int cid=m->chara,now=ct_now(),ki=ct_read(g,12);
  if(!Port_Setting("cpu_character_ai",1))return;
+ ct_kak_style(i,c,m); /* round 145 */
  /* Round 30 (every Traje since 30e): Trunks (U.12) fights the way the comic shows: the Ultra Super Saiyajin for the exchange up close
     (strength, toughness), back to the Super Saiyajin for speed when the rival opens the distance or the ki runs low. */
  if((cid==511||cid==813)&&s->tgt>=0&&ct_due(s->charCd)&&ct_free(c,i)){

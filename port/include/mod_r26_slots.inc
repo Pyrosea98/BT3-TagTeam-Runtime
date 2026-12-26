@@ -36,6 +36,7 @@ static inline void r26_patch_slots(int source, int costume, unsigned char *p) {
     case 802: { const unsigned char t[4]={255,255,227,226},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; }
     case 813: { const unsigned char t[4]={255,255,226,227},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; } /* round 30: form of the Multiverse fighter 510 */
     case 749: { const unsigned char t[4]={226,227,228,229},c[4]={0,0,0,0},d[4]={1,1,1,1},s[4]={1,1,1,1}; sx_set_slots(p,t,c,d,s,255); break; } /* round 142: Vegeta (GT) SSJ4 Full Power: the top */
+    case 807: { const unsigned char t[4]={255,255,226,227},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1}; sx_set_slots(p,t,c,d,s,255); break; } /* round 145: Uub (U.18) Kaioken Trascendido */
     case 733: { const unsigned char t[4]={226,227,228,229},c[4]={1,0,0,0},d[4]={0,1,1,1},s[4]={2,1,1,1}; sx_set_slots(p,t,c,d,s,0); break; } /* round 142: Vegeta (GT) SSJ3: up to the SSJ4, down to SSJ2 / SSJ / base */
     case 736: { const unsigned char t[4]={226,227,228,229},c[4]={1,0,0,0},d[4]={0,1,1,1},s[4]={2,1,1,1}; sx_set_slots(p,t,c,d,s,0); break; } /* round 49: form of the stock fighter 34's costume */
     case 821: { const unsigned char t[4]={226,255,255,255},c[4]={1,0,0,0},d[4]={0,0,0,0},s[4]={1,0,0,0}; sx_set_slots(p,t,c,d,s,0); break; } /* round 49c: What If fighter -> Kaioken al Limite (581) */
