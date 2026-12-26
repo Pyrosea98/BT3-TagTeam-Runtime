@@ -687,6 +687,16 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 150: caras, cuellos y trajes
+- **Cara y cuerpo:** las cabezas y cuerpos de los trajes nuevos usan la misma sombra y el mismo tono de piel, sanos y rotos. Antes la cara salía de otro color que el cuello en Goku, Vegeta, Gohan, Broly y muchos más.
+- **Uniforme de Sadala:** azul rey, peto blanco, tirantes amarillos, faja lila y guantes y botas marrones, como en la serie. Lo llevan Vegeta (Kakumei) Trajes 1 y 2, Broly (Kakumei) Traje 3, el Rey Sadala Traje 2 y Cabba en su azul.
+- **Tintes:** la ropa azul u oscura ya no se vuelve casi negra en la sombra.
+- **Broly (Kakumei), Traje 3:** su altura es la de sus otros trajes, y las formas Super Saiyan y Legendaria dominadas tienen el iris a la vista. El cuello del traje roto, sin anillo.
+- **Alturas:** corregidas en Vegeta y Gohan (Traje 4) y en Goten y Trunks (Trajes 3 a 5) de Kakumei.
+- **Invitado con rueda:** el modelo marca la rueda como visible para que se dibuje sobre su cabeza en combate; el modelo roto conserva el dorado y los anillos.
+- **Kale Legendaria:** el traje roto conserva las mechas verdes.
+- **Retratos y miniaturas:** rehechos en 439 trajes.
+
 ### Ronda 149: un invitado que se adapta
 - **Invitado nuevo**, junto a 825-827, con 5 trajes que cambian su poder base (100M, 1.000M, 10.000M, 100.000M y 1B). No se transforma: se adapta.
 - **La rueda:** cada golpe que recibe la llena; al completarse, gira, le cura un poco y aprende un nivel más del tipo de golpe que más ha recibido (golpes, ki, energía, cortes o definitivos): evita el 15, 30 y 45 % (definitivos, 40 % como mucho). Con los valores del primer diseño (35, 65 y 85 %) ganaba 9 de cada 10 peleas; siguen disponibles con `r149_step=0`.
