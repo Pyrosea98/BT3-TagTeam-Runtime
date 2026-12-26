@@ -687,6 +687,19 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 144: 35 trajes para los What-If
+Todos con traje dañado, retrato y miniatura propios; cada uno llega hasta las formas que le corresponden.
+- **Turles, Trajes 2 a 6:** segundo uniforme del plantel, capa y bufanda, armadura granate, armadura azul moderna y ropa de Dios de la Destrucción.
+- **Nappa, Trajes 2 a 6:** segundo uniforme del plantel, armadura rota, armadura moderna, élite con capa y uniforme de Whis.
+- **Gohan del Futuro, Trajes 2 a 7:** ropa de Piccolo, cazadora de Trunks, capa y bufanda, dogi roto, ropa de Kaio-shin y dogi negro y rosa.
+- **Bardock, Trajes 2 a 8:** sin rastreador, armadura rota, armadura del ejército de Freezer, armadura moderna, dogi de Goku, uniforme de Whis y dogi de Whis.
+- **Raditz, Trajes 2 a 8:** sin rastreador, armadura con hombreras, dogi sin camiseta, armadura moderna, dogi de Goku, uniforme de Whis y ropa de Dios de la Destrucción.
+- **Goku Black, Trajes 6 a 8:** enmascarado, con la ropa de Zamasu y con el dogi roto; los tres con el Zenkai normal.
+- **Saibai, Trajes 6 y 7:** armadura con capa y uniforme de Whis.
+- **Capas y faldones con movimiento propio:** siguen al cuerpo durante la pelea.
+- **Bardock ya existente:** el SSJ3 tenía media melena separada de la cabeza y los dos Ultra Instinto arrastraban restos de un cuello negro. Corregidos.
+- **Cell Jr. (Universo 17):** 10MM, con la vida de su nivel.
+
 ### Ronda 143: la CPU acaba lo que empieza, y retratos con su color
 - **Inicio de pelea:** la CPU ya no lanza una técnica en el primer fotograma, bajo las transformaciones de los rivales. Nunca llegaba a salir y el luchador se quedaba parado unos 5 segundos.
 - **MAX POWER:** cuando el definitivo cuesta la barra entera, la CPU ya no lo dispara a ciegas nada más entrar, no gasta el ki en acercarse si desde ahí llega, y si le falta un poco lo recarga en vez de conformarse con un Blast 2.
