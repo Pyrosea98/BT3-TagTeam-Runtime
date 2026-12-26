@@ -707,6 +707,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Salaga, Forma demoníaca:** piel más oscura, orejas y cuernos más grandes; pega más fuerte y aguanta más.
 - **Doola, Sacrificio:** pega más, pero también recibe más y se le va la vida poco a poco (hasta quedarse en un 10 %).
 - **Dromel (U.14):** de armadura, resistente; como Destructor usa la energía de la destrucción.
+- **Salaga, Doola y Dromel:** caras propias, hechas mirando el manga. Las texturas de Dromel ocupaban demasiado y en peleas de varios luchadores salía con los colores cambiados; reducidas.
 - **Krillin, Yamcha y Tenshinhan:** «Poder máximo» refuerza lo mejor de cada uno (Kienzan, Colmillo del Lobo y Kikoho).
 - **Auras:** morada para el Ultra Ego de Beerus, el Freezer destructor, Salaga demoníaco y Dromel destructor; verde para Kefla de SSJ a SSJ3.
 - **Voces:** las formas transformadas de Vegeta, Gohan, Broly, Gotenks, Cabba, Kale, Freezer, Piccolo y Salaga usan su propio banco de voz, y no el de la forma base.
