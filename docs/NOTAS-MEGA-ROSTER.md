@@ -687,6 +687,10 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 152: vida propia en cada forma
+- **Goku (DEATH BATTLE!):** cada forma tiene su propia vida. Antes del SSJ4 al Blue Kaioken todas llevaban 101 barras, y de la Señal al Dominado al límite, 118. Ahora: base 43, SSJ 87, SSJ2 91, SSJ3 96, SSJ4 101, Dios 104, Blue 107, Blue Perfecto 111, Blue Kaioken 114, Señal 118, Dominado 121, Dominado Kaioken 124 y al límite 127.
+- **Todos los personajes desde la ronda 135 (What-If, New Hope, Kakumei, Sagas):** en cada Traje, una forma más fuerte lleva siempre más barras que la anterior. 41 de 79 repetían la vida entre formas de poder parecido. Suben más de 200 fichas, casi todas de 1 a 7 barras; ninguna baja, y las formas con el mismo poder conservan la misma vida.
+
 ### Ronda 151: regeneración del invitado con rueda
 - **Al adaptarse:** recupera del 35 % (primer giro) al 55 % (quinto en adelante) de toda la vida que ha perdido, un tercio al momento y el resto en tres segundos aunque le sigan pegando. Antes curaba solo del 4 al 2 % de su vida.
 - **Entre golpes:** desde su primera adaptación, tras cuatro segundos sin recibir daño se regenera solo, del 0,6 al 1,3 % por segundo según los giros.
