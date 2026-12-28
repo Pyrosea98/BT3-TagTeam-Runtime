@@ -687,6 +687,21 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 164
+
+- **Un ala negra.** Una sola pieza de un modelo (todo lo que cuelga de un hueso) no puede pasar de 256 KB: al
+  cargar, `MdlTex_RebaseChain` solo coloca las texturas de ese primer trozo y lo demás sale negro. La cabeza del invitado con rueda pesaba 348 KB y su
+  segunda ala caía fuera. Ahora pesa 240 KB en sus ocho trajes, sanos y rotos, con el mismo dibujo.
+- **Su rueda.** Cuelga del hueso 0x33, que el juego dibuja translúcido porque es el cristal de los rastreadores. Una
+  pieza de 64 KB o más en ese hueso se dibuja ahora sólida (`gfxm_d_c.c`); rastreadores y gafas siguen igual.
+- **Brillos equivocados.** El juego da una segunda pasada que suma un brillo a hombreras, espadas, pendientes o la
+  corona de Freezer. La cabecera del modelo dice qué textura es ese brillo, y las piezas montadas apuntaban siempre a
+  la textura 0: se sumaba piel o tela encima (el Freezer Supervillano salía con unos ojos en la frente). Cada pieza recupera el brillo y la máscara de su modelo de origen.
+  Son 128 modelos, sanos y rotos: Freezer, Cell, Broly, Bardock, Nappa, Turles, Trunks, Kale, Kefla, Beerus...
+- **El Freezer dorado de 5a forma, con los colores al revés.** Esa misma función resta el número de textura más bajo
+  que use la malla; ahí nadie usaba la 0 y cada parte tomaba la de al lado. Era el único de los 1.724.
+- El generador falla si una pieza vuelve a pasar del tope, y repone brillos y numeración en cada pasada.
+
 ### Ronda 163: cuerpos, cuellos y posturas como los originales
 - **La causa de los cuerpos deformes:** el juego coloca cada hueso según su distancia al anterior, y en los trajes hechos con un cuerpo prestado y reescalado esa distancia se había quedado con la medida antigua. De ahí los personajes encorvados, sin cuello, cabezones o con la cinta en la cara. Corregido en todos los trajes propios de What-If, Kakumei, New Hope e invitados, sanos y dañados, y a partir de ahora se corrige solo al generar cada modelo.
 - **Zona de golpes:** en unos 190 trajes las cajas donde se reciben los golpes no caían sobre el cuerpo (en Nappa, a varios metros). Ahora siguen la malla, como en los originales.

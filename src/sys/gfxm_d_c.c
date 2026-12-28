@@ -592,7 +592,13 @@ void ObjDraw_DrawParts(ObjDrawObj *obj, ObjDrawView *view, s32 mode, u64 tex0, u
             node = BtlObj_GetNode(obj, part->node);
             if (node->active) {
                 if (mode == 0) {
+#ifdef PORT
+                    /* round 164: that bone is a scouter's glass, blended. A part of 64 KB or more on it (the
+                       guest's wheel) is solid: drawn like the others, or it comes out dark and see-through */
+                    if (part->node == 0x33 && part->next < 0x10000) {
+#else
                     if (part->node == 0x33) {
+#endif
                         headNode = node;
                         headPart = part;
                     } else {
