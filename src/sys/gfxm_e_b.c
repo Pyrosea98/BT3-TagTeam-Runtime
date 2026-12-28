@@ -297,6 +297,8 @@ static int mdl_valid(ObjMdl *mdl) {
     if (!Port_MemReadable(mdl->file, 0x80) || mdl->file->meshOfs <= 0 || mdl->file->meshOfs > 0x1000000) return 0;
     mesh = (ObjMdlMesh *)((u8 *)mdl->file + mdl->file->meshOfs);
     for (;;) {
+        if (!Port_MemReadable(mesh, 0x10)) return 0;
+        if (!mesh->enabled) goto next; /* Round 165: an empty node has no stream (nobody reads it): searching its end ran into whatever came after the file */
         if (!Port_MemReadable(mesh, 0x64)) return 0;
         p = mesh->vif;
         for (words = 0;; words++, p++) {
@@ -304,6 +306,7 @@ static int mdl_valid(ObjMdl *mdl) {
             if (*p == 0x70000000u) break;
             if (words > 0x100000) return 0;
         }
+    next:
         if (mesh->last != 0 || mesh->next == 0) return 1;
         if (mesh->next < 0 || ++n >= 4096) return 0;
         mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);

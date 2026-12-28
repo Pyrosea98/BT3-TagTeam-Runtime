@@ -687,6 +687,20 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 165
+
+- **Formas que a veces salían con el cuerpo de otro.** `mdl_valid` recorría también los huesos sin malla y buscaba su
+  final en la memoria de detrás; según lo que hubiera allí, rechazaba el modelo entero y se quedaba el anterior
+  (`gfxm_e_b.c`). Ahora se saltan los huesos vacíos.
+- **Vegeta, Traje 4; Trunks y Gohan, Traje 5 (Kakumei):** cuerpos nuevos, con músculo y cuello propios, sanos y dañados.
+- **Krillin (New Hope), normal y androide:** ojos rasgados y ceja pegada, como en el manga de Burichan (@dbnewhope). El
+  androide lleva además el ribete negro del escote y el calzado negro con cordón amarillo. El resto de Krillin no cambia.
+- **Goten (New Hope):** cara, cuello y proporción de la cabeza en sus trajes 1, 2 y 3.
+- **Goku y Shin,** en sus dos formas, y **Vegeta Black,** en las seis: cuello, talla y encaje de la cabeza.
+- **Pepino:** cara, cuello, ropa y melena ya no se separan ni parpadean al moverse.
+- **Repaso general** de What-If, New Hope y Kakumei en la parrilla real: melena de Pan Bestia partida, cinta de Bardock
+  Ultra Instinto que asomaba entre el pelo y cuello del Saibai dorado con armadura.
+
 ### Ronda 164
 
 - **Un ala negra.** Una sola pieza de un modelo (todo lo que cuelga de un hueso) no puede pasar de 256 KB: al
