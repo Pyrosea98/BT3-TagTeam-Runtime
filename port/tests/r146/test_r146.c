@@ -9,7 +9,7 @@ static void check(const char *n, int ok) { printf("%s %s\n", ok ? "PASS" : "FAIL
 static const char *pw(int own, int tier, int t) { const R135Outfit *o = r135_outfit(r135_at(own, tier), t); return o ? o->power : "-"; }
 int main(void) {
     static const struct { int id, trajes, forms; } w[] = {{R135_ID_REY_SADALA_KAKUMEI, 3, 2}, {R135_ID_CABBA_KAKUMEI, 3, 3}, {R135_ID_CAULIFLA_KAKUMEI, 4, 4},
-        {R135_ID_KALE_KAKUMEI, 4, 4}, {R135_ID_KEFLA_KAKUMEI, 2, 4}, {R135_ID_FREEZER_KAKUMEI, 2, 4}, {R135_ID_BEERUS_KAKUMEI, 2, 4}};
+        {R135_ID_KALE_KAKUMEI, 5, 4}, {R135_ID_KEFLA_KAKUMEI, 2, 4}, {R135_ID_FREEZER_KAKUMEI, 2, 4}, {R135_ID_BEERUS_KAKUMEI, 2, 4}};
     int i, t, u, c, row, ok = 1, S = R135_ID_REY_SADALA_KAKUMEI, F = R135_ID_FREEZER_KAKUMEI, B = R135_ID_BEERUS_KAKUMEI, K = R135_ID_KALE_KAKUMEI, C = R135_ID_CAULIFLA_KAKUMEI, Q = R135_ID_KEFLA_KAKUMEI;
     for (i = 0; i < 7; i++) {
         if (r135_card(w[i].id)->costumes != w[i].trajes || r135_at(w[i].id, w[i].forms - 1) < 0 || r135_at(w[i].id, w[i].forms) >= 0) { ok = 0; printf("%d\n", w[i].id); }

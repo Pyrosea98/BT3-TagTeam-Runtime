@@ -425,6 +425,25 @@ static f32 ChrView_FootBottom(u8 *obj,u8 *part,s32 node,f32 bodyHeight){
 }
 #endif
 
+#ifdef PORT
+/* Round 163 (the tests, BT3_SELECT_LIST): the fitted preview from one side. k 0..3: front, three quarters, side, back;
+   4..6: the head, front, side and back. 0 while the model is not on screen and fitted. */
+int Port_ProbeView(int k){
+    static const f32 yaw[7]={0,0.7f,1.5707963f,3.1415927f,0.25f,1.4f,3.1415927f};
+    extern u8 *ChrView_Node(u8*,s32) __asm__("BtlObj_GetNode");
+    u8 *obj,*head;f32 *box,h,d,a;
+    if(!gChrView->cur||!gChrView->visible||sChrViewFitPending)return 0;
+    obj=BtlObj_Get(gChrView->cur->obj);box=(f32*)(obj+0xAF4);head=ChrView_Node(obj,0x30);
+    a=3.1415927f+yaw[k];if(a>3.1415927f)a-=6.2831853f;
+    OrbitCam_SetAngles(0,a,0);
+    h=box[4]-box[1];if(h<1)h=1;if(h>60)h=60;
+    if(k<4||!head){d=h*1.55f;OrbitCam_SetTarget((box[0]+box[3])*0.5f,(box[1]+box[4])*0.5f,(box[2]+box[5])*0.5f);}
+    else{d=h*0.5f;if(d>14)d=14;OrbitCam_SetTarget(*(f32*)(head+0x40),*(f32*)(head+0x44)-h*0.05f,*(f32*)(head+0x48));}
+    OrbitCam_SetDistRange(d,d);OrbitCam_SetDist(d);
+    return 1;
+}
+#endif
+
 /* One frame of the viewer: camera from pad 0, objects, then the stage, the model and the scene are drawn. */
 static int refStreetActive;
 static void refHostPose(void);

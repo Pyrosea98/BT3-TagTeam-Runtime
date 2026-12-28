@@ -687,6 +687,21 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 163: cuerpos, cuellos y posturas como los originales
+- **La causa de los cuerpos deformes:** el juego coloca cada hueso según su distancia al anterior, y en los trajes hechos con un cuerpo prestado y reescalado esa distancia se había quedado con la medida antigua. De ahí los personajes encorvados, sin cuello, cabezones o con la cinta en la cara. Corregido en todos los trajes propios de What-If, Kakumei, New Hope e invitados, sanos y dañados, y a partir de ahora se corrige solo al generar cada modelo.
+- **Zona de golpes:** en unos 190 trajes las cajas donde se reciben los golpes no caían sobre el cuerpo (en Nappa, a varios metros). Ahora siguen la malla, como en los originales.
+- **Encuadre:** la caja de tamaño de cada pieza se recalcula; los trajes de Whis salían pequeños y altos en la selección.
+- **Kale (Kakumei), Traje 5 nuevo:** la ropa del Traje 1 con el SSJ controlado, la Legendaria controlada y la Legendaria 2.
+- **Trunks del Futuro (What-If), Traje 8:** la Señal y el Instinto perfeccionado llevan el pelo de Super Saiyajin en gris oscuro y plateado.
+- **Vegeta (Sagas Super) Dios Evolution:** cuerpo más musculoso y melena carmesí con brillo de brasa.
+- **Krillin androide (New Hope):** adulto y alto, con su dogi naranja y cinturón, muñequeras y botas de color negro. **Krillin (New Hope), Traje 2:** torso con músculo.
+- **Goten (New Hope), armadura y ropa rota:** la cara es la de Goten joven.
+- **Gohan (Kakumei), Trajes 3 y 5:** cuerpo de Gohan más ancho, con los músculos marcados también en lo negro del uniforme.
+- **Dromel (Kakumei):** la corona ya no tapa la cara, y el rostro es propio.
+- **Vegeta (Kakumei):** el pelo de la Furia y del Ultra Instinto salía del color de la piel en los trajes sin camiseta.
+- **Doola (Kakumei), traje roto:** ya no le salen parches dorados en el pelo.
+- **Herramienta de prueba:** `BT3_SELECT_LIST=<archivo>` muestra una lista de trajes en la selección, guarda fotos de cada uno y sale.
+
 ### Rondas 153 a 161: modelos revisados uno a uno, Gotenks SSJ2 y barras nuevas
 
 **Modelos (What-If, New Hope y Dragon Ball Kakumei)**

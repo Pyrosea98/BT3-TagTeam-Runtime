@@ -524,6 +524,27 @@ static int ms_fusions_input(MsView *v,const Pad *pad){
  if(step){seek=step;left=v->roster_count;}
  return 1;
 }
+/* Round 163 (the tests): BT3_SELECT_LIST=<file> with "character costume damaged" lines: every one of them in the viewer
+   of the select, in its own stance, photographed from the sides of Port_ProbeView (BT3_GS=1 BT3_SHOT=1
+   BT3_SHOT_BORROW=1). The log names each picture. */
+static int ms_probe_list(int *shown){
+ extern int Port_ProbeView(int);extern int gPortShotLeft;extern unsigned gGsFrame;extern void exit(int);
+ static int on=-1,n,at,view,wait,c[1024],t[1024],d[1024];
+ if(on<0){const char *p=getenv("BT3_SELECT_LIST");FILE *f=p?fopen(p,"r"):NULL;on=f!=NULL;
+  if(f){while(n<1024&&fscanf(f,"%d %d %d",&c[n],&t[n],&d[n])==3)n++;fclose(f);}view=-1;}
+ if(!on)return 0;
+ if(ChrView_IsLoading()){wait=0;return 1;}
+ wait++;
+ if(view<0){if(at>=n){fprintf(stderr,"bt3: probe done %d\n",n);exit(0);}
+  if(wait<3)return 1;
+  ChrView_Show(c[at],t[at],d[at]);*shown=c[at];view=0;wait=0;return 1;}
+ if(view==0&&wait<40)return 1;
+ if(wait>400&&!Port_ProbeView(0)){fprintf(stderr,"bt3: probe FAIL %d %d %d\n",c[at],t[at],d[at]);view=-1;at++;wait=0;return 1;}
+ if(!Port_ProbeView(view))return 1;
+ {static int step;if(step==2){gPortShotLeft=2;fprintf(stderr,"bt3: probe shot %d %d %d view %d frame %u\n",c[at],t[at],d[at],view,gGsFrame);}
+  if(++step>5){step=0;if(++view>6){view=-1;at++;wait=0;}}}
+ return 1;
+}
 static int ms_run(MsPick *tourOutput,int tourSize){
  sMsTourOutput=tourOutput;sMsTourSize=tourSize;
  MsView v;int i,ret=0,viewer=0,last=-1,lastCost=-1,settle=0,old=-1,oldCost=-1,quitting=0;
@@ -701,7 +722,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   /* Hover debounce and one job at a time: rapid paging cannot churn model loads. */
   i=ms_view_chara(&v);
   if(old!=i||oldCost!=v.costume){old=i;oldCost=v.costume;settle=0;}else settle++;
-  Job_Run();v.loading=ChrView_IsLoading();
+  Job_Run();v.loading=ChrView_IsLoading();if(ms_probe_list(&last))i=-1;
   if(i>=0&&settle>=8&&!v.loading&&(last!=i||lastCost!=v.costume)){
    Port_ModSelectTrace(2,i,v.costume);ChrView_Show(i,v.costume,0);last=i;lastCost=v.costume;v.loading=1;
   }
