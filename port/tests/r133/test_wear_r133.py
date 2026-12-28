@@ -11,6 +11,7 @@ SRC = '''#include <stdio.h>
 #include <assert.h>
 int Port_IsBeta25(void){return 0;} int Port_Beta25Tier(int a,int*b,int*c){return 0;} int Port_ModelFileOk(int a){return 1;} int Port_Setting(const char*a,int b){return b;}
 #include "wear_r133.h"
+#include "mod_r165_wear.h"
 #include "mod_cpu_form_tiers.inc"
 static int sFormDrainActive[1];
 static int drains(int cid,int costume){struct{int costume;}mm={costume},*m=&mm;int i=0;

@@ -57,6 +57,7 @@ static int sWearStyle[EXH_N]; /* round 115: the wear bar's colour family (see Po
 static int sPpStacks[EXH_N], sR93PrevAct[EXH_N], sR93Said[EXH_N];
 static int sDyTier[EXH_N], sDyTicks[EXH_N], sDyCd[EXH_N];
 #include "wear_r133.h"
+#include "mod_r165_wear.h"
 static int sWearNoWay[EXH_N]; /* Round 133: chara + 1 of the form whose end came with nowhere to fall */
 static int sFormDrainActive[EXH_N]; /* 1 if the actor's current form drained ki/stamina in the last tick */
 static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form burns per second (0: none) */
@@ -3355,6 +3356,8 @@ void Port_FormExhaustionTick(void) {
                                is_unique_control || is_extreme_tier || is_ssj1) ? 1 : 0;
         cid = own135;
         if (r135_wear(cid)) sFormDrainActive[i] = r135_wear(cid) == 1; /* round 135: its card says */
+        const R165Wear *const w165 = r165_wear(own135, m->costume); /* round 165: the player's own table */
+        if (w165) { sFormDrainActive[i] = 1; is_biological_form = 0; }
         { /* Round 133: no lower form to fall to, no wear (wear_r133.h) */
             extern int Port_Beta8FormSlotTargetForCostume(int, int, int, int);
             int wd[4], wf[4], wt[4], ws4;
@@ -3411,6 +3414,7 @@ void Port_FormExhaustionTick(void) {
             }
             if (kak_wear_look(own135)) ws = kak_wear_look(own135); /* round 146 */
             if (ws > 0 && sWearStyle[i] != 8 && sWearStyle[i] != 13) sWearStyle[i] = ws;
+            if (w165 && w165->look && sWearStyle[i] == 0) sWearStyle[i] = w165->look; /* round 165: no form of the table on plain amber */
         }
         cid = own135;
 
@@ -3444,6 +3448,7 @@ void Port_FormExhaustionTick(void) {
             }
             if (step == 0 && r135_wear(own135) == 1) { step = 2; period = 1; } /* round 146: its card says it wears; its twin (a base form) has no rate of its own */
             if (step > 1 && kak_mastered(own135)) { step = 1; period = 1; } /* round 145: Broly's mastered forms: half the wear */
+            if (w165) { step = w165->step; period = w165->period; } /* round 165 */
             if (wornNoWay) { step = 0; sFormStamina[i] = 100000; } /* Round 133 */
             sFormDrainRate[i] = step > 0 ? step * 300 / period : 0; /* Round 29b: step * 10 stamina every `period` frames at 30 Hz */
             if (step > 0) {

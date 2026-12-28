@@ -698,6 +698,13 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Goten (New Hope):** cara, cuello y proporción de la cabeza en sus trajes 1, 2 y 3.
 - **Goku y Shin,** en sus dos formas, y **Vegeta Black,** en las seis: cuello, talla y encaje de la cabeza.
 - **Pepino:** cara, cuello, ropa y melena ya no se separan ni parpadean al moverse.
+- **Desgaste de las formas nuevas,** forma a forma y traje a traje (`mod_r165_wear.h`, generado por `train/wear165.py`):
+  - Blue dominado, 11 min: Goku (Sagas Super) Trajes 7 y 8, Vegeta (Sagas Super) 6 y 7, Goku (DEATH BATTLE!), Bardock 7,
+    Turles 5 y 6 y Gohan 5 (What-If). El Traje 6 de Goku sube a 1:40.
+  - Goku y Vegeta (Kakumei): Blue 16:40; Blue Evolution 11 min y Furia de Vegeta 8:20.
+  - Goten, Trunks y Gotenks con Blue, 2:47. Las Bestias de Gohan (Kakumei), Majin Buu, Gohan del Futuro y Gohanks, 1:51.
+  - Golden de Freezer (Kakumei) 8:20 y el destructor 1:51; Golden entrenados 5:33; Saibai Dorado 67 s.
+  - Ultra Ego, Señal e Instintos que no se gastaban ahora se gastan (1:51 o 2:47), y los Kaioken sobre ellos, 33 o 42 s.
 - **Repaso general** de What-If, New Hope y Kakumei en la parrilla real: melena de Pan Bestia partida, cinta de Bardock
   Ultra Instinto que asomaba entre el pelo y cuello del Saibai dorado con armadura.
 
