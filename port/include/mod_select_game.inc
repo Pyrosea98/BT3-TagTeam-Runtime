@@ -318,6 +318,7 @@ static int ms_catalog(MsView *v,int random){int i;
   for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
    int cid=b25_cells[k];have=0;
    for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   if(!have&&v->roster_count>=MS_ROSTER)fprintf(stderr,"bt3: modern select: fighter %d left out: the roster is full (%d)\n",cid,MS_ROSTER); /* round 153 */
    if(!have&&v->roster_count<MS_ROSTER&&Port_Beta8SelectFormOwner(cid)<0&&Port_ModSelectCostumeOk(cid,0)){
     int at=v->roster_count++;v->roster[at]=cid;
     memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));

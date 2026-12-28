@@ -136,7 +136,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 756, 102, 3, "Rainha Hanasia SSJ", "2MM", 225000, 85000, 100000, 6, 755 },
     { 757, 153, 2, "Hatchiyack Guerrero Fantasma (U.3)", "30MM", 330000, 95000, 100000, 7, -1 },
     { 758, 73, 4, "Tora (U.3)", "10M", 118000, 65000, 100000, 5, -1 },
-    { 0 }, /* 759: free */
+    { 759, 49, 3, "Gotenks (U.16/18) Super Saiyajin 2", "24MM", 330000, 100000, 100000, 7, 486 }, /* round 157 (by hand) */
     { 0 }, /* 760: free */
     { 0 }, /* 761: free */
     { 0 }, /* 762: free */

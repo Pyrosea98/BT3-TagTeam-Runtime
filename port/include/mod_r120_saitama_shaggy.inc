@@ -45,6 +45,7 @@ static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m);
 static int r149_give(int i, int other, BtlActJMember *m, BtlActJChr *dc, BtlActJMember *dm, int amount, int tkind, int kind);
 static int r149_take(int i, int other, BtlActJChr *c, BtlActJMember *m, int amount, int kind);
 static void r149_hud(int i, int chara, int *o);
+#include "mod_r159_mechs.inc" /* round 159: the limiter, healing on transforming */
 static int r120_is_saitama(int c) { return !Port_IsBeta25() && (c == 825 || c == 826); }
 static int r120_is_shaggy(int c) { return !Port_IsBeta25() && c == 827; }
 static int r120_on(void) { return !Port_NetActive() && !BattleReplay_IsActive() && Port_Setting("saitama_shaggy_mechanics", 1); }
@@ -56,6 +57,7 @@ static void r120_reset(int i) {
     mech_r127_reset(&sR127[i]);
     r148_reset(i);
     r149_reset(i);
+    r159_reset(i);
     sR127Sha[i] = 0; sR127ShaUp[i] = 0;
     mech_r118_saitama_reset(&sR120Sai[i]);
     mech_r123_sai_reset(&sR123Sai[i]);
@@ -220,6 +222,7 @@ static void r120_tick(int actor) {
     if (!m) return;
     r148_tick(actor, c, m);
     r149_tick(actor, c, m);
+    r159_tick(actor, c, m);
     if (((r120_is_saitama(m->chara) && !r127_on()) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
         if (r120_is_saitama(m->chara)) {
             { int b = sR123Sai[actor].adapt_pm; mech_r123_sai_grow(&sR123Sai[actor], MECH_R123_SAI_ESCALATE_PM, r120_hp_pct(actor)); r124_sai_lin(actor, b); }
@@ -310,6 +313,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
         if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
         amount = (int)((long long)amount * mech_r118_saitama_attack_q8(&sR120Sai[hitIdx], hp) / 256);
         amount = r125_ahead_scale(hitIdx, defSide, amount, 1);
+        amount = r159_strike(hitIdx, am, amount, heavy);
     } else if (am && r120_is_shaggy(am->chara)) {
         float mult = ps_off_ratio(Port_ActorEffectivePower(hitIdx), Port_CharaPowerValue(am->chara, am->costume), 64.0f);
         if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
@@ -398,7 +402,7 @@ void Port_R120MechHud(int actor, int chara, int *o) {
         o[0] = 5; o[2] = 0; o[4] = sR123Sai[actor].serious ? 1 : 0;
         o[5] = mech_r118_clamp(sR123Sai[actor].adapt_pm, 0, 1000);
         o[3] = mech_r123_vs_rival_pct(eff, riv);
-        o[1] = o[3] - 100;
+        o[1] = mech_r159_lim_pack(&sR159L[actor]); /* round 159: his limiter */
     } else if (r120_is_shaggy(chara)) {
         int k = mech_r118_clamp(sR120Sha[actor].pct_idx, 0, 4);
         o[0] = 6; o[1] = k; o[2] = 0; o[3] = mech_r123_vs_rival_pct(Port_ActorEffectivePower(actor), r120_rival_power(actor));

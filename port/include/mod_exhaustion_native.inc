@@ -3298,7 +3298,7 @@ void Port_FormExhaustionTick(void) {
                        cid == 331 || cid == 431 || /* Vegetto / Gogeta SSJ2 (Mega) */
                        cid == 453 || cid == 459 || cid == 472 || cid == 476 || cid == 480 || cid == 494 || cid == 501 || cid == 508 ||
                        cid == 531 || cid == 549 || cid == 551 || cid == 552 || cid == 553 || cid == 554 ||
-                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 303 || cid == 307 || cid == 622 || cid == 615 ||
+                       cid == 562 || cid == 563 || cid == 565 || cid == 566 || cid == 567 || cid == 759 || cid == 303 || cid == 307 || cid == 622 || cid == 615 ||
                        (!Port_IsBeta25() && (cid == 226 || cid == 238 || cid == 236))); /* Beta 8 Gogetto / Gogetto Potara SSJ2, Vegeta GT SSJ2 */
         int is_ssj1 = (norm == 2 || norm == 4 || norm == 8 || norm == 15 || norm == 18 || norm == 23 || norm == 26 ||
                        norm == 32 || norm == 35 || norm == 45 || norm == 47 || norm == 49 || norm == 160 || norm == 181 ||
@@ -3323,7 +3323,7 @@ void Port_FormExhaustionTick(void) {
         int is_experienced_ssj2 = (norm == 5 || norm == 19 || norm == 36 ||
                                    cid == 531 || cid == 501 || cid == 508 || cid == 549 || /* Gohan FnF, U.13 Vegeta / Kakarotto, Trunks DBS */
                                    cid == 420 || cid == 424 || cid == 453 || cid == 459 || cid == 476 ||
-                                   ((cid == 562 || cid == 563) && m->costume >= 5) ||
+                                   ((cid == 562 || cid == 563) && m->costume >= 5) || (cid == 759 && m->costume == 2) || /* round 157 */
                                    (cid >= 3 && cid <= 6 && m->costume == 2));
         int is_experienced_ssj1 = (cid == 511 /* round 30g */ || (!Port_IsBeta25() && cid == 246) /* round 126: Gohan GT */ || cid == 4 || cid == 18 || cid == 35 || norm == 52 || norm == 53 ||
                                    cid == 419 || cid == 346 || cid == 441 || cid == 446 || cid == 448 || cid == 450 ||
@@ -3660,7 +3660,7 @@ void Port_FormExhaustionTick(void) {
                 } else if (cid == 454) { targetDest = (hpPct >= 40) ? 453 : 451;
                 } else if (cid == 460) { targetDest = (hpPct >= 40) ? 459 : 457;
                 } else if (cid == 473) { targetDest = (hpPct >= 40) ? 472 : 471;
-                } else if (cid == 488) { targetDest = (hpPct >= 40) ? 487 : 486;
+                } else if (cid == 488) { targetDest = (hpPct >= 60) ? 759 : (hpPct >= 30) ? 487 : 486; /* round 157: one step at a time */
                 } else if (cid == 502) { targetDest = (hpPct >= 40) ? 501 : 499;
                 } else if (cid == 281) { targetDest = (hpPct >= 40) ? 163 : 159;
                 } else if (cid == 310) { targetDest = (hpPct >= 40) ? 309 : 29;
@@ -3809,6 +3809,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 565) { toSsj1 = 47;  toBase = 46;  }
                 else if (cid == 566) { toSsj1 = 45;  toBase = 44;  }
                 else if (cid == 567) { toSsj1 = 49;  toBase = 48;  }
+                else if (cid == 759) { toSsj1 = 487; toBase = 486; } /* round 157 */
                 else if (cid == 480) { toSsj1 = 479; toBase = 478; }
                 else if (cid == 494) { toSsj1 = 493; toBase = 492; }
                 else if (cid == 501) { toSsj1 = 500; toBase = 499; }

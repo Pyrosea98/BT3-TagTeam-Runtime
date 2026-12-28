@@ -42,12 +42,20 @@ static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m) {
         }
         sR149Act[i] = a;
     }
+    { /* round 158: what the one he looks at does all the time */
+        float *p, *q, d = 0;
+        int r = r120_rival(i);
+        BtlActJChr *rc = r >= 0 && r < BtlChar_GetCount() ? BtlChar_Get(r) : NULL;
+        if (rc && (p = (float *)BtlChar_GetPos(c)) != NULL && (q = (float *)BtlChar_GetPos(rc)) != NULL) d = (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]);
+        if (rc) mech_r149_watch(s, ct_is_guard_act((uint16_t)BtlAct_GetCurrent(rc)), d > 45.0f * 45.0f && BtlAct_GetCurrent(rc) < 0x100);
+    }
     if (mech_r149_tick(s, own, &lesson)) {
         long long riv = r120_rival_power(i);
         int mx = *(int *)((unsigned char *)g + 4), before = g->health, heal = mech_r149_mend(s, before, mx, sR151Regen);
         mech_r124_wheel_turn(w);
         w->pending_heal_pm = 0; w->last_heal_pm = mx > 0 ? (int)((long long)(heal + s->owed) * 1000 / mx) : 0; w->turns = s->turns;
         g->health += heal;
+        if (s->read >= 0) battle_log("WHEEL149-HABIT actor=%d %s level=%d", i, s->read ? "runs" : "guards", s->habit[s->read]);
         battle_log("WHEEL149-TURN actor=%d turns=%d learnt=%s level=%d vs_rival=%d%% hp=%d->%d owed=%d", i, s->turns, lesson < 0 ? "-" : nm[lesson],
                    lesson < 0 ? 0 : s->known[lesson], mech_r123_vs_rival_pct(Port_ActorEffectivePower(i), riv), before, g->health, s->owed);
     }
@@ -72,7 +80,7 @@ static int r149_give(int i, int other, BtlActJMember *m, BtlActJChr *dc, BtlActJ
     if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
     amount = r125_ahead_scale(i, other, amount, 1);
     if (dm && r149_evil(dm->chara) && (kind == 0 || kind == 3)) amount = r6_clamp_damage((long long)amount * 125 / 100); /* the sword */
-    if (sR149[i].turns >= 4 && dc && ct_is_guard_act((uint16_t)BtlAct_GetCurrent(dc))) amount = r6_clamp_damage((long long)amount * 150 / 100);
+    if (dc && ct_is_guard_act((uint16_t)BtlAct_GetCurrent(dc))) amount = r6_clamp_damage((long long)amount * mech_r149_guard_pct(&sR149[i]) / 100);
     if (sR149[i].turns >= 6 && tkind == 2) amount = r6_clamp_damage((long long)amount * 135 / 100); /* the cut that reaches the world */
     return amount;
 }
@@ -90,8 +98,9 @@ static int r149_take(int i, int other, BtlActJChr *c, BtlActJMember *m, int amou
     if (mult > 1.0f) amount = (int)((float)amount / mult);
     amount = mech_r149_taken(s, kind, r125_ahead_scale(i, other, amount, 0));
     g = BtlMember_GetActiveGauge(c);
-    if (g && mech_r149_survives(s, kind, amount, g->health)) {
-        battle_log("WHEEL149-STANDS actor=%d kind=%d amount=%d hp=%d", i, kind, amount, g->health);
+    if (g && mech_r149_survives(s, kind, amount, g->health, own)) {
+        if (s->stand == MECH_R149_STAND) mech_r149_rise(s, *(int *)((unsigned char *)g + 4), sR151Regen); /* round 158 */
+        battle_log("WHEEL149-STANDS actor=%d kind=%d amount=%d hp=%d owed=%d", i, kind, amount, g->health, s->owed);
         amount = g->health - 1;
     }
     return amount;

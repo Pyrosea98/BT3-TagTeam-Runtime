@@ -97,20 +97,6 @@ static void mh_target(ImDrawList *d,ImVec2 c,float r){
   d->AddLine(b,e,IM_COL32(255,219,120,210),1.1f*k);
  }
 }
-/* Round 114: a state bar over the head (Hit / Dyspo / form wear): a framed, rounded bar with a two-tone fill, quarter
-   marks, a white trail of what was just lost and a pulsing glow when critical. */
-static void mh_state_bar(ImDrawList *d,float cx,float y,float k,float f,ImU32 c0,ImU32 c1,float *trail,bool crit,float t,float alpha){
- const float W=58*k,H=4.2f*k,R=2.1f*k;ImVec2 lo(cx-W*.5f,y),hi(cx+W*.5f,y+H);int A=(int)(255*alpha);
- f=mh_clamp(f);
- if(trail){if(*trail<f||*trail>1.f)*trail=f;else *trail+=(f-*trail)*.035f;}
- if(crit){float p=.5f+.5f*sinf(t*9);d->AddRect(ImVec2(lo.x-1.6f*k,lo.y-1.6f*k),ImVec2(hi.x+1.6f*k,hi.y+1.6f*k),IM_COL32(255,40,40,(int)(A*(.25f+.45f*p))),R+1.6f*k,0,1.6f*k);}
- d->AddRectFilled(ImVec2(lo.x-1*k,lo.y-1*k),ImVec2(hi.x+1*k,hi.y+1*k),IM_COL32(8,6,12,(int)(A*.82f)),R+1*k);
- if(trail&&*trail>f+.002f)d->AddRectFilled(ImVec2(lo.x+W*f,lo.y),ImVec2(lo.x+W**trail,hi.y),IM_COL32(255,250,240,(int)(A*.75f)),R);
- if(f>0){ImVec2 fe(lo.x+W*f,hi.y);d->AddRectFilledMultiColor(lo,fe,c0,c1,c1,c0);
-  d->AddRectFilled(lo,ImVec2(fe.x,lo.y+H*.38f),IM_COL32(255,255,255,(int)(A*.22f)));} /* the shine on top */
- for(int q=1;q<4;q++){float x=lo.x+W*q*.25f;d->AddLine(ImVec2(x,lo.y+.6f*k),ImVec2(x,hi.y-.6f*k),IM_COL32(0,0,0,(int)(A*.55f)),1.f*k);}
- d->AddRect(ImVec2(lo.x-1*k,lo.y-1*k),ImVec2(hi.x+1*k,hi.y+1*k),IM_COL32(255,235,200,(int)(A*.35f)),R+1*k,0,1.f*k);
-}
 /* Round 115: each form family's colours (dark end, bright end) and its effect over the bar: 0 none, 1 sparks, 2 embers,
    3 shimmer, 4 pulse, 5 heat. */
 struct MhWearLook{unsigned char r0,g0,b0,r1,g1,b1,fx;};
@@ -160,6 +146,10 @@ static void mh_bar_fx(ImDrawList *d,int fx,ImVec2 lo,float fe,float H,float k,fl
  else if(fx==4){ /* pulse: the fill breathes */
   float p=.5f+.5f*sinf(t*4+actor);d->AddRectFilled(lo,ImVec2(fe,lo.y+H),IM_COL32(255,255,255,(int)(A*.16f*p)),2*k);}
 }
+#include "hud_r129.h" /* Round 129 */
+static HudR129 mh_frame(const FpActor &a);
+static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t);
+#include "mod_battle_hud_frames.inc" /* round 160 */
 #include "mod_battle_hud_wheel.inc" /* round 124 */
 /* Round 119: a mechanic's bar (Port_MechHud): the wear bar's frame, the character's / form's colours and effect, its
    name, value and the power it gives; a top (Moro 450, Ego 200) fills once, the rest count laps of 100 (each lap a
@@ -169,9 +159,9 @@ struct MhMechLook{unsigned char r0,g0,b0,r1,g1,b1,fx;};
 static const MhMechLook kMhGohan[6]={{255,110,20,255,190,90,2},{215,120,15,255,215,110,2},{40,95,185,140,210,255,1},{170,60,25,255,150,85,2},{165,175,205,250,252,255,3},{140,20,75,255,130,190,1}}; /* round 129: child, teen, Future, adult, Ultimate, Beast */
 /* Round 129: the form's stamina as a thin line under the bar of the mechanic (or the Kaioken). */
 static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t){
- const float W=58*k,H=2*k;float f=mh_clamp(a.wearBar/1000.f),x=cx-W*.5f;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<27?a.wearStyle:0];bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
- d->AddRectFilled(ImVec2(x-1*k,y-.8f*k),ImVec2(x+W+1*k,y+H+.8f*k),IM_COL32(8,6,12,205),1.5f*k);
- if(f>0)d->AddRectFilled(ImVec2(x,y),ImVec2(x+W*f,y+H),a.wearWarn==2?IM_COL32(255,60,60,blink?140:255):a.wearWarn==1?IM_COL32(255,150,50,250):IM_COL32(L.r1,L.g1,L.b1,225),1*k);
+ const float W=58*k,H=2*k;float f=mh_clamp(a.wearBar/1000.f),x=cx-W*.5f;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<27?a.wearStyle:0];bool blink=a.wearWarn==2&&fmodf(t,.44f)<.22f;
+ ImVec2 o[16];const int on=mh_outline(MH_PLAIN,ImVec2(x,y),ImVec2(x+W,y+H),.9f*k,k,o);mh_poly(d,o,on,IM_COL32(8,6,12,215),a.wearWarn==2?IM_COL32(255,80,80,230):IM_COL32(L.r1,L.g1,L.b1,150),.55f*k); /* round 160 */
+ if(f>0){const ImU32 hc=a.wearWarn==2?IM_COL32(255,60,60,blink?140:255):a.wearWarn==1?IM_COL32(255,150,50,250):IM_COL32(L.r1,L.g1,L.b1,235),lc=a.wearWarn?hc:IM_COL32(L.r0,L.g0,L.b0,235);d->AddRectFilledMultiColor(ImVec2(x,y),ImVec2(x+W*f,y+H),lc,hc,hc,lc);d->AddRectFilled(ImVec2(x,y),ImVec2(x+W*f,y+H*.4f),IM_COL32(255,255,255,70));}
  if(a.wearWarn==2)mh_text(d,ImVec2(cx+W*.5f+4*k,y-3*k),7*k,IM_COL32(255,70,70,blink?150:255),"!",true);
 }
 static HudR129 mh_frame(const FpActor &a){return hud_r129(Port_Setting("hud_one_frame",1),a.mechKind,a.kaioken,a.kaiokenLock>0,a.kaiokenTension,a.wearBar,a.wearWarn);}
@@ -192,28 +182,33 @@ static const MhMechLook kMhMech[12][3]={
 };
 static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t,bool effects,int actor,bool es){
  static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=11?a.mechKind:0;if(!kd)return 0;
+ if(kd==5)return mh_limiter_panel(d,a,cx,y,k,t,effects,ai,es); /* round 159 */
  if(kd==11)return mh_adapt_panel(d,a,cx,y,k,t,effects,ai,es); /* round 149: a panel of his own */
  int st=a.mechStyle<0?-1:a.mechStyle>2?0:a.mechStyle;MhMechLook L=st<0?MhMechLook{235,150,0,255,215,90,0}:kMhMech[kd][st];if(kd==8&&st>=0)L=kMhGohan[a.mechStyle<6?a.mechStyle:0];if(!L.r1&&!L.g1)L=kMhMech[kd][0];
- HudR129 fr=mh_frame(a);const float under=fr.host==1?3.4f*k:0;int gPhase=kd==8?a.mechAux&15:0,gLeft=kd==8?a.mechAux>>4:0; /* round 129 */
+ HudR129 fr=mh_frame(a);const float under=fr.host==1?4.4f*k:0;int gPhase=kd==8?a.mechAux&15:0,gLeft=kd==8?a.mechAux>>4:0; /* round 129 */
  int laps=0;float f;
  if(a.mechMax>0)f=mh_clamp((float)a.mechVal/a.mechMax);else{laps=a.mechVal/100;f=(a.mechVal%100)/100.f;if(laps>0&&f<.01f){f=1;laps--;}}
- if(kd==5||kd==6)f=mh_clamp(a.mechAux/1000.f); /* Saitama / Shaggy: their own 0..1000 */
+ if(kd==6)f=mh_clamp(a.mechAux/1000.f); /* Shaggy: his own 0..1000 */
  if(kd==8)f=mh_clamp(a.mechVal/1000.f);
  bool full=(f>=.999f&&a.mechMax>0)||gPhase==1;float pulse=.75f+.25f*sinf(t*(full?10:5));
  ImU32 c0=IM_COL32(L.r0,L.g0,L.b0,240),c1=IM_COL32(L.r1,L.g1,L.b1,245);
  if(laps>0){int g=laps>4?4:laps;c0=IM_COL32(L.r0+(255-L.r0)*g/10,L.g0+(255-L.g0)*g/10,L.b0+(255-L.b0)*g/10,245);}
- mh_state_bar(d,cx,y+10*k,k,f,c0,full?IM_COL32(255,255,255,255):c1,&tr[ai],false,t,1.f);
+ {static const signed char sh[12]={0,MH_CONCAVE,MH_EYE,MH_JAGGED,MH_SPIKED,0,MH_PLAIN,MH_ARMOUR,MH_ARROW,MH_SCYTHE,MH_CAPSULE,0},ic[12]={-1,MI_VORTEX,MI_EYE,MI_CLAWS,MI_HAKAI,-1,-1,MI_SHIELD,MI_STAR,MI_SCYTHE,MI_CORE,-1}; /* round 160: a silhouette and an icon each */
+  MhBarLook B;B.shape=sh[kd];B.icon=ic[kd];B.edge=IM_COL32((L.r1+230)/2,(L.g1+216)/2,(L.b1+190)/2,245);B.actor=ai;B.effects=effects;B.slot=0;
+  B.key=kd==1?a.mechVal/150:kd==2||kd==3?a.mechVal/100:kd==4?a.mechVal/50:kd==6?a.mechVal:kd==7?(a.mechStyle==1?0:1):kd==8?(gPhase==1?2:gPhase==2?0:1):kd==9?a.mechVal/50:a.mechPct/25;
+  mh_state_bar(d,cx,y+10*k,k,f,c0,full?IM_COL32(255,255,255,255):c1,&tr[ai],kd==10&&a.mechStyle==1,t,1.f,B);
+  if(kd==2){const ImVec2 e(cx,y+8.f*k);d->AddEllipseFilled(e,ImVec2(3.7f*k,1.9f*k),a.mechAux?IM_COL32(255,240,170,255):IM_COL32(120,96,120,255),0,18);d->AddCircleFilled(e,(a.mechAux?1.4f:.8f)*k,IM_COL32(40,8,30,255),10);} /* the eye on the frame: open once it is his */
+  if(kd==7&&a.mechStyle==1)for(int j=0;j<3;j++){const float x=cx+(j-1)*17*k;d->AddLine(ImVec2(x-2*k,y+9*k),ImVec2(x+.6f*k,y+12*k),IM_COL32(20,14,28,255),1.2f*k);d->AddLine(ImVec2(x+.6f*k,y+12*k),ImVec2(x-1*k,y+15.4f*k),IM_COL32(20,14,28,255),1.2f*k);}}
  if(effects&&f>0)mh_bar_fx(d,L.fx,ImVec2(cx-29*k,y+10*k),cx-29*k+58*k*f,4.2f*k,k,t,ai,IM_COL32(L.r1,L.g1,L.b1,255),1.f);
- for(int j=0;j<laps&&j<10;j++){float x=cx-29*k+j*4*k;d->AddCircleFilled(ImVec2(x+1.5f*k,y+16.5f*k+under),1.3f*k,IM_COL32(L.r1,L.g1,L.b1,(int)(255*pulse)),8);} /* a pip per lap */
- for(int j=0;j<3&&kd==8;j++)d->AddCircleFilled(ImVec2(cx+(j-1)*6*k,y+16.9f*k+under),1.4f*k,j<gLeft?IM_COL32(L.r1,L.g1,L.b1,245):IM_COL32(60,55,60,200),8); /* the bursts he has left */
- if(fr.host==1)mh_wear_line(d,a,cx,y+15.6f*k,k,t);
+ for(int j=0;j<laps&&j<10;j++){float x=cx-29*k+j*4*k;const float qx=x+1.5f*k,qy=y+17.1f*k+under;d->AddQuadFilled(ImVec2(qx-1.7f*k,qy),ImVec2(qx,qy-1.7f*k),ImVec2(qx+1.7f*k,qy),ImVec2(qx,qy+1.7f*k),IM_COL32(L.r1,L.g1,L.b1,(int)(255*pulse)));} /* a pip per lap */
+ for(int j=0;j<3&&kd==8;j++){const float qx=cx+(j-1)*6*k,qy=y+17.3f*k+under;d->AddQuadFilled(ImVec2(qx-1.8f*k,qy),ImVec2(qx,qy-1.8f*k),ImVec2(qx+1.8f*k,qy),ImVec2(qx,qy+1.8f*k),j<gLeft?IM_COL32(L.r1,L.g1,L.b1,245):IM_COL32(60,55,60,200));} /* the bursts he has left */
+ if(fr.host==1)mh_wear_line(d,a,cx,y+16.7f*k,k,t);
  char s[96];const char *nm;
  switch(kd){
   case 1:nm=es?"ABSORCIÓN":"ABSORPTION";snprintf(s,sizeof(s),"%s %d/%d  +%d%%",nm,a.mechVal,a.mechMax,a.mechPct);break;
   case 2:nm=a.mechAux?(es?"ADAPTACIÓN · OJO":"ADAPTATION · EYE"):(es?"ADAPTACIÓN":"ADAPTATION");snprintf(s,sizeof(s),"%s %d  +%d%%",nm,a.mechVal,a.mechPct);break;
   case 3:nm=a.mechAux==2?(es?"FURIA LEGENDARIA":"LEGENDARY FURY"):(es?"FURIA":"FURY");snprintf(s,sizeof(s),"%s %d  +%d%%",nm,a.mechVal,a.mechPct);break;
   case 4:snprintf(s,sizeof(s),es?"EGO %d/%d  +%d%%":"EGO %d/%d  +%d%%",a.mechVal,a.mechMax,a.mechPct);break;
-  case 5:snprintf(s,sizeof(s),es?"%s %d%%  ·  %d%% DEL RIVAL":"%s %d%%  ·  %d%% OF RIVAL",st==1?(es?"MODO SERIO":"SERIOUS MODE"):(es?"ADAPTACIÓN":"ADAPTATION"),a.mechAux/10,a.mechPct);break; /* round 123 */
   case 7:if(a.mechStyle==1)snprintf(s,sizeof(s),"%s",es?"RUEDA ROTA":"WHEEL CRACKED");else snprintf(s,sizeof(s),es?"ADAPTACIÓN  ·  RESISTE %d%%":"ADAPTATION  ·  SHRUGS %d%%",a.mechPct);break; /* round 124: Hildegarn */
   case 8:{static const char *const n0[3][2]={{"RAGE","IRA"},{"POTENTIAL","POTENCIAL"},{"BEAST","BESTIA"}},*const n1[3][2]={{"RAGE UNLEASHED!","¡IRA DESATADA!"},{"POTENTIAL UNLEASHED!","¡POTENCIAL LIBERADO!"},{"BEAST UNLEASHED!","¡BESTIA DESATADA!"}};int g=a.mechStyle==4?1:a.mechStyle==5?2:0;
    if(gPhase==1)snprintf(s,sizeof(s),"%s  +%d%%",n1[g][es],a.mechPct);else if(gPhase==2)snprintf(s,sizeof(s),es?"%s · RECUPERANDO":"%s · RECOVERING",n0[g][es]);
@@ -263,6 +258,10 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   if(trailLo<hp)mh_line_track(d,up,4,trailLo,hp,IM_COL32(115,255,150,250),3*k);
   int segments=layered?5:1;for(int i=0;i<segments;i++){float lo=(float)i/segments+.008f,hi=(float)(i+1)/segments-.008f;mh_line_track(d,down,4,lo,lo+(hi-lo)*mh_clamp(ki*segments-i),IM_COL32(255,211,65,235),2.5f*k);mh_line_track(d,down,4,lo,lo+(hi-lo)*mh_clamp(maxKi*segments-i),IM_COL32(45,160,255,255),3*k);}
  }
+ if(!hex){ /* round 160: a fine metal rim and a bright tip on the health */
+  mh_arc(d,c,r+2.1f*k,layered?pi:pi*.75f,layered?2*pi:pi*2.25f,IM_COL32(236,222,186,120),.6f*k);mh_arc(d,c,r-2.f*k,layered?pi:pi*.75f,layered?2*pi:pi*2.25f,IM_COL32(0,0,0,110),.6f*k);
+  if(hp>.01f){const float q=layered?pi+pi*mh_clamp(hp):pi*.75f+pi*1.5f*mh_clamp(hp);d->AddCircleFilled(ImVec2(c.x+cosf(q)*r,c.y+sinf(q)*r),1.7f*k,IM_COL32(255,255,255,235),10);}
+  if(maxKi>=.999f)mh_arc(d,c,r+3.6f*k,t*1.8f,t*1.8f+pi*.7f,IM_COL32(255,216,74,200),.9f*k);}
  // Prior HUD stock ticks, including one partially filled next stock; no new long bar.
  int stocks=a.blast/100000,limit=a.blastMax/100000;float charge=stocks<limit?(a.blast%100000)/100000.f:0;int slots=stocks+(stocks<limit);float step=4*k,left=c.x-slots*step*.5f;
  for(int i=0;i<slots;i++){ImVec2 lo(left+i*step,c.y+r+4*k),hi(lo.x+step-k,lo.y+2*k);d->AddRectFilled(lo,hi,IM_COL32(19,35,50,160));float amount=i<stocks?1:charge;if(amount>0)d->AddRectFilled(lo,ImVec2(lo.x+(hi.x-lo.x)*amount,hi.y),IM_COL32(242,199,80,242));}
@@ -294,7 +293,7 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   bool es=sMhConfig.es;
   const char *hint=a.reviveRecovering?(es?"Recuperándose":"Recovering"):a.reviveInsufficient?(es?"Faltan reservas":"Need stocks"):(es?"Reanimando":"Reviving");
   mh_text(d,ImVec2(c.x,c.y-r-28*k),7*k,IM_COL32(124,255,192,255),hint,true,100*k);
-  if(!a.reviveRecovering){ImVec2 lo(c.x-22*k,c.y-r-19*k);d->AddRectFilled(lo,ImVec2(lo.x+44*k,lo.y+2*k),IM_COL32(12,24,35,190));d->AddRectFilled(lo,ImVec2(lo.x+44*k*mh_clamp(a.reviveProgress/1000.f),lo.y+2*k),IM_COL32(124,255,192,240));}
+  if(!a.reviveRecovering){ImVec2 lo(c.x-22*k,c.y-r-19*k);mh_mini_bar(d,lo,ImVec2(lo.x+44*k,lo.y+2.6f*k),a.reviveProgress/1000.f,IM_COL32(124,255,192,245),k,t);}
  }
  if(a.kaioken>1){ /* round 45: the Kaioken step over the head, red, and its strain bar (orange, white when nearly full) */
   bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;float y=c.y-r-(rv?44:28)*k;char kk[32];
@@ -305,19 +304,20 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   float pulse=a.kaioken>=10?.75f+.25f*sinf(t*10):1.f;
   {int g=a.kaioken>=100?255:a.kaioken>=40?150:70; /* round 49: white-hot from x100, brighter from x40 */
    const HudR129 fr=mh_frame(a);/* round 129: one frame */
-   if(fr.host==2)mh_wear_line(d,a,c.x,y+14.5f*k,k,t);
+   if(fr.host==2)mh_wear_line(d,a,c.x,y+15.7f*k,k,t);
    if(fr.host==2&&fr.text!=HUD_R129_OWN)mh_text(d,ImVec2(c.x,y),6.8f*k,fr.text==HUD_R129_WEAR_CRIT?IM_COL32(255,90,90,255):IM_COL32(255,165,80,245),mh_wear_text(fr.text,sMhConfig.es),true,130*k);
    else mh_text(d,ImVec2(c.x,y),(a.kaioken>=40?9.f:a.kaioken>=10?8.f:7.f)*k,a.kaiokenAndroid==2?IM_COL32((int)(120*pulse)+90,255,(int)(150*pulse)+50,255):IM_COL32(255,(int)(g*pulse),(int)((g-10)*pulse),255),kk,true,130*k);}
-  if(a.kaiokenSore>0){bool es=sMhConfig.es;mh_text(d,ImVec2(c.x,y+(mh_frame(a).host==2?21.6f:19.f)*k),6*k,IM_COL32(255,170,120,235),es?"Cuerpo resentido":"Body sore",true,110*k);} /* round 49: the consequence of coming down (round 119: under the step marks) */
+  if(a.kaiokenSore>0){bool es=sMhConfig.es;mh_text(d,ImVec2(c.x,y+(mh_frame(a).host==2?23.f:20.f)*k),6*k,IM_COL32(255,170,120,235),es?"Cuerpo resentido":"Body sore",true,110*k);} /* round 49: the consequence of coming down (round 119: under the step marks) */
   { /* round 119: the strain as a state bar (the wear bar's frame), Kaioken red (Blue Kaioken blue to red), heat rising
        off it, white-hot and pulsing from 85 %, and a mark per step reached on the way to the fighter's top */
    static float trK[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.kaiokenTension/1000.f);
    const MhWearLook &L=kMhWear[a.kaiokenAndroid==2?21:blueK?13:8];bool hot=f>.85f;float hp=.5f+.5f*sinf(t*12);
    ImU32 c0=IM_COL32(L.r0,L.g0,L.b0,245),c1=hot?IM_COL32(255,(int)(200+55*hp),(int)(170+70*hp),255):IM_COL32(L.r1,L.g1,L.b1,245);
-   mh_state_bar(d,c.x,y+9*k,k,f,c0,c1,&trK[ai],hot,t,1.f);
+   MhBarLook B;B.shape=MH_STEPS;B.icon=a.kaiokenAndroid==2?MI_CORE:a.kaiokenAndroid?MI_BOLT:MI_FLAME;B.edge=a.kaiokenAndroid==1?IM_COL32(255,214,110,245):IM_COL32((L.r1+230)/2,(L.g1+200)/2,(L.b1+170)/2,245);B.key=a.kaioken;B.slot=1;B.actor=ai;B.effects=effects;
+   mh_state_bar(d,c.x,y+9*k,k,f,c0,c1,&trK[ai],hot,t,1.f,B);
    if(effects&&f>0)mh_bar_fx(d,5,ImVec2(c.x-29*k,y+9*k),c.x-29*k+58*k*f,4.2f*k,k,t,ai,IM_COL32(255,150,90,255),1.f);
    {static const int st[6]={2,10,20,50,100,200};int top=a.kaiokenTop>1?a.kaiokenTop:a.kaioken,n=0;for(int j=0;j<6;j++)if(st[j]<=top)n++;
-    for(int j=0;j<n;j++){float x=c.x-(n-1)*3.5f*k+j*7*k;bool on=a.kaioken>=st[j];d->AddCircleFilled(ImVec2(x,y+(mh_frame(a).host==2?19.1f:16.5f)*k),(on?1.5f:1.f)*k,on?IM_COL32(255,(int)(120+100*(j==n-1?hp:0)),80,250):IM_COL32(110,40,40,200),8);}}}
+    for(int j=0;j<n;j++){float x=c.x-(n-1)*3.5f*k+j*7*k;bool on=a.kaioken>=st[j];const float q=(on?1.9f:1.3f)*k,qy=y+(mh_frame(a).host==2?20.6f:17.f)*k;d->AddTriangleFilled(ImVec2(x-q,qy+q*.7f),ImVec2(x+q,qy+q*.7f),ImVec2(x,qy-q),on?IM_COL32(255,(int)(120+100*(j==n-1?hp:0)),80,250):IM_COL32(110,40,40,210));}}}
  }
  else if(a.kaiokenLock>0&&a.kaiokenTop>0){ /* round 49: out of x100 / x200 the Kaioken is locked: say for how long */
   bool es=sMhConfig.es;bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;char kk[48];
@@ -334,20 +334,22 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
    else{snprintf(sb,sizeof(sb),es?"VELOCIDAD DE LA LUZ %d/%d":"LIGHT SPEED %d/%d",a.speedLv,a.speedLvMax);col=a.speedLv>=3?IM_COL32(110,(int)(235*pulse),255,255):IM_COL32(235,(int)(100*pulse),255,255);bc=a.speedLv>=3?IM_COL32(90,230,255,240):IM_COL32(225,80,255,240);}
    mh_text(d,ImVec2(c.x,y),(a.speedLv>=3?8.5f:7.5f)*k,col,sb,true,170*k);
    {static float trS[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;ImU32 c0=(bc&0x00FFFFFFu)|0xF0000000u,c1=IM_COL32(255,240,255,245);
-    mh_state_bar(d,c.x,y+9*k,k,f,c0,f<.15f?IM_COL32(255,250,255,255):c1,&trS[ai],f<.15f,t,1.f);}
+    MhBarLook B;B.shape=MH_CLOCK;B.icon=a.speedKind==3?MI_BOLT:MI_CLOCK;B.edge=(bc&0x00FFFFFFu)|0xF5000000u;B.key=a.speedLv;B.slot=2;B.actor=ai;B.effects=effects;
+    mh_state_bar(d,c.x,y+9*k,k,f,c0,f<.15f?IM_COL32(255,250,255,255):c1,&trS[ai],f<.15f,t,1.f,B);}
    if(a.speedKind==1&&a.speedBlind)mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(235,205,255,240),es?"El rival no le ve":"The rival cannot see him",true,120*k);
    else if(a.speedKind==3&&f<.12f&&fmodf(t,.4f)<.2f)mh_text(d,ImVec2(c.x,y+13*k),6*k,IM_COL32(255,200,255,240),es?"KI BAJO":"LOW KI",true,90*k);
    y-=12*k;}
   else if(a.speedKind==4||a.speedKind==5){snprintf(sb,sizeof(sb),a.speedKind==4?(es?"Tiempo listo en %ds":"Time ready in %ds"):(es?"Velocidad lista en %ds":"Speed ready in %ds"),a.speedCd);
    mh_text(d,ImVec2(c.x,y),6*k,IM_COL32(190,160,230,220),sb,true,130*k);y-=10*k;}
   if(a.wearBar>=0&&!mh_frame(a).host){ /* round 114: amber -> orange -> red, softer while the form is fresh, a trail of what was just lost */
-   static float trW[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.wearBar/1000.f),al=f>.6f?.62f:1.f;bool blink=a.wearWarn==2&&fmodf(t,.36f)<.18f;
+   static float trW[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;float f=mh_clamp(a.wearBar/1000.f),al=f>.6f?.62f:1.f;bool blink=a.wearWarn==2&&fmodf(t,.44f)<.22f;
    ImU32 c0,c1;const MhWearLook &L=kMhWear[a.wearStyle>=0&&a.wearStyle<27?a.wearStyle:0]; /* round 115: the form's own colours */
    if(a.wearWarn==2){c0=IM_COL32(170,10,25,blink?150:255);c1=IM_COL32((L.r1+255*2)/3,(L.g1+60*2)/3,(L.b1+60*2)/3,blink?150:255);} /* critical: red, a hint of the form */
    else{int A0=(int)(240*al);float m=a.wearWarn==1?.45f:f<.5f?.18f:0.f; /* at the limit and under half: towards orange */
     c0=IM_COL32((int)(L.r0+(220-L.r0)*m),(int)(L.g0+(80-L.g0)*m),(int)(L.b0+(10-L.b0)*m),A0);
     c1=IM_COL32((int)(L.r1+(255-L.r1)*m),(int)(L.g1+(160-L.g1)*m),(int)(L.b1+(60-L.b1)*m),A0);}
-   mh_state_bar(d,c.x,y+10*k,k,f,c0,c1,&trW[ai],a.wearWarn==2,t,al);
+   MhBarLook B;B.icon=MI_HOUR;B.edge=IM_COL32((L.r1+230)/2,(L.g1+216)/2,(L.b1+190)/2,(int)(240*al));B.actor=ai;B.effects=effects;
+   mh_state_bar(d,c.x,y+10*k,k,f,c0,c1,&trW[ai],a.wearWarn==2,t,al,B);
    if(effects&&a.wearWarn<2&&f>0)mh_bar_fx(d,L.fx,ImVec2(c.x-29*k,y+10*k),c.x-29*k+58*k*f,4.2f*k,k,t,ai,IM_COL32(L.r1,L.g1,L.b1,255),al);
    if(a.wearWarn){float p=a.wearWarn==2?(.55f+.45f*sinf(t*9)):1.f;
     mh_text(d,ImVec2(c.x,y+1*k),(a.wearWarn==2?6.6f:6.f)*k,a.wearWarn==2?IM_COL32(255,(int)(90*p),(int)(90*p),255):IM_COL32(255,165,80,245),
@@ -457,7 +459,7 @@ static void mod_battle_hud_draw(){
    const float cx=lo.x+(hi.x-lo.x)*.5f,cy=lo.y+(hi.y-lo.y)*.70f,hw=46*sy,gl=mh_clamp(a.chaseLeft/1000.f);const ImU32 col=fin?IM_COL32(255,214,92,255):IM_COL32(150,226,255,255);
    mod_pad_glyph(d,fin?MP_TRIANGLE:MP_CROSS,ImVec2(go?cx-11*sy:cx,cy-13*sy),sy);if(go)mod_pad_glyph(d,MP_TRIANGLE,ImVec2(cx+11*sy,cy-13*sy),sy);
    mh_text(d,ImVec2(cx,cy),11*sy,col,fin?(es?"¡REMATE EN EQUIPO!":"TEAM FINISH!"):go?(es?"¡SIGUE EL COMBO!":"KEEP GOING!"):(es?"¡PERSECUCIÓN!":"CHASE!"),true,hi.x-lo.x-16*sy);
-   d->AddRectFilled(ImVec2(cx-hw,cy+13*sy),ImVec2(cx+hw,cy+16*sy),IM_COL32(12,24,35,200),sy);d->AddRectFilled(ImVec2(cx-hw,cy+13*sy),ImVec2(cx-hw+2*hw*gl,cy+16*sy),col,sy);
+   mh_mini_bar(d,ImVec2(cx-hw,cy+13*sy),ImVec2(cx+hw,cy+16.4f*sy),gl,col,sy,phase);
   }
   if(v.takeover){bool es=sMhConfig.es;
    const char*hint=v.takeover==2?(es?"Control del aliado activado":"Teammate control activated"):(es?"L2 + Cuadrado: controlar aliado":"L2 + Square: take over teammate");

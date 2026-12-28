@@ -8,8 +8,8 @@ static int bad;
 static void check(const char *n, int ok) { printf("%s %s\n", ok ? "PASS" : "FAIL", n); bad += !ok; }
 static const char *pw(int own, int tier, int t) { const R135Outfit *o = r135_outfit(r135_at(own, tier), t); return o ? o->power : "-"; }
 int main(void) {
-    static const struct { int id, trajes, forms; } w[] = {{R135_ID_REY_SADALA_KAKUMEI, 3, 2}, {R135_ID_CABBA_KAKUMEI, 2, 3}, {R135_ID_CAULIFLA_KAKUMEI, 4, 4},
-        {R135_ID_KALE_KAKUMEI, 4, 4}, {R135_ID_KEFLA_KAKUMEI, 1, 4}, {R135_ID_FREEZER_KAKUMEI, 2, 4}, {R135_ID_BEERUS_KAKUMEI, 2, 4}};
+    static const struct { int id, trajes, forms; } w[] = {{R135_ID_REY_SADALA_KAKUMEI, 3, 2}, {R135_ID_CABBA_KAKUMEI, 3, 3}, {R135_ID_CAULIFLA_KAKUMEI, 4, 4},
+        {R135_ID_KALE_KAKUMEI, 4, 4}, {R135_ID_KEFLA_KAKUMEI, 2, 4}, {R135_ID_FREEZER_KAKUMEI, 2, 4}, {R135_ID_BEERUS_KAKUMEI, 2, 4}};
     int i, t, u, c, row, ok = 1, S = R135_ID_REY_SADALA_KAKUMEI, F = R135_ID_FREEZER_KAKUMEI, B = R135_ID_BEERUS_KAKUMEI, K = R135_ID_KALE_KAKUMEI, C = R135_ID_CAULIFLA_KAKUMEI, Q = R135_ID_KEFLA_KAKUMEI;
     for (i = 0; i < 7; i++) {
         if (r135_card(w[i].id)->costumes != w[i].trajes || r135_at(w[i].id, w[i].forms - 1) < 0 || r135_at(w[i].id, w[i].forms) >= 0) { ok = 0; printf("%d\n", w[i].id); }
@@ -18,7 +18,7 @@ int main(void) {
     }
     check("146A each fighter has the Trajes and forms of the plan, each Traje with its label", ok);
     check("146A the numbers of round 145 stay", R135_ID_GOTENKS_KAKUMEI == 1202 && S == 1208);
-    check("146A the powers asked for", !strcmp(pw(S, 1, 0), "-") && !strcmp(pw(S, 1, 1), "600MM") && !strcmp(pw(S, 1, 2), "750MM") && !strcmp(pw(R135_ID_CABBA_KAKUMEI, 2, 1), "35MM") &&
+    check("146A the powers asked for", !strcmp(pw(S, 1, 0), "-") && !strcmp(pw(S, 1, 1), "600MM") && !strcmp(pw(S, 1, 2), "750MM") && !strcmp(pw(R135_ID_CABBA_KAKUMEI, 2, 2), "35MM") &&
         !strcmp(pw(C, 3, 0), "-") && !strcmp(pw(C, 3, 3), "160MM") && !strcmp(pw(K, 2, 0), "500B") && !strcmp(pw(K, 3, 0), "-") && !strcmp(pw(K, 3, 2), "1.000B") &&
         !strcmp(pw(Q, 0, 0), "120B") && !strcmp(pw(Q, 3, 0), "48.000B") && !strcmp(pw(F, 2, 0), "20.000B") && !strcmp(pw(F, 3, 0), "-") && !strcmp(pw(F, 3, 1), "3,5T") &&
         !strcmp(pw(B, 1, 0), "4,5T") && !strcmp(pw(B, 2, 1), "4,8T") && !strcmp(pw(B, 3, 1), "5T"));

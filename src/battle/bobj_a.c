@@ -397,6 +397,25 @@ static s32 Port_AnimFit(const void *src, void *buf) {
 }
 #endif
 
+#ifdef PORT
+/* Round 153: a new fighter's costume can have longer or shorter legs than the fighter whose motions it plays. The motions
+   only move the root and the hips (node 2), so the body sank into the ground or floated. Its file (entry 0x19, which is
+   blank in every fighter) says how much taller its hips are: 'RT53' and thousandths in the last 8 of its 256 bytes. */
+static void Port_AnimOwnHip(BobjObj *obj, BobjAnim *a) {
+    const u8 *e = (const u8 *)obj->mdl.refPose;
+    BobjTrack *t;
+    f32 k;
+    int i;
+
+    if (e == NULL || obj->type != 0 || *(const u32 *)(e + 248) != 0x33355452u) return;
+    k = (f32)*(const s32 *)(e + 252) / 1000.0f;
+    if (k < 0.5f || k > 2.0f || a->track[2] == 0) return;
+    t = TRACK_AT(a, a->track[2]);
+    if (BOBJ_TRACK_ROT_ONLY(t)) return;
+    for (i = 0; i < t->count; i++) t->u.key[i].y *= k;
+}
+#endif
+
 /* Returns motion `anim` of an object: ids below 0x19E are decompressed into buf, the others (the model's own
    motions, which follow in the same table) are returned in place. */
 BobjAnim *BtlObjAnim_Load(BobjObj *obj, void *buf, s32 anim, s32 *size) {
@@ -426,6 +445,7 @@ BobjAnim *BtlObjAnim_Load(BobjObj *obj, void *buf, s32 anim, s32 *size) {
         Bpe_Decode(motionData, buf, size);
 #ifdef PORT
         if (!Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size)) return NULL;
+        Port_AnimOwnHip(obj, (BobjAnim *)buf);
 #endif
         ret = buf;
     } else {
@@ -1793,7 +1813,7 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
 #ifdef PORT
         if (bone->id == 0x33 && obj->type == 0) { /* round 149: the wheel over the guest's head, on its own bone, turns as he adapts */
             extern int Port_WheelBone(int objId, float *deg);
-            static const f32 at[3] = {0.0f, -3.55f, 0.15f}; /* its centre, from the head's bone (train/g30.py) */
+            static const f32 at[3] = {0.0f, -4.75f, 0.35f}; /* its centre, from the head's bone (train/g30.py) */
             f32 deg, t[3];
             s32 i_, j_;
             if (Port_WheelBone(*(s32 *)((u8 *)obj + 0x10), &deg)) {

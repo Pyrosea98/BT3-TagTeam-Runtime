@@ -142,6 +142,14 @@ static const R26FormLink kR26FormLinks[] = {
     { 464, 226, 807 },
     { 807, 226, 464 },
     { 807, 227, 463 },
+    { 486, 226, 759 }, /* round 157: Gotenks (U.16/18) Super Saiyajin 2 */
+    { 487, 226, 759 },
+    { 488, 226, 759 },
+    { 759, 226, 486 },
+    { 759, 227, 487 },
+    { 759, 228, 488 },
+    { 562, 226, 759 }, /* Goten + Trunks, both in Super Saiyajin 2 */
+    { 563, 226, 759 },
     { 0, 0, 0 } /* end */
 };
 static inline int r26_resolve(int source, int target) {

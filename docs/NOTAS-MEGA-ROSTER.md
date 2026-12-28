@@ -687,6 +687,28 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Rondas 153 a 161: modelos revisados uno a uno, Gotenks SSJ2 y barras nuevas
+
+**Modelos (What-If, New Hope y Dragon Ball Kakumei)**
+- Revisados todos los trajes y formas, sanos y rotos, con zoom en cara y cuello y comparados con los originales del juego.
+- Cuerpos y caras rehechos: Goku, Vegeta, Gohan, Broly, Goten, Trunks, Cabba, Caulifla, Kale, Kefla, Salaga, Doola, Dromel y Pepino (Kakumei); Goten y Krillin (New Hope); Bardock, Raditz, Nappa, Turles, Tenshinhan, Saibai, Freezer, Gohan del Futuro, Goku Black y Broly (What-If y Super).
+- Gohan (Kakumei) ya no usa el cuerpo de Jiren y lleva las gafas de Super Hero.
+- Metal Cooler con Moro: vuelve a ser Metal Cooler, con los cuernos, las orejas y la mirada de Moro.
+- Piel de cara, cuello, pecho y brazos en el mismo tono y con la misma sombra. Cabezas a su altura y cuellos sin huecos.
+- Goten (U.16/18): su pelo de Super Saiyajin completo, y el Traje 7 con su propia ropa en SSJ y SSJ2.
+
+**Personajes y formas**
+- Gotenks adulto tiene Super Saiyajin 2 entre el SSJ y el SSJ3 (forma 759), con poder, vida y ataques propios.
+- Vuelven Broly del Universo 20 y otros seis: la parrilla estaba llena (512 casillas; ahora 768).
+
+**Mecánicas**
+- El invitado de la rueda tiene tres trajes más (50B, 150B y 400B) y diseño nuevo. Se adapta poco a poco, sin un tope fijo, y la rueda gira con él.
+- 825 rompe los cinco sellos de su limitador en lugar de adaptarse. Al romper uno, su siguiente golpe fuerte sale con más fuerza. Los porcentajes frente al rival no cambian.
+- Curarse al transformarse, para todos: 10 % de la vida la primera vez que se toma cada forma más fuerte, 30 % por combate como máximo y 8 s entre dos. Volver a una forma ya usada no cura. Ajuste `r159_form_heal`, en el menú.
+
+**Barras**
+- Desgaste, tensión, furia, absorciones, adaptación y limitador tienen marco propio, color por personaje y efectos al llenarse.
+
 ### Ronda 152: vida propia en cada forma
 - **Goku (DEATH BATTLE!):** cada forma tiene su propia vida. Antes del SSJ4 al Blue Kaioken todas llevaban 101 barras, y de la Señal al Dominado al límite, 118. Ahora: base 43, SSJ 87, SSJ2 91, SSJ3 96, SSJ4 101, Dios 104, Blue 107, Blue Perfecto 111, Blue Kaioken 114, Señal 118, Dominado 121, Dominado Kaioken 124 y al límite 127.
 - **Todos los personajes desde la ronda 135 (What-If, New Hope, Kakumei, Sagas):** en cada Traje, una forma más fuerte lleva siempre más barras que la anterior. 41 de 79 repetían la vida entre formas de poder parecido. Suben más de 200 fichas, casi todas de 1 a 7 barras; ninguna baja, y las formas con el mismo poder conservan la misma vida.

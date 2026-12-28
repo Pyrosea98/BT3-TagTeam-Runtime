@@ -431,6 +431,13 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
         int t3 = Port_Beta8FileId(40, 2, damaged, 0);
         return t3 >= 0 ? t3 : 40 * 10 + 2 + 0x590 + (damaged ? 4 : 0);
     }
+    /* Round 153 / 157: Goten (U.16/18) transformed. The Super Saiyajin of the mod has the back of his hair in one flat color:
+       new bodies with whole hair; Traje 7 keeps his own clothes (before, he changed into Traje 6). Traje 4 (Xeno) stays. */
+    if (chara == 483 && kind == 0 && costume >= 0 && costume < 7) {
+        static const int f[7] = R157_FILE_GOTEN_SSJ;
+        if (f[costume]) return 0x43000000 | (f[costume] + (damaged ? 6000 : 0));
+    }
+    if (chara == 562 && costume == 6 && kind == 0) return 0x43000000 | (R153_FILE_GOTEN7_SSJ2 + (damaged ? 6000 : 0));
     /* Round 119: Gohan (AF) Traje 6 / 7 SSJ4 = the other Gohan SSJ4 model (two outfits, mods/pak3us3 11376.. / 11380..) */
     if (chara == 613 && (costume == 5 || costume == 6) && kind == 0) return 0x43000000 | (11000 + (costume == 5 ? 94 : 95) * 4 + (damaged ? 1 : 0));
     costume = b8_model_costume_premap(chara, costume);
@@ -441,6 +448,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     else if (chara == 736) { chara = 459; costume = 0; } /* round 49g: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (U.18) SSJ2 (459): model, animations and attacks, closest to Vegeta (Fin) */
     else if (chara == 749) { if (kind == 0) return 0x43000000 | (30952 + (damaged ? 6000 : 0)); chara = 38; costume = 1; } /* round 142: his SSJ4 Full Power: the moves of the SSJ4 */
     else if (chara == 807) { if (kind == 0) return 0x43000000 | (30954 + (costume & 3) + (damaged ? 6000 : 0)); chara = 464; } /* round 145: Uub (U.18) Kaioken Trascendido: his own four bodies, the moves of his Maximo Kaioken */
+    else if (chara == 759) { if (kind == 0) return 0x43000000 | (R157_FILE_GOTENKS_SSJ2 + (damaged ? 6000 : 0)); chara = 49; costume = 0; } /* round 157: Gotenks (U.16/18) SSJ2 */
     else if (chara == 733) { if (kind == 0) return 0x43000000 | (30950 + (damaged ? 6000 : 0)); chara = 236; costume = 1; } /* round 142: Vegeta (GT) SSJ3: his own body, the moves of his SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
     else if (chara == 793) { chara = 93; costume = 0; }
@@ -884,6 +892,7 @@ if(Port_IsBeta25()){
  if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume)||r142_is_vgt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
  if(chara==807)return (int)(0x43000000u|(30958u+(unsigned)(costume&3))); /* round 145: Uub (U.18) Kaioken Trascendido */
  if(chara==749)return (int)(0x43000000u|30953u);
+ if(chara==759)return (int)(0x43000000u|30962u); /* round 157: Gotenks (U.16/18) SSJ2 */
  if(chara==733)return (int)(0x43000000u|30951u); /* round 142: Vegeta (GT) SSJ3 */
  /* Round 122: the guests 825..827 have no portrait of their own in their mods; a missing packed portrait made the
     versus / stage loading ask for it every frame (a freeze after picking Saitama). Use theirs if it is there, the
@@ -1373,7 +1382,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         static const int f_mbra[]={481};
         static const int f_goten[]={482,483,562};
         static const int f_trunks[]={484,485,563};
-        static const int f_gotenks[]={486,487,488};
+        static const int f_gotenks[]={486,487,759,488}; /* round 157: + SSJ2 */
         static const int f_kri[]={489,557}, f_yam[]={490,558}, f_ten[]={491,559};
         static const int f_bar[]={492,493,494};
         static const int f_tap[]={495,496};
@@ -1395,7 +1404,7 @@ int Port_Beta8FormList(int id, int *out, int max) {
         case 469: src=f_vid; n=1; break;  case 470: src=f_vegetto; n=4; break;
         case 474: src=f_gohan; n=4; break;case 478: src=f_bra; n=3; break;case 481: src=f_mbra; n=1; break;
         case 482: src=f_goten; n=3; break;case 484: src=f_trunks; n=3; break;
-        case 486: src=f_gotenks; n=3; break;
+        case 486: src=f_gotenks; n=4; break;
         case 489: src=f_kri; n=2; break;  case 490: src=f_yam; n=2; break; case 491: src=f_ten; n=2; break;
         case 492: src=f_bar; n=3; break;  case 495: src=f_tap; n=2; break; case 497: src=f_dai; n=2; break;
         case 499: src=f_pveg; n=4; break; case 503: src=f_nap; n=1; break; case 504: src=f_rad; n=2; break;
@@ -1829,6 +1838,8 @@ int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int re
         ((source == 74 || source == 193) && (partner == 81 || partner == 243))) {
         /* Result tokens: stock Gotenks ids (48/49/50), MT_R(486..488) from the Multiverse recipes (482..485)
            and the raw 250..252 tokens of the Super Expansion SSJ2 entries (562/563). */
+        if (result == 759 || result == 226) /* round 157: only two Super Saiyajin 2 make one */
+            return (source == 562 || source == 563) && (partner == 562 || partner == 563) ? 759 : 487;
         if (result == 487 || result == 49 || result == MT_R(487) || result == 251) return 487;
         if (result == 488 || result == 50 || result == MT_R(488) || result == 252) return 488;
         return 486;
@@ -2249,7 +2260,7 @@ static int b8_transform_costume_raw(int source,int costume,int target){
   return costume;
  }
  if((source==81||source==243||source==74||source==193)&&(target>=486&&target<=488))return 2;
- if((source==562||source==563)&&(target>=486&&target<=488))return 2;
+ if((source==562||source==563)&&((target>=486&&target<=488)||target==759))return 2;
  if((source==46||source==47||source==565)&&costume==2&&(target==48||target==49||target==50||target==567))return 2;
  if((source==44||source==45||source==566)&&costume==3&&(target==48||target==49||target==50||target==567))return 2;
  if((source==578||source==579)&&target==580)return 0;

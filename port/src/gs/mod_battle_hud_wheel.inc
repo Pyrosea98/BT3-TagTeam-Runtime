@@ -191,9 +191,6 @@ static void mh_mech_pulse(ImDrawList *d, ImVec2 bc, float barW, float barH, cons
    head, inside a ring that fills on the way to the next turn; an ornate bar with the same progress; and five medallions,
    one per kind of blow, with an icon and three marks (I, II, III). What it is learning now beats; what it has just learnt
    flashes and is named. With reduced effects nothing moves but everything still reads. */
-#include "hud_r129.h"
-static HudR129 mh_frame(const FpActor &a);
-static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t);
 static const unsigned int kMhAdaptCol[5] = { 0xFF8A3Cu, 0x58C8FFu, 0xFFD94Au, 0xFF5C7Au, 0xC58BFFu };
 static void mh_adapt_icon(ImDrawList *d, int kind, ImVec2 c, float r, ImU32 col, float k) {
  const float w = 1.0f * k;
@@ -317,12 +314,15 @@ static float mh_adapt_panel(ImDrawList *d, const FpActor &a, float cx, float y, 
   else if (alight) { snprintf(s, sizeof(s), es ? "ADAPTACIÓN TOTAL  ·  %d%% DEL RIVAL" : "FULLY ADAPTED  ·  %d%% OF RIVAL", a.mechPct); col = IM_COL32(255, 244, (int)(170 + 70 * beat), 255); }
   else { snprintf(s, sizeof(s), es ? "ADAPTACIÓN  ·  %d%% DEL RIVAL" : "ADAPTATION  ·  %d%% OF RIVAL", a.mechPct); col = IM_COL32(255, 226, 152, 250); }
   mh_text(d, ImVec2(cx + 9.f * k, y + .2f * k), size, col, s, true, 96 * k); }
+ for (int h = 0; h < 2; h++) { const int l = bits >> (26 + 2 * h) & 3; if (!l) continue; /* round 158: the habits he has read in the rival, on the plate's right end */
+  const ImVec2 c(cx + 52.2f * k, y + (12.6f + 9.f * h) * k); mh_medal(d, h ? MI_BOLT : MI_SHIELD, c, 3.7f * k, IM_COL32(226, 178, 84, 255), IM_COL32(255, 244, 204, 255), k, t, 1.f, 1.f);
+  for (int j = 0; j < l; j++) d->AddCircleFilled(ImVec2(c.x + (j - (l - 1) * .5f) * 2.2f * k, c.y + 4.9f * k), .8f * k, IM_COL32(255, 220, 130, 255), 6); }
  { const HudR129 fr = mh_frame(a); if (fr.host == 1) mh_wear_line(d, a, cx + 9.f * k, y + 28.2f * k, k, t); }
  return 26 * k;
 }
 /* In mh_mech_bar, after the bar: the wheel / the dial left of the bar, or the pulse around it. */
 static void mh_mech_bar_wheel_hook(ImDrawList *d, const FpActor &a, float cx, float y, float k, float t, bool effects, int actor) {
- if (!a.mechWheelPack && !a.mechWheelFill) return; /* the wheel option off, or nothing yet */
+ if ((!a.mechWheelPack && !a.mechWheelFill) || a.mechKind == 5) return; /* the wheel option off, or nothing yet */
  WheelView wv = mh_wheel_view_from_actor(a);
  float barW = 58.0f * k, barH = 4.2f * k, r = 7.0f * k;
  if (r < 9.0f) r = 9.0f;

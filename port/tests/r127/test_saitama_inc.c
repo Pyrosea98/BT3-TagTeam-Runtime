@@ -69,6 +69,7 @@ static int r128_on(void) { return 0; } static int r128_eye(int a, int c) { (void
 #include "mod_kakumei.h" /* round 148 */
 #include "mech_r148.h"
 static MechR148Kebia sR148[EXH_N]; static int sR148In[EXH_N], sFormStamina[EXH_N];
+static int Port_WasActorExhausted(int i) { (void)i; return 0; } int Port_FusionClockActive(int i) { (void)i; return 0; } /* round 159 */
 #include "mod_r120_saitama_shaggy.inc"
 #include "mod_r148_mechs.inc"
 /* round 149: the guest with the wheel has its own test (tests/r149) */

@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/../../.."
 task_tmp=$(mktemp -d)
 trap 'rm -rf "$task_tmp"' EXIT
+python3 port/tests/mod_select/check_roster_room.py
 cc -std=c99 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -Iport/include port/tests/mod_select/test_layout.c -o "$task_tmp/layout"
 "$task_tmp/layout"
 cc -std=gnu99 -w -ffunction-sections -fdata-sections -Iinclude -Iport/include -Iport/src port/tests/mod_select/test_runtime.c -Wl,--gc-sections -o "$task_tmp/runtime"

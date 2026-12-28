@@ -3,7 +3,7 @@
 #define MOD_SELECT_H
 #define MS_MAX 16 /* story drafts; the selector UI limits itself to MS_UI_MAX */
 #define MS_UI_MAX 10
-#define MS_ROSTER 512
+#define MS_ROSTER 768 /* round 153: 512 was full and left seven Multiverse fighters out; under 1000, the browser's cell commands go from 2000 to 2999 */
 #define MS_CHARACTERS 2048
 #define MS_PAGE 35
 /* columns of the form reel: with many forms it still fits above the team cards */

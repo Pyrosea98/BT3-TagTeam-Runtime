@@ -121,7 +121,7 @@ static inline int kak_row_pct(int c, int costume, int row) {
 }
 /* what each Traje is, 0 none */
 static inline const char *kak_label(int c, int costume, int es) {
-    static const struct { short own; const char *t[6][2]; } l[] = {
+    static const struct { short own; const char *t[8][2]; } l[] = {
         {R135_ID_GOKU_KAKUMEI, {{"Hasta Blue Kaioken", "Up to Blue Kaioken"}, {"Dogi de Whis - Ultra Instinto", "Whis gi - Ultra Instinct"}, {"Dogi roto, contra Beerus - Ultra Instinto", "Torn gi, against Beerus - Ultra Instinct"}, {"Encadenado - Ultra Instinto Verdadero", "In chains - True Ultra Instinct"}}},
         {R135_ID_VEGETA_KAKUMEI, {{"Armadura de Sadala", "Sadala armor"}, {"Contra Amaron - Furia y Ultra Instinto", "Against Amaron - Fury and Ultra Instinct"}, {"Traje azul - Ultra Ego", "Blue suit - Ultra Ego"}, {"Sin camiseta - Ultra Ego y Ultra Instinto", "Shirtless - Ultra Ego and Ultra Instinct"}, {"Ego e Instinto - Alterna los dos", "Ego and Instinct - Switches between both"}}},
         {R135_ID_GOHAN_KAKUMEI, {{"Dogi morado", "Purple gi"}, {"Dogi naranja - Bestia", "Orange gi - Beast"}, {"Pride Trooper - Bestia", "Pride Trooper - Beast"}, {"Chaqueta blanca - Bestia", "White jacket - Beast"}, {"Contra Jiren - Bestia", "Against Jiren - Beast"}}},
@@ -130,10 +130,10 @@ static inline const char *kak_label(int c, int costume, int es) {
         {R135_ID_GOTEN_KAKUMEI, {{"Fusion con el Traje 1 de Trunks", "Fuses with Trunks Costume 1"}, {"Ropa de calle - Fusion con el Traje 2", "Street clothes - Fuses with Costume 2"}, {"Con Whis - Fusion con el Traje 3", "With Whis - Fuses with Costume 3"}, {"Con Whis, gastado - Fusion con el Traje 4", "With Whis, worn - Fuses with Costume 4"}, {"Con Whis, roto - Fusion con el Traje 5", "With Whis, torn - Fuses with Costume 5"}}},
         {R135_ID_TRUNKS_KAKUMEI, {{"Fusion con el Traje 1 de Goten", "Fuses with Goten Costume 1"}, {"Ropa de calle - Fusion con el Traje 2", "Street clothes - Fuses with Costume 2"}, {"Con Whis - Fusion con el Traje 3", "With Whis - Fuses with Costume 3"}, {"Con Whis, gastado - Fusion con el Traje 4", "With Whis, worn - Fuses with Costume 4"}, {"Con Whis, roto - Fusion con el Traje 5", "With Whis, torn - Fuses with Costume 5"}}},
         {R135_ID_REY_SADALA_KAKUMEI, {{"Abrigo rojo", "Red coat"}, {"Abrigo rojo - Super Saiyajin", "Red coat - Super Saiyan"}, {"Armadura de combate - Super Saiyajin", "Battle armor - Super Saiyan"}, {0, 0}, {0, 0}, {0, 0}}},
-        {R135_ID_CABBA_KAKUMEI, {{"Armadura de Sadala", "Sadala armor"}, {"Armadura rota", "Torn armor"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_CABBA_KAKUMEI, {{"Su armadura de siempre", "His usual armor"}, {"Armadura de Sadala", "Sadala armor"}, {"Armadura rota", "Torn armor"}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_CAULIFLA_KAKUMEI, {{"Hasta Super Saiyajin 2", "Up to Super Saiyan 2"}, {"Ropa rota - Hasta Super Saiyajin 3", "Torn clothes - Up to Super Saiyan 3"}, {"Hasta Super Saiyajin 3", "Up to Super Saiyan 3"}, {"Con capa - Fusion con el Traje 4 de Kale", "With cape - Fuses with Kale Costume 4"}, {0, 0}, {0, 0}}},
         {R135_ID_KALE_KAKUMEI, {{"Hasta Legendaria controlada", "Up to controlled Legendary"}, {"Ropa rota - Hasta Legendaria 2", "Torn clothes - Up to Legendary 2"}, {"Hasta Legendaria 2", "Up to Legendary 2"}, {"Con capa - Fusion con el Traje 4 de Caulifla", "With cape - Fuses with Caulifla Costume 4"}, {0, 0}, {0, 0}}},
-        {R135_ID_KEFLA_KAKUMEI, {{"Hasta Super Saiyajin 3", "Up to Super Saiyan 3"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
+        {R135_ID_KEFLA_KAKUMEI, {{"Hasta Super Saiyajin 3", "Up to Super Saiyan 3"}, {"Ropa de la fusion - Hasta Super Saiyajin 3", "Fusion clothes - Up to Super Saiyan 3"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_FREEZER_KAKUMEI, {{"Hasta Golden", "Up to Golden"}, {"Ropa de destructor - Hasta Golden destructor", "Destroyer attire - Up to Destroyer Golden"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_BEERUS_KAKUMEI, {{"Hasta Ultra Ego", "Up to Ultra Ego"}, {"Capa blanca - Hasta Ego e Instinto", "White cape - Up to Ego and Instinct"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_PICCOLO_KAKUMEI, {{"Con capa y pesas", "Cape and weights"}, {"Sin capa", "No cape"}, {"Dogi roto", "Torn gi"}, {0, 0}, {0, 0}, {0, 0}}},
@@ -145,12 +145,12 @@ static inline const char *kak_label(int c, int costume, int es) {
         {R135_ID_DROMEL_KAKUMEI, {{"Armadura granate - Destructor", "Maroon armor - Destroyer"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_AMARON_KAKUMEI, {{"Con capa - Hasta Furia desatada", "With cape - Up to Unleashed Fury"}, {"Sin capa - Hasta Furia desatada", "No cape - Up to Unleashed Fury"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_PEPINO_KAKUMEI, {{"Uniforme - Impulso Kebia", "Uniform - Kebia Boost"}, {"Uniforme - Hasta Kebia evolucionada", "Uniform - Up to evolved Kebia"}, {"Herido - Hasta Kebia evolucionada", "Wounded - Up to evolved Kebia"}, {0, 0}, {0, 0}, {0, 0}}},
-        {R135_ID_GUEST_WHEEL, {{"Clasico - Base 100M", "Classic - Base 100M"}, {"Vendajes - Base 1.000M", "Bandages - Base 1,000M"}, {"De la sombra - Base 10.000M", "From the shadow - Base 10,000M"}, {"Hakama roja - Base 100.000M", "Red hakama - Base 100,000M"}, {"Adaptacion completa - Base 1B", "Full adaptation - Base 1B"}, {0, 0}}},
+        {R135_ID_GUEST_WHEEL, {{"Clasico - Base 100M", "Classic - Base 100M"}, {"Vendajes - Base 1.000M", "Bandages - Base 1,000M"}, {"De la sombra - Base 10.000M", "From the shadow - Base 10,000M"}, {"Hakama roja - Base 100.000M", "Red hakama - Base 100,000M"}, {"Adaptacion completa - Base 1B", "Full adaptation - Base 1B"}, {"Sello roto - Base 50B", "Broken seal - Base 50B"}, {"General del vacio - Base 150B", "General of the void - Base 150B"}, {"Los ocho caminos - Base 400B", "The eight paths - Base 400B"}}},
         {R135_ID_GOTENKS_KAKUMEI, {{"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}}},
     };
     const R135Card *k = r135_card(c);
     int i;
-    if (!k || costume < 0 || costume > 5) return 0;
+    if (!k || costume < 0 || costume > 7) return 0;
     for (i = 0; i < (int)(sizeof l / sizeof l[0]); i++) if (l[i].own == k->owner) return l[i].t[costume][es ? 0 : 1];
     return 0;
 }

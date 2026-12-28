@@ -446,13 +446,13 @@ static inline void sx_patch_param(int source, int costume, unsigned char *p) {
         /* Partner tokens 255: 253/254 are real Beta 8 native ids (a teammate with that id would be taken as the
            partner). The costume-checked matcher (Port_Beta8FusionPartnerMatches) finds 484/485/563; results 250..252
            are resolved by Port_Beta8FusionResult. */
-        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=255;p[0xBA+4*j]=255;p[0xBA+4*j+1]=255;}}
+        {int j;const unsigned char f[3]={251,226,252},fc[3]={3,3,4}; /* round 157: SSJ, SSJ2 (226 = 759) or SSJ3; two Super Saiyajin 2 no longer make a base Gotenks */ for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=255;p[0xBA+4*j]=255;p[0xBA+4*j+1]=255;}}
         break;
     }
     case 563: {
         const unsigned char t[4]={255,255,253,254},c[4]={0,0,0,0},d[4]={0,0,1,1},s[4]={0,0,1,1};
         sx_set_slots(p,t,c,d,s,255);
-        {int j;const unsigned char f[3]={250,251,252},fc[3]={3,3,4};for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=255;p[0xBA+4*j]=255;p[0xBA+4*j+1]=255;}}
+        {int j;const unsigned char f[3]={251,226,252},fc[3]={3,3,4}; /* round 157: SSJ, SSJ2 (226 = 759) or SSJ3; two Super Saiyajin 2 no longer make a base Gotenks */ for(j=0;j<3;j++){p[0xB4+j]=f[j];p[0xAE + j]=fc[j];p[0xB1+j]=1;p[0xB7+j]=255;p[0xBA+4*j]=255;p[0xBA+4*j+1]=255;}}
         break;
     }
     case 564: {

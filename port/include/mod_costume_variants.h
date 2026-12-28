@@ -206,6 +206,7 @@ static inline const char *cv_power_override(int chara, int costume) {
     if (v && v->powerOverride) return v->powerOverride;
     if (chara == 486 && costume == 2) return "9MM";
     if (chara == 487 && costume == 2) return "450MM";
+    if (chara == 759 && costume == 2) return "900MM"; /* round 157 */
     if (chara == 488 && costume == 2) return "3.6B";
     if (chara == 48  && costume == 2) return "4MM";
     if (chara == 49  && costume == 2) return "200MM";
@@ -229,6 +230,7 @@ static inline int cv_hp_override(int chara, int costume) {
     if (v && v->hpOverride > 0) return v->hpOverride;
     if (chara == 486 && costume == 2) return 275000;
     if (chara == 487 && costume == 2) return 665000;
+    if (chara == 759 && costume == 2) return 745000; /* round 157 */
     if (chara == 488 && costume == 2) return 830000;
     if (chara == 48  && costume == 2) return 250000;
     if (chara == 49  && costume == 2) return 525000;
