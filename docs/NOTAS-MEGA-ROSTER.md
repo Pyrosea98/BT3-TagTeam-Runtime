@@ -700,6 +700,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 **Personajes y formas**
 - Gotenks adulto tiene Super Saiyajin 2 entre el SSJ y el SSJ3 (forma 759), con poder, vida y ataques propios.
 - Vuelven Broly del Universo 20 y otros seis: la parrilla estaba llena (512 casillas; ahora 768).
+- Parrilla: el bloque de Multiverse va al final, con todos sus luchadores juntos.
 
 **Mecánicas**
 - El invitado de la rueda tiene tres trajes más (50B, 150B y 400B) y diseño nuevo. Se adapta poco a poco, sin un tope fijo, y la rueda gira con él.

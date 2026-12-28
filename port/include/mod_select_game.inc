@@ -7,7 +7,7 @@ extern void Port_ChrViewTournament(int);
 extern int Port_StoryActive(void);
 static TsCell sMsCatalog[MS_ROSTER];
 #include "roster_era_order.h"
-static int ms_roster_key(int cid){return RosterEraKey(cid==285?255:cid);}
+static int ms_roster_key(int cid){int k=RosterEraKey(cid==285?255:cid);return k>=3000&&k<4000?k+10000:k;} /* the Multiverse block goes last, after the guests and the unlisted */
 static void ms_sort_catalog(MsView *v){
  int i,j;for(i=1;i<v->roster_count;i++){
   int cid=v->roster[i],key=ms_roster_key(cid);TsCell cell=sMsCatalog[i];
