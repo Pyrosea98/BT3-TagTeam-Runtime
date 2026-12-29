@@ -687,6 +687,12 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 166
+
+- **Krillin (New Hope), Trajes 3 y 4:** vuelven a sus ojos originales, también en Kaioken x20. Los Trajes 1 y 2 y el
+  androide conservan los del manga. El Traje 4 compartía modelo con el 1 y ahora tiene el suyo (30880 y 30881).
+- **Trajes 1 y 4 dañados:** recuperan las heridas de la cara, que se habían perdido en la ronda 165.
+
 ### Ronda 165
 
 - **Formas que a veces salían con el cuerpo de otro.** `mdl_valid` recorría también los huesos sin malla y buscaba su
