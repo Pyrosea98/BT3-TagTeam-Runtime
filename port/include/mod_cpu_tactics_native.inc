@@ -15,7 +15,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
    getters bound-check their own 12-entry tables and answer 0 beyond them. */
 #define CT_N PORT_FIGHTER_MAX
 extern int Port_AutoBattlePairPhase(void);
-static int ct_pair_phase(void){return Port_Setting("cpu_r143_side",0)==3||Port_Setting("cpu_r167_side",0)==3?0:Port_AutoBattlePairPhase();} /* round 143: with side 3 (each fight again with the sides swapped) only round 143 is measured */
+static int ct_pair_phase(void){return Port_Setting("cpu_r143_side",0)==3||Port_Setting("cpu_r167_side",0)==3||Port_Setting("cpu_r168_side",0)==3?0:Port_AutoBattlePairPhase();} /* round 143: with side 3 (each fight again with the sides swapped) only round 143 is measured */
 static void ct_brain_tick(void);static void ct_brain_reset(void);static float ct_r28_nearest(int);static int sR28Reported,sR28Started,sR28EndTicks,sR28Pct[64],sR28Quit;extern long long Port_CharaPowerValue(int,int);static int ct_window_open(int);static int sR143End;static void ct_r143_end(void);
 static int ct_l129_on(int);static void ct_l129_assign(int);static void ct_l129_finish(int);static void ct_l129_track(void);static void ct_l129_forgive(BtlActJChr*,BtlActJGauge*);static int ct_l129_alone(int);static int ct_l129_close(BtlActJChr*,int,int);static int ct_l129_mid(BtlActJChr*,int,int);static void ct_l129_mask(int,int*);static int ct_l129_route(int,int);static void ct_l129_watch(int,BtlActJChr*);static void ct_l129_human(int,BtlActJChr*,int,int);static void ct_l129_reset(void);static void ct_l129_report(FILE*);static int sL129Opt[CT_N],sL129ReelCd[CT_N]; /* Round 129 */
 static int ct_r28_may_melee(int);static void ct_r28_mood(int,int*,int*);static void ct_r28_report(void); /* Round 28 */
@@ -177,6 +177,7 @@ typedef struct CtBrain{
  int rivHurt[CT_N][3],rivEvade[CT_N][4]; /* Round 20: fight memory kept per rival */
  int defenseCd,punishCd,spacingCd,breathCd,maxPowerCd,tagCd,charCd,backoffPhase,backoffAt,hitDue,tfWait,fuWait,enemyTfUntil,beamSide,sideStep;
  /* Round 28 */
+ int lastActR168; /* Round 168: the act it was in before this tick's hits */
  int r28At,lockTgt,lockUntil,cornerSince,cornerHp,cornerUntil,cornerCd,cornerAct,rageUntil,rageCd,toyDone,arsCd,tfMark,tfMarkAt,tfUrge,mpRushCd,mpRushSaid,supOppCd,readRun,readRunAt,mvLogged,kiSaid,volSaid,tokSaid;
  int b1SlotCd[2],b1Use[2],b1Last,supLast;
  int kiTryAt,kiTryKi,stKiOk,stKiCut,engageCd,boostAt,lastPick,mpSaid,stEngage; /* Round 28c */ /* Round 28b: both Blast 1 slots and both Blast 2 used in turn */
@@ -205,7 +206,7 @@ static int ct_chance(int who,unsigned salt,int pct){if(pct>=100)return 1;if(pct<
 static int ct_jit(int who,unsigned salt,int cd){if(Port_Setting("cpu_reaction_humanize",1)<=0)return cd;return cd*(75+ct_rand(who,salt^0x51u,51))/100;}
 /* Round 167: the common short stagger is 0xC0 (192, BtlAct_HitStaggerHandler, with 0xBD): the range began one action too
    late, so nobody ever knew that he, or his rival, was being hit by it. cpu_r167_side: as cpu_r143_side, to measure it. */
-static int sR167Who=-1;static int ct_r167_on(int i);
+static int sR167Who=-1;static int ct_r167_on(int i);static int ct_r168_def(int i);static int ct_r168_live(int i); /* Round 168 */
 /* Round 167, forms: since when it is in this one, the band, the step taken, health 5 to 10 s ago, why the bar was let run out */
 static int sR167Cur[CT_N],sR167Since[CT_N],sR167Band[CT_N],sR167Tgt[CT_N],sR167From[CT_N],sR167Snap[CT_N][6],sR167Why[CT_N],sR167Low[CT_N],sR167Seen[CT_N],sR167Gasp[CT_N],sR167Act[CT_N];
 extern int Port_FormDrainPerSec(int) __attribute__((weak));extern int Port_R167ClimbBar(int) __attribute__((weak));extern int Port_R167FormRate(int,int) __attribute__((weak));
@@ -391,6 +392,7 @@ static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with 
 #include "ai_r132.h" /* Round 132: a frozen challenger, the styles (Neon, Gemini) */
 #include "ai_r130.h" /* Round 130: misses, training fights, what a lost test keeps */
 #include "ai_r129.h" /* Round 129: learning in three layers, the options, one against several (Neon, Gemini) */
+#include "ai_r168_energy.h" /* Round 168: when an energy attack arrives, why a defence failed */
 #include "ai_r167_forms.h" /* Round 167: the form for the gap, leaving it in time, no going down and straight back up */
 #include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
 static int ct_r133_on(int i,int blk);static int ct_r133_wall(int i);static int ct_r133_heavy(int a);static int ct_r133_b1_ok(int i,BtlActJChr *c,int cl);static int ct_r133_vanish_ok(int i,int ki,int rki);static void ct_r133_note(int who,int act);static void ct_r133_assign(int i);static void ct_r133_finish(int quit);static void ct_r133_report(FILE *f); /* Round 133 */
@@ -930,7 +932,7 @@ static void ct_overlay_body(int objId,unsigned *buttons,float *sx,float *sy){
   else if((s->holdFlags&CT_HOLD_CANCEL_ON_THREAT)&&ct_threat(who))drop=1;
   if(!drop&&(s->holdFlags&CT_HOLD_UNTIL_ENEMY_TECH_END)){
    BtlActJChr *en=(s->holdTgt>=0&&s->holdTgt<n)?BtlChar_Get(s->holdTgt):0;
-   if(!en||BtlChar_IsDead(en)||!BtlAct_IsTechniqueId(BtlAct_GetCurrent(en))){if(s->holdUntil>now+6)s->holdUntil=now+6;}
+   if(!en||BtlChar_IsDead(en)||(!BtlAct_IsTechniqueId(BtlAct_GetCurrent(en))&&!(ct_r168_def(who)&&ct_r168_live(who)))){if(s->holdUntil>now+6)s->holdUntil=now+6;}
   }
   if(drop)s->holdButtons=0;
   else if(s->holdFlags&CT_HOLD_EXCLUSIVE){*buttons=s->holdButtons;if(sx)*sx=0.0f;if(sy)*sy=0.0f;}
@@ -2544,10 +2546,11 @@ static void ct_sense(int i,BtlActJChr *c,BtlActJGauge *g){
  if(em->chara!=s->eChara){int f0=0,t0=0,f1=0,t1=0;ct_tier(s->eChara,&f0,&t0);ct_tier(em->chara,&f1,&t1);if(f1&&f1==f0&&t1>t0)s->enemyTfUntil=now+150;s->eChara=em->chara;}
 }
 #include "mod_r126_punish.inc" /* Round 126 */
+#include "mod_r168_energy.inc" /* Round 168 */
 /* Defence and punish reactions are scheduled with a human delay; the target is re-checked when they fire. */
 static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int ea=s->eAct,la=s->eLastAct,delay,miss,pct,cid=m->chara,charAi=Port_Setting("cpu_character_ai",1);
- if(s->reactKind)return;
+ if(s->reactKind){if(BtlAct_IsTechniqueId(ea)&&!BtlAct_IsTechniqueId(la))ct_r168_note(i,AI_R168_D_OTHER,0);return;}
  /* Round 101 A: a whiffed Blast 2 / Ultimate: rush in, Dragon Dash in, or answer from range with a Blast 2 */
  if(s->winNew==1&&sR101Whiff[i]&&!ct_r126_ok(i)/* Round 126 answers it */&&ct_r101_ok(i,0)&&Port_Setting("cpu_punish_windows",1)&&ct_due(s->punishCd)){
   AiR101PunishIn in;BtlActJGauge *mg=BtlMember_GetActiveGauge(c);int k,cost=0,r;memset(&in,0,sizeof(in));sR101Whiff[i]=0;
@@ -2597,7 +2600,7 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
   }
   s->punishCd=ct_now()+ct_jit(i,0x9A2u,20);
  }
- if(!Port_Setting("cpu_defense_mix",1)||!ct_due(s->defenseCd))return;
+ if(!Port_Setting("cpu_defense_mix",1)||!ct_due(s->defenseCd)){if(BtlAct_IsTechniqueId(ea)&&!BtlAct_IsTechniqueId(la))ct_r168_note(i,AI_R168_D_COOL,0);return;}
  if(ct_melee_act(ea)&&s->d<=12.0f&&(s->closing>0.05f||s->d<=6.0f)&&!(ea==s->defSeenAct&&s->tgt==s->defSeenTgt)){
   s->defSeenAct=ea;s->defSeenTgt=s->tgt;
   if(ct_r29_tank(i,s->tgt,(ea>=0xB4&&ea<=0xB6)?3:2)){s->stTank++;return;} /* Round 29: no read against a hit that cannot flinch me */
@@ -2615,14 +2618,14 @@ static void ct_react_detect(int i,BtlActJChr *c,BtlActJMember *m){
   delay=ct_reaction_delay(i,&miss);delay=ct_r110_delay(i,(ea==0x2B||ea==0x2C)?AI_R110_REACT_THROW_ESC:AI_R110_REACT_MELEE_GUARD,delay,&miss);if(miss){s->defenseCd=ct_now()+delay;return;}
   s->reactKind=1;s->reactDue=ct_now()+delay;return;
  }
- if(BtlAct_IsTechniqueId(ea)&&!BtlAct_IsTechniqueId(la)){
-  if(ct_r29_tank(i,s->tgt,4)){s->stTank++;return;} /* Round 29: full armour shrugs off beams too */
+ if(!ct_r168_def(i)&&BtlAct_IsTechniqueId(ea)&&!BtlAct_IsTechniqueId(la)){ /* Round 168: else ct_r168_decide */
+  if(ct_r29_tank(i,s->tgt,4)){s->stTank++;ct_r168_note(i,AI_R168_D_TANK,0);return;} /* Round 29: full armour shrugs off beams too */
   pct=ct_md(i)?100:ct_band_pct(i)*(60+s->caution)/100;
   pct+=s->hurtBy[1]>s->hurtBy[0]?(s->hurtBy[1]>12?20:s->hurtBy[1]):0; /* Round 11: beams keep landing: dodge them more */
   pct=ct_r110_def(i,pct,ct_r110_type(ea)); /* Round 110 */
-  if(!ct_chance(i,0xDE2u,pct))return;
-  delay=ct_reaction_delay(i,&miss);delay=ct_r110_delay(i,AI_R110_REACT_KI_GUARD,delay,&miss);if(miss){s->defenseCd=ct_now()+delay;return;}
-  s->reactKind=2;s->reactDue=ct_now()+delay;
+  if(!ct_chance(i,0xDE2u,pct)){ct_r168_note(i,AI_R168_D_DICE,0);return;}
+  delay=ct_reaction_delay(i,&miss);delay=ct_r110_delay(i,AI_R110_REACT_KI_GUARD,delay,&miss);if(miss){s->defenseCd=ct_now()+delay;ct_r168_note(i,AI_R168_D_SLIP,0);return;}
+  ct_r168_note(i,AI_R168_D_WAIT,0);s->reactKind=2;s->reactDue=ct_now()+delay;
  }
 }
 /* Vanish-step direction, weighted toward the sides this opponent uses least; never three times in a row. */
@@ -2660,7 +2663,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
  CtBrain *s=&sCtB[i];int act=BtlAct_GetCurrent(c),ki=ct_read(g,12),now=ct_now(),ea,cid=m->chara,charAi=Port_Setting("cpu_character_ai",1);
  BtlActJChr *en=(s->tgt>=0&&s->tgt<BtlChar_GetCount())?BtlChar_Get(s->tgt):0;
  if(kind==3&&sR126Plan[i].act>0&&ct_r126_ok(i)&&ct_idle_act(act)&&s->cbStep>=s->cbN&&ct_window_open(i))ct_hold_cancel(i); /* Round 126: a button held for something else (guard, ki) gives way to the opening; it dropped most punishes */
- if(!en||BtlChar_IsDead(en)||ct_in_hitstun(act)||!BtlChar_IsFree(c)||ct_read(c,0x94c)!=-1||ct_hold_active(i))return;
+ if(!en||BtlChar_IsDead(en)||ct_in_hitstun(act)||!BtlChar_IsFree(c)||ct_read(c,0x94c)!=-1||ct_hold_active(i)){if(kind==2)ct_r168_note(i,AI_R168_D_BUSY,0);return;}
  ea=BtlAct_GetCurrent(en);
  if(kind==1){ /* incoming melee: guard hold / vanish step / side step */
   int wg,wv,wsd,r,done=0;
@@ -2700,8 +2703,8 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   return;
  }
  if(kind==2){ /* incoming technique / beam */
-  if(!BtlAct_IsTechniqueId(ea))return;
-  ct_r110_obs(i,2); /* Round 110 */
+  if(!BtlAct_IsTechniqueId(ea)){ct_r168_note(i,AI_R168_D_OVER,0);return;}
+  ct_r168_note(i,AI_R168_D_DONE,0);ct_r110_obs(i,2); /* Round 110 */
   /* Round 19: beam clashes. 392 logged fights had none: an incoming beam was always dodged from range, and at mid
      range against a comparable rival the code deferred to a "clash module" that did nothing (no guard, no answer).
      Now a fighter facing a beam aimed at it answers with a beam of its own (never a rush technique), so the two
@@ -2731,6 +2734,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
    if(!(v>=0&&ct_queue(c,i,v))&&!ct_queue(c,i,s->beamSide?0x1C:0x1D))ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END);
    fprintf(stderr,"bt3: cpu brain: actor%d slips actor%d's rush super (%s)\n",i,s->tgt,v>=0?"vanish":"side step");
    s->defenseCd=now+ct_jit(i,0xDF4u,60);return;}
+  if(ct_r168_def(i)){ct_r168_shield(i,c,g);return;} /* Round 168 */
   if(s->d<=40.0f&&cid!=277&&ct_r29_gap(i)){s->beamSide^=1; /* Round 29: outmatched: step around the beam, no guard */
    if(ct_queue(c,i,s->beamSide?0x1C:0x1D))ct_r29_evaded(i,g);else ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END);
    s->defenseCd=now+ct_jit(i,0xDF3u,60);return;}
@@ -3923,7 +3927,7 @@ static void ct_r143_end(void){extern int Port_AutoBattleRunning(void);
 static void ct_r28_report(void){int i,any=0;extern void Port_HitchFightReport(void) __attribute__((weak));
  if(sR28Reported)return;sR28Reported=1;if(Port_HitchFightReport)Port_HitchFightReport(); /* Round 29b */
  if(sR143End<4)sR143End=4; /* left half way: as before, only what was learnt */
- ct_r143_flush();
+ ct_r143_flush();ct_r168_report();
  for(i=0;i<CT_N;i++){CtBrain *s=&sCtB[i];int k,cbT=0,cbO=0;const char *nm;
   if(!s->r28At||(!sR28Quit&&i>=BtlChar_GetCount())){s->r28At=0;continue;} /* round 35: no fighter of an earlier fight (round 37: a fight left half way is reported from its own counters) */
   for(k=0;k<8;k++){cbT+=s->cbTry[k];cbO+=s->cbOk[k];}
@@ -3961,6 +3965,7 @@ static void ct_brain_tick(void){
    for(j=0;j<teams;j++)if(seen[j]==tm)break;if(j==teams&&teams<CT_N)seen[teams++]=tm;}
   if(teams<=1){if(++sR28EndTicks>=90||sR143End)ct_r143_end();}else sR28EndTicks=0;}
  ct_fm_track(); /* Round 27am */
+ ct_r168_tick(); /* Round 168 */
  ct_l129_track(); /* Round 129 */
  ct_r133_track(); /* Round 133 */
  ct_r29_siege_all(); /* Round 29 */
@@ -3977,11 +3982,13 @@ static void ct_brain_tick(void){
   ct_l129_watch(i,c);ct_l129_forgive(c,g); /* Round 129 */
   ct_r28_watch(i,c,g,m); /* Round 28 */
   ct_r143_watch(i,c); /* Round 143 */
-  if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i)){s->reactKind=0;continue;}
+  if(ct_r168_def(i))ct_r168_decide(i,c); /* Round 168 */
+  if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i)){if(!(s->reactKind==2&&ct_r168_def(i)))s->reactKind=0;continue;}
   if(!s->sensed)continue;
   ct_plan(i,c,g,m);
+  if(s->reactKind==2&&ct_r168_def(i))ct_r168_act(i,c,g,m);else /* Round 168 */
   ct_react_detect(i,c,m);
-  if(s->reactKind&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
+  if(s->reactKind&&!(s->reactKind==2&&ct_r168_def(i))&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
   if(ct_r133_tick(i,c,g,m))continue; /* Round 133: a trick under way, or something just begun */
   ct_char_ai(i,c,g,m);
   ct_spacing(i,c,g,m);

@@ -687,6 +687,17 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 168
+
+- **CPU contra técnicas de energía:** mientras el rival posa, el juego congela a su objetivo, y la CPU olvidaba ahí lo que
+  había decidido. Ahora la decisión dura hasta que queda libre, espera si está ocupada y mantiene la guardia hasta que
+  pasa el ataque, no hasta que acaba la pose. Solo da el paso lateral si le queda tiempo; si no, se cubre.
+- **Lo que no cambia:** las mismas dudas, despistes y retrasos por nivel, y los que prefieren recibir el ataque. El juego no
+  lee los botones de quien está congelado: lo que llega en el primer instante libre no se puede cubrir, tampoco una persona.
+- **Medido** (208 peleas de prueba, un equipo con el arreglo y otro sin él): evita el 31 % de las técnicas que le llegan, antes el 18 %. La vida
+  perdida y las victorias no cambian de forma demostrable.
+- **Ajustes:** `cpu_energy_def` (1), `cpu_energy_log` (1 técnicas, 2 también bolas de ki, 0 nada), `cpu_r168_side` (pruebas).
+
 ### Ronda 167
 
 - **Kale (Kakumei), Trajes 1 y 5:** iris turquesa en «Legendaria controlada», sana y dañada; antes el ojo quedaba en blanco.

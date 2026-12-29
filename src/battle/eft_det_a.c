@@ -120,6 +120,20 @@ extern s32 BtlColl_TryReflect(s32 objId, EftDetRec *hit);
 extern s32 BtlColl_TryAbsorb(s32 objId, EftDetRec *hit);
 extern s32 BtlColl_TryGuard(s32 objId, EftDetRec *hit);
 extern s32 BtlColl_Hit(s32 objId, EftDetRec *hit);
+#ifdef PORT /* round 168: how each contact ended, for the CPU's log of energy attacks (mod_r168_energy.inc) */
+extern void Port_R168Contact(int victim, int owner, int type, int how);
+static s32 Port_R168How(s32 ret, s32 victim, EftDetRec *rec, int how) {
+    if (ret && (rec->type != 1 || (rec->src && *(s32 *)&rec->src->unk0[4] >= 2) /* slots 0, 1: blows */)) Port_R168Contact(victim, rec->objId, rec->type, how);
+    return ret;
+}
+void *Port_R168List(void) { return EftHit_GetList(); }
+#define BtlColl_TryDodge(t, r)   Port_R168How(BtlColl_TryDodge(t, r), t, r, 0)
+#define BtlColl_TryDeflect(t, r) Port_R168How(BtlColl_TryDeflect(t, r), t, r, 1)
+#define BtlColl_TryReflect(t, r) Port_R168How(BtlColl_TryReflect(t, r), t, r, 2)
+#define BtlColl_TryAbsorb(t, r)  Port_R168How(BtlColl_TryAbsorb(t, r), t, r, 3)
+#define BtlColl_TryGuard(t, r)   Port_R168How(BtlColl_TryGuard(t, r), t, r, 4)
+#define BtlColl_Hit(t, r)        Port_R168How(BtlColl_Hit(t, r), t, r, 5)
+#endif
 extern void BtlColl_PlayContactSound(EftDetRec *hit);
 
 /* Beam struggle effect (ki blast file, 0x174A70..). */
