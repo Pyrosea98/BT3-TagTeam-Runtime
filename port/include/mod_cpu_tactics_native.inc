@@ -15,7 +15,7 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
    getters bound-check their own 12-entry tables and answer 0 beyond them. */
 #define CT_N PORT_FIGHTER_MAX
 extern int Port_AutoBattlePairPhase(void);
-static int ct_pair_phase(void){return Port_Setting("cpu_r143_side",0)==3?0:Port_AutoBattlePairPhase();} /* round 143: with side 3 (each fight again with the sides swapped) only round 143 is measured */
+static int ct_pair_phase(void){return Port_Setting("cpu_r143_side",0)==3||Port_Setting("cpu_r167_side",0)==3?0:Port_AutoBattlePairPhase();} /* round 143: with side 3 (each fight again with the sides swapped) only round 143 is measured */
 static void ct_brain_tick(void);static void ct_brain_reset(void);static float ct_r28_nearest(int);static int sR28Reported,sR28Started,sR28EndTicks,sR28Pct[64],sR28Quit;extern long long Port_CharaPowerValue(int,int);static int ct_window_open(int);static int sR143End;static void ct_r143_end(void);
 static int ct_l129_on(int);static void ct_l129_assign(int);static void ct_l129_finish(int);static void ct_l129_track(void);static void ct_l129_forgive(BtlActJChr*,BtlActJGauge*);static int ct_l129_alone(int);static int ct_l129_close(BtlActJChr*,int,int);static int ct_l129_mid(BtlActJChr*,int,int);static void ct_l129_mask(int,int*);static int ct_l129_route(int,int);static void ct_l129_watch(int,BtlActJChr*);static void ct_l129_human(int,BtlActJChr*,int,int);static void ct_l129_reset(void);static void ct_l129_report(FILE*);static int sL129Opt[CT_N],sL129ReelCd[CT_N]; /* Round 129 */
 static int ct_r28_may_melee(int);static void ct_r28_mood(int,int*,int*);static void ct_r28_report(void); /* Round 28 */
@@ -203,7 +203,13 @@ static int ct_rand(int who,unsigned salt,int n){return n>0?(int)(ct_rng(who,salt
 static int ct_chance(int who,unsigned salt,int pct){if(pct>=100)return 1;if(pct<=0)return 0;return ct_rand(who,salt,100)<pct;}
 /* +-25% cooldown jitter (humanizer); exact cooldowns with cpu_reaction_humanize 0. */
 static int ct_jit(int who,unsigned salt,int cd){if(Port_Setting("cpu_reaction_humanize",1)<=0)return cd;return cd*(75+ct_rand(who,salt^0x51u,51))/100;}
-static int ct_in_hitstun(int a){return a>=193&&a<=235;}
+/* Round 167: the common short stagger is 0xC0 (192, BtlAct_HitStaggerHandler, with 0xBD): the range began one action too
+   late, so nobody ever knew that he, or his rival, was being hit by it. cpu_r167_side: as cpu_r143_side, to measure it. */
+static int sR167Who=-1;static int ct_r167_on(int i);
+/* Round 167, forms: since when it is in this one, the band, the step taken, health 5 to 10 s ago, why the bar was let run out */
+static int sR167Cur[CT_N],sR167Since[CT_N],sR167Band[CT_N],sR167Tgt[CT_N],sR167From[CT_N],sR167Snap[CT_N][6],sR167Why[CT_N],sR167Low[CT_N],sR167Seen[CT_N],sR167Gasp[CT_N],sR167Act[CT_N];
+extern int Port_FormDrainPerSec(int) __attribute__((weak));extern int Port_R167ClimbBar(int) __attribute__((weak));extern int Port_R167FormRate(int,int) __attribute__((weak));
+static int ct_in_hitstun(int a){return (a>=193&&a<=235)||((a==0xC0||a==0xBD)&&(sR167Who<0||ct_r167_on(sR167Who)));}
 static int ct_is_down(int a){return (a>=205&&a<=229)||(a>=0xE1&&a<=0xE5);}
 /* Round 29e: blown away (BtlAct_BlowAwayHandler 0xD5/0xD6/0xDF) or knocked down: reeling, but out of a super's path */
 static int ct_flying(int a){return a==0xD5||a==0xD6||a==0xDF||ct_is_down(a);}
@@ -385,6 +391,7 @@ static uint16_t sR117Sd[CT_N][16]; /* Round 117: what each fighter started with 
 #include "ai_r132.h" /* Round 132: a frozen challenger, the styles (Neon, Gemini) */
 #include "ai_r130.h" /* Round 130: misses, training fights, what a lost test keeps */
 #include "ai_r129.h" /* Round 129: learning in three layers, the options, one against several (Neon, Gemini) */
+#include "ai_r167_forms.h" /* Round 167: the form for the gap, leaving it in time, no going down and straight back up */
 #include "ai_r126.h" /* Round 126: punishes by the time left, learning per window and action, paired SPRT (Neon) */
 static int ct_r133_on(int i,int blk);static int ct_r133_wall(int i);static int ct_r133_heavy(int a);static int ct_r133_b1_ok(int i,BtlActJChr *c,int cl);static int ct_r133_vanish_ok(int i,int ki,int rki);static void ct_r133_note(int who,int act);static void ct_r133_assign(int i);static void ct_r133_finish(int quit);static void ct_r133_report(FILE *f); /* Round 133 */
 static void ct_r126_fighter_reset(int i);static void ct_r126_tick(int i,BtlActJChr *c);static void ct_r126_assign(int i);static int ct_r126_testing(void);static void ct_r126_finish(int quit);static void ct_r126_report(FILE *f);
@@ -1091,6 +1098,7 @@ int Port_TechBanned(int actor,int act); /* mod_exhaustion_native.inc: round 41 w
 static int sCtUltAt[16];
 /* which side fights with round 143: 0 both, 1 or 2 one of them (cpu_r143_side, to measure it against the one before) */
 static int ct_r143_on(int i){int v=Port_Setting("cpu_r143_side",0),ph;if(!v)return 1;if(v<3)return Port_Team(i)==v-1;ph=Port_AutoBattlePairPhase();return !ph||(Port_Team(i)&1)==(ph==1);}
+static int ct_r167_on(int i){int v=Port_Setting("cpu_r167_side",0),ph;if(!v)return 1;if(v<3)return Port_Team(i)==v-1;ph=Port_AutoBattlePairPhase();return !ph||(Port_Team(i)&1)==(ph==1);}
 static int sR143Rep,sR143On[CT_N],sR143Prev[CT_N],sR143Not; /* Round 143: the watched technique began, the action before, how many never did */
 static int ct_other_ult_busy(int who){int n=BtlChar_GetCount(),i,now=ct_now();
  for(i=0;i<n&&i<16;i++){BtlActJChr *o;int ua;if(i==who)continue;o=BtlChar_Get(i);if(!o)continue;
@@ -2033,10 +2041,13 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  {int scenario=Port_ScenarioCpuScope(who);if(scenario>=0)scope=scenario;}
  if(!(sCpuPolicyLogged&(1u<<who))){sCpuPolicyLogged|=1u<<who;fprintf(stderr,"bt3: cpu policy: actor%d scope%d native_allowed%d effective_override%d mode%d mod%d\n",who,scope,ct_read(c,0x1300),Port_CpuTransformOverride(c),Battle_GetMode(),Port_ModesFight());}
  if(scope<1||scope>2)return -1;
- s=&sCpuTactics[who];if(s->age<s->nextEval)return -1;s->nextEval=s->age+10;
+ sR167Who=who;s=&sCpuTactics[who];if(s->age<s->nextEval)return -1;s->nextEval=s->age+10;
  m=BtlMember_GetActive(c);g=BtlMember_GetActiveGauge(c);current=m->chara;
  if(current==511||current==813||kak_ego_instinct(current,m->costume)){s->triedSlot=0;return -1;} /* round 37: Trunks (U.12) in SSJ / Ultra SSJ: his style decides (ct_char_ai); from base the ordinary system climbs */
  if(s->chara!=current){s->chara=current;s->lastHp=g->health;sCpuHpWindow[who]=g->health;sCpuHpWindowAge[who]=s->age;}
+ if(sR167Cur[who]!=current||s->age<sR167Since[who]){if(s->age<sR167Since[who]){sR167Tgt[who]=sR167From[who]=0;sR167Snap[who][0]=sR167Snap[who][3]=0;}
+  sR167Cur[who]=current;sR167Since[who]=s->age;sR167Band[who]=-1;sR167Why[who]=sR167Low[who]=sR167Gasp[who]=0;}
+ sR167Seen[who]=1;
  if(sCpuHpWindow[who]<=0)sCpuHpWindow[who]=g->health;
  int hpDropPct5s=(ct_read(g,4)>0&&sCpuHpWindow[who]>g->health)?(int)((long long)(sCpuHpWindow[who]-g->health)*100/ct_read(g,4)):0;
  if(s->age-sCpuHpWindowAge[who]>=150){sCpuHpWindow[who]=g->health;sCpuHpWindowAge[who]=s->age;}
@@ -2044,11 +2055,15 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  enemy=BtlChar_Get(target);if(!enemy)return -1;eg=BtlMember_GetActiveGauge(enemy);em=BtlMember_GetActive(enemy);
  /* Round 46 (competitive play, Neon's review): a transformation is asked in a safe window: not in hitstun, not with the
     rival's blow or technique coming in up close (it cuts the change and wastes the try), unless the health is nearly gone. */
- if(Port_Setting("cpu_safe_transform",1)&&ct_read(g,4)>0&&(long long)g->health*100>(long long)ct_read(g,4)*20&&(ct_in_hitstun(BtlAct_GetCurrent(c))||(sCtB[who].sensed&&sCtB[who].d<=14.0f&&(ct_melee_act(sCtB[who].eAct)||BtlAct_IsTechniqueId(sCtB[who].eAct))))
+ int leap167=Port_Setting("cpu_form_leap",1)&&ct_r167_on(who),stun167=ct_in_hitstun(BtlAct_GetCurrent(c)),cap167=current==451&&!Port_IsBeta25()?150:0;
+ int under167=stun167||(sCtB[who].sensed&&sCtB[who].d<=14.0f&&(ct_melee_act(sCtB[who].eAct)||BtlAct_IsTechniqueId(sCtB[who].eAct)));
+ /* Round 167: a rival three times stronger never stops, so nobody waits for the perfect moment more than 2.5 s */
+ if(leap167&&!cap167&&PU_AtLeastPercent(ct_battle_power(target,em->chara,em->costume),ct_battle_power(who,m->chara,m->costume),300))cap167=75;
+ if(Port_Setting("cpu_safe_transform",1)&&ct_read(g,4)>0&&(long long)g->health*100>(long long)ct_read(g,4)*20&&under167
     /* Round 127: Goku (U.18) in base waits 5 s of it at most (34 s logged with a rival who never stops), hitstun aside */
-    &&!(current==451&&!Port_IsBeta25()&&!ct_in_hitstun(BtlAct_GetCurrent(c))&&(sR127Wait[who]+=6)>150)){
+    &&!(cap167&&!stun167&&(sR127Wait[who]+=6)>cap167)){
   static int said;s->nextEval=s->age+6;if(said<20){said++;fprintf(stderr,"bt3: cpu transform waits: actor%d under the rival's attack (d=%d)\n",who,(int)sCtB[who].d);}return -1;}
- if(current!=451)sR127Wait[who]=0;
+ if(current!=451&&(!under167||!leap167))sR127Wait[who]=0;
  ct_tier(current,&family,&tier);
  preset=Port_Setting("cpu_tactics_preset",1);if(preset<0||preset>2)preset=1;
  ownPow=ct_battle_power(who,m->chara,m->costume);
@@ -2118,6 +2133,13 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(ownHpPct<10&&((exAt[who]&&s->age-exAt[who]<900)||(Port_FormStaminaOf(who)>=0&&Port_FormStaminaOf(who)<60000))
      &&!(nearbyEnemies>=3&&Port_FormStaminaOf(who)>=60000)){static int wSaid[CT_N];if(wSaid[who]!=exAt[who]+1){wSaid[who]=exAt[who]+1;fprintf(stderr,"bt3: cpu transform held: actor%d at %d%% health and worn\n",who,ownHpPct);}return -1;}}
  {int dp=ct_broly_damp(who,current);if(dp<100)threatPow=threatPow*dp/100;}
+ /* Round 167: the gap in four bands, and whether it is losing (health 5 to 10 s ago against now) */
+ int r167=Port_Setting("cpu_forms_r167",1)&&ct_r167_on(who)&&Port_R167ClimbBar&&Port_R167FormRate&&ownPow>0&&threatPow>0,band167=2,losing167=0,fin167=0,eHpPct=ct_read(eg,4)>0?(int)((long long)enemyHp*100/ct_read(eg,4)):100;
+ if(r167){int *p=sR167Snap[who];
+  if(sR167Tgt[who]!=target+1){sR167Tgt[who]=target+1;sR167Band[who]=-1;sR167From[who]=0;p[0]=p[3]=0;}
+  if(!p[0]||s->age-p[0]>=150){p[3]=p[0];p[4]=p[1];p[5]=p[2];p[0]=s->age?s->age:1;p[1]=ownHpPct;p[2]=eHpPct;}
+  losing167=ai_r167_losing(ownHpPct,eHpPct,p[3]&&s->age-p[3]<=330?p[4]-ownHpPct:0,p[3]&&s->age-p[3]<=330?p[5]-eHpPct:0);
+  fin167=eHpPct<=25;band167=sR167Band[who]=ai_r167_band(ai_r167_ratio(threatPow,ownPow),sR167Band[who]);}
  /* Round 127: Goku (U.18) leaves the Kaioken for SSJ before it gives way (logged: 8 falls to base, 3 climbs to SSJ;
     one of them at 42 % stamina), when the SSJ is there to take. */
  if(current==455&&!wasExhausted&&!Port_IsBeta25()&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1)
@@ -2156,12 +2178,21 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     the step-down fired 19 times in all): forms with no family entry (Multiverse / Super Expansion) step down too, to
     the strongest lower form they can reach; the step-down starts at 35% stamina, or holds to 15% while finishing. */
  if(!wasExhausted&&s->age>=s->nextTransform&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)){
-  int st=Port_FormStaminaOf(who),lim=(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))?10000:25000;
+  int any167=0,st=Port_FormStaminaOf(who),lim=(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))?10000:25000;
   if(lim==25000)lim=(sCtB[who].plan==3||sCtB[who].eHpPct<=25)?15000:35000;
   lim=ct_r29_stepdown(who,family,tier,lim); /* Round 29: SSJ1-tier forms hold to 15% (8% with a rival close), at most 2 voluntary drops */
   action=BtlAct_GetCurrent(c);
-  if(st>=0&&st<lim&&(action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)){
-   for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
+  /* Round 167: at least 8 s in a form before leaving it, unless it is about to give way; and why it is not left, for the log */
+  if(st>=0&&(st<lim||(lim==0&&st<15000))){sR167Low[who]++;sR167Why[who]=lim==0?4:5;
+   sR167Act[who]=action;
+   if(r167&&lim>0&&s->age-sR167Since[who]<240&&st>=8000){lim=0;sR167Why[who]=3;}
+   /* and the first moment that will do: it asked for a fighter standing still with nothing in hand, and in a fight there is
+      hardly one (logged: up to 37 s asking, 16 of 22 collapses). Free is enough, as when climbing in a hurry, but not in
+      the middle of its own blow, technique or charge. */
+   else if(r167&&st<lim){s->nextEval=s->age+3;any167=sR167Low[who]>=4&&BtlChar_IsFree(c)&&!stun167&&!ct_melee_act(action)&&!BtlAct_IsTechniqueId(action)&&!BtlAct_IsAttackId(action)&&!(action>=0xEC&&action<=0xF8);}}
+  if(st>=0&&st<lim&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&(any167||((action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)))){
+   for(k=0;k<5&&!any167;k++)if(ct_read(c,queues[k])!=-1)break;
+   if(any167)k=5;
    if(k==5){extern int Port_IsFormExhausted(int);int pick=-1,pickDest=-1;long long pickPow=-1,curPow=Port_CharaPowerValue(current,m->costume);
     for(k=0;k<4;k++){
      int dest=BtlParam_GetSlotId(c,k),df,dt;long long pw;
@@ -2180,14 +2211,19 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
     /* Round 71 (log: Goku 231 dropped to base 8000 at stamina 43490 vs Vegeta 18000):
        general mixed stamina rule for all tier-1 draining forms when the base is weaker than the rival. */
     if(pick>=0&&tier==1){int distNow=sCtB[who].sensed?(int)sCtB[who].d:0;
-     if(ai_tier1_hold_stamina(st,ownHpPct,distNow,Port_CharaPowerValue(pickDest,m->costume)<threatPow)){
+     if(ai_tier1_hold_stamina(st,ownHpPct,distNow,Port_CharaPowerValue(pickDest,m->costume)<threatPow)
+        &&!(r167&&ai_r167_leave_weaker(st,ownHpPct,eHpPct,Port_CharaPowerValue(pickDest,m->costume),threatPow))){ /* Round 167: a collapse locks it a minute */
+      sR167Why[who]=1;
       if(!s->stHoldSaid){s->stHoldSaid=1;fprintf(stderr,"bt3: cpu stamina: actor%d holds tier-1 %d (stamina %d, hp %d%%, d=%d): weaker base %d\n",who,current,st,ownHpPct,distNow,pickDest);}
       pick=-1;}}
     else if(pick>=0&&!(family>0&&tier>=2)){}
     else if(pick>=0){int pf,pt;ct_tier(pickDest,&pf,&pt);
-     if(pf==family&&pt>=0&&pt<tier-1&&Port_CharaPowerValue(pickDest,m->costume)<threatPow){
+     if(pf==family&&pt>=0&&pt<tier-1&&Port_CharaPowerValue(pickDest,m->costume)<threatPow
+        &&!(r167&&ai_r167_leave_weaker(st,ownHpPct,eHpPct,Port_CharaPowerValue(pickDest,m->costume),threatPow))){
+      sR167Why[who]=1;
       if(!s->stHoldSaid){s->stHoldSaid=1;fprintf(stderr,"bt3: cpu stamina: actor%d holds %d (stamina %d): the only drop, %d, is %d tiers down and weaker than the rival\n",who,current,st,pickDest,tier-pt);}
       pick=-1;}}
+    else sR167Why[who]=2;
     if(pick>=0){
      sCpuChain[who]=0;s->formAge=0;s->staminaHold=s->age+(450<<(s->stepDowns<2?s->stepDowns:2));if(s->stepDowns<8)s->stepDowns++;
      /* Round 18: 15 s to recover before climbing again. Round 27an: 30 s, then 60 s after each further step-down
@@ -2294,6 +2330,13 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    }
   }
  }
+ /* Round 167: against somebody ten times stronger a small step is worth nothing. A form that gives a real fight (a third of
+    his power) is taken directly, and when it only lacks its stock the small step waits for it, two seconds at most. */
+ int hopeless=leap167&&threatPow/10>=ownPow&&!wasExhausted,holdFor=-1,cd167=hopeless?90:240;
+ /* Round 167: with a small gap, one step; the next only when it is losing */
+ AiR167Cand best167={0,0,0};int bar167=r167?Port_R167ClimbBar(who):0;
+ if(r167&&(band167!=1||sR167From[who]==current+1))sR167From[who]=0;
+ if(r167&&band167==1&&!losing167&&sR167From[who]&&!swarmed)return -1;
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
@@ -2314,9 +2357,14 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(!BtlAct_CanTransform(c,k,1,1)){
     if((jump||wasExhausted||outclassed)&&s->age>=(urgent?20:60)&&s->age>=sCpuDesperationStockCd[who]&&BtlAct_CanTransform(c,k,0,1)){
      int needBlast=BtlParam_GetSlotCost(c,k),curBlast=ct_read(g,20),maxBlast=ct_read(g,24);
-     if(ct_cheats()&&needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+(wasExhausted?30:240);}
+     if(ct_cheats()&&needBlast>curBlast&&maxBlast>=needBlast){*(int*)((unsigned char*)g+20)=needBlast;sCpuDesperationStockCd[who]=s->age+(wasExhausted?30:cd167);}
     }
     if(!BtlAct_CanTransform(c,k,1,1)){
+     if(hopeless&&Port_CharaPowerValue(dest,m->costume)>=threatPow/3){
+      int free167=BtlAct_CanTransform(c,k,0,1),left=(s->age<20?20:s->age)>sCpuDesperationStockCd[who]?(s->age<20?20-s->age:0):sCpuDesperationStockCd[who]-s->age;
+      static int said167;if(free167&&ct_cheats()&&ct_read(g,24)>=BtlParam_GetSlotCost(c,k)&&left>0&&left<=60)holdFor=dest;
+      if(said167<40){said167++;fprintf(stderr,"bt3: cpu leap blocked: actor%d %d->%d cost%d blast%d/%d free%d wait%d\n",who,current,dest,BtlParam_GetSlotCost(c,k),ct_read(g,20),ct_read(g,24),free167,left);}
+     }
      if(wasExhausted&&inFamily&&(s->age%120)==0)fprintf(stderr,"bt3: cpu retransform blocked: actor%d %d->%d (slot%d cost%d blast%d/%d can0=%d)\n",who,current,dest,k,BtlParam_GetSlotCost(c,k),ct_read(g,20),ct_read(g,24),BtlAct_CanTransform(c,k,0,1));
      continue;
     }
@@ -2327,8 +2375,16 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
    if((dest==455||dest==464)&&!Port_IsBeta25())pw/=2; /* round 127: it enters at x50 of x100 (round 145: Uub (U.18) too) */
    if(dest==807)pw=pw/5*3; /* round 145: the Trascendido enters at x120 of x200 */
+   if(r167&&pw>0){int rate=Port_R167FormRate(dest,m->costume);AiR167Cand x;
+    if(band167==0&&!swarmed&&ownHpPct>40&&(rate>0||(rate<0&&inFamily)))continue;   /* already the stronger one: the bar is not spent */
+    if(!ai_r167_reclimb_ok(bar167,rate,fin167,hopeless)){static int said;if(said<60){said++;fprintf(stderr,"bt3: cpu form rests: actor%d %d->%d would climb with %d%% of its bar\n",who,current,dest,bar167/1000);}continue;}
+    if(jump&&!wasExhausted&&!(hopeless&&pw>=threatPow/3)&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue;
+    if(band167==1&&!losing167){if(haveFamily&&!inFamily)continue;if(inFamily&&!haveFamily){haveFamily=1;best=-1;}}
+    x.pow=pw;x.secs=ai_r167_useful(bar167,rate,fin167);x.fragile=ct_form_fragile(dest);
+    if(best<0||ai_r167_better(band167,losing167,eHpPct,threatPow,ownPow,x,best167)){best167=x;best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;bestFr=x.fragile;}
+    continue;}
    {int fr=ct_form_fragile(dest); /* Round 27am */
-   if(jump&&!wasExhausted&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */
+   if(jump&&!wasExhausted&&!(hopeless&&pw>=threatPow/3)&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* heavy-drain jump on low ki */
    if(jump||(wasExhausted&&battered)){
     /* Round 9: power matching. Take the cheapest form that beats the threat by 10% (less drain, no overkill);
        if none does, the strongest one. */
@@ -2359,6 +2415,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    }
    } /* Round 27am: fr */
   }
+  if(holdFor>=0&&best>=0&&bestPow<threatPow/3){s->nextEval=s->age+5;return -1;}
   if(best<0&&urgent&&(s->age%150)==0){ /* round 27: only fighters that have forms at all say so (Raichi, Gast... spammed it) */
    static int nuSaid[CT_N];extern int Port_LycheeGhost(int);BtlActJMember*lm=BtlMember_GetActive(c);int lf=0,lt=-1,lj,lf2,lt2,higher=0;
    if(lm&&Port_CpuFormTier(lm->chara,&lf,&lt)&&lf>0)for(lj=0;lj<2048&&!higher;lj++)if(Port_CpuFormTier(lj,&lf2,&lt2)&&lf2==lf&&lt2>lt)higher=1;
@@ -2376,6 +2433,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
      fprintf(stderr,"bt3: cpu transform: actor%d %d->%d did not land 4 times, backing off\n",who,current,bestDest);return -1;}}
    else{s->failDest=bestDest;s->failFrom=current;s->failCount=1;}
    if(tier==0)s->lastBaseSlot=best;
+   if(r167){if(band167==1&&!sR167From[who])sR167From[who]=current+1;fprintf(stderr,"bt3: cpu form up: actor%d %d->%d band%d ratio%d losing%d hp%d rhp%d secs%d bar%d\n",who,current,bestDest,band167,ai_r167_ratio(threatPow,ownPow),losing167,ownHpPct,eHpPct,best167.secs,bar167/1000);}
    sCpuChain[who]=(jump||wasExhausted||(bestPow>0&&bestPow<threatPow))?1:0; /* still short: next step after the short cooldown */
   fprintf(stderr,"bt3: cpu transform: actor%d slot%d destino%d power %lld vs %lld, health %d vs %d, jump%d rama%d paso%d actual%d\n",who,best,bestDest,ownPow,enemyPow,ownHp,enemyHp,jump,family,tier,current);
  }
@@ -3170,9 +3228,21 @@ static int ct_mp_payable(BtlActJChr *c,BtlActJGauge *g,int i){
  if(uc>0&&ua>0&&km>=uc&&!Port_TechBanned(i,ua)&&(ai_maxpower_ok(km,uc,sCtMpSpend,45)||(s->sensed&&s->d<=45.0f&&(s->eAct==0x37||s->backSeen||ct_in_hitstun(s->eAct)))))return 1;
  if(!s->r44MpSaid){s->r44MpSaid=1;fprintf(stderr,"bt3: cpu brain: actor%d keeps its stocks: MAX POWER would not pay its ultimate (ki max %d, ultimate %d)\n",i,km,uc);}
  return 0;}
+/* Round 167: why a form gave way: 0 never looked at (always busy), 1 the one below is too weak, 2 none to go to, 3 just taken,
+   4 no voluntary drops left, 5 busy each time it looked, 6 a blow with the bar still high */
+void Port_R167CollapseNote(int i,int from,int bar){CpuTacticsState *s;if(i<0||i>=CT_N||!sR167Seen[i])return;s=&sCpuTactics[i];
+ fprintf(stderr,"bt3: cpu form lost: actor%d from%d bar%d why%d low%d held%d drops%d hp%d rhp%d act0x%X\n",i,from,bar/1000,sR167Low[i]?sR167Why[i]:bar>=15000?6:0,sR167Low[i],(s->age-sR167Since[i])/30,s->stepDowns,sCtB[i].hpPct,sCtB[i].eHpPct,sR167Act[i]);}
+/* Round 167: a form that is about to give way and will not be left in time goes out with its best technique. One try a form. */
+static int ct_r167_gasp(int i,BtlActJChr *c){CtBrain *s=&sCtB[i];int bar,ult;
+ if(!Port_Setting("cpu_last_gasp",1)||!ct_r167_on(i)||ct_band(i)<2||sR167Gasp[i]||!Port_FormDrainActive(i)||!s->sensed)return 0;
+ bar=Port_FormStaminaOf(i);if(!ai_r167_last_gasp(bar,Port_FormDrainPerSec?Port_FormDrainPerSec(i):0))return 0;
+ if(ct_is_guard_act((uint16_t)s->eAct)||ct_is_evasive(s->eAct)||s->d<9.0f||s->d>70.0f)return 0;
+ ult=BtlAct_CanUseTechnique(c,4)?1:0;if(!ct_super(c,i,ult))return 0;
+ sR167Gasp[i]=1;fprintf(stderr,"bt3: cpu last gasp: actor%d bar%d d=%d ult%d hp%d rhp%d\n",i,bar/1000,(int)s->d,ult,s->hpPct,s->eHpPct);return 1;}
 static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),kiFull;
  if(!ct_free(c,i)||s->reactKind)return;
+ if(ct_r167_gasp(i,c))return;
  kiFull=BtlMember_IsKiFull(c);
  /* Round 27al: a stock is kept for an evasion / healing Blast 1 (pros keep 1..5): MAX POWER then needs two,
     unless finishing. */
@@ -3211,6 +3281,8 @@ static void ct_smart_tag(int i,BtlActJChr *c,BtlActJMember *m){
   if(s->hpPct<35){if(pct>60&&pct>bestPct){bestPct=pct;want=n;}}
   /* Round 27ao (team play guides: rotate at orange, not red): Hard and up tag a fresh partner in below 45% health,
      and a draining form about to collapse (under 15% stamina) hands over to a partner instead of losing the form. */
+  /* Round 167: his form gave way and the rival is well above him: a partner takes over while it is locked */
+  else if(Port_Setting("cpu_forms_r167",1)&&ct_r167_on(i)&&ct_band(i)>=2&&s->plan!=3&&Port_WasActorExhausted(i)&&enPow>0&&myPow>0&&enPow/3*2>=myPow&&pct>=50&&pct+10>=s->hpPct){if(pct>bestPct){bestPct=pct;want=n;}}
   else if(Port_Setting("cpu_team_rotation",1)&&ct_band(i)>=3&&s->hpPct<45&&s->plan!=3&&pct>=70&&pct>bestPct){bestPct=pct;want=n;}
   else if(Port_Setting("cpu_team_rotation",1)&&ct_band(i)>=2&&s->plan!=3&&Port_FormDrainActive(i)&&Port_FormStaminaOf(i)>=0&&Port_FormStaminaOf(i)<15000
           &&pct>=50&&pct>bestPct){bestPct=pct;want=n;}
@@ -3236,6 +3308,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  mp=Port_ActorEffectivePower(i);ep=(tgt>=0&&tgt<CT_N)?Port_ActorEffectivePower(tgt):0;
  if(s->eHpPct<=25&&s->hpPct>=s->eHpPct)plan=3;
  else if(s->hpPct<=25&&s->eHpPct>=s->hpPct+25)plan=4;
+ else if(Port_Setting("cpu_forms_r167",1)&&ct_r167_on(i)&&tgt>=0&&mp>0&&ep/3*2>=mp&&s->eHpPct>25&&Port_WasActorExhausted(i)&&!ct_can_reach_power(c,ep))plan=4; /* Round 167: its form is locked: keep safe until it can climb again */
  else if(tgt>=0&&mp>0&&ep>=mp*2&&s->hpPct<=60&&s->hpPct<s->eHpPct+15&&!ct_can_reach_power(c,ep))plan=4; /* Round 16: outclassed, no form left: play it safe, wait for openings */
  else if(tgt>=0&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(tgt)&&mp>0&&ep>=mp+mp/3&&ep<=mp*2&&s->hpPct>=35&&!ct_can_reach_power(c,ep)&&!ct_outnumbered(i))plan=2; /* bait only 1v1, a moderate gap, and no form reaches the foe */
  else if((tgt>=0&&Port_WasActorExhausted(tgt))||(tgt>=0&&Port_ActorWheelTurns(tgt)>=0)||ct_is_gomah(s->eChara)||ct_is_bergamo(s->eChara)||
@@ -3896,7 +3969,7 @@ static void ct_brain_tick(void){
   if(!c||Port_TargetHuman(i)||ct_read(c,0x1278)!=1){s->sensed=0;s->reactKind=0;continue;}
   g=BtlMember_GetActiveGauge(c);m=BtlMember_GetActive(c);
   if(!g||!m||g->health<=0){s->sensed=0;s->reactKind=0;continue;}
-  ct_personality(i,m->chara);
+  sR167Who=i;ct_personality(i,m->chara);
   if(!Port_TargetHuman(i))ct_lrn_seed(i,m->chara); /* Round 42 */
   ct_sense(i,c,g);
   ct_r110_tick(i,c,g,m); /* Round 110 */

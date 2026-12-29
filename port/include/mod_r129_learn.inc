@@ -31,6 +31,7 @@ static int sL129Mode[CT_N],sL129Meas[CT_N],sL129Have[CT_N],sL129PMode[CT_N],sL12
 static int sL129PrevAct[CT_N],sL129PrevTgt[CT_N],sL129HPrev[4],sL129Use[AI_L129_OPTS][2]; /* this session: chosen, took more than it cost */
 static int ct_l129_allowed(void){return Port_Setting("cpu_learn_r129",1)&&!Port_NetActive()&&!BattleReplay_IsActive();}
 
+static int sL167New; /* round 167: the short stagger is seen */
 static void ct_l129_cells(FILE *f,const AiL129Table *t){int a,b,d,o,r[8];
  for(a=0;a<AI_L129_ARCHS;a++)for(b=0;b<AI_L129_STATES;b++)for(d=0;d<AI_L129_DISTS;d++)for(o=0;o<AI_L129_OPTS;o++)if(t->arch[a][b][d][o].n){
   ai_l129_pack(r,0,a,b,d,o,t->arch[a][b][d][o]);fprintf(f,"c %d %d %d %d %d %d %d %d\n",r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7]);}
@@ -44,6 +45,7 @@ static void ct_l129_read(const char *path,AiL129Table *t,int main_file){FILE *f=
   else if(!strcmp(tag,"ab")){int n;long long sd,sq;if(fscanf(f,"%d %lld %lld %d %d %d %d %d",&n,&sd,&sq,&v[0],&v[1],&v[2],&v[3],&v[4])!=8)break;
    if(n>=0&&n<=100000&&sq>=0){sL129Ab.n=n;sL129Ab.sum_d=sd;sL129Ab.sum_d2=sq;}sL129Gen=v[0]>0?v[0]:0;sL129Distrust=v[1]!=0;sL129Wins=v[2];sL129Losses=v[3];sL129Pairs=v[4];}
   else if(!strcmp(tag,"r130")){if(fscanf(f,"%d",&k)!=1)break;sL130New=1;}
+  else if(!strcmp(tag,"r167")){if(fscanf(f,"%d",&k)!=1)break;sL167New=1;}
   else if(!strcmp(tag,"solo")){if(fscanf(f,"%d %d %d",&k,&v[0],&v[1])!=3)break;if(k>=2&&k<=5&&v[0]>=0&&v[0]<=1000000&&v[1]>=0&&v[1]<=v[0]){sL129Solo.n[k]=v[0];sL129Solo.won[k]=v[1];}}
   else if(!strcmp(tag,"act")){if(fscanf(f,"%d %d %d",&k,&v[0],&v[1])!=3)break;if(k>=0&&k<8&&v[0]>=0&&v[0]<=200&&v[1]>=0&&v[1]<=v[0]){sLrTry[k]=v[0];sLrOk[k]=v[1];}}
   else if(!strcmp(tag,"seat")){int q,x;uint16_t *h;if(fscanf(f,"%d",&k)!=1)break;h=k>=0&&k<4?(uint16_t*)&sL129H[k]:0;
@@ -63,10 +65,11 @@ static int ct_l132_orders(void){FILE *f=fopen("bt3_train_sync.txt","r");char tag
   else break;}
  fclose(f);sL132Seq=seq;sL132ExamOn=ex!=0;sL132OldN=ai_l129_clamp(old,0,AI_R132_OLD);sL132Train=t;sL132Panel=p;return 1;}
 static void ct_l132_challenger(void){sL132X=sL129A;sL132HaveX=1;sL132XDirty=1;CT_L130_SPRT(&sL129Ab);}
-static void ct_l129_load(void){int k;char nm[40];if(sL129Loaded)return;sL129Loaded=1;sL130New=0;CT_L130_SPRT(&sL129Ab);
+static void ct_l129_load(void){int k;char nm[40];if(sL129Loaded)return;sL129Loaded=1;sL130New=sL167New=0;CT_L130_SPRT(&sL129Ab);
  ct_l129_read("bt3_cpu_learn_r129.txt",&sL129A,1);
  if(!sL130New){if(sL129Pairs)fprintf(stderr,"bt3: cpu learn: record of round 129: kept at half weight, the test starts again\n");
-  ai_r130_back(&sL129A,0,2);CT_L130_SPRT(&sL129Ab);ai_l129_zero(&sL129Solo,(int)sizeof(sL129Solo));sL130New=1;} /* a miss was free and random draws counted */
+  ai_r130_back(&sL129A,0,2);CT_L130_SPRT(&sL129Ab);ai_l129_zero(&sL129Solo,(int)sizeof(sL129Solo));sL130New=1;sL167New=1;} /* a miss was free and random draws counted */
+ if(!sL167New&&!ct_l132_worker())ai_r130_back(&sL129A,0,2); /* learnt with the commonest stagger unseen: half weight, once (a worker reads the trainer's tables again and again) */
  if(sL129Gen>0)ct_l129_read("bt3_cpu_champion_r129.txt",&sL129C,0);
  if(ct_l132_worker()){ct_l132_orders();for(k=0;k<sL132OldN;k++){snprintf(nm,sizeof(nm),"bt3_cpu_old_%d.txt",k);ct_l129_read(nm,&sL132Old[k],0);}}
  else{sL132OldN=0;sL132ExamOn=1;sL132Panel.n=sL132Train.n=0; /* on its own: a third of the training with each */
@@ -95,7 +98,7 @@ static void ct_l129_save(void){FILE *f;int k,q;
  if(sL129Dirty){sL129Dirty=0;f=fopen("bt3_cpu_learn_r129.txt.tmp","w");
   if(f){fprintf(f,"BT3_L129 v1\n# Round 129. ab: pairs of the running test, sum and squares (learning - champion), champion's generation, not trusted yet, tests won, lost, pairs in all\n# solo: rivals, fights, won. act: rival's action, tries, landed. seat: what the person at that pad does. c: a cell (0 kind of fighter, 1 character), mean x16, tries, check\n");
    fprintf(f,"ab %d %lld %lld %d %d %d %d %d\n",sL129Ab.n,sL129Ab.sum_d,sL129Ab.sum_d2,sL129Gen,sL129Distrust,sL129Wins,sL129Losses,sL129Pairs);
-   fprintf(f,"r130 1\n");
+   fprintf(f,"r130 1\nr167 1\n");
    for(k=2;k<=5;k++)if(sL129Solo.n[k])fprintf(f,"solo %d %d %d\n",k,sL129Solo.n[k],sL129Solo.won[k]);
    for(k=0;k<8;k++)fprintf(f,"act %d %d %d\n",k,sLrTry[k],sLrOk[k]<sLrTry[k]?sLrOk[k]:sLrTry[k]);
    for(k=0;k<4;k++){const uint16_t *h=(const uint16_t*)&sL129H[k];fprintf(f,"seat %d",k);for(q=0;q<AI_L129_HUMAN_N;q++)fprintf(f," %d",(int)h[q]);fprintf(f,"\n");}

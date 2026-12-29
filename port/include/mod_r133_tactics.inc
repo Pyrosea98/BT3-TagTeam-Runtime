@@ -243,6 +243,7 @@ static int ct_r133_tick(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){Ct
  cfg=ai_r133_tac_cfg_default();cfg.block_mask=(uint8_t)mask;
  ct_r133_load();ct_r133_key(i,&in,m->chara,&key);ct_r133_muls(i,key.arch,mul);
  for(k=0;k<AI_R133_RULE_COUNT;k++){int q=Port_Setting("cpu_r133_learn",1)?ai_r133_ctx_predict(&sR133M,k,&key):0;if(sR133Streak[i][k]>=3)q-=(sR133Streak[i][k]-2)*4;dl[k]=(int8_t)ai_r133_clamp(q,-10,10);} /* J10: what keeps failing here, less */
+ if(ct_r167_on(i))dl[14]=-30; /* Round 167: charging ki before a technique on its way: 1,581 times, 9% came out ahead, -7 per mille against not doing it, worse in every situation */
  if(ct_r141_on(i))dl[21]=-45; /* Round 141: guarding a flurry without the ki to vanish: 5,200 times against 1,700 without it, -7 +-2 per mille, worse in every situation */
  o=ai_r133_tac_select(st,&cfg,&in,dl,mul,(uint32_t)ct_rand(i,0x1333u,1<<20),(uint32_t)ct_rand(i,0x1337u,100));
  if(o.act==AI_R133_ACT_NONE){if(o.skip_id>=0)ct_r133_begin(i,o.skip_id,0,&key);return 0;}

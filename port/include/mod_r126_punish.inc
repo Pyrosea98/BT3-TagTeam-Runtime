@@ -26,7 +26,8 @@ static void ct_r126_fill(int i,BtlActJChr *c,int rem,AiR126PunishIn *in){CtBrain
   if(kc<=0||Port_TechBanned(i,a)||(a>=0x11B&&a<=0x120&&s->d>18.0f))continue;if(!in->tech_cost||kc<in->tech_cost)in->tech_cost=kc;}
  in->own_hp_pct=s->hpPct;in->rival_hp_pct=s->eHpPct;in->rival_guarding=ct_is_guard_act((uint16_t)s->eAct)?1:0;in->rival_back=s->backSeen?1:0;
  in->rival_in_air=(s->eAct==0xD5||s->eAct==0xD6||s->eAct==0xDF)?1:0;in->rival_on_ground=(ct_is_down(s->eAct)&&!(s->eAct>=0xE1&&s->eAct<=0xE5))?1:0; /* getting up: standing by the time it lands */
- in->step=ct_r110_lv(i);in->arch=ct_r126_arch(i);}
+ in->step=ct_r110_lv(i);in->arch=ct_r126_arch(i);
+ in->no_grab=Port_Setting("cpu_punish_r167",1)&&ct_r167_on(i)&&!in->rival_guarding&&s->eAct!=0x37;} /* Round 167: 99 grabs, 9 landed */
 /* Round 143 (392 punishes logged: 64 dodged, the first cause of failure, nearly all begun with 0 to 2 ticks to spare):
    a rival that has just dodged one is given only those with more time to spare, 2 ticks a dodge, up to 6; one that
    lands takes a step back. Setting cpu_punish_margin (1). */
@@ -69,6 +70,8 @@ static int ct_punish_char(BtlActJChr *c,int i,BtlActJGauge *g,BtlActJMember *m,i
 /* The reaction is due (window kind already checked open and the fighter idle). */
 static void ct_r126_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){CtBrain *s=&sCtB[i];AiR126PunishIn in;AiR126PunishOut next,plan=sR126Plan[i];AiR126RecheckRes rr;int now=ct_now(),atk;
  ct_r126_fill(i,c,s->winClose-now-ct_r143_evaded(i),&in);atk=ct_melee_act(s->eAct)||(BtlAct_IsTechniqueId(s->eAct)&&s->winKind!=AI_R118_PW_CHARGE);
+ /* Round 167: he is already dodging: the next blow is thrown away (382 of 2,459 long combos were dodged) */
+ if(Port_Setting("cpu_punish_r167",1)&&ct_r167_on(i)&&ct_is_evasive(s->eAct)){sR126Cancel++;s->punishCd=now+ct_jit(i,0x9A3u,15);return;}
  if(!atk&&ct_punish_char(c,i,g,m,s->winKind)){ct_r126_begin(i,AI_R126_ACT_TECH,AI_R126_ACT_TBL[AI_R126_ACT_TECH].startup_ticks);s->punishCd=now+ct_jit(i,0x9A3u,45);return;}
  if(sR126Force[i]&&!atk){next=plan;rr=AI_R126_RECHECK_KEEP;}
  else rr=ai_r126_punish_recheck(&plan,&in,&sR126Ln[in.arch],0,atk,0,&next);
@@ -93,7 +96,7 @@ static void ct_r126_tick(int i,BtlActJChr *c){AiR126EvalIn ev;AiR126EvalRes r;Bt
  if(!sR128Rec[i]&&sR126El[i]>1&&(ct_is_guard_act((uint16_t)ea)||ct_is_evasive(ea)||ct_melee_act(ea)))sR128Rec[i]=sR126El[i];
  ai_r126_zero(&ev,(int)sizeof(ev));ev.act=act;ev.est_impact_ticks=est;ev.elapsed_ticks=sR126El[i];ev.dist_q8=(int)(sCtB[i].d*256.0f);ev.self_actor=i;
  ev.rival_hp_lost=sR126Own[i]||sR126Ally[i];ev.last_attacker_actor=sR126Own[i]?i:-1;ev.self_hitstun=ct_in_hitstun(own)?1:0;
- ev.rival_blocked=sR126El[i]>=est+6&&ct_is_guard_act((uint16_t)ea);ev.rival_evaded=sR126El[i]*2>=est&&ct_is_evasive(ea);
+ ev.rival_blocked=act!=AI_R126_ACT_GRAB&&sR126El[i]>=est+6&&ct_is_guard_act((uint16_t)ea); /* Round 167: a guard does not stop a grab: 57 of 99 were written down as blocked */ev.rival_evaded=sR126El[i]*2>=est&&ct_is_evasive(ea);
  r=ai_r126_punish_eval(&ev);
  if(r==AI_R126_EVAL_PENDING&&act==AI_R126_ACT_TECH&&sR126El[i]>=45)r=AI_R126_EVAL_LATE; /* round 128: no technique landed after tick 35 of its own time */
  if(r==AI_R126_EVAL_PENDING)return;

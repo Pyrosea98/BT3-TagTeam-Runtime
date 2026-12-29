@@ -1,5 +1,5 @@
 /* Round 126: what the punishes learnt, kept between fights, and their paired test (see mod_r126_punish.inc). */
-static void ct_r126_load(void){FILE *f;char tag[16];int a,k,q,v[12],ver=0;if(sR126Loaded)return;sR126Loaded=1;
+static void ct_r126_load(void){FILE *f;char tag[16];int a,k,q,v[12],ver=0,r167=0;if(sR126Loaded)return;sR126Loaded=1;
  for(a=0;a<4;a++)ai_r126_learn_reset(&sR126Ln[a]);ai_r126_sprt_init(&sR126Ab,30,40,40,400,768,-399);
  ct_r97_load();for(a=0;a<AI_R97_ARCH;a++)ai_r126_sprt_init(&sR126Tn[a],30,40,40,250,768,-399);
  f=fopen("bt3_cpu_r126.txt","r");if(!f)return;
@@ -13,8 +13,13 @@ static void ct_r126_load(void){FILE *f;char tag[16];int a,k,q,v[12],ver=0;if(sR1
    if(k>=0&&k<AI_R126_WIN_SLOTS&&q>0&&q<AI_R126_LEARN_ACTS){sR126Tal[k][q][8]=v[0]<0?0:v[0];sR126Tal[k][q][9]=v[1]<0?0:v[1];}}
   else if(!strcmp(tag,"ticks")){if(fscanf(f,"%d",&q)!=1)break;for(a=0;a<12;a++)if(fscanf(f,"%d",&v[a])!=1)break;if(a<12)break;if(q>0&&q<AI_R126_LEARN_ACTS)for(a=0;a<12;a++)sR126Hist[q][a]=v[a]<0?0:v[a];}
   else if(!strcmp(tag,"tune")){int n;long long sd,sq;if(fscanf(f,"%d %d %lld %lld",&a,&n,&sd,&sq)!=4)break;if(a>=0&&a<AI_R97_ARCH&&n>=0&&n<=100000&&sq>=0){sR126Tn[a].n=n;sR126Tn[a].sum_d=sd;sR126Tn[a].sum_d2=sq;}}
+  else if(!strcmp(tag,"r167")){if(fscanf(f,"%d",&r167)!=1)break;}
   else break;}
- fclose(f);}
+ fclose(f);
+ /* Round 167: until now the commonest short stagger was not seen as one, so blows that landed on this fighter passed for
+    punishes of its own that failed: what was learnt keeps half its weight. Once. */
+ if(!r167)for(a=0;a<4;a++)for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++){
+  sR126Ln[a].weight_q8[k][q]=(uint16_t)(((int)sR126Ln[a].weight_q8[k][q]+AI_R126_Q8_ONE)/2);sR126Ln[a].samples[k][q]/=2;}}
 static void ct_r126_save(void){FILE *f=fopen("bt3_cpu_r126.txt.tmp","w");int a,k,q,z;if(!f)return;
  fprintf(f,"BT3_R126 v1\n# Round 126: ab = pairs, sum and squares of (new - old punishes), verdict (0 testing, 1 better, -1 worse, 2 no clear difference)\n# tune: fighter type, pairs, sum and squares of the tuner's candidate\n# learn: fighter type, window, action, weight (256 = 1), tries. tally: window, action, tries, own hit, ally, blocked, evaded, far, late, interrupted\n# ticks: action, hits by time to land (4 ticks a column)\n");
  fprintf(f,"ab %d %lld %lld %d\n",sR126Ab.n,sR126Ab.sum_d,sR126Ab.sum_d2,sR126Verdict);
@@ -23,6 +28,7 @@ static void ct_r126_save(void){FILE *f=fopen("bt3_cpu_r126.txt.tmp","w");int a,k
  for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++)if(sR126Tal[k][q][0]){fprintf(f,"tally %d %d",k,q);for(z=0;z<8;z++)fprintf(f," %d",sR126Tal[k][q][z]);fprintf(f,"\n");}
  for(q=1;q<AI_R126_LEARN_ACTS;q++){fprintf(f,"ticks %d",q);for(z=0;z<12;z++)fprintf(f," %d",sR126Hist[q][z]);fprintf(f,"\n");}
  for(k=0;k<AI_R126_WIN_SLOTS;k++)for(q=1;q<AI_R126_LEARN_ACTS;q++)if(sR126Tal[k][q][8]+sR126Tal[k][q][9])fprintf(f,"miss %d %d %d %d\n",k,q,sR126Tal[k][q][8],sR126Tal[k][q][9]); /* round 128: never began, touched nobody */
+ fprintf(f,"r167 1\n");
  if(fclose(f)==0){remove("bt3_cpu_r126.txt");rename("bt3_cpu_r126.txt.tmp","bt3_cpu_r126.txt");}}
 /* One thing is tested at a time: while this runs, the tuner and the round 101 test wait. */
 static int ct_r126_testing(void){ct_r126_load();return !Port_Setting("cpu_r133_exam",0)&&!Port_Setting("train_worker",0)&&ct_r97_tuning()&&Port_Setting("cpu_punish_r126",1)&&Port_Setting("cpu_paired_ab",1)&&Port_Setting("cpu_ladder",7)>0&&Port_Setting("cpu_ladder_auto_battles",1)>1&&sR126Verdict==0;}

@@ -379,7 +379,7 @@ static const SuperExpCharInfo kR135Chars[R135_LAST_ID - R135_FIRST_ID + 1] = {
     { 1204, 49, 5, "Gotenks (Kakumei) Super Saiyajin 2", "200MM", 485000, 100000, 100000, 7, 1202 },
     { 1205, 50, 5, "Gotenks (Kakumei) Super Saiyajin 3", "800MM", 655000, 100000, 100000, 7, 1202 },
     { 1206, 50, 5, "Gotenks (Kakumei) Super Saiyajin Dios", "1.500B", 1010000, 100000, 100000, 7, 1202 },
-    { 1207, 50, 5, "Gotenks (Kakumei) Super Saiyajin Blue", "9.000B", 1040000, 100000, 100000, 7, 1202 },
+    { 1207, 50, 5, "Gotenks (Kakumei) Super Saiyajin Blue", "8.000B", 1040000, 100000, 100000, 7, 1202 },
     { 1208, 71, 3, "Rey Sadala (Kakumei)", "12MM", 280000, 100000, 100000, 7, -1 },
     { 1209, 71, 3, "Rey Sadala (Kakumei) Super Saiyajin", "600MM", 575000, 100000, 100000, 7, 1208 },
     { 1210, 351, 3, "Cabba (Kakumei)", "300M", 175000, 80000, 100000, 6, -1 },
@@ -427,4 +427,5 @@ static const SuperExpCharInfo kR135Chars[R135_LAST_ID - R135_FIRST_ID + 1] = {
     { 1252, 101, 3, "Pepino (Kakumei) Armadura Kebia", "300B", 1020000, 100000, 100000, 7, 1251 },
     { 1253, 101, 3, "Pepino (Kakumei) Kebia evolucionada", "15.000B", 1050000, 100000, 100000, 7, 1251 },
     { 1254, 139, 8, "Mahoraga", "100M", 160000, 70000, 100000, 6, -1 },
+    { 1255, 25, 2, "Krillin androide (New Hope) Kaioken x100", "60MM", 380000, 100000, 100000, 7, 836 },
 };

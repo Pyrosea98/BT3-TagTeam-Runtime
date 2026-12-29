@@ -687,6 +687,27 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 167
+
+- **Kale (Kakumei), Trajes 1 y 5:** iris turquesa en «Legendaria controlada», sana y dañada; antes el ojo quedaba en blanco.
+- **Krillin androide (New Hope):** Kaioken x100 desde Máxima potencia (id 1255, al final para no mover a nadie), con
+  «Kamehameha del último humano», «Asalto sin retorno» y «Genkidama del último Kaioken».
+- **Gotenks (Kakumei):** Super Saiyajin Blue en todos los trajes.
+- **CPU, qué forma toma** (`ai_r167_forms.h`): si ya es más fuerte no gasta barra; hasta 1,5 veces sube un escalón y
+  otro solo si va perdiendo; de 1,5 a 5 la más barata que lo iguala; de 5 en adelante, directa a la que haga frente.
+- **CPU, cuándo la deja:** solo podía bajar estando quieta, y así dejaba agotarse más de la mitad de las que perdía. Ahora
+  baja en cuanto está libre, también a una forma más débil que el rival si conserva un quinto de su poder. No vuelve a
+  subir sin unos 20 s útiles por delante (menos en las formas que ni descansadas llegan a tanto, y 10 para rematar).
+- **CPU, forma a punto de caer:** lanza su mejor técnica; mientras la tiene bloqueada da el relevo o juega a la defensiva.
+- **Golpe corto más común (0xC0) y 0xBD:** no se reconocían como golpe recibido. Lo aprendido hasta ahora pasa, una sola
+  vez, a pesar la mitad.
+- **Castigos:** el agarre, solo contra guardia o carga de ki, y ya no cuenta como bloqueado por estar el rival en guardia;
+  no se golpea a quien ya está esquivando.
+- **Registro:** `cpu form up`, `cpu form lost` (con el motivo), `cpu form rests` y `cpu last gasp`.
+- **Medida:** 88 parejas de la misma pelea con los lados cambiados: gana las dos en 13, las pierde en 7 y reparte 68. No
+  basta para afirmar que juegue mejor. Duraciones, bloqueo de 60 s y tope de 3 bajadas siguen igual.
+- **Ajustes:** `cpu_forms_r167`, `cpu_form_leap`, `cpu_last_gasp`, `cpu_punish_r167` (1) y `cpu_r167_side` (0; 3 para medir).
+
 ### Ronda 166
 
 - **Krillin (New Hope), Trajes 3 y 4:** vuelven a sus ojos originales, también en Kaioken x20. Los Trajes 1 y 2 y el

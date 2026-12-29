@@ -202,6 +202,7 @@ typedef struct {
     int rival_on_ground;   /* 1 if rival is flat on the ground */
     int step;              /* CPU ladder step 1..5 */
     int arch;              /* 0 aggro, 1 balanced, 2 zoner, 3 giant */
+    int no_grab;           /* Round 167: 1 = the rival neither guards nor charges ki, a grab is not worth it */
 } AiR126PunishIn;
 
 typedef struct {
@@ -240,7 +241,7 @@ static inline int ai_r126_est_impact_ticks(const AiR126PunishIn *in, int act) {
             return -1;
         }
     }
-    if (in->rival_in_air && act == AI_R126_ACT_GRAB) return -1;
+    if ((in->rival_in_air || in->no_grab) && act == AI_R126_ACT_GRAB) return -1;
 
     if (act == AI_R126_ACT_TECH) {
         if (in->tech_cost <= 0 || in->own_ki < in->tech_cost) return -1;

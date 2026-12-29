@@ -1090,6 +1090,20 @@ int Port_FormDrainPerSec(int actor) {
     return sFormDrainRate[actor];
 }
 
+/* Round 167: the bar the actor would climb with now, and what a form drains a second (-1: not seen yet) */
+static short sR167Rate[2048];
+int Port_R167ClimbBar(int actor) {
+    if (actor < 0 || actor >= EXH_N || !Port_Setting("form_exhaustion_enabled", 1) || !Port_Setting("form_wear_fatigue", 1)) return 100000;
+    return ai_r113_fat_start(sWearFat[actor], 100000);
+}
+int Port_R167FormRate(int chara, int costume) {
+    const R165Wear *w;
+    if (chara < 0 || chara >= 2048 || !Port_Setting("form_exhaustion_enabled", 1)) return 0;
+    w = r165_wear(chara, costume);
+    if (w && w->period) return w->step * 300 / w->period;
+    return sR167Rate[chara] - 1;
+}
+
 int Port_FormDrainActive(int actor) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     return (actor >= 0 && actor < EXH_N) ? sFormDrainActive[actor] : 0;
@@ -3451,6 +3465,7 @@ void Port_FormExhaustionTick(void) {
             if (w165) { step = w165->step; period = w165->period; } /* round 165 */
             if (wornNoWay) { step = 0; sFormStamina[i] = 100000; } /* Round 133 */
             sFormDrainRate[i] = step > 0 ? step * 300 / period : 0; /* Round 29b: step * 10 stamina every `period` frames at 30 Hz */
+            if (!wornNoWay && own135 >= 0 && own135 < 2048) sR167Rate[own135] = (short)(sFormDrainRate[i] + 1); /* round 167 */
             if (step > 0) {
                 sDrainFrame[i]++;
                 if ((sDrainFrame[i] % period) == 0) {
@@ -3518,6 +3533,7 @@ void Port_FormExhaustionTick(void) {
                         sExhaustionPendingChara[i] = -1;
                         fprintf(stderr, "bt3: form exhaustion: actor%d (chara %d) executed collapse to slot %d\n", i, cid, pSlot);
                         battle_log("COLLAPSE actor=%d from=%d toSlot=%d", i, cid, pSlot);
+                        { extern void Port_R167CollapseNote(int, int, int) __attribute__((weak)); if (Port_R167CollapseNote) Port_R167CollapseNote(i, cid, sFormStamina[i]); }
                     } else if (++sExhaustionPendingRefusals[i] >= 90) {
                         /* The slot keeps being refused (form not allowed / unavailable): drop the pending collapse so
                            the fighter is not stuck with it forever (and can roll again later). */
