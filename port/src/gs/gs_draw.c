@@ -4923,7 +4923,7 @@ void GsDraw_ModestSet(int on) {
    where the mode is, once; it is never switched on by itself unless modest_auto is 1. Not in a fight's first seconds, not over one long stop, and not with more than four fighters: there
    the fight itself is the work, and a smaller picture would not help. */
 static void modest_watch(void) {
-    extern int Port_BattleSeqState(void), BtlChar_GetCount(void), Port_NetActive(void); /* (state 0 to 3 until the fight is decided) */
+    extern int Port_BtlSeqLive(void), BtlSeq_GetState(void), BtlChar_GetCount(void), Port_NetActive(void); /* (state 0 to 3 until the fight is decided) */
     extern void Port_UiNotice(const char *text);
     extern int gPortOverlayOpen;
     static uint64_t from;
@@ -4938,7 +4938,7 @@ static void modest_watch(void) {
     if (sModest != 0) {
         return;
     }
-    state = Port_BattleSeqState();
+    state = Port_BtlSeqLive() ? BtlSeq_GetState() : -1;
     if (state < 0 || state > 3 || gPortOverlayOpen || Port_NetActive() || getenv("BT3_UNCAPPED") != NULL || BtlChar_GetCount() > 4) {
         from = 0;
         ticks = state < 0 ? 0 : ticks;

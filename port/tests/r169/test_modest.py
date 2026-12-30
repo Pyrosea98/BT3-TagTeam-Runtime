@@ -19,7 +19,7 @@ static int gsPendingScale, gsScale = 6, gsInterp = 2, state = 2, fighters = 2, n
 int gPortOverlayOpen; static uint64_t clk = 1;
 uint64_t SDL_GetTicksNS(void) { return clk; }
 uint64_t Port_BlankNs(void) { return 16683333; }
-int Port_BattleSeqState(void) { return state; } int BtlChar_GetCount(void) { return fighters; } int Port_NetActive(void) { return 0; }
+int Port_BtlSeqLive(void) { return state >= 0; } int BtlSeq_GetState(void) { return state; } int BtlChar_GetCount(void) { return fighters; } int Port_NetActive(void) { return 0; }
 void Port_UiNotice(const char *t) { (void)t; notices++; }
 ''' + body + r'''
 static void fight(int seconds, uint64_t frame) { uint64_t end = clk + seconds * 1000000000ull; while (clk < end) { clk += frame; modest_watch(); } }
