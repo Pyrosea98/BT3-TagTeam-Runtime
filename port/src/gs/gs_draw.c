@@ -2749,28 +2749,7 @@ static int interp_camera_centre(const double *screen, double *c) {
     return c[0] == c[0] && c[1] == c[1] && c[2] == c[2];
 }
 
-/* A bone half way: the average of the two matrices, with each axis given back its length (the average of two
-   directions is shorter than either), and, for a bone that holds the place as seen from the camera, the place
-   moved around the camera and not through the chord. */
-static void interp_bone(const float *p, const float *c, float t, int around, float *o) {
-    int col, k;
-
-    for (k = 0; k < 16; k++) {
-        o[k] = p[k] + (c[k] - p[k]) * t;
-    }
-    for (col = 0; col < (around ? 4 : 3); col++) {
-        const float *a = &p[col * 4], *b = &c[col * 4];
-        float *m = &o[col * 4];
-        float la = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), lb = sqrtf(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
-        float lm = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), want = la + (lb - la) * t;
-        if (lm > 1e-12f && la > 1e-12f && lb > 1e-12f && lm > 0.3f * want) {
-            float f = want / lm;
-            m[0] *= f;
-            m[1] *= f;
-            m[2] *= f;
-        }
-    }
-}
+#include "gs_interp_model.h" /* interp_bone, and which layers are a model's */
 
 /* (of the view being worked on: interp_build_view) */
 static uint32_t jumped, nscreens;
@@ -3423,14 +3402,14 @@ blend:
                something else: how bright the piece is drawn. A piece of scenery paired with another one that stands
                like it (the second chance above) got the average of two brightnesses: the grey veil over a whole
                in-between picture, whenever the pieces on screen changed. */
-            for (k = 0; k < ((sInterpKind[i] >> 6) == 1 && c->misc[3] <= 1.0f ? 60 : 56); k++) {
+            for (k = 0; k < ((sInterpKind[i] >> 6) == 1 && interp_lit_layer(c->misc[3]) ? 60 : 56); k++) {
                 of[k] = pf[k] + (cf[k] - pf[k]) * t;
             }
             if (memcmp(c->boneA, q->boneA, 40 * sizeof(float)) == 0) {
                 /* it stands as it stood: its bones are this picture's to the last bit (pieces of scenery laid over
                    each other must come out at exactly the same depth) */
                 memcpy(o->boneA, c->boneA, 40 * sizeof(float));
-            } else if (sInterpSig[i] != 0x53484457u && (c->misc[3] <= 1.0f || c->misc[3] == 5.0f)) { /* (a model's two bones: not the shadow's and other programs' use of these slots) */
+            } else if (sInterpSig[i] != 0x53484457u && interp_model_layer(c->misc[3])) { /* (a model's two bones: not the shadow's and other programs' use of these slots) */
                 /* Layer 5 is the reflection of a shiny model (program 1's second texture), drawn over the same
                    triangles as its layer 0. With the plain average of the matrices above, its triangles were a
                    little smaller and elsewhere than the layer's under it, in the in-between pictures only: the

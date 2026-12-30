@@ -687,6 +687,9 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 175
+- **Aspecto moderno sin parpadeo:** con «Smooth motion» encendido, el borde de luz de los luchadores se perdía a trozos en las imágenes intermedias y el brillo parpadeaba. Ahora se coloca igual que el modelo en todas.
+
 ### Ronda 174
 - **Kefla (Kakumei), Traje 1:** ahora también sale de Caulifla (Kakumei) con el Traje 1 o 3 y Kale (Kakumei) con el Traje 1 o 4, con los Potara. La pareja de los dos Trajes 4 sigue igual.
 
