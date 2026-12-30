@@ -687,6 +687,20 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 171
+- **La CPU releva cuando se le acaba la forma** (combates por equipos con suplentes): con la barra al 30 % o menos, si ya bajó una vez o tiene la vida al 45 % o menos, y con un compañero en condiciones, le da paso en vez de bajar de forma (35 / 75 / 95 % de las veces en Normal / Difícil / Muy difícil). Los combates de la selección moderna no llevan suplentes: ahí no cambia nada.
+- **En pareja:** si un compañero tiene ocupado al rival, aprovecha para bajar de forma antes (45 %) y no gasta una transformación contra un rival de su nivel. En inferioridad aguanta más la forma (22 %).
+- Ajuste `cpu_team_r171` (1).
+
+### Ronda 170
+- **Las formas recuerdan su desgaste, para ti y para la CPU.** Al dejar una forma, su barra se queda como estaba y descansa mientras no se usa: 2,5 % por segundo en base, 1,8 % en una forma que no se desgasta, 0,5 % en otra que sí y 1,2 % en el banquillo. Los golpes paran el descanso. Hasta ahora volvía siempre llena, por un fallo desde la ronda 113.
+- **Para volver a subir hace falta un 65 % de barra** (ajustable). Bajar se puede siempre.
+- **El bloqueo de una forma que se rompe es de cada luchador**, no de todos los que tengan ese personaje. Al acabar, la forma vuelve con un 65 % como mínimo.
+- **Aviso en pantalla:** «Forma descansando 48 %», «Forma bloqueada 23 s» y «¡Forma descansada!».
+- **CPU, de Normal en adelante:** contra un rival de su nivel sube un paso cuando va perdiendo y espera antes del siguiente (20 / 15 / 12 s y un 12 % más de vida perdida). No gasta formas contra un rival casi vencido y se toma un respiro antes de responder a su transformación.
+- En línea y en las repeticiones todo sigue como antes.
+- Ajustes: `form_wear_fatigue` (1), `form_wear_min` (65), `hud_form_rest` (1), `cpu_forms_r170` (1).
+
 ### Ronda 169
 
 - **CPU que juega como los expertos:** de más de cien peleas reales de la clasificatoria en línea, leídas instante a instante,

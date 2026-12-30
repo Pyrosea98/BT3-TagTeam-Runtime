@@ -37,7 +37,7 @@ static void mm_text(ImDrawList *d,const MmSide &s,float x,float y,float size,ImU
 /* What stands over a fighter's head in the other styles, under the gauges here. Returns where it ends (units). */
 static float mm_status(ImDrawList *d,const MmSide &s,const FpActor &a,float y,float t,bool effects,int actor){
  const bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering,kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0),wear=a.wearBar>=0&&!mh_frame(a).host,help=a.assistKind&&(a.assistState||a.assistHelpers);
- if(!rv&&!kk&&!a.speedKind&&a.wearBar<0&&!a.mechKind&&!a.fusionAccept&&!help)return y;
+ if(!rv&&!kk&&!a.speedKind&&a.wearBar<0&&!a.mechKind&&!a.fusionAccept&&!help&&!a.restKind)return y;
  const float k=1.75f*s.u,r=17*k,over=(rv?16:0)+(a.fusionAccept?16:0)+(a.mechKind?(kk?20:0)+(a.wearBar>=0?(wear?20:4):0)+(a.speedKind?14:0)+12:(a.speedKind||wear)?(kk?20:0)+(a.speedKind&&wear?12:0):0);
  const ImVec2 base=s.at(400,y+6);const ImVec2 c(base.x,base.y+over*k+r+28*k);
  mh_status(d,a,c,r,k,base.y+(over+(kk?25:wear||a.speedKind||a.mechKind?18:0))*k,t,effects,actor);

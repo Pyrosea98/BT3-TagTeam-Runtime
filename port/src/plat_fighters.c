@@ -1316,6 +1316,7 @@ void Port_TeamFillFusion(void *chr) {
     int *count = (int *)((unsigned char *)chr + 0x998);
     int i;
 
+    {extern char *getenv(const char *);if(side<2&&sMsFight&&getenv("BT3_AB_BENCH")!=NULL)return;} /* round 171 (the tests): its bench stays */
     if(side>=0&&side<16&&(side>=2||sMsFight)){
         extern int BtlChar_GetCount(void),Port_Team(int);extern void*BtlChar_Get(int),*BtlMember_GetActive(void*);
         int k,slot=1;memset(sFusionMirror[side],0,sizeof(sFusionMirror[side]));
@@ -2455,10 +2456,7 @@ static int b25_vegeta_ultra_ego(int chara) {
 int Port_IsFormAllowed(int currentChara, int costume, int targetChara) {
     extern int Port_Setting(const char *key, int def);
     extern int Port_IsBeta25(void);
-    extern int Port_IsFormExhausted(int targetChara);
-    if (Port_IsFormExhausted(targetChara)) {
-        return 0; /* Form collapsed from exhaustion and is on 10s cooldown */
-    }
+    /* (round 170: a form that gave way or is still worn is each fighter's own: Port_FormLocked, asked by BtlAct_CanTransform) */
     if (!Port_IsBeta25() && r135_card(currentChara)) return r135_form_ok(currentChara, costume, targetChara); /* Round 135 */
     if (currentChara == 728 || currentChara == 794 || currentChara == 793 || currentChara == 803 || currentChara == 804 || currentChara == 764) {
         if (costume != 1 && targetChara == 764) return 0; /* round 29c: Freezer (U.8) Traje 1 -> 5a forma */

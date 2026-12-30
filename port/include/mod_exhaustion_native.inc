@@ -7,8 +7,8 @@
 #ifdef PORT
 
 extern int Port_ClashActorBusy(int); /* btl_char_flag_clash.c: actor is in / about to be in a clash (0xFA..0xFC, struggle) */
-static int sExhaustionCharaCooldown[2048];
 #define EXH_N 16 /* Round 29b: every fighter slot (was 12: fighters 13..16 had no form drain or special mechanics) */
+static int sExhaustionCharaCooldown[EXH_N][2048], sExhLockAny[EXH_N]; /* round 170: each fighter his own (one for all in netplay and replays) */
 static int sExhaustionCollapsedInThisKnockdown[EXH_N];
 static int sExhaustionRollCooldown[EXH_N];
 static int sExhaustionPendingSlot[EXH_N];
@@ -52,7 +52,7 @@ static int sHitCleanHits[EXH_N], sHitVanishTicks[EXH_N], sHitTimeSkipCd[EXH_N];
    Progress stacks, Dyspo's light speed step. */
 static int sTsLeft[EXH_N], sTsBlind[EXH_N], sTsRate[EXH_N], sTsLanded[EXH_N], sLagLeft[EXH_N], sLagRate[EXH_N];
 static int sHtLv[EXH_N], sHtStrain[EXH_N], sHtEl[EXH_N], sHtStrong[EXH_N], sHtTier[EXH_N], sHtAnime[EXH_N]; /* round 113: Hit's time by steps */
-static int sWearFat[EXH_N], sR113Up[EXH_N]; /* round 113: form wear fatigue (Q8) */
+static int *r170_lock(int actor); /* round 170 */
 static int sWearStyle[EXH_N]; /* round 115: the wear bar's colour family (see Port_WearHud) */
 static int sPpStacks[EXH_N], sR93PrevAct[EXH_N], sR93Said[EXH_N];
 static int sDyTier[EXH_N], sDyTicks[EXH_N], sDyCd[EXH_N];
@@ -159,8 +159,8 @@ static void gomah_eye_wear(int actor, void *chr, int wear, const char *by) {
     battle_log("GOMAH-EYE wear actor=%d by=%s eye=%d", actor, by, sGomahEye[actor] < 0 ? 0 : sGomahEye[actor]);
     if (sGomahEye[actor] > 0) return;
     sGomahEye[actor] = 0; sGomahEyeLost[actor] = 1; sGomahRevert[actor] = 1; sGomahAdapt[actor] /= 2;
-    sExhaustionCharaCooldown[289] = 36000; /* no Eye form again this fight */
-    { BtlActJMember *wm = chr ? BtlMember_GetActive((BtlActJChr *)chr) : NULL; if (wm && wm->chara == 287) sExhaustionCharaCooldown[287] = 36000; }
+    r170_lock(actor)[289] = 36000; sExhLockAny[r170_lock(actor) == sExhaustionCharaCooldown[0] ? 0 : actor] = 1; /* no Eye form again this fight */
+    { BtlActJMember *wm = chr ? BtlMember_GetActive((BtlActJChr *)chr) : NULL; if (wm && wm->chara == 287) r170_lock(actor)[287] = 36000; }
     if (chr) { BtlChar_SetFxBit(chr, 0x38); BtlChar_SetFxBit(chr, 0x15); BtlCharSnd_PlayCommon(chr, 0x52); BtlCharSnd_PlayCommon(chr, 0x35); }
     battle_log("GOMAH-EYE torn off actor=%d by=%s", actor, by);
     fprintf(stderr, "bt3: gomah: actor%d loses the Evil Third Eye (%s)\n", actor, by);
@@ -1092,10 +1092,6 @@ int Port_FormDrainPerSec(int actor) {
 
 /* Round 167: the bar the actor would climb with now, and what a form drains a second (-1: not seen yet) */
 static short sR167Rate[2048];
-int Port_R167ClimbBar(int actor) {
-    if (actor < 0 || actor >= EXH_N || !Port_Setting("form_exhaustion_enabled", 1) || !Port_Setting("form_wear_fatigue", 1)) return 100000;
-    return ai_r113_fat_start(sWearFat[actor], 100000);
-}
 int Port_R167FormRate(int chara, int costume) {
     const R165Wear *w;
     if (chara < 0 || chara >= 2048 || !Port_Setting("form_exhaustion_enabled", 1)) return 0;
@@ -1104,6 +1100,7 @@ int Port_R167FormRate(int chara, int costume) {
     return sR167Rate[chara] - 1;
 }
 
+#include "mod_r170_wear.inc" /* round 170 */
 int Port_FormDrainActive(int actor) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     return (actor >= 0 && actor < EXH_N) ? sFormDrainActive[actor] : 0;
@@ -1375,7 +1372,8 @@ int Port_HitTimeSkipReady(int actor) {
 int Port_IsFormExhausted(int targetChara) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
     if (targetChara >= 0 && targetChara < 2048) {
-        return sExhaustionCharaCooldown[targetChara] > 0;
+        int a;
+        for (a = 0; a < EXH_N; a++) if (sExhLockAny[a] && sExhaustionCharaCooldown[a][targetChara] > 0) return 1; /* round 170: of anybody; whoever asks for one fighter uses Port_FormLocked */
     }
     return 0;
 }
@@ -1397,7 +1395,7 @@ void Port_BodyChangeSwapState(int a, int b) {
     BC_SW(sCopiedPower);
     BC_SW(sFormDrainActive);
     BC_SW(sFormStaminaChara);
-    BC_SW(sFormStamina);
+    BC_SW(sFormStamina); BC_SW(sR170); /* round 170 */
     BC_SW(sGanosFrame);
     BC_SW(sGanosGrowth10);
     BC_SW(sGohanRageAtkPct);
@@ -1439,7 +1437,7 @@ void Port_BodyChangeSwapState(int a, int b) {
 
 void Port_FormExhaustionReset(void) {
     int i;
-    for (i = 0; i < 2048; i++) sExhaustionCharaCooldown[i] = 0;
+    memset(sExhaustionCharaCooldown, 0, sizeof(sExhaustionCharaCooldown)); memset(sExhLockAny, 0, sizeof(sExhLockAny)); memset(sR170, 0, sizeof(sR170)); /* round 170 */
     for (i = 0; i < EXH_N; i++) {
         sExhaustionCollapsedInThisKnockdown[i] = 0;
         sExhaustionRollCooldown[i] = 0;
@@ -1497,7 +1495,7 @@ void Port_FormExhaustionReset(void) {
         sTsLeft[i] = sTsBlind[i] = sTsLanded[i] = sLagLeft[i] = 0; sTsRate[i] = sLagRate[i] = 100; /* round 93 */
         sPpStacks[i] = 0; sR93PrevAct[i] = -1; sR93Said[i] = 0;
         sDyTier[i] = sDyTicks[i] = sDyCd[i] = 0;
-        sHtLv[i] = sHtStrain[i] = sHtEl[i] = 0; sWearFat[i] = AI_R113_FAT_ONE; sR113Up[i] = 0; /* round 113 */
+        sHtLv[i] = sHtStrain[i] = sHtEl[i] = 0;
         sFormDrainActive[i] = 0; sWearNoWay[i] = 0;
         sZeroStamina[i] = 0;
         sCopiedPower[i] = 0;
@@ -1512,7 +1510,7 @@ void Port_FormExhaustionReset(void) {
         mech_r128_gate_reset(&sR128Gate[i]); sR128Fade[i] = 0;
         sGomahLastMilestone[i] = 0;
         sGomahChase[i] = 0; sGomahBaseMax[i] = 0; memset(sGomahTechN[i], 0, sizeof(sGomahTechN[i])); memset(sGomahTechId[i], 0, sizeof(sGomahTechId[i]));
-        sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRegenAcc[i] = 0; sGomahRevert[i] = 0; sGomahFx[i] = 0; sGomahSaves[i] = 0; sExhaustionCharaCooldown[289] = 0; sExhaustionCharaCooldown[287] = 0; /* the torn-off Third Eye lock is per fight */
+        sGomahEye[i] = 0; sGomahEyeLost[i] = 0; sGomahRegenAcc[i] = 0; sGomahRevert[i] = 0; sGomahFx[i] = 0; sGomahSaves[i] = 0; /* the torn-off Third Eye lock is per fight */
         sR6LastChara[i] = -1;
         sTapSealFrame[i] = 0;
     }
@@ -2955,19 +2953,22 @@ void Port_FormExhaustionTick(void) {
         }
     }
 
-    int c;
-    for (c = 0; c < 2048; c++) {
-        if (sExhaustionCharaCooldown[c] > 0) {
-            sExhaustionCharaCooldown[c]--;
-            if (sExhaustionCharaCooldown[c] == 0) {
-                fprintf(stderr, "bt3: form exhaustion: cooldown expired for chara %d\n", c);
+    int c, lk;
+    for (lk = 0; lk < EXH_N; lk++) if (sExhLockAny[lk]) for (c = 0, sExhLockAny[lk] = 0; c < 2048; c++) {
+        if (sExhaustionCharaCooldown[lk][c] > 0) {
+            sExhLockAny[lk] = 1;
+            sExhaustionCharaCooldown[lk][c]--;
+            if (sExhaustionCharaCooldown[lk][c] == 0) {
+                r170_unlocked(lk, c);
+                fprintf(stderr, "bt3: form exhaustion: cooldown expired for chara %d (actor%d)\n", c, lk);
                 battle_log("COOLDOWN-END chara=%d", c);
             }
         }
     }
 
     int i, count = BtlChar_GetCount();
-    for (i = 0; i < EXH_N; i++) sFormDrainActive[i] = 0, sFormDrainRate[i] = 0; /* skipped/dead/absent actors report no drain */
+    int wasWearing[EXH_N]; /* round 170: before it is cleared: the round 113 tiredness read it after, so it never came */
+    for (i = 0; i < EXH_N; i++) wasWearing[i] = sFormDrainActive[i], sFormDrainActive[i] = 0, sFormDrainRate[i] = 0; /* skipped/dead/absent actors report no drain */
     for (i = 0; i < count && i < EXH_N; i++) {
         BtlActJChr *chr = BtlChar_Get(i);
         if (!chr) continue;
@@ -3213,14 +3214,11 @@ void Port_FormExhaustionTick(void) {
             if (sExhaustedLanded[i] < 0) { if (cid != sExhaustedFrom[i]) sExhaustedLanded[i] = cid; }
             else if (cid != sExhaustedLanded[i]) sExhaustedActor[i] = 0;
         }
-        if (sFormStaminaChara[i] != cid) {
+        if (sFormStaminaChara[i] != cid || r170_member_changed(i, chr, m)) {
             if (sFormStaminaChara[i] >= 0) {
                 int f0 = 0, t0 = -1, f1 = 0, t1 = -1;
                 ct_tier(sFormStaminaChara[i], &f0, &t0);
                 ct_tier(cid, &f1, &t1);
-                if (f0 == 0 || f0 != f1) sWearFat[i] = AI_R113_FAT_ONE; /* round 113: another fighter is fresh */
-                else if (t1 < t0 && sFormDrainActive[i]) sWearFat[i] = ai_r113_fat_after_exit(sWearFat[i]); /* stepped down out of a wearing form */
-                else if (t1 > t0) sR113Up[i] = 1; /* going up again: the new form starts tired */
                 if (f0 == 0 || f0 != f1) { /* another fighter (tag): per-character timers do not carry over */
                     sGohanRageTicks[i] = 0;
                     sSkillRegenLeft[i] = 0;
@@ -3230,10 +3228,8 @@ void Port_FormExhaustionTick(void) {
             }
             int kakKeep = kak_ego_pair(sFormStaminaChara[i], cid, m->costume) ? sFormStamina[i] : -1; /* round 145: the change does not rest him */
             sFormStaminaChara[i] = cid;
-            sFormStamina[i] = 100000;
-            if (kakKeep >= 0) { sFormStamina[i] = kakKeep; sR113Up[i] = 0; }
-            else if (sR113Up[i] && Port_Setting("form_wear_fatigue", 1)) sFormStamina[i] = ai_r113_fat_start(sWearFat[i], 100000);
-            sR113Up[i] = 0;
+            sFormStamina[i] = r170_change(i, chr, m, wasWearing[i], sFormStamina[i]); /* round 170 */
+            if (kakKeep >= 0) sFormStamina[i] = kakKeep;
             sRecentShock[i] = 0;
         }
         if (!exOn) {
@@ -3432,7 +3428,7 @@ void Port_FormExhaustionTick(void) {
         }
         cid = own135;
 
-        if (!sFormDrainActive[i] && sWearFat[i] > 0 && sWearFat[i] < AI_R113_FAT_ONE && BtlChar_FrameMod(15) == 0) sWearFat[i]++; /* round 113: rest */
+        if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr)) r170_tick(i, chr, m, BtlAct_GetCurrent(chr), sFormDrainActive[i]); /* round 170: the others rest */
         /* 1. Graduated passive Ki drain at 30Hz (1 bar = 10,000 Ki), scaled by warrior mastery:
               Kaioken heavy & Dai San Dankai (300/s, experienced 240/s) > Kaioken base, 100%, Golden, Oozaru (210/s) >
               SSJ3, Dai Ni Dankai, Cell SP (150/s, experienced 120/s) > Blue/UI/Divine (120/s) > SSJ God & SSJ2 (90/s) >
@@ -3516,13 +3512,13 @@ void Port_FormExhaustionTick(void) {
                               if (cdLock > 1800) cdLock = 1800;
                               battle_log("KAIOKEN-FORM-LOCK actor=%d chara=%d frames=%d", i, cid, cdLock);
                           } }
-                        sExhaustionCharaCooldown[cid] = cdLock; /* antes de poder volver a la forma desgastada */
+                        sExhLockAny[r170_lock(i) == sExhaustionCharaCooldown[0] ? 0 : i] = 1; r170_lock(i)[cid] = cdLock; /* antes de poder volver a la forma desgastada */
                         { /* round 50 (log: Freezer collapsed 597 -> 91 and climbed 91 -> 94 -> 95 in 1.2 s): the forms above the
                              worn one in its family cool down too, so the collapse is not undone through another branch */
                           int cf = 0, ctr = -1, k; ct_tier(cid, &cf, &ctr);
                           /* Round 127: Goku (U.18)'s Kaioken is only his body's strain: the Super Saiyan forms stay open. */
                           if (cf > 0 && ctr >= 0 && (cid != 455 || Port_IsBeta25())) for (k = 0; k < 2048; k++) { int kf = 0, kt = -1; ct_tier(k, &kf, &kt);
-                              if (kf == cf && kt >= ctr && sExhaustionCharaCooldown[k] < cdLock) sExhaustionCharaCooldown[k] = cdLock; } }
+                              if (kf == cf && kt >= ctr && r170_lock(i)[k] < cdLock) r170_lock(i)[k] = cdLock; } }
                         sCollapseSerial[i]++;
                         if (sCollapseSameChara[i] == cid + 1) sCollapseSame[i]++; else { sCollapseSame[i] = 1; sCollapseSameChara[i] = cid + 1; }
                         sCollapseHold[i] = sCollapseSame[i] >= 3 ? 1800 : 90; /* three that led nowhere: a minute without trying */

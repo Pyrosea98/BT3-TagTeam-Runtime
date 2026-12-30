@@ -2699,6 +2699,10 @@ modern_restart:
             gTeamSel->side[i]->member[0].color=root.costume;
             {int j;for(j=0;j<8;j++)gTeamSel->side[i]->member[0].items.id[j]=(u16)root.items[j];}
             gTeamSel->side[i]->chara=root.chara;gTeamSel->side[i]->state=TEAMSEL_ST_DONE;
+            {extern char *getenv(const char *);MsPick other; /* round 171 (the tests): BT3_AB_BENCH=1: each side has the other's first fighter on its bench, for the hand-overs */
+             if(getenv("BT3_AB_BENCH")!=NULL&&Port_ModSelectPlan(&other,i^1)){int j;gTeamSel->side[i]->memberCount=2;
+              memset(&gTeamSel->side[i]->member[1],0,sizeof(TsMember));gTeamSel->side[i]->member[1].chara=other.chara;gTeamSel->side[i]->member[1].color=other.costume;
+              for(j=0;j<8;j++)gTeamSel->side[i]->member[1].items.id[j]=(u16)other.items[j];}}
             TeamSel_RequestFace(i);
         }
         Flash_GotoLabel(&gTeamSel->flash[0],"fl_map",1);IconWin_Open();
@@ -2877,7 +2881,7 @@ modern_restart:
         BattleSetup_SetRule(Port_CoopActive() || gTeamSel->players == TEAMSEL_PLAYERS_TWO, Port_ModesFight()==3 ? 6 : 0, bgm, Port_ModesFight()==3 ? 0 : timeLimit, gSaveData->rule[2],
                             gTeamSel->stage->stage, gSaveData->rule[5] ^ 1);
         if (modern) {
-            MsPick root;for(i=0;i<2;i++){Port_ModSelectPlan(&root,i);BattleSetup_SetSide(i,root.pad>=0?0:2,root.pad>=0?root.pad:i,1,1,1,0,NULL);}
+            MsPick root;for(i=0;i<2;i++){Port_ModSelectPlan(&root,i);BattleSetup_SetSide(i,root.pad>=0?0:2,root.pad>=0?root.pad:i,gTeamSel->side[i]->memberCount,1,1,0,NULL);}
         } else if (Port_CoopActive()) {
             for (i = 0; i < 2; i++) {
                 s32 leader = Port_CoopLeader(i);

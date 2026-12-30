@@ -30,6 +30,7 @@ extern int Port_Beta8FormSlotTargetForCostume(int,int,int,int);
 extern int Port_Beta8TransformCostume(int,int,int);
 extern int Port_Beta8FormTarget(int source, int target);               /* port/src/plat_beta8.c: split form entries */
 extern int Port_Beta8FormSlotTarget(int source, int slot, int target);
+extern int Port_FormLocked(int actor, int target); /* round 170: 0 free, 1 locked, 2 too worn to go up to */
 extern int Port_IsFormAllowed(int currentChara, int costume, int targetChara); /* ... with the free-slot SSJ4 link */
 extern int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
 static void battle_log(const char *fmt, ...);
@@ -336,7 +337,7 @@ s32 BtlAct_CanTransform(BtlActJChr *chr, u32 index, s32 needBlast, s32 needAllow
         return 0;
     }
     {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,0))return 0;} /* round 27 */
-    if (needAllowed && Port_IsFormExhausted(chara)) {
+    if (Port_FormLocked(chr->player, chara)) { /* round 170: his own, not everybody's */
         return 0;
     }
 #endif
@@ -466,12 +467,12 @@ s32 BtlAct_CheckTransformInput(BtlActJChr *chr) {
     {
         s32 curC = BtlMember_GetActive(chr)->chara;
         s32 tgtC = Port_Beta8FormSlotTargetForCostume(curC, BtlMember_GetActive(chr)->costume, (int)index, BtlParam_GetSlotId(chr, index));
-        extern int Port_IsFormExhausted(int);
+        extern int Port_FormLocked(int, int);
         extern int Port_IsFormAllowed(int, int, int);
         battle_log("TRANSFORM-DENIED actor=%d from=%d slot=%d target=%d allowed=%d exhausted=%d blast=%d cost=%d",
                    chr->player, curC, index, tgtC,
                    Port_IsFormAllowed(curC, BtlMember_GetActive(chr)->costume, tgtC),
-                   Port_IsFormExhausted(tgtC),
+                   Port_FormLocked(chr->player, tgtC),
                    BtlMember_GetActiveGauge(chr) ? ct_read(BtlMember_GetActiveGauge(chr), 20) : -1,
                    BtlParam_GetSlotCost(chr, index));
     }
@@ -497,6 +498,7 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
     if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
         return 0;
     }
+    if (Port_FormLocked(chr->player, chara) == 1) return 0; /* round 170 */
     {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,1))return 0;} /* round 27 */
 #endif
     #ifdef PORT

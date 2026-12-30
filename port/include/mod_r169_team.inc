@@ -79,4 +79,5 @@ static void ct_tm_report(void){int i,n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){
   if(n>2&&ct_tm_on(i,"cpu_x_team"))fprintf(stderr,"bt3: cpu team: a%d side%d vetoes %d rescues %d left to an ally %d\n",i,Port_Team(i),sTmVetoes[i],sTmHelps[i],sTmSplits[i]);
   if(!i&&n>2&&getenv("BT3_MOVES_LOG"))fprintf(stderr,"bt3: cpu team why: asked %d | hurt %d long %d | rivals %d on him %d near %d hitting %d far %d\n",sTmWhy[0],sTmWhy[1],sTmWhy[2],sTmWhy[3],sTmWhy[4],sTmWhy[5],sTmWhy[6],sTmWhy[7]);
-  sTmVetoes[i]=sTmHelps[i]=sTmSplits[i]=0;}}
+  if(ct_r170_on(i))fprintf(stderr,"bt3: cpu forms: a%d side%d nearly won %d breath %d step held %d mate has him %d hands over %d\n",i,Port_Team(i),sR170Why[i][0],sR170Why[i][1],sR170Why[i][2],sR170Why[i][3],sR170Why[i][4]);
+  memset(sR170Why[i],0,sizeof(sR170Why[i]));sTmVetoes[i]=sTmHelps[i]=sTmSplits[i]=0;}}
