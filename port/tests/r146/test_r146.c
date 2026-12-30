@@ -22,12 +22,12 @@ int main(void) {
         !strcmp(pw(C, 3, 0), "-") && !strcmp(pw(C, 3, 3), "160MM") && !strcmp(pw(K, 2, 0), "500B") && !strcmp(pw(K, 3, 0), "-") && !strcmp(pw(K, 3, 2), "1.000B") &&
         !strcmp(pw(Q, 0, 0), "120B") && !strcmp(pw(Q, 3, 0), "48.000B") && !strcmp(pw(F, 2, 0), "20.000B") && !strcmp(pw(F, 3, 0), "-") && !strcmp(pw(F, 3, 1), "3,5T") &&
         !strcmp(pw(B, 1, 0), "4,5T") && !strcmp(pw(B, 2, 1), "4,8T") && !strcmp(pw(B, 3, 1), "5T"));
-    for (ok = 1, i = 0; i < 4; i++) for (t = 0; t < 4; t++) {
+    for (ok = 1, i = 0; i < 4; i++) for (t = 0; t < 5; t++) {
         int out = -1, r = r135_fu_pair(C, i, K, t, 2, &out);
-        if ((r == Q && out == 0) != (i == 3 && t == 3) || r135_fu_pair(C, i, K, t, 1, &out) >= 0) ok = 0;
+        if ((r == Q && out == 0) != ((i == 3 && t == 3) || ((i == 0 || i == 2) && (t == 0 || t == 3))) || r135_fu_pair(C, i, K, t, 1, &out) >= 0) ok = 0;
         if (r135_fu_pair(K, t, C, i, 2, &out) != r) ok = 0;
     }
-    check("146B Kefla: only the two of Traje 4, with the Potara", ok && (r135_fu_has(C, 3) & 2) && (r135_fu_has(K, 3) & 2) && !r135_fu_has(C, 2) && !r135_fu_has(K, 2));
+    check("146B Kefla: the two of Traje 4, and (round 174) Caulifla 1 / 3 with Kale 1 / 4, with the Potara", ok && r135_fu_has(C, 0) == 2 && r135_fu_has(C, 2) == 2 && r135_fu_has(C, 3) == 2 && r135_fu_has(K, 0) == 2 && r135_fu_has(K, 3) == 2 && !r135_fu_has(C, 1) && !r135_fu_has(K, 1) && !r135_fu_has(K, 2) && !r135_fu_has(K, 4));
     for (ok = 1, c = R135_FIRST_ID; c <= R135_LAST_ID; c++) {
         int o = r135_card(c)->owner, r = r135_card(c)->tier;
         if ((kak_hakai(c) > 0) != ((o == F && r == 3) || c == R135_ID_AMARON_KAKUMEI + 1) || (kak_dodge_every(c) > 0) != (o == B && r == 3)) ok = 0;

@@ -40,6 +40,7 @@ static const R135Fusion kR135Fusions[] = { /* one, its Trajes; the other, his; 1
     { R135_ID_GOTEN_KAKUMEI, T_(4), R135_ID_TRUNKS_KAKUMEI, T_(4), 1, R135_ID_GOTENKS_KAKUMEI, 4 },
     { R135_ID_GOTEN_KAKUMEI, T_(5), R135_ID_TRUNKS_KAKUMEI, T_(5), 1, R135_ID_GOTENKS_KAKUMEI, 5 },
     { R135_ID_CAULIFLA_KAKUMEI, T_(4), R135_ID_KALE_KAKUMEI, T_(4), 2, R135_ID_KEFLA_KAKUMEI, 1 }, /* round 146: the two with a cape */
+    { R135_ID_CAULIFLA_KAKUMEI, T_(1) | T_(3), R135_ID_KALE_KAKUMEI, T_(1) | T_(4), 2, R135_ID_KEFLA_KAKUMEI, 1 }, /* round 174 (the user) */
 };
 #undef T_
 #define R135_FUSIONS ((int)(sizeof(kR135Fusions) / sizeof(kR135Fusions[0])))
