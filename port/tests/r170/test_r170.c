@@ -59,5 +59,16 @@ int main(void) {
     T("a breath", ai_r170_breath(2, 60, 150, 80), 1); T("none against twice the power", ai_r170_breath(2, 60, 200, 80), 0); T("nor for ever", ai_r170_breath(2, 90, 150, 80), 0);
     T("no coming down with him nearly beaten", ai_r170_leave_at(25500, 10, 0, 0), 8000); T("sooner behind a mate", ai_r170_leave_at(25500, 60, 1, 0), 45000); T("later alone", ai_r170_leave_at(37000, 60, 1, 1), 22000); T("no drops left: none", ai_r170_leave_at(0, 60, 1, 0), 0);
     T("hands over", ai_r171_tag_pct(2, 29000, 1, 70), 95); T("not the first time in good health", ai_r171_tag_pct(2, 29000, 0, 70), 0); T("not with bar left", ai_r171_tag_pct(2, 40000, 2, 20), 0);
+    /* rounds 172 and 173 */
+    memset(sR170, 0, sizeof(sR170)); C[0].active = 0; C[0].m[0].chara = 3; wearing = 0; bar = 100000; to(0, 6, 1); bar = 20000; to(0, 3, 0);
+    run(0, 300, 0x37); T("ki rests it 40 % faster", Port_R170ClimbBar(0, 6), 55000); T("the picture says so", Port_RestHud(0, &v), 4);
+    T("he can be pressed", Port_R172Resting(0), 1); run(0, 150, 0); T("rested: no longer", Port_R172Resting(0), 0);
+    to(0, 6, 1); bar = 20000; to(0, 5, 1); run(0, 300, 0x37); T("not in a form that wears", Port_R170ClimbBar(0, 6), 30000);
+    T("nobody to press while he is in a strong form", Port_R172Resting(0), 0);
+    T("press an equal", ai_r172_press_ok(80, 100, 0), 1); T("not when low", ai_r172_press_ok(20, 100, 0), 0); T("not one twice as strong", ai_r172_press_ok(80, 200, 0), 0); T("not outnumbered", ai_r172_press_ok(80, 100, 1), 0);
+    T("the healing is kept", ai_r172_keep_heal(98, 1, 1, 0), 1); T("five seconds at most", ai_r172_keep_heal(98, 1, 1, 150), 0); T("not against a much stronger one", ai_r172_keep_heal(98, 2, 1, 0), 0); T("not once hurt", ai_r172_keep_heal(80, 1, 1, 0), 0);
+    T("one at each side", ai_r173_pincer(160, 0, -160, 20), 1); T("both in front", ai_r173_pincer(160, 0, 150, 60), 0); T("at a right angle", ai_r173_pincer(160, 0, 0, 160), 0); T("on top of me", ai_r173_pincer(0, 0, 10, 0), 0); T("far, no overflow", ai_r173_pincer(320, 320, -320, -320), 1);
+    T("charges behind a mate", ai_r173_charge(20, 0, 1, 60, 0), 1); T("not with one loose near", ai_r173_charge(20, 0, 1, 30, 0), 0); T("nor if a mate needs it more", ai_r173_charge(20, 0, 1, 60, 1), 0); T("with a stock, sooner", ai_r173_charge(40, 1, 1, 60, 0), 1);
+    T("a person is let go sooner", ai_r173_let_go(60, 1), 1); T("the CPU later", ai_r173_let_go(60, 0), 0); T("short combos", ai_r173_steps(2), 2);
     return bad != 0;
 }

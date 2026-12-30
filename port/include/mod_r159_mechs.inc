@@ -48,6 +48,15 @@ static void r159_tick(int i, BtlActJChr *c, BtlActJMember *m) {
         battle_log("FORM-HEAL actor=%d chara=%d heal=%d hp=%d/%d given=%d", i, m->chara, heal, g->health, mx, sR159H[i][s].given);
     }
 }
+/* round 172: would this form still give him the healing of the first time? */
+int Port_R172HealLeft(int i, int chara) {
+    BtlActJChr *c = i >= 0 && i < EXH_N ? BtlChar_Get(i) : NULL;
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    int s;
+    if (!m || !r159_heals() || r120_is_saitama(m->chara) || r149_is(m->chara) || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    for (s = 0; s < R159_MEMBERS; s++) if (sR159Who[i][s] == (void *)m) return !mech_r159_heal_had(&sR159H[i][s], chara) && sR159H[i][s].given < MECH_R159_HEAL_TOP;
+    return 0;
+}
 static int r159_strike(int i, BtlActJMember *m, int amount, int heavy) {
     int p = mech_r159_strike(&sR159L[i], heavy, m->chara == 826);
     if (p == 100) return amount;

@@ -3,8 +3,9 @@
    just cleared. The 60 s of a form that gave way are each fighter's own too (they were shared by everybody with that form).
    Not in netplay nor in replays. Settings: form_wear_fatigue (1), form_wear_min (65), hud_form_rest (1). */
 #include "ai_r170_wear.h"
+#include "ai_r173_team.h"
 #define R170_N 20
-typedef struct { struct { short chara; signed char member, up; int bar30; } r[R170_N]; short last; signed char member, wearing; int hurt, ready, readyChara; } R170Mem;
+typedef struct { struct { short chara; signed char member, up; int bar30; } r[R170_N]; short last; signed char member, wearing, fast; int hurt, ready, readyChara; } R170Mem;
 static R170Mem sR170[EXH_N];
 static int r170_on(void) { return Port_Setting("form_exhaustion_enabled", 1) && Port_Setting("form_wear_fatigue", 1) && !Port_NetActive() && !BattleReplay_IsActive(); }
 static int r170_min(void) { int v = Port_Setting("form_wear_min", 65); return (v < 0 ? 0 : v > 90 ? 90 : v) * 1000; }
@@ -60,7 +61,7 @@ static void r170_tick(int i, BtlActJChr *c, BtlActJMember *m, int act, int weari
     R170Mem *s = &sR170[i]; int k, f = 0, t = -1, n;
     extern int Port_FusionClockActive(int);
     if (!r170_on()) return;
-    s->wearing = (signed char)wearing;
+    s->wearing = (signed char)wearing; s->fast = 0;
     if (s->ready > 0) s->ready--;
     if ((act >= 193 && act <= 235)) s->hurt = 30; else if (s->hurt > 0) s->hurt--;
     if (Port_FusionClockActive(i)) return;
@@ -68,15 +69,16 @@ static void r170_tick(int i, BtlActJChr *c, BtlActJMember *m, int act, int weari
     for (k = 0; k < R170_N; k++) {
         const int ch = s->r[k].chara - 1; int was = s->r[k].bar30, b = s->r[k].member != n;
         if (ch < 0 || was >= R170_FULL || (!b && (ch == m->chara || s->hurt > 0)) || r170_lock(i)[ch] > 0) continue;
-        s->r[k].bar30 = ai_r170_rest(was, ai_r170_rate(b, wearing, t));
+        s->r[k].bar30 = ai_r170_rest(was, ai_r172_rate(ai_r170_rate(b, wearing, t), act == 0x37, b, wearing)); /* round 172: ki charged: faster */
+        if (act == 0x37 && !b && !wearing) s->fast = 1;
         if (!b && was < r170_min() * 30 && s->r[k].bar30 >= r170_min() * 30 && r170_up(m->chara, ch, m->costume)) { s->ready = 90; s->readyChara = ch; }
     }
 }
-/* For the picture: 0 nothing, 1 a stronger form rests (its bar, 0..1000), 2 it is locked (seconds), 3 it has just rested. */
-int Port_RestHud(int actor, int *val) {
+/* 0 nothing, 1 a stronger form rests (its bar, 0..1000), 2 it is locked (seconds), 3 it has just rested, 4 it rests faster (ki). */
+static int r170_rest_state(int actor, int *val) {
     BtlActJChr *c; BtlActJMember *m; int k, n, best = -1, bar = 0; R170Mem *s;
     *val = 0;
-    if (actor < 0 || actor >= EXH_N || !r170_on() || !Port_Setting("hud_form_rest", 1) || !(c = BtlChar_Get(actor)) || !(m = BtlMember_GetActive(c))) return 0;
+    if (actor < 0 || actor >= EXH_N || !r170_on() || !(c = BtlChar_Get(actor)) || !(m = BtlMember_GetActive(c))) return 0;
     s = &sR170[actor]; if (s->ready > 0 && !s->wearing) return 3;
     if (s->wearing) return 0;
     n = r170_member(c, m);
@@ -88,5 +90,8 @@ int Port_RestHud(int actor, int *val) {
     }
     if (best < 0) return 0;
     if (r170_lock(actor)[best] > 0) { *val = (r170_lock(actor)[best] + 29) / 30; return *val > 60 ? 0 : 2; }
-    *val = bar / 100; return 1;
+    *val = bar / 100; return s->fast ? 4 : 1;
 }
+int Port_RestHud(int actor, int *val) { *val = 0; return Port_Setting("hud_form_rest", 1) ? r170_rest_state(actor, val) : 0; }
+/* round 172: he came down and his stronger form cannot be taken yet: the moment to press him */
+int Port_R172Resting(int actor) { int v, k = r170_rest_state(actor, &v); return k == 1 || k == 2 || k == 4; }

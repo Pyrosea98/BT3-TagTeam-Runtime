@@ -44,7 +44,7 @@ static int ct_tm_rescue(int i,int cur){ /* the rival to go for, or -1 */
  if(ct_in_hitstun(BtlAct_GetCurrent(c))||ct_is_down(BtlAct_GetCurrent(c))){if(sTm.helpWho[i]>=0)sTm.helpWho[i]=-1;return -1;} /* busy with whoever hits it */
  if(sTm.helpAt[i]&&now-sTm.helpAt[i]>=0&&now-sTm.helpAt[i]<210){ /* 120 ticks on him, then 90 without another */
   k=sTm.helpWho[i];return k>=0&&now-sTm.helpAt[i]<120&&ct_alive_enemy(i,k)&&!ct_is_down(BtlAct_GetCurrent(BtlChar_Get(k)))?k:-1;}
- if(ct_hp_pct_of(i)<=20)return -1;
+ if(ct_hp_pct_of(i)<=20||(ct_hp_pct_of(i)<=35&&ct_r173_on(i)&&ct_r173_pincer(i)))return -1; /* (round 173: caught between two and low: himself first) */
  if(cur>=0&&cur<n&&cur<CT_N&&ct_alive_enemy(i,cur)&&ct_in_hitstun(BtlAct_GetCurrent(BtlChar_Get(cur)))&&(gPortTarget[i]==cur&&ct_dist_ab(i,cur)<=20.0f))return -1; /* its own combo is landing */
  for(a=0;a<n&&a<CT_N;a++){int hurt;BtlActJChr *f;
   if(a==i||Port_IsEnemy(i,a)||!sTm.hurtAt[a])continue;
@@ -74,10 +74,11 @@ static int ct_tm_score(int i,int k,int hp,float d,int act){ /* added to the scor
   if(m==k)on=t;else if(!t)open=1;}
  if(on>=1&&hp>35&&open)sTmSplits[i]++;
  return (act==0x37&&d<=45.0f?cut[b]:0)-(on>=1&&hp>35&&open?split[b]:0);}
-extern char *getenv(const char *);
+extern char *getenv(const char *);static void ct_r173_report(int i,int n);
 static void ct_tm_report(void){int i,n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){
   if(n>2&&ct_tm_on(i,"cpu_x_team"))fprintf(stderr,"bt3: cpu team: a%d side%d vetoes %d rescues %d left to an ally %d\n",i,Port_Team(i),sTmVetoes[i],sTmHelps[i],sTmSplits[i]);
   if(!i&&n>2&&getenv("BT3_MOVES_LOG"))fprintf(stderr,"bt3: cpu team why: asked %d | hurt %d long %d | rivals %d on him %d near %d hitting %d far %d\n",sTmWhy[0],sTmWhy[1],sTmWhy[2],sTmWhy[3],sTmWhy[4],sTmWhy[5],sTmWhy[6],sTmWhy[7]);
-  if(ct_r170_on(i))fprintf(stderr,"bt3: cpu forms: a%d side%d nearly won %d breath %d step held %d mate has him %d hands over %d\n",i,Port_Team(i),sR170Why[i][0],sR170Why[i][1],sR170Why[i][2],sR170Why[i][3],sR170Why[i][4]);
+  if(ct_r170_on(i))fprintf(stderr,"bt3: cpu forms: a%d side%d nearly won %d breath %d step held %d mate has him %d hands over %d presses %d rests with ki %d keeps healing %d\n",i,Port_Team(i),sR170Why[i][0],sR170Why[i][1],sR170Why[i][2],sR170Why[i][3],sR170Why[i][4],sR170Why[i][5],sR170Why[i][6],sR170Why[i][7]);
+  ct_r173_report(i,n);
   memset(sR170Why[i],0,sizeof(sR170Why[i]));sTmVetoes[i]=sTmHelps[i]=sTmSplits[i]=0;}}

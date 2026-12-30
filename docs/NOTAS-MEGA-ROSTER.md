@@ -687,6 +687,21 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 173
+- **CPU en equipo** (de Normal en adelante, 3 luchadores o más):
+  - **Entre dos rivales:** si la tienen cogida por los dos lados, sube o baja para salir y vuelve a elegir rival. Con poca vida, salir va antes que rescatar a un compañero.
+  - **Papeles:** con poco ki y un compañero ocupando a los rivales, carga ella; solo una a la vez y nunca con un rival suelto cerca. Con ki, apoya a media distancia con ráfagas mientras el compañero pelea.
+  - **Enlazar:** se une más al combo del compañero (40 / 68 / 85 % en Normal / Difícil / Muy difícil).
+  - **Freno:** si el rival lleva 3 s encajando golpes seguidos (2 s si es una persona), no se une y le deja salir.
+  - **En inferioridad:** va a por el rival con menos vida, no carga ki con ningún rival cerca y corta el combo si le llega otro.
+- Ajuste `cpu_team_r173` (1).
+
+### Ronda 172
+- **Cargar ki descansa las formas un 40 % más rápido,** para ti y para la CPU, si no estás en una forma que se desgasta. El aviso cambia a «Descanso con ki» y la barra brilla.
+- **La CPU te presiona cuando bajas a descansar** una forma más fuerte (40 / 75 / 95 % de las veces en Normal / Difícil / Muy difícil), salvo que tenga poca vida, que aún la dobles en poder o que esté en inferioridad.
+- **La CPU no gasta la cura de la primera transformación con la vida casi llena:** espera hasta 5 s contra rivales de poder parecido.
+- Ajuste `cpu_forms_r172` (1).
+
 ### Ronda 171
 - **La CPU releva cuando se le acaba la forma** (combates por equipos con suplentes): con la barra al 30 % o menos, si ya bajó una vez o tiene la vida al 45 % o menos, y con un compañero en condiciones, le da paso en vez de bajar de forma (35 / 75 / 95 % de las veces en Normal / Difícil / Muy difícil). Los combates de la selección moderna no llevan suplentes: ahí no cambia nada.
 - **En pareja:** si un compañero tiene ocupado al rival, aprovecha para bajar de forma antes (45 %) y no gasta una transformación contra un rival de su nivel. En inferioridad aguanta más la forma (22 %).

@@ -211,7 +211,9 @@ struct CtBrain;static int ct_x_free(int i,int act),ct_x_want(int i,unsigned butt
 /* Round 167, forms: since when it is in this one, the band, the step taken, health 5 to 10 s ago, why the bar was let run out */
 static int sR167Cur[CT_N],sR167Since[CT_N],sR167Band[CT_N],sR167Tgt[CT_N],sR167From[CT_N],sR167Snap[CT_N][6],sR167Why[CT_N],sR167Low[CT_N],sR167Seen[CT_N],sR167Gasp[CT_N],sR167Act[CT_N];
 extern int Port_FormDrainPerSec(int) __attribute__((weak));extern int Port_R170ClimbBar(int,int) __attribute__((weak));extern int Port_FormLocked(int,int) __attribute__((weak));extern int Port_R171MemberBar(int,int,int) __attribute__((weak));extern int Port_R167FormRate(int,int) __attribute__((weak));
-static int ct_r170_on(int i),ct_outnumbered(int i);static int sR170Why[CT_N][6]; /* Round 170 */
+static int ct_r170_on(int i),ct_outnumbered(int i);static int sR170Why[CT_N][9]; /* Round 170 */
+static int ct_r173_on(int i),ct_r173_pincer(int i),ct_r173_let_go(int i,int t);extern int Port_R172Resting(int) __attribute__((weak));extern int Port_R172HealLeft(int,int) __attribute__((weak));
+#include "ai_r173_team.h" /* Rounds 172 and 173 */
 static int ct_in_hitstun(int a){return (a>=193&&a<=235)||((a==0xC0||a==0xBD)&&(sR167Who<0||ct_r167_on(sR167Who)));}
 static int ct_is_down(int a){return (a>=205&&a<=229)||(a>=0xE1&&a<=0xE5);}
 /* Round 29e: blown away (BtlAct_BlowAwayHandler 0xD5/0xD6/0xDF) or knocked down: reeling, but out of a super's path */
@@ -1181,6 +1183,7 @@ static int ct_free(BtlActJChr *c,int who){
 }
 /* Charging is safe far away (>35) from a target that is neither closing in nor attacking, or while it is down. */
 static int ct_charge_safe(int who){CtBrain *s=&sCtB[who];
+ if(BtlChar_GetCount()>2&&ct_r173_on(who)&&ct_outnumbered(who)&&ct_r28_nearest(who)<=35.0f)return 0; /* Round 173: any of them, not only my own rival */
  if(!s->sensed)return 1;
  if(ct_is_down(s->eAct)&&ct_now()-s->eDownAt<=60)return 1;
  return s->d>35.0f&&s->closing<0.5f&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_melee_act(s->eAct);}
@@ -2037,9 +2040,20 @@ static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->p
 #define Port_IsFormAllowed(a,b,d) ct_form_allowed(c,a,b,d)
 static int ct_form_locked(BtlActJChr *c,int dst){return Port_FormLocked?Port_FormLocked(c?c->player:-1,dst):Port_IsFormExhausted(dst);} /* Round 170 */
 /* Round 170: since when and with what health it went up, the rival's last step up; why it did not climb (for the log) */
-static int sR170At[CT_N],sR170Hp[CT_N],sR170En[CT_N],sR170EnAt[CT_N],sR170Why[CT_N][6],sR171Want[CT_N],sR171Cd[CT_N],sR170Lose[CT_N];
+static int sR170At[CT_N],sR170Hp[CT_N],sR170En[CT_N],sR170EnAt[CT_N],sR172Save[CT_N],sR172Rest[CT_N],sR172Go[CT_N],sR171Want[CT_N],sR171Cd[CT_N],sR170Lose[CT_N];
 static int ct_r170_on(int i){int v=Port_Setting("cpu_r170_side",0),ph;if(!Port_Setting("cpu_forms_r170",1)||ct_band(i)<2)return 0;if(!v)return 1;if(v<3)return Port_Team(i)==v-1;ph=Port_AutoBattlePairPhase();return !ph||(Port_Team(i)&1)==(ph==1);}
 static int ct_r171_on(int i){return ct_r170_on(i)&&Port_Setting("cpu_team_r171",1);}
+/* Rounds 172 and 173, with a side of their own to measure them */
+static int ct_r172_side(int i){int v=Port_Setting("cpu_r172_side",0),ph;if(ct_band(i)<2)return 0;if(!v)return 1;if(v<3)return Port_Team(i)==v-1;ph=Port_AutoBattlePairPhase();return !ph||(Port_Team(i)&1)==(ph==1);}
+static int ct_r172_on(int i){return Port_Setting("cpu_forms_r172",1)&&ct_r172_side(i);}
+static int ct_r173_on(int i){return Port_Setting("cpu_team_r173",1)&&ct_r172_side(i);}
+/* Round 172: my rival came down to rest a form (the picture shows it to everybody): once a rest, go for him or not */
+static int ct_r172_press(int i){CtBrain *s=&sCtB[i];int t=s->tgt;long long mp,ep;
+ if(!Port_R172Resting||t<0||t>=CT_N||!ct_r172_on(i)||!Port_R172Resting(t)){sR172Rest[i]=0;return 0;}
+ if(sR172Rest[i]!=t+1){sR172Rest[i]=t+1;sR172Go[i]=ct_chance(i,0x172A1u,ai_r172_press_pct(ct_band(i)-2));
+  if(sR172Go[i]&&++sR170Why[i][5]<=4)fprintf(stderr,"bt3: cpu forms: actor%d presses actor%d, who rests his form\n",i,t);}
+ mp=Port_ActorEffectivePower(i);ep=Port_ActorEffectivePower(t);
+ return sR172Go[i]&&ai_r172_press_ok(s->hpPct,ai_r167_ratio(ep,mp),ct_outnumbered(i));}
 /* Round 171: a mate holds this rival (he is on the mate or reeling from him) and I am out of it */
 static int ct_r171_cover(int i,int t){int j,n=BtlChar_GetCount();BtlActJChr *e;
  if(n<3||t<0||t>=n||t>=CT_N||ct_dist_ab(i,t)<=30.0f)return 0;
@@ -2081,7 +2095,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  if(current==511||current==813||kak_ego_instinct(current,m->costume)){s->triedSlot=0;return -1;} /* round 37: Trunks (U.12) in SSJ / Ultra SSJ: his style decides (ct_char_ai); from base the ordinary system climbs */
  if(s->chara!=current){s->chara=current;s->lastHp=g->health;sCpuHpWindow[who]=g->health;sCpuHpWindowAge[who]=s->age;}
  if(sR167Cur[who]!=current||s->age<sR167Since[who]){
-  if(s->age<sR167Since[who]||!sR167Cur[who])sR170At[who]=sR170En[who]=sR170EnAt[who]=sR171Want[who]=sR171Cd[who]=sR170Lose[who]=0; /* Round 170 */
+  if(s->age<sR167Since[who]||!sR167Cur[who])sR170At[who]=sR170En[who]=sR170EnAt[who]=sR171Want[who]=sR171Cd[who]=sR170Lose[who]=sR172Save[who]=0; /* Round 170 */
   else if(Port_CharaPowerValue(current,m->costume)>Port_CharaPowerValue(sR167Cur[who],m->costume)){sR170At[who]=s->age+1;sR170Hp[who]=0;sR170Lose[who]=0;sR127Wait[who]=0;}
   if(s->age<sR167Since[who]){sR167Tgt[who]=sR167From[who]=0;sR167Snap[who][0]=sR167Snap[who][3]=0;}
   sR167Cur[who]=current;sR167Since[who]=s->age;sR167Band[who]=-1;sR167Why[who]=sR167Low[who]=sR167Gasp[who]=0;}
@@ -2497,6 +2511,10 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
       after 4 picks back off ~10 s instead of re-queuing it every few ticks. */
    {extern int Port_FormPresentationOwner(void);int po=Port_FormPresentationOwner(); /* Round 29c: another fighter's transformation is on screen: */
     if(po>=0&&po!=who&&s->failFrom==current){s->triedSlot=0;return -1;}}           /* wait for it, it is no failed try (Raditz, Goku: 10 s late) */
+   /* Round 172: the first transformation heals: with next to nothing lost it waits a little (five seconds at most) */
+   if(r167&&Port_R172HealLeft&&ct_r172_on(who)&&!swarmed&&ownHpPct>92&&Port_R172HealLeft(who,bestDest)){
+    if(!sR172Save[who]){sR172Save[who]=s->age+1;sR170Why[who][7]++;}
+    if(ai_r172_keep_heal(ownHpPct,band167,1,s->age+1-sR172Save[who])){s->nextEval=s->age+10;return -1;}}
    if(s->failFrom==current){if(++s->failCount>=4)/* any destination: alternating two targets that never land also counts */{s->failCount=0;s->nextTransform=s->age+300;
      fprintf(stderr,"bt3: cpu transform: actor%d %d->%d did not land 4 times, backing off\n",who,current,bestDest);return -1;}}
    else{s->failDest=bestDest;s->failFrom=current;s->failCount=1;}
@@ -3021,6 +3039,7 @@ static void ct_spacing(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  if(arch!=CT_ZONER&&d>=10.0f&&d<=30.0f&&(s->eAct==0x37||BtlAct_IsTechniqueId(s->eAct))){
   if(ct_queue(c,i,0x33)){ct_press_after(i,CT_BTN_RUSH,3,10);s->spacingCd=now+ct_jit(i,0x5A3u,90);return;}
  }
+ if(arch!=CT_ZONER&&d>30.0f&&s->plan==1&&sR172Rest[i]==s->tgt+1&&sR172Go[i]&&ct_chance(i,0x172A2u,ai_r172_press_pct(ct_band(i)-2))){ct_queue(c,i,0x34);return;} /* Round 172: no rest from far away */
  if(d>hi+10.0f){
   if(arch!=CT_ZONER&&d>45.0f&&ct_chance(i,0x5A4u,s->aggr))ct_queue(c,i,0x34);
   else if(arch==CT_ZONER&&ki>=CT_KI_RESERVE&&ct_chance(i,0x5A5u,40))ct_hold(i,CT_BTN_BLAST,18,32,CT_HOLD_EXCLUSIVE|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT);
@@ -3184,6 +3203,7 @@ static void ct_r102_back(int i,BtlActJChr *c,BtlActJGauge *g){CtBrain *s=&sCtB[i
  if(!ct_chance(i,0x102Au,ai_r102_back_pct(ct_band(i))))return;
  s->flankUntil=now+40;s->flankDir=ct_rand(i,0x102Cu,2);ct_r101_begin(i,3);
  if(sR101Tries[i][3]<=6)fprintf(stderr,"bt3: cpu r102: actor%d circles actor%d, who keeps his guard up\n",i,s->tgt);}
+#include "mod_r173_team.inc" /* Round 173 */
 static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
  CtBrain *s=&sCtB[i];int now=ct_now(),n=BtlChar_GetCount(),a,ally=-1,band=ct_band(i);float *pt,*pa,best=1e9f;BtlActJChr *tc;
  static const int relayPct[5]={0,0,25,45,65},flankPct[5]={0,0,30,55,75};
@@ -3205,9 +3225,10 @@ static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
   s->cbForce=0;return;}
  if(now<s->flankUntil)return;
  /* relay: the shared target is reeling from the ally's hits and within my reach */
+ if(ct_in_hitstun(BtlAct_GetCurrent(tc))&&ct_due(s->relayCd)&&ct_r173_let_go(i,s->tgt)){s->relayCd=now+45;return;} /* Round 173: he is given a way out */
  if(ct_due(s->relayCd)&&s->d<=12.0f&&ct_in_hitstun(BtlAct_GetCurrent(tc))&&ct_free(c,i)){
   s->relayCd=now+ct_jit(i,0xB31u,120);
-  if(ct_chance(i,0xB32u,relayPct[band])){s->cbForce=1;
+  if(ct_chance(i,0xB32u,ct_r173_on(i)?ai_r173_link_pct(band-2):relayPct[band])){s->cbForce=1;
    if(ct_combo_pick(c,i,ct_read(g,12)))fprintf(stderr,"bt3: cpu group: actor%d joins ally actor%d's combo on actor%d\n",i,ally,s->tgt);
    s->cbForce=0;}
   return;}
@@ -3318,6 +3339,10 @@ static void ct_economy(int i,BtlActJChr *c,BtlActJGauge *g){
  if(!ct_free(c,i)||s->reactKind)return;
  if(ct_r167_gasp(i,c))return;
  kiFull=BtlMember_IsKiFull(c);
+ /* Round 172: its own form rests and nobody is near: ki, that rests it faster */
+ if(!kiFull&&Port_R172Resting&&ct_r172_on(i)&&ct_due(s->breathCd)&&ct_charge_safe(i)&&ct_r28_nearest(i)>35.0f&&Port_R172Resting(i)){
+  static const unsigned char p172[3]={40,70,90};int l172=ct_band(i)-2;s->breathCd=now+ct_jit(i,0x172B1u,120);
+  if(ct_chance(i,0x172B2u,p172[l172<0?0:l172>2?2:l172])&&ct_charge(c,i,45,100,CT_HOLD_UNTIL_KI_FULL|CT_HOLD_CANCEL_ON_HIT|CT_HOLD_CANCEL_ON_THREAT,0)){sR170Why[i][6]++;return;}}
  /* Round 27al: a stock is kept for an evasion / healing Blast 1 (pros keep 1..5): MAX POWER then needs two,
     unless finishing. */
  if(ct_band(i)>=2&&kiFull&&ct_read(g,20)>=((Port_Setting("cpu_expert_b1",1)&&s->plan!=3&&ct_b1_keep(c))?200000:100000)&&ai_r81b_mp_window_ok((int32_t)s->d,ct_in_hitstun(s->eAct),ct_is_down(s->eAct),s->eAct==0x37,ct_is_evasive(s->eAct),ct_read(g,12),BtlSuper_GetKiCost(c,4),sCtMpSpend)&&!BtlChar_TestFlag(c,6)&&ct_due(s->maxPowerCd)&&ct_charge_safe(i)&&ct_mp_payable(c,g,i)){
@@ -3391,6 +3416,7 @@ static void ct_plan(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
          s->hpPct>=s->eHpPct+((s->trait&CT_TR_COUNTER)?30:(s->trait&CT_TR_RELENTLESS)?10:20)||(s->moodState>0&&s->hpPct>=s->eHpPct))plan=1; /* Round 20: style and confidence set the bar */
  /* Round 11: team play. An ally that is charging, or badly hurt, under the same foe's pressure: press that foe so
     the ally gets room (cover). */
+ if(ct_r172_press(i)&&plan==0)plan=1; /* Round 172 */
  if(plan==0&&tgt>=0){int a,n=BtlChar_GetCount();
   for(a=0;a<n&&a<CT_N;a++){BtlActJChr *ac;BtlActJGauge *ag;int amax,act;
    if(a==i||Port_IsEnemy(i,a)||Port_CamTarget(tgt)!=a)continue;
@@ -4067,6 +4093,7 @@ static void ct_brain_tick(void){
   ct_super_eval(i);
   ct_maxpower(i,c,g);
   ct_r102_back(i,c,g); /* Round 102 */
+  ct_r173_team(i,c,g); /* Round 173 */
   ct_group(i,c,g);
   ct_b1(i,c,m);
   ct_r28_act(i,c,g,m); /* Round 28: break-outs, Blast 2 openings, the whole arsenal */
@@ -4266,7 +4293,7 @@ int Port_CpuBrainTarget(int who,int cur){
    if(k!=cur&&cur>=0&&cur<CT_N&&ai_r131_break(ct_r131_grudge(who,k),ct_r131_grudge(who,cur)))sc+=20.0f;} /* Round 131: whoever has been hurting it, from any distance */
   if(k==cur)sc+=15.0f;
   if(ct_r29_armor(who,k)>=2)sc-=40.0f; /* Round 29: a rival my hits cannot flinch is a poor target */
-  if(s->sgOn||alone)sc+=(float)(100-hp)*0.6f; /* (round 129: and one against several) */ /* Round 29: besieged: thin the swarm, the weakest first */
+  if(s->sgOn||alone||(ct_r173_on(who)&&ct_outnumbered(who)))sc+=(float)(100-hp)*0.6f; /* (round 129: and one against several) */ /* Round 29: besieged: thin the swarm, the weakest first */
   for(j=0;j<n&&j<CT_N;j++)if(j!=who&&!Port_IsEnemy(who,j)&&gPortTarget[j]==k&&ct_dist_ab(j,k)<=15.0f){BtlActJChr *a=BtlChar_Get(j);if(a&&!BtlChar_IsDead(a))crowd++;}
   if(alone)for(j=0;j<n&&j<CT_N;j++)if(j!=k&&ct_alive_enemy(who,j)&&ct_dist_ab(j,k)<=16.0f)sc-=14.0f; /* Round 130: alone, the one who is away from the others */
   if(crowd>=2)sc-=12.0f*(float)(crowd-1);

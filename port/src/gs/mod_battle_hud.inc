@@ -304,12 +304,12 @@ static void mh_status(ImDrawList *d,const FpActor &a,ImVec2 c,float r,float k,fl
      a.wearWarn==2?(es?"¡FORMA AL LÍMITE!":"FORM GIVING WAY!"):(es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT"),true,130*k);}}
  }
  if(a.restKind&&a.wearBar<0&&!a.speedKind){ /* round 170: the stronger form rests: how much it has, or that it is ready */
-  const bool es=sMhConfig.es,rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering,kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0);char rb[48];
+  const bool es=sMhConfig.es,rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering,kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0),fast=a.restKind==4;char rb[48]; /* 4, round 172: charging ki rests it faster */
   const float y=c.y-r-((rv?44:28)+(kk?20:0)+(a.mechKind?20:0))*k,W=46*k,x=c.x-W*.5f,f=mh_clamp(a.restVal/1000.f);
   if(a.restKind==3){const float p=.75f+.25f*sinf(t*8);mh_text(d,ImVec2(c.x,y+4*k),6.6f*k,IM_COL32((int)(120*p),255,(int)(160*p),250),es?"¡Forma descansada!":"Form rested!",true,120*k);}
-  else{if(a.restKind==2)snprintf(rb,sizeof(rb),es?"Forma bloqueada %ds":"Form locked %ds",a.restVal);else snprintf(rb,sizeof(rb),es?"Forma descansando %d%%":"Form resting %d%%",a.restVal/10);
-   mh_text(d,ImVec2(c.x,y+3*k),5.6f*k,a.restKind==2?IM_COL32(215,140,130,225):IM_COL32(170,205,235,225),rb,true,120*k);
-   if(a.restKind==1){d->AddRectFilled(ImVec2(x-.8f*k,y+10.2f*k),ImVec2(x+W+.8f*k,y+13.4f*k),IM_COL32(8,6,12,200),1.6f*k);d->AddRectFilled(ImVec2(x,y+11*k),ImVec2(x+W*f,y+12.6f*k),IM_COL32(110,180,235,235),1.f*k);}}
+  else{if(a.restKind==2)snprintf(rb,sizeof(rb),es?"Forma bloqueada %ds":"Form locked %ds",a.restVal);else snprintf(rb,sizeof(rb),fast?(es?"Descanso con ki %d%%":"Resting with ki %d%%"):(es?"Forma descansando %d%%":"Form resting %d%%"),a.restVal/10);
+   mh_text(d,ImVec2(c.x,y+3*k),5.6f*k,a.restKind==2?IM_COL32(215,140,130,225):fast?IM_COL32(150,255,235,250):IM_COL32(170,205,235,225),rb,true,120*k);
+   if(a.restKind!=2){const float gl=fast?.5f+.5f*sinf(t*10):0;if(fast)d->AddRectFilled(ImVec2(x-2.5f*k,y+8.7f*k),ImVec2(x+W+2.5f*k,y+14.9f*k),IM_COL32(90,255,225,(int)(40+70*gl)),2.5f*k);d->AddRectFilled(ImVec2(x-.8f*k,y+10.2f*k),ImVec2(x+W+.8f*k,y+13.4f*k),IM_COL32(8,6,12,200),1.6f*k);d->AddRectFilled(ImVec2(x,y+11*k),ImVec2(x+W*f,y+12.6f*k),fast?IM_COL32(120,255,225,255):IM_COL32(110,180,235,235),1.f*k);}}
  }
  if(a.mechKind){ /* round 119: the mechanic's bar, above the Kaioken / speed / wear bars */
   bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;bool kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0);
