@@ -39,12 +39,12 @@ int main(void) {
     run(0, 401, 0); T("rested", Port_FormLocked(0, 6), 0); T("the picture says so", Port_RestHud(0, &v), 3);
     to(0, 6, 1); T("it comes back as it rested, not full", bar < 70000 && bar >= 65000, 1);
     bar = 20000; to(0, 5, 1); T("coming down to one that wears", bar, 100000);
-    run(0, 300, 0); T("hardly rests in it", Port_R170ClimbBar(0, 6), 25000);
+    run(0, 300, 0); T("rests slowly in it", Port_R170ClimbBar(0, 6), 30000);
     bar = 30000; to(0, 3, 0); T("coming down is never refused", (C[0].m[0].chara = 6, Port_FormLocked(0, 5)), 0); C[0].m[0].chara = 3;
-    run(0, 300, 0); T("base rests faster", Port_R170ClimbBar(0, 6), 50000);
+    run(0, 300, 0); T("base rests faster", Port_R170ClimbBar(0, 6), 55000);
     C[0].active = 1; T("another fighter came in", r170_member_changed(0, &C[0], BtlMember_GetActive(&C[0])), 1); to(0, 40, 0);
-    run(0, 300, 200); T("the bench rests slower, hits or not", r170_bar(0, 0, 6), 62000);
-    C[0].active = 0; to(0, 3, 0); sFus = 1; run(0, 300, 0); T("a fusion rests nobody", r170_bar(0, 0, 6), 62000); sFus = 0;
+    run(0, 300, 200); T("the bench rests slower, hits or not", r170_bar(0, 0, 6), 67000);
+    C[0].active = 0; to(0, 3, 0); sFus = 1; run(0, 300, 0); T("a fusion rests nobody", r170_bar(0, 0, 6), 67000); sFus = 0;
     r170_lock(0)[6] = 1800; T("a form that gave way is locked", Port_FormLocked(0, 6), 1); T("not for the rival in the same form", Port_FormLocked(1, 6), 0);
     T("the picture shows the seconds", Port_RestHud(0, &v), 2); T("sixty", v, 60);
     r170_lock(0)[6] = 0; sR170[0].r[r170_find(0, 0, 6)].bar30 = 0; r170_unlocked(0, 6); T("after the lock it can be taken at once", Port_FormLocked(0, 6), 0);

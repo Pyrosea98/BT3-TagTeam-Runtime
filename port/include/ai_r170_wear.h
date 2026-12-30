@@ -6,7 +6,7 @@
 #define R170_FULL 3000000 /* a bar is kept in thirtieths of the 0..100000 of the game: a rate a second adds up exactly */
 #define R170_REST_BASE 2500 /* a second: 40 s from empty to full in base */
 #define R170_REST_EASY 1800 /* in a form that does not wear */
-#define R170_REST_WORN 500  /* in another one that does */
+#define R170_REST_WORN 1000 /* in another one that does (500 at first: over a minute from 32 % to 65 %) */
 #define R170_REST_BENCH 1200
 static inline int ai_r170_rate(int bench, int wearing, int tier) {
     return bench ? R170_REST_BENCH : wearing ? R170_REST_WORN : tier <= 0 ? R170_REST_BASE : R170_REST_EASY;

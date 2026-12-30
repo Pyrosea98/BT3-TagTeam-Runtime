@@ -693,7 +693,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - Ajuste `cpu_team_r171` (1).
 
 ### Ronda 170
-- **Las formas recuerdan su desgaste, para ti y para la CPU.** Al dejar una forma, su barra se queda como estaba y descansa mientras no se usa: 2,5 % por segundo en base, 1,8 % en una forma que no se desgasta, 0,5 % en otra que sí y 1,2 % en el banquillo. Los golpes paran el descanso. Hasta ahora volvía siempre llena, por un fallo desde la ronda 113.
+- **Las formas recuerdan su desgaste, para ti y para la CPU.** Al dejar una forma, su barra se queda como estaba y descansa mientras no se usa: 2,5 % por segundo en base, 1,8 % en una forma que no se desgasta, 1 % en otra que sí y 1,2 % en el banquillo. Los golpes paran el descanso. Hasta ahora volvía siempre llena, por un fallo desde la ronda 113.
 - **Para volver a subir hace falta un 65 % de barra** (ajustable). Bajar se puede siempre.
 - **El bloqueo de una forma que se rompe es de cada luchador**, no de todos los que tengan ese personaje. Al acabar, la forma vuelve con un 65 % como mínimo.
 - **Aviso en pantalla:** «Forma descansando 48 %», «Forma bloqueada 23 s» y «¡Forma descansada!».
