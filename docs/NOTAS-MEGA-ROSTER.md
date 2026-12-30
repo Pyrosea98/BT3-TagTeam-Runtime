@@ -687,6 +687,34 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 169
+
+- **CPU que juega como los expertos:** de más de cien peleas reales de la clasificatoria en línea, leídas instante a instante,
+  salen sus combos (ráfaga, impulso corto o remate que deja seguir, y otra ráfaga), cómo se mueven, cuándo disparan y cuándo
+  lanzan una técnica. La CPU los hace con los botones, como una persona, y con la tabla de remates de cada personaje, así que
+  sirve para todos los del mod. Empieza en Normal y crece en Difícil y Muy difícil.
+- **Defensa:** ante un golpe que llega volando aparece detrás o lo esquiva; guarda la habilidad para salir de un combo; no se
+  lanza contra una ráfaga ajena: la bloquea y castiga.
+- **En equipo:** no lanza técnicas con otro rival suelto cerca, salvo para rematar o si está a punto de caer; deja su pelea para
+  socorrer a un compañero al que están pegando, con un descanso después; y se reparte los rivales en vez de amontonarse.
+- **Medido** contra la CPU anterior, sin pantalla (± al 95 %): 1 contra 1 en Difícil gana el 64 % ±14 y hace el
+  55,3 % ±5,0 del daño (47 peleas);  en Muy difícil, cerca del 52 % y el 51 % (114 peleas), sin diferencia demostrada; 2 contra 2 en Muy difícil, 57 % ±14 y 52,4 % ±3,9 (47).
+  Las reglas de equipo por sí solas: 50 % ±12 y 52,7 % ±4,1 (62), sin diferencia demostrada.
+- **Sin aclarar:** un cierre en una pelea de prueba (Quitela, Rumsshi y Vermoud, tras una técnica definitiva), no reproducido después.
+- **Entrenar sin pantalla:** el entrenador afina ahora los 24 números de este estilo, con un juego para 1 contra 1 y otro para
+  peleas con varios. Solo se queda lo que gana un examen en peleas nuevas (`expertos.py`, junto a `entrenar.py`).
+- **Buscador de personajes** en la selección (L3 + cuadrado): por nombre, forma o traje, con sinónimos como «c18» o «ssj4».
+- **Equipos guardados** (L3 + triángulo), de cualquier tamaño.
+- **Lista de ataques** al mantener la carga, con botones y coste, en cada parte de la pantalla dividida.
+- **Barras modernas y cámara moderna**, opcionales. **Aspecto moderno**, apagado de serie: no se ha podido comprobar en pantalla.
+- **Modo PC modesto** (F1 > Vídeo): 1x, 30 imágenes por segundo y sin desenfoques; al quitarlo vuelven los ajustes de antes.
+  Nunca se activa solo: con tirones sale un aviso, una vez.
+- **Créditos:** las ideas del buscador, los equipos, la lista de ataques, el aspecto, las barras, la cámara y el modo modesto
+  vienen de Tenkaichi3-PAL-Online, de PRODIGYBT3, y del port BT4decomp (AGPL-3.0).
+- **Ajustes:** `cpu_expert_neutral` (1), `cpu_x_*` (sus números), `cpu_x_team` (1; por partes `cpu_x_veto`, `cpu_x_rescue`,
+  `cpu_x_split`), `mod_hud_style` (6: barras modernas), `hud_moves` (1),
+  `cam_modern` (0), `look_modern` (0), `modest` (0), `modest_auto` (0).
+
 ### Ronda 168
 
 - **CPU contra técnicas de energía:** mientras el rival posa, el juego congela a su objetivo, y la CPU olvidaba ahí lo que

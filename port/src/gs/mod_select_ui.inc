@@ -301,6 +301,7 @@ static bool ms_is_favorite(int cid){
 }
 #include "mod_roster_library.inc"
 #include "mod_fusion_page.inc"
+#include "mod_select_finder_ui.inc"
 static void mod_select_draw(){
  MsView v;if(sOpen||!ms_snapshot(v))return;
  if(!v.active)return;
@@ -405,19 +406,19 @@ static void mod_select_draw(){
   }
   if(v.phase==1){
    const int cid=v.roster[v.cursor];
-   const float x=edge,y=492*k,w=SDL_min(150*k,(left-3*edge)*.5f);
+   const float x=edge,y=492*k,w=(left-2*edge-3*8*k)/4;
    const char *labels[]={ms_is_favorite(cid)?(es?"Quitar favorito":"Remove favorite"):(es?"Marcar favorito":"Add favorite"),
-                         es?"Siguiente favorito":"Next favorite"};
-   for(int i=0;i<2;i++){
+                         es?"Siguiente favorito":"Next favorite",es?"Buscar":"Find",es?"Equipos":"Teams"};
+   for(int i=0;i<(Port_ScenarioActive()||yamcha?2:4);i++){
     ImVec2 a(x+i*(w+8*k),y),b(a.x+w,y+31*k);
     bool hovered=ImGui::IsMouseHoveringRect(a,b);
     dl->AddRectFilled(a,b,hovered?IM_COL32(112,71,76,238):IM_COL32(36,24,44,218),5*k);
     text(labels[i],a.x+8*k,a.y+7*k,14,white,w-16*k);
-    if((i||cid>=0)&&hovered&&ImGui::IsMouseClicked(0))sMsMouse.store(-3-i,std::memory_order_release);
+    if((i||cid>=0)&&hovered&&ImGui::IsMouseClicked(0))sMsMouse.store(i<2?-3-i:-8-i,std::memory_order_release);
    }
-   text(es?"L3 + X marca · L3 + L1/R1 salta":"L3 + X marks · L3 + L1/R1 jumps",x,527*k,12,gold,2*w+8*k);
+   text(es?"L3 con: X marca · L1/R1 salta · □ busca · △ equipos":"L3 with: X marks · L1/R1 jumps · □ finds · △ teams",x,527*k,12,gold,left-2*edge);
   }
-  int cid=v.phase==2?v.forms[v.form_cursor]:v.roster[v.cursor];const char *name=cid<0?(es?"Aleatorio":"Random"):Port_CharaName(cid);
+  int cid=v.find_open&&v.find_count>0?v.find_chara[v.find_pick]:v.phase==2?v.forms[v.form_cursor]:v.roster[v.cursor];const char *name=cid<0?(es?"Aleatorio":"Random"):Port_CharaName(cid);
   if(!name||!*name){snprintf(line,sizeof(line),es?"Personaje %d":"Fighter %d",cid);name=line;}
   char clean[180];snprintf(clean,sizeof(clean),"%s",name);char *cut=strchr(clean,'[');if(!cut)cut=strchr(clean,',');if(cut)*cut=0;
   text(clean,sz.x*.48f,100*k,28,gold,sz.x*.49f-edge);
@@ -506,6 +507,8 @@ static void mod_select_draw(){
   }
  }
  if(v.fus_open)ms_fusion_page(v,dl,font,sz,k,es);
+ if(v.find_open)ms_finder_page(v,dl,font,sz,k,es);
+ if(v.team_open)ms_teams_page(v,dl,font,sz,k,es);
  if(v.potara_draft){
   const float width=SDL_min(380*k,sz.x-2*edge);
   const float x=(sz.x-width)*.5f, y=(sz.y-144*k)*.5f;

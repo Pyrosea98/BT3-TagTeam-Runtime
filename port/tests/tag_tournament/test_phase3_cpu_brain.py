@@ -106,6 +106,8 @@ s32 BtlSkill_GetFlags(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? 
 s32 BtlSkill_GetHitCount(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? skHits[s] : 0; }
 s32 BtlSkill_GetStatKind(BtlActJChr *c, s32 s) { (void)c; return s >= 0 && s < 2 ? skStat[s] : 0; }
 s32 BtlSkill_GetHealthChange(BtlActJChr *c, s32 s) { (void)c; (void)s; return 0; }
+static unsigned char finTab[NA][4]; /* round 169: the rush finisher of each blow */
+s32 BtlParam_GetUnk84(BtlActJChr *c, u32 n) { return finTab[c->player][n < 4 ? n : 0]; }
 s32 BtlSuper_GetKiCost(BtlActJChr *c, s32 s) { (void)c; (void)s; return 30000; }
 int Port_ActorExhaustedFrom(int a) { (void)a; return -1; }
 s32 BtlAct_CanUseTechnique(BtlActJChr *c, s32 s) { (void)c; return s == 2 || s == 3; }
@@ -222,6 +224,23 @@ int main(void) {
     net = 1; assert(ct_hold(0, CT_BTN_CHARGE, 50, 50, CT_HOLD_EXCLUSIVE)); frame++; assert(word(0, 0) == 0); net = 0;
     set_cpu_input_hold = 0; assert(!ct_hold(0, CT_BTN_CHARGE, 50, 50, 0)); sNQueued = 0; ct_charge(&actors[0], 0, 45, 150, 0, 1); assert(sNQueued == 1 && sQueued[0] == 0x37); set_cpu_input_hold = 1;
     printf("PASS 1: holds expire (<=%d ticks), exclusive/additive, alternate presses, hitstun/ki/clash/online cancel\n", CT_HOLD_MAX);
+
+    /* ---- 169. expert strings: whatever the fighter's table, blast is pressed on a blow that keeps the string alive,
+       and a string never starts on a rush that hurts nobody nor below Normal ---- */
+    { static const unsigned char tabs[5][4] = {{2,1,0,3},{3,3,1,0},{5,4,2,3},{0,3,5,1},{3,4,5,3}}; int tb, rep, kept = 0, sent = 0, dash = 0, none = 0;
+      set_vh = 2;
+      for (tb = 0; tb < 5; tb++) for (rep = 0; rep < 60; rep++) { int tk, plan = 0, k = -1; unsigned w = 0;
+          setup(2); frame += 200 + rep * 7; pos[1][0] = 6.0f; memcpy(finTab[0], tabs[tb], 4);
+          for (tk = 0; tk < 4; tk++) { frame++; ct_brain_tick(); word(0, 0); }
+          acts[0] = 0x44; rd(&actors[0], 0xD60, 1); frame++; word(0, 0);
+          if (rep & 1) { gauges[1].health -= 3000; acts[1] = 0xC6; }
+          for (tk = 1; tk < 60; tk++) { frame++; rd(&actors[0], 0xD60, 1 + tk / 8); w = word(0, 0); if (sX169[0].on) plan = sX169[0].plan;
+              if (sX169[0].on && (w & (CT_BTN_BLAST | 2u))) { k = tabs[tb][((1 + tk / 8 + 4) % 5) < 4 ? (1 + tk / 8 + 4) % 5 : 0]; break; } }
+          if (!(rep & 1)) { assert(!sX169[0].on); none++; continue; }
+          if (!plan) continue;
+          if (w & 2u) dash++; else if (plan < 4) { assert(k <= 2); kept++; } else sent++; }
+      assert(kept > 30 && dash > 30 && sent > 0 && none == 150); set_vh = 0;
+      printf("PASS 169: %d strings kept alive by the fighter's own table, %d by the dash, %d ended by sending him away, none out of %d rushes that hurt nobody\n", kept, dash, sent, none); }
 
     /* ---- 3. difficulty ---- */
     setup(6);

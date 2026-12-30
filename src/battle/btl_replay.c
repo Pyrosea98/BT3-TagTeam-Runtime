@@ -34,7 +34,12 @@ void BtlReplay_Rewind(BtlReplayChr *chr) {
     }
 #endif
     trk->pos = 0;
+#ifdef PORT
+    extern s32 BattleReplay_IsPlaying(void);
+    if (!BattleReplay_IsPlaying()) {
+#else
     if (!BattleReplay_IsActive()) {
+#endif
         trk->count = 0;
     }
 }

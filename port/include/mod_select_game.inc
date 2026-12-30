@@ -58,7 +58,7 @@ static int ms_favorite(int chara, int toggle) {
  if(toggle){Port_SettingSave(key,!marked);Port_SettingsWrite();}
  return marked;
 }
-static int ms_view_chara(const MsView *v){return v->phase==0?-1:v->phase==3?v->pick[0].chara:v->phase==2?v->forms[v->form_cursor]:v->roster[v->cursor];}
+static int ms_view_chara(const MsView *v){return v->find_open&&v->find_count>0?v->find_chara[v->find_pick]:v->phase==0?-1:v->phase==3?v->pick[0].chara:v->phase==2?v->forms[v->form_cursor]:v->roster[v->cursor];}
 static void ms_potara_status(MsView *view) {
  int chara = ms_view_chara(view);
  view->potara_available = (view->phase == 1 || view->phase == 2) &&
@@ -375,11 +375,12 @@ static void ms_ab_recent_add(const MsView *v){FILE *f;int i,j;
 /* Round 33: auto battles (headless.c). A random fighter of the grid: a random cell, a random costume with a model,
    one time in three one of its forms on the select. */
 static int sMsAbList;
+static int sMsAbDuel; /* round 169 (the tests): BT3_AB_DUEL; from two against two on, the list names everybody */
 static int ms_auto_pick(MsView *v,int slot){
  int tries,c,cost,n;
  /* Round 132 (the tests): BT3_AB_FIRST=<character>: the first fighter of every draw, to try one without a window */
  /* Round 135: a list, BT3_AB_FIRST=872:0,873:1,...: each fight takes the next two */
- if(slot<=1){extern char *getenv(const char *);static int at;int k,c,cost;const char *e=getenv("BT3_AB_FIRST"),*q;
+ if(slot<=1||sMsAbDuel>1){extern char *getenv(const char *);static int at;int k,c,cost;const char *e=getenv("BT3_AB_FIRST"),*q;
   for(q=e;q!=NULL&&*q!=0&&*q!=',';q++){}
   if(q!=NULL&&*q==','){for(k=0,q=e;k<at&&*q!=0;q++)if(*q==',')k++;
    if(k==at&&*q>='0'&&*q<='9'){for(c=0;*q>='0'&&*q<='9'&&c<2048;q++)c=c*10+(*q-'0');cost=*q==':'&&q[1]>='0'&&q[1]<='7'?q[1]-'0':0;at++;
@@ -463,6 +464,7 @@ static int ms_auto_draft(MsView *v){
  else if(kind<75){teams=2;do{sizes[0]=1+Rand_Range(3);sizes[1]=1+Rand_Range(3);}while(sizes[0]+sizes[1]<3);}
  else{teams=3+Rand_Range(2);for(t=0;t<teams;t++)sizes[t]=1;}
  {extern char *getenv(const char *);if(getenv("BT3_AB_PAIR")!=NULL){teams=2;sizes[0]=2;sizes[1]=1;}} /* round 135 (the tests): the two of the list in one team, for the fusions */
+ {extern char *getenv(const char *);const char *e=getenv("BT3_AB_DUEL");if(e&&*e>='1'&&*e<='3'){teams=2;sizes[0]=sizes[1]=sMsAbDuel=*e-'0';}} /* round 169 (the tests): always one against one, two against two... */
  for(t=0;t<teams;t++)total+=sizes[t];
  v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
  for(i=0,t=0,k=0;i<total;i++){
@@ -524,6 +526,7 @@ static int ms_fusions_input(MsView *v,const Pad *pad){
  if(step){seek=step;left=v->roster_count;}
  return 1;
 }
+#include "mod_select_finder.inc"
 /* Round 163 (the tests): BT3_SELECT_LIST=<file> with "character costume damaged" lines: every one of them in the viewer
    of the select, in its own stance, photographed from the sides of Port_ProbeView (BT3_GS=1 BT3_SHOT=1
    BT3_SHOT_BORROW=1). The log names each picture. */
@@ -590,17 +593,19 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    v.phase=2;
   }
   if(getenv("BT3_SELECT_FUSIONS")){ms_fusions(&v);v.fus_open=1;}
+  {const char *q=getenv("BT3_SELECT_FIND");if(q){Pad none;memset(&none,0,sizeof(none));ms_finder_input(&v,&none,1);snprintf(v.find_text,sizeof(v.find_text),"%s",q);fd_search(&v);v.find_list=1;fprintf(stderr,"bt3: finder: %d indexed, %d for %s, first %d\n",sFdCount,v.find_count,q,v.find_count?v.find_chara[0]:-1);}}
+  if(getenv("BT3_SELECT_TEAMS")){Pad none;memset(&none,0,sizeof(none));v.phase=1;ms_finder_input(&v,&none,2);fprintf(stderr,"bt3: saved teams: %d\n",v.team_saved);}
   fprintf(stderr,"bt3: select probe existing catalog id%d owner%d index%d forms%d\n",wanted,root,found,v.form_count);
  }}
  /* Init owns the viewer's jobs/resources only until the draft ends. No battle is running. */
  Port_ChrViewTournament(v.mode==4?Port_TagTourConfig(2)+1:0);ChrView_Init();if(!File_IsPartitionLoaded(2)){File_LoadPartitionNw(2);File_WaitPartition(2);}Bgm_Play(v.mode==4?TT_ThemeMusic(Port_TagTourConfig(2)):PORT_BGM_FILE(Port_ModSelectMusic()));viewer=1;Port_ModSelectTrace(1,0,0);OrbitCam_SetPadLocked(1);Port_MenuScene3D(1);
  ColorFade_StartIn(0,0,0,0x14);
  for(;;){
-  i=(v.potara_draft||v.fus_open)?v.pad:(v.phase==1||v.phase==2)?ms_owner(&v):0;
+  i=(v.potara_draft||v.fus_open||v.find_open||v.team_open)?v.pad:(v.phase==1||v.phase==2)?ms_owner(&v):0;
   if(i!=v.pad){cursors[v.pad]=v.cursor;costumes[v.pad]=v.costume;v.cursor=cursors[i];v.costume=costumes[i];}
   v.pad=i;PortInput_KeyboardContext(1u<<v.pad);
   Gfx_BeginFrame();Pad_Update();Snd_Update();ColorFade_Update();
-  if(v.phase==1&&!v.potara_draft&&!v.fus_open){
+  if(v.phase==1&&!v.potara_draft&&!v.fus_open&&!v.find_open&&!v.team_open){
    int p;for(p=0;p<v.player_count;p++)if(p!=v.pad&&PortInput_PlayerAvailable(p)){
     Pad *other=Port_Pad(p);int slot=ms_slot_for_pad(&v,p);
     if(slot>=0&&(other->pressed||other->repeat)){
@@ -612,7 +617,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   frameCursor=v.cursor;framePhase=v.phase;frameCost=v.costume;frameSlot=v.slot;
   pad=Port_Pad(v.pad);
   pressed=pad->pressed;repeat=pad->repeat;
-  if(ms_fusions_input(&v,pad)||ms_potara_input(&v,pad)){
+  if(ms_finder_input(&v,pad,0)||ms_fusions_input(&v,pad)||ms_potara_input(&v,pad)){
    pressed=repeat=0;
    Port_ModSelectTakeMouse();
    goto ms_publish;
@@ -664,6 +669,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    }
   }else{
     int delta=0,mouse=Port_ModSelectTakeMouse();
+    if(mouse==-10||mouse==-11){if(ms_finder_input(&v,pad,mouse==-10?1:2))pressed=repeat=0;goto ms_publish;}
     if(mouse>0&&mouse<=v.roster_count){v.cursor=mouse-1;v.costume=0;}
     if(repeat&(PAD_LEFT|PAD_LSTICK_LEFT))delta=-1;
     else if(repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))delta=1;
@@ -733,6 +739,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   ColorFade_Draw();Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
   if(quitting)break;
  }
+ fd_close(&v);
  if(viewer){ChrView_Hide();ChrView_Term();}
  Port_ChrViewTournament(0);Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);
  Port_ModSelectTrace(ret?3:4,v.a,v.total-v.a);

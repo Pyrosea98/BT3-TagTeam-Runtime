@@ -685,6 +685,19 @@ void Port_UpdateTarget(void) {
             sPortLockNew[i] = 0;
             continue;
         }
+#ifdef PORT
+        /* Round 169: a CPU leaves its fight for whoever is beating an ally; asked before the hit hold, which would
+           never let it (there is always a blow less than two seconds old). */
+        if (!Port_TargetHuman(i)) {
+            extern int Port_CpuTeamRescue(int who, int cur);
+            s32 help = Port_CpuTeamRescue(i, cur);
+            if (help >= 0) {
+                gPortTarget[i] = help;
+                sPortTargetHold[i] = 0;
+                continue;
+            }
+        }
+#endif
         /* A free human aims at the same selected enemy as their camera. Hit hold
            remains useful for CPUs/unlocked fighters, but cannot override that choice. */
         if (cur >= 0 && sPortTargetHold[i] > 0) {

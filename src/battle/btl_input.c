@@ -428,7 +428,12 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
         }
     }
     if (active) {
+#ifdef PORT
+        extern s32 BattleReplay_IsPlaying(void);
+        if (BattleReplay_IsPlaying()) {
+#else
         if (BattleReplay_IsActive()) {
+#endif
             BtlReplay_Play(chr, &buttons, stick);
             commands = BtlInput_BuildCommands(chr, buttons, prevButtons);
         } else {

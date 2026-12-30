@@ -431,6 +431,66 @@ int sceClose(int fd) { (void)fd; return 0; }
  * BT3_TRACE=<n>: every n vertical blanks, print the state of the fight (sequence state, battle clock words, health
  * and position of the two fighters). Read-only; called from the vertical blank (plat_stub.c).
  */
+/* Round 169, reading fights from their recorded input, without a window:
+     BT3_REPLAY_REC=<file>  the fight is played under a replay's rules and written as a replay save file at its end
+     BT3_FIGHT_LOG=<file>   one line per tick: both fighters' state and input, in a recorded or a replayed fight */
+extern int BattleReplay_IsPlaying(void);
+extern void BattleReplay_KeepSetup(void);
+extern void *BattleReplay_GetData(void), *BattleReplay_GetBuffer(int *size);
+extern int BtlSeq_GetState(void);
+int Port_ReplayPure(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("BT3_REPLAY_REC") != NULL;
+    return on;
+}
+int Port_FightLogOn(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("BT3_FIGHT_LOG") != NULL || Port_ReplayPure();
+    return on;
+}
+void Port_FightLogTick(const int *v, int n) {
+    static FILE *fp;
+    static int tick, saved, kept;
+    const uint8_t *d = (const uint8_t *)BattleReplay_GetData();
+    int s, k, state = BtlSeq_GetState();
+
+    if (!kept) {
+        kept = 1;
+        if (Port_ReplayPure() && !BattleReplay_IsPlaying()) BattleReplay_KeepSetup();
+    }
+    if (fp == NULL && getenv("BT3_FIGHT_LOG") != NULL) fp = fopen(getenv("BT3_FIGHT_LOG"), "w");
+    if (fp != NULL && state >= 2 && state <= 4) {
+        fprintf(fp, "%d %d", tick++, state);
+        for (k = 0; k < n; k++) fprintf(fp, " %d", v[k]);
+        for (s = 0; s < 2; s++) { /* the track: 9000 stick pairs, 9000 button words, count, position */
+            const uint8_t *t = d + 0xD2F8 * s;
+            int at = *(const int *)(t + (BattleReplay_IsPlaying() ? 0xD2F4 : 0xD2F0)) - 1;
+            if (at < 0) fprintf(fp, " -1 0 127 127");
+            else fprintf(fp, " %d %x %d %d", at, *(const unsigned *)(t + 0x4650 + 4 * at), t[2 * at], t[2 * at + 1]);
+        }
+        fputc('\n', fp);
+        if (state == 4) fflush(fp);
+    }
+    if (state >= 4 && !saved && Port_ReplayPure() && !BattleReplay_IsPlaying()) {
+        static const uint8_t head[REPLAY_HEADER];
+        int size = 0;
+        void *buf = BattleReplay_GetBuffer(&size);
+        FILE *out = fopen(getenv("BT3_REPLAY_REC"), "wb");
+        saved = 1;
+        if (out != NULL) {
+            static const uint8_t tail[REPLAY_FILE_SIZE - REPLAY_HEADER - REPLAY_BLOCK];
+            fwrite(head, 1, sizeof(head), out); fwrite(buf, 1, REPLAY_BLOCK, out); fwrite(tail, 1, sizeof(tail), out);
+            fclose(out);
+            fprintf(stderr, "bt3: replay written (%d bytes)\n", size);
+        }
+    }
+    if (state >= 5) { /* the fight is over: nothing else to read */
+        if (fp != NULL) fclose(fp);
+        fflush(NULL);
+        exit(0);
+    }
+}
+
 /* A pointer variable of the game: 4 bytes wide in the 64-bit build too (port/tools/ptr32.py does this for the game's
    own files; a declaration written in a port file has to say it itself). */
 extern struct { int state; } GAME_PTR gBtlSeq;

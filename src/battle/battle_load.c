@@ -2339,8 +2339,26 @@ s32 BattleReplay_Load(BtlReplay *buf, s32 size) {
 
 /* Non-zero while the battle plays a replay. */
 s32 BattleReplay_IsActive(void) {
+#ifdef PORT /* Round 169: a fight recorded under a replay's rules (the game's own), so that it can be played back */
+    extern int Port_ReplayPure(void);
+    if (!gBattleReplay.active && Port_ReplayPure()) {
+        return 1;
+    }
+#endif
     return gBattleReplay.active;
 }
+
+#ifdef PORT
+/* The fight as it really begins (a test may have changed who fights after the block was made). */
+void BattleReplay_KeepSetup(void) {
+    gBattleReplay.setup = *SETUP();
+}
+
+/* Non-zero only while recorded input is played back. */
+s32 BattleReplay_IsPlaying(void) {
+    return gBattleReplay.active;
+}
+#endif
 
 /* Non-zero when the replay block came from BattleReplay_Load. */
 s32 BattleReplay_IsLoaded(void) {
@@ -2356,7 +2374,12 @@ BtlReplayRec *BattleReplay_GetData(void) {
 s32 BattleReplay_TestDataFlag(void) {
     BtlReplayRec *data = BattleReplay_GetData();
 
-    if (BattleReplay_IsActive() == 0) {
+#ifdef PORT /* (a fight being recorded under a replay's rules has not run out of input) */
+    if (gBattleReplay.active == 0 && BattleReplay_IsActive()) {
+        return 0;
+    }
+#endif
+    if (gBattleReplay.active == 0) {
         return 1;
     }
     if ((data->flags & 1) != 0) {

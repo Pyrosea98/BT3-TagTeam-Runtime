@@ -6,6 +6,7 @@ Several copies of the game fight CPU against CPU with nothing drawn, no window a
   - freezes a challenger and measures it against the champion, the six written styles and the old champions;
   - crowns it only if it beats the champion, beats it again in fresh fights, and does worse against nobody (rules by Neon
     and Gemini);
+  - tunes the numbers of the expert play in the same fights, and checks what had been learnt before (round 169: expertos.py);
   - puts what was learnt into the game's folder when the game is closed.
 The copies never touch the player's own files. Stop it with Ctrl+C or by closing the window.
 
@@ -20,6 +21,9 @@ import shutil
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import expertos  # round 169: the numbers of the expert play
 
 ARCHS, STATES, DISTS, OPTS, CHARAS = 4, 6, 3, 8, 2048
 CAP_A, CAP_C, REW_MAX = 256, 64, 320
@@ -368,6 +372,7 @@ class Trainer:
         self.tries = self.fights = self.pairs = 0
         self.hist, self.new_tries, self.t0 = {}, 0, time.time()
         self.seq_exam = {}
+        self.xfights = 0
         self.orders_at = 0
         self.a, self.other = read_table(self.game / 'bt3_cpu_learn_r129.txt')
         self.tac = Tactics(self.game / 'bt3_cpu_tactics_r133.txt')  # round 133
@@ -396,6 +401,13 @@ class Trainer:
         self.rec = {int(k): v for k, v in s.get('rec', {}).items()}
         self.phase, self.champ, self.panel = 'entrenar', Sprt(), {}
         self.confirm = Sprt()
+        try:
+            kept = (self.game / 'bt3_cpu_expert_r169.txt').read_text('utf-8', 'replace')
+        except OSError:
+            kept = ''
+        self.xn = expertos.Experts(s.get('expertos'), kept)
+        if self.gen == 0:
+            self.xn.reviewing = False  # nothing learnt to look at
         for k in range(s.get('olds', 0)):
             self.olds.append(read_table(self.root / f'antiguo_{k}.txt')[0])
         if s.get('gen') == self.gen and s.get('phase') in ('examen', 'confirmar'):
@@ -440,7 +452,7 @@ class Trainer:
             seq=self.seq, method=METHOD, pending=self.pending, exam_id=self.exam_id, gen=self.gen, scale=self.scale, history=self.history, rec=self.rec,
             olds=len(self.olds), phase=self.phase, champ=[self.champ.n, self.champ.s, self.champ.q], total=self.total, new_tries=self.new_tries,
             confirm=[self.confirm.n, self.confirm.s, self.confirm.q],
-            panel={k: [v.n, v.s, v.q] for k, v in self.panel.items()})))
+            panel={k: [v.n, v.s, v.q] for k, v in self.panel.items()}, expertos=self.xn.state())))
 
     def orders(self, dirs=None):
         """New tables and rivals for the copies; they take them between two pairs."""
@@ -472,6 +484,8 @@ class Trainer:
             for k, t in enumerate(self.olds):
                 write_table(d / f'bt3_cpu_old_{k}.txt', t)
             self.tac.write(d / 'bt3_cpu_tactics_r133.txt')
+            put(d / 'bt3_cpu_expert_r169.txt', self.xn.text())
+            put(d / 'bt3_cpu_expert_try.txt', self.xn.orders())
             put(d / 'bt3_train_sync.txt', '\n'.join(rows) + '\n')  # last: the copies look at this one
 
     # -- the copies --
@@ -546,6 +560,9 @@ class Trainer:
             self.tries += 1
             self.total += 1
             self.new_tries += 1
+        elif f[0] == 'x':
+            self.xn.take(v)
+            self.xfights += 1
         elif f[0] == 'z' and len(v) == 10:
             self.tac.learn(v)
         elif f[0] == 'w' and len(v) == 3:
@@ -602,6 +619,21 @@ class Trainer:
         self.history.append(dict(when=time.strftime('%Y-%m-%d %H:%M'), exam=self.exam_id, how=how, text=text,
                                  mean=round(self.champ.mean(), 1), n=self.champ.n, scale=SCALES[self.scale % len(SCALES)]))
         self.say(text)
+
+    def decide_experts(self):
+        d = self.xn.decide()
+        for t in self.xn.said:
+            self.say(t)
+            self.history.append(dict(when=time.strftime('%Y-%m-%d %H:%M'), exam=self.exam_id, how=0, text=t, mean=0, n=0, scale=0))
+        self.xn.said = []
+        if d == 'olvidar' and self.gen > 0:  # what was learnt does harm now: kept aside, not deleted
+            write_table(self.root / f'retirado_gen{self.gen}.txt', self.c, 'round 169: worse than nothing learnt')
+            self.gen, self.c, self.x, self.phase, self.olds = 0, None, None, 'entrenar', []
+            self.exam_id += 1
+            self.champ, self.panel, self.confirm, self.new_tries = Sprt(), {}, Sprt(), 0
+        if d:
+            self.orders()
+            self.save()
 
     def decide(self):
         if self.phase == 'entrenar':
@@ -676,15 +708,17 @@ class Trainer:
         if self.x is not None:
             write_table(self.game / 'bt3_cpu_challenger_r132.txt', self.x, 'Round 132: the frozen challenger, the one being measured')
         self.tac.write(self.game / 'bt3_cpu_tactics_r133.txt')
+        put(self.game / 'bt3_cpu_expert_r169.txt', self.xn.text())
         write_table(path, self.a, 'Round 129/132', head + [l for l in now if not l.startswith(('ab ', 'r130 '))])
         return True
 
     def report(self):
         h = max(1e-6, (time.time() - self.t0) / 3600)
         out = ['ENTRENAMIENTO DE LA CPU SIN PANTALLA (ronda 132)', time.strftime('%Y-%m-%d %H:%M'), '',
-               f'{self.fights} peleas en {h * 60:.0f} min ({self.fights / h:.0f} por hora) con {len(self.procs)} copias; '
+               f'{max(self.fights, self.xfights)} peleas en {h * 60:.0f} min ({max(self.fights, self.xfights) / h:.0f} por hora) con {len(self.procs)} copias; '
                f'{self.tries} decisiones en esta sesion, {self.total} en total.',
                f'Campeon: generacion {self.gen}' + (' (la CPU de la ronda 128)' if not self.gen else '') + f'. Fase: {self.phase}.']
+        out.append(self.xn.line())
         if self.phase == 'entrenar':
             out.append(f'Aprendiendo antes del primer examen: {self.new_tries} de {FIRST_TRIES} decisiones.')
         else:
@@ -715,6 +749,7 @@ class Trainer:
                 time.sleep(3)
                 self.collect()
                 self.decide()
+                self.decide_experts()
                 now = time.time()
                 for k in list(self.procs):
                     rc = self.procs[k].poll()
@@ -741,7 +776,7 @@ class Trainer:
                 if now - told >= 60:
                     told = now
                     r = self.report()
-                    self.say(' '.join(r[3:6]))
+                    self.say(' '.join(r[3:7]))
         except KeyboardInterrupt:
             self.say('Parando.')
         finally:

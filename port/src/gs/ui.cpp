@@ -1220,7 +1220,19 @@ static bool tab(const char *label, int index) {
 }
 
 
+extern "C" int GsDraw_Modest(void);
+extern "C" void GsDraw_ModestSet(int on);
 static void video_tab(PortVideo &v) {
+    { /* round 169 */
+        const bool es = Port_Setting("mod_language", 1) == 1;
+        bool on = GsDraw_Modest() != 0;
+        if (ImGui::Checkbox(es ? "Modo PC modesto" : "Low-end PC mode", &on)) {
+            GsDraw_ModestSet(on);
+            GsGpu_GetSettings(&v);
+        }
+        ImGui::SetItemTooltip("%s", es ? "Resolución 1x, 30 imágenes por segundo y sin desenfoques, para equipos con poca potencia.\nNo se activa solo: si el juego va a tirones, sale un aviso una vez. Al quitarlo vuelven tus ajustes de antes."
+                                       : "1x resolution, 30 pictures a second and no blurs, for weak machines.\nIt never comes on by itself: if the game stutters, a line says so once. Leaving it brings your settings back.");
+    }
     static const struct { const char *name; int milli; } aspects[] = {{"4:3 (original)", 1333}, {"16:10", 1600}, {"16:9", 1778}, {"21:9", 2389}, {"32:9", 3556}};
     char label[64];
     int best = 0, count = 0;
@@ -1361,7 +1373,21 @@ static void effects_tab(PortVideo &v) {
   {int ab=Port_Setting("auras_bright",0);const char*an[3]={es0?"Normales":"Normal",es0?"Brillantes (suave)":"Bright (soft)",es0?"Brillantes (completas)":"Bright (full)"}; /* round 119 */
    if(ImGui::Combo(es0?"Auras":"Auras",&ab,an,3)){Port_SettingSave("auras_bright",ab);Port_SettingsWrite();}
    ImGui::SetItemTooltip("%s",es0?"Auras más brillantes (mod «Auras Flashy» de Kinnikuchu). Suave: a mitad de camino, sin quemar la pantalla. Completas: el mod tal cual. Se aplica al reiniciar el juego.":"Brighter auras (Kinnikuchu's \"Auras Flashy\" mod). Soft: halfway, without blowing out the screen. Full: the mod as it is. Applies after restarting the game.");}
+  {int lk=Port_Setting("look_modern",0);const char*ln[3]={es0?"El del juego":"The game's",es0?"Moderno suave":"Modern, soft",es0?"Moderno completo":"Modern, full"}; /* round 169 */
+   if(ImGui::Combo(es0?"Aspecto":"Look",&lk,ln,3)){Port_SettingSave("look_modern",lk);Port_SettingsWrite();}
+   ImGui::SetItemTooltip("%s",es0?"Aspecto de anime reciente, solo en el dibujo: sombras de dos tonos, borde de luz en los luchadores, colores más vivos y sombras suaves.\nTambién en repeticiones y con cualquier número de luchadores. Se nota al momento.\n(De PRODIGYBT3 y el port BT4decomp.)":"The look of recent anime, in the picture only: two-tone shadows, a rim of light on the fighters, livelier colours and soft shadows.\nWith any number of fighters. Takes effect at once.\n(From PRODIGYBT3 and the BT4decomp port.)");
+   if(lk>0&&ImGui::TreeNode(es0?"Ajustar el aspecto moderno":"Adjust the modern look")){
+    static const struct{const char*key,*es,*en;int def;}ls[]={{"look_shading","Sombras de anime","Anime shading",100},{"look_rim","Borde de luz","Rim light",100},{"look_vivid","Colores vivos","Vivid colours",100},{"look_ambient","Sombras suaves","Ambient shadows",100},{"look_energy","Energía más viva","Brighter energy",60},{"look_energy_light","La energía ilumina","Energy lights things",0}};
+    for(int i=0;i<6;i++){int x=Port_Setting(ls[i].key,ls[i].def);if(ImGui::SliderInt(es0?ls[i].es:ls[i].en,&x,0,100,"%d %%"))Port_SettingSave(ls[i].key,x);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
+    int rc=Port_Setting("look_rim_colour",0);const char*rn[4]={es0?"Blanco cálido":"Warm white",es0?"Blanco frío":"Cool white",es0?"Dorado":"Gold",es0?"Cian":"Cyan"};
+    if(ImGui::Combo(es0?"Color del borde":"Rim colour",&rc,rn,4)){Port_SettingSave("look_rim_colour",rc);Port_SettingsWrite();}
+    ImGui::TreePop();}}
  }
+    {const bool es=Port_Setting("mod_language",1)==1;bool on=Port_Setting("cam_modern",0)!=0; /* round 169 */
+     if(ImGui::Checkbox(es?"Cámara moderna":"Modern camera",&on)){Port_SettingSave("cam_modern",on);Port_SettingsWrite();}
+     ImGui::SetItemTooltip("%s",es?"La cámara de la pelea con un poco de inercia, inclinación en los giros y una sacudida corta en los golpes,\ncon la distancia y la altura que tú elijas. Con cualquier número de luchadores y en pantalla dividida.\nLas cámaras de técnicas y transformaciones no cambian.":"The fight camera with a little inertia, a tilt into turns and a short shake on hits, at your own distance and height.\nWith any number of fighters and in a split screen. Technique and transformation shots stay as they are.");
+     if(on){static const struct{const char*key,*es,*en;int lo,hi,def;}cs[]={{"cam_distance","Distancia","Distance",-50,50,0},{"cam_height","Altura","Height",-50,50,0},{"cam_lag","Inercia","Inertia",0,100,35},{"cam_tilt","Inclinación en giros","Tilt in turns",0,100,40},{"cam_react","Sacudida en golpes","Hit reactions",0,100,50}};
+      for(int i=0;i<5;i++){int x=Port_Setting(cs[i].key,cs[i].def);if(ImGui::SliderInt(es?cs[i].es:cs[i].en,&x,cs[i].lo,cs[i].hi))Port_SettingSave(cs[i].key,x);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}}}
     static const struct { const char *name, *tip; } fx[6] = {
         {"Outline", "The black line around the fighters."},
         {"See-through tint", "The tint that shows a fighter behind scenery."},
@@ -2119,8 +2145,12 @@ static void controls_tab(void) {
 #include "mod_legacy_font.inc"
 static void mod_hud_settings(){
         int style=Port_Setting("mod_hud_style",1);
-        const char *labels[]={mod_l10n("Original game HUD"),mod_l10n("Overhead rings"),mod_l10n("Overhead hexagons"),mod_l10n("Compact player / target panels"),mod_l10n("Rings + compact panels"),mod_l10n("Hexagons + compact panels")};
-        if(ImGui::Combo(mod_l10n("Battle HUD"),&style,labels,6)){Port_SettingSave("mod_hud_style",style);Port_SettingsWrite();}
+        const char *labels[]={mod_l10n("Original game HUD"),mod_l10n("Overhead rings"),mod_l10n("Overhead hexagons"),mod_l10n("Compact player / target panels"),mod_l10n("Rings + compact panels"),mod_l10n("Hexagons + compact panels"),Port_Setting("mod_language",1)==1?"Moderno (barras en las esquinas)":"Modern (bars in the corners)"};
+        if(ImGui::Combo(mod_l10n("Battle HUD"),&style,labels,7)){Port_SettingSave("mod_hud_style",style);Port_SettingsWrite();}
+        {const bool es=Port_Setting("mod_language",1)==1;int how=Port_Setting("hud_moves",1);const char*hn[3]={es?"No":"Never",es?"Al mantener la carga":"While charge is held",es?"Siempre":"Always"}; /* round 169 */
+         if(ImGui::Combo(es?"Lista de ataques":"List of techniques",&how,hn,3)){Port_SettingSave("hud_moves",how);Port_SettingsWrite();}
+         ImGui::SetItemTooltip("%s",es?"Las habilidades y técnicas de tu luchador, con sus botones y lo que cuestan. En gris, lo que ahora no puedes pagar.":"Your fighter's skills and techniques, with their buttons and what they cost. Grey: what you cannot pay for now.");
+         if(how){int x=Port_Setting("hud_moves_scale",100);if(ImGui::SliderInt(es?"Tamaño de la lista":"Size of the list",&x,50,160,"%d %%"))Port_SettingSave("hud_moves_scale",x);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}}
         bool layered=Port_Setting("hud_layered_gauges",1)!=0;
         if(ImGui::Checkbox(mod_l10n("Layered health / segmented Ki"),&layered)){Port_SettingSave("hud_layered_gauges",layered);Port_SettingsWrite();}
         bool portraits=Port_Setting("show_hud_portraits",1)!=0;if(ImGui::Checkbox(mod_l10n("Original costume portraits"),&portraits)){Port_SettingSave("show_hud_portraits",portraits);Port_SettingsWrite();}

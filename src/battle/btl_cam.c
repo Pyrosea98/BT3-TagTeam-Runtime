@@ -487,6 +487,63 @@ s32 Port_ViewOwnObj(s32 view) {
 }
 #endif
 
+#ifdef PORT
+/* Round 169: the modern camera (port/src/gs/cam_modern.c): the view's copy of the pose, dressed; the fight never reads
+   it. A pose moved away is kept out of the stage, as the game traces its own (btl_char_cam_modes.c), eased. */
+static void BtlCam_Modern(BtlCamView *view, s32 slot, s32 objId) {
+    extern void *BtlChar_FindByObjId(s32 objId);
+    extern s32 ChrCam_IsCutActive(void *chr), BtlChar_TestFlag(void *chr, u32 n);
+    extern void Port_CamFighters(s32 objId, s32 *me, s32 *foe, s32 *hp, s32 *foeHp);
+    extern int Port_CamModern(int view, int obj, int foe, int hp, int foeHp, int cut, int paused, const f32 *target, f32 *pos, f32 *rot);
+    extern int Port_NetActive(void);
+    extern s32 gPortResim, gStgColMode;
+    static f32 held[8];
+    static s32 clear[8];
+    u8 *chr = BtlChar_FindByObjId(objId);
+    s32 me, foe, hp, foeHp, cut, mode, i;
+    Vec4 target, at;
+    f32 pos[3], rot[3], f = 1.0f, len = 0.0f, got = 0.0f;
+
+    if (chr == NULL || (u32)slot >= 8 || gPortResim) {
+        return;
+    }
+    target = *(Vec4 *)(chr + 0x450); /* (ChrCam.target) */
+    cut = ChrCam_IsCutActive(chr) || BtlChar_TestFlag(chr, 0xCC) || BtlChar_TestFlag(chr, 0xDC) || BtlChar_TestFlag(chr, 0xB8) ||
+          BtlChar_TestFlag(chr, 0xCD);
+    Port_CamFighters(objId, &me, &foe, &hp, &foeHp);
+    pos[0] = view->pos.x; pos[1] = view->pos.y; pos[2] = view->pos.z;
+    rot[0] = view->rot.x; rot[1] = view->rot.y; rot[2] = view->rot.z;
+    if (!Port_CamModern(slot, objId, foe, hp, foeHp, cut, (Battle_GetWork()->flags & BATTLE_FLAG_PAUSE) != 0, &target.x, pos, rot)) {
+        held[slot] = 1.0f;
+        return;
+    }
+    view->pos.x = pos[0]; view->pos.y = pos[1]; view->pos.z = pos[2];
+    view->rot.x = rot[0]; view->rot.y = rot[1]; view->rot.z = rot[2];
+    mode = gStgColMode;
+    gStgColMode = 0;
+    i = BtlCam_TraceStage(&at, &view->pos, &target, NULL, NULL);
+    gStgColMode = mode;
+    if (i) {
+        for (i = 0; i < 3; i++) {
+            f32 a = pos[i] - (&target.x)[i], b = (&at.x)[i] - (&target.x)[i];
+            len += a * a;
+            got += b * b;
+        }
+        f = len > 0.0001f ? (__builtin_sqrtf(got) - 4.0f) / __builtin_sqrtf(len) : 0.0f;
+        f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    }
+    if (f < held[slot]) {
+        held[slot] += (f - held[slot]) * 0.5f;
+        clear[slot] = 0;
+    } else if (++clear[slot] >= 15) {
+        held[slot] += (f - held[slot]) * 0.1f;
+    }
+    for (i = 0; i < 3; i++) {
+        (&view->pos.x)[i] = (&target.x)[i] + held[slot] * (pos[i] - (&target.x)[i]);
+    }
+}
+#endif
+
 /* Per frame: copies one side's fighter camera pose and priority into the selected view and builds it. */
 void BtlCam_UpdateView(s32 side) {
     BtlCamView *view = gBtlCam->cur;
@@ -507,6 +564,7 @@ void BtlCam_UpdateView(s32 side) {
             sPortViewObj[side] = objId;
             BtlCharApi_GetCamPose(objId, &view->pos, &view->rot);
             view->priority = BtlCharApi_HasCamPriority(objId);
+            BtlCam_Modern(view, 4 + q, objId);
             BtlCam_BuildView(view, 1);
             return;
         }
@@ -592,6 +650,7 @@ void BtlCam_UpdateView(s32 side) {
             }
             return;
         }
+        BtlCam_Modern(view, side, objId);
     }
 #endif
     BtlCam_BuildView(view, 1);

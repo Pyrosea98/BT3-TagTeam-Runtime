@@ -80,8 +80,9 @@ static void ct_r168_decide(int i,BtlActJChr *c){CtBrain *s=&sCtB[i];CtR168 *t;in
 static void ct_r168_shield(int i,BtlActJChr *c,BtlActJGauge *g){CtBrain *s=&sCtB[i];CtR168 *t=&sR168[i][s->tgt][1];int ki=ct_read(g,12),now=ct_now(),act=0;
  extern s32 Port_ActorHitFromBehind(s32,s32);int back=Port_ActorHitFromBehind(s->tgt,i),seen=t->fire>=0&&t->etaNow>=4&&t->etaNow<=8; /* a step begun with less is still in its first pose when it lands */
  t->armed=1;
- if(back||(seen&&(s->d>25.0f||ct_r29_gap(i)||ki<CT_KI_RESERVE))){s->beamSide^=1;
-  if(s->d>40.0f&&ki>=CT_KI_RESERVE)act=s->beamSide?0x21:0x22;
+ int slip=ct_x_on(i)&&Port_Setting("cpu_x_def",1)&&ki>=CT_KI_RESERVE; /* Round 169: seven frames out of reach, from any distance, as experts do */
+ if(back||(seen&&(s->d>25.0f||slip||ct_r29_gap(i)||ki<CT_KI_RESERVE))){s->beamSide^=1;
+  if((s->d>40.0f||slip)&&ki>=CT_KI_RESERVE)act=s->beamSide?0x21:0x22;
   if((act&&ct_queue(c,i,act))||ct_queue(c,i,act=s->beamSide?0x1C:0x1D)){ct_r168_note(i,AI_R168_D_DONE,act);t->doAct=act;s->defenseCd=now+12;return;}}
  ct_hold_cancel(i);ct_guard(c,i,150,150,CT_HOLD_UNTIL_ENEMY_TECH_END);ct_r168_note(i,AI_R168_D_DONE,0x38);t->doAct=0x38;s->defenseCd=now+12;}
 /* Every tick while the answer is owed: held by the scene or busy, it waits; when the danger is over it is dropped. */

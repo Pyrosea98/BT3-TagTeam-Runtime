@@ -1,3 +1,4 @@
+#include "fight_panels.h"
 static std::atomic<uint64_t> sEsenciaClock{};
 static std::atomic<unsigned> sEsenciaHudFrame{};
 static std::atomic<uint64_t> sEsenciaCombo[6][3];
@@ -10,6 +11,7 @@ struct EsenciaTechniqueName { char text[128]; unsigned frame, started; int y, al
 static std::mutex sEsenciaTechniqueLock;
 static EsenciaTechniqueName sEsenciaTechNames[2][2]{};
 static std::atomic<uint64_t> sEsenciaBoost[2];
+static std::atomic<unsigned> sEsenciaRow[2],sEsenciaRowFrame[2]; /* round 169: a command of several buttons, a byte each */
 
 extern "C" int Port_EsenciaTechniqueName(int side, int y, const char *text, int alpha) {
     if ((unsigned)side >= 2) return 0;
@@ -32,6 +34,23 @@ extern "C" int Port_EsenciaTechniqueBoost(int side, int icon, int alpha, int acc
     return 1;
 }
 
+/* Round 169: a command of up to four pictures (the game's numbers: 0-3 the buttons, 0x10-0x1F the directions, 0x20 "+"). */
+extern "C" int Port_EsenciaCommandRow(int side, int count, int icons, int alpha, int accepted) {
+    if (!getenv("BT3_ESENCIA_INTERFACE") || (unsigned)side >= 2 || count < 1 || count > 4) return 0;
+    for (int i=0;i<count;++i) {const int c=(icons>>(i*8))&255;if (!(c<4 || (c>=0x10 && c<=0x20))) return 0;}
+    sEsenciaRow[side].store((unsigned)icons);sEsenciaRowFrame[side].store(gGsFrame);
+    return Port_EsenciaTechniqueBoost(side,(count<<4)|((icons>>((count-1)*8))&3),alpha,accepted);
+}
+/* The part of the picture a side's prompts belong to: all of it, or in a split screen its own. */
+static bool esencia_part(int side,ImVec2 &origin,float &w,float &h) {
+    static FpState st;
+    if (!PortPanels_Read(&st) || st.viewCount<2) return false;
+    const FpView &v=st.view[side];
+    if (v.w<=0 || v.h<=0) return false;
+    const float sx=gUiPresentW/512.f, sy=gUiPresentH/448.f;
+    origin=ImVec2(gUiPresentX+v.x*sx,gUiPresentY+v.y*sy);w=v.w*sx;h=v.h*sy;
+    return true;
+}
 extern "C" void Port_EsenciaHudBegin(void) {
     if (!getenv("BT3_ESENCIA_INTERFACE")) return;
     Port_EsenciaPauseClear();
@@ -321,14 +340,35 @@ static void esencia_battle_hud() {
         const int alpha = (boost>>8)&255;
         if (alpha) {
             static const int glyphs[] = {MP_TRIANGLE, MP_SQUARE, MP_CIRCLE, MP_CROSS};
-            const ImVec2 c(origin.x+(side?w-inset-16*k:inset+16*k),origin.y+h*.845f);
+            ImVec2 po=origin; float pw=w, ph=h;
+            const bool part=esencia_part(side,po,pw,ph);
+            const int count=(boost>>4)&7;
+            const float in=part?30*k:inset;
+            ImVec2 c(po.x+(side&&!part?pw-in-16*k:in+16*k),po.y+ph*.845f);
+            if (count>1 && gGsFrame-sEsenciaRowFrame[side].load()<=6) { /* (direction, +, button; the last one is drawn as ever) */
+                const unsigned icons=sEsenciaRow[side].load();
+                if (side && !part) c.x-=(count-1)*30*k;
+                for (int i=0;i<count-1;++i,c.x+=30*k) {
+                    const int id=(icons>>(i*8))&255;
+                    static const int arrows[]={MP_UP,MP_DOWN,MP_LEFT,MP_RIGHT};
+                    if (id==0x20) {
+                        const ImU32 plus=IM_COL32(249,212,132,alpha);
+                        dl->AddLine(ImVec2(c.x-6*k,c.y),ImVec2(c.x+6*k,c.y),plus,2.4f*k);
+                        dl->AddLine(ImVec2(c.x,c.y-6*k),ImVec2(c.x,c.y+6*k),plus,2.4f*k);
+                    } else {
+                        dl->AddRectFilled(ImVec2(c.x-15*k,c.y-15*k),ImVec2(c.x+15*k,c.y+15*k),IM_COL32(23,14,32,alpha),6*k);
+                        dl->AddRect(ImVec2(c.x-15*k,c.y-15*k),ImVec2(c.x+15*k,c.y+15*k),IM_COL32(249,212,132,alpha),6*k,ImMax(1.f,k));
+                        mod_pad_glyph(dl,id<4?glyphs[id]:arrows[id&3],c,k);
+                    }
+                }
+            }
             const ImVec2 a(c.x-16*k,c.y-16*k), b(c.x+16*k,c.y+16*k);
             dl->AddRectFilled(a,b,IM_COL32(23,14,32,alpha),6*k);
             dl->AddRect(a,b,IM_COL32(249,212,132,alpha),6*k,ImMax(1.f,k));
             mod_pad_glyph(dl,glyphs[boost&3],c,(boost&(1u<<16))?1.1f*k:k);
             const char *hint = es ? "Mejorar" : "Boost";
             const float fs = 15*k, tw = measure(fs,hint);
-            const float hx = side ? c.x-23*k-tw : c.x+23*k;
+            const float hx = side && !part && count<=1 ? c.x-23*k-tw : side && !part ? c.x-(count-1)*30*k-23*k-tw : c.x+23*k;
             outline(hint,ImVec2(hx,c.y-8*k),fs,1.1f*k,IM_COL32(255,226,168,alpha),alpha);
         }
     }
@@ -337,7 +377,9 @@ static void esencia_battle_hud() {
         const int alpha=(prompt>>8)&255, kind=prompt&255;
         if (!alpha) continue;
         const float inset=edge+86*k;
-        const ImVec2 c(origin.x+(side?w-inset:inset),origin.y+h*.85f);
+        ImVec2 po=origin; float pw=w, ph=h;
+        const bool part=esencia_part(side,po,pw,ph); /* round 169 */
+        const ImVec2 c(part?po.x+pw*.5f:po.x+(side?pw-inset:inset),po.y+ph*(part?.78f:.85f));
         const unsigned hint=(prompt>>24)&3;
         const bool mash=hint==1, tap=hint==2;
         const float pulse=((prompt>>16)&255)/255.f;

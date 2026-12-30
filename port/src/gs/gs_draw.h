@@ -66,6 +66,14 @@ typedef struct GsTarget {
    back end replays the list by rebuilding its passes around the current target and calling the pipeline. */
 extern float gsZMax; /* gs_draw.c */
 
+/* Round 169: the modern look, 0..100 each, 0 as the game draws it (gs_draw.c Port_Look). */
+typedef struct PortLook { int shading, rim, vivid, ambient, energy, energy_light; unsigned rim_color; } PortLook;
+const PortLook *Port_Look(void);
+#define GS_LIGHTS 16
+#define GS_LIGHT_SETS 8
+typedef struct GsLight { float x, y, rad, z, r, g, b, w; } GsLight;
+extern GsLight gsGradeLights[GS_LIGHT_SETS][GS_LIGHTS];
+extern int gsGradeLightCount[GS_LIGHT_SETS];
 typedef struct GsDraw {
     int vu;      /* 1, 2, 3: vertex programs' vertices (gsVuVerts, uniform block at `uniform`); 0: gsVerts */
     int uniform;

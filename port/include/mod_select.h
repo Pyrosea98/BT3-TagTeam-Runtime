@@ -19,6 +19,15 @@ int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
 /* Round 135: a row of the page of fusions (mod_fusion_book.inc). Only ints: the snapshot is copied word by word. */
 #define MS_FUSIONS 40
 typedef struct MsFusion {int seq,partner,his,with,mine,from,result,outfit,root;} MsFusion;
+/* Round 169: the finder and the saved teams (mod_select_finder.inc). */
+#define MS_FOUND 120
+#define MS_FOUND_ROWS 6
+#define MS_TEXT 32
+#define MS_TEAMS 20
+#define MS_KEYS_X 13
+#define MS_CLICK_ROW 5000
+#define MS_CLICK_KEY 6000
+typedef struct MsTeam {char name[MS_TEXT];int n,chara[MS_UI_MAX],costume[MS_UI_MAX],items[MS_UI_MAX][8];} MsTeam;
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
  int disabled[MS_ROSTER],formDisabled[MS_FORMS];
@@ -28,6 +37,8 @@ typedef struct MsView {
  int human_team[4],result_team,player_count; /* result_team is winning team + 1; zero hides it. */
  int team_count; /* 0 retains the original two-team/FFA layout. */
  int potara_available, potara_red, potara_bars, potara_draft;
+ int find_open, find_list, find_count, find_pick, key_x, key_y, find_code[MS_FOUND], find_chara[MS_FOUND], find_costume[MS_FOUND]; char find_text[MS_TEXT]; /* round 169 */
+ int team_open, team_side, team_filled, team_saved, team_cursor, team_naming, team_sure; MsTeam teams[MS_TEAMS];
  int fus_open, fus_chara, fus_top, fus_count; MsFusion fus[MS_FUSIONS]; /* round 135 */
 } MsView;
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;

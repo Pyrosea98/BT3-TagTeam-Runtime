@@ -45,7 +45,10 @@ typedef struct FpActor {
  int present,chara,costume,hp,hpMax,ki,kiMax,blast,blastMax,maxPower,poweredUp,player,team,fusionSeconds,fusionMove,fusionAttack,fusionSwap;
  int visible[4],x[4],y[4];char name[96];
 } FpActor;
-typedef struct FpView {int x,y,w,h,me,target,takeover;} FpView;
+/* Round 169: a view's own fighter's techniques: 0, 1 skills (blast stocks), 2, 3 specials (ki), 4 the ultimate. */
+#define FP_MOVES 5
+typedef struct FpMove {char name[64];int cost,usable;} FpMove;
+typedef struct FpView {int x,y,w,h,me,target,takeover,chargeHeld;FpMove move[FP_MOVES];} FpView;
 typedef struct FpReviveRing {int active,team;int visible[4][25],x[4][25],y[4][25];} FpReviveRing;
 /* the defuse cinematic's crack on a fighter, per view: segments in 1/16 HUD units, alpha 0..255, width in 1/16 HUD
    units (port/include/mod_defuse_cinematic.inc: Port_DefuseCrack). Two at once at most. */

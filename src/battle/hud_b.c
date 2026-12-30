@@ -2127,7 +2127,7 @@ void HudGauge_DrawExtras(void) {
     s32 count;
     s32 i;
 
-    {extern int Port_Setting(const char*,int);int style=Port_Setting("mod_hud_style",1);if(style!=0){/* Overhead layouts draw per-view inward chevrons beside the target gauge. */if(style==3)HudExtra_DrawTargetMark();return;}}
+    {extern int Port_Setting(const char*,int);int style=Port_Setting("mod_hud_style",1);if(style!=0){/* Overhead layouts draw per-view inward chevrons beside the target gauge. */if(style==3||style==6)HudExtra_DrawTargetMark();return;}}
     if (BtlChar_FindBySide(0) == NULL) {
         return; /* (no roster yet) */
     }

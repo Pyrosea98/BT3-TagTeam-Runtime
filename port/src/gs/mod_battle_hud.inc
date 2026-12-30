@@ -222,61 +222,9 @@ static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k
  mh_mech_bar_wheel_hook(d,a,cx,y,k,t,effects,actor); /* round 124 */
  return 22*k;
 }
-static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bool layered,float t,bool effects,bool label,int actor){
- float hp=layered?(a.hp>0?(float)((a.hp-1)%10000+1)/10000:0):a.hpMax>0?(float)a.hp/a.hpMax:0;
- int layers=a.hp>0?(a.hp-1)/10000:0;float ki=a.kiMax>0?(float)a.ki/a.kiMax:0;
- const HtState &trail=sMhTrail[actor];float trailHi=layered?mh_clamp((trail.high*a.hpMax-layers*10000.f)/10000.f):trail.high,trailLo=layered?mh_clamp((trail.low*a.hpMax-layers*10000.f)/10000.f):trail.low;float maxKi=mh_clamp(a.maxPower/30000.f);
- float k=r/17;const float pi=3.14159265f;
- d->AddCircleFilled(ImVec2(c.x+1*k,c.y+2*k),r+3*k,IM_COL32(0,4,14,(int)(105*sMhConfig.background)),48);
- d->AddCircleFilled(c,r-2*k,IM_COL32(18,31,46,(int)(115*sMhConfig.background)),48);
- bool stockFace=false;
- if(SDL_GPUTexture *tex=sMhConfig.portraits?mh_portrait(a.chara,a.costume,&stockFace):nullptr)d->AddImageRounded(ImTextureRef((ImTextureID)(intptr_t)tex),ImVec2(c.x-r+5*k,c.y-r+5*k),ImVec2(c.x+r-5*k,c.y+r-5*k),stockFace?ImVec2(8.f/64,3.f/64):ImVec2(0,0),stockFace?ImVec2(45.f/64,40.f/64):ImVec2(1,1),IM_COL32_WHITE,(r-5*k)*.75f);
- if(!hex){
-  // Original previous-port shader: layered = opposing health/Ki semicircles;
-  // non-layered = two 270-degree tracks with the characteristic bottom gap.
-  float start=layered?pi:pi*.75f,span=layered?pi:pi*1.5f;
-  ImU32 hpColor=layered?mh_health(layers):(hp<.3f?IM_COL32(245,41,31,242):IM_COL32(51,232,97,242));
-  mh_arc(d,c,r,start,start+span,layered&&layers?mh_health(layers-1,115):IM_COL32(145,171,189,115),2.6f*k);
-  mh_arc(d,c,r,start,start+span*mh_clamp(hp),hpColor,2.6f*k);
-  if(trailHi>hp)mh_arc(d,c,r,start+span*hp,start+span*trailHi,IM_COL32(255,65,55,245),3*k);
-  if(trailLo<hp)mh_arc(d,c,r,start+span*trailLo,start+span*hp,IM_COL32(115,255,150,250),3*k);
-  int segments=layered?5:1;float kr=layered?r:r-3.8f*k;
-  for(int i=0;i<segments;i++){float lo=(float)i/segments,hi=(float)(i+1)/segments,part=mh_clamp(ki*segments-i);
-   float ka=layered?pi*(1-hi):start+lo*span,kb=layered?pi*(1-lo):start+hi*span;
-   float gap=layered?.025f:0;mh_arc(d,c,kr,ka+gap,kb-gap,IM_COL32(145,171,189,115),2.6f*k);
-   if(layered)mh_arc(d,c,kr,kb-gap-(kb-ka-2*gap)*part,kb-gap,IM_COL32(255,211,65,242),2.6f*k);
-   else mh_arc(d,c,kr,ka,ka+(kb-ka)*part,IM_COL32(255,211,65,242),2.6f*k);
-   float mp=mh_clamp(maxKi*segments-i);if(layered)mh_arc(d,c,kr,kb-gap-(kb-ka-2*gap)*mp,kb-gap,IM_COL32(45,160,255,255),3*k);else mh_arc(d,c,kr,ka,ka+(kb-ka)*mp,IM_COL32(45,160,255,255),3*k);
-  }
- }else{
-  ImVec2 up[4]={ImVec2(c.x-r,c.y),ImVec2(c.x-r*.5f,c.y-r*.866f),ImVec2(c.x+r*.5f,c.y-r*.866f),ImVec2(c.x+r,c.y)};
-  ImVec2 down[4]={up[0],ImVec2(c.x-r*.5f,c.y+r*.866f),ImVec2(c.x+r*.5f,c.y+r*.866f),up[3]};
-  mh_line_track(d,up,4,0,1,IM_COL32(18,34,48,230),4*k);mh_line_track(d,down,4,0,1,IM_COL32(18,34,48,230),4*k);
-  if(layered&&layers>0)mh_line_track(d,up,4,0,1,mh_health(layers-1,75),3*k);
-  mh_line_track(d,up,4,0,mh_clamp(hp),mh_health(layers),2.6f*k);
-  if(trailHi>hp)mh_line_track(d,up,4,hp,trailHi,IM_COL32(255,65,55,245),3*k);
-  if(trailLo<hp)mh_line_track(d,up,4,trailLo,hp,IM_COL32(115,255,150,250),3*k);
-  int segments=layered?5:1;for(int i=0;i<segments;i++){float lo=(float)i/segments+.008f,hi=(float)(i+1)/segments-.008f;mh_line_track(d,down,4,lo,lo+(hi-lo)*mh_clamp(ki*segments-i),IM_COL32(255,211,65,235),2.5f*k);mh_line_track(d,down,4,lo,lo+(hi-lo)*mh_clamp(maxKi*segments-i),IM_COL32(45,160,255,255),3*k);}
- }
- if(!hex){ /* round 160: a fine metal rim and a bright tip on the health */
-  mh_arc(d,c,r+2.1f*k,layered?pi:pi*.75f,layered?2*pi:pi*2.25f,IM_COL32(236,222,186,120),.6f*k);mh_arc(d,c,r-2.f*k,layered?pi:pi*.75f,layered?2*pi:pi*2.25f,IM_COL32(0,0,0,110),.6f*k);
-  if(hp>.01f){const float q=layered?pi+pi*mh_clamp(hp):pi*.75f+pi*1.5f*mh_clamp(hp);d->AddCircleFilled(ImVec2(c.x+cosf(q)*r,c.y+sinf(q)*r),1.7f*k,IM_COL32(255,255,255,235),10);}
-  if(maxKi>=.999f)mh_arc(d,c,r+3.6f*k,t*1.8f,t*1.8f+pi*.7f,IM_COL32(255,216,74,200),.9f*k);}
- // Prior HUD stock ticks, including one partially filled next stock; no new long bar.
- int stocks=a.blast/100000,limit=a.blastMax/100000;float charge=stocks<limit?(a.blast%100000)/100000.f:0;int slots=stocks+(stocks<limit);float step=4*k,left=c.x-slots*step*.5f;
- for(int i=0;i<slots;i++){ImVec2 lo(left+i*step,c.y+r+4*k),hi(lo.x+step-k,lo.y+2*k);d->AddRectFilled(lo,hi,IM_COL32(19,35,50,160));float amount=i<stocks?1:charge;if(amount>0)d->AddRectFilled(lo,ImVec2(lo.x+(hi.x-lo.x)*amount,hi.y),IM_COL32(242,199,80,242));}
- char str[80];float infoY=c.y+r+(a.fusionSeconds>0&&sMhConfig.timer?35:27)*k;
- if(layered){snprintf(str,sizeof(str),"%d",a.hp>0?layers+1:0);mh_text(d,ImVec2(c.x,c.y-r-8*k),7*k,IM_COL32(237,249,255,255),str,true);}
- if(label){if(a.player>0)snprintf(str,sizeof(str),"P%d",a.player);else snprintf(str,sizeof(str),"COM");mh_text(d,ImVec2(c.x,c.y+r+(a.fusionSeconds>0&&sMhConfig.timer?17:8)*k),6*k,IM_COL32(221,238,250,240),str,true);}
- if(a.fusionMove>=0&&sMhConfig.owner){if(a.fusionMove!=a.fusionAttack)snprintf(str,sizeof(str),sMhConfig.es?"Mover P%d / Atacar P%d":"Move P%d / Attack P%d",a.fusionMove+1,a.fusionAttack+1);else snprintf(str,sizeof(str),"P%d",a.fusionAttack+1);mh_text(d,ImVec2(c.x,infoY),6*k,IM_COL32(101,218,255,255),str,true,80*k);infoY+=9*k;
- if(sMhConfig.countdown&&sMhConfig.controls!=4&&sMhConfig.controls!=5){snprintf(str,sizeof(str),"%ds",a.fusionSwap);mh_text(d,ImVec2(c.x,infoY),6*k,IM_COL32(255,213,104,255),str,true);infoY+=9*k;}}
- if(a.fusionSeconds>0&&sMhConfig.timer){
-  float remaining=mh_clamp(a.fusionProgress/1000.f),outer=r+12*k;const int pieces=24;
-  for(int j=0;j<pieces;j++){float lo=j/(float)pieces,hi=(j+1.f)/pieces,part=mh_clamp((remaining-lo)*pieces);ImU32 color=remaining<.2f?IM_COL32(255,102,70,245):IM_COL32(255,215,105,235);
-   if(!hex){float start=-pi*.5f+lo*2*pi,end=-pi*.5f+hi*2*pi;mh_arc(d,c,outer,start+.025f,end-.025f,IM_COL32(120,140,160,70),2*k);if(part>0)mh_arc(d,c,outer,start+.025f,start+.025f+(end-start-.05f)*part,color,2*k);}
-   else {ImVec2 track[7];for(int v=0;v<7;v++){float angle=pi/3*v;track[v]=ImVec2(c.x+cosf(angle)*outer,c.y+sinf(angle)*outer);}mh_line_track(d,track,7,lo+.003f,hi-.003f,IM_COL32(120,140,160,70),2*k);if(part>0)mh_line_track(d,track,7,lo+.003f,lo+.003f+(hi-lo-.006f)*part,color,2*k);}
-  }
- }
+/* What a fighter has going on besides its gauges (fusion offer, assist, revival, Kaioken, time, wear, mechanics), over a
+   head of radius r at c; `infoY`: where the assist is written. (Round 169: apart, for the Modern HUD too.) */
+static void mh_status(ImDrawList *d,const FpActor &a,ImVec2 c,float r,float k,float infoY,float t,bool effects,int actor){
  if(a.fusionAccept){
   ImVec2 button(c.x,c.y-r-21*k);d->AddCircleFilled(button,8*k,IM_COL32(12,22,38,220),20);d->AddCircle(button,8*k,IM_COL32(255,218,120,245),20,1.2f*k);
   mh_text(d,ImVec2(button.x,button.y-3*k),6*k,IM_COL32(255,240,195,255),"R3",true);
@@ -359,6 +307,63 @@ static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bo
   bool rv=a.reviveProgress>0||a.reviveInsufficient||a.reviveRecovering;bool kk=a.kaioken>1||(a.kaiokenLock>0&&a.kaiokenTop>0);
   float y=c.y-r-((rv?44:28)+(kk?20:0)+(a.wearBar>=0?(mh_frame(a).host?4:20):0)+(a.speedKind?14:0)+12)*k;
   mh_mech_bar(d,a,c.x,y,k,t,effects,actor,sMhConfig.es);}
+}
+static void mh_gauge(ImDrawList *d,const FpActor &a,ImVec2 c,float r,bool hex,bool layered,float t,bool effects,bool label,int actor){
+ float hp=layered?(a.hp>0?(float)((a.hp-1)%10000+1)/10000:0):a.hpMax>0?(float)a.hp/a.hpMax:0;
+ int layers=a.hp>0?(a.hp-1)/10000:0;float ki=a.kiMax>0?(float)a.ki/a.kiMax:0;
+ const HtState &trail=sMhTrail[actor];float trailHi=layered?mh_clamp((trail.high*a.hpMax-layers*10000.f)/10000.f):trail.high,trailLo=layered?mh_clamp((trail.low*a.hpMax-layers*10000.f)/10000.f):trail.low;float maxKi=mh_clamp(a.maxPower/30000.f);
+ float k=r/17;const float pi=3.14159265f;
+ d->AddCircleFilled(ImVec2(c.x+1*k,c.y+2*k),r+3*k,IM_COL32(0,4,14,(int)(105*sMhConfig.background)),48);
+ d->AddCircleFilled(c,r-2*k,IM_COL32(18,31,46,(int)(115*sMhConfig.background)),48);
+ bool stockFace=false;
+ if(SDL_GPUTexture *tex=sMhConfig.portraits?mh_portrait(a.chara,a.costume,&stockFace):nullptr)d->AddImageRounded(ImTextureRef((ImTextureID)(intptr_t)tex),ImVec2(c.x-r+5*k,c.y-r+5*k),ImVec2(c.x+r-5*k,c.y+r-5*k),stockFace?ImVec2(8.f/64,3.f/64):ImVec2(0,0),stockFace?ImVec2(45.f/64,40.f/64):ImVec2(1,1),IM_COL32_WHITE,(r-5*k)*.75f);
+ if(!hex){
+  // Original previous-port shader: layered = opposing health/Ki semicircles;
+  // non-layered = two 270-degree tracks with the characteristic bottom gap.
+  float start=layered?pi:pi*.75f,span=layered?pi:pi*1.5f;
+  ImU32 hpColor=layered?mh_health(layers):(hp<.3f?IM_COL32(245,41,31,242):IM_COL32(51,232,97,242));
+  mh_arc(d,c,r,start,start+span,layered&&layers?mh_health(layers-1,115):IM_COL32(145,171,189,115),2.6f*k);
+  mh_arc(d,c,r,start,start+span*mh_clamp(hp),hpColor,2.6f*k);
+  if(trailHi>hp)mh_arc(d,c,r,start+span*hp,start+span*trailHi,IM_COL32(255,65,55,245),3*k);
+  if(trailLo<hp)mh_arc(d,c,r,start+span*trailLo,start+span*hp,IM_COL32(115,255,150,250),3*k);
+  int segments=layered?5:1;float kr=layered?r:r-3.8f*k;
+  for(int i=0;i<segments;i++){float lo=(float)i/segments,hi=(float)(i+1)/segments,part=mh_clamp(ki*segments-i);
+   float ka=layered?pi*(1-hi):start+lo*span,kb=layered?pi*(1-lo):start+hi*span;
+   float gap=layered?.025f:0;mh_arc(d,c,kr,ka+gap,kb-gap,IM_COL32(145,171,189,115),2.6f*k);
+   if(layered)mh_arc(d,c,kr,kb-gap-(kb-ka-2*gap)*part,kb-gap,IM_COL32(255,211,65,242),2.6f*k);
+   else mh_arc(d,c,kr,ka,ka+(kb-ka)*part,IM_COL32(255,211,65,242),2.6f*k);
+   float mp=mh_clamp(maxKi*segments-i);if(layered)mh_arc(d,c,kr,kb-gap-(kb-ka-2*gap)*mp,kb-gap,IM_COL32(45,160,255,255),3*k);else mh_arc(d,c,kr,ka,ka+(kb-ka)*mp,IM_COL32(45,160,255,255),3*k);
+  }
+ }else{
+  ImVec2 up[4]={ImVec2(c.x-r,c.y),ImVec2(c.x-r*.5f,c.y-r*.866f),ImVec2(c.x+r*.5f,c.y-r*.866f),ImVec2(c.x+r,c.y)};
+  ImVec2 down[4]={up[0],ImVec2(c.x-r*.5f,c.y+r*.866f),ImVec2(c.x+r*.5f,c.y+r*.866f),up[3]};
+  mh_line_track(d,up,4,0,1,IM_COL32(18,34,48,230),4*k);mh_line_track(d,down,4,0,1,IM_COL32(18,34,48,230),4*k);
+  if(layered&&layers>0)mh_line_track(d,up,4,0,1,mh_health(layers-1,75),3*k);
+  mh_line_track(d,up,4,0,mh_clamp(hp),mh_health(layers),2.6f*k);
+  if(trailHi>hp)mh_line_track(d,up,4,hp,trailHi,IM_COL32(255,65,55,245),3*k);
+  if(trailLo<hp)mh_line_track(d,up,4,trailLo,hp,IM_COL32(115,255,150,250),3*k);
+  int segments=layered?5:1;for(int i=0;i<segments;i++){float lo=(float)i/segments+.008f,hi=(float)(i+1)/segments-.008f;mh_line_track(d,down,4,lo,lo+(hi-lo)*mh_clamp(ki*segments-i),IM_COL32(255,211,65,235),2.5f*k);mh_line_track(d,down,4,lo,lo+(hi-lo)*mh_clamp(maxKi*segments-i),IM_COL32(45,160,255,255),3*k);}
+ }
+ if(!hex){ /* round 160: a fine metal rim and a bright tip on the health */
+  mh_arc(d,c,r+2.1f*k,layered?pi:pi*.75f,layered?2*pi:pi*2.25f,IM_COL32(236,222,186,120),.6f*k);mh_arc(d,c,r-2.f*k,layered?pi:pi*.75f,layered?2*pi:pi*2.25f,IM_COL32(0,0,0,110),.6f*k);
+  if(hp>.01f){const float q=layered?pi+pi*mh_clamp(hp):pi*.75f+pi*1.5f*mh_clamp(hp);d->AddCircleFilled(ImVec2(c.x+cosf(q)*r,c.y+sinf(q)*r),1.7f*k,IM_COL32(255,255,255,235),10);}
+  if(maxKi>=.999f)mh_arc(d,c,r+3.6f*k,t*1.8f,t*1.8f+pi*.7f,IM_COL32(255,216,74,200),.9f*k);}
+ // Prior HUD stock ticks, including one partially filled next stock; no new long bar.
+ int stocks=a.blast/100000,limit=a.blastMax/100000;float charge=stocks<limit?(a.blast%100000)/100000.f:0;int slots=stocks+(stocks<limit);float step=4*k,left=c.x-slots*step*.5f;
+ for(int i=0;i<slots;i++){ImVec2 lo(left+i*step,c.y+r+4*k),hi(lo.x+step-k,lo.y+2*k);d->AddRectFilled(lo,hi,IM_COL32(19,35,50,160));float amount=i<stocks?1:charge;if(amount>0)d->AddRectFilled(lo,ImVec2(lo.x+(hi.x-lo.x)*amount,hi.y),IM_COL32(242,199,80,242));}
+ char str[80];float infoY=c.y+r+(a.fusionSeconds>0&&sMhConfig.timer?35:27)*k;
+ if(layered){snprintf(str,sizeof(str),"%d",a.hp>0?layers+1:0);mh_text(d,ImVec2(c.x,c.y-r-8*k),7*k,IM_COL32(237,249,255,255),str,true);}
+ if(label){if(a.player>0)snprintf(str,sizeof(str),"P%d",a.player);else snprintf(str,sizeof(str),"COM");mh_text(d,ImVec2(c.x,c.y+r+(a.fusionSeconds>0&&sMhConfig.timer?17:8)*k),6*k,IM_COL32(221,238,250,240),str,true);}
+ if(a.fusionMove>=0&&sMhConfig.owner){if(a.fusionMove!=a.fusionAttack)snprintf(str,sizeof(str),sMhConfig.es?"Mover P%d / Atacar P%d":"Move P%d / Attack P%d",a.fusionMove+1,a.fusionAttack+1);else snprintf(str,sizeof(str),"P%d",a.fusionAttack+1);mh_text(d,ImVec2(c.x,infoY),6*k,IM_COL32(101,218,255,255),str,true,80*k);infoY+=9*k;
+ if(sMhConfig.countdown&&sMhConfig.controls!=4&&sMhConfig.controls!=5){snprintf(str,sizeof(str),"%ds",a.fusionSwap);mh_text(d,ImVec2(c.x,infoY),6*k,IM_COL32(255,213,104,255),str,true);infoY+=9*k;}}
+ if(a.fusionSeconds>0&&sMhConfig.timer){
+  float remaining=mh_clamp(a.fusionProgress/1000.f),outer=r+12*k;const int pieces=24;
+  for(int j=0;j<pieces;j++){float lo=j/(float)pieces,hi=(j+1.f)/pieces,part=mh_clamp((remaining-lo)*pieces);ImU32 color=remaining<.2f?IM_COL32(255,102,70,245):IM_COL32(255,215,105,235);
+   if(!hex){float start=-pi*.5f+lo*2*pi,end=-pi*.5f+hi*2*pi;mh_arc(d,c,outer,start+.025f,end-.025f,IM_COL32(120,140,160,70),2*k);if(part>0)mh_arc(d,c,outer,start+.025f,start+.025f+(end-start-.05f)*part,color,2*k);}
+   else {ImVec2 track[7];for(int v=0;v<7;v++){float angle=pi/3*v;track[v]=ImVec2(c.x+cosf(angle)*outer,c.y+sinf(angle)*outer);}mh_line_track(d,track,7,lo+.003f,hi-.003f,IM_COL32(120,140,160,70),2*k);if(part>0)mh_line_track(d,track,7,lo+.003f,lo+.003f+(hi-lo-.006f)*part,color,2*k);}
+  }
+ }
+ mh_status(d,a,c,r,k,infoY,t,effects,actor);
  if(effects&&a.poweredUp){
   static SDL_GPUTexture *bolts;static bool tried;if(!tried){tried=true;bolts=mod_parity_art("sparking-lightning-v2");}
   float pulse=.5f+.5f*sinf(t*8);mh_arc(d,c,r+2*k,-pi*.5f,pi*1.5f,IM_COL32(255,216,80,(int)(45+55*pulse)),4*k);
@@ -381,7 +386,37 @@ static void mh_defuse_lights(ImDrawList *d,const FpState &st,float sx,float sy){
   d->PopClipRect();
  }
 }
-static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;if(bulmaHudOn.load()||mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
+/* Round 169: the techniques of whoever plays each view, with their buttons and their cost, while the charge button is
+   held (hud_moves: 0 never, 1 with the charge button, 2 always). What cannot be paid for now is grey. */
+static float sMhMoves[FP_VIEWS];
+static float mh_moves_shown(const FpState &st,int q){
+ static double at[FP_VIEWS];const int how=Port_Setting("hud_moves",1);const FpView &v=st.view[q];bool any=false;
+ for(int i=0;i<FP_MOVES;i++)any|=v.move[i].name[0]!=0;
+ const bool want=st.gauges&&!st.paused&&any&&(how==2||(how==1&&v.chargeHeld));const double now=ImGui::GetTime();
+ const float dt=(float)(now-at[q]);at[q]=now;
+ sMhMoves[q]=mh_clamp(sMhMoves[q]+(want?1:-1)*(dt<0||dt>.2f?.2f:dt)*7);
+ return any?sMhMoves[q]:0;
+}
+static void mh_moves(ImDrawList *d,const FpState &st,int q,ImVec2 lo,ImVec2 hi,float show){
+ const FpView &v=st.view[q];const float u=ImMin((hi.y-lo.y)/448.f*(st.viewCount>1?1.25f:1.f),(hi.x-lo.x)/400.f)*mh_clamp(Port_Setting("hud_moves_scale",100)/100.f,.5f,1.6f);
+ int n=0;for(int i=0;i<FP_MOVES;i++)n+=v.move[i].name[0]!=0;
+ const float rowH=25*u,w=186*u,ease=1-(1-show)*(1-show),x0=lo.x+10*u-(1-ease)*(w+60*u);float y=hi.y-52*u-n*rowH;const int al=(int)(255*show);
+ for(int i=0;i<FP_MOVES;i++){const FpMove &m=v.move[i];if(!m.name[0])continue;
+  const bool ki=i>=2;const float x=x0+38*u,lean=6*u;
+  const ImVec2 p[4]={ImVec2(x+lean,y),ImVec2(x+w+lean,y),ImVec2(x+w,y+21*u),ImVec2(x,y+21*u)};
+  d->AddConvexPolyFilled(p,4,IM_COL32(18,28,42,al*220/255));d->AddPolyline(p,4,i==4?IM_COL32(255,150,80,al):ki?IM_COL32(233,196,106,al*200/255):IM_COL32(110,170,220,al*200/255),ImDrawFlags_Closed,1.1f*u);
+  if(i==1||i==3)mod_pad_glyph(d,MP_UP,ImVec2(x0+9*u,y+10*u),u*.9f);else if(i==4)mod_pad_glyph(d,MP_DOWN,ImVec2(x0+9*u,y+10*u),u*.9f);
+  mod_pad_glyph(d,ki?MP_TRIANGLE:MP_CIRCLE,ImVec2(x0+27*u,y+10*u),u*.95f);
+  const ImU32 col=!m.usable?IM_COL32(150,155,165,al):i==4?IM_COL32(255,190,130,al):ki?IM_COL32(255,224,150,al):IM_COL32(255,255,255,al);
+  char cost[24];if(ki)snprintf(cost,sizeof(cost),"%g",(m.cost+500)/1000/20.0);else snprintf(cost,sizeof(cost),"%d",(m.cost+50000)/100000);
+  mh_text(d,ImVec2(x+10*u,y+5*u),10.5f*u,col,m.name,false,w-50*u);
+  if(ki)d->AddRectFilled(ImVec2(x+w-35*u,y+8*u),ImVec2(x+w-27*u,y+13*u),m.usable?IM_COL32(242,194,27,al):IM_COL32(110,95,45,al),u);
+  else d->AddCircleFilled(ImVec2(x+w-31*u,y+10.5f*u),3.6f*u,m.usable?IM_COL32(120,200,255,al):IM_COL32(70,95,115,al),12);
+  mh_text(d,ImVec2(x+w-22*u,y+5*u),10.5f*u,col,cost,false,24*u);
+  y+=rowH;}
+}
+#include "mod_battle_hud_modern.inc" /* round 169 */
+static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;for(int q=0;q<FP_VIEWS;q++)if(sMhMoves[q]>0||(st.gauges&&(Port_Setting("hud_moves",1)==2||(st.view[q].chargeHeld&&Port_Setting("hud_moves",1)))))return true;if(bulmaHudOn.load()||mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
 static void mod_battle_hud_draw(){
  MhTiming timing;
  static FpState st;static float phase;int mode=Port_Setting("mod_hud_style",1);if(!PortPanels_Read(&st)||!st.battle||gUiPresentW<=0||gUiPresentH<=0)return;
@@ -391,7 +426,7 @@ static void mod_battle_hud_draw(){
  sMhConfig={mh_clamp(Port_Setting("mod_hud_background_percent",100)/100.f),Port_Setting("show_hud_portraits",1)!=0,Port_Setting("show_fusion_control_owner",1)!=0,Port_Setting("show_fusion_control_countdown",1)!=0,Port_Setting("show_fusion_timer",1)!=0,Port_Setting("mod_language",1)==1,Port_Setting("coop_fusion_controls",0)};
  float opacity=mh_clamp(Port_Setting("mod_hud_opacity_percent",100)/100.f);if(mode!=0&&opacity<=0)return;
  float sx=gUiPresentW/512.f,sy=gUiPresentH/448.f;bool layered=Port_Setting("hud_layered_gauges",1)!=0,fx=Port_Setting("show_hud_sparking_effects",1)!=0,names=Port_Setting("mod_hud_names",1)!=0;
- if(!st.paused)phase=(float)ImGui::GetTime();float scale=mh_clamp(Port_Setting("mod_hud_scale_percent",100)/100.f,.5f,2.2f);bool hex=mode==2||mode==5,over=mode==1||mode==2||mode==4||mode==5,panels=mode>=3;
+ if(!st.paused)phase=(float)ImGui::GetTime();float scale=mh_clamp(Port_Setting("mod_hud_scale_percent",100)/100.f,.5f,2.2f);bool hex=mode==2||mode==5,over=mode==1||mode==2||mode==4||mode==5,panels=mode>=3&&mode<=5;
  ImDrawList *d=ImGui::GetBackgroundDrawList();++sMhStamp;
  for(int q=0;q<st.viewCount;q++){
   const FpView &v=st.view[q];ImVec2 lo(gUiPresentX+v.x*sx,gUiPresentY+v.y*sy),hi(lo.x+v.w*sx,lo.y+v.h*sy);d->PushClipRect(lo,hi,true);int vertexStart=d->VtxBuffer.Size;
@@ -427,6 +462,7 @@ static void mod_battle_hud_draw(){
    if(i==v.target&&a.hp>0)mh_target(d,c,r);
    if(names)mh_text(d,ImVec2(c.x,c.y+r+(a.fusionSeconds>0&&sMhConfig.timer?25:17)*(r/17)),6*(r/17),IM_COL32(232,244,255,245),a.name,true,110*(r/17));
   }
+  if(mode==6)mm_view(d,st,q,lo,hi,names,scale,phase,fx);
   if(panels)for(int role=0;role<2;role++){
    int who=role?v.target:v.me;if(who<0||who>=st.actorCount||!st.actor[who].present)continue;const FpActor &a=st.actor[who];
    float k=sy*scale*(st.viewCount>2?.65f:.85f),w=fminf(118*k,(hi.x-lo.x)*.46f),h=50*k,x=role?hi.x-w-5*k:lo.x+5*k,y=lo.y+6*k;
@@ -477,6 +513,7 @@ static void mod_battle_hud_draw(){
   // Apply opacity to this viewport's vertices only, including portraits/text.
   if(mode!=0&&opacity<1){
    for(int j=vertexStart;j<d->VtxBuffer.Size;j++){ImU32 &col=d->VtxBuffer[j].col;int alpha=(col>>IM_COL32_A_SHIFT)&255;col=(col&~IM_COL32_A_MASK)|((ImU32)(alpha*opacity)<<IM_COL32_A_SHIFT);}}
+  if(const float show=mh_moves_shown(st,q))mh_moves(d,st,q,lo,hi,show);
   d->PopClipRect();
  }
 }

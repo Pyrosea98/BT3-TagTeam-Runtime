@@ -212,7 +212,9 @@ static void ct_l129_reset(void){int i,k;for(i=0;i<CT_N;i++){sL129PrevTgt[i]=-1;s
 static int ct_l129_testing(void){return !Port_Setting("cpu_r133_exam",0)&&ct_l129_allowed()&&ct_r97_tuning()&&Port_Setting("cpu_paired_ab",1);}
 static void ct_l129_assign(int i){extern int Port_AutoBattlePairPhase(void);int ph,old;if(i<0||i>=CT_N)return;
  sL129Mode[i]=sL129Meas[i]=0;if(!ct_l129_allowed()||Port_TargetHuman(i))return;
- ct_l129_load();old=ct_l132_champ();sL129Mode[i]=sL129Gen>0&&!ct_r97_tuning()?2:sL129Distrust&&!ct_r97_tuning()?old:1;if(!ct_l129_testing())return; /* Round 132: outside the training, the proven one */
+ ct_l129_load();old=ct_l132_champ();sL129Mode[i]=sL129Gen>0&&!ct_r97_tuning()?2:sL129Distrust&&!ct_r97_tuning()?old:1;
+ if(ct_xn_review(i)>=0){sL129Mode[i]=ct_xn_review(i)?old:0;sL130Train=0;sL129Have[i]=sL129POk[i]=0;return;} /* Round 169: does it still help? */
+ if(!ct_l129_testing())return; /* Round 132: outside the training, the proven one */
  ph=ct_pair_phase();sL130Train=ph&&(ai_r130_is_training(sL129PairSeq)||!sL132ExamOn||!sL132HaveX);
  if(ph==1&&sL132RivalFor!=sL129PairSeq+1){sL132RivalFor=sL129PairSeq+1;sL132Rival=ai_r132_rival_pick(sL130Train?&sL132Train:&sL132Panel,Port_TrainRand(1<<24),old);
   fprintf(stderr,"bt3: cpu learn: pair %d: %s against %d (0 round 128, 2 champion, 10+ a style, 20+ an old champion)\n",sL129PairSeq,sL130Train?"training":"measured",sL132Rival);}
