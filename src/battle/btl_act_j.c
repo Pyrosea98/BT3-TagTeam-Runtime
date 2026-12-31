@@ -499,6 +499,7 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
         return 0;
     }
     if (Port_FormLocked(chr->player, chara) == 1) return 0; /* round 170 */
+    {extern int Port_PairBusy(int) __attribute__((weak));if(Port_PairBusy&&Port_PairBusy(chr->player))return 0;} /* round 191 */
     {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,1))return 0;} /* round 27 */
 #endif
     #ifdef PORT

@@ -314,6 +314,25 @@ static int mdl_valid(ObjMdl *mdl) {
 }
 #endif
 
+#ifdef PORT
+/* Round 191: the textures of an effect's model are what they should be: a short table inside its file, with offsets
+   (in words) inside it too. The second blast of an imported fighter brings something else there: the alpha pass wrote
+   wherever it pointed, and the game closed one time in many. */
+static int tex_valid(const TexFile *t) {
+    extern int Port_MemReadable(const void *, size_t);
+    const TexEntry *e;
+    u32 i;
+    if (!Port_MemReadable(t, 0x20) || t->count > 0x400 || t->entOfs > 0x100000) return 0;
+    e = (const TexEntry *)((const u8 *)t + t->entOfs * 4);
+    for (i = 0; i < t->count; i++, e++) {
+        if (!Port_MemReadable(e, sizeof(TexEntry)) || e->pixOfs > 0x400000 || e->clutOfs > 0x400000) return 0;
+        if (e->clutOfs != 0 && !Port_MemReadable((const u8 *)t + e->clutOfs * 4, 4)) return 0;
+        if (e->clutOfs == 0 && e->clut != 0) return 0;
+    }
+    return 1;
+}
+#endif
+
 /* Builds everything of an object whose type and resource slot are set. */
 void BtlObjMdl_Init(ObjMdlObj *obj) {
     BtlObj_BindTables(obj);
@@ -331,6 +350,12 @@ void BtlObjMdl_Init(ObjMdlObj *obj) {
         if (said < 20) { said++; fprintf(stderr, "bt3: effect model refused: its mesh data runs off readable memory (type %d, file %p)\n", (int)obj->type, (void *)obj->mdl.file); }
         obj->mdl.file = NULL;
         return; /* ready stays 0: BtlObj_Create gives the id back */
+    }
+    if (obj->type != 0 && !tex_valid(obj->mdl.texFile)) {
+        static int saidTex;
+        if (saidTex < 20) { saidTex++; fprintf(stderr, "bt3: effect model refused: its textures are not a texture file (type %d, file %p, textures %p)\n", (int)obj->type, (void *)obj->mdl.file, (void *)obj->mdl.texFile); }
+        obj->mdl.file = NULL;
+        return;
     }
 #endif
     BtlObjMdl_BindFiles(obj);

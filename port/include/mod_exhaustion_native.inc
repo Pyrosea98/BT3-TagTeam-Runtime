@@ -3479,12 +3479,13 @@ void Port_FormExhaustionTick(void) {
             int step = 0, period = 1;
             if (is_kaioken_heavy || is_dai_san_dankai) { step = is_experienced_kaioken ? 8 : cid == 807 ? 12 : 10; period = 1; } /* round 145: the Trascendido wears the body out sooner */
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { step = 7; period = 1; }
+            else if (own135 == 108 || own135 == 860 || own135 == 1045) { step = own135 == 108 ? 2 : 1; period = own135 == 108 ? 3 : 2; } /* round 191: Super Perfect Cell: his own body reborn, a counterpart of a mastered SSJ2, and worn like one (667 s); the stock one a little less (500 s) */
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { step = is_experienced_ssj3 ? 4 : 5; period = 1; }
             else if (is_blue_divine) { step = ((cid == 344 || cid == 349) && m->costume == 2) ? 5 : 4; period = 1; } /* round 113: Goku / Vegeta Super Traje 3 (Resurreccion de F): Blue not mastered */
             else if (is_biological_form) { step = 0; period = 1; }
             else if (is_full_control) { step = 1; period = 4; }
             else if (is_ssj_god || is_dbs_branch_ui_ue) { step = 2; period = 1; }
-            else if (is_ssj2 && !is_experienced_ssj2) { step = 3; period = 1; }
+            else if (is_ssj2 && !is_experienced_ssj2) { step = 2; period = 1; } /* round 191: 167 s (111 before): between an SSJ1 (222) and an SSJ3 (67-83) */
             else if (is_experienced_ssj2) { step = 1; period = 2; }
             else if (is_unique_control || is_extreme_tier) { step = 2; period = 1; }
             else if (is_ssj1) {
@@ -3596,6 +3597,7 @@ void Port_FormExhaustionTick(void) {
             int techCost = 0, fusionCut = 0;
             if (is_kaioken_heavy || is_dai_san_dankai) { techCost = 24000; fusionCut = 20; }
             else if (is_kaioken || is_muscle_100 || is_golden || is_oozaru) { techCost = 18000; fusionCut = 18; }
+            else if (own135 == 108 || own135 == 860 || own135 == 1045) { techCost = 8000; fusionCut = 10; } /* round 191 */
             else if (is_ssj3 || is_dai_ni_dankai || is_cell_sp) { techCost = 15000; fusionCut = 18; }
             else if (is_blue_divine) { techCost = 12000; fusionCut = 15; }
             else if (is_full_control) { techCost = 3000; fusionCut = 4; }
