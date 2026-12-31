@@ -438,6 +438,12 @@ int __wrap_Progress_Main(int arg) {
             fprintf(stderr, "bt2 story: scene %s is not installed\n", getenv("BT2_STORY"));
             exit(2);
         }
+        {
+            extern void Bt2Story_SetLevel(int level); /* round 189: at the level set, as from the menu */
+            extern int Port_Setting(const char *key, int fallback);
+            int level = Port_Setting("bt2_level", 0);
+            Bt2Story_SetLevel(level < 0 ? 0 : level > 2 ? 2 : level);
+        }
         Bt2Story_StartPart(atoi(getenv("BT2_STORY")));
         printf("bt3: BT2 story scene %s\n", getenv("BT2_STORY"));
     } else {

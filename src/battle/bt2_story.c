@@ -437,7 +437,12 @@ void Bt2Story_SetLevel(s32 level) { sLevel = level; }
 /* BT2 rates its opponents 0..4 for each game level (all 4 at the third); this game's computer has 30 levels, its own
    settings are 0, 6, 13, 21 and 29. The rating of the first game level says who is stronger than whom, and each game
    level adds a step: 0..12, 5..17, 10..22. BT2's own third level would be 29 for everybody. */
-s32 Bt2Story_CpuLevel(s32 rating, s32 level) { return (rating < 0 ? 0 : rating > 4 ? 4 : rating) * 3 + level * 5; }
+/* Round 189: the level chosen for the story is one of the port's own (ct_band): Normal 13 to 17, Hard 21 to 23, Very
+   hard 29; BT2's rating of the fighter (0 to 4) moves it inside its level only. */
+s32 Bt2Story_CpuLevel(s32 rating, s32 level) {
+    rating = rating < 0 ? 0 : rating > 4 ? 4 : rating;
+    return level >= 2 ? 29 : level == 1 ? 21 + rating / 2 : 13 + rating;
+}
 static s32 Cmd_Fight(s32 phase, void *w) {
     s32 stage, bgm, time, i, n, rule, mates;
     s32 file[5], level[5], mine[5];

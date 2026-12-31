@@ -2601,6 +2601,7 @@ static void mod_battle_rules_settings() {
    {char now[96];snprintf(now,sizeof(now),"%s",title(part));if(char*h=strstr(now,"##"))*h=0;
     if(ImGui::BeginCombo(es?"Capítulo":"Chapter",now)){for(int k=first[saga];k<first[saga+1];k++)if(ImGui::Selectable(title(k),k==part)){Port_SettingSave("bt2_part",k);Port_SettingsWrite();}ImGui::EndCombo();}}
    if(ImGui::Combo(es?"Nivel de la historia":"Story level",&level,lv,3)){Port_SettingSave("bt2_level",level);Port_SettingsWrite();}
+   ImGui::SetItemTooltip("%s",es?"La dificultad de los rivales de la historia. Manda sobre el Modo Muy Difícil.":"How well the rivals of the story play. It wins over the Very Hard mode.");
    if(ImGui::Checkbox(es?"Seguir con el capítulo siguiente al ganar":"Go on to the next chapter after a win",&go)){Port_SettingSave("bt2_go_on",go);Port_SettingsWrite();}
    {int v=SDL_clamp(Port_Setting("bt2_voice",0),0,2);const char*vn[3]={es?"Las del juego":"As the game",es?"Inglés":"English",es?"Japonés":"Japanese"};if(ImGui::Combo(es?"Voces de la historia":"Story voices",&v,vn,3)){Port_SettingSave("bt2_voice",v);Port_SettingsWrite();}}
    bool menu=Port_ModMenuActive()!=0;ImGui::BeginDisabled(!menu);if(ImGui::Button(es?"Jugar este capítulo":"Play this chapter"))sBt2Start.store(true);ImGui::EndDisabled();

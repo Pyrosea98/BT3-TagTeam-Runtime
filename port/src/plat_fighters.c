@@ -1502,6 +1502,10 @@ void Port_ExtraConsumedUpdate(void){
 
 /* ---- the pause menu's fusion list --------------------------------------------------------------------------- */
 
+void Port_UltimateRefused(int actor, int chara, int locked, int ki, int cost) { /* round 189 (btl_act_j.c) */
+    static int said;
+    if (said < 200) { said++; fprintf(stderr, "bt3: ultimate refused: actor%d chara %d, rival locked %d, ki %d, cost %d\n", actor, chara, locked, ki, cost); }
+}
 extern unsigned Port_GameBigAlloc(int size); /* port/src/plat_mem.c: the port's own arena */
 
 /* UTF-8 (the names as the select shows them) into the game's UTF-16 text. */
@@ -2354,6 +2358,11 @@ void Port_TextPatch(void *section, int line, const char *utf8) {
     }
     memcpy(&first, p + 4, 4);
     lines = first >> 2;
+    if (lines > 4096) { /* round 189: no table of lines: what follows would be read past the end of the block */
+        static int said;
+        if (said < 8) { said++; fprintf(stderr, "bt3: text patch: line %d: no table at %p (first %u)\n", line, section, first); }
+        return;
+    }
     if ((unsigned)(line + 1) >= lines) {
         return;
     }

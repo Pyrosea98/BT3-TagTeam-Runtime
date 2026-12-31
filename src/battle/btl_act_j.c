@@ -1185,6 +1185,16 @@ s32 BtlAct_CheckTechniqueInput(BtlActJChr *chr) {
     }
 #endif
     if (!BtlAct_CanUseTechnique(chr, slot)) {
+#ifdef PORT
+        {   /* round 189: why a player's ultimate does not come out, for the log */
+            extern void Port_UltimateRefused(int, int, int, int, int);
+            extern int Port_TargetHuman(int);
+            if (slot == 4 && BtlChar_TestFlag(chr, 6) && Port_TargetHuman(chr->player)) {
+                Port_UltimateRefused(chr->player, BtlMember_GetActive(chr)->chara, BtlChar_TestFlag(chr, 5),
+                                     *(s32 *)((u8 *)BtlMember_GetActiveGauge(chr) + 12), BtlSuper_GetKiCost(chr, slot));
+            }
+        }
+#endif
         return 0;
     }
     if (!BtlChar_IsFree(chr)) {

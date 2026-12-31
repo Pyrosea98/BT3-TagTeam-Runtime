@@ -226,7 +226,9 @@ static int ct_cheats(void){return Port_Setting("cpu_resource_cheats",1)!=0;}
 /* The AI work index is the roster index (ai->objId = side, BTLAI_SIDES = 16): every actor reads its own level,
    extras included (their level comes from Port_FightLevel or side 1, btl_ai_cond.c). */
 static int ct_level(int i){int l;if(i<0||i>=CT_N)return 13;l=BtlAiMgr_GetLevel(i);if(l<0)return 13;return l>29?29:l;}
-static int ct_md(int i){int m=Port_Setting("cpu_very_hard_mode",0);if(m>=2)return 1;if(m==1&&!(Port_ModesFight()!=2&&Port_Team(i)==Port_Team(0)))return 1;return ct_level(i)>=29;}
+/* Round 189: a rival of BT2's story plays at the level chosen for the story, whatever the Very Hard mode says. */
+extern int Bt2Story_Active(void) __attribute__((weak));
+static int ct_md(int i){int m=Port_Setting("cpu_very_hard_mode",0);if(m>0&&Bt2Story_Active&&Bt2Story_Active()&&Port_Team(i)!=Port_Team(0))m=0;if(m>=2)return 1;if(m==1&&!(Port_ModesFight()!=2&&Port_Team(i)==Port_Team(0)))return 1;return ct_level(i)>=29;}
 /* 0: Very Easy (<6), 1: Easy (6..12), 2: Normal (13..20), 3: Hard (21..28), 4: Very Hard / max difficulty. */
 static int ct_band(int i){int l;if(ct_md(i))return 4;l=ct_level(i);return l>=21?3:l>=13?2:l>=6?1:0;}
 extern int Port_TeamPlayBusy(int) __attribute__((weak)); /* round 131: mod_team_chase.inc */

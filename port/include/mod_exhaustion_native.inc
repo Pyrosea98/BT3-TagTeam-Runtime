@@ -3234,6 +3234,17 @@ void Port_FormExhaustionTick(void) {
             if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
             if (every > 0 && i == 0 && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) BtlAct_Request(chr, 0x108);
         }
+        {   /* Round 189 (the tests, BT3_ULT_GATE=1): fighter 0 in MAX POWER from frame 120 on: may it use its ultimate? */
+            static int gate = -1; extern char *getenv(const char *); extern s32 BtlAct_CanUseTechnique(BtlActJChr *, s32); extern void BtlChar_SetHeldFlag(BtlActJChr *, s32);
+            if (gate < 0) gate = getenv("BT3_ULT_GATE") != NULL;
+            if (gate && i == 0 && sBattleLogFrame >= 120) {
+                if (sBattleLogFrame == 120) { *(int *)((unsigned char *)g + 12) = ct_read(g, 16); BtlChar_SetHeldFlag(chr, 6); }
+                *(int *)((unsigned char *)g + 28) = 30000;
+                if (sBattleLogFrame % 30 == 15 && sBattleLogFrame < 600)
+                    fprintf(stderr, "bt3: ult gate: chara %d max power %d locked %d ki %d cost %d usable %d\n", cid, BtlChar_TestFlag(chr, 6),
+                            BtlChar_TestFlag(chr, 5), ct_read(g, 12), BtlSuper_GetKiCost(chr, 4), BtlAct_CanUseTechnique(chr, 4));
+            }
+        }
         r120_tick(i); /* round 120: Saitama / Shaggy, every frame (before the wear part, which skips when it is off) */
         r124_tick(i); /* round 124: the adaptation wheel */
         r125_tick(i); /* round 125: their life follows their power (as a transformation's does) */
@@ -3496,7 +3507,12 @@ void Port_FormExhaustionTick(void) {
                 sDrainFrame[i]++;
                 if ((sDrainFrame[i] % period) == 0) {
                     if (ki > 0) {
-                        ki -= step;
+                        /* Round 189: MAX POWER spends no ki (BtlMember_SpendKi), and an ultimate that costs the full bar
+                           (Goku SSJ3's Dragon Fist) was refused for the five points the form had just taken. It is
+                           entered with a full bar: what the form took since is given back. The stamina wears as ever. */
+                        int full = ct_read(g, 16);
+                        if (!BtlChar_TestFlag(chr, 6)) ki -= step;
+                        else if (ki < full && full - ki <= full / 50) ki = full;
                         if (ki < 0) ki = 0;
                         *(int*)((unsigned char*)g + 12) = ki;
                     }

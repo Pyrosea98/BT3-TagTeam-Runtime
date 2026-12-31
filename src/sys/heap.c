@@ -240,7 +240,12 @@ void Heap_Init(void) {
 }
 
 void *Heap_Alloc(s32 size, u32 align, s32 fromTail, s32 heap) {
+#ifdef PORT
+    extern int Port_HeapFullTest(int size); /* (the tests: as if a block this large did not fit) */
+    HeapBlock *block = Port_HeapFullTest(size) ? NULL : Heap_AllocBlock(size, align, fromTail, heap);
+#else
     HeapBlock *block = Heap_AllocBlock(size, align, fromTail, heap);
+#endif
     void *data = NULL;
 
     if (block != NULL) {
@@ -248,10 +253,13 @@ void *Heap_Alloc(s32 size, u32 align, s32 fromTail, s32 heap) {
     }
 #ifdef PORT
     else if (size > 0) {
-        /* PC build: the heap is the console's size, and a BT2 scene with a crowd does not fit in it */
+        /* PC build: the heap is the console's size, and a BT2 scene with a crowd does not fit in it. Round 189: nor
+           did a stage's preview after the character select (Ot_InitLayers wrote to address 0): any block that does
+           not fit comes from the port's own memory, which is part of every saved state too */
         extern unsigned Port_GameBigAlloc(int size);
-        extern s32 Bt2Story_Active(void);
-        if (Bt2Story_Active()) { data = (void *)Port_GameBigAlloc(size); }
+        extern void Port_HeapSpill(int size, int got);
+        data = (void *)Port_GameBigAlloc(size);
+        Port_HeapSpill(size, data != NULL);
     }
 #endif
     return data;

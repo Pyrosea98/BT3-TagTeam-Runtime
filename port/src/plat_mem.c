@@ -541,6 +541,17 @@ unsigned Port_GameBigAlloc(int size) {
 #endif
 }
 
+/* Round 189: the game's heap was full and the block came from here (heap.c): said a few times, for the log. */
+int Port_HeapFullTest(int size) { /* BT3_HEAP_FULL=<bytes>: blocks of that size and up do not fit in the game's heap */
+    static int from = -1;
+    if (from < 0) { const char *e = getenv("BT3_HEAP_FULL"); from = e != NULL ? atoi(e) : 0; }
+    return from > 0 && size >= from;
+}
+void Port_HeapSpill(int size, int got) {
+    static int said;
+    if (said < 20) { said++; fprintf(stderr, "bt3: heap full: %d bytes %s\n", size, got ? "taken from the port's memory" : "not available"); }
+}
+
 /* 1 if `addr` was such a block (it is given back); 0: it is the game heap's (Heap_Free goes on). */
 int Port_GameBigFree(unsigned addr) {
 #if PORT_LOW_REGION
