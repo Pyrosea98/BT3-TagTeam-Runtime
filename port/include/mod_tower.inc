@@ -1,15 +1,20 @@
-/* Round 180: the tower and the endless waves (tower_mode 1 / 2, F1 > Match). The player picks his team in the usual
+/* Round 180: the tower and the endless waves (main menu). The player picks his team in the usual
    select; the rivals are drawn for him, a little stronger on every floor, by the strength the auto battles use
    (health and power as this game loads them, the best form, the mechanic). After a win the next rivals are shown and
    the climb goes on; a defeat, or leaving, ends it. State of the climb: here; its result: headless.c. */
 #define TW_FLOORS 10
 typedef struct TwState{int on,mode,floor,mine,strength,fight,players,p620,p624,announced,seen[12];MsPick team[5];}TwState;
 static TwState sTw; /* (3, Royal Rumble, has no climb: rr_fill) */
+/* Round 188: the entry of the main menu the match comes from (1 tower, 2 waves, 3 Royal Rumble, 0 none of them); the
+   setting is left for the tests. */
+static int sTwPick;
+void Port_TowerPick(int mode){sTwPick=mode;}
+static int tw_mode(void){return sTwPick>0?sTwPick:getenv("BT3_TOWER_TEST")?Port_Setting("tower_mode",0):0;}
 int Port_TowerFloor(void){return sTw.on?sTw.floor:0;}
 int Port_TowerMode(void){return sTw.on?sTw.mode:0;}
 void Port_TowerEnd(void){sTw.on=0;}
 static int tw_allowed(const MsView *v){extern int Port_NetSession(void);
- int m=Port_Setting("tower_mode",0);return !sMsTourOutput&&(m==3?v->mode==2:v->mode==1&&MS_Teams(v)==2)&&!Port_ScenarioActive()&&!Port_StoryActive()&&!Port_NetSession()&&m>0;}
+ int m=tw_mode();return !sMsTourOutput&&(m==3?v->mode==2:v->mode==1&&MS_Teams(v)==2)&&!Port_ScenarioActive()&&!Port_StoryActive()&&!Port_NetSession()&&m>0;}
 /* Round 183: Royal Rumble (mod_rumble.inc): the players have picked: the others on the stage and all the entrants. */
 static int rr_fill(MsView *v){extern void Port_RumbleClear(void);extern int Port_RumbleAdd(int,int);extern void Port_TowerSeed(void);
  int i,j,n=0,s0=0,got,all=Port_Setting("rumble_entrants",20),tries,at=v->total;MsPick keep;
@@ -47,7 +52,7 @@ static int tw_start(MsView *v){int i,n=0;extern void Port_TowerSeed(void);
  for(i=0;i<v->total;i++)if(v->pick[i].team==0){if(v->pick[i].chara<0||n>=5)return 0;sTw.team[n++]=v->pick[i];}
  if(n<1)return 0;
  Port_TowerSeed();memset(sTw.seen,0,sizeof(sTw.seen));
- sTw.mine=n;sTw.mode=Port_Setting("tower_mode",0)==2?2:1;sTw.floor=1;sTw.fight=Port_ModesFight();sTw.players=Port_ModSelectPlayerCount();
+ sTw.mine=n;sTw.mode=tw_mode()==2?2:1;sTw.floor=1;sTw.fight=Port_ModesFight();sTw.players=Port_ModSelectPlayerCount();
  sTw.p620=*(int*)((char*)gProgress+0x620);sTw.p624=*(int*)((char*)gProgress+0x624);
  sTw.strength=tw_strength(v);sTw.on=1;
  if(!tw_fill(v)){sTw.on=0;return 0;}

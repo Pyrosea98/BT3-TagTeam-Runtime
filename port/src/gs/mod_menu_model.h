@@ -7,15 +7,21 @@
 #include "../../include/mod_story.h"
 #include "../../include/mod_achievements.h"
 struct ModMenuState { int page, cursor, pick; struct TTSetup tour; struct CoopSetup coop; };
-enum { MM_CLOSED, MM_ROOT, MM_PLAY, MM_PLAYERS, MM_SETTINGS, MM_CREDITS, MM_TOURSETUP, MM_COOPSETUP, MM_SCENARIOS, MM_CHALLENGES, MM_STORY, MM_ACHIEVEMENTS, MM_STORY_RESULT, MM_STORY_SAGAS, MM_SPECTATE, MM_ONLINE, MM_EXTRAS, MM_EVOLUTION, MM_ARCADE };
+enum { MM_CLOSED, MM_ROOT, MM_PLAY, MM_PLAYERS, MM_SETTINGS, MM_CREDITS, MM_TOURSETUP, MM_COOPSETUP, MM_SCENARIOS, MM_CHALLENGES, MM_STORY, MM_ACHIEVEMENTS, MM_STORY_RESULT, MM_STORY_SAGAS, MM_SPECTATE, MM_ONLINE, MM_EXTRAS, MM_EVOLUTION, MM_ARCADE, MM_BT2 };
 static int mm_count(int page) {
- return page==MM_ROOT?8:(page==MM_ONLINE||page==MM_EXTRAS||page==MM_EVOLUTION)?2:page==MM_ARCADE?6:page==MM_PLAY?12:page==MM_SPECTATE?2:page==MM_PLAYERS?3:page==MM_SETTINGS?14:page==MM_ACHIEVEMENTS?MA_COUNT:1;
+ return page==MM_ROOT?12:page==MM_BT2?207:(page==MM_ONLINE||page==MM_EXTRAS||page==MM_EVOLUTION)?2:page==MM_ARCADE?6:page==MM_PLAY?12:page==MM_SPECTATE?2:page==MM_PLAYERS?3:page==MM_SETTINGS?14:page==MM_ACHIEVEMENTS?MA_COUNT:1;
 }
-static int mm_root_id(int index){return index>=3?index+1:index;}
+/* Round 188: 9 BT2's story, 10 the tower, 11 the waves, 12 Royal Rumble; launched, those three are "pick" 21 to 23. */
+static int mm_root_id(int index){static const unsigned char id[12]={0,9,10,11,12,1,2,4,5,6,7,8};return index>=0&&index<12?id[index]:0;}
+/* BT2's story: the first chapter of each of its 25 sagas. Saga 23 is empty on the disc. */
+static const short mmBt2First[26]={0,17,20,23,26,46,49,54,61,64,88,93,100,103,111,132,138,149,156,161,167,173,182,191,198,207};
+static int mm_bt2_saga(int part){int s=0;while(s<24&&part>=mmBt2First[s+1])s++;return s;}
+static int mm_bt2_chapter(int part,int step){do part=(part+step+207)%207;while(mm_bt2_saga(part)==23);return part;}
+static int mm_bt2_jump(int part,int step){int s=mm_bt2_saga(part);do s=(s+step+25)%25;while(s==23);return mmBt2First[s];}
 static int mm_columns(int page){return page==MM_PLAY||page==MM_ROOT?3:2;}
 /* result: 1..3 launch mode; 10 close; 20..29 settings; 30 native tournament.
    players: Team/Training 1, Co-op 2..4, FFA 1..4 (FFA single default here). */
-static void mm_resume(struct ModMenuState *s,int pick){s->page=MM_PLAY;s->cursor=pick>=0&&pick<mm_count(MM_PLAY)?pick:0;s->pick=0;if(pick==7){s->page=MM_STORY;s->cursor=0;}if(pick==9){s->page=MM_SPECTATE;s->cursor=0;}}
+static void mm_resume(struct ModMenuState *s,int pick){if(pick>=20&&pick<=23){s->page=pick==20?MM_BT2:MM_ROOT;s->cursor=pick==20?0:pick-19;s->pick=0;return;}s->page=MM_PLAY;s->cursor=pick>=0&&pick<mm_count(MM_PLAY)?pick:0;s->pick=0;if(pick==7){s->page=MM_STORY;s->cursor=0;}if(pick==9){s->page=MM_SPECTATE;s->cursor=0;}}
 static int mm_step(struct ModMenuState *s,unsigned pressed,unsigned repeat,int *players,int *sound) {
  int move=0; *sound=-1;
  /* The custom frontend is the main menu, not a dismissible overlay. */
@@ -23,6 +29,14 @@ static int mm_step(struct ModMenuState *s,unsigned pressed,unsigned repeat,int *
  if(s->page==MM_ARCADE&&(pressed&(0x400|0x100))){s->page=MM_PLAY;s->cursor=11;*sound=2;return 0;}
  if(s->page==MM_ARCADE&&(pressed&0x200)){*sound=1;return 220+s->cursor;}
  if(s->page==MM_ROOT&&(pressed&(0x400|0x100))){*sound=2;return 0;}
+ if(s->page==MM_BT2){ /* cursor = chapter, pick = level */
+  if(pressed&(0x400|0x100)){s->page=MM_ROOT;s->cursor=1;s->pick=0;*sound=2;return 0;}
+  if(pressed&0x800){s->pick=(s->pick+1)%3;*sound=0;return 0;}
+  if(repeat&12){s->cursor=mm_bt2_chapter(s->cursor,repeat&4?1:-1);*sound=0;}
+  else if(repeat&3){s->cursor=mm_bt2_jump(s->cursor,repeat&2?1:-1);*sound=0;}
+  else if(pressed&0x200){*sound=1;return 240;}
+  return 0;
+ }
  if(s->page==MM_SPECTATE){
   if(pressed&0x2000){s->page=MM_CLOSED;*sound=2;return 10;}
   if(pressed&(0x400|0x100)){s->page=MM_PLAY;s->cursor=9;*sound=2;return 0;}
@@ -97,6 +111,7 @@ static int mm_step(struct ModMenuState *s,unsigned pressed,unsigned repeat,int *
  if(pressed&0x2000){s->page=0;*sound=2;return 10;}
  if(pressed&(0x400|0x100)) {
   if(s->page==MM_ROOT){s->page=0;*sound=2;return 10;}
+  if(s->page==MM_PLAYERS&&s->pick==23){s->page=MM_ROOT;s->cursor=4;s->pick=0;*sound=2;return 0;}
   s->page=s->page==MM_PLAYERS?MM_PLAY:MM_ROOT;s->cursor=0;*sound=2;return 0;
  }
  if(repeat&8)move=-mm_columns(s->page);else if(repeat&4)move=mm_columns(s->page);else if(repeat&1)move=-1;else if(repeat&2)move=1;
@@ -115,6 +130,9 @@ static int mm_step(struct ModMenuState *s,unsigned pressed,unsigned repeat,int *
   case 6:s->page=MM_EXTRAS;s->cursor=0;break;
   case 7:s->page=MM_CREDITS;s->cursor=0;break;
   case 8:return 210; /* deliberate return to title */
+  case 9:s->page=MM_BT2;s->cursor=0;break;
+  case 10:case 11:s->pick=mm_root_id(s->cursor)+11;*players=1;return 1;
+  case 12:s->pick=23;s->page=MM_PLAYERS;s->cursor=0;break;
   }
  } else if(s->page==MM_ONLINE){return s->cursor?205:203;
  } else if(s->page==MM_EXTRAS){return s->cursor?206:204;
@@ -133,7 +151,7 @@ static int mm_step(struct ModMenuState *s,unsigned pressed,unsigned repeat,int *
   *players=s->cursor+1;return 2;
  }
  else if(s->page==MM_SETTINGS)return 100+s->cursor;
- else {s->page=MM_ROOT;s->cursor=2;*sound=2;}
+ else {s->page=MM_ROOT;s->cursor=10;*sound=2;}
  return 0;
 }
 #endif

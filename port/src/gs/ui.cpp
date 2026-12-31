@@ -2571,6 +2571,9 @@ extern "C" int Port_ModMenuActive(void);
 static std::atomic<bool> sBt2Start{false}; /* round 184: "play this chapter" (mod_menu_ui.inc takes it) */
 /* Looked up once each: the settings window asks every picture. */
 static bool bt2_has_saga(int saga,int file){static signed char had[25];if(!had[saga])had[saga]=Port_Bt2HasFile(file)?1:-1;return had[saga]>0;}
+#include "mod_menu_model.h"
+static const char*const kBt2SagaEs[]={"Saga Saiyan","Turles","Lord Slug","Bardock","Freezer","Garlic Jr.","Cooler","El regreso de Cooler","El futuro de Trunks y Gohan","Androides y Célula","Androide 13","Broly","El regreso de Trunks","Bojack","Majin Buu","Broly, segunda venida","Janemba","Hirudegarn","Baby","Super 17","Omega Shenron","¿Y si...? Goku y Raditz","¿Y si...? Zarbon","¿Y si...? Yamcha","¿Y si...? Goku y Vegeta"};
+static const char*const kBt2SagaEn[]={"Saiyan saga","Turles","Lord Slug","Bardock","Frieza","Garlic Jr.","Cooler","Cooler's return","Future Trunks and Gohan","Androids and Cell","Android 13","Broly","Trunks' return","Bojack","Majin Buu","Broly's second coming","Janemba","Hirudegarn","Baby","Super 17","Omega Shenron","What if: Goku and Raditz","What if: Zarbon","What if: Yamcha","What if: Goku and Vegeta"};
 static void mod_battle_rules_settings() {
     const bool es = Port_Setting("mod_language", 1) == 1;
     /* Round 31b: the quick transformation, at the top of Battle rules (it was under CPU / Training) */
@@ -2580,16 +2583,12 @@ static void mod_battle_rules_settings() {
   if(ImGui::Combo(mod_l10n("Quick transformation"),&qt,qm,3)){Port_SettingSave("transform_quick",qt);Port_SettingsWrite();}
   ImGui::SetItemTooltip("%s",mod_l10n("Transform without stopping the fight: no camera close-up and nobody frozen, a moment with the form's aura and light. Automatic: dropping a form, the Kaioken, muscle power-ups, the veterans' Super Saiyajin and any form already shown in the fight (the first time keeps its animation). Always: every one except giants, Great Apes, fusions and absorptions. Never online or in replays."));}
     /* Round 180: the tower and the waves (port/include/mod_tower.inc) */
- {int tm=Port_Setting("tower_mode",0);const char*tn[4]={es?"Apagado":"Off",es?"Torre (10 pisos)":"Tower (10 floors)",es?"Oleadas sin fin":"Endless waves","Royal Rumble"};
-  if(tm<0||tm>3)tm=0;ImGui::SeparatorText(es?"Torre, oleadas y Royal Rumble":"Tower, waves and Royal Rumble");
-  if(ImGui::Combo(es?"Modo de la próxima partida":"Mode of the next match",&tm,tn,4)){Port_SettingSave("tower_mode",tm);Port_SettingsWrite();}
-  ImGui::SetItemTooltip("%s",es?"Elige solo a tu equipo en Combate por equipos (dos equipos): los rivales los pone el juego, cada vez más fuertes según la vida y el poder de los tuyos.\nTorre: 10 pisos, con un jefe en el 5 y otro en el 10. Oleadas: sin fin, cada vez con más rivales, y un jefe cada cinco.\nAl ganar se enseña a los siguientes rivales; si pierdes o te vas, se acaba.\nRoyal Rumble: en Todos contra todos elige solo a tu luchador; cada rival que cae es relevado al momento por otro hasta que se acaban.":"Pick only your own team in Team Battle (two teams): the game brings the rivals, stronger each time, by your fighters' health and power.\nTower: 10 floors, with a boss on the 5th and the 10th. Waves: endless, with more rivals each time and a boss every five.\nAfter a win the next rivals are shown; a defeat, or leaving, ends it.\nRoyal Rumble: in Free-for-All pick only your fighter; every rival who falls is relieved on the spot until none are left.");
-  if(tm==3){int rn=Port_Setting("rumble_entrants",20);if(ImGui::SliderInt(es?"Participantes":"Entrants",&rn,8,30))Port_SettingSave("rumble_entrants",rn);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
+ {ImGui::SeparatorText(es?"Torre, oleadas y Royal Rumble":"Tower, waves and Royal Rumble");
+  ImGui::TextWrapped("%s",es?"Se eligen en el menú principal.":"They are in the main menu.");
+  {int rn=Port_Setting("rumble_entrants",20);if(ImGui::SliderInt(es?"Participantes del Royal Rumble":"Entrants of the Royal Rumble",&rn,8,30))Port_SettingSave("rumble_entrants",rn);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
   ImGui::Text(es?"Récords: torre, piso %d; oleadas, %d":"Best: tower, floor %d; waves, %d",Port_Setting("tower_best",0),Port_Setting("waves_best",0));}
     /* Round 184: BT2's story (src/battle/bt2_story.c); its scenes come from the player's own disc */
- {static const short first[]={0,17,20,23,26,46,49,54,61,64,88,93,100,103,111,132,138,149,156,161,167,173,182,191,198,207};
-  static const char*const sagaEs[]={"Saga Saiyan","Turles","Lord Slug","Bardock","Freezer","Garlic Jr.","Cooler","El regreso de Cooler","El futuro de Trunks y Gohan","Androides y Célula","Androide 13","Broly","El regreso de Trunks","Bojack","Majin Buu","Broly, segunda venida","Janemba","Hirudegarn","Baby","Super 17","Omega Shenron","¿Y si...? Goku y Raditz","¿Y si...? Zarbon","¿Y si...? Yamcha","¿Y si...? Goku y Vegeta"};
-  static const char*const sagaEn[]={"Saiyan saga","Turles","Lord Slug","Bardock","Frieza","Garlic Jr.","Cooler","Cooler's return","Future Trunks and Gohan","Androids and Cell","Android 13","Broly","Trunks' return","Bojack","Majin Buu","Broly's second coming","Janemba","Hirudegarn","Baby","Super 17","Omega Shenron","What if: Goku and Raditz","What if: Zarbon","What if: Yamcha","What if: Goku and Vegeta"};
+ {const short*first=mmBt2First;const char*const*sagaEs=kBt2SagaEs,*const*sagaEn=kBt2SagaEn;
   static int have=-1;if(have<0)have=Port_Bt2HasFile(34);
   ImGui::SeparatorText(es?"Historia de Budokai Tenkaichi 2":"Budokai Tenkaichi 2 story");
   if(!have)ImGui::TextWrapped("%s",es?"No están los datos: se preparan desde tu propio disco de BT2 con port/tools/bt2.":"Its data is not here: port/tools/bt2 prepares it from your own BT2 disc.");
@@ -2605,7 +2604,7 @@ static void mod_battle_rules_settings() {
    if(ImGui::Checkbox(es?"Seguir con el capítulo siguiente al ganar":"Go on to the next chapter after a win",&go)){Port_SettingSave("bt2_go_on",go);Port_SettingsWrite();}
    {int v=SDL_clamp(Port_Setting("bt2_voice",0),0,2);const char*vn[3]={es?"Las del juego":"As the game",es?"Inglés":"English",es?"Japonés":"Japanese"};if(ImGui::Combo(es?"Voces de la historia":"Story voices",&v,vn,3)){Port_SettingSave("bt2_voice",v);Port_SettingsWrite();}}
    bool menu=Port_ModMenuActive()!=0;ImGui::BeginDisabled(!menu);if(ImGui::Button(es?"Jugar este capítulo":"Play this chapter"))sBt2Start.store(true);ImGui::EndDisabled();
-   if(!menu)ImGui::TextWrapped("%s",es?"Se empieza desde el menú principal.":"It starts from the main menu.");
+   if(!menu)ImGui::TextWrapped("%s",es?"Está también en el menú principal, y se empieza desde allí.":"It is in the main menu too, and starts from there.");
    else ImGui::SetItemTooltip("%s",es?"Escena, combate y escena, como en BT2. Los luchadores usan la vida y el poder de este juego; la diferencia se suaviza para que ningún combate de la historia sea imposible.":"Scene, fight and scene, as in BT2. The fighters use this game's health and powers; the gap is softened so that no fight of the story is impossible.");}}
     /* Round 33: auto battles (port/src/headless.c) */
  {bool on=Port_Setting("auto_battles",0)!=0;int n=Port_Setting("auto_battles_count",0);

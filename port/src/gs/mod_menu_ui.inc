@@ -77,10 +77,13 @@ static const char *bardock_caption(int line,bool es){
  }
 }
 extern "C" int Port_ModMenuActive(void){return (sModMenuView.load(std::memory_order_acquire)&255)!=0;}
+static void mod_bt2_page_open(){int part=SDL_clamp(Port_Setting("bt2_part",0),0,206);if(mm_bt2_saga(part)==23)part=mmBt2First[24];
+ sModMenuGame.cursor=part;sModMenuGame.pick=SDL_clamp(Port_Setting("bt2_level",0),0,2);}
 extern "C" void Port_ModMenuReset(void){sModMenuLaunching=0;sModMenuGame={0,0,0};sModMenuView.store(0,std::memory_order_release);sModMenuSettings.store(-1);sAchievementPick.store(-1);sAchievementBack.store(false);}
+extern "C" void Port_TowerPick(int);
 extern "C" int Port_ModMenuStep(unsigned pressed,unsigned repeat,int *players,int *sound){
  if(sModMenuLaunching)return -1;
- if(sBt2Start.exchange(false)){*sound=1;sModMenuLaunching=1;return 240;} /* round 184: BT2's story, from the settings window */
+ if(sBt2Start.exchange(false)){*sound=1;sModResumePlay=20;sModMenuLaunching=1;return 240;} /* round 184: BT2's story, from the settings window */
  int click=sHomeClick.exchange(-1,std::memory_order_acq_rel);if(sModMenuGame.page==MM_ROOT&&sMainBallMask.load(std::memory_order_acquire)==127&&((pressed&0x80000)||click==0x1ff)){*sound=1;sModMenuLaunching=1;return 202;}if(click>=0&&(click>>8)==sModMenuGame.page&&(click&255)<mm_count(sModMenuGame.page)){sModMenuGame.cursor=click&255;pressed|=0x200;}
  if(sModMenuGame.page==MM_STORY_RESULT&&sStoryNewSaga.load()==1&&!sStoryFarewellDone.load()){*sound=-1;return -1;}
  if(sModStoryChain>=0){int next=sModStoryChain;sModStoryChain=-1; /* a scene-only interlude follows: no menu in between */
@@ -91,6 +94,7 @@ extern "C" int Port_ModMenuStep(unsigned pressed,unsigned repeat,int *players,in
   if(sAchievementBack.exchange(false,std::memory_order_acq_rel))pressed|=0x100;
  }
  int from=sModMenuGame.page==MM_SPECTATE?9:(sModMenuGame.page==MM_PLAYERS||sModMenuGame.page==MM_COOPSETUP)?sModMenuGame.pick:sModMenuGame.cursor;
+ Port_TowerPick(0);
  int storyPage=sModMenuGame.page==MM_STORY;
  int previousPage=sModMenuGame.page;
  int r=mm_step(&sModMenuGame,pressed,repeat,players,sound);
@@ -100,6 +104,14 @@ extern "C" int Port_ModMenuStep(unsigned pressed,unsigned repeat,int *players,in
  if(sModMenuGame.page==MM_STORY&&previousPage!=MM_STORY)sModMenuGame.pick=SDL_clamp(Port_Setting("story_difficulty",1),0,2);
  if(sModMenuGame.page==MM_STORY)sStoryDifficulty.store(sModMenuGame.pick);
  if(storyPage&&sModMenuGame.page!=MM_STORY&&sModMenuGame.page!=MM_STORY_RESULT&&sModMenuGame.page!=MM_STORY_SAGAS&&r!=41)Port_StoryAcknowledge();
+ /* Round 188: BT2's story, the tower, the waves and Royal Rumble, from the main menu itself */
+ if(sModMenuGame.page==MM_BT2&&previousPage!=MM_BT2)mod_bt2_page_open();
+ if(r==240){
+  if(!bt2_has_saga(mm_bt2_saga(sModMenuGame.cursor),34+3*mmBt2First[mm_bt2_saga(sModMenuGame.cursor)])){*sound=2;r=0;}
+  else{Port_SettingSave("bt2_part",sModMenuGame.cursor);Port_SettingSave("bt2_level",sModMenuGame.pick);Port_SettingsWrite();Port_ScenarioClear();Port_CoopReset();sModResumePlay=20;}
+ }
+ if(previousPage==MM_ROOT&&r==1)from=sModMenuGame.pick;
+ if(r>=1&&r<=3&&from>=21&&from<=23)Port_TowerPick(from-20);
  if(r==44){Port_SettingSave("story_density_full",Port_Setting("story_density_full",0)==1?0:1);r=0;}
  if(r==45||r==46){if(r==45&&!Port_StoryHasCheckpoint()){*sound=2;r=0;}else{if(r==46)Port_StoryRestartCheckpoint();else Port_StoryRequestCheckpoint();r=41;}}
  if(r==41&&!mod_story_unlocked(sModMenuGame.cursor)){*sound=2;r=0;} /* clear the previous chapter first */
@@ -141,13 +153,13 @@ extern "C" void Port_ModMenuReturnFromStory(void){sModResumePlay=7;}
 extern "C" void Port_ModMenuEnterMain(void){
  Port_TagTourCancel();
  Port_ModMenuReset();
- if(sModResumePlay>=0){mm_resume(&sModMenuGame,sModResumePlay);sModResumePlay=-1;if(sModMenuGame.page==MM_STORY){int ch=0,z;
+ if(sModResumePlay>=0){mm_resume(&sModMenuGame,sModResumePlay);sModResumePlay=-1;if(sModMenuGame.page==MM_BT2)mod_bt2_page_open();if(sModMenuGame.page==MM_STORY){int ch=0,z;
    if(Port_StoryLastOutcome(&ch,&z)!=ST_NONE&&ST_Interlude(ch)){ /* back from an interlude: the next one, or the story list */
     int next=stInterludeNext[ch];Port_StoryAcknowledge();if(next>=0)sModStoryChain=next;ch=ST_INTERLUDE_RETURN;}
    else if(Port_StoryLastOutcome(&ch,&z)!=ST_NONE){
     if(ch==4&&getenv("BT3_STORY_REVIEW_CHAIN")){Port_StoryAcknowledge();sModStoryChain=17;}else sModMenuGame.page=MM_STORY_RESULT;
    }sModMenuGame.cursor=SDL_clamp(ch,0,ST_COUNT-1);sModMenuGame.pick=SDL_clamp(Port_Setting("story_difficulty",1),0,2);sStoryDifficulty.store(sModMenuGame.pick);mod_story_publish();}
-  sModMenuView.store((unsigned)sModMenuGame.page|((unsigned)sModMenuGame.cursor<<8),std::memory_order_release);}
+  sModMenuView.store((unsigned)sModMenuGame.page|((unsigned)sModMenuGame.cursor<<8)|((unsigned)sModMenuGame.pick<<16),std::memory_order_release);}
  else {sModMenuGame.page=MM_ROOT;sModMenuGame.cursor=0;sModMenuView.store(MM_ROOT,std::memory_order_release);}
 }
 static SDL_GPUTexture *sModNav,*sModNimbus,*sModCategory,*sModSections,*sModPlayers[4];static bool sModArtTried;
@@ -196,7 +208,7 @@ static void mod_menu_draw(){
  if(page==MM_ACHIEVEMENTS){achievement_gallery(cursor);return;}
  if(!sModArtTried){sModArtTried=true;sModNimbus=mod_menu_art("menu-nimbus");for(int n=0;n<4;n++){char name[40];snprintf(name,sizeof(name),"menu-player-%d",n+1);sModPlayers[n]=mod_menu_art(name);}}
  bool es=Port_Setting("mod_language",1)==1;
- static const char *root[2][9]={{"Play","Evolution Z","Character Reference","Dragon Balls","Settings","Online","Challenges & Records","Credits","Return to title"},{"Jugar","Evolución Z","Personajes","Esferas del dragón","Ajustes","En línea","Desafíos y registros","Créditos","Volver al título"}};
+ static const char *root[2][13]={{"Play","Evolution Z","Character Reference","Dragon Balls","Settings","Online","Challenges & Records","Credits","Return to title","BT2 Story","Tower","Endless Waves","Royal Rumble"},{"Jugar","Evolución Z","Personajes","Esferas del dragón","Ajustes","En línea","Desafíos y registros","Créditos","Volver al título","Historia de BT2","Torre","Oleadas sin fin","Royal Rumble"}};
  static const char *arcade[2][6]={{"Ki Charge","Fusion Dance","Metal Cooler","Catch Bubbles","Tien’s Copies","Trunks’ Cut"},{"Carga de Ki","Danza de fusión","Metal Cooler","Atrapa a Bubbles","Las copias de Tenshinhan","El corte de Trunks"}};
  static const char *play[2][12]={{"Team Battle","Co-op Battle","Free-for-All","Training","Tag Team Tournament","Scenarios","Co-op Training","Dragon History","Achievements","Spectate","Battle configuration","Minigames"},{"Batalla en equipo","Batalla cooperativa","Todos contra todos","Entrenamiento","Torneo Tag Team","Escenarios","Entrenamiento cooperativo","Historia Drag\303\263n","Logros","Observar","Configurar combate","Minijuegos"}};
  static const char *spectate[2][2]={{"COM Team Battle","COM Free-for-All"},{"Batalla en equipo COM","Todos contra todos COM"}};
@@ -230,7 +242,7 @@ static void mod_menu_draw(){
  }
  char ballLabel[96];snprintf(ballLabel,sizeof(ballLabel),complete?(es?"Invocar a Shenlong":"Invoke Shenron"):(es?"Esferas del dragón  %d / 7":"Dragon Balls  %d / 7"),owned);text(ballLabel,crownX,67*k,complete?15:12,complete?IM_COL32(255,224,101,(int)(190+65*pulse)):IM_COL32(232,211,171,230),crownW-30*k);
  if(complete){const ModPadHint hint[]={{MP_R3,""}};mod_pad_hints(dl,ImVec2(right-29*k,65*k),29*k,k,hint,1,15);if(page==MM_ROOT&&!sOpen&&ImGui::IsMouseClicked(0)&&ImGui::IsMouseHoveringRect(ImVec2(crownX,10*k),ImVec2(right,92*k)))sHomeClick.store(0x1ff);}
- const char *title=page==MM_ARCADE?(es?"Minijuegos":"Minigames"):(page==MM_SCENARIOS||page==MM_CHALLENGES)?(es?"Escenarios":"Scenarios"):page==MM_ROOT?(es?"Menú principal":"Main Menu"):page==MM_PLAY?(es?"Jugar":"Play"):page==MM_EVOLUTION?(es?"Evolución Z":"Evolution Z"):page==MM_ONLINE?(es?"En línea":"Online"):page==MM_EXTRAS?(es?"Desafíos y registros":"Challenges & records"):page==MM_SPECTATE?(es?"Observar":"Spectate"):page==MM_COOPSETUP?(es?"Equipos de jugadores":"Player teams"):page==MM_PLAYERS?(es?"Jugadores":"Players"):page==MM_SETTINGS?(es?"Ajustes":"Settings"):page==MM_TOURSETUP?(es?"Torneo Tag Team":"Tag Team Tournament"):(es?"Acerca de / Créditos":"About / Credits");
+ const char *title=page==MM_BT2?(es?"Historia de Budokai Tenkaichi 2":"Budokai Tenkaichi 2 story"):page==MM_ARCADE?(es?"Minijuegos":"Minigames"):(page==MM_SCENARIOS||page==MM_CHALLENGES)?(es?"Escenarios":"Scenarios"):page==MM_ROOT?(es?"Menú principal":"Main Menu"):page==MM_PLAY?(es?"Jugar":"Play"):page==MM_EVOLUTION?(es?"Evolución Z":"Evolution Z"):page==MM_ONLINE?(es?"En línea":"Online"):page==MM_EXTRAS?(es?"Desafíos y registros":"Challenges & records"):page==MM_SPECTATE?(es?"Observar":"Spectate"):page==MM_COOPSETUP?(es?"Equipos de jugadores":"Player teams"):page==MM_PLAYERS?(es?"Jugadores":"Players"):page==MM_SETTINGS?(es?"Ajustes":"Settings"):page==MM_TOURSETUP?(es?"Torneo Tag Team":"Tag Team Tournament"):(es?"Acerca de / Créditos":"About / Credits");
  text(title,left,76*k,23,esencia?IM_COL32(242,193,113,255):IM_COL32(255,182,55,255),content);dl->AddLine(ImVec2(left,105*k),ImVec2(left+content,105*k),esencia?IM_COL32(203,153,82,170):IM_COL32(249,197,71,210),1.2f*k);
  int count=page==MM_PLAYERS?((pick==1||pick==6)?3:4):mm_count(page);
 
@@ -262,6 +274,27 @@ static void mod_menu_draw(){
    ImU32 color=row==cursor?IM_COL32(255,220,80,255):IM_COL32(255,255,255,255);
    text(n==8&&individual?(es?"Elegir luchador":"Choose fighter"):labels[es][n],left+8*k,y,15,color,content*.48f);text(value,left+content*.52f,y,15,color,content*.46f);
   }
+ }else if(page==MM_BT2){ /* round 188 */
+  const int saga=mm_bt2_saga(cursor),lo=mmBt2First[saga],n=mmBt2First[saga+1]-lo,at=cursor-lo;int won=0;char line[128];
+  const bool have=bt2_has_saga(saga,34+3*lo);
+  const ImU32 gold=IM_COL32(255,220,80,255),white=IM_COL32(255,255,255,255),dim=IM_COL32(214,200,178,255);
+  static const char*const level[2][3]={{"Normal","Hard","Very hard"},{"Normal","Difícil","Muy difícil"}};
+  for(int i=0;i<n;i++)won+=Port_Bt2PartDone(lo+i)!=0;
+  if(esencia)esencia_menu_card(dl,left,112*k,content,250*k,k,false);
+  snprintf(line,sizeof(line),"<  %s  >",es?kBt2SagaEs[saga]:kBt2SagaEn[saga]);text(line,left+12*k,119*k,19,gold,content*.62f);
+  snprintf(line,sizeof(line),es?"Superados %d de %d":"Cleared %d of %d",won,n);text(line,left+content*.68f,117*k,12,dim,content*.30f);
+  snprintf(line,sizeof(line),es?"Nivel: %s":"Level: %s",level[es][pick<3?pick:0]);text(line,left+content*.68f,132*k,12,dim,content*.30f);
+  if(!have)text(es?"No están los datos: se preparan desde tu disco de BT2 (port/tools/bt2/build.py).":"Its data is not here: prepare it from your BT2 disc (port/tools/bt2/build.py).",left+12*k,170*k,14,white,content-24*k);
+  else{
+   const int shown=ImMin(n,8),top=SDL_clamp(at-shown/2,0,n-shown);
+   for(int i=0;i<shown;i++){int c=lo+top+i;float y=(156+25*i)*k;const bool on=c==cursor;const char*name=Port_Bt2PartName(c);int done=Port_Bt2PartDone(c);
+    if(!sOpen&&!sQuit&&ImGui::IsMouseClicked(ImGuiMouseButton_Left)&&ImGui::IsMouseHoveringRect(ImVec2(left,y-3*k),ImVec2(left+content,y+21*k),false))sHomeClick.store((page<<8)|c,std::memory_order_release);
+    if(on){dl->AddRectFilled(ImVec2(left+6*k,y-3*k),ImVec2(left+content-6*k,y+21*k),IM_COL32(255,208,73,34),4*k);dl->AddLine(ImVec2(left+6*k,y+21*k),ImVec2(left+content-6*k,y+21*k),IM_COL32(255,218,77,240),1.5f*k);}
+    snprintf(line,sizeof(line),"%d. %s",top+i+1,name&&*name?name:(es?"Capítulo":"Chapter"));text(line,left+14*k,y,15,on?gold:white,content*.70f);
+    if(done){snprintf(line,sizeof(line),es?"Superado: %s":"Cleared: %s",level[es][SDL_clamp(done-1,0,2)]);text(line,left+content*.75f,y+2*k,11,dim,content*.22f);}
+   }
+   if(n>shown){float a=156*k,b=(156+25*shown-4)*k,h=(b-a)*shown/n,y=a+(b-a-h)*top/(n-shown);dl->AddRectFilled(ImVec2(left+content-4*k,a),ImVec2(left+content-2*k,b),IM_COL32(120,96,66,150));dl->AddRectFilled(ImVec2(left+content-4*k,y),ImVec2(left+content-2*k,y+h),gold);}
+  }
  }else if(page==MM_CREDITS){
   text("Tag Team Mod - Real Power Scale",left+12*k,142*k,20,IM_COL32(255,235,204,255),content-24*k);
   for(int i=0;i<3;i++){
@@ -285,7 +318,7 @@ static void mod_menu_draw(){
    else if(selected){dl->AddRectFilled(ImVec2(x,y),ImVec2(x+w,y+h),IM_COL32(255,208,73,22),4*k);dl->AddLine(ImVec2(x,y+h-3*k),ImVec2(x+w,y+h-3*k),IM_COL32(255,218,77,240),1.7f*k);}
    float bob=selected&&!esencia?(float)SDL_sin(SDL_GetTicks()*.004)*2*k:0;
    int symbol=MI_PLAY;
-   if(page==MM_ROOT){static const int ids[]={MI_PLAY,MI_FUSION,MI_EXTRAS,MI_PLAY,MI_SYSTEM,MI_CONTROLS,MI_TROPHY,MI_CREDITS,MI_RETURN};symbol=ids[mm_root_id(i)];}
+   if(page==MM_ROOT){static const int ids[]={MI_PLAY,MI_FUSION,MI_EXTRAS,MI_PLAY,MI_SYSTEM,MI_CONTROLS,MI_TROPHY,MI_CREDITS,MI_RETURN,MI_DRAGON_HISTORY,MI_TROPHY,MI_STRUGGLES,MI_FFA};symbol=ids[mm_root_id(i)];}
    else if(page==MM_PLAY){static const int ids[]={MI_TEAM,MI_COOP,MI_FFA,MI_TRAINING,MI_TROPHY,MI_STORY,MI_TRAINING,MI_DRAGON_HISTORY,MI_ACHIEVEMENTS,MI_FFA,MI_SYSTEM,MI_PLAY};symbol=ids[i];}
    else if(page==MM_EVOLUTION)symbol=i?MI_EXTRAS:MI_FUSION;
    else if(page==MM_SPECTATE)symbol=i?MI_FFA:MI_TEAM;
@@ -308,7 +341,12 @@ static void mod_menu_draw(){
   dl->AddRectFilled(ImVec2(0,banner),ImVec2(size.x,426*k),IM_COL32(120,68,27,145));
   dl->AddLine(ImVec2(margin,banner),ImVec2(right,banner),IM_COL32(246,191,57,230),k);
  }
- const char *description=page==MM_ARCADE?(es?"Modo libre · START para volver":"Free play · START to return"):(page==MM_SCENARIOS||page==MM_CHALLENGES)?(es?"Elige tu batalla y descubre qué hace falta para conquistar su trofeo.":"Choose your battle and discover what it takes to claim its trophy."):page==MM_COOPSETUP?(es?"Izquierda/derecha: equipo. Cada jugador elige su luchador; el líder elige los CPU.":"Left/right: team. Each player picks their fighter; the team leader picks CPU partners."):page==MM_TOURSETUP?(sTourSetupView[8].load()?(es?"Demasiados jugadores en un equipo. Aumenta su tamaño o sepáralos.":"Too many players on one team. Increase team size or split the players."):(es?"Arriba/abajo: opción. Izquierda/derecha: cambiar. Cada jugador elige su luchador.":"Up/down: option. Left/right: change. Each player drafts their own fighter.")):page==MM_ROOT?(es?"Tu próxima aventura comienza aquí.":"Your next adventure starts here."):page==MM_EVOLUTION?(es?"Prepara tus conjuntos de Potaras o visita la tienda.":"Prepare your Potara presets or visit the shop."):page==MM_PLAY?playHelp[es][cursor]:page==MM_SPECTATE?(es?"Elige los equipos y observa. Todos los luchadores serán controlados por la CPU.":"Choose the fighters and watch. Every fighter is controlled by the CPU."):page==MM_SETTINGS?(es?"Configura esta categoría y guarda tus ajustes.":"Configure this category and save your settings."):page==MM_PLAYERS?(es?"Elige cuántos jugadores humanos participan.":"Choose how many human players participate."):(es?"Se conservan los créditos originales al iniciar el juego.":"Original creator credits remain in the full startup sequence.");
+ char modeLine[200];const int entry=page==MM_ROOT?mm_root_id(cursor):0;
+ if(entry==10)snprintf(modeLine,sizeof(modeLine),es?"Elige tu equipo y sube 10 pisos, con jefes en el 5 y el 10. Récord: piso %d.":"Pick your team and climb 10 floors, bosses on the 5th and 10th. Best: floor %d.",Port_Setting("tower_best",0));
+ else if(entry==11)snprintf(modeLine,sizeof(modeLine),es?"Rivales cada vez más fuertes y más numerosos, hasta que caigas. Récord: oleada %d.":"More and stronger rivals each time, until you fall. Best: wave %d.",Port_Setting("waves_best",0));
+ else if(entry==12)snprintf(modeLine,sizeof(modeLine),es?"Todos contra todos: a cada rival que cae lo releva otro. Participantes: %d.":"Free-for-all: every rival who falls is relieved by another. Entrants: %d.",Port_Setting("rumble_entrants",20));
+ else snprintf(modeLine,sizeof(modeLine),"%s",es?"Los combates y las escenas de Budokai Tenkaichi 2, saga a saga.":"The fights and scenes of Budokai Tenkaichi 2, saga by saga.");
+ const char *description=page==MM_BT2?(es?"Escena, combate y escena, como en BT2. Al ganar sigue el capítulo siguiente.":"Scene, fight and scene, as in BT2. After a win the next chapter follows."):entry>=9?modeLine:page==MM_ARCADE?(es?"Modo libre · START para volver":"Free play · START to return"):(page==MM_SCENARIOS||page==MM_CHALLENGES)?(es?"Elige tu batalla y descubre qué hace falta para conquistar su trofeo.":"Choose your battle and discover what it takes to claim its trophy."):page==MM_COOPSETUP?(es?"Izquierda/derecha: equipo. Cada jugador elige su luchador; el líder elige los CPU.":"Left/right: team. Each player picks their fighter; the team leader picks CPU partners."):page==MM_TOURSETUP?(sTourSetupView[8].load()?(es?"Demasiados jugadores en un equipo. Aumenta su tamaño o sepáralos.":"Too many players on one team. Increase team size or split the players."):(es?"Arriba/abajo: opción. Izquierda/derecha: cambiar. Cada jugador elige su luchador.":"Up/down: option. Left/right: change. Each player drafts their own fighter.")):page==MM_ROOT?(es?"Tu próxima aventura comienza aquí.":"Your next adventure starts here."):page==MM_EVOLUTION?(es?"Prepara tus conjuntos de Potaras o visita la tienda.":"Prepare your Potara presets or visit the shop."):page==MM_PLAY?playHelp[es][cursor]:page==MM_SPECTATE?(es?"Elige los equipos y observa. Todos los luchadores serán controlados por la CPU.":"Choose the fighters and watch. Every fighter is controlled by the CPU."):page==MM_SETTINGS?(es?"Configura esta categoría y guarda tus ajustes.":"Configure this category and save your settings."):page==MM_PLAYERS?(es?"Elige cuántos jugadores humanos participan.":"Choose how many human players participate."):(es?"Se conservan los créditos originales al iniciar el juego.":"Original creator credits remain in the full startup sequence.");
  const char *spoken=page==MM_ROOT && esencia?bardock_caption(sBardockLine.load(std::memory_order_acquire),es):nullptr;
  if(spoken && size.x/size.y>=1.5f){
     auto *body=ImGui::GetFont();
@@ -331,6 +369,8 @@ static void mod_menu_draw(){
  }
  text(description,margin+8*k,388*k,15,IM_COL32(255,248,230,255),right-margin-16*k);
  const ModPadHint hints[]={{MP_DPAD,es?"Elegir":"Choose"},{MP_CROSS,es?"Abrir":"Open"},{MP_TRIANGLE,es?"Volver":"Back"},{MP_SELECT,es?"Inicio":"Home"},{MP_LR,es?"Cambiar guerrero":"Change fighter"}};
+ if(page==MM_BT2){const ModPadHint story[]={{MP_UD,es?"Capítulo":"Chapter"},{MP_LR,"Saga"},{MP_SQUARE,es?"Nivel":"Level"},{MP_CROSS,es?"Jugar":"Play"},{MP_TRIANGLE,es?"Volver":"Back"}};
+  mod_pad_hints(dl,ImVec2(left,430*k),right-left,k,story,5,12);return;}
  bool variant=page==MM_CHALLENGES&&(SC_First(pick)+cursor==14||SC_First(pick)+cursor==16);
  mod_pad_hints(dl,ImVec2(left,430*k),right-left,k,hints,variant?5:4,12);
 

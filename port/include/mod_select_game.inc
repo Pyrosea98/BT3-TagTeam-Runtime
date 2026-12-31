@@ -570,7 +570,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   if(!sMsTourOutput&&Port_AutoBattleOn()&&!Port_ScenarioActive()&&Port_ModesFight()!=3){
    if(getenv("BT3_TOWER_TEST")){ /* round 180 (the tests): the climb by itself, both sides the CPU's */
     extern void Port_AutoBattleBegin(const char*);char l[80];
-    if(Port_Setting("tower_mode",0)==3){extern int Port_ModesChoosePlayers(int,int);int t;
+    if(tw_mode()==3){extern int Port_ModesChoosePlayers(int,int);int t;
      v.mode=2;v.total=4;v.a=1;v.team_count=2;for(t=0;t<4;t++){memset(&v.pick[t],0,sizeof(v.pick[t]));v.pick[t].team=t;v.pick[t].pad=-1;v.pick[t].chara=-1;}
      if(!ms_auto_pick(&v,0)||!rr_fill(&v)||!ms_commit_draft(&v))return 0;Port_AutoBattleBegin("royal rumble");return 1;}
     if(!sTw.on){memset(&v.pick[0],0,sizeof(v.pick[0]));v.mode=1;v.total=v.a=1;v.team_count=2;v.pick[0].pad=-1;if(!ms_auto_pick(&v,0)||!tw_start(&v))return 0;}
@@ -729,7 +729,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  ms_publish:
   if(v.phase==1&&v.slot>=0&&!sTw.on&&v.mode==1&&tw_allowed(&v)&&v.pick[v.slot].team!=0){ /* round 180: his team is complete: the rivals are drawn */
    int t,open=0;for(t=0;t<v.total;t++)if(v.pick[t].team==0&&v.pick[t].chara<0)open=1;
-   if(!open){if(Port_Setting("tower_mode",0)!=3&&tw_start(&v))ms_review(&v);else v.error=1;}
+   if(!open){if(tw_mode()!=3&&tw_start(&v))ms_review(&v);else v.error=1;}
   }
   if(v.phase==1&&v.slot>=0&&tw_allowed(&v)&&v.mode==2){int t,open=0;for(t=0;t<v.total;t++)if(v.pick[t].pad>=0&&v.pick[t].chara<0)open=1; /* round 183 */
    if(!open){if(rr_fill(&v))ms_review(&v);else v.error=1;}}
