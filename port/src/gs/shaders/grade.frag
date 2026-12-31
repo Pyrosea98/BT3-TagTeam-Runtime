@@ -109,6 +109,8 @@ void main() {
         // never on what is itself bright (energy keeps its own colour)
         float al = max(avgL, 0.02);
         float k = p.q.y * (1.0 - smoothstep(0.55, 0.8, avgL)) * (1.0 - smoothstep(0.6, 0.9, max(c.r, max(c.g, c.b))));
+        // round 186: what has no colour of its own (the white of an eye, black hair, a white cape) keeps it so
+        k *= 0.15 + 0.85 * smoothstep(0.08, 0.30, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
         vec3 corr = clamp(mix(vec3(1.0), vec3(al) / max(avg, vec3(0.02)), k), vec3(0.85), vec3(1.15));
         c *= corr / max(dot(corr, kLum), 0.5); // (the cast out, the brightness kept)
     }
@@ -119,10 +121,12 @@ void main() {
         float boost = p.g.x + p.g.y * (1.0 - sat);                // saturation, more where there is little of it
         float warm = smoothstep(0.08, 0.4, c.r - c.b) * step(c.g, c.r); // (orange, sand, skin)
         boost = mix(boost, 1.0 + (boost - 1.0) * 0.35, warm);
+        float own = smoothstep(0.04, 0.22, sat);                  // round 186: 0 for whites, greys and blacks: they stay so
+        boost = 1.0 + (boost - 1.0) * own;
         c = mix(vec3(l), c, boost);
         c = (c - 0.5) * p.g.z + 0.5;                              // contrast about the middle grey
         float L = clamp(dot(c, kLum), 0.0, 1.0);
-        c += p.h.xyz * (1.0 - L) * (1.0 - L) * 0.08;              // the shadows a touch cool
+        c += p.h.xyz * (1.0 - L) * (1.0 - L) * (0.02 + 0.06 * own);              // the shadows a touch cool
         c = mix(a, clamp(c, 0.0, 1.0), p.g.w);
     }
     outColor = vec4(clamp(c, 0.0, 1.0), 1.0);

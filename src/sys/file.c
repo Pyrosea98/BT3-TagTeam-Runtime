@@ -369,6 +369,9 @@ void File_CancelRequests(void) {
 }
 
 /* Queues an asynchronous read of file `id`; allocates the buffer when buf is NULL. Returns the buffer. */
+#ifdef PORT
+static s32 File_UpdateRequestsOnce(void);
+#endif
 void *File_Request(s32 id, void *buf) {
     FileReqQueue *queue = &gFileReq;
     s32 flags = 0;
@@ -389,6 +392,15 @@ void *File_Request(s32 id, void *buf) {
     }
     ADXF_Close(adxf);
 
+#ifdef PORT
+    /* Round 178: the 33rd request of a batch found an empty list and closed the game. The batch is finished first. */
+    if (List_GetHead(&queue->free) == NULL) {
+        s32 turns = 0;
+
+        while (File_UpdateRequestsOnce() == 0 && ++turns < 100000) {
+        }
+    }
+#endif
     req = (FileReq *)List_PopFront(&queue->free);
     req->flags = flags;
     req->id = id;
@@ -481,6 +493,15 @@ void *File_LoadSync(s32 id, void *buf, s32 unused) {
 /* Interlude assets are local PC reads: advance completed queue states in
    bounded batches instead of waiting a rendered frame for OPEN/READ/WAIT/NEXT.
    Stop immediately on an actual pending read; ordinary matches are unchanged. */
+#ifdef PORT
+#include <stdio.h>
+/* BT3_LOAD_TRACE: what a load waits for. */
+void Port_FileQueueLog(void) {
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    FileReq *req = (FileReq *)List_GetHead(&gFileReq.pending);
+    fprintf(stderr, "bt3: file queue: %d pending, state %d, file 0x%X, %d sectors\n", File_GetPendingCount(), gFileReq.state, req != NULL ? req->id : 0, req != NULL ? req->sectors : 0);
+}
+#endif
 s32 File_UpdateRequests(void) {
 #ifdef PORT
  extern int Port_StoryActive(void),Port_StoryChapter(void);

@@ -890,6 +890,10 @@ s32 EftStage_HasKind(s32 kind) {
         }
         break;
     case 4:
+#ifdef PORT
+        { extern s32 Bt2Story_NoSmoke(void); /* bt2_story.c */
+          if (Bt2Story_NoSmoke()) { break; } }
+#endif
         if (BtlStage_GetFxResB2() != NULL) {
             ret = 1;
         }

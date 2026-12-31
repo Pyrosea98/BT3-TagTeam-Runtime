@@ -126,6 +126,7 @@ static void Load_PrivateBlocking(int battle){
             /* Round 33: auto battles go on by themselves, half a second after the load is done */
             if (readyBeforeJobs && (Port_AutoBattleRunning() || Port_FightLogOn()) && ++readyFrames >= 30)
                 requested = 1;
+            { extern s32 Bt2Story_Active(void); if (readyBeforeJobs && Bt2Story_Active()) requested = 1; } /* round 184: a chapter of BT2's story is two or three loads: no button between them */
             PrivateLoad_State(Job_GetCount()>0?1:2);
             if (!match) PrivateLoad_Tick(gPad[0].held,gPad[0].pressed);
         }

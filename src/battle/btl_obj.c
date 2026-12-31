@@ -324,7 +324,7 @@ void BtlObjPoolE0_Init(void) {
 
     memset(pool, 0, sizeof(BtlObjPoolE0Work));
     node = pool->nodes;
-    for (i = 0; i < 512; i++) {
+    for (i = 0; i < (s32)(sizeof(pool->nodes) / sizeof(pool->nodes[0])); i++) {
         SList_PushFront(&pool->free, &node->link);
         node++;
     }
@@ -376,7 +376,7 @@ void BtlObjPool70_Init(void) {
     s32 i;
 
     memset(pool, 0, sizeof(BtlObjPool70Work));
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < (s32)(sizeof(pool->nodes) / sizeof(pool->nodes[0])); i++) {
         SList_PushFront(&pool->free, &pool->nodes[i].link);
     }
 }
@@ -845,6 +845,10 @@ void BtlObj_CalcViewColor(BtlObj *obj, BtlObjView *view) {
     } else {
         Vec4_Copy(&view->color, (Vec4 *)&color);
     }
+#ifdef PORT
+    { extern void Bt2Story_ObjLight(Vec4 *at, Vec4 *dir, Vec4 *color); /* bt2_story.c: the light of a beam */
+      if (!(view->flags & BTL_OBJ_FLAG_COLOR_BLACK)) { Bt2Story_ObjLight(NULL, NULL, &view->color); } }
+#endif
 }
 
 /* Returns 1 when all eight corners of the object's box are beyond the same edge of the view. */
@@ -942,6 +946,11 @@ void BtlObj_UpdateView(BtlObj *obj) {
         if (BtlObj_IsOffscreen(obj)) {
             view->flags &= ~BTL_OBJ_FLAG_VISIBLE;
         } else {
+#ifdef PORT
+            extern s32 Bt2Story_InScene(void); /* bt2_story.c */
+            if (Bt2Story_InScene()) {
+            } else
+#endif
             if (!(Battle_GetWork()->flags & 0x2000000000000000) && obj->type == BTL_OBJ_TYPE_CHARA &&
                 (state->flags & BTL_OBJ_FLAG_CHECK_NEAR)) {
                 BtlObjBody *body = &obj->body;
@@ -1192,6 +1201,10 @@ void BtlObj_TermDraw(void) {
 /* Sets the full-screen scissor and starts a frame of the drawing modules. */
 void BtlObj_BeginDraw(void) {
     Dma_AddScissor(0, 0x1FF, 0, 0x1BF);
+#ifdef PORT
+    { extern void Bt2Story_DrawBodyLight(void); /* bt2_story.c: the light of a beam on the fighters */
+      Bt2Story_DrawBodyLight(); }
+#endif
     GfxPost_CopyAlphaToDepth();
     GfxAlphaKey_Draw();
     ObjOutline_Draw();

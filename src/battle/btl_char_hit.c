@@ -464,6 +464,7 @@ static int pa_tier_base(int by,int at){
  }
 }
 int Port_Case07PowerTier(int source, int target) {
+    {extern int Port_Bt2FightLeads(int *);int leads[4];if(Port_Bt2FightLeads(leads))return 0;}
     {int tier=Port_DragonPowerTier(source,target);if(tier>=0)return tier;}
     if (Port_PercentArmorActive())
         return percent_armor_tier(source, target);
@@ -495,6 +496,7 @@ long long Port_CombatPowerGapForProfile(int by, int at, int profile, int costume
     if (Port_StoryActive() || Port_ScenarioActive() || Port_NetActive() || BattleReplay_IsActive() ||
         Port_BattleScaleMode() < 2 || Port_PercentArmorActive())
         return 0;
+    {extern int Port_Bt2FightLeads(int *);int leads[4];if(Port_Bt2FightLeads(leads))return 0;}
     attacker = BtlChar_Get(by);
     defender = BtlChar_Get(at);
     a = attacker ? BtlMember_GetActive(attacker) : NULL;

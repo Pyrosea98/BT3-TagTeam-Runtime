@@ -578,6 +578,21 @@ void EftEmit_SpawnType12(EftEmitSet *set, EftEmitHandles *handles, s32 flags, s3
 /* EftEmit_Spawn for the set's own fighter: object id and node come from the set's owner, arg7 is 1. */
 void EftEmit_SpawnOwn(EftEmitSet *set, EftEmitState *state, EftEmitNodes *nodes, Vec4 *pos, Vec4 *dir, s32 type,
                       s32 idx, s32 flags, f32 scale) {
+#ifdef PORT
+    extern f32 Bt2Story_SizeOf(s32 objId); /* bt2_story.c: an attack of a BT2 event is wider in the shots from afar */
+    extern f32 Bt2Story_PartSize(s32 objId, s32 n);
+    scale *= Bt2Story_SizeOf(set->owner->objId) * Bt2Story_PartSize(set->owner->objId, set->grp[type].first + idx);
+    extern s32 Bt2Story_PartPlace(s32 objId, s32 n, Vec4 *pos);
+    EftEmitNodes moved;
+    Vec4 at;
+    if (Bt2Story_PartPlace(set->owner->objId, set->grp[type].first + idx, &at)) { /* the scene has one node for all of them */
+        s32 i;
+        moved = *nodes;
+        for (i = 0; i < EFT_EMIT_NODES; i++) { moved.n[i][0].pos = moved.n[i][1].pos = at; }
+        nodes = &moved;
+        pos = &at;
+    }
+#endif
     EftEmit_Spawn(set, state, nodes, pos, dir, set->owner->objId, set->owner->param->node, 1, type, idx, flags,
                   scale);
 }

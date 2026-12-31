@@ -280,7 +280,11 @@ typedef struct BtlObjPoolE0 {
 } BtlObjPoolE0; /* size 0xE0 */
 
 typedef struct BtlObjPoolE0Work {
+#ifdef PORT
+    BtlObjPoolE0 nodes[1024]; /* model parts: ten characters of a BT2 scene need more than 512 */
+#else
     /* 0x00000 */ BtlObjPoolE0 nodes[512];
+#endif
     /* 0x1C000 */ SList free;
     /* 0x1C00C */ s32 pad;
 } BtlObjPoolE0Work; /* size 0x1C010 */
@@ -291,14 +295,22 @@ typedef struct BtlObjPool70 {
 } BtlObjPool70; /* size 0x70 */
 
 typedef struct BtlObjPool70Work {
+#ifdef PORT
+    BtlObjPool70 nodes[BTL_OBJ_MAX]; /* a face for everybody: BT2's scenes have up to ten characters */
+#else
     /* 0x000 */ BtlObjPool70 nodes[4];
+#endif
     /* 0x1C0 */ SList free;
     /* 0x1CC */ s32 pad;
 } BtlObjPool70Work; /* size 0x1D0 */
 
 /* Third pool; elements are not touched in this file (ObjShadow_InitPool fills the free list). */
 typedef struct BtlObjPool3Work {
+#ifdef PORT
+    u8 nodes[0x2040 * BTL_OBJ_MAX]; /* OBJ_SHADOW_MAX of gfxm_e.h */
+#else
     /* 0x0000 */ u8 nodes[0xA140];
+#endif
     /* 0xA140 */ SList free;
     /* 0xA14C */ s32 pad;
 } BtlObjPool3Work; /* size 0xA150 */

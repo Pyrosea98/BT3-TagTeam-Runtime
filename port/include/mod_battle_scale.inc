@@ -14,6 +14,8 @@ static int sBtPercentArmor;
 static int sBtZero = PA_ZERO_DEFAULT, sBtPhysical = PA_PHYSICAL_DEFAULT;
 
 int Port_PercentArmorActive(void) {
+    int leads[4];
+    if (Port_Bt2FightLeads(leads)) return 0;
     return !Port_DragonStrength(0) && sBtPercentArmor && sBtRoundPreset >= 2 && sBtRoundPreset <= 3 &&
            !Port_StoryActive() && !Port_ScenarioActive() &&
            !Port_NetActive() && !BattleReplay_IsActive();
@@ -35,6 +37,14 @@ void Port_BattleScaleReset(void) {
         sBtPhysical = PA_PHYSICAL_DEFAULT;
     }
 }
+/* Round 184: a fight of BT2's story goes by the roster's powers and health bars as any other, but a story has to be won by
+   the one who wins it: around the middle of its two first fighters a fighter's strength keeps a fifth of its distance (in
+   powers: 10 x the power is about 1.3 x the fight, a Super Saiyan's 50 x about 1.6 x), and nobody shrugs off a blow. */
+extern int Port_Bt2FightLeads(int *who); /* bt2_story.c: character, costume of either side's first fighter */
+static float bt_story_strength(float strength){int w[4];float mid,k;
+ if(strength<=0.f||!Port_Bt2FightLeads(w))return strength;
+ mid=sqrtf(PS_Strength(Port_CharaPowerValue(w[0],w[1]),2)*PS_Strength(Port_CharaPowerValue(w[2],w[3]),2));if(mid<=0.f)return strength;
+ k=powf(strength/mid,.2f);if(k<.6667f)k=.6667f;if(k>1.5f)k=1.5f;return mid*k;}
 static int bt_scale_positive(int value,int top,int old){int n=st_combat_scale(value,top,old);return value>0&&top>0&&old>0&&n<1?1:n;}
 /* Nightly: Sim Dragon strength is sqrt(effective run power / reference), from port/abi/sim_power_runtime.cpp. */
 extern unsigned Port_DragonCombatStrengthBits(int,int,int);
@@ -80,6 +90,7 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
  memcpy(&s->param,o->param,sizeof(s->param));memcpy(s->atk,o->atk,sizeof(s->atk));memcpy(s->ki,o->kiBlast,sizeof(s->ki));memcpy(&s->super,o->super,sizeof(s->super));memcpy(&s->skill,o->skill,sizeof(s->skill));
  if(mode!=3||bt_reference_power(m->chara)){
  strength=mode==-1?bt_dragon_form_factor(a,m->chara,m->costume):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_WorldFinalPower(rank,Port_CharaPowerValue(m->chara,m->costume)),mode);
+ if(mode==2)strength=bt_story_strength(strength);
  {
   float hpScale=1.f;
   if(mode==2&&m->chara!=277){ /* round 27: Raichi's version health is defence only */
@@ -157,7 +168,7 @@ int Port_BattleScaleHealth(int chara,int costume,int native){int mode;
   if(capd<native){static int saidC[2048];if(chara>=0&&chara<2048&&saidC[chara]!=capd){saidC[chara]=capd;{extern void Port_RosterHealthLog(int,int,int,int);Port_RosterHealthLog(chara,costume,native,capd);}}native=capd;}}
  if(mode==-1)return 60000;
  if(mode==3)return chara==301&&!Port_StoryActive()?30000:native;
- if(mode==2){float strength=PS_Strength(Port_CharaPowerValue(chara,costume),mode),hp;
+ if(mode==2){float strength=bt_story_strength(PS_Strength(Port_CharaPowerValue(chara,costume),mode)),hp;
  /* Round 71: lower mode-2 HP floor from 60000 to 40000 to match kBtHpVal[0] across the low-power roster. */
  hp=(float)(native>40000?native:40000)*(strength>1.f?strength:1.f);
  return hp>=2147483648.f?2147483647:(int)hp;

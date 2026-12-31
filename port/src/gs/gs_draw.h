@@ -67,7 +67,7 @@ typedef struct GsTarget {
 extern float gsZMax; /* gs_draw.c */
 
 /* Round 169: the modern look, 0..100 each, 0 as the game draws it (gs_draw.c Port_Look). */
-typedef struct PortLook { int shading, rim, vivid, ambient, energy, energy_light; unsigned rim_color; } PortLook;
+typedef struct PortLook { int shading, rim, vivid, ambient, energy, energy_light, anime; unsigned rim_color; float shade[3], lit[3]; } PortLook; /* shade, lit: the place's light (stage_light.h), 1 = as it is */
 const PortLook *Port_Look(void);
 #define GS_LIGHTS 16
 #define GS_LIGHT_SETS 8
@@ -93,6 +93,8 @@ typedef struct GsDraw {
     float orig[4];  /* a texture pack's replacement: xy = the original texture's size in texels, z = its largest alpha */
     float blendc;
     int scissor[4]; /* x, y, width, height, at SCALE */
+    GsTex tex2;     /* round 179: a fighter's shading mask (tex: the model's own texture), 0 for every other draw */
+    float anime[6]; /* its strength (0: no such draw), the model layer's colour; the place's light: green and blue of its shade (red is orig[3], what is lit orig[0..2]) */
     int wall;       /* triangles of the wall at the edge of the map (gs_draw.c, Port_WallMesh): in-between pictures draw it anew */
 } GsDraw;
 

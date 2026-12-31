@@ -56,7 +56,7 @@ void main() {
         float lit = length(u.light.xyz) > 0.0 ? clamp(dot(n, normalize(u.light.xyz)), 0.0, 1.0) : 0.5;
         float a = clamp(edge * (0.35 + 0.65 * lit) * u.light2.w, 0.0, 1.0);
         vColor = vec4(u.light2.rgb / 255.0, a * 128.0 / 255.0); // (alpha as the GS has it: 0x80 = 1)
-        vStq = vec3(0.0, 0.0, 1.0);
+        vStq = vec3(inSt.xy, 1.0); // (gs.frag, extra.y < 0)
     } else if (u.misc.w >= 3.0) {
         // programs 8 and 7: the colour of each vertex (0..255 floats in the second quadword); 7 takes the mesh's alpha
         vColor = clamp(floor(vec4(inNormal.rgb, u.misc.w == 4.0 ? u.color0.a : inNormal.a)), 0.0, 255.0) / 255.0;
@@ -68,5 +68,7 @@ void main() {
         float na = dot(u.light.xyz, mat3(u.boneA) * inNormal.xyz), nb = dot(u.light.xyz, mat3(u.boneB) * inNormal.xyz);
         vColor = u.color1 / 255.0;
         vStq = vec3((mix(nb, na, w) + u.light.w) * 0.5 + 0.5, 0.0, 1.0);
+        // PC only (gs_draw.c, round 179): layer 1 with the model's own texture: its coordinates, and the ramp's in z
+        if (u.light2.w == 7.0) vStq = vec3(inSt.xy, vStq.x);
     }
 }

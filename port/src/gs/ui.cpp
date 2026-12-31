@@ -1386,8 +1386,8 @@ static void effects_tab(PortVideo &v) {
    if(ImGui::Combo(es0?"Aspecto":"Look",&lk,ln,3)){Port_SettingSave("look_modern",lk);Port_SettingsWrite();}
    ImGui::SetItemTooltip("%s",es0?"Aspecto de anime reciente, solo en el dibujo: sombras de dos tonos, borde de luz en los luchadores, colores más vivos y sombras suaves.\nTambién en repeticiones y con cualquier número de luchadores. Se nota al momento.\n(De PRODIGYBT3 y el port BT4decomp.)":"The look of recent anime, in the picture only: two-tone shadows, a rim of light on the fighters, livelier colours and soft shadows.\nWith any number of fighters. Takes effect at once.\n(From PRODIGYBT3 and the BT4decomp port.)");
    if(lk>0&&ImGui::TreeNode(es0?"Ajustar el aspecto moderno":"Adjust the modern look")){
-    static const struct{const char*key,*es,*en;int def;}ls[]={{"look_shading","Sombras de anime","Anime shading",100},{"look_rim","Borde de luz","Rim light",100},{"look_vivid","Colores vivos","Vivid colours",100},{"look_ambient","Sombras suaves","Ambient shadows",100},{"look_energy","Energía más viva","Brighter energy",60},{"look_energy_light","La energía ilumina","Energy lights things",0}};
-    for(int i=0;i<6;i++){int x=Port_Setting(ls[i].key,ls[i].def);if(ImGui::SliderInt(es0?ls[i].es:ls[i].en,&x,0,100,"%d %%"))Port_SettingSave(ls[i].key,x);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
+    static const struct{const char*key,*es,*en;int def;}ls[]={{"look_anime","Sombras con el color de cada traje","Shadows in each outfit's own colours",100},{"look_shading","Sombras de anime","Anime shading",100},{"look_rim","Borde de luz","Rim light",100},{"look_vivid","Colores vivos","Vivid colours",100},{"look_ambient","Sombras suaves","Ambient shadows",100},{"look_energy","Energía más viva","Brighter energy",60},{"look_energy_light","La energía ilumina","Energy lights things",0},{"look_stage_light","Luz del escenario","Light of the place",70},{"look_one_light","Una sola luz para toda la escena","One light for the whole scene",75}};
+    for(int i=0;i<9;i++){int x=Port_Setting(ls[i].key,ls[i].def);if(ImGui::SliderInt(es0?ls[i].es:ls[i].en,&x,0,100,"%d %%"))Port_SettingSave(ls[i].key,x);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
     int rc=Port_Setting("look_rim_colour",0);const char*rn[4]={es0?"Blanco cálido":"Warm white",es0?"Blanco frío":"Cool white",es0?"Dorado":"Gold",es0?"Cian":"Cyan"};
     if(ImGui::Combo(es0?"Color del borde":"Rim colour",&rc,rn,4)){Port_SettingSave("look_rim_colour",rc);Port_SettingsWrite();}
     ImGui::TreePop();}}
@@ -2435,6 +2435,10 @@ static void mod_struggle_settings(){
    const char*modeKey=i==0?"beam_assist_damage_mode":"ultimate_boost_damage_mode";int mode=Port_Setting(modeKey,0);if(mode<0||mode>2)mode=0;
    const char*modes[]={mod_l10n("Bonus per helper"),mod_l10n("By participant count"),mod_l10n("Fixed multiplier")};
    if(ImGui::Combo(mod_l10n("Damage scaling"),&mode,modes,3)){Port_SettingSave(modeKey,mode);Port_SettingsWrite();}
+   if(i==2){bool es=Port_Setting("mod_language",1)==1;bool on=Port_Setting("combined_attacks",1)!=0;
+    if(ImGui::Checkbox(es?"Ataques combinados de parejas":"Combined attacks of pairs",&on)){Port_SettingSave("combined_attacks",on);Port_SettingsWrite();}
+    if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",es?"Goku y Gohan, Vegeta y Trunks, 17 y 18... Si uno ayuda en el definitivo del otro, la técnica tiene nombre propio, pega más, el compañero lanza su técnica a la vez y le cuesta la mitad. Con una técnica Blast 2 también se unen: cada uno paga su ki. Pulsa R3 cerca de tu compañero mientras prepara su ataque.":"Goku and Gohan, Vegeta and Trunks, 17 and 18... When one helps in the other's ultimate it has a name of its own, hits harder, the partner fires a technique of their own with it and it costs them half. They join each other's Blast 2 too, each paying their own ki. Press R3 near your partner while they prepare the attack.");
+    if(on){bool two=Port_Setting("combined_blasts",1)!=0;if(ImGui::Checkbox(es?"También con el Blast 2":"With the Blast 2 too",&two)){Port_SettingSave("combined_blasts",two);Port_SettingsWrite();}}}
    if(i==2&&mode==0){int boost=Port_Setting("ultimate_boost_percent",50),cap=Port_Setting("ultimate_boost_total_cap",300);
     if(ImGui::SliderInt(mod_l10n("Ultimate bonus per helper"),&boost,0,500,"%d%%")){Port_SettingSave("ultimate_boost_percent",boost);Port_SettingsWrite();}
     if(ImGui::SliderInt(mod_l10n("Maximum ultimate multiplier"),&cap,100,1000,"%d%%")){Port_SettingSave("ultimate_boost_total_cap",cap);Port_SettingsWrite();}}
@@ -2561,6 +2565,12 @@ static void mod_battle_match_settings(bool es) {
  ImGui::TextWrapped("%s",es?"Estas reglas se aplican a combates locales. Historia Dragón y escenarios conservan sus reglas propias.":"These rules apply to local battles. Dragon History and scenarios retain their authored rules.");
 }
 
+extern "C" int Port_Bt2HasFile(int),Port_Bt2PartDone(int);
+extern "C" const char *Port_Bt2PartName(int);
+extern "C" int Port_ModMenuActive(void);
+static std::atomic<bool> sBt2Start{false}; /* round 184: "play this chapter" (mod_menu_ui.inc takes it) */
+/* Looked up once each: the settings window asks every picture. */
+static bool bt2_has_saga(int saga,int file){static signed char had[25];if(!had[saga])had[saga]=Port_Bt2HasFile(file)?1:-1;return had[saga]>0;}
 static void mod_battle_rules_settings() {
     const bool es = Port_Setting("mod_language", 1) == 1;
     /* Round 31b: the quick transformation, at the top of Battle rules (it was under CPU / Training) */
@@ -2569,6 +2579,34 @@ static void mod_battle_rules_settings() {
   ImGui::SeparatorText(mod_l10n("Transformations"));
   if(ImGui::Combo(mod_l10n("Quick transformation"),&qt,qm,3)){Port_SettingSave("transform_quick",qt);Port_SettingsWrite();}
   ImGui::SetItemTooltip("%s",mod_l10n("Transform without stopping the fight: no camera close-up and nobody frozen, a moment with the form's aura and light. Automatic: dropping a form, the Kaioken, muscle power-ups, the veterans' Super Saiyajin and any form already shown in the fight (the first time keeps its animation). Always: every one except giants, Great Apes, fusions and absorptions. Never online or in replays."));}
+    /* Round 180: the tower and the waves (port/include/mod_tower.inc) */
+ {int tm=Port_Setting("tower_mode",0);const char*tn[4]={es?"Apagado":"Off",es?"Torre (10 pisos)":"Tower (10 floors)",es?"Oleadas sin fin":"Endless waves","Royal Rumble"};
+  if(tm<0||tm>3)tm=0;ImGui::SeparatorText(es?"Torre, oleadas y Royal Rumble":"Tower, waves and Royal Rumble");
+  if(ImGui::Combo(es?"Modo de la próxima partida":"Mode of the next match",&tm,tn,4)){Port_SettingSave("tower_mode",tm);Port_SettingsWrite();}
+  ImGui::SetItemTooltip("%s",es?"Elige solo a tu equipo en Combate por equipos (dos equipos): los rivales los pone el juego, cada vez más fuertes según la vida y el poder de los tuyos.\nTorre: 10 pisos, con un jefe en el 5 y otro en el 10. Oleadas: sin fin, cada vez con más rivales, y un jefe cada cinco.\nAl ganar se enseña a los siguientes rivales; si pierdes o te vas, se acaba.\nRoyal Rumble: en Todos contra todos elige solo a tu luchador; cada rival que cae es relevado al momento por otro hasta que se acaban.":"Pick only your own team in Team Battle (two teams): the game brings the rivals, stronger each time, by your fighters' health and power.\nTower: 10 floors, with a boss on the 5th and the 10th. Waves: endless, with more rivals each time and a boss every five.\nAfter a win the next rivals are shown; a defeat, or leaving, ends it.\nRoyal Rumble: in Free-for-All pick only your fighter; every rival who falls is relieved on the spot until none are left.");
+  if(tm==3){int rn=Port_Setting("rumble_entrants",20);if(ImGui::SliderInt(es?"Participantes":"Entrants",&rn,8,30))Port_SettingSave("rumble_entrants",rn);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
+  ImGui::Text(es?"Récords: torre, piso %d; oleadas, %d":"Best: tower, floor %d; waves, %d",Port_Setting("tower_best",0),Port_Setting("waves_best",0));}
+    /* Round 184: BT2's story (src/battle/bt2_story.c); its scenes come from the player's own disc */
+ {static const short first[]={0,17,20,23,26,46,49,54,61,64,88,93,100,103,111,132,138,149,156,161,167,173,182,191,198,207};
+  static const char*const sagaEs[]={"Saga Saiyan","Turles","Lord Slug","Bardock","Freezer","Garlic Jr.","Cooler","El regreso de Cooler","El futuro de Trunks y Gohan","Androides y Célula","Androide 13","Broly","El regreso de Trunks","Bojack","Majin Buu","Broly, segunda venida","Janemba","Hirudegarn","Baby","Super 17","Omega Shenron","¿Y si...? Goku y Raditz","¿Y si...? Zarbon","¿Y si...? Yamcha","¿Y si...? Goku y Vegeta"};
+  static const char*const sagaEn[]={"Saiyan saga","Turles","Lord Slug","Bardock","Frieza","Garlic Jr.","Cooler","Cooler's return","Future Trunks and Gohan","Androids and Cell","Android 13","Broly","Trunks' return","Bojack","Majin Buu","Broly's second coming","Janemba","Hirudegarn","Baby","Super 17","Omega Shenron","What if: Goku and Raditz","What if: Zarbon","What if: Yamcha","What if: Goku and Vegeta"};
+  static int have=-1;if(have<0)have=Port_Bt2HasFile(34);
+  ImGui::SeparatorText(es?"Historia de Budokai Tenkaichi 2":"Budokai Tenkaichi 2 story");
+  if(!have)ImGui::TextWrapped("%s",es?"No están los datos: se preparan desde tu propio disco de BT2 con port/tools/bt2.":"Its data is not here: port/tools/bt2 prepares it from your own BT2 disc.");
+  else{int part=SDL_clamp(Port_Setting("bt2_part",0),0,206),saga=0,level=SDL_clamp(Port_Setting("bt2_level",0),0,2);bool go=Port_Setting("bt2_go_on",1)!=0;
+   const char*lv[3]={es?"Normal":"Normal",es?"Difícil":"Hard",es?"Muy difícil":"Very hard"};char label[96];
+   while(part>=first[saga+1])saga++;
+   if(ImGui::BeginCombo("Saga",es?sagaEs[saga]:sagaEn[saga])){for(int i=0;i<25;i++){int won=0,n=first[i+1]-first[i];if(!bt2_has_saga(i,34+3*first[i]))continue;for(int k=first[i];k<first[i+1];k++)won+=Port_Bt2PartDone(k)!=0;
+     snprintf(label,sizeof(label),"%s  (%d/%d)##bt2s%d",es?sagaEs[i]:sagaEn[i],won,n,i);if(ImGui::Selectable(label,i==saga)){part=first[i];Port_SettingSave("bt2_part",part);Port_SettingsWrite();}}ImGui::EndCombo();}
+   auto title=[&](int k){const char*n=Port_Bt2PartName(k);int d=Port_Bt2PartDone(k),s=0;while(k>=first[s+1])s++;snprintf(label,sizeof(label),"%d. %s%s##bt2p%d",k-first[s]+1,n&&*n?n:(es?"Capítulo":"Chapter"),d?(es?"  (superado)":"  (cleared)"):"",k);return label;};
+   {char now[96];snprintf(now,sizeof(now),"%s",title(part));if(char*h=strstr(now,"##"))*h=0;
+    if(ImGui::BeginCombo(es?"Capítulo":"Chapter",now)){for(int k=first[saga];k<first[saga+1];k++)if(ImGui::Selectable(title(k),k==part)){Port_SettingSave("bt2_part",k);Port_SettingsWrite();}ImGui::EndCombo();}}
+   if(ImGui::Combo(es?"Nivel de la historia":"Story level",&level,lv,3)){Port_SettingSave("bt2_level",level);Port_SettingsWrite();}
+   if(ImGui::Checkbox(es?"Seguir con el capítulo siguiente al ganar":"Go on to the next chapter after a win",&go)){Port_SettingSave("bt2_go_on",go);Port_SettingsWrite();}
+   {int v=SDL_clamp(Port_Setting("bt2_voice",0),0,2);const char*vn[3]={es?"Las del juego":"As the game",es?"Inglés":"English",es?"Japonés":"Japanese"};if(ImGui::Combo(es?"Voces de la historia":"Story voices",&v,vn,3)){Port_SettingSave("bt2_voice",v);Port_SettingsWrite();}}
+   bool menu=Port_ModMenuActive()!=0;ImGui::BeginDisabled(!menu);if(ImGui::Button(es?"Jugar este capítulo":"Play this chapter"))sBt2Start.store(true);ImGui::EndDisabled();
+   if(!menu)ImGui::TextWrapped("%s",es?"Se empieza desde el menú principal.":"It starts from the main menu.");
+   else ImGui::SetItemTooltip("%s",es?"Escena, combate y escena, como en BT2. Los luchadores usan la vida y el poder de este juego; la diferencia se suaviza para que ningún combate de la historia sea imposible.":"Scene, fight and scene, as in BT2. The fighters use this game's health and powers; the gap is softened so that no fight of the story is impossible.");}}
     /* Round 33: auto battles (port/src/headless.c) */
  {bool on=Port_Setting("auto_battles",0)!=0;int n=Port_Setting("auto_battles_count",0);
   ImGui::SeparatorText(es?"Peleas automáticas":"Auto battles");

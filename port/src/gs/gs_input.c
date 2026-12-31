@@ -780,10 +780,17 @@ void PortInput_StickView(int player, PortStickView *out) {
  * controller, which is the one that plays there.
  */
 #define RUMBLE_MS 250
-static struct { SDL_Gamepad *pad; Uint16 low, high; Uint64 at; int lastLarge, lastSmall; } sRumble[PORT_PLAYERS];
+/* Round 178: some controllers (wireless ones) keep the caller waiting for each command, and the picture stopped with
+ * them. Every command is timed: a controller that takes SLOW or more gets at most one per ten times its longest call,
+ * each living long enough to reach the next; one that takes OFF or more twice gets no more until it is plugged again.
+ * (After NauTaro's correction in DBZ-BT4-Tag-Team-Decomp.) */
+#define RUMBLE_SLOW_NS 4000000ull
+#define RUMBLE_OFF_NS 50000000ull
+static struct { SDL_Gamepad *pad; Uint16 low, high; Uint64 at; int lastLarge, lastSmall; Uint64 cost; int stalls, off; } sRumble[PORT_PLAYERS];
 
 static void rumble_send(int player, SDL_Gamepad *g, Uint16 low, Uint16 high, int why) {
-    Uint64 now = SDL_GetTicks();
+    Uint64 now = SDL_GetTicks(), took;
+    int ms = RUMBLE_MS;
 
     if (sRumble[player].pad != g && sRumble[player].pad != NULL && (sRumble[player].low | sRumble[player].high) != 0) {
         int k; /* another controller became this player's: the old one, if it is still there, is stopped */
@@ -794,8 +801,23 @@ static void rumble_send(int player, SDL_Gamepad *g, Uint16 low, Uint16 high, int
         }
         sRumble[player].low = sRumble[player].high = 0;
     }
+    if (sRumble[player].pad != g) {
+        sRumble[player].cost = 0;
+        sRumble[player].stalls = sRumble[player].off = 0;
+    }
     sRumble[player].pad = g;
-    if (low == sRumble[player].low && high == sRumble[player].high && ((low | high) == 0 || now - sRumble[player].at < RUMBLE_MS / 2)) {
+    if (sRumble[player].off) {
+        return;
+    }
+    if (sRumble[player].cost != 0) {
+        Uint64 gap = sRumble[player].cost * 10 / 1000000;
+        if (gap < RUMBLE_MS / 2) { gap = RUMBLE_MS / 2; }
+        if (now - sRumble[player].at < gap) {
+            return;
+        }
+        ms = (int)gap + RUMBLE_MS;
+    }
+    if (low == sRumble[player].low && high == sRumble[player].high && ((low | high) == 0 || now - sRumble[player].at < (Uint64)ms / 2)) {
         return; /* (the same again: only said again before it would run out) */
     }
     if (getenv("BT3_RUMBLE_LOG") != NULL) {
@@ -806,7 +828,18 @@ static void rumble_send(int player, SDL_Gamepad *g, Uint16 low, Uint16 high, int
                 (low | high) != 0 ? RUMBLE_MS : 0, whys[why]);
     }
     if (g != NULL) {
-        SDL_RumbleGamepad(g, low, high, (low | high) != 0 ? RUMBLE_MS : 0);
+        took = SDL_GetTicksNS();
+        SDL_RumbleGamepad(g, low, high, (low | high) != 0 ? ms : 0);
+        took = SDL_GetTicksNS() - took;
+        if (took >= RUMBLE_OFF_NS && ++sRumble[player].stalls >= 2) {
+            sRumble[player].off = 1;
+            fprintf(stderr, "rumble: player %d's controller held the game for %d ms: no more vibration for it\n", player + 1, (int)(took / 1000000));
+        } else if (took >= RUMBLE_SLOW_NS && took > sRumble[player].cost) {
+            if (sRumble[player].cost == 0) {
+                fprintf(stderr, "rumble: player %d's controller takes %d ms for a command: fewer are sent\n", player + 1, (int)(took / 1000000));
+            }
+            sRumble[player].cost = took;
+        }
     }
     sRumble[player].low = low;
     sRumble[player].high = high;

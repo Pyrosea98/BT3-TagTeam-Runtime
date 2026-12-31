@@ -302,3 +302,17 @@ int Port_TestBgm(void) {
     const char *e = getenv("BT3_TEST_BGM");
     return e != NULL && e[0] != '\0' ? (int)strtol(e, NULL, 0) : -1;
 }
+
+/* BT2's song n (from 0) as tools/songs.py names it: its music-list entry value, or -1 when it is not there. */
+int Port_Bt2Song(int n) {
+    char file[32];
+    int i;
+    PortSongs_Init();
+    snprintf(file, sizeof(file), "BT2_Song_%02d.adx", n + 1);
+    for (i = 0; i < gPortSongCount; i++) {
+        if (strcmp(sFiles[i], file) == 0) {
+            return gPortSongOffsets[i];
+        }
+    }
+    return -1;
+}

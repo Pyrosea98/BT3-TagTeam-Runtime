@@ -2119,6 +2119,9 @@ s32 BtlSide_GetSwitchGauge(s32 side) {
     BtlCapiBChr *chr = BtlChar_FindBySide(side);
 
     if (chr != NULL) {
+        #ifdef PORT
+        { extern s32 Bt2Story_NoSwitch(void); if (Bt2Story_NoSwitch()) { return 0; } }
+#endif
         return chr->switchGauge;
     }
     return 0;

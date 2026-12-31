@@ -246,6 +246,14 @@ void *Heap_Alloc(s32 size, u32 align, s32 fromTail, s32 heap) {
     if (block != NULL) {
         data = (void *)block->data;
     }
+#ifdef PORT
+    else if (size > 0) {
+        /* PC build: the heap is the console's size, and a BT2 scene with a crowd does not fit in it */
+        extern unsigned Port_GameBigAlloc(int size);
+        extern s32 Bt2Story_Active(void);
+        if (Bt2Story_Active()) { data = (void *)Port_GameBigAlloc(size); }
+    }
+#endif
     return data;
 }
 

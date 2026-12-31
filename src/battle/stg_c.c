@@ -773,6 +773,13 @@ extern int Battle_GetStage(void), PortStages_ImportedArena(int);
 #endif
 void StgTint_DrawBack(void) {
     StgTint *tint = &gStgTint.slot[0];
+#ifdef PORT
+    { extern s32 Bt2Story_BackLight(s32 i, Vec4 *color, s32 *z); /* bt2_story.c: the light of a beam */
+      extern void GfxPost_DrawTintFar(u64 alpha, Vec4 *color, u32 z);
+      Vec4 color;
+      s32 i, z, blend;
+      for (i = 0; (blend = Bt2Story_BackLight(i, &color, &z)) != 0; i++) { GfxPost_DrawTintFar(blend, &color, z); } }
+#endif
 
 #ifdef PORT
     /* Draw a local composition; do not mutate native technique ramps/ownership. */

@@ -80,6 +80,7 @@ extern "C" int Port_ModMenuActive(void){return (sModMenuView.load(std::memory_or
 extern "C" void Port_ModMenuReset(void){sModMenuLaunching=0;sModMenuGame={0,0,0};sModMenuView.store(0,std::memory_order_release);sModMenuSettings.store(-1);sAchievementPick.store(-1);sAchievementBack.store(false);}
 extern "C" int Port_ModMenuStep(unsigned pressed,unsigned repeat,int *players,int *sound){
  if(sModMenuLaunching)return -1;
+ if(sBt2Start.exchange(false)){*sound=1;sModMenuLaunching=1;return 240;} /* round 184: BT2's story, from the settings window */
  int click=sHomeClick.exchange(-1,std::memory_order_acq_rel);if(sModMenuGame.page==MM_ROOT&&sMainBallMask.load(std::memory_order_acquire)==127&&((pressed&0x80000)||click==0x1ff)){*sound=1;sModMenuLaunching=1;return 202;}if(click>=0&&(click>>8)==sModMenuGame.page&&(click&255)<mm_count(sModMenuGame.page)){sModMenuGame.cursor=click&255;pressed|=0x200;}
  if(sModMenuGame.page==MM_STORY_RESULT&&sStoryNewSaga.load()==1&&!sStoryFarewellDone.load()){*sound=-1;return -1;}
  if(sModStoryChain>=0){int next=sModStoryChain;sModStoryChain=-1; /* a scene-only interlude follows: no menu in between */

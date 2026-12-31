@@ -20,11 +20,17 @@ int BtlAct_GetCurrent(void *c) { return R(c, 0x948); }
 int BtlChar_IsFrozen(void *c) { return frozen[R(c, 0)]; }
 int ChrCam_IsCutActive(void *c) { (void)c; return 0; }
 int Port_TargetHuman(int i) { return human[i]; }
+const char *Port_CharaName(int c) { (void)c; return ""; } /* round 182: the pairs of the combined attacks */
+int BtlAct_GetTechniqueAction(void *m, int k) { (void)m; (void)k; return -1; }
 int Port_Team(int i) { return team[i]; }
 int Port_IsEnemy(int a, int b) { return a != b && team[a] != team[b]; }
 int BattleReplay_IsActive(void) { return replay; }
 int BtlSeq_GetState(void) { return seqState; }
 void *Battle_GetWork(void) { return W; }
+void BtlAct_SetQueue(void *m, int k, int a) { (void)m; (void)k; (void)a; }
+int Port_ComboGuest(int c) { (void)c; return 0; }
+int EftShot_TestBits(int s, int b) { (void)s; (void)b; return 0; }
+void Port_UiNotice(const char *t) { (void)t; }
 int Port_NetActive(void) { return net; }
 int Grand_Count(void) { return grand; }
 int Port_StoryActive(void) { return story; }

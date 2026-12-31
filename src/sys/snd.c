@@ -153,9 +153,24 @@ void Snd_RpcFreeBank(s32 mask) {
 }
 
 /* Queues a PLAY command; returns the voice handle (a 16-bit serial) or -1 when the queue is full or an argument is out of range. */
+#ifdef PORT
+/* Round 178: the 33rd sound command of a frame was dropped (fights of many fighters). A full batch is sent first;
+   the driver's tick still runs once a frame, in Snd_RpcFlush. */
+static void Snd_FlushFull(void) {
+    if (gSndRpc->queue.count >= SND_QUEUE_MAX) {
+        FlushCache(0);
+        gSndRpcBuf.queue = gSndRpc->queue;
+        Snd_RpcCall(SND_RPC_QUEUE, &gSndRpcBuf, sizeof(SndQueue));
+        memset(&gSndRpc->queue, 0, sizeof(SndQueue));
+    }
+}
+#endif
 s32 Snd_QueuePlay(s32 mask, u32 id, u32 volume, u32 pan, s32 pitch, s32 loop) {
     SndCmd *cmd;
 
+#ifdef PORT
+    Snd_FlushFull();
+#endif
     if (gSndRpc->queue.count >= SND_QUEUE_MAX) {
         return -1;
     }
@@ -189,6 +204,9 @@ s32 Snd_QueuePlay(s32 mask, u32 id, u32 volume, u32 pan, s32 pitch, s32 loop) {
 void Snd_QueueStopId(s32 mask, u32 id) {
     SndCmd *cmd;
 
+#ifdef PORT
+    Snd_FlushFull();
+#endif
     if (gSndRpc->queue.count < SND_QUEUE_MAX) {
         if (id < 0x100) {
             cmd = &gSndRpc->queue.cmd[gSndRpc->queue.count];
@@ -204,6 +222,9 @@ void Snd_QueueStopId(s32 mask, u32 id) {
 void Snd_QueueStopHandle(s32 handle) {
     SndCmd *cmd;
 
+#ifdef PORT
+    Snd_FlushFull();
+#endif
     if (gSndRpc->queue.count < SND_QUEUE_MAX) {
         if (handle >= 0) {
             cmd = &gSndRpc->queue.cmd[gSndRpc->queue.count];
@@ -662,6 +683,9 @@ s32 Snd_PlaySeEx(u32 mask, s32 id, s32 volume, s32 pan, s32 pitch) {
         return -1;
     }
 play:
+#ifdef PORT
+    { extern void Port_Bt2Log(const char *what, int a, int b); Port_Bt2Log("effect sound: bank and sound, volume", idx * 1000 + id, volume); }
+#endif
     volume = Snd_ScaleVolume(idx, volume);
     pan = Snd_ScalePan(pan);
     pitch = Snd_ScalePitch(pitch);

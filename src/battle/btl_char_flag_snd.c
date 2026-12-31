@@ -416,6 +416,10 @@ void BtlCharSnd_PlayStream(BtlFlagChr *chr, s32 id) {
 /* Queues a streamed voice line of the fighter's character (kind 5 / 6) at its node 0x30. */
 void BtlCharSnd_PlayVoice(BtlFlagChr *chr, s32 line) {
     Vec4 pos;
+#ifdef PORT
+    extern s32 Bt2Story_NoVoice(s32 line); /* bt2_story.c */
+    if (Bt2Story_NoVoice(line)) { return; }
+#endif
 
     BtlCharApi_GetNodePos(chr->objId, 0x30, &pos);
     BtlCharSnd_Request(&pos, chr->player, chr->player + 5, 200.0f, 1500.0f, line);

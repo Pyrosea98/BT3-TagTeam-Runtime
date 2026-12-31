@@ -1311,11 +1311,13 @@ int Port_TagBenchAlive(const void *chr){const unsigned char *b=(const unsigned c
   if(sFusionMirror[side][i])continue;
   if(*(const int*)(m+8)&&*(const int*)(m+0x40)>0)n++;}
  return n;}
+#include "mod_rumble.inc" /* round 183 */
 void Port_TeamFillFusion(void *chr) {
     int side = *(int *)chr;
     int *count = (int *)((unsigned char *)chr + 0x998);
     int i;
 
+    if(Port_RumbleOn())return; /* round 183: whoever came in for a fallen fighter lives in these rows */
     {extern char *getenv(const char *);if(side<2&&sMsFight&&getenv("BT3_AB_BENCH")!=NULL)return;} /* round 171 (the tests): its bench stays */
     if(side>=0&&side<16&&(side>=2||sMsFight)){
         extern int BtlChar_GetCount(void),Port_Team(int);extern void*BtlChar_Get(int),*BtlMember_GetActive(void*);

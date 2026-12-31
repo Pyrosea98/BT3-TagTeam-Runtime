@@ -202,6 +202,15 @@ void Fade_UpdateAll(void) {
 
 /* Draws slots 0 and 1 over the finished frame. */
 void Fade_DrawScreen(void) {
+#ifdef PORT
+    { extern s32 Bt2Story_Tint(void); /* bt2_story.c */
+      Fade tint;
+      s32 a = Bt2Story_Tint();
+      if (a > 0) {
+          extern f32 Bt2Story_TintWhite(void);
+          f32 w = Bt2Story_TintWhite();
+          memset(&tint, 0, sizeof(tint)); tint.color[0] = 236.0f + 19.0f * w; tint.color[1] = 249.0f + 6.0f * w; tint.color[2] = 255.0f; tint.color[3] = (f32)a; Fade_DrawRect(&tint); } }
+#endif
     Fade *fade = gFade;
 
     FadeSlot_Draw(fade);

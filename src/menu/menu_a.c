@@ -906,6 +906,7 @@ static s32 MainMenu_PortModes(void) {
         case 205:gPortScreen=PORT_SCREEN_TBO;MAINMENU_CHOOSE(MPROG_MODE_PORT_SCREEN);break;
         case 206:MAINMENU_CHOOSE(53);break;
         case 207:MAINMENU_CHOOSE(50);break;
+        case 240:MAINMENU_CHOOSE(MPROG_MODE_BT2);break;
         case 210:sPortQuitToTitle=1;ColorFade_StartOut(0,0,0,0x14);break;
         }return 1;
     }

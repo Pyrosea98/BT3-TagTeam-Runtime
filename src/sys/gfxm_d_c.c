@@ -808,6 +808,29 @@ u32 ObjDraw_SetLight(ObjDrawObj *obj, ObjDrawView *view) {
         ObjGs_AddFrame2Alpha(0xFFFFFFFF, 0x8000000062);
         ObjGs_AddZbufBoth(GFX_ZBP, 1);
     }
+#ifdef PORT
+    if (flags & (0x20000 | 0x400000 | 0x80000 | 0x40000)) {
+        /* Round 186, one light for the whole scene: in introductions, close-ups and techniques the game lights each
+           fighter from the camera. With the modern look they turn towards the stage's own light, the one the
+           fight, the shadows on the ground and the edge light already use. A part of the camera's is kept: a face
+           with its back to the sun can still be read. */
+        extern int Port_LookOneLight(void);
+        f32 one = Port_LookOneLight() / 100.0f;
+        if (one > 0.0f) {
+            BtlObjLight_GetDir(&l);
+            d.x = view->lightDir.x * (1.0f - one) + l.x * one;
+            d.y = view->lightDir.y * (1.0f - one) + l.y * one;
+            d.z = view->lightDir.z * (1.0f - one) + l.z * one;
+            d.w = 1.0f;
+            if (d.x * d.x + d.y * d.y + d.z * d.z > 0.01f) { /* (the two against each other: the camera's stays) */
+                Vec3_Normalize(&view->lightDir, &d);
+                view->lightDir.w = 1.0f;
+            }
+        }
+    }
+    { extern void Bt2Story_ObjLight(Vec4 *at, Vec4 *dir, Vec4 *color); /* bt2_story.c: the light of a beam */
+      Bt2Story_ObjLight((Vec4 *)BtlObj_GetNode(obj, 3)->mtxA.m[3], &view->lightDir, NULL); }
+#endif
     return mask;
 }
 

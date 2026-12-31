@@ -210,6 +210,13 @@ void Port_ModelEntryBad(int id, int entry, unsigned off, int size) {
 /* Round 40: every run of the game began the same series (Magenta vs Babidi, then Zoire vs XXI): the game seeds its
    generators the same way at start-up (Rand_Init). Auto battles reseed them once per run from the clock, the run
    counter (saved) and an address, so fighters, costumes, forms, stage and song are really random each time. */
+void Port_TowerSeed(void) { /* round 180: rivals that differ from one run of the game to the next */
+    extern void Rand_SeedByArray(unsigned *key, int keyLen);
+    unsigned key[2];
+    key[0] = (unsigned)time(NULL);
+    key[1] = (unsigned)clock() * 2654435761u;
+    Rand_SeedByArray(key, 2);
+}
 static void ab_seed_once(void) {
     extern void Rand_SeedByArray(unsigned *key, int keyLen);
     static int done;
@@ -302,8 +309,17 @@ int __wrap_Progress_Main(int arg) {
     port_stage_replace_init();
     path = getenv("BT3_REPLAY");
 
-    if (path == NULL && getenv("BT3_DEMO") == NULL) {
+    if (path == NULL && getenv("BT3_DEMO") == NULL && getenv("BT2_STORY") == NULL) {
         /* Round 33: auto battles: the last one's result, then straight to the Team Battle select again */
+        {   /* Round 180: the tower: the floor's result, read before the auto battle's own (the tests run both) */
+            extern int Port_TowerFloor(void), Port_TowerResult(int winner, int aborted);
+            extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
+            extern int BattleResult_IsAborted(void), BattleResult_HasWinner(void), BattleResult_GetWinnerSide(void);
+            if (Port_TowerFloor() > 0 && gProgress != NULL) {
+                int won = Port_ModSelectMulti() ? Port_ModSelectWinningTeam() : BattleResult_HasWinner() ? BattleResult_GetWinnerSide() : -1;
+                Port_TowerResult(won, BattleResult_IsAborted());
+            }
+        }
         ab_finish();
         if (Port_AutoBattleOn() && gProgress != NULL && gSaveData != NULL) {
             extern int Port_ModesChoosePlayers(int, int);
@@ -380,9 +396,24 @@ int __wrap_Progress_Main(int arg) {
             return r;
         }
     }
+    if (sBattles > 0 && getenv("BT2_STORY") != NULL) {
+        extern int Bt2Story_Next(void);
+        int more;
+        gPortMenuMode = 1; /* (the result screen is a menu) */
+        more = Bt2Story_Next();
+        gPortMenuMode = 0;
+        if (more) {
+            return 0;
+        }
+    }
     if (sBattles++ > 0) {
         printf("bt3: battle finished\n");
         exit(0);
+    }
+    if (getenv("BT2_STORY") != NULL) {
+        /* the second archive (songs, voices, added files) is opened by the menus' first screen, which this skips */
+        extern int File_LoadPartitionNw(int pt);
+        File_LoadPartitionNw(2);
     }
     if (path != NULL) {
         static uint8_t buf[REPLAY_FILE_SIZE] __attribute__((aligned(16)));
@@ -399,6 +430,16 @@ int __wrap_Progress_Main(int arg) {
             exit(2);
         }
         printf("bt3: replay %s\n", path);
+    } else if (getenv("BT2_STORY") != NULL) {
+        /* BT2_STORY=<file> (testing): straight to a scene of BT2's story (src/battle/bt2_story.c) */
+        extern void Bt2Story_StartPart(int scene);
+        extern int Port_Bt2HasFile(int n);
+        if (!Port_Bt2HasFile(atoi(getenv("BT2_STORY")))) {
+            fprintf(stderr, "bt2 story: scene %s is not installed\n", getenv("BT2_STORY"));
+            exit(2);
+        }
+        Bt2Story_StartPart(atoi(getenv("BT2_STORY")));
+        printf("bt3: BT2 story scene %s\n", getenv("BT2_STORY"));
     } else {
         if(getenv("BT3_BIG_BEAM_FIXTURE")){
             extern void Port_BigBeamFixtureSetup(int,int,int);

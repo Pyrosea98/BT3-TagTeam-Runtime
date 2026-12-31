@@ -3795,5 +3795,37 @@ void Port_StoryKneelUpper(void*raw,int capture){
 #endif
 
 #ifdef PORT
+/* For BT2's scenes: the model's table of eye pictures, NULL = none. */
+u32 *Bt2Cast_Eyes(s32 id) {
+    extern void *BtlObj_Get(s32 id);
+    BObj *obj = BtlObj_Get(id);
+    return obj != NULL && obj->face != NULL ? (u32 *)obj->mdl.eyes : NULL;
+}
+
+/* For BT2's scenes: the joints where they will be in the picture that is being made, for the light of a new animation's first
+   one. Its time is put back, and the game's own update then works out the very same pose. */
+void Bt2Cast_PoseAhead(s32 id) {
+    extern void *BtlObj_Get(s32 id);
+    BobjObj *obj = BtlObj_Get(id);
+    BobjAnimPlayer keep;
+    if (obj == NULL || obj->anim.layer[0].data == NULL) { return; }
+    keep = obj->anim;
+    BtlObjAnim_Step(obj);
+    BtlObjAnim_SamplePose(obj);
+    BtlObjPose_CalcMatrices(obj);
+    obj->anim = keep;
+}
+
+/* For BT2's scenes (bt2_story.c). How far the mouth is open: 0 = closed, 1..3 = wider: the mouth pictures 2..4, or the
+   jaw of a model that has one. */
+void Bt2Cast_Mouth(s32 id, s32 open) {
+    extern void *BtlObj_Get(s32 id);
+    BObj *obj = BtlObj_Get(id);
+    if (obj == NULL || obj->face == NULL) { return; }
+    BtlObj_SetSubState(obj, open > 0 ? BOBJ_MOUTH_SHAPE_1 + open : BOBJ_MOUTH_REST, 0);
+    obj->face->jaw.x = open * 0.3665191f / 3.0f;
+}
+#endif
+#ifdef PORT
 #include "mod_ragdoll.inc" /* physical hit reactions, drawing only */
 #endif

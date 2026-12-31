@@ -11,6 +11,7 @@
 
 static float f(uint32_t u) { float x; __builtin_memcpy(&x, &u, 4); return x; }
 static uint32_t u(float x) { uint32_t v; __builtin_memcpy(&v, &x, 4); return v; }
+uint32_t __floatundisf(uint64_t a) { return u((float)a); } /* clang asks for it too (eft_n.c, bt2_story.c) */
 static double d(uint64_t v) { double x; __builtin_memcpy(&x, &v, 8); return x; }
 static uint64_t q(double x) { uint64_t v; __builtin_memcpy(&v, &x, 8); return v; }
 

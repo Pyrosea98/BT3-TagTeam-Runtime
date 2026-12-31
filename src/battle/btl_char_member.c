@@ -546,6 +546,10 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         g->health = 0;
         health = 0;
     }
+    if (amount > 0) {
+        extern void Port_StagePhaseHit(int flags); /* round 181 */
+        Port_StagePhaseHit(flags);
+    }
     if (before > 0 && health == 0) {
         s32 other = BtlOpp_GetPlayer(chr);
 
@@ -576,6 +580,19 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         g->maxPower = 0;
         chr->unkFE0 = 0;
         BtlChar_ClearFlag(chr, 0xBE);
+#ifdef PORT
+        {   /* Round 183: Royal Rumble: the next entrant takes the place of the one who fell */
+            extern int Port_RumbleNext(int actor, int *chara, int *costume);
+            extern void BtlMember_Init(void *m, s32 chara, s32 costume, s32 variant, s32 cpuLevel, f32 health, void *items);
+            int c, k;
+            u32 in[0x64 / 4];
+            if (Port_RumbleNext(chr->side, &c, &k)) {
+                memset(in, 0, sizeof(in));
+                BtlMember_Init(in, c, k, 0, BtlMember_Get(chr, chr->active)->cpuLevel, 100.0f, NULL);
+                BtlMember_Replace(chr, (BtlMemberSetup *)in);
+            }
+        }
+#endif
         if (Battle_GetMode() == 3) {
             if (BtlMember_CountAlive(chr) <= 0) {
                 BtlColl_NextPoolMember(chr);
@@ -830,6 +847,7 @@ s32 BtlMember_HasAnyListedAbility(BtlMemberChr *chr) {
 static s32 Port_AssistQueuedDamage(BtlMemberChr*source,s32 damage,s32 flags){
     extern int Port_AssistDamage(int,int,int),Port_AssistBeamQueuedDamage(int,int,int);
     damage=Port_AssistBeamQueuedDamage(source->side,BtlOpp_GetPlayer(source),damage);
+    if((flags&0x2000000)&&damage>0){extern void Port_ComboHit(int,int);Port_ComboHit(source->side,BtlOpp_GetPlayer(source));} /* round 182 */
     return (flags&0x2000000)?Port_AssistDamage(source->side,4,damage):damage;
 }
 #else

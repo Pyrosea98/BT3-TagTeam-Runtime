@@ -144,6 +144,39 @@ static Tex sTex[MAX_TEX];
    Shading: a fighter's ramp (vertex program 0, layer 1) redrawn: cool shadows, a soft short edge. Rim: the same
    triangles again (vu0.vert layer 6), light along the silhouette. Energy: what adds light drawn livelier. Vivid, ambient,
    energy light: one pass before the HUD (native effect 6, marker 0x70 of hud_0.c; shaders/grade.frag, gs_gpu.c). */
+#include "../../include/stage_light.h"
+int gPortStageNow = -1; /* the stage being fought on (mod_stage_phases.inc) */
+extern const char *PortStages_File(int stage);
+/* Round 186: the light of the place, worked out again only when the place or the setting changes. */
+static void look_place(PortLook *look, int strength) {
+    static StageLight now;
+    static int stage = -2, was = -1, on;
+    static unsigned colour;
+    int k, at = gPortMenuMode ? -1 : gPortStageNow;
+    if (at != stage || strength != was || look->rim_color != colour) {
+        int rim[3] = {(int)(look->rim_color >> 24 & 0xFF), (int)(look->rim_color >> 16 & 0xFF), (int)(look->rim_color >> 8 & 0xFF)};
+        const char *file = at >= 0 ? PortStages_File(at) : "";
+        stage = at;
+        was = strength;
+        colour = look->rim_color;
+        on = stage_light_make(at >= 0 ? stage_light_row(at, file) : NULL, strength, rim, &now);
+        if (getenv("BT3_STAGE_LIGHT_LOG") != NULL) {
+            fprintf(stderr, "stage light: stage %d %s, strength %d: shade %d %d %d, lit %d %d %d, rim %d %d %d\n", at, file, strength,
+                    now.shade[0], now.shade[1], now.shade[2], now.lit[0], now.lit[1], now.lit[2], now.rim[0], now.rim[1], now.rim[2]);
+        }
+    }
+    for (k = 0; k < 3; k++) {
+        look->shade[k] = on ? now.shade[k] / 256.0f : 1.0f;
+        look->lit[k] = on ? now.lit[k] / 256.0f : 1.0f;
+    }
+    if (on) { look->rim_color = (unsigned)now.rim[0] << 24 | (unsigned)now.rim[1] << 16 | (unsigned)now.rim[2] << 8 | 0xFFu; }
+}
+/* How much of the fighters' own camera light gives way to the stage's (gfxm_d_c.c ObjDraw_SetLight), 0..100. */
+int Port_LookOneLight(void) {
+    static int test = -2;
+    if (test == -2) { const char *e = getenv("BT3_ONE_LIGHT"); test = e != NULL ? atoi(e) : -1; }
+    return Port_Setting("look_modern", 0) <= 0 ? 0 : test >= 0 ? test : Port_Setting("look_one_light", 75);
+}
 const PortLook *Port_Look(void) {
     static PortLook look;
     static unsigned at = ~0u;
@@ -154,12 +187,17 @@ const PortLook *Port_Look(void) {
         memset(&look, 0, sizeof(look));
         if (on > 0) {
             look.shading = Port_Setting("look_shading", 100) * pc / 100;
+            look.anime = Port_Setting("look_anime", 100) * pc / 100;
+            { static int alt = -1; if (alt < 0) alt = getenv("BT3_ANIME_ALT") != NULL; if (alt && (gGsFrame & 1)) look.anime = 0; } /* (a test: with and without it, picture by picture) */
             look.rim = Port_Setting("look_rim", 100) * pc / 100;
             look.vivid = Port_Setting("look_vivid", 100) * pc / 100;
             look.ambient = Port_Setting("look_ambient", 100) * pc / 100;
             look.energy = Port_Setting("look_energy", 60) * pc / 100;
             look.energy_light = Port_Setting("look_energy_light", 0) * pc / 100;
             look.rim_color = kRim[c < 0 || c > 3 ? 0 : c];
+            { int s = Port_Setting("look_stage_light", 70) * pc / 100; static int alt = -1;
+              if (alt < 0) { alt = getenv("BT3_STAGE_LIGHT_ALT") != NULL; }
+              look_place(&look, alt && (gGsFrame & 1) ? 0 : s); } /* (a test: with and without it, picture by picture) */
         }
     }
     return &look;
@@ -213,6 +251,50 @@ static void light_add(float x0, float y0, float x1, float y1, float z, float r, 
     }
     sLights[i].x = cx; sLights[i].y = cy; sLights[i].rad = rad; sLights[i].z = z;
     sLights[i].r = r; sLights[i].g = g; sLights[i].b = b; sLights[i].w = w;
+}
+
+/* Round 179: the ramp as a mask for the shadows made from the model's own colours (gs.frag, extra.y). The game takes
+   the ramp away from the picture, so its brightest end is the shadow. Red: 0 lit .. 255 darkest, where gs.frag
+   cuts the light from the shadow; green: how much the game itself takes away there; blue: 1 + what it takes away in the light, 0 for a row that is no shading ramp (a flat
+   one keeps the game's own way). 256 wide. */
+static uint32_t *toon_mask(const uint32_t *px, uint32_t w, uint32_t h, uint32_t *ow, uint32_t *oh) {
+    const uint32_t W = w < 256 ? 256 : w;
+    uint32_t *out = (uint32_t *)malloc((size_t)W * h * 4), x, y;
+    if (out == NULL) {
+        return NULL;
+    }
+    for (y = 0; y < h; y++) {
+        const uint8_t *row = (const uint8_t *)(px + (size_t)y * w);
+        float lmin = 1e9f, lmax = -1e9f;
+        for (x = 0; x < w; x++) {
+            float l = row[x * 4] * 0.3f + row[x * 4 + 1] * 0.59f + row[x * 4 + 2] * 0.11f;
+            lmin = l < lmin ? l : lmin;
+            lmax = l > lmax ? l : lmax;
+        }
+        for (x = 0; x < W; x++) {
+            float sx = ((float)x + 0.5f) * w / W - 0.5f, f, l0, l1, l, t, e, al;
+            int x0 = (int)floorf(sx), x1 = x0 + 1;
+            const uint8_t *c0, *c1;
+            uint8_t *dst = (uint8_t *)(out + (size_t)y * W + x);
+            f = sx - (float)x0;
+            x0 = x0 < 0 ? 0 : x0 > (int)w - 1 ? (int)w - 1 : x0;
+            x1 = x1 < 0 ? 0 : x1 > (int)w - 1 ? (int)w - 1 : x1;
+            c0 = row + x0 * 4; c1 = row + x1 * 4;
+            l0 = c0[0] * 0.3f + c0[1] * 0.59f + c0[2] * 0.11f;
+            l1 = c1[0] * 0.3f + c1[1] * 0.59f + c1[2] * 0.11f;
+            l = l0 + (l1 - l0) * f;
+            al = c0[3] + (c1[3] - c0[3]) * f;
+            t = lmax - lmin > 10.0f ? (l - lmin) / (lmax - lmin) : 0.0f;
+            e = t; /* (gs.frag cuts it, as wide as a pixel needs) */
+            dst[0] = (uint8_t)(e * 255.0f + 0.5f);
+            dst[1] = (uint8_t)(l + 0.5f);
+            dst[2] = lmax - lmin > 10.0f ? (uint8_t)(1.5f + lmin * 254.0f / 255.0f) : 0; /* (what it takes away in the light too: some models are painted lighter than they are shown) */
+            dst[3] = (uint8_t)(al + 0.5f);
+        }
+    }
+    *ow = W;
+    *oh = h;
+    return out;
 }
 
 /* The ramp `px` (w x h, GS RGBA) redrawn at `sharp` (1..100) into a new picture 256 wide: *ow, *oh. NULL: left as
@@ -563,6 +645,7 @@ static GsTex texture_get(int ctx) {
     gen ^= MenuText_TexKey((int)tw, (int)th, bits <= 8, (int)tbp, (int)cbp, MenuText_RasterScale(SCALE));
     int toonSharp = sToonWanted ? Port_Look()->shading : 0; /* (a fighter's shading ramp, redrawn: its own copy) */
     if (toonSharp > 0) { gen ^= 0x70017000u + (uint32_t)toonSharp * 0x9E3779B1u; }
+    if (sToonWanted == 2) { toonSharp = 1; gen ^= 0x17900179u; } /* (round 179: its own copy too) */
     if (sTexPackOn && TexPack_Count() != 0) {
         gen ^= 0x5BD1E995u; /* with the pack and without it are different textures: switching it takes effect at once */
     }
@@ -754,7 +837,7 @@ static GsTex texture_get(int ctx) {
     }
     if (toonSharp > 0 && !replaced && !menuText && px != NULL) {
         uint32_t sw = 0, sh = 0;
-        uint32_t *sharp = toon_sharpen(px, tw, th, toonSharp, &sw, &sh);
+        uint32_t *sharp = sToonWanted == 2 ? toon_mask(px, tw, th, &sw, &sh) : toon_sharpen(px, tw, th, toonSharp, &sw, &sh);
         if (sharp != NULL) {
             free(px);
             px = sharp;
@@ -1270,6 +1353,7 @@ void Port_WallMesh(const void *key, int second, int culled, const float *screen,
    four ints (the scissor a draw has recorded). */
 static int same_state(const GsDraw *a, const GsDraw *b) {
     return !a->native && a->vu == b->vu && a->wall == b->wall && a->target == b->target && a->tex == b->tex && a->sampler == b->sampler && a->pipeline == b->pipeline &&
+           a->tex2 == b->tex2 && memcmp(a->anime, b->anime, sizeof(a->anime)) == 0 &&
            memcmp(a->mode, b->mode, sizeof(a->mode)) == 0 && a->misc[0] == b->misc[0] && a->misc[1] == b->misc[1] &&
            a->misc[2] == b->misc[2] && a->misc[3] == b->misc[3] && a->blendc == b->blendc &&
            memcmp(a->rect, b->rect, sizeof(a->rect)) == 0 && memcmp(a->orig, b->orig, sizeof(a->orig)) == 0 &&
@@ -1943,20 +2027,50 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
         return;
     }
     Vu0Uniform u;
-    GsDraw d, *last;
+    GsDraw d, *last, base;
     float us, vs;
     uint32_t i, k;
+    int anime = 0;
 
     if (count < 3 || gsVuVertCount + count > MAX_VU_VERTS || gsVuIdxCount + (count - 2) * 3 > MAX_VU_IDX || gsDrawCount == MAX_DRAWS ||
         gsVuUniCount == MAX_VU_UNIFORMS) {
         return;
     }
-    sToonWanted = layer == 1; /* (the shading ramp: toon_sharpen) */
+    /* Round 179: shadows made from the model's own colours: the layer that has just drawn these triangles gives them. */
+    last = gsDrawCount ? &gsDraws[gsDrawCount - 1] : NULL;
+    if (layer == 1 && Port_Look()->anime > 0 && sBackend == &sVulkanBackend && last != NULL && !last->native && last->vu == 1 &&
+        gsVuUni[last->uniform].misc[3] == 0.0f && last->first + last->count == gsVuIdxCount && last->mode[0] != 0 && !last->tex_is_target &&
+        last->anime[0] == 0.0f) {
+        base = *last;
+        anime = 1;
+    }
+    sToonWanted = layer == 1 ? 1 + anime : 0; /* (the shading ramp: toon_sharpen, toon_mask) */
     if (!draw_state(ctx, 0, 0, 1, &d, &us, &vs)) {
         sToonWanted = 0;
         return;
     }
     sToonWanted = 0;
+    if (anime && d.mode[0] == 1 && d.misc[1] == 0.0f && !d.tex_is_target) {
+        static int log = -1;
+        if (log < 0) { log = getenv("BT3_TOON_LOG") != NULL ? 60 : 0; }
+        if (log > 0) {
+            log--;
+            fprintf(stderr, "toon: alpha %02X fix %d | ramp mode %d %d %d %d, colour %.0f %.0f %.0f %.0f | model mode %d %d %d %d, colour %.0f %.0f %.0f %.0f, sampler %d\n",
+                    (unsigned)(gGs.alpha[ctx] & 0xFF), (int)(gGs.alpha[ctx] >> 32) & 0xFF, d.mode[0], d.mode[1], d.mode[2], d.mode[3],
+                    consts[92], consts[93], consts[94], consts[95], base.mode[0], base.mode[1], base.mode[2], base.mode[3],
+                    consts[88], consts[89], consts[90], consts[91], base.sampler);
+        }
+        d.tex2 = d.tex;
+        d.tex = base.tex;
+        d.sampler = base.sampler;
+        d.mode[0] = base.mode[0];
+        d.anime[0] = Port_Look()->anime / 100.0f;
+        for (i = 0; i < 3; i++) { d.orig[i] = Port_Look()->lit[i]; }
+        d.orig[3] = Port_Look()->shade[0]; d.anime[4] = Port_Look()->shade[1]; d.anime[5] = Port_Look()->shade[2];
+        for (i = 0; i < 3; i++) { d.anime[1 + i] = base.mode[1] == 1 ? 128.0f / 255.0f : consts[88 + i] / 255.0f; }
+    } else {
+        anime = 0;
+    }
     if (layer == 2 && d.misc[1] == 1.0f && d.misc[2] != 0.0f) {
         /* TEST.DATE rejects pixels marked by FBA. Stencil also rejects overlap within this
            draw run, which a single snapshot of the alpha buffer cannot see. */
@@ -1977,6 +2091,7 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
     if (depth_frac()) { u.misc[2] = -u.misc[2]; }
     u.misc[3] = (float)layer;
     u.light2[0] = consts[41]; u.light2[1] = consts[45]; u.light2[2] = consts[49]; u.light2[3] = consts[53];
+    if (layer == 1) { u.light2[3] = anime ? 7.0f : 0.0f; } /* (program 1 alone reads it otherwise; vu0.vert) */
     d.vu = 1;
     last=gsDrawCount ? &gsDraws[gsDrawCount-1] : NULL;
     if(layer==1 && last && !last->native && last->vu==1 &&
@@ -2030,9 +2145,16 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
         gGs.prim = prim;
         gGs.zbuf[ctx] = zbuf;
         r.tex = gsWhite;
+        r.tex2 = 0;
+        r.anime[0] = 0.0f;
         r.mode[0] = 0; /* untextured: the colour the shader gives */
         r.mode[3] = 0; /* no alpha test */
         r.misc[1] = 0.0f;
+        if (anime) { /* (round 185: with the model's own colours too: a line of light that never burns what is already bright) */
+            r.tex = base.tex;
+            r.sampler = base.sampler;
+            r.anime[0] = -Port_Look()->anime / 100.0f;
+        }
         u.misc[3] = 6.0f;
         u.light2[0] = (float)(lk->rim_color >> 24 & 0xFF);
         u.light2[1] = (float)(lk->rim_color >> 16 & 0xFF);

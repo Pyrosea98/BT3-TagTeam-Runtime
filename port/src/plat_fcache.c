@@ -105,6 +105,11 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
             fp = fopen(path, "rb");
         }
     }
+    if (fp == NULL && strncmp(rel, "pak3us2/1", 9) == 0 && strlen(rel) == 18) {
+        /* round 184: a file of BT2's story (100000 and on), under the name of the disc's own folder on Beta8 data too */
+        snprintf(path, n, "%s/mods/pzs3us2/%s", Port_FileRoot(), rel + 8);
+        fp = fopen(path, "rb");
+    }
     if (fp == NULL) { /* a file under mods/ wins over the original */
         snprintf(path, n, "%s/mods/%s", Port_FileRoot(), rel);
         fp = fopen(path, "rb");

@@ -1166,6 +1166,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
    if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE){if(k>0&&ct_band(who)>=2&&!BtlChar_TestFlag(c,6))continue;sc-=15;}} /* Round 28: never empty the defence's ki on a Blast 2 */
   {int tot=(int)s->supTry[0]+(int)s->supTry[1]+(int)s->supTry[2];sc+=(ct_ucb((int)s->supOk[k],(int)s->supTry[k],tot)-60)*2/5;} /* Round 44b: UCB1 */
   sc+=ct_r110_blast_sc(who,act); /* Round 110: Blast 2 tags */
+  {extern int Port_ComboReady(int),Port_ComboBlastReady(int);if(k==0?Port_ComboReady(who):Port_ComboBlastReady(who))sc+=k==0?25:12;} /* Rounds 182 and 185: his partner can join it */
   if(s->tgt>=0&&Port_ActorWheelTurns(s->tgt)>=0)sc-=20*Port_ActorWheelKnows(s->tgt,k==0?4:rush?3:2)+(k==0&&s->eHpPct>45?40:0); /* round 149: what his wheel knows least; the ultimate kept to finish */
   if(sc>bestSc){bestSc=sc;best=k;bestAct=act;}}
  if(best<0)return 0;

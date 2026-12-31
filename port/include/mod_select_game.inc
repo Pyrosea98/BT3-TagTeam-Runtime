@@ -502,6 +502,7 @@ static int ms_auto_draft(MsView *v){
  Port_AutoBattleBegin(line);
  return 1;
 }
+#include "mod_tower.inc" /* round 180 */
 /* Round 135: START on a fighter: who he can fuse with (mod_fusion_book.inc). It owns the input while it is open. */
 #define MS_FUS_PAGE 7
 extern int Port_FusionBook(const int *roster,int count,int root,MsFusion *out,int max);
@@ -567,6 +568,16 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   v.cursor=0;fprintf(stderr,"bt3: fusion book: end\n");}
  {extern int Port_AutoBattleOn(void);
   if(!sMsTourOutput&&Port_AutoBattleOn()&&!Port_ScenarioActive()&&Port_ModesFight()!=3){
+   if(getenv("BT3_TOWER_TEST")){ /* round 180 (the tests): the climb by itself, both sides the CPU's */
+    extern void Port_AutoBattleBegin(const char*);char l[80];
+    if(Port_Setting("tower_mode",0)==3){extern int Port_ModesChoosePlayers(int,int);int t;
+     v.mode=2;v.total=4;v.a=1;v.team_count=2;for(t=0;t<4;t++){memset(&v.pick[t],0,sizeof(v.pick[t]));v.pick[t].team=t;v.pick[t].pad=-1;v.pick[t].chara=-1;}
+     if(!ms_auto_pick(&v,0)||!rr_fill(&v)||!ms_commit_draft(&v))return 0;Port_AutoBattleBegin("royal rumble");return 1;}
+    if(!sTw.on){memset(&v.pick[0],0,sizeof(v.pick[0]));v.mode=1;v.total=v.a=1;v.team_count=2;v.pick[0].pad=-1;if(!ms_auto_pick(&v,0)||!tw_start(&v))return 0;}
+    else if(!tw_fill(&v))return 0;
+    if(!ms_commit_draft(&v))return 0;
+    snprintf(l,sizeof(l),"torre, piso %d, %d contra %d",sTw.floor,sTw.mine,v.total-sTw.mine);tw_announce();Port_AutoBattleBegin(l);return 1;
+   }
    int k;for(k=0;k<5;k++)if(ms_auto_draft(&v))return 1;
    fprintf(stderr,"bt3: auto battle: no valid draft\n");return 0;
   }}
@@ -579,6 +590,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
 
  if(Port_ScenarioActive()){int fixed=Port_ScenarioDraft(&v);if(fixed==2)ms_review(&v);Port_ModSelectPublish(&v);}
  }
+ if(sTw.on){if(tw_allowed(&v)&&tw_fill(&v)){ms_review(&v);Port_ModSelectPublish(&v);}else sTw.on=0;} /* round 180: the next floor */
  /* Private acceptance probe: locate an existing catalog slot and use the real
     form filter. Never add a missing fighter or override portraits/power here. */
  {const char *probe=getenv("BT3_SELECT_PROBE");if(probe){
@@ -645,6 +657,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    int click=Port_ModSelectTakeMouse();
    if(v.mode==4&&Port_TagTourConfig(2)==4){if(pressed&PAD_SQUARE){if(!ms_yamcha_draw(&v))v.error=1;goto ms_publish;}if((pressed&PAD_TRIANGLE)||click==-2){quitting=1;goto ms_end_frame;}}
    if((pressed&PAD_TRIANGLE)||click==-2){
+    if(sTw.on){quitting=1;goto ms_end_frame;}
     if(Port_ScenarioActive()){quitting=1;goto ms_end_frame;}
     if(v.mode==4&&v.total<sMsTourSize){v.slot=v.total;v.total=v.a=sMsTourSize;}
     else{v.slot=v.total-1;v.pick[v.slot].chara=-1;}
@@ -714,6 +727,12 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    }
   }
  ms_publish:
+  if(v.phase==1&&v.slot>=0&&!sTw.on&&v.mode==1&&tw_allowed(&v)&&v.pick[v.slot].team!=0){ /* round 180: his team is complete: the rivals are drawn */
+   int t,open=0;for(t=0;t<v.total;t++)if(v.pick[t].team==0&&v.pick[t].chara<0)open=1;
+   if(!open){if(Port_Setting("tower_mode",0)!=3&&tw_start(&v))ms_review(&v);else v.error=1;}
+  }
+  if(v.phase==1&&v.slot>=0&&tw_allowed(&v)&&v.mode==2){int t,open=0;for(t=0;t<v.total;t++)if(v.pick[t].pad>=0&&v.pick[t].chara<0)open=1; /* round 183 */
+   if(!open){if(rr_fill(&v))ms_review(&v);else v.error=1;}}
   if(v.phase==1&&(frameSlot!=v.slot||framePhase==0||framePhase==3)){
    ms_focus_last(&v);
    i=ms_owner(&v);
@@ -739,6 +758,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   ColorFade_Draw();Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
   if(quitting)break;
  }
+ if(sTw.on){if(ret)tw_announce();else sTw.on=0;}{extern void Port_RumbleClear(void);if(!ret||v.mode!=2||!tw_allowed(&v))Port_RumbleClear();}
  fd_close(&v);
  if(viewer){ChrView_Hide();ChrView_Term();}
  Port_ChrViewTournament(0);Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);

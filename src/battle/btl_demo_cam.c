@@ -288,6 +288,10 @@ s32 DemoCam_Update(void) {
         }
         pose = &gDemoCam->pose;
         DemoCam_EvalAnim(pose, gDemoCam->time);
+#ifdef PORT
+        { extern void Bt2Story_Camera(f32 *v); /* bt2_story.c */
+          Bt2Story_Camera(pose->v); }
+#endif
         memset(&shakePos, 0, sizeof(Vec4));
         shakePos.w = 1.0f;
         Vec4_Set(&rot, pose->f.rot[0], pose->f.rot[1], pose->f.rot[2], 0.0f);
@@ -295,6 +299,12 @@ s32 DemoCam_Update(void) {
         rot.x += shakeRot.x;
         rot.y += shakeRot.y;
         rot.z += shakeRot.z;
+#ifdef PORT
+        { extern f32 Bt2Story_Shake(void); /* bt2_story.c */
+          f32 tremble = Bt2Story_Shake();
+          rot.x += tremble;
+          rot.z += tremble * 0.6f; }
+#endif
         CamShake_Tick(&gDemoCam->shake);
         for (i = 0; i < 3; i++) {
             f32 *a = &((f32 *)&rot)[i];
@@ -373,6 +383,15 @@ s32 DemoCam_Update(void) {
 INCLUDE_ASM("asm/nonmatchings/battle/btl_demo_cam", DemoCam_Update);
 #endif
 
+#ifdef PORT
+/* The same picture again with a time set since: a scene's script runs after the camera, whose cuts would come a picture later than the characters'. */
+void DemoCam_UpdateNow(void) {
+    CamShake shake = gDemoCam->shake;
+    DemoCam_Update();
+    gDemoCam->shake = shake;
+}
+#endif
+
 /* Sets the matrix the animation is relative to (ignored while no animation is selected). */
 void DemoCam_SetBase(Mtx44 *base) {
     if (gDemoCam->anim != NULL) {
@@ -382,6 +401,9 @@ void DemoCam_SetBase(Mtx44 *base) {
 
 /* Length of the selected animation (0 without one). */
 f32 DemoCam_GetLength(void) {
+#ifdef PORT
+    if (gDemoCam == NULL) { return 0.0f; } /* asked while the fighters are made (bt2_story.c) */
+#endif
     DemoCamAnim *anim = gDemoCam->anim;
     f32 ret = 0.0f;
 

@@ -338,6 +338,9 @@ void EftShot_CreateSlotTask(s32 chr, s32 slot) {
     }
 }
 
+#ifdef PORT
+extern s32 Bt2Story_ShooterOf(s32 player);
+#endif
 /* Starts the effect of a technique: stores the request in the slot, overrides the life and shot parameters
    with the request's and adds an instance task under the slot's group task. */
 void EftShot_Start(EftHStartArg *arg) {
@@ -395,6 +398,9 @@ void EftShot_Start(EftHStartArg *arg) {
     }
 #endif
     s->arg = *arg;
+#ifdef PORT
+    s->arg.chr = Bt2Story_ShooterOf(arg->chr);
+#endif
     s->unk40 = 0;
     s->param->life = arg->time * 30.0f;
 #ifdef PORT
@@ -1515,6 +1521,10 @@ s32 EftEmit_GetFlags(EftSet *set, EftSetState *st, s32 objId, s32 type, s32 idx,
     if (f & 4) {
         flags &= ~EFT_CMD_STOP;
     }
+#ifdef PORT
+    { extern s32 Bt2Story_SkipsPart(s32 objId, s32 n, s32 kind, s32 phase, s32 begins); /* bt2_story.c */
+      if (Bt2Story_SkipsPart(objId, n, def->kind, part->phase, flags & EFT_CMD_START)) { return started && !(f & 4) ? EFT_CMD_STOP | EFT_CMD_FADE : 0; } } /* (one that is there already ends) */
+#endif
     pf = part->flags;
     if (pf & 2) {
         if (def->kind == 0x11 || def->kind == 0xF) {

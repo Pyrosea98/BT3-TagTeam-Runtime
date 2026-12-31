@@ -419,7 +419,12 @@ int Port_Beta8HudCostume(int chara, int costume) {
     return b8_costume_alias(chara, costume);
 }
 
+/* Round 185: BT2's story fights with the bodies of the disc, the ones its scenes show (bt2_story.c sets this). */
+int (*gPortStockBody)(int chara, int costume);
 int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
+    int body = kind == 0 && gPortStockBody != NULL ? gPortStockBody(chara, costume) : 0;
+    if (body > 1) return body; /* round 187: a body of BT2's own disc */
+    if (body) return 0x590 + chara * 10 + costume + (damaged ? 4 : 0);
     if (Port_IsBeta25()) return Port_Beta25FileId(chara, costume, damaged, kind); /* -1: the stock file */
     if (r135_card(chara) && (kind == 1 || kind == 2)) { /* round 135: the animations and effects of the fighter whose moves it has */
         const R135Outfit *o = r135_some(chara, costume);
@@ -1794,6 +1799,14 @@ int Port_R135Fusion(int source, int scost, int partner, int pcost, int seq, int 
         }
     }
     return r;
+}
+/* Round 185: the guests of other stories join each other's attacks. */
+int Port_ComboGuest(int chara) {
+    const R135Card *k;
+    if (Port_IsBeta25()) return 0;
+    if (chara >= 825 && chara <= 827) return 1;
+    k = r135_card(chara);
+    return k && (k->owner == R135_ID_GUEST_CAPE || chara == 1254);
 }
 /* For the skill list of a new fighter: the results (partners 0) or the partners (1) of its recipe with this sequence. */
 const char *Port_R135FusionText(int chara, int costume, int seq, int partners) {

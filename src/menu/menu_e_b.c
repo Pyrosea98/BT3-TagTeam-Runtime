@@ -101,6 +101,7 @@ static int Port_ModernStageFileId(const char *file) {
 extern int Port_WishStageOpen(int);
 static void Port_ModernStageAdd(int id, int *count) {
     if(id>=0&&!Port_WishStageOpen(id))return;
+    {extern int Port_StageHidden(int);if(Port_StageHidden(id))return;} /* round 181 */
     if (id < 0 || id == 39 || id == STGGRID_ID_LOCKED || id == STGGRID_ID_EMPTY || *count >= 192) return;
     for (int i = 0; i < *count; ++i) if (sModernStages[i] == id) return;
     sModernStages[(*count)++] = id;
@@ -994,6 +995,8 @@ void TeamSel_Init(s32 section) {
                 sAllIds[k] = k < n ? gTeamSel->stageIds[k] : STGGRID_ID_EMPTY;
             }
             for (k = 0; k < extra && n < 192; k++) {
+                extern int Port_StageHidden(int);
+                if (Port_StageHidden(gPortExtraStages[k])) { continue; }
                 sAllIds[n++] = (s32)gPortExtraStages[k];
             }
             for (r = 0; r < swaps; r++) {
@@ -2828,6 +2831,10 @@ modern_restart:
         s32 handicap[2] = { 1, 1 };
 
 #ifdef PORT
+        {   /* BT3_TEST_STAGE (testing): the fights the game sets up by itself go to that stage too */
+            extern int Port_TestStage(void);
+            if (Port_TestStage() >= 0) { gTeamSel->stage->stage = Port_TestStage(); }
+        }
         /* PC build: "random" also draws the added stages, as in the duel's select (menu_c_e.c has the note). */
         if (gTeamSel->stage->stage == TS_STAGE_RANDOM && sPortStagesAdded) {
             do {

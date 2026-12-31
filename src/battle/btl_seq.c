@@ -654,6 +654,14 @@ extern void HudNotice_Show(s32 id);          /* HUD announcement */
 extern s32 BtlCharApi_AnyHasFlag128(void);             /* any character has flag 0x128 */
 extern s32 BtlCharApi_HasMemberUnk70(s32 side);
 extern s32 BtlCtrl_TestFlag7(s32 side);         /* character flag 7 */
+#ifdef PORT
+extern s32 Bt2Story_Fighting(void); /* src/battle/bt2_story.c */
+extern s32 Bt2Story_TimeWins(void);
+extern s32 Bt2Story_SceneOver(void);
+extern s32 Bt2Story_Skip(void);
+extern s32 Bt2Story_Black(void);
+extern s32 Fade_IsDone(s32 idx);
+#endif
 extern s32 BtlCtrl_IsTeamDead(s32 side);         /* every character of the side has no health */
 extern s32 BtlPause_GetPadCount(void);
 extern void BtlPause_SetPad(s32 pad);
@@ -1302,6 +1310,11 @@ s32 BtlSeqIntroTalk_Update(BtlSeqTalkCtx *ctx) {
     case 4:
         return 2;
     case 99:
+#ifdef PORT
+        if (Bt2Story_SceneOver()) {
+            return 6;
+        }
+#endif
         if (ctx->skip) {
             ScrXfade_RequestCapture();
             ScrXfade_Start(1, 1.0f);
@@ -1311,6 +1324,11 @@ s32 BtlSeqIntroTalk_Update(BtlSeqTalkCtx *ctx) {
     }
     if (ctx->poll != NULL) {
         if (ctx->poll()) {
+#ifdef PORT
+            if (Bt2Story_Skip()) {
+                return 1; /* (the scene ends by itself, then the fight or the battle's end follows) */
+            }
+#endif
             if (ctx->step != 4) {
                 ScrXfade_RequestCapture();
                 ScrXfade_Start(1, 1.0f);
@@ -1872,9 +1890,20 @@ s32 BtlSeq_CheckBattleEnd(void) {
 #ifdef PORT
     if(Port_StoryEndPending()&&!timeUp)return 0;
 #endif
+#ifdef PORT
+    if (Battle_GetMode() == 1 && !Bt2Story_Fighting()) { /* (a fight of BT2's story is decided as any other) */
+        return 0;
+    }
+    if (timeUp && Bt2Story_TimeWins()) {
+        result->winner = BTL_RESULT_WIN_P1;
+        result->reason = BTL_REASON_TIME_UP;
+        return 1;
+    }
+#else
     if (Battle_GetMode() == 1) {
         return 0;
     }
+#endif
     if (timeUp) {
         result->reason = BTL_REASON_TIME_UP;
 #ifdef PORT
@@ -1934,7 +1963,8 @@ s32 BtlSeq_CheckBattleEnd(void) {
                active HP counts, and consumed fusion partners cannot keep a team alive. */
             extern s32 Port_FusionConsumedActor(s32);
             extern int BulmaGuest(int);
-            if (!BulmaGuest(i) && BtlCharApi_GetHp(i)>0 && !Port_FusionConsumedActor(i) && (u32)Port_Team(i) < PORT_SEQ_TEAMS) {
+            extern int Port_RumblePending(int);
+            if (!BulmaGuest(i) && (BtlCharApi_GetHp(i)>0 || Port_RumblePending(i)) && !Port_FusionConsumedActor(i) && (u32)Port_Team(i) < PORT_SEQ_TEAMS) {
                 alive[Port_Team(i)] = 1;
             }
         }
@@ -2153,6 +2183,13 @@ s32 BtlSeqEnd_Enter(BtlSeqWaitCtx *ctx) {
     extern int Port_AutoBattleRunning(void);
 #endif
     Battle_GetWork()->flags |= BATTLE_FLAG_DEMO;
+#ifdef PORT
+    if (Bt2Story_Black()) { /* (the scene has faded out itself: no second fade) */
+        Ramp_Start(&ctx->timer, Fade_IsDone(0) ? 0.1f : 1.2f, 0.0f, 1.0f);
+        ctx->step = 1;
+        return 1;
+    }
+#endif
     if (BattleResult_IsAborted()) {
         Fade_Start(0, 0, 1.0f);
         Ramp_Start(&ctx->timer, 1.2f, 0.0f, 1.0f);
@@ -2252,6 +2289,11 @@ s32 BtlSeqFinish_PreUpdate(BtlSeqWaitCtx *ctx) {
 /* State 4 update: when the wait ends goes to the winner scene (5) if a side won and the mode is not 8, else to 6. */
 s32 BtlSeqFinish_Update(BtlSeqWaitCtx *ctx) {
     if (Ramp_Step(&ctx->timer)) {
+#ifdef PORT
+        if (Bt2Story_Fighting()) { /* (the part's own after-fight scene follows, not the winner's line) */
+            return 6;
+        }
+#endif
         if (Battle_GetMode() != 8 && BattleResult_HasWinner()) {
             return 5;
         }

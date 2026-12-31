@@ -29,6 +29,9 @@
  * second part's follows (to 0x2FC838), and the whole is contiguous with the pool of eft_j.c.
  */
 
+#ifdef PORT
+extern void Bt2Story_Steer(s32 objId, Vec4 *pos, Vec4 *vel); /* bt2_story.c: an attack of a BT2 event stops at its target */
+#endif
 extern void *memset(void *dst, s32 c, u32 n);
 extern s32 rand(void);
 extern f32 sqrtf(f32 x);
@@ -272,6 +275,9 @@ void EftShotTech_MoveStraight(EftKTask *task, s32 toTarget) {
         BtlCharApi_GetNodePos(src->objId, w->node, &w->start);
         Vec4_Copy(&w->prev, pos);
         if (toTarget == 0) {
+#ifdef PORT
+            Bt2Story_Steer(src->objId, (Vec4 *)pos, (Vec4 *)&w->vel);
+#endif
             Vec3_Add(pos, pos, &w->vel);
         } else {
             BtlCharApi_GetNodePos(opp, 3, pos);
@@ -302,6 +308,9 @@ void EftShotTech_MoveFromTarget(EftKTask *task, s32 wait) {
         pos = &w->pos;
         go = 0;
         Vec4_Copy(&w->prev, pos);
+#ifdef PORT
+        Bt2Story_Steer(src->objId, (Vec4 *)pos, (Vec4 *)&w->vel);
+#endif
         Vec3_Add(pos, pos, &w->vel);
         if (wait == 0 || EftShot_TestBits(src->objId, 0x10)) {
             go = 1;
@@ -684,6 +693,9 @@ void EftShotTechMgr_Reset(EftKTask *task) {
 /* ---- technique events ---- */
 
 /* Event bits of a fighter this frame (0 when the layer does not exist). */
+#ifdef PORT
+extern s32 Bt2Story_AttackEvents(s32 objId, s32 events); /* bt2_story.c */
+#endif
 s32 EftTechEvt_GetEvents(s32 objId) {
     EftTechEvt *evt = gEftTechEvt;
     EftTechEvtEntry *e;
@@ -692,7 +704,11 @@ s32 EftTechEvt_GetEvents(s32 objId) {
         return 0;
     }
     e = &evt->entries[objId];
+#ifdef PORT
+    return Bt2Story_AttackEvents(objId, e->events);
+#else
     return e->events;
+#endif
 }
 
 /* Starts the timeline of a technique: one task that turns the fighter's animation into event bits. */
@@ -745,7 +761,11 @@ void EftTechEvt_Init(EftKTask *task) {
     gEftTechEvt = BtlPool_Alloc(BtlPool_GetCurrent(), sizeof(EftTechEvt));
     memset(gEftTechEvt, 0, sizeof(EftTechEvt));
     gEftTechEvt->count = BtlScene_GetCharCount();
+#ifdef PORT /* every battle object: the characters of a BT2 event attack too */
+    size = 12 * sizeof(EftTechEvtEntry);
+#else
     size = gEftTechEvt->count * sizeof(EftTechEvtEntry);
+#endif
     gEftTechEvt->entries = BtlPool_Alloc(BtlPool_GetCurrent(), size);
     memset(gEftTechEvt->entries, 0, size);
     gEftTechEvt->list = BtlTask_CreateChildList(task, gEftTechEvt->count, sizeof(EftTechEvtTask));
@@ -762,7 +782,11 @@ void EftTechEvt_Term(void) {
 void EftTechEvt_Update(void) {
     s32 i;
 
+#ifdef PORT
+    for (i = 0; i < 12; i++) {
+#else
     for (i = 0; i < gEftTechEvt->count; i++) {
+#endif
         EftTechEvtEntry *e = &gEftTechEvt->entries[i];
         e->events = 0;
     }
@@ -1348,6 +1372,9 @@ void EftObjTech_UpdateMotion(EftKTask *task) {
         }
         Vec4_Copy((Vec4 *)&w->held.prev, pos);
         if (w->flags & 0x2000) {
+#ifdef PORT
+            Bt2Story_Steer(src->objId, (Vec4 *)pos, (Vec4 *)(Vec4 *)&w->held.vel);
+#endif
             Vec3_Add(pos, pos, (Vec4 *)&w->held.vel);
         } else if (w->flags & 0x1000) {
             BtlCharApi_GetNodePos(src->objId, w->node, pos);
@@ -1660,6 +1687,9 @@ void EftObjTech_Update(EftKTask *task) {
                                       src->def->homing);
                         Vec3_Scale((Vec4 *)&w->body.vel, &w->dir, w->speed);
                     }
+#ifdef PORT
+                    Bt2Story_Steer(src->objId, (Vec4 *)(Vec4 *)&w->body.pos, (Vec4 *)(Vec4 *)&w->body.vel);
+#endif
                     Vec3_Add((Vec4 *)&w->body.pos, (Vec4 *)&w->body.pos, (Vec4 *)&w->body.vel);
                 } else {
                     Vec3_Copy((Vec4 *)&w->body.pos, &task->pos);
@@ -2453,6 +2483,9 @@ void EftRushShot_Update(EftTask *task) {
                             EftAim_Home(&w->dir, &w->pos, &w->dir, arg->objId, w->speed, arg->def->unk38);
                             Vec3_Scale(&w->vel, &w->dir, w->speed);
                         }
+#ifdef PORT
+                        Bt2Story_Steer(arg->objId, (Vec4 *)&w->pos, (Vec4 *)&w->vel);
+#endif
                         Vec3_Add(&w->pos, &w->pos, &w->vel);
                     } else {
                         Vec3_Copy(&w->pos, &task->hitPos);

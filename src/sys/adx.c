@@ -244,6 +244,15 @@ s32 Adx_IsStopped(s32 ch) {
 
 /* Sets the pan of both output channels of a player (-0x40..0x40 each). */
 void Adx_SetPan(s32 ch, s32 pan0, s32 pan1) {
+#ifdef PORT
+    /* Round 178: "centre" put both channels of the music in both speakers. -128 is the player's own routing: left to
+       the left, right to the right, a one-channel file in the middle. (The game's Mono option still wins.) */
+    if (ch == ADX_CH_BGM && pan0 == 0 && pan1 == 0) {
+        ADXT_SetOutPan(gAdxPlayerTbl[ch].adxt, 0, -128);
+        ADXT_SetOutPan(gAdxPlayerTbl[ch].adxt, 1, -128);
+        return;
+    }
+#endif
     ADXT_SetOutPan(gAdxPlayerTbl[ch].adxt, 0, Adx_ConvPan(pan0));
     ADXT_SetOutPan(gAdxPlayerTbl[ch].adxt, 1, Adx_ConvPan(pan1));
 }

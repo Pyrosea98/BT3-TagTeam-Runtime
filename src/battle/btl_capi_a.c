@@ -128,6 +128,9 @@ f32 BtlCharApi_GetBodyUnk1000(s32 objId) {
 s32 BtlCharApi_ObjGetParamFlags0(s32 objId) {
     BtlCapiObj *obj = BtlObj_Get(objId);
 
+#ifdef PORT
+    if (obj != NULL && obj->param == NULL) { return 0; }
+#endif
     if (obj != NULL) {
         return obj->param->flags0;
     }
@@ -260,6 +263,10 @@ s32 BtlCharApi_GetPlayer(s32 objId) {
     return -1;
 }
 
+#ifdef PORT
+extern s32 Bt2Story_TargetOf(s32 objId);
+extern s32 Bt2Story_Attacking(s32 objId);
+#endif
 /* Object id of the fighter's opponent. */
 s32 BtlCharApi_GetOpponentObjId(s32 objId) {
     BtlCapiChr *chr = BtlChar_FindByObjId(objId);
@@ -267,6 +274,9 @@ s32 BtlCharApi_GetOpponentObjId(s32 objId) {
     if (chr != NULL) {
         return BtlOpp_GetObjId(chr);
     }
+#ifdef PORT
+    if (Bt2Story_TargetOf(objId) >= 0) { return Bt2Story_TargetOf(objId); }
+#endif
     return 0;
 }
 
@@ -285,9 +295,18 @@ s32 BtlCharApi_GetPartnerObjId(s32 objId) {
 }
 
 /* Pointer n (0..4) of the five at +0x9C of fighter `player`'s object. */
+#ifdef PORT /* a narrated BT2 event (bt2_story.c): its attacks take the fighters' place in the technique effects */
+extern s32 Bt2Story_AttackPack(s32 player, s32 slot, void **pack);
+extern void *Bt2Story_AttackData(s32 player, s32 skill);
+
+#endif
 s32 BtlCharApi_GetPlayerObjUnk9C(s32 player, u32 n) {
     BtlCapiChr *chr = BtlChar_Get(player);
     BtlCapiObj *obj;
+#ifdef PORT
+    void *pack;
+    if (Bt2Story_AttackPack(player, n, &pack)) { return (s32)pack; }
+#endif
 
     if (chr != NULL) {
         obj = BtlChar_GetObj(chr);
@@ -306,6 +325,9 @@ s32 BtlCharApi_GetPlayerObjUnk9C(s32 player, u32 n) {
 void *BtlCharApi_GetPlayerSuperData(s32 player) {
     BtlCapiChr *chr = BtlChar_Get(player);
     BtlCapiObj *obj;
+#ifdef PORT
+    if (Bt2Story_AttackData(player, 0) != NULL) { return Bt2Story_AttackData(player, 0); }
+#endif
 
     if (chr != NULL) {
         obj = BtlChar_GetObj(chr);
@@ -321,6 +343,9 @@ void *BtlCharApi_GetPlayerSuperData(s32 player) {
 void *BtlCharApi_GetPlayerSkillData(s32 player) {
     BtlCapiChr *chr = BtlChar_Get(player);
     BtlCapiObj *obj;
+#ifdef PORT
+    if (Bt2Story_AttackData(player, 1) != NULL) { return Bt2Story_AttackData(player, 1); }
+#endif
 
     if (chr != NULL) {
         obj = BtlChar_GetObj(chr);
@@ -534,6 +559,10 @@ void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out) {
 #endif
         if (n != NULL) {
             Vec4_Copy(out, (Vec4 *)&n->mtx.m[3]);
+#ifdef PORT
+            { extern void Bt2Story_Steady(s32 objId, s32 node, Vec4 *pos); /* bt2_story.c */
+              Bt2Story_Steady(objId, node, out); }
+#endif
             return;
         }
         Vec4_Copy(out, &obj->pos);
@@ -937,6 +966,24 @@ void BtlCharApi_CalcAimDir(s32 objId, s32 node, Vec4 *from, Vec4 *out, f32 minPi
 
     if (chr == NULL) {
         Vec4_SetZero(out);
+#ifdef PORT /* a character of a BT2 event: at its target, else straight ahead */
+        if (BtlObj_Get(objId) != NULL) {
+            if (Bt2Story_TargetOf(objId) >= 0) {
+                BtlCharApi_GetNodePos(Bt2Story_TargetOf(objId), node, &pos);
+                Vec4_Sub(out, &pos, from);
+                out->w = 0.0f;
+            }
+            len = Vec3_Length(out);
+            if (len < 0.0001f) {
+                BtlCharApi_GetRot(objId, &delta);
+                out->x = Mathf_Sin(delta.y);
+                out->y = 0.0f;
+                out->z = Mathf_Cos(delta.y);
+            } else {
+                Vec4_Scale(out, out, 1.0f / len);
+            }
+        }
+#endif
         return;
     }
     pose = BtlChar_GetPos(chr);
@@ -1092,6 +1139,9 @@ s32 BtlCharApi_IsInTechnique(s32 objId) {
     if (chr != NULL) {
         return BtlAct_IsTechniqueId(BtlAct_GetCurrent(chr));
     }
+#ifdef PORT
+    return Bt2Story_Attacking(objId);
+#endif
     return 0;
 }
 
@@ -1144,6 +1194,9 @@ s32 BtlCharApi_IsInSkill(s32 objId) {
     if (chr != NULL) {
         return (u32)(BtlAct_GetCurrent(chr) - 0xFD) < 6;
     }
+#ifdef PORT
+    return Bt2Story_Attacking(objId);
+#endif
     return 0;
 }
 

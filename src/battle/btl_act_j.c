@@ -1013,12 +1013,25 @@ s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 
 /* Can the fighter switch member? Needs two living members, no flag 0xAF, and (needGauge) a full switch gauge. */
 s32 BtlAct_CanSwitch(BtlActJChr *chr, s32 needGauge, s32 needAllowed) {
+#ifdef PORT
+    /* Round 178: a versus fight with transformations off also forbade changing fighter. (Online keeps the disc's
+       rule: both sides must agree.) */
+    {
+        extern int Port_NetActive(void);
+        if (needAllowed && Battle_GetMode() == 0 && !Port_NetActive()) {
+            needAllowed = 0;
+        }
+    }
+#endif
     if (needAllowed && chr->form.allowed == 0) {
         return 0;
     }
     if (BtlChar_TestFlag(chr, 0xAF)) {
         return 0;
     } else {
+#ifdef PORT
+        { extern s32 Bt2Story_NoSwitch(void); if (needGauge && Bt2Story_NoSwitch()) { return 0; } }
+#endif
         if (needGauge && chr->switchGauge < 100000) {
             return 0;
         }

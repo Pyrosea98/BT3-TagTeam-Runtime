@@ -684,6 +684,12 @@ void EftClashSpark_Term(EftRTask *task) {
     EftEmit_TermState(w->set, &w->state);
 }
 
+#ifdef PORT
+extern s32 Bt2Story_ClashIsOwn(void);
+extern void Bt2Story_DrawClash(void);
+extern f32 Bt2Story_SparkSize(void);
+#endif
+
 /* Task update: spawns the particles; once asked to end, dies after the set's end frames. */
 void EftClashSpark_Update(EftRTask *task) {
     EftClashSpark *w = task->work;
@@ -691,6 +697,10 @@ void EftClashSpark_Update(EftRTask *task) {
 
     if (!BtlScene_IsEffectStopped(w->objId, 2)) {
         EftEmit_RefreshFixedNodes(w->objId, &w->nodes);
+#ifdef PORT
+        if (Bt2Story_ClashIsOwn()) { w->scale = Bt2Story_SparkSize(); } /* bt2_story.c: it follows the camera */
+        if (w->scale > 0.0f)
+#endif
         EftClashSpark_SpawnParts(w->objId, task, w->set);
         if (w->flags & EFT_CSPARK_END) {
             w->timer += 1.0f;
@@ -875,6 +885,9 @@ void EftCharge_Init(EftRTask *task, s32 *arg) {
     if (w->scale < 0.5f) {
         w->scale = 0.5f;
     }
+#ifdef PORT
+    { extern f32 Bt2Story_ChargeSize(s32 objId); w->scale *= Bt2Story_ChargeSize(objId); } /* bt2_story.c */
+#endif
     BtlCharApi_GetNodePos(w->objId, 3, &w->pos);
     w->set = set;
     EftEmit_InitState(set, &w->state);
@@ -885,6 +898,10 @@ void EftCharge_Init(EftRTask *task, s32 *arg) {
     BtlTask_SetOwnerTag(task, EFT_OWNER_TAG(arg[0]));
 }
 
+#ifdef PORT
+static EftRTask *sSceneCharge; /* the one of a BT2 scene's character */
+static void EftCharge_SceneGone(EftRTask *task) { if (sSceneCharge == task) { sSceneCharge = NULL; } }
+#endif
 /* Task term: releases the emitter state and the fighter's task slot. */
 void EftCharge_Term(EftRTask *task) {
     EftCharge *w = task->work;
@@ -892,6 +909,9 @@ void EftCharge_Term(EftRTask *task) {
 
     EftEmit_TermState(w->set, &w->state);
     w->flags = 0;
+#ifdef PORT
+    if (sSceneCharge == task) { EftCharge_SceneGone(task); return; } /* a character of a BT2 scene has no slot */
+#endif
     EftCharSlot_Clear0(*owner);
 }
 
@@ -1021,6 +1041,21 @@ s32 EftCharge_Start(s32 *arg) {
     EftCharSlot_Set0(objId, task);
     return 1;
 }
+
+#ifdef PORT
+/* bt2_story.c: somebody of a BT2 scene gathers his strength, with the set of the fighter on `side`. */
+s32 EftCharge_Scene(s32 objId, s32 side, s32 on) {
+    void *list;
+    if (on <= 0) { /* -1: at once, with nothing left in the air */
+        if (sSceneCharge != NULL) { ((EftCharge *)sSceneCharge->work)->flags |= on < 0 ? EFT_CHARGE_END | EFT_CHARGE_KILL : EFT_CHARGE_END; }
+        return 1;
+    }
+    list = EftChar_GetList(side, 0);
+    if (sSceneCharge != NULL || list == NULL || BtlScene_GetCharPackEntry(side, 2) == NULL) { return 0; }
+    sSceneCharge = BtlTaskList_AddTail(list, &gEftChargeClass, &objId);
+    return sSceneCharge != NULL;
+}
+#endif
 
 /* Fighter effect request 8: the aura's burst. */
 s32 EftCharge_Burst(s32 objId) {

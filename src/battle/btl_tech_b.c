@@ -1491,7 +1491,7 @@ void BtlSuper_GetStagePlacement(BtlTechBChr *chr, s32 slot, s32 n, Vec4 *pos, Ve
     extern int Port_IsAddedStage(int);
     /* Added maps do not add rows to the character's native technique files.
        Their own stage placement is applied by BtlChar_PlaceRelative. */
-    if(Port_IsAddedStage(stage))stage=0;
+    if(Port_IsAddedStage(stage)||stage>=0x340)stage=0; /* (from 0x340 on: the places of BT2's scenes) */
     Vec4_Set(pos,0.f,0.f,0.f,1.f);
     Vec4_Set(rot,0.f,0.f,0.f,0.f);
     if((u32)n>=5)return;

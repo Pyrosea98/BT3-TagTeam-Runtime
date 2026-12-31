@@ -692,6 +692,8 @@ void CharSel_Init(s32 section) {
             sAllIds[i] = gCharSel->stageIds[i];
         }
         for (i = 0; i < extra && n < 192; i++) {
+            extern int Port_StageHidden(int);
+            if (Port_StageHidden(gPortExtraStages[i])) { continue; }
             sAllIds[n++] = (s32)gPortExtraStages[i];
         }
         for (r = 0; r < swaps; r++) {

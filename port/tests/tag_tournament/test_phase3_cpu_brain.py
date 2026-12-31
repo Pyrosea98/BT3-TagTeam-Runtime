@@ -165,6 +165,8 @@ int Port_SpecialCopiedChara(int a) { (void)a; return 0; }
 int Port_ActorBergamoStacks(int a) { (void)a; return 0; }
 int Port_ActorGomahAdapt(int a) { (void)a; return 0; }
 int Port_ActorWheelTurns(int a) { (void)a; return -1; }
+int Port_ComboReady(int a) { (void)a; return 0; }
+int Port_ComboBlastReady(int a) { (void)a; return 0; }
 int Port_R176Cpu(int a, int d, int h, int r, int o) { (void)a; (void)d; (void)h; (void)r; (void)o; return 0; }
 int Port_ActorWheelKnows(int a, int k) { (void)a; (void)k; return 0; }
 const char *Port_CharaName(int a) { (void)a; return ""; }

@@ -63,7 +63,18 @@ void Battle_ResetWork(void) {
     if (Battle_GetMode() == 1) {
         ev = Battle_GetEventWork();
         BtlScript_Restart();
+#ifdef PORT
+        {
+            extern void Bt2Story_Reset(void);
+            Bt2Story_Reset();
+        }
+#endif
+#ifdef PORT
+        extern s32 Bt2Story_SceneShown(void); /* (its scene has been played, in its own place) */
+        ev->unk4 = Bt2Story_SceneShown() ? -1 : Gsc_StartMain(ev->script);
+#else
         ev->unk4 = Gsc_StartMain(ev->script);
+#endif
     }
 }
 
@@ -105,7 +116,16 @@ s32 Battle_Load(void) {
     unsigned loadStart=Port_StoryPresentationClock();
 #endif
     BtlObj_Init(1);
+#ifdef PORT
+    {
+        extern s32 Bt2Story_Begin(s32 script); /* bt2_story.c: a scene of BT2's story has commands of its own */
+        if (!Bt2Story_Begin(Battle_GetScript())) {
+            Gsc_InitDefault(gBtlScriptCommands);
+        }
+    }
+#else
     Gsc_InitDefault(gBtlScriptCommands);
+#endif
     BtlScript_Init();
     BtlLoad_PushInitialJob();
 #ifdef PORT
@@ -146,6 +166,12 @@ s32 Battle_Unload(void) {
     BtlObj_Term();
     BtlLoad_FreeAll();
     BtlScript_Free();
+#ifdef PORT
+    {
+        extern void Bt2Story_Free(void);
+        Bt2Story_Free();
+    }
+#endif
     Gsc_Exit();
     return 1;
 }

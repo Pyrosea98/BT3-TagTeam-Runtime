@@ -349,6 +349,10 @@ s32 Battle_Draw(void) {
     Dbg_ProfMark(prof);
     Gfx_MarkPass(3);
     StgFx_DrawPost();
+#ifdef PORT
+    { extern void Bt2Story_DrawOpening(void); /* bt2_story.c */
+      Bt2Story_DrawOpening(); }
+#endif
     Dbg_ProfColor(prof, 0x80FFFFFF);
     Dbg_ProfMark(prof);
     Gfx_MarkPass(0);
@@ -532,6 +536,12 @@ void Battle_Loop(void) {
         if (!(Battle_GetWork()->flags & BATTLE_FLAG_PAUSE)) {
             Gsc_Update();
             BtlScript_Update();
+#ifdef PORT
+            {
+                extern void Bt2Story_Update(s32 task);
+                Bt2Story_Update(Battle_GetEventWork()->unk4);
+            }
+#endif
         }
         BtlChars_CheckStart();
         Pad_Update();

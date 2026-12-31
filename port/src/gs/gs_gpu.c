@@ -487,6 +487,13 @@ static int vk_init(void) {
            bar once widescreen drew the HUD narrower and the smaller copies came into use). */
         si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
         si.max_lod = (i & 8) ? 16.0f : 0.0f;
+        if ((i & 9) == 9) {
+            /* Round 178: ground and walls seen at a low angle kept only their blurred copies. look_aniso: 0 off, 2..16. */
+            extern int Port_Setting(const char *key, int def);
+            int taps = Port_Setting("look_aniso", 8);
+            si.enable_anisotropy = taps > 1;
+            si.max_anisotropy = taps > 16 ? 16.0f : taps > 1 ? (float)taps : 1.0f;
+        }
         si.address_mode_u = (i & 2) ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
         si.address_mode_v = (i & 4) ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
         si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
@@ -888,7 +895,7 @@ static void vk_frame_end(void) {
     bool acquired;
     uint64_t sEndT[5];
     int lastPipe = -1, lastUni = -1, lastSampler = -1, haveFu = 0, haveScissor = 0; /* what the pass has set (the replay loop) */
-    SDL_GPUTexture *lastTex = NULL;
+    SDL_GPUTexture *lastTex = NULL; SDL_GPUTexture *lastTex2 = NULL;
     struct { int32_t mode[4]; float misc[4]; float rect[4]; float orig[4]; float extra[4]; } lastFu;
     int lastScissor[4];
     float lastBlend = -1.0f;
@@ -1386,7 +1393,7 @@ static void vk_frame_end(void) {
             cur = d->target;
             bound = -1;
             lastPipe = lastUni = lastSampler = -1; /* a new pass: everything is set again */
-            lastTex = NULL;
+            lastTex = lastTex2 = NULL;
             haveFu = haveScissor = 0;
             lastBlend = -1.0f;
         }
@@ -1413,14 +1420,15 @@ static void vk_frame_end(void) {
             SDL_BindGPUGraphicsPipeline(pass, sPipes[d->pipeline].p);
             lastPipe = (int)d->pipeline;
         }
-        if ((SDL_GPUTexture *)(uintptr_t)d->tex != lastTex || (int)d->sampler != lastSampler) {
+        if ((SDL_GPUTexture *)(uintptr_t)d->tex != lastTex || (int)d->sampler != lastSampler || (SDL_GPUTexture *)(uintptr_t)d->tex2 != lastTex2) {
             SDL_GPUTextureSamplerBinding two[2];
             lastTex = (SDL_GPUTexture *)(uintptr_t)d->tex;
             lastSampler = (int)d->sampler;
             two[0].texture = lastTex;
             two[0].sampler = sSamplers[d->sampler];
-            two[1].texture = sDateCopy;
-            two[1].sampler = sSamplers[6];
+            lastTex2 = (SDL_GPUTexture *)(uintptr_t)d->tex2;
+            two[1].texture = lastTex2 != NULL ? lastTex2 : sDateCopy;
+            two[1].sampler = sSamplers[lastTex2 != NULL ? 7 : 6];
             SDL_BindGPUFragmentSamplers(pass, 0, two, 2);
         }
         memset(&fu, 0, sizeof(fu));
@@ -1428,6 +1436,10 @@ static void vk_frame_end(void) {
         memcpy(fu.misc, d->misc, sizeof(fu.misc));
         memcpy(fu.rect, d->rect, sizeof(fu.rect));
         memcpy(fu.orig, d->orig, sizeof(fu.orig));
+        fu.extra[1] = d->anime[0];
+        fu.extra[2] = d->anime[4];
+        fu.extra[3] = d->anime[5];
+        if (d->anime[0] != 0.0f) { memcpy(fu.rect, &d->anime[1], 3 * sizeof(float)); }
         fu.extra[0] = d->vu ? (gsVuUni[d->uniform].misc[2] > 0.0f ? gsVuUni[d->uniform].misc[2] : 0.0f) : gsZMax;
         if (!haveFu || memcmp(&fu, &lastFu, sizeof(fu)) != 0) {
             SDL_PushGPUFragmentUniformData(cmd, 0, &fu, sizeof(fu));

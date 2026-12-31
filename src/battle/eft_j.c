@@ -57,6 +57,9 @@
  * matrix translate / rotate X / rotate Y / rotate by angles / scale; Vec3_Copy copies a position.
  */
 
+#ifdef PORT
+extern void Bt2Story_Steer(s32 objId, Vec4 *pos, Vec4 *vel); /* bt2_story.c: an attack of a BT2 event stops at its target */
+#endif
 extern void *memset(void *dst, s32 c, u32 n);
 extern s32 rand(void);
 extern f32 atan2f(f32 y, f32 x);
@@ -1058,6 +1061,9 @@ void EftPropShot_Update(EftJTask *task) {
                         EftAim_Home(&w->dir, &w->head, &w->dir, src->objId, w->speed, src->def->homing);
                         Vec3_Scale(&w->vel, &w->dir, w->speed);
                     }
+#ifdef PORT
+                    Bt2Story_Steer(src->objId, (Vec4 *)&w->head, (Vec4 *)&w->vel);
+#endif
                     Vec3_Add(&w->head, &w->head, &w->vel);
                 } else {
                     Vec3_Copy(&w->head, &task->pos);
@@ -1513,6 +1519,9 @@ void EftBlast_Update(EftJTask *task) {
                         EftAim_Home(&w->dir, &w->head, &w->dir, src->objId, w->speed, src->def->homing);
                         Vec3_Scale(&w->vel, &w->dir, w->speed);
                     }
+#ifdef PORT
+                    Bt2Story_Steer(src->objId, (Vec4 *)&w->head, (Vec4 *)&w->vel);
+#endif
                     Vec3_Add(&w->head, &w->head, &w->vel);
                 } else {
                     Vec3_Copy(&w->head, &task->pos);
@@ -1525,6 +1534,9 @@ void EftBlast_Update(EftJTask *task) {
             break;
         case 3:
             if (src->def->flags & 0x20) {
+#ifdef PORT
+                Bt2Story_Steer(src->objId, (Vec4 *)&w->head, (Vec4 *)&w->vel);
+#endif
                 Vec3_Add(&w->head, &w->head, &w->vel);
             }
             break;

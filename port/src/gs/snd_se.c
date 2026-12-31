@@ -133,7 +133,11 @@ static int lookup(const Bank *b, int id, uint32_t *start, uint32_t *rate) {
         return 0;
     }
     if (sesq != NULL) {
-        const uint8_t *seq = sesq + le32(sesq + 0x34 + 4 * (uint32_t)id);
+        const uint8_t *seq;
+        if (id < 0 || 0x34 + 4 * (uint32_t)id >= le32(sesq + 0x34)) { /* past the table: the first effect starts where it ends */
+            return 0;
+        }
+        seq = sesq + le32(sesq + 0x34 + 4 * (uint32_t)id);
         if (seq[0x11] == 0x90) { /* note on: 90, 00, timbre, velocity */
             timbre = seq[0x13];
         }
@@ -193,6 +197,22 @@ static void decode_block(Voice *v) {
     }
 }
 
+/* BT3_SE_DUMP=<file> (testing): the effects as they are handed to the sound device, 48 kHz stereo; sMixed frames so far. */
+static unsigned sMixed;
+static void dump(const int16_t *out, int frames) {
+    static FILE *f;
+    static int tried;
+    if (!tried) {
+        tried = 1;
+        f = getenv("BT3_SE_DUMP") != NULL ? fopen(getenv("BT3_SE_DUMP"), "wb") : NULL;
+    }
+    if (f != NULL) {
+        fwrite(out, 4, (size_t)frames, f);
+        fflush(f);
+    }
+    sMixed += (unsigned)frames;
+}
+
 /* SDL's audio thread wants more (the stream is locked while this runs). */
 static void SDLCALL mix(void *user, SDL_AudioStream *stream, int additional, int total) {
     int16_t out[512 * 2];
@@ -243,6 +263,7 @@ static void SDLCALL mix(void *user, SDL_AudioStream *stream, int additional, int
             out[i] = (int16_t)(s > 32767.0f ? 32767.0f : s < -32768.0f ? -32768.0f : s);
         }
         SDL_PutAudioStreamData(stream, out, n * 4);
+        dump(out, n);
         frames -= n;
     }
 }

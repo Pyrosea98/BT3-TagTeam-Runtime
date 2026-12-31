@@ -434,6 +434,9 @@ static unsigned char sPadLast[4][18] = {{0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}, {0
                                         {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}, {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}};
 static int pad_read(int socket, unsigned char *data);
 
+/* plat_story.c: is cross held on the first pad (the buttons are 0 when held; cross is bit 6 of the second byte) */
+int Port_PadCross(void) { return (sPadLast[0][1] & 0x40) == 0; }
+
 int scePad2Read(int socket, unsigned char *data) {
     extern int Port_NetActive(void);                       /* gs/net.c: online play */
     extern void Port_NetInput(int player, unsigned char *data);

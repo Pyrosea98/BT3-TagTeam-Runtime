@@ -279,6 +279,7 @@ void BtlScene_Draw(s32 first) {
     BtlTaskList_Draw(gBtlScene->root);
 #ifdef PORT
  {extern void Port_GroundChargeDraw(void);Port_GroundChargeDraw();}
+    { extern void Bt2Story_DrawScene(void); Bt2Story_DrawScene(); } /* bt2_story.c */
 #endif
 }
 
@@ -628,6 +629,7 @@ s32 BtlScene_IsEffectStopped(s32 objId, s32 kind) {
 s32 BtlScene_IsEffectHidden(s32 objId, s32 kind) {
     s32 result = 0;
 #ifdef PORT
+    {extern s32 Bt2Story_ShowsAttack(s32 objId);if(kind==1&&Bt2Story_ShowsAttack(objId))return 0;} /* bt2_story.c */
     /* Authored hand charges remain visible through their own fixed camera.
        This predicate is bounded to CH8 Kienzan / Nappa rescue, not combat. */
     {extern int Port_StoryChargeHandActive(int);if(kind==0&&Port_StoryChargeHandActive(objId))return 0;}

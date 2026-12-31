@@ -42,6 +42,9 @@ extern void *BtlChar_GetObj(BtlActChr *chr);
 extern BtlActPose *BtlChar_GetPos(BtlActChr *chr);
 extern s32 BtlChar_IsFree(BtlActChr *chr);
 extern s32 BtlChar_IsDead(BtlActChr *chr);
+#ifdef PORT
+extern s32 Bt2Story_Fighting(void); /* bt2_story.c */
+#endif
 extern s32 BtlChar_TestMemberUnk70(BtlActChr *chr);
 extern s32 BtlChar_FrameMod(s32 n);
 extern s32 BtlChar_IsStage4Or27(void);
@@ -1094,7 +1097,11 @@ void BtlAct_UpdateTimers(BtlActChr *chr) {
         BtlChar_ClearFlag(chr, 0x1E);
     }
     /* Member switch on the right stick (input bits 25 / 26) with three or more members. */
+#ifdef PORT
+    if (BattleSide_GetUnk200(chr->player) && (Battle_GetMode() != 1 || Bt2Story_Fighting()) && !BtlChar_TestFlag(chr, 0x134) &&
+#else
     if (BattleSide_GetUnk200(chr->player) && Battle_GetMode() != 1 && !BtlChar_TestFlag(chr, 0x134) &&
+#endif
         BtlMember_CountAlive(chr) >= 3) {
         if (BtlInput_IsPressed(chr, 0x2000000)) {
             BtlMember_PrevSwitchTarget(chr);

@@ -687,6 +687,26 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Rondas 178 a 187: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
+
+Guía para quien lo integre: `docs/port/rounds_178_184.md`.
+
+- **178, arreglos:** varios cierres al quedarse sin huecos de carga o de efectos, sonidos que se cortaban y texturas más nítidas de lejos (`look_aniso`).
+- **179, sombreado anime:** los luchadores con luz y sombra de dibujo animado sobre el modo moderno (`look_anime`, de 0 a 100).
+- **180, torre y oleadas:** rivales de un poder parecido al tuyo que suben piso a piso, sin repetir los últimos doce. Manteniendo L1 se suelta o se fija al rival (`manual_lock`).
+- **181, escenarios por fases:** el Torneo del Poder se rompe con los definitivos: entero, mitad e islas. Los mapas son de mazafesia y se descargan aparte.
+- **182, ataques combinados:** 1692 parejas (lista completa en `docs/PAREJAS.md`) con nombre y efecto propios (Goku y Gohan, C-17 y C-18, Trunks y Goten…); casi todo el roster tiene compañero. Un compañero libre y con ki se suma al definitivo. La CPU también lo hace, y valora más su definitivo si tiene al compañero listo.
+- **183, Royal Rumble:** cuatro en el escenario; cuando cae uno, entra el siguiente hasta agotar la lista (`rumble_entrants`).
+- **184, historia de Budokai Tenkaichi 2:** 24 sagas y 200 capítulos con sus escenas y voces (el disco trae otros 7 vacíos, que no se ofrecen), desde F1 > Partida. Hace falta el disco propio de BT2 (USA); no se reparte ningún dato suyo.
+  - **Niveles de poder:** vida y poder del mod, como en la Historia del Dragón, pero la distancia entre los dos líderes se queda en una quinta parte y no hay blindaje por diferencia. El fuerte sigue siendo más fuerte y ningún capítulo es imposible.
+- **185, Blast 2 combinado y luz más limpia:** las parejas también se unen al Blast 2: cada uno paga su ki, sin extra de daño y con 12 s de espera (`combined_blasts`). La CPU lo hace más cuanto mejor juega; tú, con R3. En el sombreado, la piel en sombra es dorada, los rosas siguen rosas y la luz del borde toma el color del luchador en vez de quemarlo en blanco.
+- **185, más parejas:** tres efectos nuevos (el rival pierde una reserva, los dos absorben un 10 % de vida, 25 % más de daño si uno está casi sin vida) y, al final de la tabla, grupos amplios (saiyans, guerreros de la Tierra, villanos, dioses, universos…) y uno para cada cruce entre grupos: las 781.875 combinaciones de dos nombres tienen ataque.
+- **185, animaciones de Zangya y Oceanus Shenron:** peleaban con los brazos en cruz porque `mods/pak3us3/05376.bin` era un modelo puesto en el hueco de sus animaciones. **Hay que quitar ese archivo de `mods`**: el del disco es el correcto.
+- **186, luz del escenario:** los luchadores toman la luz del sitio (`look_stage_light`, de 0 a 100; necesita el sombreado anime): verde en Namek, cálida al atardecer, roja en el infierno, azul y más oscura de noche. El color fuerte va en la sombra y el borde; la piel sigue siendo piel. Los colores están medidos en la imagen de cada mapa.
+- **186, blancos y negros limpios:** «Colores vivos» teñía de azul lo que no tiene color: el blanco de los ojos salía lila y el pelo negro, azul marino. Ahora se quedan neutros.
+- **186, una sola luz para toda la escena:** en presentaciones, primeros planos y técnicas, el juego iluminaba a cada luchador desde la cámara. Ahora la luz viene de donde la pone el escenario, igual que en la pelea y en las sombras del suelo (`look_one_light`, de 0 a 100).
+- **187, trajes de la historia de BT2:** cada uno lleva el que le da el disco. Gohan Definitivo pelea contra Buu de naranja y azul (salía de morado), Goku lleva la Tortuga contra Raditz y la ropa rota en Namek, y Gohan el traje de Gran Saiyaman sin casco contra Dabura. Trunks sin chaqueta y Krilin y C-18 de la saga de Buu no existen en el disco de BT3: se convierte su modelo del disco de BT2.
+
 ### Ronda 177: el dibujo en otro núcleo y el definitivo del Goku (DEATH BATTLE!) Blue
 
 - **Dibujo en otro núcleo:** en las peleas, la imagen se prepara y se envía a la gráfica en un segundo hilo mientras el juego calcula el siguiente momento. Se quita en F1 > Vídeo, «Dibujar la pelea en otro núcleo» (`render_thread`). No se usa en los menús, en línea ni con la ventana de ajustes abierta.

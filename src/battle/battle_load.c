@@ -128,7 +128,12 @@ static s32 Port_LoadObj(s32 i) {
 extern int Port_IsBeta25(void); /* port/src/plat_beta25.c: the 2.5 disc keeps the stock ids */
 #define PORT_DISC_STAGE_MODEL(stage) ((stage) + (Port_IsBeta25() ? BTL_FILE_STAGE : 1142))
 #define PORT_DISC_STAGE_SPLIT(stage) ((stage) + (Port_IsBeta25() ? BTL_FILE_STAGE_SPLIT : 1204))
-#define BTL_STAGE_MODEL(stage) (Port_IsAddedStage(stage) ? PORT_ADDED_STAGE_FILE(stage) : PORT_DISC_STAGE_MODEL(stage))
+/* Round 184: the places of BT2's scenes, made from the player's own disc (bt2_story.c); their numbers are far behind
+   those of added stages (0x40.. and 0x4A.. there, 0x340.. and 0x34A.. here). */
+#define BT2_EVENT_STAGE 0x340
+#define BT2_OWN_STAGE 0x34A
+#define BT2_STAGE_FILE(stage) ((stage) >= BT2_OWN_STAGE ? 0xD48 + 100000 + 59970 + ((stage) - BT2_OWN_STAGE) : 0xD48 + 100000 + 2488 + ((stage) - BT2_EVENT_STAGE))
+#define BTL_STAGE_MODEL(stage) ((stage) >= BT2_EVENT_STAGE ? BT2_STAGE_FILE(stage) : Port_IsAddedStage(stage) ? PORT_ADDED_STAGE_FILE(stage) : PORT_DISC_STAGE_MODEL(stage))
 /* Only stages 0..34 have a bank at 0x14E + stage on this disc. 0x23 (random) and the Beta8 extras 0x27..0x29
    would fall on stage model files (AFS1 368+, header 0x19), which Snd_SetupBank reads as a bank and crashes on;
    they use stage 0's bank, as an added stage does. */
@@ -316,7 +321,7 @@ s32 BtlLoad_StepStageReload(BtlJob *job) {
 #ifdef PORT
         /* PC build: a stage added from outside the disc has one model only; a disc stage (0..34, 0x27..0x29)
            uses the Beta8 normal/split maps (PORT_DISC_STAGE_* above). */
-        if (Port_IsAddedStage(Battle_GetStage())) {
+        if (Port_IsAddedStage(Battle_GetStage()) || Battle_GetStage() >= BT2_EVENT_STAGE) {
             id = BTL_STAGE_MODEL(Battle_GetStage());
         } else
 #endif
@@ -852,7 +857,7 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
 #ifdef PORT
         /* PC build: see the note in the stage-swap job: an added stage has one model; a disc stage uses the
            Beta8 normal/split maps. */
-        if (Port_IsAddedStage(Battle_GetStartStage())) {
+        if (Port_IsAddedStage(Battle_GetStartStage()) || Battle_GetStartStage() >= BT2_EVENT_STAGE) {
             id = BTL_STAGE_MODEL(Battle_GetStartStage());
         } else
 #endif
@@ -899,6 +904,12 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
         ev = Battle_GetEventWork();
         ev->script = Gsc_LoadFile(res->script);
         Gsc_RunAction(ev->script, 1000);
+#ifdef PORT
+        {
+            extern void Bt2Story_Setup(s32 script);
+            Bt2Story_Setup(ev->script);
+        }
+#endif
         BtlScript_ScanEvents(ev->script);
         BtlScript_Nop();
         BattleSetup_Finish();
@@ -929,6 +940,8 @@ s32 BtlLoad_StepInitial(BtlJob *job) {
   return 0;
  }
 #endif
+ {static int trace=-1,last,calls;if(trace<0)trace=getenv("BT3_LOAD_TRACE")!=NULL;
+  if(trace&&(job->state!=last||++calls%120==0)){extern void Port_FileQueueLog(void);fprintf(stderr,"bt3: first load: step %d (from %d)\n",job->state,last);last=job->state;Port_FileQueueLog();}}
  return BtlLoad_StepInitialOnce(job);
 }
 
@@ -941,6 +954,9 @@ s32 BtlLoad_RequestStageReload(s32 stage) {
         return 0;
     }
     job = BtlJob_Alloc();
+#ifdef PORT
+    if (job == NULL) { return 0; } /* round 178: every loader is taken; asked again next frame */
+#endif
     memset(job, 0, sizeof(BtlJob));
     job->step = BtlLoad_StepStageReload;
     job->state = 0;
@@ -964,6 +980,9 @@ s32 BtlLoad_RequestStageChange(s32 stage) {
         return 0;
     }
     job = BtlJob_Alloc();
+#ifdef PORT
+    if (job == NULL) { return 0; } /* round 178: every loader is taken; asked again next frame */
+#endif
     memset(job, 0, sizeof(BtlJob));
     job->step = BtlLoad_StepStageChange;
     job->state = 0;
@@ -974,6 +993,9 @@ s32 BtlLoad_RequestStageChange(s32 stage) {
     return 1;
 }
 
+#ifdef PORT
+#include "../../port/include/mod_stage_phases.inc"
+#endif
 /* Per frame: turns a pending type-1 request of the fighter manager into a BtlLoad_StepObject job. */
 void BtlLoad_PollObjectRequest(void) {
     s32 id;
@@ -984,6 +1006,10 @@ void BtlLoad_PollObjectRequest(void) {
     BtlJob *job;
 
 #ifdef PORT
+    Port_StagePhaseTick();
+#endif
+
+#ifdef PORT
     for (side = 0; side < Port_LoadFighters(); side++) { /* (every fighter of the roster: an experiment) */
 #else
     for (side = 0; side < 2; side++) {
@@ -992,6 +1018,9 @@ void BtlLoad_PollObjectRequest(void) {
             s32 nativeObject;
             BtlChange_GetArgs(&id, &costume, &variant, &nativeObject, NULL, NULL, &slot);
             job = BtlJob_Alloc();
+#ifdef PORT
+            if (job == NULL) { return; } /* round 178: every loader is taken; asked again next frame */
+#endif
             memset(job, 0, sizeof(BtlJob));
             job->step = BtlLoad_StepObject;
             job->side = side;
@@ -1032,6 +1061,9 @@ void BtlLoad_PollCharaRequest(void) {
                 modelOnly = 0;
             }
             job = BtlJob_Alloc();
+#ifdef PORT
+            if (job == NULL) { return; } /* round 178: every loader is taken; asked again next frame */
+#endif
             memset(job, 0, sizeof(BtlJob));
             job->side = side;
             job->kind = BTL_JOB_KIND_CHANGE;
