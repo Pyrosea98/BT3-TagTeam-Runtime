@@ -194,6 +194,8 @@ static const ModTranslation sModTranslations[]={
  {"Skip logos","Omitir logotipos"},
  {"Skip pictures instead of slowing down","Omitir fotogramas en vez de ralentizar"},
  {"Smooth","Suave"},
+ {"Draw the fight on another core","Dibujar la pelea en otro núcleo"},
+ {"The picture is drawn while the game computes the next moment of the fight, on another core.\nThe picture and the fight are the same; turn it off if anything looks wrong.","La imagen se dibuja en otro núcleo mientras el juego calcula el siguiente momento de la pelea.\nLa imagen y la pelea son las mismas; quítalo si ves algo raro."},
  {"Smooth motion","Movimiento fluido"},
  {"Sound effects","Efectos de sonido"},
  {"Sparking glow and sparks","Brillo y chispas de Sparking"},

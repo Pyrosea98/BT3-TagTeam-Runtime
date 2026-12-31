@@ -26,6 +26,7 @@
 
 extern "C" int Port_Setting(const char *name, int def);
 extern "C" int Port_ActiveRagdollsReady(void); /* Round 131: active_ragdolls.c */
+extern "C" SDL_GPUTextureFormat GsGpu_ScreenFormat(SDL_GPUDevice *dev, SDL_Window *w); // gs_gpu.c
 extern "C" int Port_AutoBattleDone(void); /* Round 33: headless.c */
 extern "C" int Port_MapProfilesAvailable(void);
 #include "mod_settings_l10n.inc"
@@ -535,7 +536,7 @@ int Ui_Init(SDL_Window *window, SDL_GPUDevice *device, void *gl_context, const c
             return 0;
         }
         info.Device = device;
-        info.ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(device, window);
+        info.ColorTargetFormat = GsGpu_ScreenFormat(device, window);
         info.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
         if (!ImGui_ImplSDLGPU3_Init(&info)) {
             return 0;
@@ -1330,6 +1331,14 @@ static void video_tab(PortVideo &v) {
                               "drawn between each two. The fight itself does not change, and neither does online play.\n"
                               "The newest picture reaches the screen later: 17 ms at 60, 25 ms at 120, 29 ms at 240.\n"
                               "Choose what your screen can show. F9 switches it off and on."));
+    }
+    { // Round 177: gs_draw.c, show_post
+        bool on = Port_Setting("render_thread", 1) != 0;
+        if (ImGui::Checkbox(mod_l10n("Draw the fight on another core"), &on)) {
+            Port_SettingSave("render_thread", on);
+            Port_SettingsWrite();
+        }
+        ImGui::SetItemTooltip(mod_l10n("The picture is drawn while the game computes the next moment of the fight, on another core.\nThe picture and the fight are the same; turn it off if anything looks wrong."));
     }
     {
         bool on = meter_on();
@@ -3550,6 +3559,8 @@ static bool frame_build(void) {
     }
     return finish_frame();
 }
+
+int Ui_Build(void) { return !sGL && frame_build(); }
 
 void Ui_Draw(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target) {
     if (!sGL && frame_build()) {

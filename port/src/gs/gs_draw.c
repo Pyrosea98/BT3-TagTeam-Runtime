@@ -290,13 +290,29 @@ static int hd_budget_full(void){hd_budget_frame();return sHdCap>0&&sHdUsed>=sHdC
 static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;if(c->hdDeferred&&hd_budget_full())return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
     if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
 static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
+/* Round 177: the budget goes by the card's memory (gs_vram.c) and what a choke takes from it is given back. The old
+   gpu_texture_budget_mb is no longer read: one bad moment had left it at 256 for good, under the 900 MB a fight draws.
+   gpu_texture_budget: MB, 0 = by the card. gpu_texture_choke: the budget a choke left, kept in the settings only until
+   the card has gone two minutes without another, so that a run the driver ended starts small again. */
+#include "mod_r177_perf.h"
+static int sTexBudgetFull;static unsigned sTexCalmAt;
+static void tex_budget_init(void){
+    extern int GsVram_Mb(void);int own=Port_Setting("gpu_texture_budget",0),left=Port_Setting("gpu_texture_choke",0);
+    sTexBudgetFull=own>0?own:r177_tex_budget(GsVram_Mb());
+    sTexBudgetMb=left>=256&&left<sTexBudgetFull?left:sTexBudgetFull;sTexCalmAt=gGsFrame;
+    fprintf(stderr,"bt3: texture budget %d MB of %d (card %d MB)\n",sTexBudgetMb,sTexBudgetFull,GsVram_Mb());}
+static void tex_budget_calm(void){
+    if(sTexBudgetMb<0||sTexBudgetMb>=sTexBudgetFull||gGsFrame-sTexCalmAt<R177_CALM)return;
+    sTexCalmAt=gGsFrame;sTexBudgetMb=r177_tex_recover(sTexBudgetMb,sTexBudgetFull);
+    Port_SettingSave("gpu_texture_choke",sTexBudgetMb>=sTexBudgetFull?0:sTexBudgetMb);
+    fprintf(stderr,"bt3: texture budget back to %d MB\n",sTexBudgetMb);}
 /* Round 57 (logged: a 13-fighter Lychee fight at 26 fps, 17% of frames over 45 ms, 888 MB of textures in use under a
    359 MB budget): when everything held is being drawn the budget sweep cannot get under it, and it ran again nearly
    every frame: textures destroyed and decoded again, the whole table rehashed. A sweep that frees under a tenth
    now waits 10 s (300 frames) before the next budget sweep; the full-cache sweep and the choke sweep still run. */
 static unsigned sTexBudgetBackoff;static int sTexBudgetBackoffSaid;
 static int tex_over_budget(void){
-    if(sTexBudgetMb<0){sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);if(sTexBudgetMb<0)sTexBudgetMb=0;}
+    if(sTexBudgetMb<0)tex_budget_init();
     if(sTexBudgetBackoff&&gGsFrame<sTexBudgetBackoff&&gGsFrame+600u>sTexBudgetBackoff)return 0;
     if(sTexBudgetMb==0||sTexBytes<=((uint64_t)sTexBudgetMb<<20)||sTexBudgetFrame==gGsFrame)return 0;
     sTexBudgetFrame=gGsFrame;return 1;}
@@ -2036,7 +2052,9 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
    blocky over the new one (seen by the user as pixelated outlines in an intro). 0 = not kept (the game's own
    way is used). */
 #define SNAP_FBP 0x1FF
+void GsGpu_ShowWait(void);
 int GsGpu_Snapshot(uint32_t fbp) {
+    GsGpu_ShowWait();
     int src = GsDraw_TargetGet(fbp, 0), dst;
     if (src < 0 || !gsTargets[src].cleared) {
         src = gGsMainFbp >= 0 ? GsDraw_TargetGet((uint32_t)gGsMainFbp, 0) : -1;
@@ -4632,6 +4650,26 @@ static void interp_counts_restore(void) {
    takes, smoothed; sInterpCap: the most pictures a 33 ms tick may have now (8, 4, 2 or 1). */
 static uint64_t sInterpCostNs;
 static int sInterpCap = 8;
+/* Round 177: the above looks at what a picture costs only; with six fighters the pictures were cheap enough and the
+   tick, the fight's own work with them, took 48 ms of its 33. The whole tick counts now (r177_smooth): the pictures
+   in between go first, and come back after three seconds with room for them. Setting smooth_motion_yield, 1. */
+uint64_t gGpuTickWorkNs; /* gs_core.c: the last tick's work, without the waiting */
+static R177Smooth sSmooth = {8, 0};
+static void interp_yield(int blanks) {
+    static int avg, on = -1, said;
+    int was = sSmooth.cap, tick = (int)(Port_BlankNs() / 1000u) * blanks;
+    if (on < 0) on = Port_Setting("smooth_motion_yield", 1);
+    if (!on || getenv("BT3_INTERP_NOCAP") != NULL || getenv("BT3_UNCAPPED") != NULL) {
+        sSmooth.cap = 8;
+        return;
+    }
+    if (blanks != 2 || gGpuTickWorkNs == 0 || gGpuTickWorkNs > 150000000u) return; /* (a menu, a load) */
+    avg = r177_smooth_avg(avg, (int)(gGpuTickWorkNs / 1000u), tick);
+    r177_smooth(&sSmooth, avg, (int)(sInterpCostNs / 1000u), tick);
+    if (sSmooth.cap > interp_steps() * 2) sSmooth.cap = interp_steps() * 2; /* (more than asked for says nothing) */
+    if (sSmooth.cap < was && sSmooth.cap < interp_steps() && said++ < 40)
+        fprintf(stderr, "bt3: smooth motion yields: a tick takes %.1f ms of %.1f; %d pictures in it now\n", avg / 1000.0, tick / 1000.0, sSmooth.cap);
+}
 
 static void interp_cost(uint64_t ns) {
     static int said;
@@ -4670,6 +4708,7 @@ static void interp_cost(uint64_t ns) {
 
 /* Shows picture `step` of the tick's sInterpSteps: the list replayed `step / steps` of the way from the previous
    tick; the last one is the tick itself. The recorded list has to be in place (interp_counts_restore). */
+static void after_picture(void);
 static void interp_show(int step) {
     if (step < sInterpSteps) {
         Vu0Uniform *real = gsVuUni;
@@ -4710,8 +4749,7 @@ static void interp_show(int step) {
         }
         interp_wall_restore();
         interp_present_log('R');
-        scale_apply();
-        menu_labels_apply();
+        after_picture();
     }
 }
 
@@ -4721,10 +4759,145 @@ static void interp_show(int step) {
    18 ms to the next). Called from Port_VBlank before it waits for the blank (`ahead` = what may be waited for here:
    the pictures that fall before the blank) and after (those at it).
    all = 1: the game is back with a new tick: what is left is dropped, except the tick's real picture. */
+/* ---- Round 177: the pictures on a core of their own ------------------------------------------------------------
+ * Showing a picture (the in-between one worked out, the vertices handed to the card, the draws issued, the wait for
+ * the screen's buffer) took 14 ms with six fighters, and an in-between picture as much again, on the thread that plays
+ * the fight. In a fight it now runs on a second thread while the game computes its next tick. The older render thread
+ * (gs_core.c, BT3_GS_THREAD) read the game's own list while the game was writing it, hence its jumping camera; this
+ * one begins after the list has been walked, reads nothing of the game's, and has the recorded lists to itself:
+ * whatever is about to touch the renderer waits for it first (GsGpu_ShowWait: the next list, an upload, a read back).
+ * Window, input and the interface's contents stay with the game (GsBackend.framePrepare). Only in a fight, offline,
+ * with the settings window closed. Setting render_thread, 1; BT3_SHOW_THREAD=0/1 for a test. */
+#include <pthread.h>
+static pthread_t sShowThread;
+static pthread_mutex_t sShowLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t sShowWake = PTHREAD_COND_INITIALIZER, sShowDone = PTHREAD_COND_INITIALIZER;
+static int sShowJob, sShowStep;     /* job: 0 none, 1 picture `step` of the tick, 2 the tick's only one */
+static int sShowOut, sShowAfter;    /* the game's: a job was handed over and not waited for / owes after_picture */
+static __thread int sOnShowThread;
+static uint64_t sShowNs;            /* what the last job took */
+uint64_t gGpuShowWaitNs;            /* (BT3_GS_VERBOSE: what the game waited for it) */
+unsigned gGpuShown2;                /* pictures shown there */
+static void after_picture(void) {
+    if (sOnShowThread) { sShowAfter = 1; return; }
+    scale_apply();
+    menu_labels_apply();
+}
+/* BT3_SHOW_RACE=1 (testing): the recorded lists hashed as they are handed over and again when the picture is done;
+   a difference is somebody writing into them meanwhile. The count of pictures looked at is said every 300. */
+static uint32_t sRaceN[5];
+static uint64_t sRaceHash;
+static uint64_t show_hash(void) {
+    const void *p[5] = {gsVerts, gsVuVerts, gsVuIdx, gsVuUni, gsDraws};
+    size_t z[5] = {sizeof(Vtx), 48, sizeof(uint32_t), sizeof(Vu0Uniform), sizeof(GsDraw)};
+    uint64_t h = 1469598103934665603ull;
+    int i;
+    for (i = 0; i < 5; i++) {
+        const uint32_t *w = p[i];
+        size_t n = sRaceN[i] * z[i] / 4, k;
+        for (k = 0; k < n; k++) h = (h ^ w[k]) * 1099511628211ull;
+    }
+    return h ^ (uint64_t)(uint32_t)gsTexCount ^ (uint64_t)(uint32_t)gsTargetCount << 32;
+}
+static void show_race(int done) {
+    static unsigned looked, bad;
+    if (getenv("BT3_SHOW_RACE") == NULL) return;
+    if (!done) {
+        sRaceN[0] = gsVertCount; sRaceN[1] = gsVuVertCount; sRaceN[2] = gsVuIdxCount; sRaceN[3] = gsVuUniCount; sRaceN[4] = gsDrawCount;
+        sRaceHash = show_hash();
+        return;
+    }
+    if (show_hash() != sRaceHash && bad++ < 20) fprintf(stderr, "bt3: show race: the lists changed while picture %u was drawn\n", looked);
+    if (++looked % 300 == 0) fprintf(stderr, "bt3: show race: %u pictures, %u with changes\n", looked, bad);
+}
+static void show_run(int job, int step) {
+    uint64_t t0 = gpu_now();
+    if (job == 1) {
+        interp_show(step);
+        if (step == 1) {
+            sInterpBlendShown = gpu_now();
+            sInterpBlendTook = sInterpBlendShown - t0;
+            if (sInterpBlendTook > 4000000ull) {
+                sInterpBlendTook = 4000000ull;
+            }
+        }
+    } else {
+        sBackend->frameEnd();
+        interp_cost(gpu_now() - t0);
+        interp_present_log('S');
+        after_picture();
+    }
+    sShowNs = gpu_now() - t0;
+}
+static void *show_thread(void *arg) {
+    (void)arg;
+    sOnShowThread = 1;
+    pthread_mutex_lock(&sShowLock);
+    for (;;) {
+        while (sShowJob == 0) pthread_cond_wait(&sShowWake, &sShowLock);
+        {
+            int job = sShowJob, step = sShowStep;
+            pthread_mutex_unlock(&sShowLock);
+            show_run(job, step);
+            show_race(1);
+            pthread_mutex_lock(&sShowLock);
+        }
+        sShowJob = 0;
+        pthread_cond_broadcast(&sShowDone);
+    }
+    return NULL;
+}
+void GsGpu_ShowWait(void) {
+    uint64_t t0;
+    if (!sShowOut || sOnShowThread) return;
+    t0 = gpu_now();
+    pthread_mutex_lock(&sShowLock);
+    while (sShowJob != 0) pthread_cond_wait(&sShowDone, &sShowLock);
+    pthread_mutex_unlock(&sShowLock);
+    sShowOut = 0;
+    gGpuShowWaitNs += gpu_now() - t0;
+    gGpuShown2++;
+    if (sShowAfter) { sShowAfter = 0; after_picture(); }
+}
+static int show_threaded(void) {
+    extern int Port_BtlSeqLive(void), BtlSeq_GetState(void), Port_NetSession(void);
+    extern int gPortOverlayOpen;
+    static int made; /* 1 running, -1 none to be had */
+    const char *e = getenv("BT3_SHOW_THREAD");
+    int state;
+    if (sBackend == NULL || sBackend->framePrepare == NULL || made < 0 || !(e != NULL ? atoi(e) : Port_Setting("render_thread", 1))) return 0;
+    if (gPortOverlayOpen || gsPendingScale != 0 || Port_NetSession() || !Port_BtlSeqLive()) return 0;
+    state = BtlSeq_GetState();
+    if (state < 0 || state > 3) return 0;
+    if (made == 0) {
+        made = pthread_create(&sShowThread, NULL, show_thread, NULL) == 0 ? 1 : -1;
+        if (made < 0) return 0;
+        atexit(GsGpu_ShowWait); /* (the driver is not taken down under it) */
+        fprintf(stderr, "bt3: a fight's pictures are drawn on a thread of their own\n");
+    }
+    return 1;
+}
+/* Shows a picture: there if it may, here otherwise. */
+static void show_post(int job, int step) {
+    if (!show_threaded()) {
+        show_run(job, step);
+        return;
+    }
+    sBackend->framePrepare();
+    show_race(0);
+    pthread_mutex_lock(&sShowLock);
+    sShowOut = 1;
+    sShowStep = step;
+    sShowJob = job;
+    pthread_cond_signal(&sShowWake);
+    pthread_mutex_unlock(&sShowLock);
+}
+
 void GsGpu_InterpPump(int ahead_ms, int all) {
     if (sInterpNext == 0 || sBackend == NULL) {
         return;
     }
+    GsGpu_ShowWait();
     if (gsDrawCount != 0 || gsVertCount != 0 || gsVuUniCount != 0) {
         /* the game drew before the tick's pictures were shown: its new draws would be mixed into the kept list */
         static int said;
@@ -4768,7 +4941,8 @@ void GsGpu_InterpPump(int ahead_ms, int all) {
         {
             int step = sInterpNext;
             sInterpNext = step == sInterpSteps ? 0 : step + 1;
-            interp_show(step);
+            show_post(1, step);
+            if (sInterpNext != 0) GsGpu_ShowWait();
         }
     }
 }
@@ -4830,6 +5004,7 @@ static void skip_decide(void) {
    freed right here, on the drawing thread, between frames (at most every 10 s; setting gpu_choke_sweep, 1). */
 unsigned GsGpu_TexMb(void){return (unsigned)(sTexBytes>>20);}
 static void tex_choke(uint64_t endNs){
+    tex_budget_calm();
     static int run,on=-1;static unsigned lastAt;unsigned keep,i,n,before;
     if(on<0)on=Port_Setting("gpu_choke_sweep",1);
     if(!on)return;
@@ -4844,9 +5019,8 @@ static void tex_choke(uint64_t endNs){
             (double)endNs/1e6,i,before,(unsigned)(sTexBytes>>20));
     /* Round 40: the card choked at this size (633 MB on the select, then nvoglv64.dll fell, twice): from now on, and in
        the next runs (saved), the cache's budget stays at three quarters of it, so the select never climbs back there. */
-    {int want=(int)(before*3/4);if(want<256)want=256;
-     if(sTexBudgetMb<0)sTexBudgetMb=Port_Setting("gpu_texture_budget_mb",1536);
-     if(before>=320&&(sTexBudgetMb==0||sTexBudgetMb>want)){sTexBudgetMb=want;Port_SettingSave("gpu_texture_budget_mb",want);
+    {int want;if(sTexBudgetMb<0)tex_budget_init();want=r177_tex_choked(sTexBudgetMb,(int)before);sTexCalmAt=gGsFrame;
+     if(want!=sTexBudgetMb){sTexBudgetMb=want;Port_SettingSave("gpu_texture_choke",want);
       fprintf(stderr,"bt3: texture budget lowered to %d MB (the card choked at %u MB)\n",want,before);}}
 }
 /* Round 169: the low-end PC mode (setting modest: 0 not used yet, 1 on, 2 left by the player or already told about it),
@@ -4984,6 +5158,8 @@ void GsGpu_FrameEnd(void) {
         return;
     }
     uint64_t t0 = gpu_now();
+    GsGpu_ShowWait();
+    if (sShowNs != 0) { if (sBackend != NULL) tex_choke(sShowNs); sShowNs = 0; } /* (the last picture's; the textures of this list are new enough to stay) */
     if (sBackend != NULL) {
         int i;
 
@@ -5016,7 +5192,9 @@ void GsGpu_FrameEnd(void) {
             unsigned blanks = gPortVBlanks - sInterpLastBlank;
             sInterpLastBlank = gPortVBlanks;
             blanks = blanks < 1 ? 1 : blanks > 2 ? 2 : blanks;
-            sInterpSteps = (interp_steps() < sInterpCap ? interp_steps() : sInterpCap) * (int)blanks / 2;
+            if (gsInterp > 0) interp_yield((int)blanks);
+            sInterpSteps = interp_steps() < sInterpCap ? interp_steps() : sInterpCap;
+            sInterpSteps = (blanks == 2 && sSmooth.cap < sInterpSteps ? sSmooth.cap : sInterpSteps) * (int)blanks / 2;
             sInterpTickNs = (uint64_t)blanks * Port_BlankNs();
         }
         if (gsInterp > 0) {
@@ -5024,8 +5202,6 @@ void GsGpu_FrameEnd(void) {
             sInterpPrimCount = interp_prims(sInterpPrims);
         }
         if (gsInterp > 0 && sInterpSteps > 1 && interp_build(getenv("BT3_INTERP_T") != NULL ? (float)atof(getenv("BT3_INTERP_T")) : 1.0f / (float)sInterpSteps, 1)) {
-            uint64_t before;
-
             sInterpSaved.verts = gsVertCount;
             sInterpSaved.vuVerts = gsVuVertCount;
             sInterpSaved.vuIdx = gsVuIdxCount;
@@ -5037,14 +5213,8 @@ void GsGpu_FrameEnd(void) {
             for (i = 0; i < gsTargetCount && i < MAX_TARGETS; i++) {
                 sInterpSaved.tdraws[i] = gsTargets[i].draws;
             }
-            before = gpu_now();
-            interp_show(1); /* the first in-between picture; the others and the real one follow (GsGpu_InterpPump) */
-            sInterpBlendShown = gpu_now();
-            sInterpBlendTook = sInterpBlendShown - before;
-            if (sInterpBlendTook > 4000000ull) {
-                sInterpBlendTook = 4000000ull;
-            }
             sInterpNext = 2;
+            show_post(1, 1); /* the first in-between picture; the others and the real one follow (GsGpu_InterpPump) */
             if (getenv("BT3_INTERP_LOG") != NULL && (gInterpTicks++ % 300) == 299) {
                 fprintf(stderr, "interp: %u in-between pictures shown, %u ticks without; blocks: %u blended, %u not\n", gInterpShown, gInterpSkipped, gInterpPaired, gInterpUnpaired);
                 fprintf(stderr, "interp:   of those without a partner, %u moved with the camera\n", gInterpCamera);
@@ -5058,20 +5228,14 @@ void GsGpu_FrameEnd(void) {
                 gInterpPaired = gInterpUnpaired = gInterpCamera = gInterpTris = gInterpTrisBlended = 0;
             }
         } else {
-            uint64_t t1;
             if (gsInterp > 0) {
                 interp_remember();
                 gInterpSkipped++;
             }
-            t1 = gpu_now();
-            sBackend->frameEnd();
-            interp_cost(gpu_now() - t1);
-            interp_present_log('S');
-            scale_apply();
-            menu_labels_apply();
+            show_post(2, 0);
         }
     }
-    {uint64_t e = gpu_now() - t0; gGpuEndNs += e; if (sBackend != NULL) tex_choke(e);}
+    gGpuEndNs += gpu_now() - t0;
     modest_watch();
     skip_decide();
 }

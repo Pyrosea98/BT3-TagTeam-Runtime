@@ -162,6 +162,8 @@ typedef struct GsBackend {
     int (*pipeGet)(uint32_t key);         /* the back end's pipeline for a key, creating it if new */
     int (*targetRead)(int i, uint8_t *rgba); /* target i's picture as 512 x 448 RGBA, top row first; 0 = not read */
     void (*targetCopy)(int src, int dst);    /* the colour of target src into target dst, as it is now */
+    void (*framePrepare)(void);              /* round 177: what frameEnd does with the window, the input and the interface's
+                                                contents, ahead of it and on the game's thread; NULL: frameEnd stays there */
 } GsBackend;
 
 extern GsBackend sVulkanBackend; /* gs_gpu.c */

@@ -223,9 +223,10 @@ static void tech_fix_add(int chara, int slot, int id) {
     fprintf(stderr, "bt3: technique fix: chara %d slot %d id 0x%X is broken: swapped for a working one from the next load\n", chara, slot, id);
 }
 /* 1: slot (2..4) of chara, holding effect id, is to be swapped. */
+#include "mod_r177_beam.h"
 int Port_TechFixWanted(int chara, int slot, int id) {
     int k;
-    if (!Port_Setting("tech_fix_swap", 1)) return 0;
+    if (!Port_Setting("tech_fix_swap", 1) || r177_long_beam(chara, slot)) return 0; /* (round 177: slow, not broken) */
     tech_fix_load();
     for (k = 0; k < sTfCount; k++)
         if (sTfChara[k] == chara && sTfSlot[k] == slot && (sTfId[k] == id || sTfId[k] == 0xFFFF || sTfId[k] < 0)) return 1;
@@ -243,7 +244,10 @@ static void tech_broken_load(void) {
     sTbLoaded = 1;
     f = fopen("bt3_tech_broken.txt", "r");
     if (!f) return;
-    while (sTbCount < 64 && fscanf(f, "%d %x %d", &ch, &ac, &n) == 3) { sTbChara[sTbCount] = ch; sTbAct[sTbCount] = ac; sTbN[sTbCount] = n; sTbFrame[sTbCount] = -1; sTbCount++; }
+    while (sTbCount < 64 && fscanf(f, "%d %x %d", &ch, &ac, &n) == 3) {
+        extern int Port_R135Moves(int, int);
+        if (ac == 0x108 && r177_long_beam(Port_R135Moves(ch, 0), 4)) continue; /* round 177: it was slow, not broken */
+        sTbChara[sTbCount] = ch; sTbAct[sTbCount] = ac; sTbN[sTbCount] = n; sTbFrame[sTbCount] = -1; sTbCount++; }
     fclose(f);
 }
 static void tech_broken_save(void) {
@@ -418,6 +422,8 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) { /* Round 1
         battle_log("SUPER-TYPE chara=%d types=%d,%d,%d", actor, a, b, c);
     } else if (kind == 16) {
         battle_log("SUPER-KI-FIX chara=%d slot=%d ki=%d -> %d", actor, a, b, c);
+    } else if (kind == 17) { /* round 177, testing */
+        battle_log("BEAM-PHASE actor=%d anim=0x%X frame=%d fire=%d", actor, a, b, c);
     }
 }
 
@@ -1181,6 +1187,18 @@ float Port_ActorTimeRate(int actor) {
     if (sLagLeft[actor] > 0) r *= (float)sLagRate[actor] / 100.0f;
     return r;
 }
+/* Round 177: Goku (Super) Blue's ultimate is wound up for 166 frames (5.5 s) where a beam ultimate takes 50 to 65 and
+   his other Kamehameha 40, and with it that of every Blue who fights with his moves (Sagas Super, Kakumei, DEATH
+   BATTLE!, Goku and Shin). The wind-up runs faster; the shot itself, its damage and its cost are untouched. */
+int Port_BeamLong(void) { return R177_BEAM_LONG; }
+static int r177_beam(int actor, int cls) {
+    extern int Port_R135Moves(int, int);
+    BtlActJChr *c = (actor >= 0 && actor < EXH_N) ? BtlChar_Get(actor) : NULL;
+    BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    return m && !Port_NetActive() && !BattleReplay_IsActive() && r177_long_beam(Port_R135Moves(m->chara, m->costume), cls);
+}
+float Port_BeamChargeRate(int actor, int cls) { return r177_beam(actor, cls) ? (float)R177_BEAM_RATE_PCT / 100.0f : 1.0f; }
+int Port_BeamChargeCap(int actor, int cls) { return r177_beam(actor, cls) ? R177_BEAM_HOLD : 0; }
 /* Round 113: Hit's time mode ends: cooldown by the strain used. */
 static void r113_ht_end(int i) {
     sHitTimeSkipCd[i] = ai_r113_ht_cooldown(sHtStrain[i]);
@@ -3211,6 +3229,11 @@ void Port_FormExhaustionTick(void) {
             }
         }
         if (g->health <= 0) continue;
+        {   /* Round 177 (the tests, BT3_ULT_EVERY=<frames>): fighter 0 uses its ultimate that often, for the beams' times */
+            static int every = -1; extern char *getenv(const char *); extern int atoi(const char *);
+            if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
+            if (every > 0 && i == 0 && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) BtlAct_Request(chr, 0x108);
+        }
         r120_tick(i); /* round 120: Saitama / Shaggy, every frame (before the wear part, which skips when it is off) */
         r124_tick(i); /* round 124: the adaptation wheel */
         r125_tick(i); /* round 125: their life follows their power (as a transformation's does) */

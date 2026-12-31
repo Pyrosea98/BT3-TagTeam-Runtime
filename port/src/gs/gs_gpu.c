@@ -29,6 +29,13 @@ extern int Port_Setting(const char *name, int def); /* plat_settings.c: the save
 extern int Port_AspectMilli(void);
 
 static SDL_Window *sWindow; /* the shared window (GsDraw_WindowCreate) */
+/* BT3_GPU_OFFSCREEN=1 (testing): the card draws, no window is ever shown: the picture goes to a texture of our own.
+   Runs the whole back end, the interface on it included, with SDL_VIDEODRIVER=dummy. */
+static SDL_GPUTexture *sOffTex;
+static int gpu_offscreen(void) { return getenv("BT3_GPU_OFFSCREEN") != NULL; }
+SDL_GPUTextureFormat GsGpu_ScreenFormat(SDL_GPUDevice *dev, SDL_Window *w) {
+    return gpu_offscreen() ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM : SDL_GetGPUSwapchainTextureFormat(dev, w);
+}
 static SDL_GPUDevice *sDev;
 static SDL_GPUTextureFormat sDepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
 static int sShadowStencil;
@@ -415,7 +422,7 @@ void GsGpu_Vsync(int on) {
 
 static void vsync_apply(int on) {
     SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
-    if (sDev == NULL || sWindow == NULL) {
+    if (sDev == NULL || sWindow == NULL || gpu_offscreen()) {
         return;
     }
     SDL_WaitForGPUIdle(sDev); /* (nothing of an earlier frame still on its way to the old swapchain) */
@@ -448,7 +455,7 @@ static int vk_init(void) {
     if (sDev != NULL && !sShadowStencil) {
         fprintf(stderr, "bt3: shadow stencil unavailable; flat shadows may show overlapping model parts\n");
     }
-    sWindow = GsDraw_WindowCreate(0); /* the shared window: shape, display and full screen decided there */    if (sWindow == NULL || !SDL_ClaimWindowForGPUDevice(sDev, sWindow)) {
+    sWindow = GsDraw_WindowCreate(0); /* the shared window: shape, display and full screen decided there */    if (sWindow == NULL || (!gpu_offscreen() && !SDL_ClaimWindowForGPUDevice(sDev, sWindow))) {
         fprintf(stderr, "bt3: no GPU window: %s\n", SDL_GetError());
         return 0;
     }
@@ -788,23 +795,13 @@ static void group_layers(void) {
 }
 
 
-static void vk_frame_end(void) {
-    SDL_GPUCommandBuffer *cmd;
-    SDL_GPUCopyPass *copy;
-    SDL_GPURenderPass *pass = NULL;
-    SDL_GPUTexture *swap = NULL;
+/* Round 177: the first part of a frame's end, everything that belongs to the game's thread: the window's events, and
+   (vk_frame_prepare) the interface's contents, which read the fight. With it done ahead, vk_frame_end only reads the
+   recorded lists and talks to the card, and can run on a thread of its own (gs_draw.c, show_post). */
+static int sPrepared, sUiBuilt, sShowFbp = -1;
+static struct { Uint32 sw, sh; int x, y, w, h; } sPresent;
+static void vk_frame_events(void) {
     SDL_Event ev;
-    Uint32 sw = 0, sh = 0;
-    int cur = -1, best = -1, bound = -1, i;
-    bool acquired;
-    uint64_t sEndT[5];
-    int lastPipe = -1, lastUni = -1, lastSampler = -1, haveFu = 0, haveScissor = 0; /* what the pass has set (the replay loop) */
-    SDL_GPUTexture *lastTex = NULL;
-    struct { int32_t mode[4]; float misc[4]; float rect[4]; float orig[4]; float extra[4]; } lastFu;
-    int lastScissor[4];
-    float lastBlend = -1.0f;
-    uint32_t n;
-
     GsGpu_TitlePoll();
     if (sVsyncPending >= 0) {
         vsync_apply(sVsyncPending);
@@ -851,6 +848,55 @@ static void vk_frame_end(void) {
         if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F11) {
             GsDraw_FullscreenToggle();
         }
+    }
+}
+static void present_rect(Uint32 sw, Uint32 sh, int *px, int *py, int *pw, int *ph) {
+    /* The picture keeps its shape whatever the window's: 4:3, or 16:9 in widescreen, centred, the rest
+       black. (The 512 x 448 buffer is not square-pixelled: it always fills a 4:3 or 16:9 screen.) */
+    extern int Port_PageAspectMilli(void); /* plat_stub.c: 4:3 while the menus run, if asked for */
+    float want = (float)Port_PageAspectMilli() / 1000.0f;
+    Uint32 w = sw, h = sh;
+    if ((float)sw > (float)sh * want) {
+        w = (Uint32)((float)sh * want + 0.5f);
+    } else {
+        h = (Uint32)((float)sw / want + 0.5f);
+    }
+    *px = (int)(sw - w) / 2; *py = (int)(sh - h) / 2; *pw = (int)w; *ph = (int)h;
+    Ui_UltimateDeckPresent(sw, sh, want, px, py, pw, ph);
+}
+static void vk_frame_prepare(void) {
+    int w = 1920, h = 1080;
+    vk_frame_events();
+    if (!gpu_offscreen()) SDL_GetWindowSizeInPixels(sWindow, &w, &h);
+    sPresent.sw = (Uint32)w; sPresent.sh = (Uint32)h;
+    if (w > 0 && h > 0) {
+        present_rect(sPresent.sw, sPresent.sh, &sPresent.x, &sPresent.y, &sPresent.w, &sPresent.h);
+        gUiPresentX = sPresent.x; gUiPresentY = sPresent.y; gUiPresentW = sPresent.w; gUiPresentH = sPresent.h;
+    }
+    sUiBuilt = Ui_Build();
+    sShowFbp = gGsMainFbp; /* (the game swaps its buffers while the picture is being drawn) */
+    sPrepared = 1;
+}
+
+static void vk_frame_end(void) {
+    SDL_GPUCommandBuffer *cmd;
+    SDL_GPUCopyPass *copy;
+    SDL_GPURenderPass *pass = NULL;
+    SDL_GPUTexture *swap = NULL;
+    Uint32 sw = 0, sh = 0;
+    int cur = -1, best = -1, bound = -1, i;
+    bool acquired;
+    uint64_t sEndT[5];
+    int lastPipe = -1, lastUni = -1, lastSampler = -1, haveFu = 0, haveScissor = 0; /* what the pass has set (the replay loop) */
+    SDL_GPUTexture *lastTex = NULL;
+    struct { int32_t mode[4]; float misc[4]; float rect[4]; float orig[4]; float extra[4]; } lastFu;
+    int lastScissor[4];
+    float lastBlend = -1.0f;
+    uint32_t n;
+
+    if (!sPrepared) {
+        vk_frame_events();
+        sShowFbp = gGsMainFbp;
     }
     if (getenv("BT3_GS_VERBOSE") != NULL && gGsFrame % 30 == 0) {
         fprintf(stderr, "gpu: frame %u: %u draws, %u vertices, %d targets, %d textures, %d pipelines, %u primitives of PS2-only passes dropped, %u native effects\n",
@@ -1274,7 +1320,7 @@ static void vk_frame_end(void) {
             pass = NULL;
             continue;
         }
-        if(refPlate && !refPlateDrawn && d->vu && d->target==GsDraw_TargetGet((uint32_t)gGsMainFbp,0)){
+        if(refPlate && !refPlateDrawn && d->vu && d->target==GsDraw_TargetGet((uint32_t)sShowFbp,0)){
             if(pass){SDL_EndGPURenderPass(pass);pass=NULL;}
             cur=-1;
             SDL_GPUBlitInfo bl={0};
@@ -1413,11 +1459,24 @@ static void vk_frame_end(void) {
     }
     /* Show the frame's own buffer: the one sceGsSwapDBuff set up for this frame. (Guessing "the buffer with the most
        draws" showed the shadow buffer, a grey fighter on black, on frames where it happened to receive more.) */
-    best = gGsMainFbp >= 0 ? GsDraw_TargetGet((uint32_t)gGsMainFbp, 0) : -1;
+    best = sShowFbp >= 0 ? GsDraw_TargetGet((uint32_t)sShowFbp, 0) : -1;
     for (i = 0; best < 0 && i < gsTargetCount; i++) {
         best = i;
     }
     sEndT[2] = gpu_now();
+    if (gpu_offscreen()) {
+        sw = 1920; sh = 1080;
+        if (sOffTex == NULL) {
+            SDL_GPUTextureCreateInfo ci;
+            SDL_zero(ci);
+            ci.type = SDL_GPU_TEXTURETYPE_2D;
+            ci.format = GsGpu_ScreenFormat(sDev, sWindow);
+            ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            ci.width = sw; ci.height = sh; ci.layer_count_or_depth = 1; ci.num_levels = 1;
+            sOffTex = SDL_CreateGPUTexture(sDev, &ci);
+        }
+        swap = sOffTex; acquired = swap != NULL;
+    } else
     acquired = SDL_WaitAndAcquireGPUSwapchainTexture(cmd, sWindow, &swap, &sw, &sh);
     sEndT[3] = gpu_now();
     if (acquired && swap != NULL && best >= 0 && gsTargets[best].cleared) {
@@ -1428,18 +1487,12 @@ static void vk_frame_end(void) {
         bl.source.h = 448 * SCALE;
         bl.destination.texture = swap;
         {
-            /* The picture keeps its shape whatever the window's: 4:3, or 16:9 in widescreen, centred, the rest
-               black. (The 512 x 448 buffer is not square-pixelled: it always fills a 4:3 or 16:9 screen.) */
-            extern int Port_PageAspectMilli(void); /* plat_stub.c: 4:3 while the menus run, if asked for */
-            float want = (float)Port_PageAspectMilli() / 1000.0f;
-            Uint32 w = sw, h = sh;
-            if ((float)sw > (float)sh * want) {
-                w = (Uint32)((float)sh * want + 0.5f);
+            int x, y, width, height;
+            if (sPrepared && sPresent.sw == sw && sPresent.sh == sh) {
+                x = sPresent.x; y = sPresent.y; width = sPresent.w; height = sPresent.h;
             } else {
-                h = (Uint32)((float)sw / want + 0.5f);
+                present_rect(sw, sh, &x, &y, &width, &height);
             }
-            int x = (sw - w) / 2, y = (sh - h) / 2, width = w, height = h;
-            Ui_UltimateDeckPresent(sw, sh, want, &x, &y, &width, &height);
             bl.destination.x = x;
             bl.destination.y = y;
             bl.destination.w = width;
@@ -1449,11 +1502,17 @@ static void vk_frame_end(void) {
         bl.load_op = SDL_GPU_LOADOP_CLEAR;
         bl.filter = SDL_GPU_FILTER_LINEAR;
         SDL_BlitGPUTexture(cmd, &bl);
+        if (sPrepared) { /* (made for the size the window had then; another one: the next picture's) */
+            if (sUiBuilt && sPresent.sw == sw && sPresent.sh == sh) {
+                Ui_DrawAgain(cmd, swap);
+            }
+        } else {
         gUiPresentX = (int)bl.destination.x; /* the stage-name overlay maps game pixels through this rectangle */
         gUiPresentY = (int)bl.destination.y;
         gUiPresentW = (int)bl.destination.w;
         gUiPresentH = (int)bl.destination.h;
         Ui_Draw(cmd, swap);
+        }
         {   /* BT3_UI_SHOT=<frame>:<file.ppm>: the window's picture with the settings window on it, for checking
                 the settings window without a person or a screen capture (drawn a second time into a texture).
                 BT3_UI_SHOT=<frame>,<frame>,...:<file.ppm>: several pictures of one run (the frames in rising
@@ -1482,7 +1541,7 @@ static void vk_frame_end(void) {
                 SDL_GPUCopyPass *cp;
                 SDL_GPUFence *fence;
                 SDL_GPUTexture *tex;
-                SDL_GPUTextureFormat fmt = SDL_GetGPUSwapchainTextureFormat(sDev, sWindow);
+                SDL_GPUTextureFormat fmt = GsGpu_ScreenFormat(sDev, sWindow);
                 int bgr = fmt == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM || fmt == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
                 uint8_t *px;
                 FILE *fp;
@@ -1641,6 +1700,7 @@ static void vk_frame_end(void) {
         }
     }
 frame_reset:
+    sPrepared = 0;
     for (i = 0; i < gsTargetCount; i++) {
         gsTargets[i].draws = 0;
     }
@@ -1754,4 +1814,5 @@ GsBackend sVulkanBackend = {
     pipe_get,
     vk_target_read,
     vk_target_copy,
+    vk_frame_prepare,
 };

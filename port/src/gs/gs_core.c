@@ -1276,6 +1276,7 @@ void Port_GsGifChannel(uint32_t addr, uint32_t qwc, int chain) {
     if (!gs_on()) {
         return;
     }
+    { extern void GsGpu_ShowWait(void); if (sGpu) GsGpu_ShowWait(); } /* round 177: gs_draw.c */
     if (sThreaded) {
         render_wait(); /* the GS is one device: this transfer goes after the list that is being drawn */
     }
@@ -1314,6 +1315,7 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         return;
     }
     tChain = now_ns();
+    { extern void GsGpu_ShowWait(void); GsGpu_ShowWait(); } /* round 177: the last picture is still being drawn from the lists this one goes into */
     if (sThreaded) {
         render_wait(); /* the previous list must be finished before this one starts (the PS2's sceGsSyncPath) */
     } else {
@@ -1369,6 +1371,7 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
             }
         }
         sum += work;
+        { extern uint64_t gGpuTickWorkNs; gGpuTickWorkNs = work; } /* round 177: gs_draw.c, smooth motion */
         if (work > worst) { worst = work; }
         if (work > 33366700ull) { over++; }
         if (++n == 60) {
@@ -1378,6 +1381,9 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
                 fprintf(stderr, "time:   of the average: game code %.1f ms, display list %.1f ms (of which: texture decoding %.1f, "
                                 "pipeline creation %.1f, ending and submitting the frame %.1f)\n",
                         (double)sumGame / 60e6, (double)sumList / 60e6, (double)sumTex / 60e6, (double)sumPipe / 60e6, (double)sumEnd / 60e6);
+                { extern uint64_t gGpuShowWaitNs; extern unsigned gGpuShown2;
+                fprintf(stderr, "time:   pictures shown on the second thread %u, waited for it %.1f ms a tick\n", gGpuShown2, (double)gGpuShowWaitNs / 60e6);
+                gGpuShowWaitNs = 0; gGpuShown2 = 0; }
             }
             if (getenv("BT3_GS_VERBOSE") != NULL) {
                 fprintf(stderr, "time:   frames lasted %.1f to %.1f ms (33.4 in a fight, 16.7 in the menus)\n", (double)perMin / 1e6, (double)perMax / 1e6);
@@ -1477,7 +1483,10 @@ void Gs_StoreImage(unsigned bp, unsigned w, unsigned h, unsigned char *rgb) {
     extern int GsGpu_ReadFrame(uint32_t fbp, uint8_t *rgba); /* gs_draw.c */
     static uint8_t kept[512 * 448 * 4];
     static unsigned keptFrame = ~0u, keptFbp = ~0u;
+    extern void GsGpu_ShowWait(void);
     unsigned fbp = bp / 0xE00 * 0x70, y0 = bp % 0xE00 / 8, x, y;
+
+    GsGpu_ShowWait();
 
     if (w > 512) { w = 512; }
     memset(rgb, 0, (size_t)w * h * 3);

@@ -687,6 +687,14 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 177: el dibujo en otro núcleo y el definitivo del Goku (DEATH BATTLE!) Blue
+
+- **Dibujo en otro núcleo:** en las peleas, la imagen se prepara y se envía a la gráfica en un segundo hilo mientras el juego calcula el siguiente momento. Se quita en F1 > Vídeo, «Dibujar la pelea en otro núcleo» (`render_thread`). No se usa en los menús, en línea ni con la ventana de ajustes abierta.
+- **Smooth motion cede cuando no da tiempo:** si el fotograma entero no cabe en su hueco, quita las imágenes intermedias en vez de frenar la pelea, y las devuelve tras 3 segundos con margen (`smooth_motion_yield`). Antes solo miraba lo que cuesta una imagen.
+- **Memoria de texturas según la tarjeta:** entre 1 y 2 GB según su memoria (`gpu_texture_budget`, 0 = automático). Si la gráfica se atasca, se rebaja y se recupera poco a poco. Antes un solo atasco la dejaba baja para siempre.
+- **Definitivo de los Goku Blue:** tardaba 5,5 segundos en salir y ahora carga como el de cualquier otro. Vale para Goku (Super), Sagas Super, Kakumei, DEATH BATTLE! (también su Blue Kaioken) y Goku y Shin. Además vuelve a ser su propio Kamehameha: el sustituto de la ronda 114 a veces hacía el gesto sin que saliera el rayo. Daño y coste, iguales.
+- Para las pruebas: `BT3_GPU_OFFSCREEN=1` dibuja con la gráfica sin abrir ninguna ventana.
+
 ### Ronda 176
 - **Invitado nuevo, el de la capa** (el último de la parrilla): ocho trajes de 20M a 150MM, cada uno con su forma, dos de ellos con una segunda que llega sola. Modelos propios, sanos y rotos, con retrato y miniatura.
 - **Eclipse, su sistema:** pegando junta soles. Con medio sol abre su forma; con el sol lleno, su definitivo pega un 25 % más.

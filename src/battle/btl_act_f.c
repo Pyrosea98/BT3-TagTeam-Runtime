@@ -640,6 +640,29 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
             BtlChange_RequestChara(chr->player, chr->formChara, chr->formCostume, chr->form14, chr->form18,
                                    chr->form1C, chr->form20);
         }
+#ifdef PORT
+        {   /* Round 177: a beam whose wind-up is far longer than any other's (mod_exhaustion_native.inc) */
+            extern float Port_BeamChargeRate(int, int);
+            extern int Port_BeamChargeCap(int, int), Port_BeamLong(void);
+            float rate = Port_BeamChargeRate(chr->player, cls);
+            int id = BtlAnim_GetId(chr), cap = Port_BeamChargeCap(chr->player, cls);
+            static s8 slow[16]; /* this one's wind-up is the long one (an outfit may bring another) */
+            extern f32 BtlAnim_GetLength(BtlSuperChr *);
+            int who = chr->player & 15;
+            if (rate > 1.0f && id == SUPER_ANIM(cls, 0)) {
+                slow[who] = BtlAnim_GetLength(chr) >= (float)Port_BeamLong();
+                if (slow[who]) BtlAnim_SetStep(chr, 2.0f * rate); /* (2 a frame is the game's own) */
+            } else if (rate > 1.0f && id == SUPER_ANIM(cls, 2) && slow[who]) {
+                BtlAnim_SetStep(chr, 2.0f);
+            }
+            if (cap > 0 && slow[who] && id == SUPER_ANIM(cls, 1) && *timer >= cap) {
+                BtlChar_SetHeldFlag(chr, 0xA7);
+            }
+            {   static int trace = -1; extern char *getenv(const char *); extern void Port_BattleAttackLog(int, int, int, int, int);
+                if (trace < 0) trace = getenv("BT3_BEAM_TRACE") != 0;
+                if (trace) Port_BattleAttackLog(17, chr->player, id, (int)BtlAnim_GetFrame(chr), BtlObjAnim_QueryEvent(obj, 0x400, 0, 0)); }
+        }
+#endif
         switch (BtlAnim_GetId(chr)) {
         case 0x105:
         case 0x127:
