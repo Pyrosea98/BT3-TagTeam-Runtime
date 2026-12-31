@@ -5,7 +5,7 @@
 #include "mod_r135_roster.h"
 int main(void) {
     int A = R135_ID_KRILLIN_ANDROIDE_NEW_HOPE, k = r135_at(A, 2), t, j, up, x;
-    assert(R135_TAIL_ID == 1156 && R135_LAST_ID == 1255 && r135_card(1254)->tier == 0 && r135_at(1254, 0) == 1254);
+    assert(R135_TAIL_ID == 1156 && R135_TAIL2_ID == 1255 && r135_card(1254)->tier == 0 && r135_at(1254, 0) == 1254);
     assert(k == 1255 && r135_card(k)->owner == A && r135_card(k)->twin == 557);
     for (t = 0; t < 2; t++) {
         const R135Outfit *o = r135_outfit(k, t);

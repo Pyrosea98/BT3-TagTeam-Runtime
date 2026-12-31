@@ -1100,6 +1100,13 @@ int Port_R167FormRate(int chara, int costume) {
     return sR167Rate[chara] - 1;
 }
 
+#include "mech_r176.h"
+#define R176_MEMBERS 6
+#define R176_VOID_TIER 8
+typedef struct { void *who; MechR176 s; int was, act, tech, drained, falling; } R176Mem; /* round 176: mod_r176_cape.inc */
+static R176Mem sR176[EXH_N][R176_MEMBERS];
+static int sR176Hold[EXH_N], sR176Open[EXH_N];
+static int r176_locked(int i, int target);
 #include "mod_r170_wear.inc" /* round 170 */
 int Port_FormDrainActive(int actor) {
     if (!Port_Setting("form_exhaustion_enabled", 1)) return 0;
@@ -4034,10 +4041,12 @@ void Port_FormExhaustionTick(void) {
 #include "mod_r148_mechs.inc"
 #include "mod_r124_wheel.inc"
 #include "mod_r149_mechs.inc"
+#include "mod_r176_cape.inc" /* round 176 */
 /* Round 128: what the mechanic of a fighter is worth when drawing even fights (ai_r128.h). */
 int Port_R128MechTier(int c, int costume) {
     if (Port_IsBeta25()) return 0;
     if (gomah_eye_fixed(c, costume) || r120_is_saitama(c) || r120_is_shaggy(c) || kak_wheel(c)) return 3;
+    if (kak_cape(c)) return 1; /* round 176 */
     if (gomah_eye_holder(c) || r6_is_bergamo(c) || ue_is_chara(c) || moro_is_chara(c) || hilde_is_chara(c)) return 2;
     return black_is_chara(c) || broly_tier(c) > 0 || c == 606 ? 1 : 0;
 }

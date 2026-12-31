@@ -149,6 +149,7 @@ extern int Port_SpecialCopiedChara(int);
 /* New-character getters (mod_exhaustion_native.inc / new-character work): Bergamo's stacks from hits received,
    Ganos True Form's percent growth, whether the actor is a giant. */
 extern int Port_ActorWheelTurns(int),Port_ActorWheelKnows(int,int); /* round 149 */
+extern int Port_R176Cpu(int,int,int,int,int); /* round 176 */
 extern int Port_ActorBergamoStacks(int),Port_ActorGanosGrowth(int),Port_ActorIsGiant(int),Port_ActorGomahAdapt(int),Port_WasActorExhausted(int);
 typedef struct CtBrain{
  unsigned holdButtons,press;int holdStart,holdUntil,holdFlags,holdHp,holdTgt,pressStart,pressEnd;
@@ -2892,6 +2893,12 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  CtBrain *s=&sCtB[i];int cid=m->chara,now=ct_now(),ki=ct_read(g,12);
  if(!Port_Setting("cpu_character_ai",1))return;
  ct_kak_style(i,c,m); /* round 145 */
+ if(kak_cape(cid)&&s->tgt>=0&&s->sensed&&ct_due(s->charCd)&&ct_free(c,i)){ /* round 176: the calm in time, and the great blow before the other one leaves */
+  int k,mine=0,his=0,w;for(k=0;k<CT_N&&k<BtlChar_GetCount();k++)if(BtlChar_Get(k)&&ct_hp_pct_of(k)>0){if(k==i||!Port_IsEnemy(i,k))mine++;else his++;}
+  w=Port_R176Cpu(i,(int)s->d,s->hpPct,s->eHpPct,his>mine);
+  if(w==2&&!ct_melee_act(s->eAct)&&BtlSkill_GetId(c,1)>0&&ct_skill_ok(c,i,1)){BtlAct_SetQueue(c,0,BtlAct_GetSkillAction(c,1));s->b1Use[1]++;s->b1Last=2;s->charCd=now+120;fprintf(stderr,"bt3: cpu brain: actor%d calms the shadow (d=%.0f)\n",i,s->d);return;}
+  if(w==5&&!ct_flying(s->eAct)&&!ct_is_down(s->eAct)&&ct_super(c,i,1)){s->charCd=now+90;return;}
+ }
  /* Round 30 (every Traje since 30e): Trunks (U.12) fights the way the comic shows: the Ultra Super Saiyajin for the exchange up close
     (strength, toughness), back to the Super Saiyajin for speed when the rival opens the distance or the ki runs low. */
  if((cid==511||cid==813)&&s->tgt>=0&&ct_due(s->charCd)&&ct_free(c,i)){

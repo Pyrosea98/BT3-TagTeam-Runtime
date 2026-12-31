@@ -166,7 +166,7 @@ static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k
 }
 static HudR129 mh_frame(const FpActor &a){return hud_r129(Port_Setting("hud_one_frame",1),a.mechKind,a.kaioken,a.kaiokenLock>0,a.kaiokenTension,a.wearBar,a.wearWarn);}
 static const char *mh_wear_text(int which,bool es){return which==HUD_R129_WEAR_CRIT?(es?"¡FORMA AL LÍMITE!":"FORM GIVING WAY!"):(es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT");}
-static const MhMechLook kMhMech[12][3]={
+static const MhMechLook kMhMech[13][3]={
  {{0,0,0,0,0,0,0},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},
  {{70,25,120,170,255,120,2},{20,110,105,150,255,210,2},{95,150,20,235,255,140,4}},      /* Moro: old (purple->green), young, full power */
  {{120,10,20,255,190,60,2},{150,20,40,255,120,90,5},{110,0,60,255,90,200,2}},            /* Gomah: base, demon, Eye */
@@ -179,11 +179,13 @@ static const MhMechLook kMhMech[12][3]={
  {{120,40,150,240,110,185,2},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                           /* round 129: Black (violet -> rose) */
  {{20,110,60,225,255,235,2},{150,40,20,255,190,90,5},{0,0,0,0,0,0,0}},                   /* round 148: Kebia (green -> white), its core running out */
  {{120,95,40,255,225,130,3},{200,150,40,255,250,210,5},{0,0,0,0,0,0,0}},                 /* round 149: the wheel (bronze -> gold), alight */
+ {{200,140,30,255,236,150,3},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                          /* round 176: the sun (its own panel) */
 };
 static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t,bool effects,int actor,bool es){
- static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=11?a.mechKind:0;if(!kd)return 0;
+ static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=12?a.mechKind:0;if(!kd)return 0;
  if(kd==5)return mh_limiter_panel(d,a,cx,y,k,t,effects,ai,es); /* round 159 */
  if(kd==11)return mh_adapt_panel(d,a,cx,y,k,t,effects,ai,es); /* round 149: a panel of his own */
+ if(kd==12)return mh_sun_panel(d,a,cx,y,k,t,effects,ai,es); /* round 176 */
  int st=a.mechStyle<0?-1:a.mechStyle>2?0:a.mechStyle;MhMechLook L=st<0?MhMechLook{235,150,0,255,215,90,0}:kMhMech[kd][st];if(kd==8&&st>=0)L=kMhGohan[a.mechStyle<6?a.mechStyle:0];if(!L.r1&&!L.g1)L=kMhMech[kd][0];
  HudR129 fr=mh_frame(a);const float under=fr.host==1?4.4f*k:0;int gPhase=kd==8?a.mechAux&15:0,gLeft=kd==8?a.mechAux>>4:0; /* round 129 */
  int laps=0;float f;

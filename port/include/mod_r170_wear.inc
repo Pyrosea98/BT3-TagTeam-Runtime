@@ -27,7 +27,8 @@ static int r170_up(int from, int to, int costume) {
 }
 /* 0 free, 1 it gave way and is locked, 2 still too worn to go up to it */
 int Port_FormLocked(int actor, int target) {
-    BtlActJChr *c; BtlActJMember *m; int n;
+    BtlActJChr *c; BtlActJMember *m; int n = actor >= 0 && actor < EXH_N && target >= 0 && target < 2048 ? r176_locked(actor, target) : 0; /* round 176 */
+    if (n) return n > 0;
     if (actor < 0 || actor >= EXH_N || target < 0 || target >= 2048 || !Port_Setting("form_exhaustion_enabled", 1)) return 0;
     if (r170_lock(actor)[target] > 0) return 1;
     if (!r170_on() || !(c = BtlChar_Get(actor)) || !(m = BtlMember_GetActive(c))) return 0;

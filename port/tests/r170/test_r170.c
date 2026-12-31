@@ -19,6 +19,7 @@ static int kak_ego_pair(int a, int b, int c) { (void)a; (void)b; (void)c; return
 static void ct_tier(int c, int *f, int *t) { if (c >= 3 && c <= 6) { *f = 4; *t = c - 3; } }
 static long long Port_CharaPowerValue(int c, int k) { (void)k; return 1LL << c; }
 int Port_FusionClockActive(int i) { (void)i; return sFus; }
+static int r176_locked(int i, int t) { (void)i; (void)t; return 0; }
 #include "../../include/mod_r170_wear.inc"
 static int bad;
 #define T(n, x, e) do { long v_ = (long)(x); if (v_ != (long)(e)) bad++; printf("%s 170: %s (%ld)\n", v_ == (long)(e) ? "PASS" : "FAIL", n, v_); } while (0)

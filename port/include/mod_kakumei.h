@@ -43,6 +43,7 @@ static inline int kak_dodge_every(int c) { return kak_is(c, R135_ID_BEERUS_KAKUM
 static inline int kak_kebia(int c) { const R135Card *k = r135_card(c); return k && k->owner == R135_ID_PEPINO_KAKUMEI ? 1 + k->tier : 0; }
 /* round 149: the guest with the wheel (mech_r149.h) */
 static inline int kak_wheel(int c) { const R135Card *k = r135_card(c); return k && k->owner == R135_ID_GUEST_WHEEL ? 1 : 0; }
+static inline int kak_cape(int c) { const R135Card *k = r135_card(c); return k && k->owner == R135_ID_GUEST_CAPE ? 1 : 0; } /* round 176 */
 /* round 147: "Sacrificio" of Doola: the life it takes, tenths of % a second; it stops at a tenth of his health */
 static inline int kak_burn10(int c) { return kak_is(c, R135_ID_DOOLA_KAKUMEI, 1) ? 6 : 0; }
 /* wear look (see mod_exhaustion_native.inc), 0 its twin's: 7 purple, 11 magenta, 14 crimson, 15 Legendary green */
@@ -55,6 +56,7 @@ static inline int kak_wear_look(int c) {
     if (k->owner == R135_ID_DOOLA_KAKUMEI) return 15;
     if (k->owner == R135_ID_AMARON_KAKUMEI) return k->tier == 1 ? 7 : 11;
     if (k->owner == R135_ID_PEPINO_KAKUMEI) return 21;
+    if (k->owner == R135_ID_GUEST_CAPE) return k->tier == 4 || k->tier == 8 ? 7 : k->tier == 5 ? 14 : k->tier == 7 ? 5 : 9; /* round 176 */
     return 0;
 }
 /* the passive of each one. hpPct: health left */
@@ -113,6 +115,7 @@ static inline int kak_passive(int c, int row, int hpPct) {
 }
 /* percent of each stat curve (mod_exhaustion_native.inc, Port_StatRowMul): 4 blows, 6 ki blast, 7 damage taken, 8 speed, 9/10 techniques */
 static inline int kak_row_pct(int c, int costume, int row) {
+    if (kak_cape(c) && costume >= 1) return row == 4 || row == 6 || row == 9 || row == 10 ? (costume == 4 ? 110 : costume == 3 ? 66 : costume <= 2 ? 73 : 80) : row == 7 ? (costume == 4 ? 88 : costume == 3 ? 130 : costume <= 2 ? 122 : 114) : 100; /* round 176: his moves are borrowed from one of the strongest; measured */
     switch (kak_ego_instinct(c, costume)) {
     case 1: return row == 4 ? 88 : row == 6 ? 115 : row == 8 ? 120 : 100;
     case 2: return row == 4 ? 130 : row == 9 || row == 10 ? 112 : row == 7 ? 80 : row == 8 ? 85 : 100;
@@ -146,6 +149,7 @@ static inline const char *kak_label(int c, int costume, int es) {
         {R135_ID_AMARON_KAKUMEI, {{"Con capa - Hasta Furia desatada", "With cape - Up to Unleashed Fury"}, {"Sin capa - Hasta Furia desatada", "No cape - Up to Unleashed Fury"}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_PEPINO_KAKUMEI, {{"Uniforme - Impulso Kebia", "Uniform - Kebia Boost"}, {"Uniforme - Hasta Kebia evolucionada", "Uniform - Up to evolved Kebia"}, {"Herido - Hasta Kebia evolucionada", "Wounded - Up to evolved Kebia"}, {0, 0}, {0, 0}, {0, 0}}},
         {R135_ID_GUEST_WHEEL, {{"Clasico - Base 100M", "Classic - Base 100M"}, {"Vendajes - Base 1.000M", "Bandages - Base 1,000M"}, {"De la sombra - Base 10.000M", "From the shadow - Base 10,000M"}, {"Hakama roja - Base 100.000M", "Red hakama - Base 100,000M"}, {"Adaptacion completa - Base 1B", "Full adaptation - Base 1B"}, {"Sello roto - Base 50B", "Broken seal - Base 50B"}, {"General del vacio - Base 150B", "General of the void - Base 150B"}, {"Los ocho caminos - Base 400B", "The eight paths - Base 400B"}}},
+        {R135_ID_GUEST_CAPE, {{"De calle - Primer Destello", "Street clothes - First Flash"}, {"Dorado - Mil Soles y el Vacío", "Golden - A Thousand Suns and the Void"}, {"Clásico - Un Millón de Soles", "Classic - A Million Suns"}, {"Oscuro - Un Millón de Soles y el Vacío", "Dark - A Million Suns and the Void"}, {"El Vacío - Noche Eterna", "The Void - Eternal Night"}, {"Fusionado - Equilibrio Absoluto", "Merged - Absolute Balance"}, {"Encendido - Todo su potencial", "Alight - His full potential"}, {"Jinete - Semilla de la Muerte", "Horseman - Death Seed"}}},
         {R135_ID_GOTENKS_KAKUMEI, {{"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}, {"Hasta Super Saiyajin Dios", "Up to Super Saiyan God"}, {"Hasta Super Saiyajin Blue", "Up to Super Saiyan Blue"}}},
     };
     const R135Card *k = r135_card(c);

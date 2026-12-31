@@ -428,4 +428,13 @@ static const SuperExpCharInfo kR135Chars[R135_LAST_ID - R135_FIRST_ID + 1] = {
     { 1253, 101, 3, "Pepino (Kakumei) Kebia evolucionada", "15.000B", 1050000, 100000, 100000, 7, 1251 },
     { 1254, 139, 8, "Mahoraga", "100M", 160000, 70000, 100000, 6, -1 },
     { 1255, 25, 2, "Krillin androide (New Hope) Kaioken x100", "60MM", 380000, 100000, 100000, 7, 836 },
+    { 1256, 17, 8, "Sentry", "20M", 150000, 75000, 100000, 6, -1 },
+    { 1257, 21, 8, "Sentry Primer Destello", "150M", 160000, 80000, 100000, 6, 1256 },
+    { 1258, 21, 8, "Sentry Mil Soles", "2.400M", 230000, 90000, 100000, 6, 1256 },
+    { 1259, 21, 8, "Sentry Un Millón de Soles", "50MM", 375000, 100000, 100000, 7, 1256 },
+    { 1260, 128, 8, "Sentry Noche Eterna", "200MM", 485000, 100000, 100000, 7, 1256 },
+    { 1261, 21, 8, "Sentry Equilibrio Absoluto", "350MM", 565000, 100000, 100000, 7, 1256 },
+    { 1262, 21, 8, "Sentry Todo su potencial", "75MM", 380000, 100000, 100000, 7, 1256 },
+    { 1263, 128, 8, "Sentry Semilla de la Muerte", "160MM", 470000, 100000, 100000, 7, 1256 },
+    { 1264, 128, 8, "Sentry El Vacío", "3.600M", 240000, 90000, 100000, 6, 1256 },
 };

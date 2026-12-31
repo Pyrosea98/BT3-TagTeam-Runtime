@@ -81,6 +81,13 @@ static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m) { (void)i; (void)c
 static int r149_give(int i, int o, BtlActJMember *m, BtlActJChr *dc, BtlActJMember *dm, int a, int t, int k) { (void)i; (void)o; (void)m; (void)dc; (void)dm; (void)t; (void)k; return a; }
 static int r149_take(int i, int o, BtlActJChr *c, BtlActJMember *m, int a, int k) { (void)i; (void)o; (void)c; (void)m; (void)k; return a; }
 static void r149_hud(int i, int c, int *o) { (void)i; (void)c; (void)o; }
+static int r176_is(int c) { (void)c; return 0; }
+static void r176_reset(int i) { (void)i; }
+static long long r176_power(int i, int c, long long p) { (void)i; (void)c; return p; }
+static void r176_tick(int i, BtlActJChr *c, BtlActJMember *m) { (void)i; (void)c; (void)m; }
+static int r176_give(int i, BtlActJMember *m, BtlActJChr *dc, int a, int t) { (void)i; (void)m; (void)dc; (void)t; return a; }
+static int r176_take(int i, BtlActJChr *c, BtlActJMember *m, int a) { (void)i; (void)c; (void)m; return a; }
+static void r176_hud(int i, int c, int *o) { (void)i; (void)c; (void)o; }
 static int r149_hud_wheel(int i, int c, int *o) { (void)i; (void)c; (void)o; return 0; }
 #include "mod_r124_wheel.inc"
 #ifdef R128_REAL

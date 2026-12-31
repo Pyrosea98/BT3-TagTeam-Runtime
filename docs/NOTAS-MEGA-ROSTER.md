@@ -687,6 +687,16 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
+### Ronda 176
+- **Invitado nuevo, el de la capa** (el último de la parrilla): ocho trajes de 20M a 150MM, cada uno con su forma, dos de ellos con una segunda que llega sola. Modelos propios, sanos y rotos, con retrato y miniatura.
+- **Eclipse, su sistema:** pegando junta soles. Con medio sol abre su forma; con el sol lleno, su definitivo pega un 25 % más.
+  - **Sombra:** transformado crece sola y más al recibir golpes. Pega hasta un 20 % más y encaja hasta un 28 % más. La Calma (segundo Blast 1) quita un 35 %.
+  - **Sombra llena:** los Trajes 2 y 4 pasan a su otro lado 30 y 40 s, y vuelven agotados 12 s. Los Trajes 1 y 3 pierden la forma.
+  - **Trajes con regla propia:** el 5 vive en la sombra; el 6 la domina; el 7 carga una técnica que atraviesa la guardia; el 8 recupera el 40 % de un golpe fuerte si no le tocan en 4 s.
+  - **Volver a levantarse:** los Trajes 4, 5 y 8, una vez por pelea, con un 20 % de vida.
+- **Barra propia:** un sol con sus rayos y una luna que lo va tapando hasta el eclipse.
+- **CPU:** se calma a distancia, deja venir al otro lado cuando va perdiendo y guarda el definitivo para el sol lleno.
+
 ### Ronda 175
 - **Aspecto moderno sin parpadeo:** con «Smooth motion» encendido, el borde de luz de los luchadores se perdía a trozos en las imágenes intermedias y el brillo parpadeaba. Ahora se coloca igual que el modelo en todas.
 

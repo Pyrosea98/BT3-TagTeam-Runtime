@@ -45,6 +45,13 @@ static void r149_tick(int i, BtlActJChr *c, BtlActJMember *m);
 static int r149_give(int i, int other, BtlActJMember *m, BtlActJChr *dc, BtlActJMember *dm, int amount, int tkind, int kind);
 static int r149_take(int i, int other, BtlActJChr *c, BtlActJMember *m, int amount, int kind);
 static void r149_hud(int i, int chara, int *o);
+static int r176_is(int c); /* round 176: mod_r176_cape.inc */
+static void r176_reset(int i);
+static long long r176_power(int i, int chara, long long p);
+static void r176_tick(int i, BtlActJChr *c, BtlActJMember *m);
+static int r176_give(int i, BtlActJMember *m, BtlActJChr *dc, int amount, int tkind);
+static int r176_take(int i, BtlActJChr *c, BtlActJMember *m, int amount);
+static void r176_hud(int i, int chara, int *o);
 #include "mod_r159_mechs.inc" /* round 159: the limiter, healing on transforming */
 static int r120_is_saitama(int c) { return !Port_IsBeta25() && (c == 825 || c == 826); }
 static int r120_is_shaggy(int c) { return !Port_IsBeta25() && c == 827; }
@@ -57,6 +64,7 @@ static void r120_reset(int i) {
     mech_r127_reset(&sR127[i]);
     r148_reset(i);
     r149_reset(i);
+    r176_reset(i);
     r159_reset(i);
     sR127Sha[i] = 0; sR127ShaUp[i] = 0;
     mech_r118_saitama_reset(&sR120Sai[i]);
@@ -171,7 +179,7 @@ static long long r120_power(int actor, int chara, long long p) {
     }
     if (r120_is_shaggy(chara) && r127_on() && sR127Sha[actor] > 0) return sR127Sha[actor];
     if (r120_is_shaggy(chara)) return mech_r123_shaggy_effective(&sR120Sha[actor], p, r120_rival_power(actor));
-    return r149_power(actor, chara, r148_power(actor, chara, p));
+    return r176_power(actor, chara, r149_power(actor, chara, r148_power(actor, chara, p)));
 }
 
 /* 1: the rival's current action is a Blast 2, 2: an Ultimate, 0: neither. */
@@ -222,6 +230,7 @@ static void r120_tick(int actor) {
     if (!m) return;
     r148_tick(actor, c, m);
     r149_tick(actor, c, m);
+    r176_tick(actor, c, m);
     r159_tick(actor, c, m);
     if (((r120_is_saitama(m->chara) && !r127_on()) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
         if (r120_is_saitama(m->chara)) {
@@ -322,7 +331,10 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
     if (am) amount = r148_hit(hitIdx, defSide, am, amount, heavy, 1);
     if (dm) amount = r148_hit(defSide, hitIdx, dm, amount, heavy, 0);
     if (am) amount = r149_give(hitIdx, defSide, am, dc, dm, amount, tkind, r149_kind(ac, tkind, hkind));
+    if (am) amount = r176_give(hitIdx, am, dc, amount, tkind);
     if (dm) amount = r149_take(defSide, hitIdx, dc, dm, amount, r149_kind(ac, tkind, hkind));
+    if (dm) amount = r176_take(defSide, dc, dm, amount);
+    if (amount <= 0) return 0; /* round 176: getting up */
     /* the defender */
     if (dm && r120_is_saitama(dm->chara)) {
         MechR123Saitama *st = &sR123Sai[defSide];
@@ -397,6 +409,7 @@ void Port_R120MechHud(int actor, int chara, int *o) {
     if (actor < 0 || actor >= EXH_N || !r120_on()) return;
     r148_hud(actor, chara, o);
     r149_hud(actor, chara, o);
+    r176_hud(actor, chara, o);
     if (r120_is_saitama(chara)) {
         long long eff = Port_ActorEffectivePower(actor), riv = r120_rival_power(actor);
         o[0] = 5; o[2] = 0; o[4] = sR123Sai[actor].serious ? 1 : 0;
@@ -417,7 +430,7 @@ long long Port_R123PressurePower(int actor) {
     BtlActJChr *c; BtlActJMember *m;
     if (actor < 0 || actor >= EXH_N || actor >= BtlChar_GetCount() || !r120_on()) return 0;
     c = BtlChar_Get(actor); m = c ? BtlMember_GetActive(c) : NULL;
-    if (m && (r148_evolved(m->chara) || r149_is(m->chara))) return Port_ActorEffectivePower(actor); /* round 148 */
+    if (m && (r148_evolved(m->chara) || r149_is(m->chara) || r176_is(m->chara))) return Port_ActorEffectivePower(actor); /* round 148 */
     if (!m || !(r120_is_saitama(m->chara) || r120_is_shaggy(m->chara))) return 0;
     return Port_ActorEffectivePower(actor);
 }

@@ -320,6 +320,62 @@ static float mh_adapt_panel(ImDrawList *d, const FpActor &a, float cx, float y, 
  { const HudR129 fr = mh_frame(a); if (fr.host == 1) mh_wear_line(d, a, cx + 9.f * k, y + 28.2f * k, k, t); }
  return 26 * k;
 }
+/* Round 176: the panel of the guest with the cape (mech_r176_pack): a sun with its rays, lit one by one, and a black moon
+   that slides over it as his shadow grows until it hides it; at its right two bars, the sun's and the shadow's. The two
+   halves of a broken ring under it: whether he may still stand up from death. Reduced effects: nothing moves. */
+static float mh_sun_panel(ImDrawList *d, const FpActor &a, float cx, float y, float k, float t, bool effects, int actor, bool es) {
+ const int bits = a.mechAux, secs = bits >> 10 & 127, costume = bits >> 20 & 7, phase = bits >> 23 & 3; const bool mayRise = bits >> 17 & 1, risen = bits >> 18 & 1, rising = bits >> 19 & 1, spent = bits >> 25 & 1, calm = bits >> 26 & 1;
+ const float sun = mh_clamp(a.mechVal / 1000.f), sh = mh_clamp((bits & 1023) / 1000.f), kPi = 3.14159265f;
+ const bool other = phase == 2, dark = other || costume == 4, tamed = costume == 5, frost = costume == 7, full = sun >= .999f, high = !dark && !tamed && phase == 1 && sh >= .7f;
+ const int state = spent ? 5 : rising ? 6 : other ? 4 : full ? 3 : phase; const float dt = mh_moment(4, actor, state, t), beat = effects ? .5f + .5f * sinf(t * (high ? 11.f : 5.f)) : .8f;
+ const ImU32 gold = frost ? IM_COL32(104, 208, 255, 255) : tamed ? IM_COL32(255, 92, 60, 255) : IM_COL32(255, 200, 64, 255), pale = frost ? IM_COL32(226, 248, 255, 255) : IM_COL32(255, 246, 206, 255), violet = IM_COL32(150, 74, 236, 255), night = IM_COL32(12, 6, 24, 255);
+ const ImU32 edge = spent ? IM_COL32(128, 124, 136, 255) : dark ? violet : gold;
+ y -= 3.f * k;
+ const ImVec2 w(cx - 38.f * k, y + 16.f * k); const float R = 8.2f * k;
+ const ImVec2 lo(cx - 33.f * k, y + 7.6f * k), hi(cx + 47.f * k, y + 25.2f * k);
+ d->AddRectFilledMultiColor(lo, hi, dark ? IM_COL32(30, 12, 52, 220) : IM_COL32(16, 26, 58, 220), IM_COL32(10, 11, 22, 200), IM_COL32(7, 7, 14, 200), dark ? IM_COL32(16, 6, 30, 220) : IM_COL32(10, 16, 38, 220));
+ for (int e = 0; e < 2; e++) { const float ly = e ? hi.y : lo.y; d->AddLine(ImVec2(lo.x + 6 * k, ly), ImVec2(hi.x, ly), edge, .9f * k); d->AddQuadFilled(ImVec2(hi.x - 2 * k, ly), ImVec2(hi.x, ly - 2 * k), ImVec2(hi.x + 2 * k, ly), ImVec2(hi.x, ly + 2 * k), pale); }
+ d->AddLine(ImVec2(hi.x, lo.y + 2 * k), ImVec2(hi.x, hi.y - 2 * k), edge, .9f * k);
+ /* the sun: its light, sixteen rays that are lit as it fills, the disc */
+ d->AddCircleFilled(ImVec2(w.x, w.y + k), R * 1.74f, IM_COL32(0, 0, 0, 120), 36);
+ d->AddCircleFilled(w, R * 1.70f, dark ? IM_COL32(20, 8, 38, 240) : IM_COL32(14, 20, 44, 240), 36); d->AddCircle(w, R * 1.70f, edge, 40, 1.f * k);
+ if (!spent) for (int j = 3; j > 0; j--) d->AddCircleFilled(w, R * (1.f + .22f * j), mh_fade(dark ? violet : gold, (full || other ? .16f : .05f + .09f * sun) * (.7f + .3f * beat)), 32);
+ for (int j = 0; j < 16; j++) { const float q = -kPi * .5f + j * kPi / 8.f + (effects && full && !spent ? t * .35f : 0), ca = cosf(q), sa = sinf(q), l = (j & 1 ? 1.36f : 1.58f) * R, b = R * .15f; const bool on = !spent && j < (int)(sun * 16.f + .5f);
+  d->AddTriangleFilled(ImVec2(w.x + ca * l, w.y + sa * l), ImVec2(w.x + ca * R * 1.05f - sa * b, w.y + sa * R * 1.05f + ca * b), ImVec2(w.x + ca * R * 1.05f + sa * b, w.y + sa * R * 1.05f - ca * b), on ? (dark ? IM_COL32(196, 128, 255, 255) : j & 1 ? gold : pale) : IM_COL32(74, 72, 90, 200)); }
+ d->AddCircleFilled(w, R, spent ? IM_COL32(92, 90, 100, 255) : gold, 32); d->AddCircleFilled(ImVec2(w.x - R * .16f, w.y - R * .18f), R * .70f, spent ? IM_COL32(120, 118, 128, 255) : mh_fade(pale, .60f), 28); d->AddCircleFilled(ImVec2(w.x - R * .24f, w.y - R * .28f), R * .36f, spent ? IM_COL32(140, 138, 148, 255) : mh_fade(IM_COL32(255, 255, 255, 255), .80f), 20);
+ { /* the moon: from the upper right, over it when the shadow is whole */
+  const float s = other ? 1.f : sh, off = (1.f - s) * R * 2.05f; const ImVec2 m(w.x + off * .52f, w.y - off * .72f);
+  if (s > .03f) { const float mr = R * (.62f + .36f * s); d->AddCircleFilled(m, mr * 1.10f, mh_fade(violet, .30f + (high ? .4f * beat : .1f)), 30); d->AddCircleFilled(m, mr, night, 30); mh_arc(d, m, mr * .97f, kPi * .62f, kPi * 1.40f, mh_fade(violet, .95f), .9f * k);
+   if (s > .97f) { d->AddCircle(w, R * 1.02f, tamed ? pale : IM_COL32(214, 170, 255, 255), 36, 1.f * k); const float g = -kPi * .25f; const ImVec2 q(w.x + cosf(g) * R * 1.02f, w.y + sinf(g) * R * 1.02f); d->AddCircleFilled(q, (1.5f + .5f * beat) * k, IM_COL32(255, 255, 255, 255), 12); /* the diamond of an eclipse */
+    if (dark) for (int e = 0; e < 2; e++) d->AddTriangleFilled(ImVec2(w.x + (e ? 1 : -1) * R * .16f, w.y - R * .02f), ImVec2(w.x + (e ? 1 : -1) * R * .56f, w.y - R * .30f), ImVec2(w.x + (e ? 1 : -1) * R * .50f, w.y + R * .06f), IM_COL32(255, 255, 255, (int)(190 + 60 * beat))); } } } /* two eyes in it */
+ if (mayRise || risen) { const ImU32 c = rising ? IM_COL32(255, 255, 255, 255) : risen ? IM_COL32(170, 46, 60, 255) : pale; const float g = risen ? .34f : .10f; mh_arc(d, w, R * 1.90f, kPi * .5f + g, kPi * .92f, c, 1.3f * k); mh_arc(d, w, R * 1.90f, kPi * .08f, kPi * .5f - g, c, 1.3f * k); }
+ /* the two bars: the sun over the shadow */
+ const float x0 = cx - 21.f * k, x1 = cx + 42.f * k, W = x1 - x0;
+ for (int b = 0; b < 2; b++) { const float yb = y + (b ? 18.4f : 10.6f) * k, H = (b ? 3.f : 4.4f) * k, f = b ? (other ? mh_clamp(secs / (costume == 3 ? 40.f : 30.f)) : sh) : sun, m = yb + H * .5f, xf = x0 + W * f; ImVec2 o[6] = { ImVec2(x0 - 2.4f * k, m), ImVec2(x0, yb - .8f * k), ImVec2(x1, yb - .8f * k), ImVec2(x1 + 2.4f * k, m), ImVec2(x1, yb + H + .8f * k), ImVec2(x0, yb + H + .8f * k) };
+  d->AddConvexPolyFilled(o, 6, IM_COL32(8, 8, 14, 245));
+  if (f > .004f) { const ImU32 c0 = spent ? IM_COL32(70, 68, 78, 255) : b ? IM_COL32(52, 16, 96, 255) : frost ? IM_COL32(20, 84, 150, 255) : tamed ? IM_COL32(140, 20, 24, 255) : IM_COL32(176, 96, 10, 255), c1 = spent ? IM_COL32(130, 128, 138, 255) : b ? (high ? IM_COL32(255, 92, 200, 255) : IM_COL32(178, 104, 255, 255)) : pale;
+   d->AddRectFilledMultiColor(ImVec2(x0, yb), ImVec2(xf, yb + H), c0, c1, c1, c0); d->AddRectFilled(ImVec2(x0, yb), ImVec2(xf, yb + H * .38f), IM_COL32(255, 255, 255, 64));
+   if (effects && !b && !spent) { const float gx = x0 + W * fmodf(t * .5f, 1.5f), a0 = gx, a1 = gx + 6 * k > xf ? xf : gx + 6 * k; if (a1 > a0) d->AddRectFilledMultiColor(ImVec2(a0, yb), ImVec2(a1, yb + H), IM_COL32(255, 255, 255, 0), IM_COL32(255, 255, 255, 150), IM_COL32(255, 255, 255, 150), IM_COL32(255, 255, 255, 0)); }
+   d->AddRectFilled(ImVec2(xf - .8f * k, yb - .3f * k), ImVec2(xf, yb + H + .3f * k), IM_COL32(255, 255, 255, 235)); }
+  if (!b) { const float xh = x0 + W * .5f; d->AddTriangleFilled(ImVec2(xh - 1.7f * k, yb - 2.f * k), ImVec2(xh + 1.7f * k, yb - 2.f * k), ImVec2(xh, yb + .8f * k), sun >= .5f ? pale : IM_COL32(120, 116, 130, 255)); d->AddLine(ImVec2(xh, yb), ImVec2(xh, yb + H), IM_COL32(0, 0, 0, 170), .8f * k); } /* half a sun: his form */
+  else if (!dark) { const float xh = x0 + W * .7f; d->AddLine(ImVec2(xh, yb - .4f * k), ImVec2(xh, yb + H + .4f * k), IM_COL32(255, 120, 210, 230), .8f * k); }
+  d->AddPolyline(o, 6, b ? (high ? IM_COL32(255, 110, 210, (int)(130 + 120 * beat)) : IM_COL32(140, 92, 200, 230)) : full && !spent ? IM_COL32(255, 255, 255, (int)(150 + 100 * beat)) : edge, ImDrawFlags_Closed, .8f * k); }
+ if (effects && dt < .55f) { const float u = dt / .55f, v = 1 - u; const ImU32 c = other ? violet : spent ? IM_COL32(170, 168, 180, 255) : pale; d->AddCircle(w, R * (1.7f + 1.5f * u), mh_fade(c, v), 40, (.5f + 2.f * v) * k); for (int j = 0; j < 12; j++) { const float q = j * .5236f + .2f, l = R * (1.8f + 1.3f * u); d->AddLine(ImVec2(w.x + cosf(q) * l, w.y + sinf(q) * l), ImVec2(w.x + cosf(q) * (l + 4 * k * v), w.y + sinf(q) * (l + 4 * k * v)), mh_fade(c, v), 1.1f * k); } }
+ { char s[96]; ImU32 col = edge; float z = 6.4f * k; const int soles = a.mechVal * 1000;
+  if (spent) { snprintf(s, sizeof(s), es ? "AGOTADO  ·  %d s" : "SPENT  ·  %d s", secs); col = IM_COL32(206, 204, 214, 255); }
+  else if (rising) { snprintf(s, sizeof(s), "%s", es ? "¡SE LEVANTA!" : "HE STANDS UP!"); col = IM_COL32(255, 255, 255, 255); }
+  else if (other) { snprintf(s, sizeof(s), es ? "EL VACÍO  ·  %d s" : "THE VOID  ·  %d s", secs); col = IM_COL32(214, 164, 255, 255); }
+  else if (calm) { snprintf(s, sizeof(s), "%s", es ? "CALMA" : "CALM"); col = IM_COL32(190, 236, 255, 255); }
+  else if (high) { snprintf(s, sizeof(s), es ? "¡LA SOMBRA CRECE!  ·  %d%%" : "THE SHADOW GROWS!  ·  %d%%", (int)(sh * 100)); col = IM_COL32(255, 130, 214, (int)(180 + 70 * beat)); }
+  else if (full) { snprintf(s, sizeof(s), es ? "¡UN MILLÓN DE SOLES!" : "A MILLION SUNS!"); col = pale; z = (6.8f + (effects && dt < .2f ? 1.6f * (1 - dt / .2f) : 0)) * k; }
+  else if (dark) { snprintf(s, sizeof(s), es ? "SOMBRA %d%%  ·  +%d%%" : "SHADOW %d%%  ·  +%d%%", (int)(sh * 100), a.mechPct > 100 ? a.mechPct - 100 : 0); col = IM_COL32(204, 156, 255, 255); }
+  else if (!phase && sun >= .5f) { snprintf(s, sizeof(s), es ? "%d.000 SOLES  ·  FORMA LISTA" : "%d,000 SUNS  ·  FORM READY", soles / 1000); }
+  else if (phase == 1 && a.mechPct > 100) snprintf(s, sizeof(s), es ? "%d.000 SOLES  ·  +%d%%" : "%d,000 SUNS  ·  +%d%%", soles / 1000, a.mechPct - 100);
+  else snprintf(s, sizeof(s), es ? "%d.000 SOLES" : "%d,000 SUNS", soles / 1000);
+  mh_text(d, ImVec2(cx + 9.f * k, y + .2f * k), z, col, s, true, 96 * k); }
+ { const HudR129 fr = mh_frame(a); if (fr.host == 1) mh_wear_line(d, a, cx + 9.f * k, y + 27.2f * k, k, t); }
+ return 26 * k;
+}
 /* In mh_mech_bar, after the bar: the wheel / the dial left of the bar, or the pulse around it. */
 static void mh_mech_bar_wheel_hook(ImDrawList *d, const FpActor &a, float cx, float y, float k, float t, bool effects, int actor) {
  if ((!a.mechWheelPack && !a.mechWheelFill) || a.mechKind == 5) return; /* the wheel option off, or nothing yet */
