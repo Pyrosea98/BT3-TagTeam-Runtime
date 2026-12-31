@@ -687,7 +687,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
-### Rondas 178 a 189: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
+### Rondas 178 a 190: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
 
 Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 
@@ -707,6 +707,7 @@ Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 - **186, una sola luz para toda la escena:** en presentaciones, primeros planos y técnicas, el juego iluminaba a cada luchador desde la cámara. Ahora la luz viene de donde la pone el escenario, igual que en la pelea y en las sombras del suelo (`look_one_light`, de 0 a 100).
 - **187, trajes de la historia de BT2:** cada uno lleva el que le da el disco. Gohan Definitivo pelea contra Buu de naranja y azul (salía de morado), Goku lleva la Tortuga contra Raditz y la ropa rota en Namek, y Gohan el traje de Gran Saiyaman sin casco contra Dabura. Trunks sin chaqueta y Krilin y C-18 de la saga de Buu no existen en el disco de BT3: se convierte su modelo del disco de BT2.
 - **188, menú principal:** «Historia de BT2», «Torre», «Oleadas sin fin» y «Royal Rumble» son entradas propias, con sus récords. La historia tiene su pantalla de sagas y capítulos (los superados, y con qué nivel) y se vuelve a ella al acabar. Ya no hay que elegir el modo en F1; ahí quedan los participantes del Royal Rumble y las voces de la historia.
+- **190, el compañero ataca de verdad:** en el definitivo combinado, el compañero lanza siempre su propio ataque, en todas las parejas. Si una escena o un golpe se lo corta, lo repite en cuanto puede.
 - **189, nivel de la historia de BT2:** Normal, Difícil y Muy difícil son ahora esos niveles de la CPU para los rivales de la historia, y mandan sobre el «Modo Muy Difícil» de F1. En los demás modos no cambia nada.
 - **189, definitivos con formas que gastan ki:** en MAX POWER la forma ya no gasta ki. Antes, un definitivo que cuesta la barra entera (el Puño del Dragón de Goku SSJ3) no salía nunca, porque siempre faltaban los puntos que la forma acababa de gastar. El desgaste de la forma no cambia.
 - **189, cierre en la vista previa del escenario:** cuando un bloque no cabe en la memoria del juego se toma de la del port, en todos los modos y no solo en la historia de BT2.

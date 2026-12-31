@@ -66,7 +66,7 @@ static int as_pair(int x,int y){void*a,*b;if(!Port_Setting("combined_attacks",1)
 static int sAssistPair[16],sPairWait[16],sPairAge[16],sPairHit[16]; /* the caster's: 1 + the pair whose helper has paid, and
    whether its ultimate has landed; the helper's: 1 + the caster it is to fire with, and for how long it has waited */
 extern int BtlAct_GetTechniqueAction(void*,int),BtlSuper_GetKiCost(void*,int),BtlAct_CanUseTechnique(void*,int),EftShot_TestBits(int,int);
-extern void BtlAct_SetQueue(void*,int,int);extern int gPortTarget[];
+extern void BtlAct_SetQueue(void*,int,int),BtlAct_ClearQueue(void*);extern int gPortTarget[];
 /* The partner's own technique, with the caster's: a projectile of his second blasts, the stronger one first. */
 /* The CPU: a partner of a pair is at hand, free and with what it costs him: the ultimate is worth more now. */
 int Port_ComboReady(int who){int j,n=BtlChar_GetCount();void*m;if(!as_local()||who<0||who>=n||!Port_Setting("ultimate_boost_enabled",1)||!Port_Setting("ultimate_boost_cpu",1))return 0;
@@ -99,21 +99,39 @@ static void as_b2_tick(int n){static const int pct[5]={25,45,65,80,95};int i,j;
 int Port_ComboBlastReady(int who){int i,n=BtlChar_GetCount();if(!as_local()||who<0||who>=n||who>=16||sB2Cd[who]||!Port_Setting("combined_blasts",1))return 0;
  for(i=0;i<n&&i<16;i++)if(i!=who&&!sB2Cd[i]&&Port_Team(i)==Port_Team(who)&&as_pair(i,who)>=0&&as_free(i)&&as_near(i,who,as_bound("combined_blast_range",120,10,1500))&&as_b2_slot(i)>=0)return 1;
  return 0;}
-static int as_pair_fire(int i,int t){void*c=BtlChar_Get(i),*m=c?BtlMember_GetActive(c):0;int k,a,cost,ki;
- if(!m||!as_alive(i)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return 0;
+/* Round 190: the partner's technique really comes out. It used to be queued at the moment he left the assist's stance,
+   and the change of stance, a scene or a blow lost it for good (17 of 84 seen never to begin). It is asked for as an
+   action, watched until his own shot is out, and asked for again when something stopped it. */
+static int sPairAct[16],sPairRun[16],sPairMiss[16],sPairTry[16];
+static void as_pair_end(int i,const char*how){fprintf(stderr,"bt3: combined attack: helper%d's own attack %s (tick %d, try %d)\n",i,how,sPairAge[i],sPairTry[i]);
+ sPairWait[i]=sPairAct[i]=sPairRun[i]=sPairMiss[i]=sPairTry[i]=0;}
+static int as_pair_seen(int i){void*c=BtlChar_Get(i);return c&&as_alive(i)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c);}
+/* 1 asked for, 0 not now, -1 he has nothing to fire. A projectile first (the stronger one), else a rush. */
+static int as_pair_fire(int i,int t){void*c=BtlChar_Get(i),*m=c?BtlMember_GetActive(c):0;int q,k,a,cost,ki,none=1;
+ if(!m||!as_pair_seen(i))return 0;
  a=BtlAct_GetCurrent(c);if(!((a>=11&&a<=26)||a==67||a==7||a==15))return 0;
  if(gPortTarget[t]>=0&&gPortTarget[t]<BtlChar_GetCount()&&Port_Team(gPortTarget[t])!=Port_Team(i)&&as_alive(gPortTarget[t]))gPortTarget[i]=gPortTarget[t];
- for(k=3;k>=2;k--){a=BtlAct_GetTechniqueAction(c,k);if(a<0x106||a>=0x11B)continue;
+ if(gPortTarget[i]<0||gPortTarget[i]>=BtlChar_GetCount()||Port_Team(gPortTarget[i])==Port_Team(i)||!as_pair_seen(gPortTarget[i]))return 0;
+ for(q=0;q<4;q++){k=q&1?2:3;a=BtlAct_GetTechniqueAction(c,k);if(q<2?(a<0x106||a>=0x11B):(a<0x11B||a>0x120))continue;none=0;
   cost=BtlSuper_GetKiCost(c,k);ki=as_read(m,0x4c);if(ki<cost)*(int*)((unsigned char*)m+0x4c)=cost; /* (paid with the assist) */
   if(!BtlAct_CanUseTechnique(c,k)){*(int*)((unsigned char*)m+0x4c)=ki;continue;}
   if(sAssist[i].state)as_release(i);
-  BtlAct_SetQueue(c,0,a);fprintf(stderr,"bt3: combined attack: helper%d fires technique %d (action 0x%X) with caster%d\n",i,k,a,t);return 1;}
- return -1;}
-static void as_pair_tick(int n){int i,t,r;
+  BtlAct_ClearQueue(c);BtlAct_Request(c,a);sPairAct[i]=a;sPairRun[i]=sPairMiss[i]=0;
+  if(!sPairTry[i]++)fprintf(stderr,"bt3: combined attack: helper%d fires technique %d (action 0x%X) with caster%d\n",i,k,a,t);return 1;}
+ return none?-1:0;}
+static void as_pair_tick(int n){int i,t,a,r;
  for(i=0;i<n;i++)if(sPairWait[i]){t=sPairWait[i]-1;
-  if(t>=n||!as_alive(i)||!as_alive(t)||++sPairAge[i]>300){sPairWait[i]=0;continue;}
+  if(t>=n||!as_alive(i)){as_pair_end(i,"is off: he is out");continue;}
+  if(as_pair_seen(i)&&++sPairAge[i]>420){as_pair_end(i,"is off: no chance in 14 s");continue;}
+  if(sPairAct[i]){a=BtlAct_GetCurrent(BtlChar_Get(i));
+   if(a==sPairAct[i]){++sPairRun[i];
+    if(sPairRun[i]>3&&EftShot_TestBits(as_read(BtlChar_Get(i),12),4)){as_pair_end(i,"is out");continue;}
+    if(sPairRun[i]>=(a>=0x10F&&(a<0x112||a>=0x11B)?25:200))as_pair_end(i,"is out (a rush)");
+    continue;}
+   if(!sPairRun[i]&&++sPairMiss[i]<4)continue;
+   sPairAct[i]=0;if(sPairTry[i]>=8){as_pair_end(i,"is off: stopped every time");continue;}}
   if(as_kind(t)==3&&!EftShot_TestBits(as_read(BtlChar_Get(t),12),4))continue; /* still charging, or a rush under way */
-  r=as_pair_fire(i,t);if(r)sPairWait[i]=0;}}
+  r=as_pair_fire(i,t);if(r<0)as_pair_end(i,"is off: he has none");}}
 /* The ultimate has landed on `target`: what the pair does beside the damage, once. */
 void Port_ComboHit(int who,int target){int fx,i;void*m;
  if(who<0||who>=16||!sAssistPair[who]||sPairHit[who]||!as_local())return;sPairHit[who]=1;fx=kAsPairs[sAssistPair[who]-1].fx;
@@ -141,7 +159,7 @@ static void as_release(int i){NativeAssist*s=&sAssist[i];void*c=BtlChar_Get(i);
  /* Do not overwrite a hit, death, transformation or another owner's action. */
  if(c&&s->state&&(BtlAct_GetCurrent(c)==7||BtlAct_GetCurrent(c)==15))BtlAct_Request(c,11);{int blocked=s->blocked||sAssistHeld[i];memset(s,0,sizeof(*s));s->blocked=blocked;}
 }
-void Port_AssistReset(void){memset(sAssistPair,0,sizeof(sAssistPair));memset(sPairWait,0,sizeof(sPairWait));memset(sB2Age,0,sizeof(sB2Age));memset(sB2Cd,0,sizeof(sB2Cd));memset(sB2Will,0,sizeof(sB2Will));memset(sRushOutcome,0,sizeof(sRushOutcome));memset(sAssistPaidCount,0,sizeof(sAssistPaidCount));memset(sAssistPaidMask,0,sizeof(sAssistPaidMask));memset(sAssist,0,sizeof(sAssist));memset(sAssistHeld,0,sizeof(sAssistHeld));memset(sBeamQueueTarget,0,sizeof(sBeamQueueTarget));memset(sBeamQueueMult,0,sizeof(sBeamQueueMult));sBeamPendingWinner=sBeamPendingLoser=sBeamPendingMult=0;}
+void Port_AssistReset(void){memset(sPairAct,0,sizeof(sPairAct));memset(sPairTry,0,sizeof(sPairTry));memset(sAssistPair,0,sizeof(sAssistPair));memset(sPairWait,0,sizeof(sPairWait));memset(sB2Age,0,sizeof(sB2Age));memset(sB2Cd,0,sizeof(sB2Cd));memset(sB2Will,0,sizeof(sB2Will));memset(sRushOutcome,0,sizeof(sRushOutcome));memset(sAssistPaidCount,0,sizeof(sAssistPaidCount));memset(sAssistPaidMask,0,sizeof(sAssistPaidMask));memset(sAssist,0,sizeof(sAssist));memset(sAssistHeld,0,sizeof(sAssistHeld));memset(sBeamQueueTarget,0,sizeof(sBeamQueueTarget));memset(sBeamQueueMult,0,sizeof(sBeamQueueMult));sBeamPendingWinner=sBeamPendingLoser=sBeamPendingMult=0;}
 extern int Port_AssistSafePoint(int,float*),Port_AssistCommitPosition(int,const float*,float),Port_CamTarget(int);
 extern int Port_AssistPathBlocked(const float*,const float*);
 extern float BtlCharApi_GetRadius(int);
@@ -218,7 +236,7 @@ void Port_AssistTick(void){int i,n=BtlChar_GetCount();if(!as_local()||Port_Story
    sAsAsk=t;if(!as_canpay(i,k)){as_release(i);continue;}
    *(int*)((unsigned char*)m+(k==3?0x54:0x4c))-=as_cost(i,k);s->paid=1;s->state=2;as_credit_for(t,k,i);
    if(k==3&&!sAssistPair[t]){int q=as_pair(i,t);if(q>=0){
-    sAssistPair[t]=q+1;sPairHit[t]=0;if(kAsPairs[q].fx&PF_JOIN){sPairWait[i]=t+1;sPairAge[i]=0;}
+    sAssistPair[t]=q+1;sPairHit[t]=0;sPairWait[i]=t+1;sPairAge[i]=sPairAct[i]=sPairRun[i]=sPairMiss[i]=sPairTry[i]=0; /* round 190: every pair's partner attacks too */
     as_pair_say(q);
     fprintf(stderr,"bt3: combined attack: helper%d caster%d %s\n",i,t,kAsPairs[q].en);}}
    fprintf(stderr,"bt3: assist confirmed: helper%d caster%d kind%d cost%d %s\n",i,t,k,as_cost(i,k),k==3?"stocks":"Ki");
