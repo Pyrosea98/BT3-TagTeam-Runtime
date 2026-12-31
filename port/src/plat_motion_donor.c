@@ -69,7 +69,7 @@ void Port_MotionScan(void) {
     done = 1;
     if (p == NULL || (f = fopen(p, "w")) == NULL) return;
     for (c = 0; c < 2048; c++) for (k = 0; k < 8; k++)
-        fprintf(f, "%d %d %d %d\n", c, k, Port_Beta8ResolveFile(c, k, 0, 0, 0x590 + c * 10 + (k & 3)), Port_Beta8ResolveFile(c, k, 0, 1, 0x598 + c * 10));
+        fprintf(f, "%d %d %d %d %d\n", c, k, Port_Beta8ResolveFile(c, k, 0, 0, 0x590 + c * 10 + (k & 3)), Port_Beta8ResolveFile(c, k, 0, 1, 0x598 + c * 10), Port_Beta8ResolveFile(c, k, 0, 2, 0x599 + c * 10));
     fclose(f);
 }
 

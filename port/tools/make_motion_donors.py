@@ -41,7 +41,7 @@ def techs(t):
     return S[t]
 pairs = {}
 for l in open(SCAN):
-    c, k, m, a = map(int, l.split())
+    c, k, m, a = map(int, l.split()[:4])
     if m >= 0 and a >= 0: pairs.setdefault((m, a), (c, k))
 D = collections.defaultdict(dict); gaps = []; plain = collections.defaultdict(list); lack = collections.Counter()
 for (m, a), who in pairs.items():

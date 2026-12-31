@@ -493,6 +493,16 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
             return b25_p25_id(id);
         }
         if (kind == 1) return b25_p25_id(0x590 + slot * 10 + 8);
+        /* Round 192: Freezer Forma Final (Super) throws rocks with his second Blast 2 and has another ultimate; the classic
+           Freezer's effects carry his two discs there, read as the rocks' model. The effects made for these techniques are
+           the ones of the What-If Freezer. */
+        if (chara == 438 && kind == 2) {
+            char fx[700];
+            FILE *fp;
+            snprintf(fx, sizeof(fx), "%s/mods/pak3us3/12477.bin", root_dir());
+            fp = fopen(fx, "rb");
+            if (fp != NULL) { fclose(fp); return 0x43000000 | 12477; }
+        }
         if (kind == 2 || kind == 3) return b25_p25_id(0x590 + slot * 10 + 9);
         if (kind == 4 || kind == 5) return b25_p25_id(8 + slot * 2 + (kind - 4));
         return -1;
