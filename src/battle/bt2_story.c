@@ -23,6 +23,7 @@
 #include "sys/snd.h"
 
 #define BT2_FILE(n) (0xD48 + 100000 + (n)) /* file n of BT2's first archive */
+#define BT2_TEXT_ES(n) (0xD48 + 190000 + (n)) /* text file n in Spanish (tools/bt2/translate.py) */
 #define BT2_VOICE_EN 5110                  /* the English voice of a line = the Japanese one's number + this */
 #define BT2_CHARA_FIRST 44219              /* BT2's file number of fighter 0, costume 0; nine files per fighter */
 #define BT2_CHARA_COUNT 130
@@ -264,7 +265,7 @@ static s32 Cmd_Wait(s32 phase, void *w) {
 }
 
 static s32 Cmd_LoadText(s32 phase, void *w) {
-    if (BEGIN(phase)) { BtlScript_RequestTextFile(BT2_FILE(Gsc_GetInt())); }
+    if (BEGIN(phase)) { extern int Port_Bt2Spanish(int n); s32 n = Gsc_GetInt(); BtlScript_RequestTextFile(Port_Bt2Spanish(n) ? BT2_TEXT_ES(n) : BT2_FILE(n)); }
     return 1;
 }
 

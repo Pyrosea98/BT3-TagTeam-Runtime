@@ -687,7 +687,7 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
-### Rondas 178 a 205: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
+### Rondas 178 a 206: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
 
 Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 
@@ -696,6 +696,7 @@ Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 - **203, Maestro Roshi, Traje 2:** ya puede pasar a su Máximo Poder. Su ficha viene de otro disco y llevaba a una copia antigua de esa forma, quitada por repetida; ahora los cuatro trajes llevan a la misma.
 - **204, brillo en la selección:** con el aspecto moderno, el personaje en 3D del selector salía quemado (ropa amarilla, pelo negro en gris, sin sombras). El selector se dibuja «como una pelea» y se le colaba la luz de combate; ahora en los menús conserva el sombreado del juego. En la pelea no cambia nada.
 - **205, pelo de los Ultra Instintos y Merus:** con el aspecto moderno, en pelea, la Señal y el Definitivo salían con el mismo gris claro. Ahora la Señal es gris oscuro y el Definitivo negro con filo plateado, como en el juego original; el Dominado sigue plateado. Merus (Mortal) pasa de Invitados a Dragon Ball Super, junto a Moro.
+- **206, la historia de BT2 en español:** el disco americano solo trae inglés; los 2.204 diálogos y los 207 títulos de los capítulos están traducidos. Sale en español de serie y se cambia en Ajustes del mod, junto a las voces de la historia (`bt2_text`). El texto no va en este repositorio: aquí está la herramienta que lo pone (`port/tools/bt2/translate.py`); sin él, la historia sigue en inglés.
 - **200, remate cinematográfico:** si una técnica derriba al último rival, el ganador se queda solo en pantalla en la pose del golpe y la cámara se le acerca a la cara; después sigue la escena de victoria de siempre. Vale para el jugador y para la CPU, en combates locales. Cuatro encuadres, uno propio para los duelos famosos (`dramatic_finish`). Idea y encuadre de Pyrosea98; sus cinco duelos con guion propio no están.
 - **199, parrilla por sagas:** al entrar se elige saga (16, más New Hope) y solo salen sus personajes (`saga_menu`). L3 y L2 convierten a un rival en muñeco de práctica. Super Buu (Multiverse) pasa al final de los de su saga. Los mandos se asignan por su nombre, también en los torneos. De Pyrosea98.
 - **198, vista del combate:** auras y temblor según el poder (`power_aura_fx`), cámara que no atraviesa paredes (`camera_clear_walls`) y cráteres que se pueden quitar (`match_craters`). De Pyrosea98.

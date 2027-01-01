@@ -2614,6 +2614,8 @@ static void mod_battle_rules_settings() {
    if(ImGui::Combo(es?"Nivel de la historia":"Story level",&level,lv,3)){Port_SettingSave("bt2_level",level);Port_SettingsWrite();}
    ImGui::SetItemTooltip("%s",es?"La dificultad de los rivales de la historia. Manda sobre el Modo Muy Difícil.":"How well the rivals of the story play. It wins over the Very Hard mode.");
    if(ImGui::Checkbox(es?"Seguir con el capítulo siguiente al ganar":"Go on to the next chapter after a win",&go)){Port_SettingSave("bt2_go_on",go);Port_SettingsWrite();}
+   {int v=SDL_clamp(Port_Setting("bt2_text",0),0,1);const char*tn[2]={"Español","English"};if(ImGui::Combo(es?"Idioma de los subtítulos de la historia":"Story subtitles",&v,tn,2)){Port_SettingSave("bt2_text",v);Port_SettingsWrite();}
+    ImGui::SetItemTooltip("%s",es?"Los diálogos y los títulos de los capítulos. Cambia al empezar la próxima escena.":"The dialogue and the chapters' titles. It changes with the next scene. Spanish needs the translated text files (port/tools/bt2/translate.py).");}
    {int v=SDL_clamp(Port_Setting("bt2_voice",0),0,2);const char*vn[3]={es?"Las del juego":"As the game",es?"Inglés":"English",es?"Japonés":"Japanese"};if(ImGui::Combo(es?"Voces de la historia":"Story voices",&v,vn,3)){Port_SettingSave("bt2_voice",v);Port_SettingsWrite();}}
    bool menu=Port_ModMenuActive()!=0;ImGui::BeginDisabled(!menu);if(ImGui::Button(es?"Jugar este capítulo":"Play this chapter"))sBt2Start.store(true);ImGui::EndDisabled();
    if(!menu)ImGui::TextWrapped("%s",es?"Está también en el menú principal, y se empieza desde allí.":"It is in the main menu too, and starts from there.");

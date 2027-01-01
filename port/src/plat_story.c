@@ -154,21 +154,42 @@ void Port_Preload(int key) { (void)key; }
 void Port_PreloadNote(int key) { (void)key; }
 void Port_PreloadLog(void) {}
 
+/* Round 206: the story's text in Spanish: asked for (bt2_text: 0 Spanish, 1 English) and there (tools/bt2/translate.py). */
+int Port_Bt2Spanish(int n) {
+    extern FILE *Port_FileOpenHost(const char *rel, char *path, size_t size);
+    char rel[40], path[512];
+    FILE *f;
+    if (Port_Setting("bt2_text", 0) != 0) { return 0; }
+    snprintf(rel, sizeof(rel), "pzs3us2/%d.bin", 190000 + n);
+    f = Port_FileOpenHost(rel, path, sizeof(path));
+    if (f != NULL) { fclose(f); }
+    return f != NULL;
+}
+
 /* The chapters' names, read from the player's own disc (tools/bt2/names.py writes pzs3us2/bt2_chapters.txt, one name a
    line): NULL when they are not there. Kept for good; the settings window asks for them every picture. */
 const char *Port_Bt2PartName(int part) {
     extern FILE *Port_FileOpenHost(const char *rel, char *path, size_t n);
-    static char name[207][64];
-    static int count = -1;
+    static char names[2][207][64];
+    static int counts[2] = { -1, -1 };
+    extern int Port_Setting(const char *name, int def);
+    int es = Port_Setting("bt2_text", 0) == 0;
+    char (*name)[64];
+    int count;
+again:
+    name = names[es];
+    count = counts[es];
     if (count < 0) {
         char path[512];
-        FILE *f = Port_FileOpenHost("pzs3us2/bt2_chapters.txt", path, sizeof(path));
+        FILE *f = Port_FileOpenHost(es ? "pzs3us2/bt2_chapters_es.txt" : "pzs3us2/bt2_chapters.txt", path, sizeof(path));
         count = 0;
         while (f != NULL && count < 207 && fgets(name[count], sizeof(name[0]), f) != NULL) {
             name[count][strcspn(name[count], "\r\n")] = 0;
             count++;
         }
         if (f != NULL) { fclose(f); }
+        counts[es] = count;
     }
+    if (es && count == 0) { es = 0; goto again; } /* no translation: the disc's own */
     return part >= 0 && part < count ? name[part] : NULL;
 }
