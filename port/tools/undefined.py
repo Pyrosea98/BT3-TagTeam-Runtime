@@ -5,6 +5,7 @@ import collections, concurrent.futures, os, pathlib, re, shutil, subprocess, sys
 import portsrc
 import eeconst
 import buildkey
+import objcache
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The build variants (BT3_CC): see toolchain.py.
@@ -45,7 +46,7 @@ def variant(cmd):
 def run(cmd, **kw):
     if MAC and "-msoft-float" in cmd:  # software float on arm64 is a code-generator option: through IR and llc
         return mac_soft(variant(cmd), **kw)
-    return subprocess.run(variant(cmd), **kw)
+    return objcache.run(variant(cmd), **kw) if not MAC else subprocess.run(variant(cmd), **kw)
 
 def mac_soft(cmd, **kw):
     """`clang ... src -o obj` for the macOS build's software-float code that is not the game's (the vector-library
@@ -79,10 +80,27 @@ CC = ["gcc", "-m32", "-std=gnu89", "-c", "-O2", "-g", "-fno-strict-aliasing", "-
 TEXT_END, GAME_END = 0x2BF6B0, 0x273CF0  # end of all code; end of game code (libraries follow)
 
 def compile_ee(cmd, src, o):
-    """Compiles src with the PS2 compiler's float constants: preprocess, eeconst.transform, compile the result."""
+    """compile_made, through the store of objects already made (objcache.py)."""
+    if MAC or not objcache.DIR:
+        return compile_made(cmd, src, o)
+    c = variant(cmd)
+    pre = [a for a in c if a != "-c"] + ["-E", str(src)]
+    r = subprocess.run(pre, cwd=ROOT, capture_output=True, text=True)
+    if r.returncode:
+        return r
+    k = objcache.key(pre + [o.name], r.stdout)
+    if objcache.get(k, o):
+        return subprocess.CompletedProcess(pre, 0, "", "")
+    r = compile_made(cmd, src, o, r)
+    if r.returncode == 0:
+        objcache.put(k, o)
+    return r
+
+def compile_made(cmd, src, o, r=None):
+    """Compiles src with the PS2 compiler's float constants: preprocess (r: already done), eeconst.transform, compile the result."""
     cmd = variant(cmd)
     pre = [a for a in cmd if a != "-c"] + ["-E", str(src)]
-    r = subprocess.run(pre, cwd=ROOT, capture_output=True, text=True)
+    r = r or subprocess.run(pre, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         return r
     i = pathlib.Path(str(o)[:-2] + ".i")
@@ -149,11 +167,24 @@ def cc(f):
         print("no C for:", f.name, " ".join(missing))
     return o if r.returncode == 0 else None, f, r.stderr, getattr(r, "pending", None)
 
+def one(job):
+    """One file of the port: (how, command, source, object, symbols to rename afterwards, lines of an error to show)."""
+    how, cmd, f, o, post = job
+    if how == "ee":
+        r = compile_ee(cmd, f, o)
+    elif how == "terrain":
+        r = compile_terrain(f, o)
+    else:
+        r = run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if r.returncode == 0 and post:
+        subprocess.run([PREFIX + "objcopy" if WIN else "objcopy"] + post + [str(o)], check=True)
+    return f, str(o), r.returncode, r.stderr, getattr(r, "pending", None)
+
 def main():
     OBJ.mkdir(parents=True, exist_ok=True)
     key = buildkey.flags()  # (first: a key that cannot be used stops the build before anything is compiled)
     fs = portsrc.sources()
-    with concurrent.futures.ProcessPoolExecutor(16) as ex:
+    with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("BT3_JOBS") or 16)) as ex:
         res = list(ex.map(cc, fs))
     pending = [p for _, _, _, p in res if p]  # (the macOS build: files waiting for mac_finish)
     bad = [(f, e) for o, f, e, _ in res if o is None]
@@ -190,17 +221,12 @@ def main():
     else:
         objs += [str(o) for o in sorted((ROOT / "port/build/obj_data").glob("*.o"))]  # from gen_data.py
     # PC-only code: the vector-library references under the game's names, and port/src.
+    jobs = []  # every file below, compiled together at the end
     for f in sorted((ROOT / "port/third_party/newlib_libm").glob("*.c")):  # the PS2's maths library, software float
         o = OBJ / ("nl_" + f.stem + ".o")
-        r = compile_ee(["gcc", "-m32", "-std=gnu89", "-c", "-O2", "-g", "-fno-pic", "-msoft-float", "-mno-sse", "-mno-mmx",
+        jobs.append(("ee", ["gcc", "-m32", "-std=gnu89", "-c", "-O2", "-g", "-fno-pic", "-msoft-float", "-mno-sse", "-mno-mmx",
                         "-malign-double", "-fno-strict-aliasing", "-ffp-contract=off", "-fno-builtin", "-w",
-                        "-Iport/include", f"-I{f.parent}", "-include", "newlib_shim.h"], f, o)
-        if r.returncode:
-            print("FAILED", f.name, r.stderr.splitlines()[0][:150])
-        else:
-            objs.append(str(o))
-            if getattr(r, "pending", None):
-                pending.append(r.pending)
+                        "-Iport/include", f"-I{f.parent}", "-include", "newlib_shim.h"], f, o, None))
     # renderer: ordinary host code, hardware float. Its shaders are compiled to SPIR-V and embedded.
     gen = ROOT / "port/build/gen/gs"
     gen.mkdir(parents=True, exist_ok=True)
@@ -250,13 +276,8 @@ def main():
     (gen / "shaders.h").write_text("/* generated from port/src/gs/shaders by port/tools/undefined.py */\n" + "".join(arrays))
     for f in sorted((ROOT / "port/src/gs").glob("*.c")):
         o = OBJ / ("gs_" + f.stem + ".o")
-        r = run(["gcc", "-m32", "-std=gnu99", "-c", "-O2", "-g", "-fno-pic", "-msse2", "-mfpmath=sse", "-fno-strict-aliasing",
-                            "-Wall", "-Wno-unused", "-Wno-misleading-indentation", f"-I{gen}", f"-I{ROOT / 'port/include'}"] + (key if f.name == "net_sign.c" else []) + [str(f), "-o", str(o)], cwd=ROOT,
-                           capture_output=True, text=True)
-        if r.returncode:
-            print("FAILED", f.name, "\n".join(l for l in r.stderr.splitlines() if "error" in l)[:400])
-        else:
-            objs.append(str(o))
+        jobs.append(("run", ["gcc", "-m32", "-std=gnu99", "-c", "-O2", "-g", "-fno-pic", "-msse2", "-mfpmath=sse", "-fno-strict-aliasing",
+                            "-Wall", "-Wno-unused", "-Wno-misleading-indentation", f"-I{gen}", f"-I{ROOT / 'port/include'}"] + (key if f.name == "net_sign.c" else []) + [str(f), "-o", str(o)], f, o, None))
     # C++: the settings window (port/src/gs/ui.cpp) and Dear ImGui. The library is only compiled when it changed.
     imgui = ROOT / "port/third_party/imgui"
     for f in sorted(imgui.glob("*.cpp")) + sorted((ROOT / "port/src/gs").glob("*.cpp")):
@@ -264,21 +285,14 @@ def main():
         if f.parent == imgui and o.exists() and o.stat().st_mtime > f.stat().st_mtime:
             objs.append(str(o))
             continue
-        r = run(["g++", "-m32", "-std=c++17", "-c", "-O2", "-g", "-fno-pic", "-msse2", "-mfpmath=sse", "-fno-exceptions",
-                            "-fno-rtti", "-w", f"-I{imgui}", f"-I{ROOT / 'port/include'}", f"-I{ROOT / 'port/src/gs'}", f"-I{gen}", str(f), "-o", str(o)], cwd=ROOT,
-                           capture_output=True, text=True)
-        if r.returncode:
-            print("FAILED", f.name, "\n".join(l for l in r.stderr.splitlines() if "error" in l)[:600])
-        else:
-            if f.name == "ui.cpp" and (ROOT / "port/abi/sim_power_runtime.cpp").exists():
-                oc = PREFIX + "objcopy" if WIN else "objcopy"
-                subprocess.run([oc,
-                    "--redefine-sym", "Port_DragonPrepareFight=Port_DragonPrepareFightOriginal",
+        post = None
+        if f.name == "ui.cpp" and (ROOT / "port/abi/sim_power_runtime.cpp").exists():
+            post = ["--redefine-sym", "Port_DragonPrepareFight=Port_DragonPrepareFightOriginal",
                     "--redefine-sym", "Port_DragonResult=Port_DragonResultOriginal",
                     "--redefine-sym", "_ZL9dragonRun=Port_SimRunSnapshot",
-                    "--globalize-symbol=Port_SimRunSnapshot",
-                    str(o)], check=True)
-            objs.append(str(o))
+                    "--globalize-symbol=Port_SimRunSnapshot"]
+        jobs.append(("run", ["g++", "-m32", "-std=c++17", "-c", "-O2", "-g", "-fno-pic", "-msse2", "-mfpmath=sse", "-fno-exceptions",
+                            "-fno-rtti", "-w", f"-I{imgui}", f"-I{ROOT / 'port/include'}", f"-I{ROOT / 'port/src/gs'}", f"-I{gen}", str(f), "-o", str(o)], f, o, post))
     for f in [ROOT / "src/port/vu0_a.c", ROOT / "src/port/vu0_b.c"] + sorted((ROOT / "port/src").glob("*.c")):
         if f.name in ("plat_terrain_ch8.c", "plat_terrain_progressive.c", "plat_terrain_stress.c"):
             continue
@@ -298,27 +312,19 @@ def main():
                   "-Iinclude", "-Iport/include", "-Iport/src"]
             if sdl3():
                 fx += [f"-I{sdl3() / 'include'}"]
-            r = run(fx + [str(f), "-o", str(o)], cwd=ROOT, capture_output=True, text=True)
+            jobs.append(("run", fx + [str(f), "-o", str(o)], f, o, None))
         elif f.name == "plat_terrain.c" and not MAC:
-            r = compile_terrain(f, o)
+            post = None
+            if (ROOT / "port/abi/cache_large_pc.c").exists():
+                post = ["--redefine-sym", "Port_TerrainReset=Port_TerrainResetLegacy",
+                        "--redefine-sym", "Port_TerrainConfigure=Port_TerrainConfigureLegacy",
+                        "--redefine-sym", "Port_TerrainRemeshBox=Port_TerrainRemeshBoxLegacy",
+                        "--redefine-sym", "Port_TerrainProfInfo=Port_TerrainProfInfoLegacy"]
+            jobs.append(("terrain", None, f, o, post))
         elif soft and not names:  # the port's own soft-float code: PS2 constants; the vector references are written for the host
-            r = compile_ee(cmd, f, o)
+            jobs.append(("ee", cmd, f, o, None))
         else:
-            r = run(cmd + [str(f), "-o", str(o)], cwd=ROOT, capture_output=True, text=True)
-        if r.returncode:
-            print("FAILED", f.name, r.stderr.splitlines()[0][:150])
-        else:
-            if f.name == "plat_terrain.c" and (ROOT / "port/abi/cache_large_pc.c").exists():
-                oc = PREFIX + "objcopy" if WIN else "objcopy"
-                subprocess.run([oc,
-                    "--redefine-sym", "Port_TerrainReset=Port_TerrainResetLegacy",
-                    "--redefine-sym", "Port_TerrainConfigure=Port_TerrainConfigureLegacy",
-                    "--redefine-sym", "Port_TerrainRemeshBox=Port_TerrainRemeshBoxLegacy",
-                    "--redefine-sym", "Port_TerrainProfInfo=Port_TerrainProfInfoLegacy",
-                    str(o)], check=True)
-            objs.append(str(o))
-            if getattr(r, "pending", None):
-                pending.append(r.pending)
+            jobs.append(("run", cmd + [str(f), "-o", str(o)], f, o, None))
     abi_dir = ROOT / "port/abi"
     if abi_dir.is_dir():
         for f in sorted(abi_dir.glob("*.c")) + sorted(abi_dir.glob("*.cpp")):
@@ -329,11 +335,20 @@ def main():
             else:
                 cmd = ["gcc", "-m32", "-std=gnu99", "-c", "-O2", "-g", "-fno-pic", "-fno-strict-aliasing",
                        "-w", "-Iinclude", "-Iport/include", "-Iport/src", "-Iport/abi", str(f), "-o", str(o)]
-            r = run(cmd, cwd=ROOT, capture_output=True, text=True)
-            if r.returncode:
-                print("FAILED", f.name, "\n".join(l for l in r.stderr.splitlines() if "error" in l)[:400])
-            else:
-                objs.append(str(o))
+            jobs.append(("run", cmd, f, o, None))
+    failed = False
+    jobs.sort(key=lambda j: -j[2].stat().st_size)  # the long ones first
+    with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("BT3_JOBS") or 16)) as ex:
+        for f, o, rc, err, pend in ex.map(one, jobs):
+            if rc:
+                failed = True
+                print("FAILED", f.name, ("\n".join(l for l in err.splitlines() if "error" in l) or err.strip())[:600])
+                continue
+            objs.append(o)
+            if pend:
+                pending.append(pend)
+    if failed:
+        raise SystemExit("Native compilation failed; refusing to link stale objects")
     if WIN:
         bolts_o = ROOT / "port/release/effective-native/private_island_bolts.o"
         if bolts_o.exists():
