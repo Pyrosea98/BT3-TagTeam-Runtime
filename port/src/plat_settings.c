@@ -72,10 +72,16 @@ int Port_Setting(const char *name, int def) {
 
     pthread_once(&sOnce, load);
     pthread_mutex_lock(&sLock);
-    for (i = 0; i < sCount; i++) {
-        if (strcmp(sSet[i].name, name) == 0) {
-            v = sSet[i].value;
-        }
+    static int indexed, head[512], next[512];
+    for(;indexed<sCount;indexed++){
+        unsigned h=0;
+        for(const unsigned char *p=(const unsigned char*)sSet[indexed].name;*p;p++)h=h*31u+*p;
+        next[indexed]=head[h&511];head[h&511]=indexed+1;
+    }
+    unsigned hash=0;
+    for(const unsigned char *p=(const unsigned char*)name;*p;p++)hash=hash*31u+*p;
+    for(i=head[hash&511]-1;i>=0;i=next[i]-1){
+        if(!strcmp(name,sSet[i].name)){v=sSet[i].value;break;}
     }
     pthread_mutex_unlock(&sLock);
     return v;

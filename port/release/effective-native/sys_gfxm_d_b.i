@@ -1,4 +1,4 @@
-# 1 "/src/src/sys/gfxm_d_b.c"
+# 1 "/tmp/mega-install13/src/sys/gfxm_d_b.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/src/src/sys/gfxm_d_b.c" 2
+# 1 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
 # 1 "include/common.h" 1
 
 
@@ -47,8 +47,8 @@ typedef float f32;
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 2 "/src/src/sys/gfxm_d_b.c" 2
-# 16 "/src/src/sys/gfxm_d_b.c"
+# 2 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
+# 16 "/tmp/mega-install13/src/sys/gfxm_d_b.c"
 # 1 "include/sys/gfx.h" 1
 
 
@@ -214,7 +214,7 @@ void Gfx_Stub102438(void);
 void Gfx_Stub102440(void);
 void Gfx_MarkPass(s32 pass);
 void Gfx_Stub102450(void);
-# 17 "/src/src/sys/gfxm_d_b.c" 2
+# 17 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
 # 1 "include/sys/list.h" 1
 
 
@@ -281,7 +281,7 @@ void SList_AppendList(SList *list, SList *other);
 SListNode *SList_PopFront(SList *list);
 SListNode *SList_GetNext(SListNode *node);
 s32 SList_Contains(SList *list, SListNode *node);
-# 18 "/src/src/sys/gfxm_d_b.c" 2
+# 18 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
 # 1 "include/battle/btl_obj.h" 1
 
 
@@ -706,7 +706,7 @@ void BtlRes_Reload(s32 number, s32 model, s32 anim0, s32 anim1);
 void BtlRes_CommitReload2(void);
 void BtlRes_LoadSingle(s32 fromHeap, BtlResSlot *slot, s32 model);
 void BtlRes_FreeSingle(BtlResSlot *slot);
-# 19 "/src/src/sys/gfxm_d_b.c" 2
+# 19 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
 # 1 "include/battle/btl_cam.h" 1
 
 
@@ -808,7 +808,138 @@ void CamShake_Add(CamShake *shake, f32 strength, f32 time);
 void CamShake_Tick(CamShake *shake);
 void CamShake_Calc(CamShake *shake, Vec4 *posOfs, Vec4 *rotOfs);
 f32 CamShake_GetTime(CamShake *shake);
-# 20 "/src/src/sys/gfxm_d_b.c" 2
+# 20 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
+
+
+# 1 "/tmp/mega-install13/src/sys/mod_dummy.inc" 1
+
+
+
+extern int Port_DummyActor(int);
+extern int Port_ViewerMannequin(void *);
+extern int Port_RagdollFighter(int,int*,int*,int*,int*);
+extern void BtlObjDraw_SetEnv(void);
+static int manActor(BtlObj *obj){
+ int i,a,b,h,m;
+ if(Port_ViewerMannequin(obj))return 1;
+ for(i=0;i<16;i++)if(Port_DummyActor(i)&&Port_RagdollFighter(i,&a,&b,&h,&m))
+  if((a>=0&&BtlObj_Get(a)==obj)||(b>=0&&BtlObj_Get(b)==obj))return 1;
+ return 0;
+}
+typedef struct {float x,y,z;} ManPt;
+static ManPt ma(ManPt a,ManPt b,float k){ManPt c={a.x+k*b.x,a.y+k*b.y,a.z+k*b.z};return c;}
+static ManPt md(ManPt a,ManPt b){return ma(a,b,-1);}
+static ManPt mc(ManPt a,ManPt b){
+ ManPt c={a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};return c;
+}
+extern float Port_sqrtf(float);
+static float ml(ManPt a){return Port_sqrtf(a.x*a.x+a.y*a.y+a.z*a.z);}
+static ManPt mu(ManPt a){float k=1/(ml(a)+0x8637bdp-43f);ManPt c={a.x*k,a.y*k,a.z*k};return c;}
+static u64 manProject(View *v,ManPt a){
+ float * __ptr32 __uptr p=(float* __ptr32 __uptr )&v->world2screen,d[4];int i;
+ for(i=0;i<4;i++)d[i]=p[i]*a.x+p[i+4]*a.y+p[i+8]*a.z+p[i+12];
+ if(!(d[3]>0x83126ep-33f))return 0;
+ float x=d[0]*16/d[3],y=d[1]*16/d[3],z=d[2]/d[3];
+ if(!(x>0&&x<65535&&y>0&&y<65535&&z>0&&z<16777216))return 0;
+ return (u32)x|((u64)(u32)y<<16)|((u64)(u32)z<<32);
+}
+static u64 *manTri(u64 *p,u64 a,u64 b,u64 c,u32 color){
+ if(a&&b&&c){
+  *p++=0x3f80000080000000ULL|color;*p++=a;*p++=b;*p++=c;
+ }
+ return p;
+}
+static u64 *manWood(u64 *p,View *view,ManPt a,ManPt b,float r,float t,int material){
+ static const float cs[]={1,0xb504f6p-24f,0,(-0xb504f6p-24f),-1,(-0xb504f6p-24f),0,0xb504f6p-24f};
+
+ static const u32 tones[][4]={{0x285798,0x4789ca,0x68ade7,0x94d5ff},{0x162038,0x213359,0x374776,0x526394},{0x212580,0x282bc5,0x313bea,0x5166ff},{0x9dc5df,0xb9ddff,0xddefff,0xf6ffff}};
+ ManPt n=mu(md(b,a)),axis={0,0,1};
+ if(n.z>0xe8f5c2p-24f||n.z<(-0xe8f5c2p-24f)){axis.y=1;axis.z=0;}
+ ManPt u=mu(mc(n,axis)),v=mc(n,u);
+ u64 x[8],y[8],l=manProject(view,a),h=manProject(view,b);int i,shade[8];
+ for(i=0;i<8;i++){
+  ManPt zero={0,0,0},w=({ __auto_type __r2l1 = (cs[(i+6)%8]); __auto_type __r2l2 = (v); __auto_type __r2l3 = (ma(zero,u,cs[i])); ma(__r2l3, __r2l2, __r2l1); });
+  float light=-w.y-0xe66666p-25f*w.x+0xccccccp-26f*w.z;
+  shade[i]=light>0xa66666p-24f?3:light>0?2:light>(-0x999999p-24f)?1:0;
+  x[i]=({ __auto_type __r2l4 = (ma(a,w,r)); __auto_type __r2l5 = (view); manProject(__r2l5, __r2l4); });y[i]=({ __auto_type __r2l6 = (ma(b,w,t)); __auto_type __r2l7 = (view); manProject(__r2l7, __r2l6); });
+ }
+ for(i=0;i<8;i++){
+  int j=(i+1)%8;u32 col=tones[material][shade[i]];
+  p=manTri(p,x[i],y[i],y[j],col);p=manTri(p,x[i],x[j],y[j],col);
+  p=manTri(p,x[i],x[j],l,tones[material][0]);p=manTri(p,y[i],y[j],h,tones[material][2]);
+ }
+ return p;
+}
+static int manDraw(BtlObj *obj,View *v){
+ static const int ids[]={9,10,11,13,14,15,17,19,20,21,33,34,35};
+ ManPt q[36];int i;u64 * __ptr32 __uptr start,* __ptr32 __uptr p;
+ for(i=0;i<13;i++){
+  extern int BtlObj_HasNode(BtlObj*,int);
+  extern u8 *BtlObj_GetNode(BtlObj*,int);
+  int id=ids[i];u8 * __ptr32 __uptr node=BtlObj_HasNode(obj,id)?BtlObj_GetNode(obj,id):0;
+  if(!node)return 0;
+  q[id]=*(ManPt* __ptr32 __uptr )(node+0x40);
+ }
+ ManPt hip=({ __auto_type __r2l8 = (0x800000p-24f); __auto_type __r2l9 = (md(q[13],q[9])); __auto_type __r2l10 = (q[9]); ma(__r2l10, __r2l9, __r2l8); }),neck=({ __auto_type __r2l11 = (0x800000p-24f); __auto_type __r2l12 = (md(q[33],q[19])); __auto_type __r2l13 = (q[19]); ma(__r2l13, __r2l12, __r2l11); });
+ float size=ml(md(neck,hip));
+ if(!(size>0x83126ep-33f&&size<10000))return 0;
+ ManPt up=mu(md(neck,hip)),side=mu(md(q[33],q[19])),front=mu(mc(side,up));
+ ManPt mid=ma(hip,up,0x8f5c28p-25f*size),top=ma(neck,up,0xccccccp-27f*size);
+ BtlObjDraw_SetEnv();
+ start=Dma_BeginDirect();
+
+ start[0]=0x1000000000000001ULL;start[1]=14;
+ start[2]=3;start[3]=0;
+ start+=4;p=start+2;
+
+ p=({ __auto_type __r2l14 = (size*0x800000p-25f); __auto_type __r2l15 = (size*0xa3d70ap-25f); __auto_type __r2l16 = (mid); __auto_type __r2l17 = (ma(hip,up,-0x999999p-26f*size)); __auto_type __r2l18 = (v); __auto_type __r2l19 = (p); manWood(__r2l19, __r2l18, __r2l17, __r2l16, __r2l15, __r2l14, 0); });
+ p=manWood(p,v,mid,top,size*0xf5c28fp-26f,size*0xc7ae14p-25f,0);
+ p=({ __auto_type __r2l20 = (size*0x947ae1p-25f); __auto_type __r2l21 = (size*0x947ae1p-25f); __auto_type __r2l22 = (ma(mid,up,0xe147aep-28f*size)); __auto_type __r2l23 = (ma(mid,up,-0xccccccp-27f*size)); __auto_type __r2l24 = (v); __auto_type __r2l25 = (p); manWood(__r2l25, __r2l24, __r2l23, __r2l22, __r2l21, __r2l20, 2); });
+ p=({ __auto_type __r2l26 = (size*0x8f5c28p-26f); __auto_type __r2l27 = (size*0x8f5c28p-26f); __auto_type __r2l28 = (ma(top,up,0xb851ebp-26f*size)); __auto_type __r2l29 = (top); __auto_type __r2l30 = (v); __auto_type __r2l31 = (p); manWood(__r2l31, __r2l30, __r2l29, __r2l28, __r2l27, __r2l26, 1); });
+ ManPt jaw=ma(top,up,0xeb851ep-27f*size);
+ p=({ __auto_type __r2l32 = (size*0xe76c8bp-26f); __auto_type __r2l33 = (size*0xb851ebp-26f); __auto_type __r2l34 = (ma(jaw,up,0xae147ap-25f*size)); __auto_type __r2l35 = (jaw); __auto_type __r2l36 = (v); __auto_type __r2l37 = (p); manWood(__r2l37, __r2l36, __r2l35, __r2l34, __r2l33, __r2l32, 0); });
+ p=({ __auto_type __r2l38 = (size*0x8f5c28p-26f); __auto_type __r2l39 = (size*0xe76c8bp-26f); __auto_type __r2l40 = (ma(jaw,up,0xd58106p-25f*size)); __auto_type __r2l41 = (ma(jaw,up,0xae147ap-25f*size)); __auto_type __r2l42 = (v); __auto_type __r2l43 = (p); manWood(__r2l43, __r2l42, __r2l41, __r2l40, __r2l39, __r2l38, 0); });
+ for(i=0;i<4;i++){
+  int j=ids[i<2?3*i:7+3*(i-2)];
+  ManPt a=q[j],b=q[j+1],c=q[j+2],d=mu(md(c,b));
+  float f=i<2?0x9eb851p-23f:1;
+
+  ManPt anchor=i<2?hip:neck;
+  p=manWood(p,v,anchor,a,size*(0x947ae1p-26f*f),size*(0x978d4fp-26f*f),1);
+  ManPt hinge=mu(md(b,a));
+  p=({ __auto_type __r2l44 = (size*(0xa7ef9dp-26f*f)); __auto_type __r2l45 = (size*(0xf5c28fp-27f*f)); __auto_type __r2l46 = (ma(a,hinge,0xb851ebp-27f*size)); __auto_type __r2l47 = (ma(a,hinge,-0x851eb8p-27f*size)); __auto_type __r2l48 = (v); __auto_type __r2l49 = (p); manWood(__r2l49, __r2l48, __r2l47, __r2l46, __r2l45, __r2l44, 0); });
+  p=({ __auto_type __r2l50 = (size*(0xe978d4p-27f*f)); __auto_type __r2l51 = (size*(0xa7ef9dp-26f*f)); __auto_type __r2l52 = (b); __auto_type __r2l53 = (ma(a,hinge,0xb851ebp-27f*size)); __auto_type __r2l54 = (v); __auto_type __r2l55 = (p); manWood(__r2l55, __r2l54, __r2l53, __r2l52, __r2l51, __r2l50, 0); });
+  p=({ __auto_type __r2l56 = (size*(0x841893p-26f*f)); __auto_type __r2l57 = (size*(0x841893p-26f*f)); __auto_type __r2l58 = (ma(b,d,0xccccccp-27f*size)); __auto_type __r2l59 = (ma(b,d,-0xccccccp-27f*size)); __auto_type __r2l60 = (v); __auto_type __r2l61 = (p); manWood(__r2l61, __r2l60, __r2l59, __r2l58, __r2l57, __r2l56, 1); });
+  p=({ __auto_type __r2l62 = (size*(0xb851ebp-27f*f)); __auto_type __r2l63 = (size*(0x872b02p-26f*f)); __auto_type __r2l64 = (c); __auto_type __r2l65 = (ma(b,d,0xccccccp-27f*size)); __auto_type __r2l66 = (v); __auto_type __r2l67 = (p); manWood(__r2l67, __r2l66, __r2l65, __r2l64, __r2l63, __r2l62, 0); });
+  p=({ __auto_type __r2l68 = (size*(0xe353f7p-27f*f)); __auto_type __r2l69 = (size*(0xf3b645p-27f*f)); __auto_type __r2l70 = (c); __auto_type __r2l71 = (ma(c,d,-0xd4fdf3p-27f*size)); __auto_type __r2l72 = (v); __auto_type __r2l73 = (p); manWood(__r2l73, __r2l72, __r2l71, __r2l70, __r2l69, __r2l68, 2); });
+  if(i<2){p=({ __auto_type __r2l74 = (size*0xd0e560p-27f); __auto_type __r2l75 = (size*0x8a3d70p-26f); __auto_type __r2l76 = (ma(c,front,0x9eb851p-25f*size)); __auto_type __r2l77 = (ma(c,front,-0xb851ebp-27f*size)); __auto_type __r2l78 = (v); __auto_type __r2l79 = (p); manWood(__r2l79, __r2l78, __r2l77, __r2l76, __r2l75, __r2l74, 1); });}
+  else {
+   p=({ __auto_type __r2l80 = (size*0x8a3d70p-26f); __auto_type __r2l81 = (size*0xd70a3dp-27f); __auto_type __r2l82 = (ma(c,d,0x9eb851p-26f*size)); __auto_type __r2l83 = (c); __auto_type __r2l84 = (v); __auto_type __r2l85 = (p); manWood(__r2l85, __r2l84, __r2l83, __r2l82, __r2l81, __r2l80, 0); });
+   p=({ __auto_type __r2l86 = (size*0x9fbe76p-27f); __auto_type __r2l87 = (size*0x8a3d70p-26f); __auto_type __r2l88 = (ma(c,d,0xf5c28fp-26f*size)); __auto_type __r2l89 = (ma(c,d,0x9eb851p-26f*size)); __auto_type __r2l90 = (v); __auto_type __r2l91 = (p); manWood(__r2l91, __r2l90, __r2l89, __r2l88, __r2l87, __r2l86, 0); });
+  }
+ }
+
+ for(i=-1;i<=1;i+=2){
+  static const int mark[]={14,17,17,2,4,0,4};
+  int row,col; static const float dy[]={0xe00000p-22f,0xa00000p-22f,0xc00000p-23f,0x800000p-24f,(-0x800000p-24f),(-0xc00000p-23f),(-0xa00000p-22f)};
+  ManPt center=ma(hip,up,0xbae147p-24f*size);
+  p=({ __auto_type __r2l92 = (size*0xc28f5cp-26f); __auto_type __r2l93 = (size*0xcac083p-26f); __auto_type __r2l94 = (ma(center,front,i*0xbd70a3p-25f*size)); __auto_type __r2l95 = (ma(center,front,i*0x8a3d70p-25f*size)); __auto_type __r2l96 = (v); __auto_type __r2l97 = (p); manWood(__r2l97, __r2l96, __r2l95, __r2l94, __r2l93, __r2l92, 2); });
+  center=ma(center,front,i*0xbe76c8p-25f*size);
+  for(row=0;row<7;row++)for(col=0;col<5;col++)if(mark[row]&(16>>col)){
+   ManPt a=({ __auto_type __r2l98 = (i*dy[6-col]*0xb020c4p-28f*size); __auto_type __r2l99 = (side); __auto_type __r2l100 = (ma(center,up,dy[row]*0xb020c4p-28f*size)); ma(__r2l100, __r2l99, __r2l98); });
+   ManPt b=ma(a,side,i*0xb851ebp-28f*size),c=ma(a,up,-0xb851ebp-28f*size),d=ma(b,up,-0xb851ebp-28f*size);
+   u64 x=manProject(v,a),y=manProject(v,b),z=manProject(v,c),w=manProject(v,d);
+   p=manTri(p,x,y,z,0xddffff);p=manTri(p,z,y,w,0xddffff);
+  }
+ }
+
+ start[0]=0x4400000000008000ULL|((p-start-2)/4);
+ start[1]=0x5551;
+ Dma_EndDirect(p);
+
+ return 1;
+}
+# 23 "/tmp/mega-install13/src/sys/gfxm_d_b.c" 2
 
 void BtlObjDraw_DrawModel(BtlObj *obj);
 void BtlObjDraw_DrawModelFade(BtlObj *obj);
@@ -825,7 +956,7 @@ extern void ObjShadow_ResetEnv(void);
 
 void BtlObjDraw_ApplyView(s32 view, s32 count) {
     if (count >= 2) {
-        ({ __auto_type __r2l1 = (BtlObjVis_GetView(view)); View_Apply(__r2l1, 1); });
+        ({ __auto_type __r2l101 = (BtlObjVis_GetView(view)); View_Apply(__r2l101, 1); });
     }
 }
 
@@ -843,6 +974,9 @@ void BtlObjDraw_DrawLists(s32 count) {
             BtlObjState * __ptr32 __uptr state = &obj->state;
 
             state->view = &state->views[v];
+
+            if(manActor(obj)&&({ __auto_type __r2l102 = (BtlObjVis_GetView(v)); __auto_type __r2l103 = (obj); manDraw(__r2l103, __r2l102); }))continue;
+
             BtlObjDraw_DrawModel(obj);
         }
     }
@@ -862,6 +996,9 @@ void BtlObjDraw_DrawFadeLists(s32 count) {
             BtlObjState * __ptr32 __uptr state = &obj->state;
 
             state->view = &state->views[v];
+
+            if(manActor(obj))continue;
+
             if (state->view->flags & 0x8) {
                 BtlObjDraw_DrawModelFade(obj);
             }
@@ -897,6 +1034,9 @@ void BtlObjDraw_DrawShadows(s32 count) {
 
         mask = 0;
         obj = (BtlObj * __ptr32 __uptr )((u8 * __ptr32 __uptr )node + 0x10);
+
+        if(manActor(obj))continue;
+
         state = &obj->state;
         for (i = 0; i < count; i++) {
             if (BtlObjDraw_IsInList(i, obj)) {
@@ -917,7 +1057,7 @@ void BtlObjDraw_DrawShadows(s32 count) {
                 for (i = 0; i < count; i++) {
                     if ((mask >> i) & 1) {
                         state->view = &state->views[i];
-                        ({ __auto_type __r2l2 = (BtlObjVis_GetView(i)); __auto_type __r2l3 = (obj); ObjShadow_Draw(__r2l3, __r2l2); });
+                        ({ __auto_type __r2l104 = (BtlObjVis_GetView(i)); __auto_type __r2l105 = (obj); ObjShadow_Draw(__r2l105, __r2l104); });
                     }
                 }
             }
@@ -934,6 +1074,16 @@ void BtlObjDraw_Draw(void) {
     if (BtlObjVis_TestFlags(0x2)) {
         Gfx_ClearScreen(0xFFFFFF, 0xFF000000);
         BtlObjLight_FindRes0();
+
+        {
+            extern void Port_RagdollFrame(void), Port_RagdollApply(void *obj);
+            void * __ptr32 __uptr n_;
+            Port_RagdollFrame();
+            for (n_ = List_GetHead(BtlObj_GetUsedList()); n_ != 0; n_ = List_GetNext(n_)) {
+                Port_RagdollApply((u8 * __ptr32 __uptr )n_ + 0x10);
+            }
+        }
+
         BtlObjDraw_DrawLists(count);
         BtlObj_BeginDraw();
         if (BtlObjVis_TestFlags(0x8)) {
@@ -941,5 +1091,8 @@ void BtlObjDraw_Draw(void) {
         }
         BtlObjDraw_DrawShadows(count);
         BtlObjDraw_End();
+
+        { extern void Port_RagdollRestore(void); Port_RagdollRestore(); }
+
     }
 }

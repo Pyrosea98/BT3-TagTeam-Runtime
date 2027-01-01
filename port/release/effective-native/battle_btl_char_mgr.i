@@ -1,3 +1,4 @@
+extern void Port_Dbg3(const char*,int,int,int,int);static int dfBasePending=-1,dfBaseReady=-1;
 # 1 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_char_mgr.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
@@ -2645,7 +2646,16 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     BtlChar_BindObject(chr);
 
     {extern int Port_StoryNappaOutfitLoaded(void*,int);
-     storyOutfitLoaded=Port_StoryNappaOutfitLoaded(chr,chr->side);}
+     storyOutfitLoaded=Port_StoryNappaOutfitLoaded(chr,chr->side);
+ if(dfBasePending==chr->side){
+   extern void BtlChange_SetDone(int),BtlChange_GetArgs(int*,int*,int*,int*,int*,int*,int*);
+   int id=-1,suit=-1,worn=-1;BtlChange_GetArgs(&id,&suit,&worn,0,0,0,0);
+   if(id==14){
+    BtlMgrMember *member=BtlMember_GetActive(chr);member->chara=14;member->costume=suit;member->gauge.unk20=worn;Port_Dbg3("DF38 loaded actor base suit worn",chr->side,14,suit,worn);
+    dfBaseReady=chr->side;dfBasePending=-1;storyOutfitLoaded=1;BtlChange_SetDone(chr->side);
+    Port_Dbg3("DF base loaded",chr->side,id,member->chara,0);
+   }
+ }}
 
     obj = BtlChar_GetObj(chr);
     BtlChar_SetFlag(chr, 0x12B);
@@ -3020,7 +3030,7 @@ void BtlChars_UpdateFreeze(void) {
 
 
 
-    for(i=0;i<BtlChar_GetCount()&&i<16;i++)if(Port_StoryBeamPairActor(i)){
+    extern int DFPairFree37(int);for(i=0;i<BtlChar_GetCount()&&i<16;i++)if(DFPairFree37(i)||Port_StoryBeamPairActor(i)){
       chr=BtlChar_Get(i);chr->freezeNext=chr->freezeDelay=chr->freeze=0;
     }
 
@@ -3061,7 +3071,7 @@ void BtlChars_UpdateObjFlag2(void) {
     s32 found = -1;
     BtlMgrChr * __ptr32 __uptr chr;
 # 961 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_char_mgr.c"
-    if (BtlChar_GetCount() > 2) {
+    extern int DFSceneOn(void);if (BtlChar_GetCount() > 2||DFSceneOn()) {
         extern s32 gPortTarget[];
         extern s32 Port_AboutPlayer(s32 i);
         extern int Port_FormPresentationOwner(void);
@@ -3150,6 +3160,7 @@ qte:
        BtlChar_GetObj(BtlChar_Get(i))->flags|=2;}
 
 
+    {extern int DFDeparted(int);for(i=0;i<BtlChar_GetCount();i++)if(DFDeparted(i))BtlChar_GetObj(BtlChar_Get(i))->flags&=~2;}
     {extern int Port_StoryHiddenAttackHelper(int);
      for(i=0;i<BtlChar_GetCount();i++)if(Port_StoryHiddenAttackHelper(i))
        BtlChar_GetObj(BtlChar_Get(i))->flags&=~2;}
@@ -4154,9 +4165,20 @@ void BtlChar_AllocAll(s32 count) {
     gBtlChars->tbl[4] = ((u32 * __ptr32 __uptr )(gCommonRes->data[0]) + ((u32 * __ptr32 __uptr )(gCommonRes->data[0]))[8] / 4);
     gBtlChars->tbl[5] = ((u32 * __ptr32 __uptr )(gCommonRes->data[0]) + ((u32 * __ptr32 __uptr )(gCommonRes->data[0]))[9] / 4);
 
-    { extern void Port_Beta8ApplyMemberStats(void*,int);
-      Port_Beta8ApplyMemberStats(gBtlChars->tbl[4],((u8* __ptr32 __uptr )gBtlChars->tbl[5]-(u8* __ptr32 __uptr )gBtlChars->tbl[4])/16); }
-    {extern int *Port_Beta8MultiverseGaugeRows(int*,int);gBtlChars->tbl[4]=Port_Beta8MultiverseGaugeRows(gBtlChars->tbl[4],((u8* __ptr32 __uptr )gBtlChars->tbl[5]-(u8* __ptr32 __uptr )gBtlChars->tbl[4])/16);}
+    {
+        extern void Port_InitMemberStats(void **,void *,int);
+        extern int *Port_Beta8MultiverseGaugeRows(int *,int);
+        extern int Port_IsBeta25(void);
+        void *nativeRows=gBtlChars->tbl[4];
+        void *rows=0;
+        long long bytes=(long long)(unsigned long long)gBtlChars->tbl[5]-(long long)(unsigned long long)nativeRows;
+        if(nativeRows && bytes>=16 && bytes<=320*16 && bytes%16==0){
+            int count=(int)(bytes/16);
+            Port_InitMemberStats(&rows,nativeRows,count);
+            if(rows && !Port_IsBeta25()) rows=Port_Beta8MultiverseGaugeRows((int*)rows,1024);
+            if(rows) gBtlChars->tbl[4]=rows;
+        }
+    }
 
     BtlChar_ResetAll();
     BtlCharSnd_Init();
@@ -4319,6 +4341,7 @@ void BtlChars_UpdateInput(void) {
     }
     BtlChars_CheckRoundReset();
     BtlChars_UpdateFreeze();
+ {extern void TimeStep(int);TimeStep(BtlChars_IsTimeStopped());}
     BtlCharSnd_ClearRequests();
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_BeginFrame(BtlChar_Get(i));
@@ -4401,7 +4424,7 @@ void BtlChars_UpdateMain(void) {
         return;
     }
     for (i = 0; i < BtlChar_GetCount(); i++) {
-        BtlChar_UpdateMotion(BtlChar_Get(i));
+        {extern int DFHold(int);extern int DFHist(int);if(DFHist(i)){BtlMgrChr *c=BtlChar_Get(i);if(DFHist(i)==2)BtlChar_UpdateMotion(c);BtlChar_PoseToObj(c,1);BtlObjAnim_SamplePose(BtlChar_GetObj(c));BtlObjPose_CalcMatrices(BtlChar_GetObj(c));}else if(!DFHold(i))BtlChar_UpdateMotion(BtlChar_Get(i));}
     }
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_UpdateStage6(BtlChar_Get(i));
@@ -4429,7 +4452,7 @@ void BtlChars_UpdateMain(void) {
     BtlReplay_UpdateViewer();
     BtlFx_UpdateRoster();
     BtlMembers_UpdateQueuedDamage();
-    BtlChars_UpdateCollision();
+    {extern int TimeContact(void);if(!TimeContact())BtlChars_UpdateCollision();}
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_UpdateStage10(BtlChar_Get(i));
     }
@@ -4440,7 +4463,7 @@ void BtlChars_UpdateMain(void) {
 
         extern void Port_ExtraConsumedUpdate(void);
         Port_ExtraConsumedUpdate();
-        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();}}}} }
+        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();{extern void Port_FormExhaustionTick(void);Port_FormExhaustionTick();}}}}} }
     }
 
 }
@@ -4468,6 +4491,10 @@ void BtlChars_EndFrame(void) {
         return;
     }
     BtlChange_Update();
+    if(dfBasePending>=0){
+       extern int BtlChange_IsLoadedFor(int);extern void BtlChange_SetReady(int);
+       if(BtlChange_IsLoadedFor(dfBasePending))BtlChange_SetReady(dfBasePending);
+    }
     if (Battle_GetWork()->flags & 0x100) {
         return;
     }
@@ -4479,7 +4506,7 @@ void BtlChars_EndFrame(void) {
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_EndFrame(BtlChar_Get(i));
     }
-    BtlChars_Snapshot(5);
+    {extern void DFLate(void);DFLate();} BtlChars_Snapshot(5);
 }
 
 
@@ -4519,3 +4546,38 @@ int Port_AssistQteSample(int objectId,int*anim,float*ratio){
 
 
 int Port_ScenarioActorForm(int who){BtlMgrChr* __ptr32 __uptr c=who>=0&&who<BtlChar_GetCount()?BtlChar_Get(who):0;return c?BtlMember_GetActive(c)->chara:-1;}
+
+void DFActScene(int i,int m){void *c=BtlChar_Get(i);if(BtlAnim_GetId(c)!=m)BtlAnim_Play(c,m,0.f);} void DFNeutral(int a){BtlAnim_Play(BtlChar_Get(a),0,0.f);} void DFStand(int a){BtlAnim_Play(BtlChar_Get(a),0x183,0.f);} void DFWin(int a){BtlAnim_Play(BtlChar_Get(a),0x182,0.f);} void DFNext(int a,int tick){extern float BtlAnim_GetFrame(void*),BtlAnim_GetLength(void*);void *c=BtlChar_Get(a);int m=BtlAnim_GetId(c);if(!(tick%5))Port_Dbg3("DF motion tick id frame length",tick,m,(int)BtlAnim_GetFrame(c),(int)BtlAnim_GetLength(c));if(m==0x182&&BtlAnim_GetFrame(c)>=BtlAnim_GetLength(c)-1.f)DFStand(a);} int DFAnim(int a){return BtlAnim_GetId(BtlChar_Get(a));} int DFModelHidden(int a){return BtlChar_TestFlag(BtlChar_Get(a),0x30);} int DFTpHidden(int a){extern float BtlAnim_GetFrame(void*),BtlAnim_GetLength(void*);void *c=BtlChar_Get(a);return BtlChar_TestFlag(c,0x30)||(BtlAnim_GetId(c)==0x182&&BtlAnim_GetLength(c)>1.f&&BtlAnim_GetFrame(c)>=BtlAnim_GetLength(c)-3.f);}
+
+void DFBase37(int i){
+ extern void BtlChange_RequestChara(int,int,int,int,int,int,int);
+ BtlMgrMember *m=BtlMember_GetActive(BtlChar_Get(i));
+ if(!m)return;
+ dfBasePending=i;dfBaseReady=-1;
+ Port_Dbg3("DF38 original actor form suit worn",i,m->chara,m->costume,m->gauge.unk20);
+ BtlChange_RequestChara(i,14,m->costume,m->gauge.unk20,14,14,14);
+ Port_Dbg3("DF37 request base",i,0,0,0);
+}
+void DFStoryFall(int i,int tick){
+ extern void BtlChange_RequestChara(int,int,int,int,int,int,int),DFClearPose(void);
+ extern int BtlAnim_Advance(BtlMgrChr*,int);extern float BtlAnim_GetFrame(void*),BtlAnim_GetLength(void*),BtlCharApi_GetGroundY(int);
+ BtlMgrChr *c=BtlChar_Get(i);if(!c)return;
+ static int phase,prior;
+ if(tick==1){
+  DFClearPose();dfBaseReady=-1;dfBasePending=-1;phase=0;prior=-1;
+ }
+ if(tick==34&&prior!=34){
+  dfBasePending=i;
+  DFBase37(i);
+  Port_Dbg3("DF base requested",i,tick,c->objId,0);
+ }
+ if(tick<=1||tick==prior)return;prior=tick;
+ if(tick%15==0)Port_Dbg3("DF fall tick ready motion frame",tick,dfBaseReady,BtlAnim_GetId(c),(int)BtlAnim_GetFrame(c));
+ if(tick<15)return;
+ f32 *pos=(f32*)BtlChar_GetPos(c);pos[1]=BtlCharApi_GetGroundY(c->objId);
+ int m=388;
+ int stage=m+(dfBaseReady==i?1000:0);if(stage!=phase||BtlAnim_GetId(c)!=m){phase=stage;BtlAnim_Play(c,m,0.f);}
+ else if(BtlAnim_GetFrame(c)<BtlAnim_GetLength(c)-1)BtlAnim_Advance(c,0);
+ extern void DFSetFallFrame(void*,int);DFSetFallFrame(BtlChar_GetObj(c),2*(tick-20));
+ BtlObjAnim_SamplePose(BtlChar_GetObj(c));BtlChar_PoseToObj(c,0);BtlObjPose_CalcMatrices(BtlChar_GetObj(c));
+}

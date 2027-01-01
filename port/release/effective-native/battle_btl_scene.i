@@ -779,6 +779,9 @@ void BtlScene_Reset(s32 mode) {
 void BtlScene_Draw(s32 first) {
     gBtlScene->notFirstView = first != 1;
     if (first) {
+        extern int TimeWorld(void);
+        extern void TimeKeep(int);
+        TimeKeep(TimeWorld());
         EftSurf_BuildPalettes();
         if (BtlStage_IsReady()) {
 
@@ -833,6 +836,16 @@ s32 *BtlScene_GetCharPackEntry(s32 side, s32 idx) {
      if(donor>=0&&idx>=1&&idx<=11)side=donor;}
 
     s32 * __ptr32 __uptr base = BtlCharApi_GetPlayerObjUnk58(side);
+    /* Optional absorption emitters. A short directory may have no end
+       sentinel. Never follow a backward offset into the preceding texture. */
+    if (base && idx == 11) {
+        int first = base[1] & ~3;
+        if (base[0] < 11 || first < 48) return 0;
+        int off = base[11] & ~3;
+        if (off < first || off < (base[10] & ~3)) return 0;
+        if (first >= 52 && off > (base[12] & ~3)) return 0;
+    }
+
 
     if (base != 0) {
         return (s32 * __ptr32 __uptr )((u8 * __ptr32 __uptr )base + ((u32)base[idx] >> 2 << 2));
@@ -1029,6 +1042,9 @@ void BtlScene_CreateChar(s32 chr) {
 
 
 s32 BtlScene_IsEffectStopped(s32 objId, s32 kind) {
+    extern int TimeCastOwner(void);
+    int source=TimeCastOwner();
+    if(source>=0&&(unsigned)objId<16&&objId!=source)return 1;
     s32 result = 0;
 
     switch (kind) {
@@ -1424,4 +1440,42 @@ void BtlScene_UpdateRecords(void) {
             EftBubble_OnBlastRecord(&list->rec[i]);
         }
     }
+}
+
+/* Examine the previous physics tick before EftHit_BeginFrame clears it.
+   EftHitRec.pos and prevPos are at 0x20 and 0x30 in the shared record. */
+int TimeIncoming(int owner,float x,float y,float z){
+ BtlBlastList *list=EftHit_GetList();
+ if(!list||list->count<1||list->count>64)return 0;
+ for(int k=0;k<list->count;k++){
+  BtlBlastRec *r=&list->rec[k];
+  if(r->objId!=owner||r->active!=0||(r->flags&0x40))continue;
+  float p[8];__builtin_memcpy(p,((unsigned char*)r)+32,sizeof p);
+  float u=p[0]-p[4],v=p[1]-p[5],w=p[2]-p[6];
+  float a=x-p[0],b=y-p[1],c=z-p[2],speed=u*u+v*v+w*w;
+  if(!(speed>1.f&&speed<250000.f))continue;
+  float t=(u*a+v*b+w*c)/speed;
+  if(!(t>0.f&&t<=9.f))continue;
+  a-=t*u;b-=t*v;c-=t*w;
+  if(a*a+b*b+c*c<144.f)return 1;
+ }
+ return 0;
+}
+
+
+void TimeCastTest(int before){
+ extern int TimeCastOwner(void);
+ extern void TimeCastTesting(int),TimeSpecialEnd(int);
+ int owner=TimeCastOwner();
+ BtlBlastList *list;
+ int j;
+ TimeCastTesting(before&&owner>=0);
+ if(before||owner<0)return;
+ list=EftHit_GetList();
+ if(!list||list->count<1||list->count>64)return;
+ for(j=0;j<list->count;j++){
+  if(list->rec[j].objId==owner&&(EftHit_GetTaskFlags(j)&0x80ef)){
+   TimeSpecialEnd(-1);return;
+  }
+ }
 }

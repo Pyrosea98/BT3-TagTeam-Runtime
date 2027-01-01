@@ -2760,7 +2760,7 @@ void PortPanels_GameTick(void) {
         read_side(&st, 1);
         st.battle = st.side[0].found && st.side[1].found;
         h = gHud;
-        {extern int Port_StoryAssistBlocked(void);st.gauges = st.battle && h != ((void*)0) && (h->flags & 0x01) != 0 && !Port_StoryAssistBlocked();}
+        {extern int Port_StoryAssistBlocked(void);extern int DFSceneOn(void);st.gauges = !DFSceneOn() && st.battle && h != ((void*)0) && (h->flags & 0x01) != 0 && !Port_StoryAssistBlocked();}
         if(st.gauges){uint8_t *__ptr32 __uptr work=(uint8_t *__ptr32 __uptr)Battle_GetWork();st.paused=work&&(rd(work,0x19F0)&0x100)!=0;if(!work||(rd(work,0x19F0)&(0x4000|0x2000|0x8000)))st.gauges=0;else {read_actors(&st);read_fusion_partners(&st);}}
         if (st.battle && !st.paused) read_defuse_lights(&st);
     }

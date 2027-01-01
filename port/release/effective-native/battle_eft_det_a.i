@@ -377,6 +377,16 @@ void EftVolleyAim_Steer(EftVolleyAimShot *shot, s32 objId, EftDetVec *offset, s3
 void EftVolleyAim_Update(s32 objId, EftVolleyAimShot *shot, EftDetVec *offset, s32 exact, f32 time, f32 speed,
                          f32 maxTurn);
 
+static float touch17[32][32][3],center17[3];
+static int valid17[32][32];
+int UiVolume17(int a,int d,float *out){
+ if((unsigned)a>=32||(unsigned)d>=32||!valid17[a][d])return 0;
+ valid17[a][d]=0;
+ __builtin_memcpy(out,touch17[a][d],12);return 1;
+}
+void UiExpire17(int id){
+ if((unsigned)id<32)__builtin_memset(valid17[id],0,sizeof valid17[id]);
+}
 s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart * __ptr32 __uptr *body);
 s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def);
 void BtlBodyHit_Update(void);
@@ -1061,7 +1071,7 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart * __ptr32 __uptr *bod
     for (i = 0; i < work->atkSphereCount; i++) {
         part = *body;
         do {
-            if (ColSphere_ContactObb(&work->atkSphere[i], part->vol, &out0, &out1, &t)) {
+            if (ColSphere_ContactObb(&work->atkSphere[i], part->vol, &out0, &out1, &t)) { __builtin_memcpy(center17,&work->atkSphere[i].pos,12);
                 return 1;
             }
         } while (!((part++)->flags & 1));
@@ -1069,7 +1079,7 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart * __ptr32 __uptr *bod
     for (i = 0; i < work->atkVolCount; i++) {
         part = *body;
         do {
-            if (ColObb_Overlaps(work->atkVol[i], part->vol)) {
+            if (ColObb_Overlaps(work->atkVol[i], part->vol)) { __builtin_memcpy(center17,work->atkVol[i],12);
                 return 1;
             }
         } while (!((part++)->flags & 1));
@@ -1081,6 +1091,41 @@ unsigned int gPortBodyTouch[32];
 
 
 
+static int giantLowGrab(EftDetObj *atk,EftDetObj *def){
+ extern float Port_GiantScale(const void*);
+ extern int BtlChar_GetCount(void),BtlAct_GetCurrent(void*);
+ extern void *BtlChar_Get(int),*BtlChar_GetObj(void*);
+ EftDetObjWork *w=atk->work;
+ float scale;int i,act=-1;
+ if(!w->atkVolCount&&(!w->atkSphereCount||w->atkBounds.max[0]<def->box.min[0]||w->atkBounds.min[0]>def->box.max[0]||w->atkBounds.max[2]<def->box.min[2]||w->atkBounds.min[2]>def->box.max[2]))return 0;
+ scale=Port_GiantScale(atk);
+ if(scale<=1||Port_GiantScale(def)>1)return 0;
+ for(i=0;i<BtlChar_GetCount();i++){
+  void *c=BtlChar_Get(i);
+  if(c&&BtlChar_GetObj(c)==atk){act=BtlAct_GetCurrent(c);break;}
+ }
+ if(act<180||act>182)return 0;
+ for(i=0;i<w->atkSphereCount;i++){
+  EftDetSphere s=w->atkSphere[i];EftDetVec x,y;float depth;EftDetPart *part=def->parts;
+  ((float*)&s.pos)[1]+=s.radius*(1-1/scale);
+  do{if(ColSphere_ContactObb(&s,part->vol,&x,&y,&depth))return 1;}while(!((part++)->flags&1));
+ }
+ if(w->atkVolCount){
+  extern void BtlCharApi_GetPos(int,EftDetVec*);
+  EftDetVec root;BtlCharApi_GetPos(atk->id,&root);
+  for(i=0;i<w->atkVolCount;i++){
+   float *center=(float*)w->atkVol[i],*p=(float*)&root;
+   EftDetSphere s={0};float *v=(float*)&s.pos;
+   float k=1-(1-1/scale)/3;
+   EftDetVec x,y;float depth;EftDetPart *part=def->parts;
+   v[0]=p[0]+k*(center[0]-p[0]);v[2]=p[2]+k*(center[2]-p[2]);
+   v[1]=p[1]+(center[1]-p[1])/scale;v[3]=1;
+   s.radius=10*scale;
+   do{if(ColSphere_ContactObb(&s,part->vol,&x,&y,&depth))return 1;}while(!((part++)->flags&1));
+  }
+ }
+ return 0;
+}
 s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
     EftDetObjWork * __ptr32 __uptr work;
     EftDetObjWork * __ptr32 __uptr defWork;
@@ -1101,13 +1146,12 @@ s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
     if (body == 0) {
         return 0;
     }
-    if (!ColBox_Overlaps(&work->atkBounds, &def->box)) {
-        return 0;
+    int contact17=ColBox_Overlaps(&work->atkBounds,&def->box)&&BtlBodyHit_TestVolumes(work,body);
+    if(Port_BodyObjectValid(atk->id)&&Port_BodyObjectValid(def->id)){
+        valid17[atk->id][def->id]=contact17;
+        if(contact17)__builtin_memcpy(touch17[atk->id][def->id],center17,12);
     }
-    if (!BtlBodyHit_TestVolumes(work, body)) {
-        return 0;
-    }
-
+    if(!contact17&&!giantLowGrab(atk,def))return 0;
     if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) {
         gPortBodyTouch[atk->id] |= Port_BodyObjectBit(def->id);
     }
@@ -1462,7 +1506,19 @@ void EftDet_FighterPass(void) {
              if(Port_StorySpiritBallPass(rec->objId))continue;}
         }
 
-        if (EftHit_CanHit(rec, 1)) {
+        {
+ extern int DF31assist(int);extern void DF31report(int,float,float,float);
+ int enemy=DF31assist(rec->objId);
+ if(enemy>=0){
+ EftDetShape sub=rec->shape;
+ DF31report(0,sub.bounds.min[0],sub.bounds.min[1],sub.bounds.min[2]);
+ if((unsigned)sub.type<2 && test[sub.type](BtlObj_Get(enemy),&sub)&&(!(sub.hitFlags&1)||sub.dist<sub.stageDist)){
+  DF31report(1,sub.contact.x,sub.contact.y,sub.contact.z);
+  rec->shape=sub;EftHit_SetTaskFlag(i,9,sub.contact);continue;
+ }
+ }
+ }
+ if (EftHit_CanHit(rec, 1)) {
             s32 target = list->rec[i].objId ^ 1;
             s32 ok;
             EftDetObj * __ptr32 __uptr obj;
@@ -1510,6 +1566,32 @@ void EftDet_FighterPass(void) {
                 }
             }
 
+            /* Project the current sweep on a copy. Never mark the real shot hit. */
+            if(rec->type==1 && rec->src && (unsigned)rec->shape.type<2 && obj){
+                extern int UiForecast17(int,void*);
+                {extern void UiRadius17(int,void*,float*,float*);
+                 UiRadius17(target,rec,rec->shape.bounds.min,rec->shape.bounds.max);}
+                if(UiForecast17(target,rec)){
+                    EftDetShape probe=rec->shape;
+                    float *v=(float*)&probe.delta;
+                    float len=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
+                    if(len>.01f){
+                        extern float Port_sqrtf(float);
+                        float extra=Port_sqrtf(len)*4;
+                        if(extra>105)extra=105;
+                        float f=extra/Port_sqrtf(len);
+                        for(int j=0;j<3;j++){
+                            float e=v[j]*f;
+                            if(e<0)probe.bounds.min[j]+=e;else probe.bounds.max[j]+=e;
+                            v[j]+=e;
+                        }
+                        if(test[probe.type](obj,&probe)&&(!(probe.hitFlags&1)||probe.dist<probe.stageDist)){
+                            extern void UiAhead17(int,void*,float,float);
+                            UiAhead17(target,rec,v[0],v[2]);
+                        }
+                    }
+                }
+            }
             if (((__typeof__(*(test[list->rec[i].shape.type])) *)(test[list->rec[i].shape.type]))(obj, &rec->shape)) {
                 ok = 0;
                 if (!(list->rec[i].shape.hitFlags & 1) ||
@@ -1688,20 +1770,20 @@ s32 EftDet_CapsuleVsSpheres(EftDetShape *a, EftDetShape *b) {
     return 0;
 }
 # 1339 "/src/src/battle/eft_det_a.c"
-void EftDet_ClashPass(void) {
+void EftDet_ClashPass(void) {extern int DFTest37(int,int,int,int);
     EftDetList * __ptr32 __uptr list;
     s32 i;
     s32 j;
 
     list = EftHit_GetList();
-    for (i = 0; i < list->count - 1; i++) {
-        if (EftHit_CanHit(&list->rec[i], 2)) {
+    for(i=0;i<list->count;i++)DFTest37(list->rec[i].objId,list->count,list->rec[i].type,(int)list->rec[i].pos.z);for (i = 0; i < list->count - 1; i++) {
+        extern int DFTest37(int,int,int,int);if (DFTest37(list->rec[i].objId,list->count,list->rec[i].type,(int)list->rec[i].pos.z)||EftHit_CanHit(&list->rec[i], 2)) {
             for (j = i; j < list->count; j++) {
                 s32 hit = 0;
                 s32 result;
 
                 if (list->rec[i].objId != list->rec[j].objId) {
-                    if (EftHit_CanHit(&list->rec[j], 2)) {
+                    if (DFTest37(list->rec[j].objId,list->count,list->rec[j].type,(int)list->rec[j].pos.z)||EftHit_CanHit(&list->rec[j], 2)) {
 
                         {
 
@@ -1735,6 +1817,13 @@ void EftDet_ClashPass(void) {
                             }
                         }
                         result = EftHit_Clash(&list->rec[i], &list->rec[j]);
+ extern int DFMeet37(int,int);
+ if(DFMeet37(list->rec[i].objId,list->rec[j].objId)){
+   __auto_type v=&list->rec[i].shape.hitPos;
+   if(!hit){v->x=v->z=0;v->y=list->rec[i].shape.bounds.min[1]+10;v->w=1;list->rec[j].shape.hitPos=*v;}
+   hit=1;result=4;
+ }
+
                         if (hit) {
                             list->rec[i].shape.hitFlags |= 4;
                             if (result & 1) {
@@ -3001,7 +3090,16 @@ void Port_TerrainTechniqueContact(void*raw,void*point,int stageHit){EftDetRec* _
   if(length>=10)for(i=0;i<=steps;i++){float t=(float)i/(float)steps,x=c->start.x+dx*t,y=c->start.y+dy*t,z=c->start.z+dz*t;int ok=length*t>td_min(30,length*0xccccccp-26f)&&td_probe_event(r->shape.zone,x,y,z,&tmp)&&tmp.y-y>=-2&&tmp.y-y<0xc00000p-23f*radius;
    if(ok){if(!run){begin=i;runStart=tmp;}run++;if(run>best){best=run;first=begin;last=i;ga=runStart;gb=tmp;}}else run=0;
   }
-  if(best>=2&&last>first){beamEndY=gb.y;float t=(float)first/(float)steps,u=(float)last/(float)steps;e.kind=1;e.ax=c->start.x+dx*t;e.az=c->start.z+dz*t;e.bx=c->start.x+dx*u;e.bz=c->start.z+dz*u;{float lx=e.bx-e.ax,lz=e.bz-e.az,ll=Port_sqrtf(lx*lx+lz*lz);if(ll>1500){e.bx=e.ax+lx*1500/ll;e.bz=e.az+lz*1500/ll;beamEndY=ga.y+(beamEndY-ga.y)*1500/ll;}}g=ga;e.ay=g.y;e.r=radius;e.depth=td_min(60,radius*0x800000p-24f);}
+  if(length>=0.f && length<10.f && !stageHit && c->radius>0.f &&
+     td_probe_event(r->shape.zone,c->end.x,c->end.y,c->end.z,&g) &&
+     g.y>=c->end.y-2.f && g.y-c->end.y<c->radius && g.y-c->end.y<radius){
+   float h=td_max(0.f,g.y-c->end.y);
+   e.ax=c->start.x;e.az=c->start.z;e.bx=c->end.x;e.bz=c->end.z;
+   e.ay=beamEndY=g.y;e.kind=1;
+   e.r=Port_sqrtf(radius*radius-h*h);
+   e.depth=td_min(60.f,(radius-h)*.5f);
+   if(e.r<3.f || e.depth<.1f)return;
+  }else if(best>=2&&last>first){beamEndY=gb.y;float t=(float)first/(float)steps,u=(float)last/(float)steps;e.kind=1;e.ax=c->start.x+dx*t;e.az=c->start.z+dz*t;e.bx=c->start.x+dx*u;e.bz=c->start.z+dz*u;{float lx=e.bx-e.ax,lz=e.bz-e.az,ll=Port_sqrtf(lx*lx+lz*lz);if(ll>1500){e.bx=e.ax+lx*1500/ll;e.bz=e.az+lz*1500/ll;beamEndY=ga.y+(beamEndY-ga.y)*1500/ll;}}g=ga;e.ay=g.y;e.r=radius;e.depth=td_min(60,radius*0x800000p-24f);}
   else {if(!stageHit||!td_contact_ground(r,p,1,&g)||g.y-p->y>base*scale*powerScale)return;e.ax=e.bx=p->x;e.az=e.bz=p->z;e.ay=g.y;e.r=td_clamp(base*scale*powerScale,10,600);e.depth=e.r*0x999999p-25f;}
  }else if(r->shape.type==0){EftDetSphere* __ptr32 __uptr sphere=r->shape.a;float physical=sphere->radius,shapeScale=r->shape.scale,radius,clearance;
   if(!((__builtin_choose_expr ( __builtin_types_compatible_p (__typeof__ (physical), double), __fpclassify(physical), __builtin_choose_expr ( __builtin_types_compatible_p (__typeof__ (physical), float), __fpclassifyf(physical), __builtin_choose_expr ( __builtin_types_compatible_p (__typeof__ (physical), long double), __fpclassifyl(physical), (__builtin_trap(),0)))) & 0x0100) == 0)||physical<0)physical=0;if(!((__builtin_choose_expr ( __builtin_types_compatible_p (__typeof__ (shapeScale), double), __fpclassify(shapeScale), __builtin_choose_expr ( __builtin_types_compatible_p (__typeof__ (shapeScale), float), __fpclassifyf(shapeScale), __builtin_choose_expr ( __builtin_types_compatible_p (__typeof__ (shapeScale), long double), __fpclassifyl(shapeScale), (__builtin_trap(),0)))) & 0x0100) == 0)||shapeScale<=0)shapeScale=1;
@@ -3009,7 +3107,7 @@ void Port_TerrainTechniqueContact(void*raw,void*point,int stageHit){EftDetRec* _
   if(!td_contact_ground(r,p,stageHit,&g))return;clearance=td_max(0,g.y-p->y);if(clearance>=radius)return;
   e.ax=e.bx=p->x;e.az=e.bz=p->z;e.ay=g.y;e.r=Port_sqrtf(radius*radius-clearance*clearance);e.depth=td_min(240,(radius-clearance)*(fx==6||fx==12?0xccccccp-25f:0x999999p-25f));if(e.r<3||e.depth<0xccccccp-27f)return;
  }else return;
- e.sx=-g.nrm.x/g.nrm.y;e.sz=-g.nrm.z/g.nrm.y;if(e.kind==1){float lx=e.bx-e.ax,lz=e.bz-e.az,ll=Port_sqrtf(lx*lx+lz*lz),m=ll>1?(beamEndY-g.y)/ll:0;if(ll<=1||Port_fabsf(m)>0x800000p-24f)return;e.sx=lx/ll*m;e.sz=lz/ll*m;}
+ e.sx=-g.nrm.x/g.nrm.y;e.sz=-g.nrm.z/g.nrm.y;if(e.kind==1){float lx=e.bx-e.ax,lz=e.bz-e.az,ll=Port_sqrtf(lx*lx+lz*lz),m=ll>1?(beamEndY-g.y)/ll:0;if(Port_fabsf(m)>0x800000p-24f)return;if(ll>1.f){e.sx=lx/ll*m;e.sz=lz/ll*m;}}
  Port_TerrainImpact(&e);
 }
 
@@ -3017,3 +3115,14 @@ void Port_TerrainTechniqueContact(void*raw,void*point,int stageHit){EftDetRec* _
 
 
 void Port_TerrainStruggleContact(void*event,void*position){TdEvent* __ptr32 __uptr e=event;EftDetVec* __ptr32 __uptr p=position;StgGroundOut g;if(!Port_TerrainEnabled()||!td_probe_event(-1,p->x,p->y,p->z,&g)||g.y-p->y>e->r)return;e->ax=e->bx=p->x;e->az=e->bz=p->z;e->ay=g.y;e->sx=-g.nrm.x/g.nrm.y;e->sz=-g.nrm.z/g.nrm.y;Port_TerrainAdd(e);}
+
+float Port_OndaContact(int objId,EftDetVec *from,EftDetVec *to,float radius){
+ EftDetCapsule c={0};EftDetShape s={0};EftDetObj * __ptr32 __uptr o=BtlObj_Get(objId);
+ if(!o||!o->parts)return -1;
+ c.start=*from;c.end=*to;c.radius=radius;
+ s.type=1;s.scale=1;s.a=&c;
+ ColBounds_OfCapsule(&s.bounds,&c);
+ Vec3_Sub(&s.delta,&c.end,&c.start);Vec3_Normalize(&s.dir,&s.delta);
+ return EftDet_CapsuleVsFighter(o,&s)?s.dist:-1;
+}
+

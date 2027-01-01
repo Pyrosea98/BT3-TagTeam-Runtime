@@ -1104,7 +1104,8 @@ void EftPropShot_InitProp(EftJTask *task) {
         prop->flags |= 0x18;
         break;
     }
-    prop->obj = EftObj_Create(prop, mgr->model);
+    prop->obj = mgr->model?EftObj_Create(prop, mgr->model):-1;
+    if(prop->obj<0)return;
     EftObj_SetVisible(prop->obj, 0);
 }
 
@@ -1160,7 +1161,7 @@ void EftPropShot_UpdateProp(EftJTask *task) {
         Mtx_RotateY(&m, &m, yaw);
         Mtx_Translate(&m, &m, &prop->offset);
         Mtx_Translate(&m, &m, &prop->pos);
-        EftObj_SetMtx(prop->obj, &m);
+        if(prop->obj>=0)EftObj_SetMtx(prop->obj, &m);
     }
 }
 
@@ -1170,6 +1171,7 @@ void EftPropShot_ShowProp(EftJTask *task) {
     EftProp * __ptr32 __uptr prop = &w->prop;
     EftJSrc * __ptr32 __uptr src = w->src;
 
+    if(prop->obj<0)return;
     if (prop->flags & 0x40) {
         if (!BtlScene_IsEffectHidden(src->objId, 1)) {
             EftObj_SetVisible(prop->obj, 1);
@@ -1183,7 +1185,8 @@ void EftPropShot_ShowProp(EftJTask *task) {
 
 
 void EftPropShot_FreeProp(EftJTask *task) {
-    EftObj_Destroy(((EftPropShot * __ptr32 __uptr )task->work)->prop.obj);
+    int id=((EftPropShot * __ptr32 __uptr )task->work)->prop.obj;
+    if(id>=0)EftObj_Destroy(id);
 }
 
 
@@ -1521,17 +1524,43 @@ void EftPropShot_Draw(EftJTask *task) {
 }
 
 
+
+// An absent model entry shares its offset with the next emitter. Do not
+// interpret emitter floats as a table of model offsets.
+static s32 *PropModel(s32 *pack,int costume){
+    if(!pack||pack[0]<1||pack[0]>4096)return 0;
+    unsigned start=pack[1]&~3u,end=pack[2]&~3u;
+    if(start<4u*(pack[0]+2)||end<=start||end>0x1000000u||end-start<16)return 0;
+    s32 *p=(s32*)((u8*)pack+start);
+    unsigned size=end-start;
+    if(costume>=0){
+        if(p[0]<1||p[0]>256||4u*(p[0]+2)>size)return 0;
+        int n=costume<p[0]?costume+1:1;
+        unsigned a=p[n]&~3u,b=p[n+1]&~3u;
+        if(a<4u*(p[0]+2)||b>size||b<=a||b-a<20)return 0;
+        p=(s32*)((u8*)p+a);size=b-a;
+    }
+    if(size<20||p[0]<3||p[0]>4096||4u*(p[0]+2)>size)return 0;
+    unsigned prev=4u*(p[0]+2);
+    for(int j=1;j<=p[0]+1;j++){
+        unsigned off=p[j]&~3u;
+        if(off<prev||off>size)return 0;
+        prev=off;
+    }
+    unsigned model=p[3]&~3u;
+    if((p[4]&~3u)<model+0x90u||p[model/4]!=0x6c646d70)return 0;
+    return p;
+}
 void EftPropShotMgr_Init(EftJTask *task, EftJSrc *src) {
     EftPropShotMgr * __ptr32 __uptr m = task->work;
 
     EftShot_Nop(0x328);
     memset(m, 0, 0x328);
-    if (src->def->id == 0x19A) {
-        u8 costume = BtlCharApi_GetCostume(src->objId20);
-
-        m->model = ({ __auto_type __r2l5 = (costume + 1); __auto_type __r2l6 = (BtlScene_GetPackEntry(src->pack, 1)); BtlScene_GetPackEntry(__r2l6, __r2l5); });
-    } else {
-        m->model = BtlScene_GetPackEntry(src->pack, 1);
+    int costume=src->def->id==0x19A?BtlCharApi_GetCostume(src->objId20):-1;
+    m->model=PropModel(src->pack,costume);
+    if(!m->model){
+        extern void Port_Dbg3(const char*,int,int,int,int);
+        Port_Dbg3("prop model unavailable effect costume offsets",src->def->id,costume,src->pack[1],src->pack[2]);
     }
     EftEmit_LoadSet(src, &m->set, 0, src->pack, 0, 4);
     BtlTask_CreateChildList(task, 2, 0x630);
@@ -1862,10 +1891,21 @@ void EftBlast_Update(EftJTask *task) {
     EftJSrc * __ptr32 __uptr src = w->src;
     s32 advance = 0;
 
-    if(big_beam_step(task))return;
+    if(w->flags&0x20000000){
+ extern int Port_OndaLink(int,EftJVec*,EftJVec*);
+ if(Port_OndaLink(src->objId,&w->origin,&w->head)){
+ {int n;for(n=0;n<18;n++)*(EftJVec * __ptr32 __uptr )((u8 * __ptr32 __uptr )w->node+32+32*n)=w->origin;}w->tail=w->head;
+ Vec3_Sub(&w->dir,&w->head,&w->origin);Vec3_Normalize(&w->dir,&w->dir);
+ w->drawScale=w->scale=.045f;
+ EftBlast_UpdateParts(src->objId,task,w->set,0);return;}
+ w->flags&=~0x20000000;w->flags|=5;
+ }
+ if(big_beam_step(task))return;
 
 
-    if (BtlScene_IsCharStopped(src->objId)) {
+    extern int DF35age(int);int a35=DF35age(src->objId);
+ if(a35>=0&&a35<14){extern void Port_Dbg3(const char*,int,int,int,int);Port_Dbg3("DF35 beam age state id flags",a35,task->state,src->def->id,w->flags);}
+ if(a35<0&&BtlScene_IsCharStopped(src->objId)) {
         return;
     }
     if (src->def->unk4 == 0) {
@@ -1873,7 +1913,7 @@ void EftBlast_Update(EftJTask *task) {
     }
     EftEmit_UpdateNodesReq(src, w->node);
     if (!(w->flags & 0x40)) {
-        if (EftShot_TestBits(src->objId, 2)) {
+        if ((a35>=0?a35<6:EftShot_TestBits(src->objId, 2))) {
             EftAim_GetDir(&w->dir, &w->hand, src->objId);
             if (w->flags & 0x100) {
                 BtlCharApi_GetNodePos(src->objId, 0x30, &pos);
@@ -1882,7 +1922,7 @@ void EftBlast_Update(EftJTask *task) {
             }
             task->state = 0;
             w->flags |= 0x40;
-        } else if (EftShot_TestBits(src->objId, 4)) {
+        } else if ((a35>=0?a35>=6:EftShot_TestBits(src->objId, 4))) {
             task->state = 0;
             w->flags |= 0x40;
         }
@@ -1902,13 +1942,20 @@ void EftBlast_Update(EftJTask *task) {
                 Vec3_Sub(&w->dir, &w->hand, &pos);
                 Vec3_Normalize(&w->dir, &w->dir);
             }
-            if (EftShot_TestBits(src->objId, 4)) {
+            if ((a35>=0?a35>=6:EftShot_TestBits(src->objId, 4))) {
                 w->flags |= 0x10;
                 Vec4_Copy(&w->origin, &w->muzzle);
                 Vec4_Copy(&w->head, &w->origin);
                 BtlCharApi_GetNodePos(src->objId, 0x11, &w->tail);
                 EftAim_GetDirKeep(src, &w->dir, &w->head, src->objId);
-                Vec3_Scale(&w->vel, &w->dir, w->speed);
+                {
+ extern int Port_OndaLaunch(int,EftJVec*,EftJVec*);
+ if(src->def->id==324){
+ int tag=Port_OndaLaunch(src->objId,&w->head,&w->dir);
+ if(tag<0){BtlTask_SetDead(task);return;}
+ if(tag==1){w->flags|=0x40000000;w->origin=w->tail=w->muzzle=w->head;}
+ }}
+ Vec3_Scale(&w->vel, &w->dir, w->speed);
                 if (w->flags & 0x1000) {
                     if (w->ratio > 0x0p0f) {
                         w->scale = src->def->scale + w->ratio * 0x999999p-25f * 0x800000p-21f;
@@ -1941,7 +1988,7 @@ void EftBlast_Update(EftJTask *task) {
                     Vec3_Copy(&w->head, &task->pos);
                 }
             }
-            if (EftShot_TestBits(src->objId, 8)) {
+            if ((a35>=0?a35>=142:EftShot_TestBits(src->objId, 8))) {
                 w->flags |= 9;
                 task->state = 3;
             }
@@ -1953,7 +2000,7 @@ void EftBlast_Update(EftJTask *task) {
             break;
         }
     }
-    if (EftShot_TestBits(src->objId, 0x400)) {
+    if ((a35>=0?a35>=143:EftShot_TestBits(src->objId, 0x400))) {
         if (!(w->flags & 8)) {
             w->flags |= 4;
         }
@@ -1963,7 +2010,19 @@ void EftBlast_Update(EftJTask *task) {
     {extern s32 Port_StorySkyAim(s32,float*);if(Port_StorySkyAim(src->objId,(float* __ptr32 __uptr )&w->dir))Vec3_Scale(&w->vel,&w->dir,w->speed);}
     {extern void Port_StoryBeamHead(s32,const float*);Port_StoryBeamHead(src->objId,(const float* __ptr32 __uptr )&w->head);}
 
-    EftBlast_UpdateParts(src->objId, task, w->set, 0);
+    if(w->flags&0x40000000)w->muzzle=w->hand=w->origin;
+ if(a35>=0){
+ BtlCharApi_GetNodePos(src->objId,21,&w->muzzle);
+ EftJVec hand35;BtlCharApi_GetNodePos(src->objId,35,&hand35);
+ w->muzzle.x=(w->muzzle.x+hand35.x)*.5f;w->muzzle.y=(w->muzzle.y+hand35.y)*.5f;
+ w->muzzle.z=(w->muzzle.z+hand35.z)*.5f;
+ w->muzzle.z-=.6f;w->hand=w->origin=w->tail=w->muzzle;
+ w->dir.x=.048f;w->dir.y=0;w->dir.z=-1;
+ float d=a35<6?0:a35<17?(a35-5)*30.f:340;
+ w->head=w->muzzle;w->head.z-=d;w->head.x+=d*.048f;w->drawScale=.36f;
+ if(a35%10==0){extern void Port_Dbg3(const char*,int,int,int,int);Port_Dbg3("DF35 beam age xyz",a35,(int)w->muzzle.x,(int)w->muzzle.y,(int)w->muzzle.z);}
+ }
+ EftBlast_UpdateParts(src->objId, task, w->set, 0);
     if (w->flags & 0x10) {
         if (w->flags & 0x200) {
             EftEmit_UpdateWidth2(w->set, w->emit);
@@ -1991,7 +2050,10 @@ void EftBlast_Update(EftJTask *task) {
     } else if (src->def->flags & 1) {
         if (w->flags & 0x10) {
             EftEmit_UpdateTrailWidth(w->set, w->emit);
-            EftBlast_AddHit(task);
+            if(w->flags&0x40000000){
+ extern int Port_OndaAdvance(int,EftJVec*,float);
+ if(Port_OndaAdvance(src->objId,&w->head,w->radius*EftEmit_GetTrailWidth(w->emit))){extern int Port_OndaLink(int,EftJVec*,EftJVec*);if(Port_OndaLink(src->objId,&w->origin,&w->head))w->flags|=0x20000000;else w->flags|=5;}
+ }else if(a35<0)EftBlast_AddHit(task);
         }
     }
 }

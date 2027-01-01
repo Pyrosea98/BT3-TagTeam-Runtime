@@ -1202,9 +1202,13 @@ f32 BtlCharApi_GetRadius(s32 objId) {
 
     if (obj != 0) {
         if (obj->param != 0) {
-            r = obj->param->radius;
+            extern int Port_YakonCombat(const void*);
+            r = Port_YakonCombat(obj) ? 9.5f : obj->param->radius;
 
 
+            // Only the 60-unit giant costume. Preserve smaller variants and replay/network.
+            extern int Port_BergamoSpacing(const void*);
+            if(Port_BergamoSpacing(obj))r=9.5f;
             if(r>0){extern float Port_GiantScale(const void*);r*=Port_GiantScale(obj);}
 
         }

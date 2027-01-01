@@ -438,11 +438,104 @@ static const unsigned int sMdProfiles[][163]={
 static const int sMdPeaks[]={2147483647,5000000,2250000,40000000,40000000,100000,80000000,80000000,5000000,1000000,100000,30000,80000,80000,80000,100000,40000000,2147483647,10000000,18000000,100000,50000,50000,50000,50000,48000,120000,1000000,2000000,8000000,80000000,2900000,5800000,23200000,232000000,5800000,11600000,46400000,464000000,4500000,30000};
 static const int sMdOldPeaks[]={65535,48288,28486,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,48288,48288,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,48288,48288,65535,65535,48288,65535,65535,48288,65535};
 static const float sMdDefence[]={0x8637bdp-43f,0xc24a53p-31f,0x90d0c2p-30f,0x89624ep-32f,0x89624ep-32f,0xabbae2p-28f,0xc24a53p-33f,0xc24a53p-33f,0xc24a53p-31f,0xd93923p-30f,0xabbae2p-28f,0x9cc470p-27f,0xc00000p-28f,0xc00000p-28f,0xc00000p-28f,0xabbae2p-28f,0x89624ep-32f,0x8637bdp-43f,0x89624ep-31f,0xccccccp-32f,0xabbae2p-28f,0xf2dce8p-28f,0xf2dce8p-28f,0xf2dce8p-28f,0xf2dce8p-28f,0xf7def5p-28f,0x9cc470p-28f,0xd93923p-30f,0x999999p-30f,0x999999p-31f,0xc24a53p-33f,0xff1d9fp-31f,0xb464e0p-31f,0xb464e0p-32f,0xe42eb3p-34f,0xb464e0p-31f,0xff1d9fp-32f,0xff1d9fp-33f,0xa1596ep-34f,0xccccccp-31f,0x9cc470p-27f};
-static int MD_ProfileIndex(int id,unsigned int costume){int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),mid,key;if(id<0||id>=295||costume>7)return -1;key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?lo:-1;}
-static int MD_Offense(int id,unsigned int costume,int value){int row=MD_ProfileIndex(id,costume);if(row<0||value<=0)return value;if(sMdPeaks[row]==2147483647)return 2147483647;return MD_MulDiv(value,sMdPeaks[row],sMdOldPeaks[row]);}
-static float MD_Defence(int id,unsigned int costume,float original){int row=MD_ProfileIndex(id,costume);return row<0?original:sMdDefence[row];}
+static int MD_MultiverseDonor(int id){
+ switch(id){
+
+  case 452:case 453:case 455:case 458:case 459:case 462:case 475:case 476:case 487:
+  case 490:case 500:case 501:case 505:case 507:case 508:case 511:case 513:case 514:case 515:
+  case 517:case 519:case 520:return 294;
+  case 454:case 460:case 478:case 502:case 509:case 518:return 218;
+  case 464:case 477:case 488:case 496:case 512:return 57;
+  case 456:case 461:case 521:case 522:return 219;
+  case 479:return 221;
+  case 480:return 249;
+  case 481:return 52;
+  case 471:return 222;
+  case 472:return 172;
+  case 473:return 59;
+
+  case 330:case 336:case 337:case 352:case 359:case 368:
+  case 435:case 436:case 441:case 442:case 444:case 446:return 294;
+  case 354:case 397:case 434:case 437:return 218;
+  case 351:case 367:case 379:case 400:case 418:case 423:case 426:case 438:case 443:return 57;
+  case 369:case 439:case 445:return 219;
+  case 385:return 220;
+  case 447:case 449:return 221;
+  case 346:case 364:case 365:case 372:case 407:case 419:return 52;
+  case 331:case 347:case 355:case 360:case 363:case 366:case 374:case 381:
+  case 410:case 420:case 424:case 431:case 432:case 448:case 450:return 172;
+  case 332:case 342:case 371:case 377:case 378:case 386:case 388:case 389:
+  case 390:case 402:case 411:case 415:case 417:case 421:case 422:case 427:case 433:return 59;
+  case 358:case 382:case 391:case 425:return 230;
+  case 344:case 348:case 349:case 350:case 357:case 370:case 373:case 380:
+  case 394:case 401:case 403:case 405:case 406:case 413:case 428:return 241;
+  case 343:case 384:case 387:case 395:case 398:case 399:case 404:case 414:
+  case 416:case 429:case 430:return 164;
+
+  case 526:case 528:case 529:case 535:case 536:return 294;
+  case 524:case 525:case 546:return 218;
+  case 530:case 531:case 533:case 537:case 538:return 57;
+  case 539:case 540:case 541:return 219;
+  case 542:case 543:case 545:case 549:case 551:case 552:case 553:return 52;
+  case 523:case 527:case 547:case 548:return 172;
+  case 532:case 534:case 544:case 550:case 554:case 555:case 556:return 59;
+
+  case 599:case 609:return 241;
+  case 600:case 601:return 164;
+  case 602:case 603:case 607:case 610:return 52;
+  case 604:case 608:return 219;
+  case 605:case 612:case 618:return 294;
+  case 606:case 615:case 616:case 619:return 57;
+  case 611:case 613:return 59;
+  case 614:return 230;
+  case 617:return 172;
+  default:return -1;
+ }
+}
+static float md_powf_ll(long long power){
+ union{unsigned bits;float value;}n;unsigned long long v;unsigned mantissa;int exponent=0;
+ if(power<=0)return 0x0p0f;v=(unsigned long long)power;
+ while(v>1){v>>=1;exponent++;}
+ mantissa=exponent>23?(unsigned)((unsigned long long)power>>(exponent-23)):(unsigned)power<<(23-exponent);
+ n.bits=((unsigned)(127+exponent)<<23)|(mantissa&0x7fffffu);return n.value;
+}
+static float md_scale_factor(int id,unsigned int costume){
+ extern long long Port_CharaPowerValue(int,int);
+ extern float Port_powf(float,float);
+ long long pw=Port_CharaPowerValue(id,(int)costume);
+ if(pw<=0)return (-0x800000p-23f);
+ float pM=md_powf_ll(pw)/0xf42400p-4f;
+ if(pM<0x83126ep-33f)pM=0x83126ep-33f;
+ return Port_powf(pM,0xd70a3dp-25f);
+}
+static float md_eq_curve(float f){
+ extern float Port_logf(float);
+ return 0x999999p-23f+0x8cccccp-23f*Port_logf(0x800000p-23f+f);
+}
+static int MD_ProfileIndex(int id,unsigned int costume){int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),mid,key;if(id>=330&&id<=417){int orig=id-330+165,k=orig*8+(int)costume,l=0,h=hi,m;while(l<h){m=l+(h-l)/2;if(sMdKeys[m]<k)l=m+1;else h=m;}if(l<hi&&sMdKeys[l]==k)return l;}{int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}if(id<0||id>=295||costume>7)return -1;key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?lo:-1;}
+static int MD_Offense(int id,unsigned int costume,int value){
+ if(value<=0)return value;
+ {
+  float f=md_scale_factor(id,costume);
+  if(f>0x0p0f){double scaled=(double)value*(double)f*0x13333333333333p-51;return scaled>=0x1fffffffc00000p-22?2147483647:scaled<0x10000000000000p-52?1:(int)scaled;}
+ }
+ int row=MD_ProfileIndex(id,costume);if(row<0)return value;if(sMdPeaks[row]==2147483647)return 2147483647;return MD_MulDiv(value,sMdPeaks[row],sMdOldPeaks[row]);
+}
+static float MD_Defence(int id,unsigned int costume,float original){
+ {
+  float f=md_scale_factor(id,costume);
+  if(f>0x0p0f){float d=md_eq_curve(f)/(0x999999p-22f*f);return d<0x8637bdp-43f?0x8637bdp-43f:d>0xc00000p-20f?0xc00000p-20f:d;}
+ }
+ int row=MD_ProfileIndex(id,costume);return row<0?original:sMdDefence[row];
+}
 static unsigned int MD_Profile(int id,unsigned int costume,int attack,unsigned int original){
  int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),key,mid;
+ (void)attack;
+ if(original>0u&&md_scale_factor(id,costume)>0x0p0f){
+  int scaled=MD_Offense(id,costume,original>0x7FFFFFFFu?0x7FFFFFFF:(int)original);
+  return scaled>0?(unsigned int)scaled:1u;
+ }
+ {int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}
  if(id<0||id>=295||costume>7||attack<0||attack>=163||!original)return original;
  key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}
  return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?sMdProfiles[lo][attack]:original;
@@ -1355,6 +1448,58 @@ BtlAtkRecord *BtlAtk_GetRecordOf(BtlTechChr *chr, u32 id) {
 
 
 
+
+/* Wide positive combat amounts. Round at the original formula boundaries.
+   Split multiply/divide so a representable quotient never wraps. */
+typedef long long D64;
+static D64 DReal(double x){
+    return !(x>0)?0:x>=0x1p63?9223372036854775807LL:(D64)x;
+}
+static int DNative(D64 v){return v>2147483647LL?2147483647:v<0?0:(int)v;}
+static D64 DAdd(D64 a,D64 b){
+    return b>0 && a>9223372036854775807LL-b?9223372036854775807LL:a+b;
+}
+static D64 DRatio(D64 v,int m,int n){
+    if(v<=0 || m<=0 || n<=0)return 0;
+    D64 q=v/n;
+    if(q>9223372036854775807LL/m)return 9223372036854775807LL;
+    return DAdd(q*m,(v%n)*m/n);
+}
+static D64 DScale(D64 v,float k){
+    float old=(float)v*k;
+    if(v<=2147483647 && old<0x1p31f)return DReal(old);
+    return DReal((double)v*(double)k);
+}
+static D64 DRound(D64 v){return v<10 || !(v%10)?v:DAdd(v,10-v%10);}
+static D64 WideAbilities(BtlTechChr *chr, D64 val, u32 id) {
+    long long wide = val;
+    if (id < 10) {
+        if (BtlMember_HasAbility(chr, 4)) {
+            wide = DAdd(wide,wide/10);
+        }
+        if (BtlMember_HasAbility(chr, 5)) {
+            wide -= wide / 10;
+        }
+    }
+    if (id - 0x13 < 0xF) {
+        if (BtlMember_HasAbility(chr, 6)) {
+            wide = DAdd(wide,wide/10);
+        }
+        if (BtlMember_HasAbility(chr, 7)) {
+            wide -= wide / 10;
+        }
+    }
+    if (id - 0x55 < 2) {
+        if (BtlMember_HasAbility(chr, 8)) {
+            wide = DAdd(wide,wide);
+        }
+        if (BtlMember_HasAbility(chr, 9)) {
+            wide -= wide / 2;
+        }
+    }
+
+    return wide;
+}
 s32 BtlAtk_ApplyAbilities(BtlTechChr *chr, s32 val, u32 id) {
     long long wide = val;
     if (id < 10) {
@@ -1398,31 +1543,348 @@ s32 BtlAtk_GetPriority(BtlTechChr *chr) {
 }
 
 
-s32 BtlAtk_GetDamage(BtlTechChr *chr) {
+
+/* Apply the existing difficulty floor to the power used by the live profile,
+   after move normalization. Resolve by actor, never by bracket position. */
+static float final_profile_factor(void *c,int id,int costume){
+ extern int Port_TagTourActive(void),Port_WorldFinalRank(int),BtlChar_GetCount(void);
+ extern long long Port_CharaPowerValue(int,int),Port_WorldFinalPower(int,long long);
+ extern float Port_powf(float,float);
+ extern void Port_GroundTrace(const char*,int,int,int,int);
+ if(!c||!Port_TagTourActive())return 0.f;
+ int a=*(int*)c,count=BtlChar_GetCount();
+ if(a<0||a>=count||BtlChar_Get(a)!=c){
+  for(a=0;a<count&&BtlChar_Get(a)!=c;a++){}
+  if(a>=count)return 0.f;
+ }
+ int rank=Port_WorldFinalRank(a);
+ if(!rank)return 0.f;
+ long long pw=Port_CharaPowerValue(id,costume),target=Port_WorldFinalPower(rank,pw);
+ if(pw<=0||target<=pw)return 0.f;
+ static int last=-1;
+ if(last!=id){last=id;Port_GroundTrace("final actor/id/rank/powerMillions",a,id,rank,(int)(target/1000000LL));}
+ return Port_powf(md_powf_ll(target)/1000000.f,0xd70a3dp-25f);
+}
+static int final_offense(float f,int value){
+ if(value<=0)return value;
+ double v=(double)value*(double)f*0x13333333333333p-51;
+ return v>=2147483647.0?2147483647:v<1.0?1:(int)v;
+}
+/* Local preset 3 only. Match both table endpoints because intact
+   and damaged costumes may carry different move data. Targets are
+   generated from the roster power values in normalize.py. */
+static u32 compact_target(int id,u32 suit,u32 first,u32 peak){
+    u32 slot=suit<8 ? 1u<<suit : 0;
+    switch(id){
+    case 0:
+        if ((slot & 0x04u) && first == 6u && peak == 16u) return 330u;
+        if ((slot & 0x58u) && first == 6u && peak == 16u) return 345u;
+        if ((slot & 0x30u) && first == 19u && peak == 36u) return 345u;
+        break;
+    case 11:
+        if ((slot & 0x01u) && first == 3u && peak == 8u) return 252u;
+        if ((slot & 0x10u) && first == 3u && peak == 8u) return 337u;
+        if ((slot & 0x02u) && first == 4u && peak == 8u) return 271u;
+        if ((slot & 0x20u) && first == 4u && peak == 8u) return 337u;
+        if ((slot & 0x04u) && first == 5u && peak == 16u) return 314u;
+        if ((slot & 0x40u) && first == 5u && peak == 16u) return 337u;
+        if ((slot & 0x88u) && first == 6u && peak == 16u) return 337u;
+        break;
+    case 12:
+        if ((slot & 0x40u) && first == 9u && peak == 17u) return 800u;
+        break;
+    case 13:
+        if ((slot & 0x01u) && first == 9u && peak == 17u) return 505u;
+        if ((slot & 0x88u) && first == 16u && peak == 21u) return 434u;
+        break;
+    case 22:
+        if ((slot & 0x02u) && first == 6u && peak == 16u) return 328u;
+        if ((slot & 0xb8u) && first == 6u && peak == 16u) return 336u;
+        if ((slot & 0x01u) && first == 6u && peak == 16u) return 344u;
+        if ((slot & 0x40u) && first == 16u && peak == 32u) return 336u;
+        if ((slot & 0x04u) && first == 16u && peak == 32u) return 528u;
+        break;
+    case 25:
+        if ((slot & 0x02u) && first == 16u && peak == 16u) return 461u;
+        if ((slot & 0x20u) && first == 16u && peak == 16u) return 676u;
+        if ((slot & 0x80u) && first == 16u && peak == 21u) return 676u;
+        break;
+    case 26:
+        if ((slot & 0xa2u) && first == 16u && peak == 21u) return 433u;
+        if ((slot & 0xd8u) && first == 19u && peak == 32u) return 433u;
+        break;
+    case 27:
+        if ((slot & 0x02u) && first == 16u && peak == 21u) return 464u;
+        break;
+    case 28:
+        if ((slot & 0x01u) && first == 4u && peak == 8u) return 270u;
+        if ((slot & 0x08u) && first == 4u && peak == 8u) return 800u;
+        if ((slot & 0x04u) && first == 5u && peak == 16u) return 314u;
+        if ((slot & 0x02u) && first == 8u && peak == 16u) return 372u;
+        break;
+    case 55:
+        if ((slot & 0xc0u) && first == 3u && peak == 7u) return 237u;
+        if ((slot & 0x20u) && first == 3u && peak == 8u) return 237u;
+        if ((slot & 0xddu) && first == 4u && peak == 8u) return 237u;
+        break;
+    case 56:
+        if ((slot & 0xffu) && first == 3u && peak == 7u) return 241u;
+        break;
+    case 66:
+        if ((slot & 0x05u) && first == 3u && peak == 8u) return 254u;
+        if ((slot & 0x08u) && first == 3u && peak == 8u) return 277u;
+        if ((slot & 0x70u) && first == 3u && peak == 8u) return 320u;
+        if ((slot & 0x80u) && first == 6u && peak == 16u) return 320u;
+        break;
+    case 67:
+        if ((slot & 0x40u) && first == 4u && peak == 8u) return 292u;
+        break;
+    case 68:
+        if ((slot & 0xc0u) && first == 3u && peak == 8u) return 292u;
+        if ((slot & 0x03u) && first == 4u && peak == 8u) return 270u;
+        if ((slot & 0xb8u) && first == 4u && peak == 8u) return 292u;
+        break;
+    case 69:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 241u;
+        break;
+    case 70:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 261u;
+        if ((slot & 0x80u) && first == 19u && peak == 36u) return 261u;
+        break;
+    case 71:
+        if ((slot & 0x40u) && first == 16u && peak == 32u) return 542u;
+        if ((slot & 0xc0u) && first == 267u && peak == 53693u) return 542u;
+        break;
+    case 75:
+        if ((slot & 0xfbu) && first == 16u && peak == 32u) return 510u;
+        break;
+    case 77:
+        if ((slot & 0x40u) && first == 8u && peak == 16u) return 501u;
+        if ((slot & 0x80u) && first == 9u && peak == 32u) return 501u;
+        if ((slot & 0x03u) && first == 16u && peak == 21u) return 426u;
+        if ((slot & 0x20u) && first == 16u && peak == 21u) return 501u;
+        break;
+    case 79:
+        if ((slot & 0xbbu) && first == 16u && peak == 21u) return 426u;
+        if ((slot & 0xc0u) && first == 17u && peak == 32u) return 426u;
+        break;
+    case 80:
+        if ((slot & 0x04u) && first == 17u && peak == 32u) return 518u;
+        break;
+    case 87:
+        if ((slot & 0x80u) && first == 56u && peak == 28709u) return 800u;
+        break;
+    case 88:
+        if ((slot & 0x40u) && first == 64u && peak == 28709u) return 800u;
+        break;
+    case 98:
+        if ((slot & 0x03u) && first == 10u && peak == 16u) return 411u;
+        if ((slot & 0xf8u) && first == 10u && peak == 16u) return 528u;
+        if ((slot & 0x40u) && first == 16u && peak == 32u) return 528u;
+        break;
+    case 99:
+        if ((slot & 0x03u) && first == 10u && peak == 16u) return 411u;
+        if ((slot & 0xb8u) && first == 10u && peak == 16u) return 607u;
+        break;
+    case 118:
+        if ((slot & 0xc7u) && first == 6u && peak == 16u) return 327u;
+        if ((slot & 0x30u) && first == 6u && peak == 16u) return 800u;
+        break;
+    case 148:
+        if ((slot & 0x03u) && first == 3u && peak == 8u) return 264u;
+        if ((slot & 0xfcu) && first == 3u && peak == 8u) return 282u;
+        break;
+    case 150:
+        if ((slot & 0x80u) && first == 3u && peak == 7u) return 242u;
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 242u;
+        break;
+    case 151:
+        if ((slot & 0x20u) && first == 3u && peak == 7u) return 252u;
+        if ((slot & 0xdcu) && first == 3u && peak == 8u) return 252u;
+        if ((slot & 0x01u) && first == 3u && peak == 8u) return 262u;
+        break;
+    case 152:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 239u;
+        break;
+    case 153:
+        if ((slot & 0xc0u) && first == 3u && peak == 8u) return 800u;
+        break;
+    case 154:
+        if ((slot & 0x01u) && first == 3u && peak == 8u) return 276u;
+        if ((slot & 0xfcu) && first == 3u && peak == 8u) return 291u;
+        if ((slot & 0x80u) && first == 4u && peak == 8u) return 291u;
+        if ((slot & 0x40u) && first == 5u && peak == 16u) return 291u;
+        break;
+    case 155:
+        if ((slot & 0xc0u) && first == 3u && peak == 8u) return 336u;
+        if ((slot & 0x02u) && first == 4u && peak == 8u) return 314u;
+        if ((slot & 0x20u) && first == 4u && peak == 8u) return 336u;
+        if ((slot & 0x01u) && first == 5u && peak == 16u) return 327u;
+        if ((slot & 0x10u) && first == 5u && peak == 16u) return 336u;
+        if ((slot & 0xc0u) && first == 6u && peak == 16u) return 336u;
+        break;
+    case 156:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 253u;
+        break;
+    case 157:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 223u;
+        break;
+    case 168:
+        if ((slot & 0x0fu) && first == 3u && peak == 8u) return 252u;
+        break;
+    case 173:
+        if ((slot & 0x07u) && first == 6u && peak == 16u) return 337u;
+        if ((slot & 0x30u) && first == 6u && peak == 16u) return 800u;
+        break;
+    case 180:
+        if ((slot & 0x07u) && first == 8u && peak == 16u) return 399u;
+        break;
+    case 183:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 237u;
+        break;
+    case 187:
+        if ((slot & 0xffu) && first == 6u && peak == 16u) return 320u;
+        break;
+    case 189:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 292u;
+        break;
+    case 190:
+        if ((slot & 0xfbu) && first == 16u && peak == 32u) return 528u;
+        break;
+    case 191:
+        if ((slot & 0x05u) && first == 4u && peak == 8u) return 274u;
+        if ((slot & 0x08u) && first == 4u && peak == 8u) return 292u;
+        break;
+    case 195:
+        if ((slot & 0xffu) && first == 9u && peak == 32u) return 501u;
+        break;
+    case 197:
+        if ((slot & 0xffu) && first == 16u && peak == 32u) return 518u;
+        break;
+    case 206:
+        if ((slot & 0xffu) && first == 56u && peak == 28709u) return 800u;
+        break;
+    case 207:
+        if ((slot & 0xffu) && first == 64u && peak == 28709u) return 800u;
+        break;
+    case 208:
+        if ((slot & 0xffu) && first == 16u && peak == 21u) return 494u;
+        break;
+    case 209:
+        if ((slot & 0xffu) && first == 16u && peak == 32u) return 528u;
+        break;
+    case 210:
+        if ((slot & 0x01u) && first == 4u && peak == 8u) return 292u;
+        if ((slot & 0x0cu) && first == 4u && peak == 8u) return 298u;
+        break;
+    case 212:
+        if ((slot & 0xffu) && first == 5u && peak == 9u) return 298u;
+        break;
+    case 242:
+        if ((slot & 0xffu) && first == 16u && peak == 32u) return 528u;
+        break;
+    case 260:
+        if ((slot & 0xfeu) && first == 6u && peak == 16u) return 327u;
+        break;
+    case 277:
+        if ((slot & 0xffu) && first == 3u && peak == 7u) return 252u;
+        break;
+    case 279:
+        if ((slot & 0xffu) && first == 3u && peak == 8u) return 291u;
+        break;
+    case 280:
+        if ((slot & 0xffu) && first == 6u && peak == 16u) return 325u;
+        break;
+    case 323:
+        if ((slot & 0xfbu) && first == 8u && peak == 16u) return 393u;
+        break;
+    case 324:
+        if ((slot & 0xfbu) && first == 8u && peak == 16u) return 393u;
+        break;
+    case 330:
+        if ((slot & 0xf0u) && first == 170u && peak == 28864u) return 800u;
+        break;
+    case 333:
+        if ((slot & 0xffu) && first == 3u && peak == 7u) return 252u;
+        break;
+    case 338:
+        if ((slot & 0x03u) && first == 8u && peak == 16u) return 337u;
+        break;
+    case 345:
+        if ((slot & 0x07u) && first == 8u && peak == 16u) return 399u;
+        if ((slot & 0xf0u) && first == 8u && peak == 16u) return 623u;
+        break;
+    case 356:
+        if ((slot & 0x01u) && first == 4u && peak == 127u) return 269u;
+        if ((slot & 0xfeu) && first == 4u && peak == 127u) return 274u;
+        break;
+    case 396:
+        if ((slot & 0x03u) && first == 41u && peak == 28709u) return 776u;
+        if ((slot & 0xf8u) && first == 41u && peak == 28709u) return 800u;
+        break;
+    case 408:
+        if ((slot & 0xfbu) && first == 53u && peak == 28709u) return 800u;
+        break;
+    }
+    return 0;
+}
+static u32 melee_units(BtlTechChr *chr,u32 value,int id,u32 suit){
+    BtlAtkRecord *tbl=STC_atk(chr);
+    u32 peak=0;
+    if(!value || !tbl)return value;
+    for(int i=0;i<163;i++){
+        u32 d=(u32)tbl[i].damage | ((u32)tbl[i].damageHi<<16);
+        if(d>peak)peak=d;
+    }
+    u32 first=(u32)tbl[0].damage | ((u32)tbl[0].damageHi<<16);
+    u32 target=compact_target(id,suit,first,peak);
+    if(target && first){
+        /* Use the unrounded record even when an isolated extreme
+           move would otherwise collapse several punches to one. */
+        u64 n=((u64)value*target+first/2)/first;
+        return n>2000?2000u:n?(u32)n:1u;
+    }
+    if(peak>3000u){
+        u64 n=(u64)value*2000u/peak;
+        return n?(u32)n:1u;
+    }
+    return value;
+}
+static u32 Port_NormalizeMelee(BtlTechChr *chr,u32 value){
+    return melee_units(chr,value,-1,0);
+}
+
+D64 MeleeDamage64(void *ptr) { BtlTechChr *chr=ptr;
     s32 id;
     BtlTechObj * __ptr32 __uptr obj = BtlChar_GetObj(chr);
     BtlAtkRecord * __ptr32 __uptr rec = BtlAtk_GetRecord(chr, &id);
 
 
-    u32 raw = (u32)rec->damage | ((u32)rec->damageHi << 16);
+    D64 raw = (u32)rec->damage | ((u32)rec->damageHi << 16);
     double scaled;
-    s32 val;
+    D64 val;
     s32 hits;
 
 
-    {BtlTechMember* __ptr32 __uptr m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive())raw=MD_Profile(m->chara,m->costume,id,raw);}
+    {BtlTechMember* __ptr32 __uptr m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){raw=melee_units(chr,raw,m->chara,m->costume);
+    if(m->chara==90 && raw>0 && raw<2000){
+        BtlAtkRecord *table=STC_atk(chr);
+        if(table && table[0].damage==16 && !table[0].damageHi){
+            raw=raw*32;
+            if(raw>2000)raw=2000;
+        }
+    }
+    float ff=final_profile_factor(chr,m->chara,m->costume);if(!(ff>0.f))ff=md_scale_factor(m->chara,m->costume);
+    if(ff>0.f && raw>0){raw=DReal((double)raw*ff*0x13333333333333p-51);if(!raw)raw=1;}
+    else raw=MD_Profile(m->chara,m->costume,id,raw);}}
 
-    if (raw > 0x7FFFFFFFu) {
+    if (raw > 0x7FFFFFFFu && (Port_NetActive()||BattleReplay_IsActive()||Port_StoryActive())) {
         raw = 0x7FFFFFFFu;
     }
 
     scaled = (raw != (u32)rec->damage || rec->damageHi) ? (double)raw * (double)BtlStat_GetMeleeDamageScale(chr)
                            : (double)(rec->damage * BtlStat_GetMeleeDamageScale(chr));
-    if (scaled > 0x1fffffffc00000p-22) {
-        scaled = 0x1fffffffc00000p-22;
-    }
-    val = scaled!=scaled?0:scaled<=0x0p0?0:(s32)scaled;
-    val = BtlAtk_ApplyAbilities(chr, val, id);
+    val=WideAbilities(chr,DReal(scaled),id);
     hits = BtlObjAnim_QueryEvent(obj, 1, 0, 3);
     if (hits >= 2) {
         val /= hits;
@@ -1431,13 +1893,14 @@ s32 BtlAtk_GetDamage(BtlTechChr *chr) {
 }
 
 
+s32 BtlAtk_GetDamage(BtlTechChr *chr){return DNative(MeleeDamage64(chr));}
 s32 BtlAtk_GetGuardDamage(BtlTechChr *chr) {
     s32 id;
     BtlTechObj * __ptr32 __uptr obj = BtlChar_GetObj(chr);
     s32 val = BtlAtk_GetRecord(chr, &id)->guardDamage;
     s32 hits;
 
-    {BtlTechMember* __ptr32 __uptr m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive())val=MD_Offense(m->chara,m->costume,val);}
+    {BtlTechMember* __ptr32 __uptr m=BtlMember_GetActive(chr);if(m&&Port_BattleScaleMode()==3&&m->chara!=301&&!Port_StoryActive()&&!Port_NetActive()&&!BattleReplay_IsActive()){val=(s32)Port_NormalizeMelee(chr,(u32)(val>0?val:0));float ff=final_profile_factor(chr,m->chara,m->costume);val=ff>0.f?final_offense(ff,val):MD_Offense(m->chara,m->costume,val);}}
     val = ({ __auto_type __r2l5 = (BtlStat_GetMeleeDamageScale(chr)); __auto_type __r2l6 = (val); MD_FloatScale(__r2l6, __r2l5); });
     if (BtlAct_TestPoweredSkill(chr, 0x10)) {
         if ((u32)id < 0xB) {

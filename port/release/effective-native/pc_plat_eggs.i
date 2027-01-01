@@ -1545,13 +1545,17 @@ typedef struct MsPick {int chara,costume,team,pad;int items[8];} MsPick;
 int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
- int disabled[302],formDisabled[7];
- int roster[302];
- int forms[7];
+ int disabled[512],formDisabled[10];
+ int roster[512];
+ int forms[10];
  MsPick pick[16];
  int human_team[4],result_team,player_count;
  int team_count;
+ int potara_available, potara_red, potara_bars, potara_draft;
+ int saga,sagaMenu,sagaFocus,sagaCount[15];
+ int dummy[16];
 } MsView;
+_Static_assert(sizeof(MsView)==0x1448 && __builtin_offsetof(MsView,pick)==0x1094 && __builtin_offsetof(MsView,team_count)==0x13ac,"MsView layout mismatch");
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160];} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);
 int Port_ModernStageActive(void);
@@ -1625,8 +1629,8 @@ static int MS_Move(int cursor,int delta,int count){if(count<1)return 0;return (c
 
 
 typedef struct ScRoute {int family,rank,player,achievement;const char *name[2],*brief[2];} ScRoute;
-static const ScRoute scRoutes[18]={
- {0,0,-1,2,{"Protect the androids","Protege a los androides"},{"Cell hunts Androids 17 and 18 while you seek an opening. Three sides share one battlefield. Defeat Cell, even if he manages to become perfect.","Cell acecha a los androides 17 y 18 mientras buscas una oportunidad. Tres bandos comparten el campo de batalla. Derrota a Cell, aunque alcance la perfecci\303\263n."}},
+static const ScRoute scRoutes[22]={
+ {0,0,-1,2,{"Protect the androids","Protege a los androides"},{"Cell hunts Androids 17 and 18 while you seek an opening. Three sides share one battlefield. Defeat Cell while both Android 17 and Android 18 are still alive.","Cell acecha a los androides 17 y 18 mientras buscas una oportunidad. Tres bandos comparten el campo de batalla. Derrota a Cell con los androides 17 y 18 todav\303\255a con vida."}},
  {0,1,100,3,{"Android 16","Androide 16"},{"Cell has unleashed a terrifying power. Android 16 stands with 17 and 18 against him. Defeat this fearsome enemy, even if he manages to absorb your friends.","Cell ha desatado un poder aterrador. El androide 16 une fuerzas con 17 y 18 para enfrentarlo. Vence a este enemigo, aunque consiga absorber a tus amigos."}},
  {0,2,23,4,{"Piccolo (End)","Piccoro (Fin)"},{"Piccolo stands between Cell and his perfect form. Use his strength and cunning to win, even if Cell fulfills his ambition.","Piccoro se interpone entre Cell y su forma perfecta. Usa su fuerza y su astucia para vencer, aunque Cell cumpla su ambici\303\263n."}},
  {0,3,33,5,{"A perfect opponent","Un rival perfecto"},{"Vegeta wants a worthy opponent. Let Cell absorb 17 and 18, then prove that even perfection is no match for Super Vegeta.","Vegeta quiere un rival a su altura. Deja que Cell absorba a 17 y 18 y demuestra que ni la perfecci\303\263n puede con Super Vegeta."}},
@@ -1643,19 +1647,23 @@ static const ScRoute scRoutes[18]={
  {4,3,10,1,{"Legend of Super Saiyan 4","Leyenda del Super Saiyan 4"},{"One last battle for the fate of the Dragon Balls. Defeat all seven Shadow Dragons and claim victory as Super Saiyan 4 Goku.","Una \303\272ltima batalla por el destino de las esferas del drag\303\263n. Derrota a los siete dragones oscuros y alcanza la victoria como Goku Super Saiyan 4."}},
  {5,1,-1,15,{"Multiverse Buu","Buu Multiverso"},{"Goku and Vegeta are weakened and drained. Stand beside them against this strange Buu, whose hunger seeks Vegeta first, then Goku. Find a way to win.","Goku y Vegeta est\303\241n debilitados y sin fuerzas. Lucha a su lado contra este extra\303\261o Buu, cuyo apetito busca primero a Vegeta y despu\303\251s a Goku. Encuentra la forma de vencer."}},
  {5,2,7,16,{"The GT answer","La respuesta GT"},{"Buu seeks the strength of the exhausted Goku and Vegeta. Let him absorb them and reach Full Power, then unite the GT warriors as Vegetto. Win without becoming a Super Saiyan.","Buu ans\303\255a la fuerza de Goku y Vegeta, ya agotados. Deja que los absorba y alcance su m\303\241ximo poder; despu\303\251s une a los guerreros GT en Vegetto. Vence sin recurrir al Super Saiyan."}},
- {5,3,21,17,{"Gohan's last stand","La \303\272ltima batalla de Gohan"},{"Goku and Vegeta have little strength left, but Gohan, Gotenks and Piccolo refuse to surrender. Lead them against Multiverse Buu and end his hunger for Saiyan power.","A Goku y Vegeta les quedan pocas fuerzas, pero Gohan, Gotenks y Piccoro no piensan rendirse. Gu\303\255alos contra Buu Multiverso y acaba con su hambre de poder Saiyan."}}
+ {5,3,21,17,{"Gohan's last stand","La \303\272ltima batalla de Gohan"},{"Goku and Vegeta have little strength left, but Gohan, Gotenks and Piccolo refuse to surrender. Lead them against Multiverse Buu and end his hunger for Saiyan power.","A Goku y Vegeta les quedan pocas fuerzas, pero Gohan, Gotenks y Piccoro no piensan rendirse. Gu\303\255alos contra Buu Multiverso y acaba con su hambre de poder Saiyan."}},
+ {6,0,-1,26,{"Demon King's return","El regreso del rey demonio"},{"Defeat Demon King Piccolo and the two sons he summons as he loses health.","Derrota al Rey Demonio Piccoro y a los dos hijos que invoca al perder vida."}},
+ {6,1,11,27,{"Goku against the Demon King","Goku contra el rey demonio"},{"Defeat the Demon King, Tambourine and Drum as Kid Goku.","Vence al rey demonio, Tambourine y Drum con Goku ni\303\261o."}},
+ {6,2,189,28,{"Mutaito's challenge","El desaf\303\255o de Mutaito"},{"Defeat the Demon King and his sons as Mutaito. Mafuba is available as his ultimate.","Vence al rey demonio y a sus hijos con Mutaito. Puedes usar Mafuba como ataque definitivo."}},
+ {6,3,66,29,{"Roshi against the Demon King","Roshi contra el rey demonio"},{"Defeat the Demon King and his sons as Master Roshi.","Vence al rey demonio y a sus hijos con el Maestro Roshi."}}
 };
-static const char *scFamilies[2][6]={{"Prevent Perfection","Android Assault","Stop Buu's Feast","Baby's Invasion","Seven Shadow Dragons","Multiverse Buu"},{"Impide la perfecci\303\263n","Asalto androide","Det\303\251n el fest\303\255n de Buu","La invasi\303\263n de Baby","Los siete dragones","Buu Multiverso"}};
-static int SC_First(int family){int i;for(i=0;i<18;i++)if(scRoutes[i].family==family)return i;return 0;}
-static int SC_DefaultStage(int route){static const int stages[6]={11,14,1,29,29,1};return route>=0&&route<18?stages[scRoutes[route].family]:-1;}
-static int SC_Count(int family){int i,n=0;for(i=0;i<18;i++)if(scRoutes[i].family==family)n++;return n;}
+static const char *scFamilies[2][7]={{"Prevent Perfection","Android Assault","Stop Buu's Feast","Baby's Invasion","Seven Shadow Dragons","Multiverse Buu","Demon King Piccolo"},{"Impide la perfecci\303\263n","Asalto androide","Det\303\251n el fest\303\255n de Buu","La invasi\303\263n de Baby","Los siete dragones","Buu Multiverso","Rey Demonio Piccoro"}};
+static int SC_First(int family){int i;for(i=0;i<22;i++)if(scRoutes[i].family==family)return i;return 0;}
+static int SC_DefaultStage(int route){static const int stages[7]={11,14,1,29,29,1,17};return route>=0&&route<22?stages[scRoutes[route].family]:-1;}
+static int SC_Count(int family){int i,n=0;for(i=0;i<22;i++)if(scRoutes[i].family==family)n++;return n;}
 static void SC_Add(MsView*v,int id,int costume,int team){MsPick*p=&v->pick[v->total++];MsPick empty={0};*p=empty;p->chara=id;p->costume=costume;p->team=team;p->pad=-1;}
 static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
- int i,slot,player;unsigned weakSlots=0;const ScRoute*r;if(route<0||route>=18||!v)return 0;r=&scRoutes[route];
+ int i,slot,player;unsigned weakSlots=0;const ScRoute*r;if(route<0||route>=22||!v)return 0;r=&scRoutes[route];
  v->team_count=2;v->mode=1;v->phase=1;v->total=0;v->slot=0;v->error=0;player=r->player;
  if(route==16&&variant%2)player=122;
  if(route==14){static const int g[]={10,200,233};player=g[variant%3];}
- SC_Add(v,player,player==7?2:0,0);v->pick[0].pad=0;
+ SC_Add(v,player,(player==7 || (r->family==6 && player==11))?2:0,0);v->pick[0].pad=0;
  switch(r->family){
  case 0:if(route==1){SC_Add(v,101,0,0);SC_Add(v,102,1,0);}else v->team_count=3;break;
  case 1:if(route==5){SC_Add(v,33,0,0);SC_Add(v,43,0,0);}break;
@@ -1677,6 +1685,7 @@ static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
  case 3:SC_Add(v,255,0,1);if(route==10)SC_Add(v,255,0,1);SC_Add(v,72,2,1);SC_Add(v,81,2,1);SC_Add(v,74,0,1); break;
  case 4:{static const int dragons[]={146,261,76,145,275,213,276};for(i=0;i<7;i++)SC_Add(v,dragons[i],0,1);}break;
  case 5:SC_Add(v,291,0,1);break;
+ case 6:SC_Add(v,155,0,1);SC_Add(v,154,0,1);SC_Add(v,279,0,1);break;
  }
  if(weak)*weak=weakSlots;
  v->slot=player<0?0:-1;return player<0?1:2;
@@ -3889,10 +3898,10 @@ int Port_StoryInterludeAdvance(void){
 int Port_StoryWishPending(void){if(sStOutcomeChapter==19&&!sStWishShown&&(sStOutcome==ST_CANON||sStOutcome==ST_ALT)){sStWishShown=1;return 1;}return 0;}
 # 9 "port/include/mod_scenarios_runtime.inc" 2
 static int sScRoute=-1,sScVariant,sScLive,sScN,sScIds[16],sScTeams[16],sScForms[16],sScFinalHp[16],sScFinalHpN;
-static unsigned sScWeak,sScConsumed;static int sScAbsorptions,sScFullPower;
+static unsigned sScWeak,sScConsumed,sScSummoned;static int sScAbsorptions,sScFullPower;
 
 
-static int sc_route(void){return sScRoute>=0&&sScRoute<18;}
+static int sc_route(void){return sScRoute>=0&&sScRoute<22;}
 int Port_ScenarioActive(void){return sc_route()||Port_StoryActive();}
 
 
@@ -3900,15 +3909,15 @@ int Port_ScenarioActive(void){return sc_route()||Port_StoryActive();}
 
 
 
-static const char *const scDefaultMusic[6]={
+static const char *const scDefaultMusic[7]={
  "Saga de Cell","Saga de los Androides","Saga Majin-Buu",
- "Saga de Dragon Ball GT","Saga de Dragon Ball GT 2","Saga Majin-Buu"
+ "Saga de Dragon Ball GT","Saga de Dragon Ball GT 2","Saga Majin-Buu",""
 };
 int Port_ScenarioStage(void){char key[40];if(Port_StoryActive())return Port_StoryStage();if(!sc_route())return -1;snprintf(key,sizeof(key),"scenario_stage_%d",sScRoute);return Port_Setting(key,SC_DefaultStage(sScRoute));}
 int Port_ScenarioBgm(void){char key[40];int i,bgm=-1;if(Port_StoryActive())return Port_StoryBgm();if(!sc_route())return -1;PortSongs_Init();for(i=0;i<gPortSongCount;i++)if(!strcmp(gPortSongNames[i],scDefaultMusic[scRoutes[sScRoute].family])){bgm=gPortSongOffsets[i];break;}snprintf(key,sizeof(key),"scenario_bgm_%d",sScRoute);return Port_Setting(key,bgm);}
 static unsigned sStSceneMask,sStSceneShown;
 void Port_ScenarioClear(void){sStSceneMask=sStSceneShown=0;Port_StoryClear();sScRoute=-1;sScLive=sScN=0;sScFinalHpN=0;sScWeak=sScConsumed=0;}
-void Port_ScenarioChoose(int route,int variant){Port_ScenarioClear();if(route>=0&&route<18){sScRoute=route;sScVariant=variant<0?0:variant%3;}}
+void Port_ScenarioChoose(int route,int variant){Port_ScenarioClear();if(route>=0&&route<22){sScRoute=route;sScVariant=variant<0?0:variant%3;}}
 int Port_ScenarioDraft(MsView*v){
  unsigned weak=0;int i,slot,result;if(!Port_ScenarioActive())return 0;
  result=Port_StoryActive()?Port_StoryDraft(v):SC_BuildDraft(v,sScRoute,sScVariant,&weak);if(!result)return 0;
@@ -3972,8 +3981,16 @@ int Port_StoryFormGranted(int actor,int target){return Port_StoryActive()&&actor
 
 int Port_StoryFormSlot(int source){if(!Port_StoryActive()||Port_NetActive()||BattleReplay_IsActive())return -1;if(source==231)return 0;if(Port_StoryChapter()==3&&source==180)return 13;return ST_StoryFormFor(Port_StoryChapter(),source);}
 void Port_StoryRemoveActor(int actor){if(Port_StoryActive()&&actor>=0&&actor<32)sStRemoved|=1u<<actor;}
-int Port_StorySceneParked(int actor){return (Port_StorySceneActor(actor)&&!(sStSceneShown>>actor&1u))||(Port_StoryActive()&&actor>=0&&actor<32&&(sStRemoved>>actor&1u));}
-void Port_ScenarioRoundReset(void){int i;sStSceneShown=0;sStRemoved=0;memset(sStReserveHp,0,sizeof(sStReserveHp));for(i=0;i<16;i++)sStFormGrant[i]=-1;sScLive=Port_ScenarioActive();Port_StoryFightStarted();sScConsumed=0;sScAbsorptions=sScFullPower=0;sScFinalHpN=0;for(i=0;i<sScN;i++){sScForms[i]=sScIds[i];sScFinalHp[i]=-1;}}
+static int sc_daimao(void){
+ return sScLive&&sc_route()&&scRoutes[sScRoute].family==6;
+}
+static int sc_daimao_son(int actor){
+ return actor>=0&&actor<sScN&&sScTeams[actor]==1&&(sScIds[actor]==154||sScIds[actor]==279);
+}
+int Port_StorySceneParked(int actor){
+ if(sc_daimao()&&sc_daimao_son(actor)&&!(sScSummoned&(1u<<actor)))return 1;
+ return (Port_StorySceneActor(actor)&&!(sStSceneShown>>actor&1u))||(Port_StoryActive()&&actor>=0&&actor<32&&(sStRemoved>>actor&1u));}
+void Port_ScenarioRoundReset(void){int i;sStSceneShown=0;sStRemoved=0;memset(sStReserveHp,0,sizeof(sStReserveHp));for(i=0;i<16;i++)sStFormGrant[i]=-1;sScLive=Port_ScenarioActive();Port_StoryFightStarted();sScConsumed=sScSummoned=0;sScAbsorptions=sScFullPower=0;sScFinalHpN=0;for(i=0;i<sScN;i++){sScForms[i]=sScIds[i];sScFinalHp[i]=-1;}}
 void Port_ScenarioSetFinalHp(const int*hp,int count){int i;sScFinalHpN=0;if(!hp||count<0||count>16)return;for(i=0;i<count;i++)sScFinalHp[i]=hp[i];sScFinalHpN=count;}
 int Port_ScenarioWeak(int actor){return sScLive&&actor>=0&&actor<sScN&&!!(sScWeak&(1u<<actor));}
 void Port_ScenarioObserve(int actor,int chara){if(!sScLive||actor<0||actor>=sScN)return;if(sScIds[actor]<0)sScIds[actor]=chara;sScForms[actor]=chara;if(sScTeams[actor]==1&&chara==294)sScFullPower=1;}
@@ -4049,6 +4066,17 @@ unsigned Port_ScenarioResult(int winner,int flags,int reason,const int*forms,int
    award|=1u;
    if(hero==10||hero==200||hero==233)award|=2u;
    break;
+  case 6:{
+   unsigned sons=0;
+   for(i=0;i<count;i++)if(sc_daimao_son(i))sons|=1u<<i;
+   if(sons&&(sScSummoned&sons)==sons){
+    award|=1u<<26;
+    if(hero==11)award|=1u<<27;
+    if(hero==189)award|=1u<<28;
+    if(hero==66||hero==191)award|=1u<<29;
+   }
+   break;
+  }
   case 5:
    if(sc_initial_ally(3)&&sc_initial_ally(34)){
     award|=1u<<15;
@@ -4059,6 +4087,30 @@ unsigned Port_ScenarioResult(int winner,int flags,int reason,const int*forms,int
  }
  fprintf((__acrt_iob_func(2)),"bt3: scenario result route%d winner%d flags%x reason%x eligible%d hero%d boss%d absorptions%d fullpower%d award%x requested%x\n",sScRoute,winner,flags,reason,eligible,hero,form,sScAbsorptions,sScFullPower,award,1u<<r->achievement);
  return award;
+}
+
+void Port_ScenarioDaimaoTick(int hp,int hpMax){
+ static const int sons[]={154,279};
+ if(!sc_daimao()||hpMax<=0)return;
+ for(int son=0;son<2;son++){
+  for(int actor=2;actor<sScN;actor++){
+   unsigned bit=1u<<actor;
+   if(sScTeams[actor]!=1||sScIds[actor]!=sons[son]||(sScSummoned&bit))continue;
+   if((long long)hp*3>(long long)hpMax*(2-son))return;
+   if(Port_StoryReviveActor(actor,0)){
+    extern void BtlAiMgr_ResetSide(int);
+    sScSummoned|=bit;
+    BtlAiMgr_ResetSide(actor);
+    fprintf((__acrt_iob_func(2)),"bt3: scenario Daimao summoned %d (actor %d) at %d/%d HP\n",sons[son],actor,hp,hpMax);
+   }
+   return;
+  }
+ }
+}
+int Port_ScenarioDaimaoPending(void){
+ if(!sc_daimao())return 0;
+ for(int actor=2;actor<sScN;actor++)if(sc_daimao_son(actor)&&!(sScSummoned&(1u<<actor)))return 1;
+ return 0;
 }
 
 int Port_ScenarioIndependentTeams(void){return sScLive&&sc_route()&&scRoutes[sScRoute].family==0&&sScRoute!=1;}

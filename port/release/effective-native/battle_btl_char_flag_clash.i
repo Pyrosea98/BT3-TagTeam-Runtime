@@ -1,4 +1,4 @@
-# 1 "/src/src/battle/btl_char_flag_clash.c"
+# 1 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,14 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/src/src/battle/btl_char_flag_clash.c" 2
+# 1 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
+# 1 "port/include/mod_combat_damage.h" 1
+
+
+
+
+int Port_CombatDamageFrom(void *victim, int amount, int flags, int attacker);
+# 2 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
 # 1 "port/include/mod_damage_safe.h" 1
 
 
@@ -51,7 +58,7 @@ static int MD_FromDouble(double v){if(v!=v)return 0;return v>=0x1fffffffc00000p-
 static int MD_FloatScale(int value,float scale){float product=value*scale;return MD_FromDouble((double)product);}
 static int MD_Round10(int value){int rem;if(value<10)return value;rem=value%10;return rem?MD_Add(value-rem,10):value;}
 static int MD_ComboTimer(int damage){int v;if(damage>=20000)return 90;v=(int)(damage*0xf00000p-19f*0xd1b717p-37f)+30;return v>90?90:v;}
-# 2 "/src/src/battle/btl_char_flag_clash.c" 2
+# 3 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
 # 1 "include/common.h" 1
 
 
@@ -60,7 +67,7 @@ static int MD_ComboTimer(int damage){int v;if(damage>=20000)return 90;v=(int)(da
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 3 "/src/src/battle/btl_char_flag_clash.c" 2
+# 4 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
 # 1 "include/battle/btl_char_flag.h" 1
 
 
@@ -355,8 +362,938 @@ s32 BtlOpp_HasAbility(BtlFlagChr *chr, s32 arg);
 f32 BtlOpp_GetUnk20F318(BtlFlagChr *chr);
 s32 BtlOpp_GetClashCountB(BtlFlagChr *chr);
 void BtlOpp_MirrorFlags(BtlFlagChr *chr);
-# 4 "/src/src/battle/btl_char_flag_clash.c" 2
-# 16 "/src/src/battle/btl_char_flag_clash.c"
+# 5 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
+
+# 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
+
+
+
+
+
+
+
+
+# 1 "/usr/x86_64-w64-mingw32/include/corecrt_stdio_config.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/corecrt_stdio_config.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/corecrt.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/_mingw.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/_mingw.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/_mingw_mac.h" 1 3
+# 11 "/usr/x86_64-w64-mingw32/include/_mingw.h" 2 3
+# 1 "/usr/x86_64-w64-mingw32/include/_mingw_secapi.h" 1 3
+# 12 "/usr/x86_64-w64-mingw32/include/_mingw.h" 2 3
+# 283 "/usr/x86_64-w64-mingw32/include/_mingw.h" 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/vadefs.h" 1 3
+# 12 "/usr/lib/llvm-22/lib/clang/22/include/vadefs.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/vadefs.h" 1 3
+
+
+
+
+
+
+
+
+# 1 "/usr/x86_64-w64-mingw32/include/_mingw.h" 1 3
+# 609 "/usr/x86_64-w64-mingw32/include/_mingw.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/sdks/_mingw_ddk.h" 1 3
+# 610 "/usr/x86_64-w64-mingw32/include/_mingw.h" 2 3
+# 10 "/usr/x86_64-w64-mingw32/include/vadefs.h" 2 3
+
+
+
+
+#pragma pack(push,8)
+# 24 "/usr/x86_64-w64-mingw32/include/vadefs.h" 3
+  typedef __builtin_va_list __gnuc_va_list;
+
+
+
+
+
+
+  typedef __gnuc_va_list va_list;
+# 103 "/usr/x86_64-w64-mingw32/include/vadefs.h" 3
+#pragma pack(pop)
+# 13 "/usr/lib/llvm-22/lib/clang/22/include/vadefs.h" 2 3
+# 284 "/usr/x86_64-w64-mingw32/include/_mingw.h" 2 3
+# 589 "/usr/x86_64-w64-mingw32/include/_mingw.h" 3
+const char *__mingw_get_crt_info (void);
+# 11 "/usr/x86_64-w64-mingw32/include/corecrt.h" 2 3
+
+
+
+
+#pragma pack(push,8)
+# 40 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+__extension__ typedef unsigned long long size_t;
+# 50 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+__extension__ typedef long long ssize_t;
+
+
+
+
+
+
+typedef size_t rsize_t;
+# 67 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+__extension__ typedef long long intptr_t;
+# 80 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+__extension__ typedef unsigned long long uintptr_t;
+# 93 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+__extension__ typedef long long ptrdiff_t;
+# 103 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+typedef unsigned short wchar_t;
+
+
+
+
+
+
+
+typedef unsigned short wint_t;
+typedef unsigned short wctype_t;
+
+
+
+
+
+typedef int errno_t;
+
+
+
+
+typedef long __time32_t;
+
+
+
+
+__extension__ typedef long long __time64_t;
+# 143 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+typedef __time64_t time_t;
+# 435 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+struct threadlocaleinfostruct;
+struct threadmbcinfostruct;
+typedef struct threadlocaleinfostruct *pthreadlocinfo;
+typedef struct threadmbcinfostruct *pthreadmbcinfo;
+struct __lc_time_data;
+
+typedef struct localeinfo_struct {
+  pthreadlocinfo locinfo;
+  pthreadmbcinfo mbcinfo;
+} _locale_tstruct,*_locale_t;
+
+
+
+typedef struct tagLC_ID {
+  unsigned short wLanguage;
+  unsigned short wCountry;
+  unsigned short wCodePage;
+} LC_ID,*LPLC_ID;
+
+
+
+
+typedef struct threadlocaleinfostruct {
+
+
+
+
+
+  int refcount;
+  unsigned int lc_codepage;
+  unsigned int lc_collate_cp;
+  unsigned long lc_handle[6];
+  LC_ID lc_id[6];
+  struct {
+    char *locale;
+    wchar_t *wlocale;
+    int *refcount;
+    int *wrefcount;
+  } lc_category[6];
+  int lc_clike;
+  int mb_cur_max;
+  int *lconv_intl_refcount;
+  int *lconv_num_refcount;
+  int *lconv_mon_refcount;
+  struct lconv *lconv;
+  int *ctype1_refcount;
+  unsigned short *ctype1;
+  const unsigned short *pctype;
+  const unsigned char *pclmap;
+  const unsigned char *pcumap;
+  struct __lc_time_data *lc_time_curr;
+
+} threadlocinfo;
+# 506 "/usr/x86_64-w64-mingw32/include/corecrt.h" 3
+#pragma pack(pop)
+# 11 "/usr/x86_64-w64-mingw32/include/corecrt_stdio_config.h" 2 3
+# 10 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
+
+#pragma pack(push,8)
+# 24 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  struct _iobuf {
+    char *_ptr;
+    int _cnt;
+    char *_base;
+    int _flag;
+    int _file;
+    int _charbuf;
+    int _bufsiz;
+    char *_tmpfname;
+  };
+  typedef struct _iobuf FILE;
+# 78 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/_mingw_off_t.h" 1 3
+
+
+
+
+  typedef long _off_t;
+
+  typedef long off32_t;
+
+
+
+
+
+  __extension__ typedef long long _off64_t;
+
+  __extension__ typedef long long off64_t;
+# 26 "/usr/x86_64-w64-mingw32/include/_mingw_off_t.h" 3
+typedef off32_t off_t;
+# 79 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
+
+__attribute__ ((__dllimport__)) FILE *__cdecl __acrt_iob_func(unsigned index);
+
+
+  __attribute__ ((__dllimport__)) FILE *__cdecl __iob_func(void);
+# 102 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __extension__ typedef long long fpos_t;
+# 142 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+extern
+  __attribute__((__format__ (gnu_scanf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_sscanf(const char * __restrict__ _Src,const char * __restrict__ _Format,...);
+extern
+  __attribute__((__format__ (gnu_scanf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vsscanf (const char * __restrict__ _Str,const char * __restrict__ Format,va_list argp);
+extern
+  __attribute__((__format__ (gnu_scanf, 1, 2))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_scanf(const char * __restrict__ _Format,...);
+extern
+  __attribute__((__format__ (gnu_scanf, 1, 0))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_vscanf(const char * __restrict__ Format, va_list argp);
+extern
+  __attribute__((__format__ (gnu_scanf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_fscanf(FILE * __restrict__ _File,const char * __restrict__ _Format,...);
+extern
+  __attribute__((__format__ (gnu_scanf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vfscanf (FILE * __restrict__ fp, const char * __restrict__ Format,va_list argp);
+
+extern
+  __attribute__((__format__ (gnu_printf, 3, 0))) __attribute__ ((__nonnull__ (3)))
+  int __cdecl __mingw_vsnprintf(char * __restrict__ _DstBuf,size_t _MaxCount,const char * __restrict__ _Format,
+                               va_list _ArgList);
+extern
+  __attribute__((__format__ (gnu_printf, 3, 4))) __attribute__ ((__nonnull__ (3)))
+  int __cdecl __mingw_snprintf(char * __restrict__ s, size_t n, const char * __restrict__ format, ...);
+extern
+  __attribute__((__format__ (gnu_printf, 1, 2))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_printf(const char * __restrict__ , ... ) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 1, 0))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_vprintf (const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_fprintf (FILE * __restrict__ , const char * __restrict__ , ...) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vfprintf (FILE * __restrict__ , const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_sprintf (char * __restrict__ , const char * __restrict__ , ...) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vsprintf (char * __restrict__ , const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 2, 3))) __attribute__((nonnull (1,2)))
+  int __cdecl __mingw_asprintf(char ** __restrict__ , const char * __restrict__ , ...) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (gnu_printf, 2, 0))) __attribute__((nonnull (1,2)))
+  int __cdecl __mingw_vasprintf(char ** __restrict__ , const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+
+extern
+  __attribute__((__format__ (ms_scanf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_sscanf(const char * __restrict__ _Src,const char * __restrict__ _Format,...);
+extern
+  __attribute__((__format__ (ms_scanf, 1, 2))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_scanf(const char * __restrict__ _Format,...);
+extern
+  __attribute__((__format__ (ms_scanf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_fscanf(FILE * __restrict__ _File,const char * __restrict__ _Format,...);
+
+extern
+  __attribute__((__format__ (ms_printf, 1, 2))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_printf(const char * __restrict__ , ... ) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (ms_printf, 1, 0))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_vprintf (const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (ms_printf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_fprintf (FILE * __restrict__ , const char * __restrict__ , ...) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (ms_printf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_vfprintf (FILE * __restrict__ , const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (ms_printf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_sprintf (char * __restrict__ , const char * __restrict__ , ...) __attribute__ ((__nothrow__));
+extern
+  __attribute__((__format__ (ms_printf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_vsprintf (char * __restrict__ , const char * __restrict__ , va_list) __attribute__ ((__nothrow__));
+# 560 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__((__format__ (ms_printf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl fprintf(FILE * __restrict__ _File,const char * __restrict__ _Format,...);
+  __attribute__((__format__ (ms_printf, 1, 2))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl printf(const char * __restrict__ _Format,...);
+  __attribute__((__format__ (ms_printf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl sprintf(char * __restrict__ _Dest,const char * __restrict__ _Format,...) ;
+
+  __attribute__((__format__ (ms_printf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl vfprintf(FILE * __restrict__ _File,const char * __restrict__ _Format,va_list _ArgList);
+  __attribute__((__format__ (ms_printf, 1, 0))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl vprintf(const char * __restrict__ _Format,va_list _ArgList);
+  __attribute__((__format__ (ms_printf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl vsprintf(char * __restrict__ _Dest,const char * __restrict__ _Format,va_list _Args) ;
+
+  __attribute__((__format__ (ms_scanf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl fscanf(FILE * __restrict__ _File,const char * __restrict__ _Format,...) ;
+  __attribute__((__format__ (ms_scanf, 1, 2))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl scanf(const char * __restrict__ _Format,...) ;
+  __attribute__((__format__ (ms_scanf, 2, 3))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl sscanf(const char * __restrict__ _Src,const char * __restrict__ _Format,...) ;
+
+
+
+
+
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wshadow"
+
+
+  __attribute__((__format__ (ms_scanf, 1, 0))) __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_vscanf(const char * __restrict__ Format, va_list argp);
+  __attribute__((__format__ (ms_scanf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_vfscanf (FILE * __restrict__ fp, const char * __restrict__ Format,va_list argp);
+  __attribute__((__format__ (ms_scanf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_vsscanf (const char * __restrict__ _Str,const char * __restrict__ Format,va_list argp);
+
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__((__format__ (ms_scanf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int vfscanf (FILE *__stream, const char *__format, __builtin_va_list __local_argv)
+  {
+    return __ms_vfscanf (__stream, __format, __local_argv);
+  }
+
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__((__format__ (ms_scanf, 2, 0))) __attribute__ ((__nonnull__ (2)))
+  int vsscanf (const char * __restrict__ __source, const char * __restrict__ __format, __builtin_va_list __local_argv)
+  {
+    return __ms_vsscanf( __source, __format, __local_argv );
+  }
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__((__format__ (ms_scanf, 1, 0))) __attribute__ ((__nonnull__ (1)))
+  int vscanf(const char *__format, __builtin_va_list __local_argv)
+  {
+    return __ms_vscanf (__format, __local_argv);
+  }
+
+
+#pragma GCC diagnostic pop
+
+
+
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _filbuf(FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _flsbuf(int _Ch,FILE *_File);
+
+
+
+  __attribute__ ((__dllimport__)) FILE *__cdecl _fsopen(const char *_Filename,const char *_Mode,int _ShFlag);
+
+  void __cdecl clearerr(FILE *_File);
+  int __cdecl fclose(FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _fcloseall(void);
+
+
+
+  __attribute__ ((__dllimport__)) FILE *__cdecl _fdopen(int _FileHandle,const char *_Mode);
+
+  int __cdecl feof(FILE *_File);
+  int __cdecl ferror(FILE *_File);
+  int __cdecl fflush(FILE *_File);
+  int __cdecl fgetc(FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _fgetchar(void);
+  int __cdecl fgetpos(FILE * __restrict__ _File ,fpos_t * __restrict__ _Pos);
+  int __cdecl fgetpos64(FILE * __restrict__ _File ,fpos_t * __restrict__ _Pos);
+  char *__cdecl fgets(char * __restrict__ _Buf,int _MaxCount,FILE * __restrict__ _File);
+  __attribute__ ((__dllimport__)) int __cdecl _fileno(FILE *_File);
+
+
+
+  __attribute__ ((__dllimport__)) char *__cdecl _tempnam(const char *_DirName,const char *_FilePrefix);
+  __attribute__ ((__dllimport__)) int __cdecl _flushall(void);
+  FILE *__cdecl fopen(const char * __restrict__ _Filename,const char * __restrict__ _Mode) ;
+  FILE *fopen64(const char * __restrict__ filename,const char * __restrict__ mode);
+  int __cdecl fputc(int _Ch,FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _fputchar(int _Ch);
+  int __cdecl fputs(const char * __restrict__ _Str,FILE * __restrict__ _File);
+  size_t __cdecl fread(void * __restrict__ _DstBuf,size_t _ElementSize,size_t _Count,FILE * __restrict__ _File);
+  FILE *__cdecl freopen(const char * __restrict__ _Filename,const char * __restrict__ _Mode,FILE * __restrict__ _File) ;
+  int __cdecl fsetpos(FILE *_File,const fpos_t *_Pos);
+  int __cdecl fsetpos64(FILE *_File,const fpos_t *_Pos);
+  int __cdecl fseek(FILE *_File,long _Offset,int _Origin);
+  long __cdecl ftell(FILE *_File);
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _fseeki64(FILE *_File,long long _Offset,int _Origin);
+  __attribute__ ((__dllimport__)) long long __cdecl _ftelli64(FILE *_File);
+# 684 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  int fseeko64(FILE* stream, _off64_t offset, int whence);
+  int fseeko(FILE* stream, _off_t offset, int whence);
+
+  _off_t ftello(FILE * stream);
+  _off64_t ftello64(FILE * stream);
+# 705 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  size_t __cdecl fwrite(const void * __restrict__ _Str,size_t _Size,size_t _Count,FILE * __restrict__ _File);
+  int __cdecl getc(FILE *_File);
+  int __cdecl getchar(void);
+  __attribute__ ((__dllimport__)) int __cdecl _getmaxstdio(void);
+  char *__cdecl gets(char *_Buffer) ;
+  int __cdecl _getw(FILE *_File);
+
+
+  void __cdecl perror(const char *_ErrMsg);
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _pclose(FILE *_File);
+  __attribute__ ((__dllimport__)) FILE *__cdecl _popen(const char *_Command,const char *_Mode);
+
+
+
+
+
+  int __cdecl putc(int _Ch,FILE *_File);
+  int __cdecl putchar(int _Ch);
+  int __cdecl puts(const char *_Str);
+  __attribute__ ((__dllimport__)) int __cdecl _putw(int _Word,FILE *_File);
+
+
+  int __cdecl remove(const char *_Filename);
+  int __cdecl rename(const char *_OldFilename,const char *_NewFilename);
+  __attribute__ ((__dllimport__)) int __cdecl _unlink(const char *_Filename);
+
+  int __cdecl unlink(const char *_Filename) ;
+
+
+  void __cdecl rewind(FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _rmtmp(void);
+  void __cdecl setbuf(FILE * __restrict__ _File,char * __restrict__ _Buffer) ;
+  __attribute__ ((__dllimport__)) int __cdecl _setmaxstdio(int _Max);
+  __attribute__ ((__dllimport__)) unsigned int __cdecl _set_output_format(unsigned int _Format);
+  __attribute__ ((__dllimport__)) unsigned int __cdecl _get_output_format(void);
+  int __cdecl setvbuf(FILE * __restrict__ _File,char * __restrict__ _Buf,int _Mode,size_t _Size);
+# 765 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__ ((__dllimport__)) int __cdecl _scprintf(const char * __restrict__ _Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snscanf(const char * __restrict__ _Src,size_t _MaxCount,const char * __restrict__ _Format,...) ;
+
+  FILE *__cdecl tmpfile(void) ;
+  char *__cdecl tmpnam(char *_Buffer);
+  int __cdecl ungetc(int _Ch,FILE *_File);
+# 787 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__((__format__ (ms_printf, 3, 4))) __attribute__ ((__nonnull__ (3)))
+  __attribute__ ((__dllimport__)) int __cdecl _snprintf(char * __restrict__ _Dest,size_t _Count,const char * __restrict__ _Format,...) ;
+  __attribute__((__format__ (ms_printf, 3, 0))) __attribute__ ((__nonnull__ (3)))
+  __attribute__ ((__dllimport__)) int __cdecl _vsnprintf(char * __restrict__ _Dest,size_t _Count,const char * __restrict__ _Format,va_list _Args) ;
+# 854 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wshadow"
+
+
+
+
+
+
+  __attribute__((__format__ (ms_printf, 3, 0))) __attribute__ ((__nonnull__ (3)))
+  int __cdecl __ms_vsnprintf(char * __restrict__ d,size_t n,const char * __restrict__ format,va_list arg)
+                                                                         ;
+
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__((__format__ (ms_printf, 3, 0))) __attribute__ ((__nonnull__ (3)))
+  int vsnprintf (char * __restrict__ __stream, size_t __n, const char * __restrict__ __format, va_list __local_argv)
+  {
+
+
+
+    return __ms_vsnprintf (__stream, __n, __format, __local_argv);
+  }
+
+  __attribute__((__format__ (ms_printf, 3, 4))) __attribute__ ((__nonnull__ (3)))
+  int __cdecl __ms_snprintf(char * __restrict__ s, size_t n, const char * __restrict__ format, ...);
+# 892 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+static __attribute__ ((__unused__)) __inline__ __cdecl
+__attribute__((__format__ (ms_printf, 3, 4))) __attribute__ ((__nonnull__ (3)))
+int snprintf (char * __restrict__ __stream, size_t __n, const char * __restrict__ __format, ...)
+{
+  int __retval;
+  __builtin_va_list __local_argv; __builtin_va_start( __local_argv, __format );
+  __retval = __ms_vsnprintf (__stream, __n, __format, __local_argv);
+  __builtin_va_end( __local_argv );
+  return __retval;
+}
+# 947 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+#pragma GCC diagnostic pop
+
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _vscprintf(const char * __restrict__ _Format,va_list _ArgList);
+
+  __attribute__ ((__dllimport__)) int __cdecl _set_printf_count_output(int _Value);
+  __attribute__ ((__dllimport__)) int __cdecl _get_printf_count_output(void);
+
+
+
+
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_swscanf(const wchar_t * __restrict__ _Src,const wchar_t * __restrict__ _Format,...);
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vswscanf (const wchar_t * __restrict__ _Str,const wchar_t * __restrict__ Format,va_list argp);
+                                                     __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_wscanf(const wchar_t * __restrict__ _Format,...);
+                                                     __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_vwscanf(const wchar_t * __restrict__ Format, va_list argp);
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_fwscanf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,...);
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vfwscanf (FILE * __restrict__ fp, const wchar_t * __restrict__ Format,va_list argp);
+
+                                                      __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_fwprintf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,...);
+                                                      __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_wprintf(const wchar_t * __restrict__ _Format,...);
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vfwprintf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,va_list _ArgList);
+                                                     __attribute__ ((__nonnull__ (1)))
+  int __cdecl __mingw_vwprintf(const wchar_t * __restrict__ _Format,va_list _ArgList);
+                                                      __attribute__ ((__nonnull__ (3)))
+  int __cdecl __mingw_snwprintf (wchar_t * __restrict__ s, size_t n, const wchar_t * __restrict__ format, ...);
+                                                      __attribute__ ((__nonnull__ (3)))
+  int __cdecl __mingw_vsnwprintf (wchar_t * __restrict__ , size_t, const wchar_t * __restrict__ , va_list);
+                                                      __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_swprintf(wchar_t * __restrict__ , const wchar_t * __restrict__ , ...);
+                                                      __attribute__ ((__nonnull__ (2)))
+  int __cdecl __mingw_vswprintf(wchar_t * __restrict__ , const wchar_t * __restrict__ ,va_list);
+
+                                                    __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_swscanf(const wchar_t * __restrict__ _Src,const wchar_t * __restrict__ _Format,...);
+                                                    __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_wscanf(const wchar_t * __restrict__ _Format,...);
+                                                    __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_fwscanf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,...);
+
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_fwprintf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,...);
+                                                     __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_wprintf(const wchar_t * __restrict__ _Format,...);
+                                                    __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_vfwprintf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,va_list _ArgList);
+                                                    __attribute__ ((__nonnull__ (1)))
+  int __cdecl __ms_vwprintf(const wchar_t * __restrict__ _Format,va_list _ArgList);
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_swprintf(wchar_t * __restrict__ , const wchar_t * __restrict__ , ...);
+                                                     __attribute__ ((__nonnull__ (2)))
+  int __cdecl __ms_vswprintf(wchar_t * __restrict__ , const wchar_t * __restrict__ ,va_list);
+# 1239 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  int __cdecl fwscanf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,...) ;
+  int __cdecl swscanf(const wchar_t * __restrict__ _Src,const wchar_t * __restrict__ _Format,...) ;
+  int __cdecl wscanf(const wchar_t * __restrict__ _Format,...) ;
+
+  int __cdecl __ms_vwscanf (const wchar_t * __restrict__ , va_list);
+  int __cdecl __ms_vfwscanf (FILE * __restrict__ ,const wchar_t * __restrict__ ,va_list);
+  int __cdecl __ms_vswscanf (const wchar_t * __restrict__ ,const wchar_t * __restrict__ ,va_list);
+
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__ ((__nonnull__ (2)))
+  int vfwscanf (FILE *__stream, const wchar_t *__format, __builtin_va_list __local_argv)
+  {
+    return __ms_vfwscanf (__stream, __format, __local_argv);
+  }
+
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__ ((__nonnull__ (2)))
+  int vswscanf (const wchar_t * __restrict__ __source, const wchar_t * __restrict__ __format, __builtin_va_list __local_argv)
+  {
+    return __ms_vswscanf( __source, __format, __local_argv );
+  }
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  __attribute__ ((__nonnull__ (1)))
+  int vwscanf(const wchar_t *__format, __builtin_va_list __local_argv)
+  {
+    return __ms_vwscanf (__format, __local_argv);
+  }
+
+
+
+  int __cdecl fwprintf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,...);
+  int __cdecl wprintf(const wchar_t * __restrict__ _Format,...);
+  int __cdecl vfwprintf(FILE * __restrict__ _File,const wchar_t * __restrict__ _Format,va_list _ArgList);
+  int __cdecl vwprintf(const wchar_t * __restrict__ _Format,va_list _ArgList);
+# 1283 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__ ((__dllimport__)) FILE *__cdecl _wfsopen(const wchar_t *_Filename,const wchar_t *_Mode,int _ShFlag);
+
+
+  wint_t __cdecl fgetwc(FILE *_File);
+  __attribute__ ((__dllimport__)) wint_t __cdecl _fgetwchar(void);
+  wint_t __cdecl fputwc(wchar_t _Ch,FILE *_File);
+  __attribute__ ((__dllimport__)) wint_t __cdecl _fputwchar(wchar_t _Ch);
+  wint_t __cdecl getwc(FILE *_File);
+  wint_t __cdecl getwchar(void);
+  wint_t __cdecl putwc(wchar_t _Ch,FILE *_File);
+  wint_t __cdecl putwchar(wchar_t _Ch);
+  wint_t __cdecl ungetwc(wint_t _Ch,FILE *_File);
+  wchar_t *__cdecl fgetws(wchar_t * __restrict__ _Dst,int _SizeInWords,FILE * __restrict__ _File);
+  int __cdecl fputws(const wchar_t * __restrict__ _Str,FILE * __restrict__ _File);
+  __attribute__ ((__dllimport__)) wchar_t *__cdecl _getws(wchar_t *_String) ;
+  __attribute__ ((__dllimport__)) int __cdecl _putws(const wchar_t *_Str);
+# 1365 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__ ((__dllimport__)) int __cdecl _scwprintf(const wchar_t * __restrict__ _Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _swprintf_c(wchar_t * __restrict__ _DstBuf,size_t _SizeInWords,const wchar_t * __restrict__ _Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vswprintf_c(wchar_t * __restrict__ _DstBuf,size_t _SizeInWords,const wchar_t * __restrict__ _Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _snwprintf(wchar_t * __restrict__ _Dest,size_t _Count,const wchar_t * __restrict__ _Format,...) ;
+  __attribute__ ((__dllimport__)) int __cdecl _vsnwprintf(wchar_t * __restrict__ _Dest,size_t _Count,const wchar_t * __restrict__ _Format,va_list _Args) ;
+  __attribute__ ((__dllimport__)) int __cdecl _vscwprintf(const wchar_t * __restrict__ _Format,va_list _ArgList);
+# 1379 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  int __cdecl __ms_snwprintf (wchar_t * __restrict__ s, size_t n, const wchar_t * __restrict__ format, ...);
+  int __cdecl __ms_vsnwprintf (wchar_t * __restrict__ , size_t, const wchar_t * __restrict__ , va_list);
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  int snwprintf (wchar_t * __restrict__ s, size_t n, const wchar_t * __restrict__ format, ...)
+  {
+    int r;
+    va_list argp;
+    __builtin_va_start (argp, format);
+    r = _vsnwprintf (s, n, format, argp);
+    __builtin_va_end (argp);
+    return r;
+  }
+  static __attribute__ ((__unused__)) __inline__ __cdecl
+  int __cdecl vsnwprintf (wchar_t * __restrict__ s, size_t n, const wchar_t * __restrict__ format, va_list arg)
+  {
+    return _vsnwprintf(s,n,format,arg);
+  }
+
+
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _swprintf(wchar_t * __restrict__ _Dest,const wchar_t * __restrict__ _Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vswprintf(wchar_t * __restrict__ _Dest,const wchar_t * __restrict__ _Format,va_list _Args);
+
+
+
+# 1 "/usr/x86_64-w64-mingw32/include/swprintf.inl" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/swprintf.inl" 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/vadefs.h" 1 3
+# 11 "/usr/x86_64-w64-mingw32/include/swprintf.inl" 2 3
+# 25 "/usr/x86_64-w64-mingw32/include/swprintf.inl" 3
+static __attribute__ ((__unused__)) __inline__ __cdecl
+                                                      __attribute__ ((__nonnull__ (3)))
+int vswprintf (wchar_t *__stream, size_t __count, const wchar_t *__format, __builtin_va_list __local_argv)
+{
+  return vsnwprintf( __stream, __count, __format, __local_argv );
+}
+
+static __attribute__ ((__unused__)) __inline__ __cdecl
+                                                      __attribute__ ((__nonnull__ (3)))
+int swprintf (wchar_t *__stream, size_t __count, const wchar_t *__format, ...)
+{
+  int __retval;
+  __builtin_va_list __local_argv;
+
+  __builtin_va_start( __local_argv, __format );
+  __retval = vswprintf( __stream, __count, __format, __local_argv );
+  __builtin_va_end( __local_argv );
+  return __retval;
+}
+# 1407 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
+# 1416 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__ ((__dllimport__)) wchar_t *__cdecl _wtempnam(const wchar_t *_Directory,const wchar_t *_FilePrefix);
+  __attribute__ ((__dllimport__)) int __cdecl _snwscanf(const wchar_t * __restrict__ _Src,size_t _MaxCount,const wchar_t * __restrict__ _Format,...);
+  __attribute__ ((__dllimport__)) FILE *__cdecl _wfdopen(int _FileHandle ,const wchar_t *_Mode);
+  __attribute__ ((__dllimport__)) FILE *__cdecl _wfopen(const wchar_t * __restrict__ _Filename,const wchar_t *__restrict__ _Mode) ;
+  __attribute__ ((__dllimport__)) FILE *__cdecl _wfreopen(const wchar_t * __restrict__ _Filename,const wchar_t * __restrict__ _Mode,FILE * __restrict__ _OldFile) ;
+
+
+
+  __attribute__ ((__dllimport__)) void __cdecl _wperror(const wchar_t *_ErrMsg);
+
+  __attribute__ ((__dllimport__)) FILE *__cdecl _wpopen(const wchar_t *_Command,const wchar_t *_Mode);
+
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _wremove(const wchar_t *_Filename);
+  __attribute__ ((__dllimport__)) wchar_t *__cdecl _wtmpnam(wchar_t *_Buffer);
+  __attribute__ ((__dllimport__)) wint_t __cdecl _fgetwc_nolock(FILE *_File);
+  __attribute__ ((__dllimport__)) wint_t __cdecl _fputwc_nolock(wchar_t _Ch,FILE *_File);
+  __attribute__ ((__dllimport__)) wint_t __cdecl _ungetwc_nolock(wint_t _Ch,FILE *_File);
+# 1472 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__ ((__dllimport__)) void __cdecl _lock_file(FILE *_File);
+  __attribute__ ((__dllimport__)) void __cdecl _unlock_file(FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _fclose_nolock(FILE *_File);
+  __attribute__ ((__dllimport__)) int __cdecl _fflush_nolock(FILE *_File);
+  __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock(void * __restrict__ _DstBuf,size_t _ElementSize,size_t _Count,FILE * __restrict__ _File);
+  __attribute__ ((__dllimport__)) int __cdecl _fseek_nolock(FILE *_File,long _Offset,int _Origin);
+  __attribute__ ((__dllimport__)) long __cdecl _ftell_nolock(FILE *_File);
+  __extension__ __attribute__ ((__dllimport__)) int __cdecl _fseeki64_nolock(FILE *_File,long long _Offset,int _Origin);
+  __extension__ __attribute__ ((__dllimport__)) long long __cdecl _ftelli64_nolock(FILE *_File);
+  __attribute__ ((__dllimport__)) size_t __cdecl _fwrite_nolock(const void * __restrict__ _DstBuf,size_t _Size,size_t _Count,FILE * __restrict__ _File);
+  __attribute__ ((__dllimport__)) int __cdecl _ungetc_nolock(int _Ch,FILE *_File);
+
+
+
+
+
+  char *__cdecl tempnam(const char *_Directory,const char *_FilePrefix) ;
+  int __cdecl fcloseall(void) ;
+  FILE *__cdecl fdopen(int _FileHandle,const char *_Format) ;
+  int __cdecl fgetchar(void) ;
+  int __cdecl fileno(FILE *_File) ;
+  int __cdecl flushall(void) ;
+  int __cdecl fputchar(int _Ch) ;
+  int __cdecl getw(FILE *_File) ;
+  int __cdecl putw(int _Ch,FILE *_File) ;
+  int __cdecl rmtmp(void) ;
+# 1514 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+int __cdecl __mingw_str_wide_utf8 (const wchar_t * const wptr, char **mbptr, size_t * buflen);
+# 1528 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+int __cdecl __mingw_str_utf8_wide (const char *const mbptr, wchar_t ** wptr, size_t * buflen);
+# 1537 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+void __cdecl __mingw_str_free(void *ptr);
+
+
+
+
+
+
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnl(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnle(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnlp(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnlpe(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnv(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnve(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnvp(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnvpe(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
+# 1568 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnv(int _Mode,const char *_Filename,const char *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnve(int _Mode,const char *_Filename,const char *const *_ArgList,const char *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnvp(int _Mode,const char *_Filename,const char *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnvpe(int _Mode,const char *_Filename,const char *const *_ArgList,const char *const *_Env);
+
+
+
+
+
+
+
+#pragma pack(pop)
+
+# 1 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 1 3
+
+
+
+
+
+
+
+
+# 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 2 3
+# 29 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 3
+  __attribute__ ((__dllimport__)) errno_t __cdecl clearerr_s(FILE *_File);
+
+  size_t __cdecl fread_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
+# 494 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 3
+  int __cdecl fprintf_s(FILE *_File,const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _fscanf_s_l(FILE *_File,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl fscanf_s(FILE *_File, const char *_Format, ...);
+  int __cdecl printf_s(const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _scanf_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _scanf_s_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl scanf_s(const char *_Format, ...);
+  __attribute__ ((__dllimport__)) int __cdecl _snprintf_c(char *_DstBuf,size_t _MaxCount,const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsnprintf_c(char *_DstBuf,size_t _MaxCount,const char *_Format,va_list _ArgList);
+
+  __attribute__ ((__dllimport__)) int __cdecl _fscanf_l(FILE *_File,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _sscanf_l(const char *_Src,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _sscanf_s_l(const char *_Src,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl sscanf_s(const char *_Src,const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snscanf_s(const char *_Src,size_t _MaxCount,const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snscanf_l(const char *_Src,size_t _MaxCount,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snscanf_s_l(const char *_Src,size_t _MaxCount,const char *_Format,_locale_t _Locale,...);
+  int __cdecl vfprintf_s(FILE *_File,const char *_Format,va_list _ArgList);
+  int __cdecl vprintf_s(const char *_Format,va_list _ArgList);
+
+  int __cdecl vsnprintf_s(char *_DstBuf,size_t _DstSize,size_t _MaxCount,const char *_Format,va_list _ArgList);
+
+  __attribute__ ((__dllimport__)) int __cdecl _vsnprintf_s(char *_DstBuf,size_t _DstSize,size_t _MaxCount,const char *_Format,va_list _ArgList);
+
+  __declspec(dllimport) int __cdecl vsprintf_s(char *_DstBuf,size_t _Size,const char *_Format,va_list _ArgList);
+
+  __declspec(dllimport) int __cdecl sprintf_s(char *_DstBuf,size_t _DstSize,const char *_Format,...);
+
+  __attribute__ ((__dllimport__)) int __cdecl _snprintf_s(char *_DstBuf,size_t _DstSize,size_t _MaxCount,const char *_Format,...);
+
+  __attribute__ ((__dllimport__)) int __cdecl _fprintf_p(FILE *_File,const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _printf_p(const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _sprintf_p(char *_Dst,size_t _MaxCount,const char *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vfprintf_p(FILE *_File,const char *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vprintf_p(const char *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vsprintf_p(char *_Dst,size_t _MaxCount,const char *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _scprintf_p(const char *_Format,...);
+  __declspec(dllimport) int __cdecl _vscprintf_p(const char *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _printf_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _printf_p_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vprintf_l(const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vprintf_p_l(const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _fprintf_l(FILE *_File,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _fprintf_p_l(FILE *_File,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vfprintf_l(FILE *_File,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vfprintf_p_l(FILE *_File,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _sprintf_l(char *_DstBuf,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _sprintf_p_l(char *_DstBuf,size_t _MaxCount,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsprintf_l(char *_DstBuf,const char *_Format,_locale_t,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vsprintf_p_l(char *_DstBuf,size_t _MaxCount,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _scprintf_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _scprintf_p_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vscprintf_l(const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vscprintf_p_l(const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _printf_s_l(const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vprintf_s_l(const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _fprintf_s_l(FILE *_File,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vfprintf_s_l(FILE *_File,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _sprintf_s_l(char *_DstBuf,size_t _DstSize,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsprintf_s_l(char *_DstBuf,size_t _DstSize,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _snprintf_s_l(char *_DstBuf,size_t _DstSize,size_t _MaxCount,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsnprintf_s_l(char *_DstBuf,size_t _DstSize,size_t _MaxCount,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _snprintf_l(char *_DstBuf,size_t _MaxCount,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snprintf_c_l(char *_DstBuf,size_t _MaxCount,const char *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsnprintf_l(char *_DstBuf,size_t _MaxCount,const char *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vsnprintf_c_l(char *_DstBuf,size_t _MaxCount,const char *,_locale_t _Locale,va_list _ArgList);
+# 568 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 3
+  __attribute__ ((__dllimport__)) errno_t __cdecl fopen_s(FILE **_File,const char *_Filename,const char *_Mode);
+  __attribute__ ((__dllimport__)) errno_t __cdecl freopen_s(FILE** _File, const char *_Filename, const char *_Mode, FILE *_Stream);
+
+  __attribute__ ((__dllimport__)) char* __cdecl gets_s(char*,rsize_t);
+
+
+  __attribute__ ((__dllimport__)) errno_t __cdecl tmpnam_s(char*,rsize_t);
+
+
+
+
+
+  __attribute__ ((__dllimport__)) wchar_t *__cdecl _getws_s(wchar_t *_Str,size_t _SizeInWords);
+# 786 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 3
+  int __cdecl fwprintf_s(FILE *_File,const wchar_t *_Format,...);
+  int __cdecl wprintf_s(const wchar_t *_Format,...);
+  int __cdecl vfwprintf_s(FILE *_File,const wchar_t *_Format,va_list _ArgList);
+  int __cdecl vwprintf_s(const wchar_t *_Format,va_list _ArgList);
+
+  int __cdecl vswprintf_s(wchar_t *_Dst,size_t _SizeInWords,const wchar_t *_Format,va_list _ArgList);
+
+  int __cdecl swprintf_s(wchar_t *_Dst,size_t _SizeInWords,const wchar_t *_Format,...);
+
+  __attribute__ ((__dllimport__)) int __cdecl _vsnwprintf_s(wchar_t *_DstBuf,size_t _DstSizeInWords,size_t _MaxCount,const wchar_t *_Format,va_list _ArgList);
+
+  __attribute__ ((__dllimport__)) int __cdecl _snwprintf_s(wchar_t *_DstBuf,size_t _DstSizeInWords,size_t _MaxCount,const wchar_t *_Format,...);
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _wprintf_s_l(const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vwprintf_s_l(const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _fwprintf_s_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vfwprintf_s_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _swprintf_s_l(wchar_t *_DstBuf,size_t _DstSize,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vswprintf_s_l(wchar_t *_DstBuf,size_t _DstSize,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _snwprintf_s_l(wchar_t *_DstBuf,size_t _DstSize,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsnwprintf_s_l(wchar_t *_DstBuf,size_t _DstSize,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _fwscanf_s_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl fwscanf_s(FILE *_File, const wchar_t *_Format, ...);
+  __attribute__ ((__dllimport__)) int __cdecl _swscanf_s_l(const wchar_t *_Src,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl swscanf_s(const wchar_t *_Src,const wchar_t *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snwscanf_s(const wchar_t *_Src,size_t _MaxCount,const wchar_t *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snwscanf_s_l(const wchar_t *_Src,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _wscanf_s_l(const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl wscanf_s(const wchar_t *_Format, ...);
+
+
+
+
+
+
+
+  __attribute__ ((__dllimport__)) errno_t __cdecl _wfopen_s(FILE **_File,const wchar_t *_Filename,const wchar_t *_Mode);
+  __attribute__ ((__dllimport__)) errno_t __cdecl _wfreopen_s(FILE **_File,const wchar_t *_Filename,const wchar_t *_Mode,FILE *_OldFile);
+
+  __attribute__ ((__dllimport__)) errno_t __cdecl _wtmpnam_s(wchar_t *_DstBuf,size_t _SizeInWords);
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl _fwprintf_p(FILE *_File,const wchar_t *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _wprintf_p(const wchar_t *_Format,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vfwprintf_p(FILE *_File,const wchar_t *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vwprintf_p(const wchar_t *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _swprintf_p(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,...);
+  __declspec(dllimport) int __cdecl _vswprintf_p(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _scwprintf_p(const wchar_t *_Format,...);
+  __declspec(dllimport) int __cdecl _vscwprintf_p(const wchar_t *_Format,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _wprintf_l(const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _wprintf_p_l(const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vwprintf_l(const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vwprintf_p_l(const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _fwprintf_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _fwprintf_p_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vfwprintf_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vfwprintf_p_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _swprintf_c_l(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _swprintf_p_l(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vswprintf_c_l(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _vswprintf_p_l(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _scwprintf_l(const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _scwprintf_p_l(const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vscwprintf_p_l(const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _snwprintf_l(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _vsnwprintf_l(wchar_t *_DstBuf,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl __swprintf_l(wchar_t *_Dest,const wchar_t *_Format,_locale_t _Plocinfo,...);
+  __attribute__ ((__dllimport__)) int __cdecl __vswprintf_l(wchar_t *_Dest,const wchar_t *_Format,_locale_t _Plocinfo,va_list _Args);
+  __attribute__ ((__dllimport__)) int __cdecl _vscwprintf_l(const wchar_t *_Format,_locale_t _Locale,va_list _ArgList);
+  __attribute__ ((__dllimport__)) int __cdecl _fwscanf_l(FILE *_File,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _swscanf_l(const wchar_t *_Src,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _snwscanf_l(const wchar_t *_Src,size_t _MaxCount,const wchar_t *_Format,_locale_t _Locale,...);
+  __attribute__ ((__dllimport__)) int __cdecl _wscanf_l(const wchar_t *_Format,_locale_t _Locale,...);
+
+
+
+
+
+  __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
+# 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
+# 7 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
+# 20 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c"
 extern f32 Port_atan2f(f32 y, f32 x);
 extern f32 Port_sinf(f32 x);
 extern f32 Port_cosf(f32 x);
@@ -401,7 +1338,7 @@ typedef struct BtlClashProgress {
                s32 unk3C;
 } BtlClashProgress;
 extern BtlClashProgress * __ptr32 __uptr gProgress;
-# 75 "/src/src/battle/btl_char_flag_clash.c"
+# 79 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c"
 extern s32 BtlChar_GetCount(void);
 extern s32 Port_IsEnemy(s32 a, s32 b);
 extern void Port_TargetHit(s32 attacker, s32 victim);
@@ -724,7 +1661,7 @@ static int MCP_Point(ModClashPace*s,int frame,int beam,int level){
  if(now<s->next)return 0;s->next+=30;if(s->next<=now)s->next=now+30;
  return 1;
 }
-# 386 "/src/src/battle/btl_char_flag_clash.c" 2
+# 390 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c" 2
 static ModClashPace sCpuClashPace[16][2];
 void Port_ClashCpuReset(int actor,int score,int beam){if(actor>=0&&actor<16)MCP_Begin(&sCpuClashPace[actor][!!beam],score);}
 int Port_ClashCpuPoint(int actor,int frame,int beam){
@@ -758,7 +1695,7 @@ s32 BtlClash_UpdateA(s32 state) {
         c->lead = 0;
         state++;
 
-        port_beam_audio_begin(chr0->player);
+        {extern int DFClashResult(int,int,int,int);DFClashResult(chr0->player,chr1->player,0,1);}port_beam_audio_begin(chr0->player);
         if(chr0->player>=2){extern void StreamSe_PlayDefault(s32,s32);StreamSe_PlayDefault(0,0x8D30);}
         else
 
@@ -791,14 +1728,14 @@ s32 BtlClash_UpdateA(s32 state) {
             }
         }
         c->timer++;
-        if (c->timer >= 0x6A*port_clash_scale(1)) {
+        extern int DFLength30(int,int);if (c->timer >= DFLength30(chr0->player,chr1->player)+0x6A*(DFLength30(chr0->player,chr1->player)?1:port_clash_scale(1))) {
             c->timer = 0;
             state++;
         }
         break;
     case 3:
         if (c->timer == 0) {
-            if (c->lead == 0) {
+            {extern int DFClashResult(int,int,int,int);c->lead=DFClashResult(chr0->player,chr1->player,c->lead,3);}if (c->lead == 0) {
                 c->lead = BtlChar_FrameMod(2) ? 1 : -1;
             }
             if (c->lead > 0) {
@@ -854,10 +1791,17 @@ s32 BtlClash_UpdateA(s32 state) {
             loserCls = BtlAct_GetCurrentClass(loser);
             BtlChar_SetHeldFlag(winner, 0xC1);
             BtlChar_SetHeldFlag(winner, 0xC3);
-            extern int Port_PowerArmorProtectsFinish(int,int);
-            BtlChar_SetHeldFlag(loser,Port_PowerArmorProtectsFinish(winner->player,loser->player)?0xC3:0xC2);
-            if (BtlSuper_IsThrow(winner, cls)) {
-                ({ __auto_type __r2l37 = (BtlSuper_GetFlags(winner, cls)); __auto_type __r2l38 = (cls); __auto_type __r2l39 = (loser); __auto_type __r2l40 = (winner); BtlColl_StartThrow(__r2l40, __r2l39, __r2l38, __r2l37); });
+
+            {
+                extern int Port_PowerArmorProtectsFinish(int, int),burst706(void);
+
+                ({ __auto_type __r2l37 = (burst706()>=0||Port_PowerArmorProtectsFinish(winner->player, loser->player) ? 0xC3 : 0xC2); __auto_type __r2l38 = (loser); BtlChar_SetHeldFlag(__r2l38, __r2l37); });
+            }
+
+
+
+            extern int DFSoloClash(int,int);if(!DFSoloClash(winner->player,loser->player)&&BtlSuper_IsThrow(winner, cls)){
+                ({ __auto_type __r2l39 = (BtlSuper_GetFlags(winner, cls)); __auto_type __r2l40 = (cls); __auto_type __r2l41 = (loser); __auto_type __r2l42 = (winner); BtlColl_StartThrow(__r2l42, __r2l41, __r2l40, __r2l39); });
 
                 {extern void Port_AssistClashThrow(int,int);Port_AssistClashThrow(winner->player,loser->player);}
 
@@ -865,7 +1809,7 @@ s32 BtlClash_UpdateA(s32 state) {
                 EftStruggle_End(winner->objId);
             } else {
                 damage = BtlSuper_GetDamage(winner, cls, 0, 1);
-                damage = ({ __auto_type __r2l41 = (BtlSuper_GetDamage(loser, loserCls, 0, 1)/2); __auto_type __r2l42 = (damage); MD_Add(__r2l42, __r2l41); });
+                damage = ({ __auto_type __r2l43 = (BtlSuper_GetDamage(loser, loserCls, 0, 1)/2); __auto_type __r2l44 = (damage); MD_Add(__r2l44, __r2l43); });
                 switch (cls) {
                 case 2:
                     flags = 0x800000;
@@ -880,7 +1824,7 @@ s32 BtlClash_UpdateA(s32 state) {
 
                 {extern int Port_AssistBeamClashDamage(int,int);damage=Port_AssistBeamClashDamage(winner->player,damage);}
 
-                BtlMember_Damage(loser, damage, flags);
+                Port_CombatDamageFrom(loser, damage, flags, winner->player);
 
 
 
@@ -909,7 +1853,7 @@ s32 BtlClash_UpdateA(s32 state) {
         state = 0;
         break;
     }
-    c->bias = BtlClash_CalcBias(c->lead);
+    {extern int DFLength30(int,int);extern int DF31lead(int);if(state==2&&DFLength30(chr0->player,chr1->player))c->lead=DF31lead(chr0->player);}c->bias = BtlClash_CalcBias(c->lead);
     BtlCharApi_GetNodePos(gPortClash[0], 0x11, &a);
     BtlCharApi_GetNodePos(gPortClash[1], 0x11, &b);
     Vec4_Lerp(&c->mid, &b, &a, c->bias * 0x800000p-24f + 0x800000p-24f);
@@ -976,7 +1920,30 @@ s32 BtlClash_UpdateB(s32 state) {
             Port_ClashPairLog("blows decided", gPortClash[0], gPortClash[1], chr0->clashCountB, chr1->clashCountB, winner->player);
 
         }
+
+        else {
+            ({ __auto_type __r2l45 = (BtlChar_Get(gPortClash[c->winner])); BtlChar_SetFlag(__r2l45, 0xBF); });
+            ({ __auto_type __r2l46 = (BtlChar_Get(gPortClash[!c->winner])); BtlChar_SetFlag(__r2l46, 0xC0); });
+        }
+
         c->timer++;
+
+        if (c->timer >= 180) {
+            extern void BtlAct_Request(BtlFlagChr *chr, s32 action);
+            extern void Port_AssistRushLaunch(s32);
+            BtlFlagChr * __ptr32 __uptr w = BtlChar_Get(gPortClash[c->winner]);
+            BtlFlagChr * __ptr32 __uptr l = BtlChar_Get(gPortClash[!c->winner]);
+            if (BtlAct_GetCurrent(w) == 0xFA) {
+                BtlAct_Request(w, 0xB);
+            }
+            if (BtlAct_GetCurrent(l) == 0xFA) {
+                Port_AssistRushLaunch(l->player);
+                BtlAct_Request(l, 0xD5);
+            }
+            ChrCam_EndCut(chr0);
+            state = 0;
+        } else
+
         if (!BtlClash_BothInActionFA()) {
             state = 0;
         }
@@ -994,8 +1961,14 @@ s32 BtlClash_UpdateC(s32 state) {
     BtlFlagChr * __ptr32 __uptr winner;
     BtlFlagChr * __ptr32 __uptr loser;
 
+    static s32 sPortClashCWait, sPortClashCWin, sPortClashCLose;
+
+
     switch (state) {
     case 9:
+
+        sPortClashCWait = 0;
+
         c->count = 0;
         c->path = (BtlChar_Rand() >> 2) % (u32)(BtlStage_GetPathCount() - 1) + 1;
         c->hold = (BtlChar_Rand() >> 2) % 10 < 7 ? 2 : 1;
@@ -1019,14 +1992,23 @@ s32 BtlClash_UpdateC(s32 state) {
             BtlClash_SetPathCut(c->path);
         }
         if (BtlChar_TestFlag(chr0, 0xC4) && BtlChar_TestFlag(chr1, 0xC4)) {
+
+            sPortClashCWait = 0;
+
             if (chr0->unkE58 >= 0) {
                 BtlAct_CountAndMarkOpponent(chr0);
             } else {
                 BtlAct_CountAndMarkOpponent(chr1);
             }
             c->count++;
-            if (c->count >= 7*port_clash_scale(0) && chr0->clashCountB != chr1->clashCountB) {
+            if (c->count >= 7*port_clash_scale(0) && (chr0->clashCountB != chr1->clashCountB || c->count >= 12*port_clash_scale(0))) {
                 if (port_clash_count(chr1,chr1->clashCountB,0) < port_clash_count(chr0,chr0->clashCountB,0)) {
+                    winner = chr0;
+                    loser = chr1;
+                } else if (port_clash_count(chr0,chr0->clashCountB,0) < port_clash_count(chr1,chr1->clashCountB,0)) {
+                    winner = chr1;
+                    loser = chr0;
+                } else if (BtlChar_FrameMod(2) == 0) {
                     winner = chr0;
                     loser = chr1;
                 } else {
@@ -1037,6 +2019,9 @@ s32 BtlClash_UpdateC(s32 state) {
                 state++;
                 BtlChar_SetFlag(loser, 0xC8);
 
+                sPortClashCWin = winner->player;
+                sPortClashCLose = loser->player;
+                sPortClashCWait = 0;
                 {extern void Port_AssistRushOutcome(int,int);Port_AssistRushOutcome(winner->player,loser->player);}
 
 
@@ -1075,6 +2060,14 @@ s32 BtlClash_UpdateC(s32 state) {
                 BtlChar_SetFlag(chr1, 0xC5);
             }
         }
+
+        sPortClashCWait++;
+        if (sPortClashCWait >= 300) {
+            state = 0;
+            BtlClash_EndActionFC(gPortClash[0]);
+            BtlClash_EndActionFC(gPortClash[1]);
+        } else
+
         if (!BtlClash_BothInActionFB() && !BtlClash_BothInActionFC()) {
             state = 0;
             BtlClash_EndActionFC(gPortClash[0]);
@@ -1082,13 +2075,227 @@ s32 BtlClash_UpdateC(s32 state) {
         }
         break;
     case 11:
-        if (!BtlClash_BothInActionFC()) {
-            state = 0;
+
+        {
+            extern s32 BtlAnim_GetId(BtlFlagChr *chr);
+            extern void BtlAct_Request(BtlFlagChr *chr, s32 action);
+            extern void Port_AssistRushLaunch(s32);
+            BtlFlagChr * __ptr32 __uptr w = BtlChar_Get(sPortClashCWin);
+            BtlFlagChr * __ptr32 __uptr l = BtlChar_Get(sPortClashCLose);
+            if (BtlAct_GetCurrent(w) == 0xFC && BtlAnim_GetId(w) != 0x175) {
+                BtlChar_SetFlag(w, 0xC7);
+            }
+            if (BtlAct_GetCurrent(l) == 0xFC && BtlAnim_GetId(l) != 0x176) {
+                BtlChar_SetFlag(l, 0xC8);
+            }
+            sPortClashCWait++;
+            if (sPortClashCWait >= 180) {
+                if (BtlAct_GetCurrent(w) == 0xFC) {
+                    BtlAct_Request(w, 0xB);
+                }
+                if (BtlAct_GetCurrent(l) == 0xFC) {
+                    Port_AssistRushLaunch(l->player);
+                    BtlAct_Request(l, 0xD5);
+                }
+                state = 0;
+            } else if (!BtlClash_BothInActionFC()) {
+                state = 0;
+            }
         }
+
+
+
+
+
         break;
     }
     return state;
 }
+# 855 "/tmp/bt3-af-1213-gt/src/battle/btl_char_flag_clash.c"
+extern void BtlAct_Request(BtlFlagChr *chr, s32 action);
+extern s32 BtlAct_GetRequested(BtlFlagChr *chr);
+extern void Port_AssistRushLaunch(s32);
+
+int Port_ClashActorBusy(int i) {
+    BtlFlagChr * __ptr32 __uptr chr;
+    s32 a;
+    s32 r;
+
+    if (gBtlChars == 0 || i < 0 || i >= BtlChar_GetCount()) {
+        return 0;
+    }
+    chr = BtlChar_Get(i);
+    if (chr == 0) {
+        return 0;
+    }
+    a = BtlAct_GetCurrent(chr);
+    r = BtlAct_GetRequested(chr);
+    if ((a >= 0xFA && a <= 0xFC) || (r >= 0xFA && r <= 0xFC) || BtlCharApi_IsInClashA(i)) {
+        return 1;
+    }
+    if (BtlChar_TestFlag(chr, 0x61) || BtlChar_TestFlag(chr, 0x62)) {
+        return 1;
+    }
+    return gBtlChars->clashState != 0 && (i == gPortClash[0] || i == gPortClash[1]);
+}
+
+
+static s32 sPortWdFrames[16];
+static s32 sPortWdStill[16];
+static s32 sPortWdOrphan[16];
+static s32 sPortWdCool[16];
+static s32 sPortWdAct[16], sPortWdCount[16], sPortWdFrame[16];
+static s32 sPortWdState[16], sPortWdExch[16];
+
+static s32 port_wd_clash_action(s32 a) {
+    return a >= 0xFA && a <= 0xFC;
+}
+
+static void port_wd_forget(s32 i) {
+    sPortWdFrames[i] = 0;
+    sPortWdStill[i] = 0;
+    sPortWdOrphan[i] = 0;
+}
+
+
+static void port_wd_release(s32 i, s32 d5) {
+    BtlFlagChr * __ptr32 __uptr chr = BtlChar_Get(i);
+
+    BtlChar_ClearFlagRange(chr, 0xBF, 0xC8);
+    BtlChar_ClearFlag(chr, 0x61);
+    BtlChar_ClearFlag(chr, 0x62);
+    if (d5) {
+        Port_AssistRushLaunch(i);
+        BtlAct_Request(chr, 0xD5);
+    } else {
+        BtlAct_Request(chr, 0xB);
+    }
+    sPortWdCool[i] = 60;
+    port_wd_forget(i);
+}
+
+static void port_wd_resolve(s32 *state, s32 i, s32 why) {
+    static const char * __ptr32 __uptr const kWhy[] = { "", "time cap", "no progress", "lone 0xFC" };
+    s32 n = BtlChar_GetCount();
+    s32 inPair = *state >= 6 && (i == gPortClash[0] || i == gPortClash[1]);
+    s32 a = inPair ? gPortClash[0] : i;
+    s32 b = inPair ? gPortClash[1] : -1;
+    s32 k;
+    s32 actA;
+    s32 actB;
+    s32 countA;
+    s32 countB;
+    BtlFlagChr * __ptr32 __uptr ca;
+    BtlFlagChr * __ptr32 __uptr cb;
+
+    if (n > 16) {
+        n = 16;
+    }
+    if (!inPair) {
+        for (k = 0; k < n; k++) {
+            if (k != i && port_wd_clash_action(BtlAct_GetCurrent(BtlChar_Get(k))) && Port_IsEnemy(i, k)) {
+                b = k;
+                break;
+            }
+        }
+    }
+    ca = BtlChar_Get(a);
+    cb = b >= 0 ? BtlChar_Get(b) : 0;
+    actA = BtlAct_GetCurrent(ca);
+    actB = cb != 0 ? BtlAct_GetCurrent(cb) : -1;
+    countA = ca->clashCountB;
+    countB = cb != 0 ? cb->clashCountB : 0;
+    ({ __auto_type __r2l47 = (*state); __auto_type __r2l48 = (countB); __auto_type __r2l49 = (countA); __auto_type __r2l50 = (actB); __auto_type __r2l51 = (actA); __auto_type __r2l52 = (b); __auto_type __r2l53 = (a); __auto_type __r2l54 = (sPortWdStill[i]); __auto_type __r2l55 = (sPortWdFrames[i]); __auto_type __r2l56 = (i); __auto_type __r2l57 = (((void * __ptr64)(kWhy[why]))); __auto_type __r2l58 = ("bt3: clash watchdog: %s (actor%d %d frames, %d still) pair %d/%d actions 0x%X/0x%X counts %d/%d step %d -> released\n"); __auto_type __r2l59 = ((__acrt_iob_func(2))); fprintf(__r2l59, __r2l58, __r2l57, __r2l56, __r2l55, __r2l54, __r2l53, __r2l52, __r2l51, __r2l50, __r2l49, __r2l48, __r2l47); });
+    if (cb != 0 && port_wd_clash_action(actA) && port_wd_clash_action(actB) && actA != 0xFB && actB != 0xFB) {
+        s32 pa = port_clash_count(ca, countA, 0);
+        s32 pb = port_clash_count(cb, countB, 0);
+        s32 aWins = pa > pb || (pa == pb && a < b);
+
+        port_wd_release(aWins ? a : b, 0);
+        port_wd_release(aWins ? b : a, 1);
+    } else {
+        if (port_wd_clash_action(actA)) {
+            port_wd_release(a, 0);
+        }
+        if (cb != 0 && port_wd_clash_action(actB)) {
+            port_wd_release(b, 0);
+        }
+    }
+    if (*state >= 6 && (inPair || a == gPortClash[0] || a == gPortClash[1] || b == gPortClash[0] || b == gPortClash[1])) {
+        if (*state >= 6 && *state <= 8) {
+            ChrCam_EndCut(BtlChar_Get(gPortClash[0]));
+        }
+        *state = 0;
+    }
+}
+
+static void Port_ClashWatchdog(s32 *state) {
+    s32 n = BtlChar_GetCount();
+    s32 i;
+    s32 cap;
+
+    if (n > 16) {
+        n = 16;
+    }
+    if (!Port_Setting("clash_watchdog", 1) || Port_NetActive() || BattleReplay_IsActive()) {
+        for (i = 0; i < 16; i++) {
+            port_wd_forget(i);
+            sPortWdCool[i] = 0;
+        }
+        return;
+    }
+    cap = 720 * port_clash_scale(0);
+    for (i = 0; i < n; i++) {
+        BtlFlagChr * __ptr32 __uptr chr = BtlChar_Get(i);
+        s32 act = BtlAct_GetCurrent(chr);
+
+        if (sPortWdCool[i] > 0) {
+            sPortWdCool[i]--;
+            BtlChar_ClearFlag(chr, 0x61);
+            BtlChar_ClearFlag(chr, 0x62);
+        }
+        if (!port_wd_clash_action(act)) {
+            port_wd_forget(i);
+            continue;
+        }
+        if (sPortWdFrames[i] == 0 || act != sPortWdAct[i] || chr->clashCountB != sPortWdCount[i] ||
+            chr->unk964 < sPortWdFrame[i] || *state != sPortWdState[i] || gBtlChars->clashC.count != sPortWdExch[i]) {
+            sPortWdStill[i] = 0;
+        } else {
+            sPortWdStill[i]++;
+        }
+        sPortWdFrames[i]++;
+        sPortWdAct[i] = act;
+        sPortWdCount[i] = chr->clashCountB;
+        sPortWdFrame[i] = chr->unk964;
+        sPortWdState[i] = *state;
+        sPortWdExch[i] = gBtlChars->clashC.count;
+        if (*state == 0 && act == 0xFC) {
+            sPortWdOrphan[i]++;
+        } else {
+            sPortWdOrphan[i] = 0;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        s32 why = 0;
+
+        if (sPortWdFrames[i] == 0) {
+            continue;
+        }
+        if (sPortWdFrames[i] >= cap) {
+            why = 1;
+        } else if (sPortWdStill[i] >= 300) {
+            why = 2;
+        } else if (sPortWdOrphan[i] >= 30) {
+            why = 3;
+        }
+        if (why != 0) {
+            port_wd_resolve(state, i, why);
+            break;
+        }
+    }
+}
+
 
 
 void BtlClash_Update(void) {
@@ -1110,8 +2317,8 @@ void BtlClash_Update(void) {
                 (u32)(BtlAct_GetCurrentClass(BtlChar_Get(a)) - 2) < 3 &&
                 (u32)(BtlAct_GetCurrentClass(BtlChar_Get(b)) - 2) < 3 && !BtlCharApi_IsInClashA(a) &&
                 !BtlCharApi_IsInClashA(b) && !Port_ClashBusy() && Port_ClashPair(a, b)) {
-                ({ __auto_type __r2l43 = (BtlChar_Get(a)); BtlChar_SetHeldFlag(__r2l43, 0xAA); });
-                ({ __auto_type __r2l44 = (BtlChar_Get(b)); BtlChar_SetHeldFlag(__r2l44, 0xAA); });
+                ({ __auto_type __r2l60 = (BtlChar_Get(a)); BtlChar_SetHeldFlag(__r2l60, 0xAA); });
+                ({ __auto_type __r2l61 = (BtlChar_Get(b)); BtlChar_SetHeldFlag(__r2l61, 0xAA); });
             }
         } else if (kind != 0 && (u32)a < (u32)BtlChar_GetCount() && (u32)b < (u32)BtlChar_GetCount()) {
 
@@ -1120,8 +2327,8 @@ void BtlClash_Update(void) {
             f32 dx = pa->x - pb->x, dy = pa->y - pb->y, dz = pa->z - pb->z;
 
             if (dx * dx + dy * dy + dz * dz < 0xe10000p-14f && !Port_ClashBusy() && Port_ClashPair(a, b)) {
-                ({ __auto_type __r2l45 = (kind == 2 ? 0x62 : 0x61); __auto_type __r2l46 = (BtlChar_Get(a)); BtlChar_SetFlag(__r2l46, __r2l45); });
-                ({ __auto_type __r2l47 = (kind == 2 ? 0x62 : 0x61); __auto_type __r2l48 = (BtlChar_Get(b)); BtlChar_SetFlag(__r2l48, __r2l47); });
+                ({ __auto_type __r2l62 = (kind == 2 ? 0x62 : 0x61); __auto_type __r2l63 = (BtlChar_Get(a)); BtlChar_SetFlag(__r2l63, __r2l62); });
+                ({ __auto_type __r2l64 = (kind == 2 ? 0x62 : 0x61); __auto_type __r2l65 = (BtlChar_Get(b)); BtlChar_SetFlag(__r2l65, __r2l64); });
                 Port_ForceClashDone();
             }
         }
@@ -1190,6 +2397,7 @@ void BtlClash_Update(void) {
         break;
     }
 
+    Port_ClashWatchdog(state);
     if(sPortBeamAudioSlot>=0&&(*state<1||*state>4))port_beam_audio_end();
     if (BtlChar_GetCount() > 2 && *state != 0) {
 

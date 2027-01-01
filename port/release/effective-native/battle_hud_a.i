@@ -880,7 +880,7 @@ void Hud_PreUpdate(void) {
             if (BtlCtrl_GetOppUnkD50(Port_HudFighter(side))) {
                 v = BtlSide_GetComboDamage(Port_HudFighter(side));
                 if (v >= 0) {
-                    HudCombo_SetDamage(side, v, isNew);
+                    {extern void SetWideLabel(int,int,int,int);SetWideLabel(side,v,isNew,Port_HudFighter(side));}
                 }
                 if (v >= 9999) {
                     HudGauge_ShakeHp(side == 0, 15, 3);
@@ -1059,7 +1059,7 @@ void Port_HudComboFeed(s32 side, s32 who) {
         if (BtlCtrl_GetOppUnkD50(who)) {
             v = BtlSide_GetComboDamage(who);
             if (v >= 0) {
-                HudCombo_SetDamage(side, v, isNew);
+                {extern void SetWideLabel(int,int,int,int);SetWideLabel(side,v,isNew,who);}
             }
         }
         if (!BtlSide_IsComboShown(who)) {
@@ -1124,7 +1124,7 @@ void Hud_SlideIn(f32 seconds) {
 
 
 
-void Hud_Draw(void) {
+void Hud_Draw(void) {extern int DFActive(void),DFStoryHUD(void);if(DFStoryHUD())return;if(DFActive()){if(gHud)gHud->flags&=~1;return;}
 
     {extern void Port_EsenciaHudBegin(void); Port_EsenciaHudBegin();}
 

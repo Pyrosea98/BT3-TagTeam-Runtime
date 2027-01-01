@@ -1326,18 +1326,15 @@ static void video_tab(PortVideo &v) {
         }
     }
     ImGui::Spacing();
-    if (v.texPackCount > 0) {
-        bool on = v.texPack != 0;
-        snprintf(label, sizeof(label), mod_l10n("Texture pack (%d textures)"), v.texPackCount);
-        if (ImGui::Checkbox(label, &on)) { v.texPack = on; }
-        ImGui::SetItemTooltip(mod_l10n("Replacement textures from the folder \"textures\" next to the game."));
-    } else {
-        ImGui::BeginDisabled();
-        bool off = false;
-        ImGui::Checkbox(mod_l10n("Texture pack (none found)"), &off);
-        ImGui::EndDisabled();
-        ImGui::SetItemTooltip(mod_l10n("Put a pack's files (PCSX2 naming, .dds or .png) into a folder \"textures\" next to the game."));
-    }
+    const bool spanish = Port_Setting("mod_language",1)==1;
+    bool hd = v.texPack != 0;
+    if (ImGui::Checkbox(spanish ? "Texturas HD" : "HD textures", &hd)) v.texPack = hd;
+    if (v.texPackCount)
+        ImGui::TextDisabled(spanish ? "%d texturas disponibles" : "%d textures available", v.texPackCount);
+    else
+        ImGui::TextWrapped("%s", spanish ? "Sin pack HD. Instala el pack en textures y reinicia el juego. Se mantienen las texturas originales."
+                                        : "No HD pack found. Install it in textures and restart. Original textures remain in use.");
+
 }
 
 static void effects_tab(PortVideo &v) {
@@ -1357,6 +1354,8 @@ static void effects_tab(PortVideo &v) {
     ImGui::Spacing();
     ImGui::SliderInt(mod_l10n("Glow strength"), &v.glow, 0, 200, "%d%%", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(mod_l10n("100%% is what the PlayStation 2 draws; the default here is 60%%."));
+    ImGui::Spacing();
+
 }
 
 // ---- "an update is available" ----
@@ -1418,7 +1417,7 @@ static void misc_tab(void) {
     }
     ImGui::SetItemTooltip(mod_l10n("Our automatic credit card after all of the ISO creator and publisher cards. Next startup."));
     int modLanguage = Port_Setting("mod_language", 1) == 1 ? 1 : 0;
-    const char *modLanguages[] = {mod_l10n("English"), "Español"};
+    const char *modLanguages[] = {mod_l10n("English"), "EspaÃ±ol"};
     if (ImGui::Combo(mod_l10n("Mod language"), &modLanguage, modLanguages, 2)) {
         Port_SettingSave("mod_language", modLanguage);
         Port_SettingsWrite();
@@ -1478,7 +1477,7 @@ static void misc_tab(void) {
 }
 
 static void ui_tab(PortVideo &v) {
-    int language=Port_Setting("mod_language",1);const char *languages[]={mod_l10n("English"),"Español"};
+    int language=Port_Setting("mod_language",1);const char *languages[]={mod_l10n("English"),"EspaÃ±ol"};
     if(ImGui::Combo(mod_l10n("Mod menu language"),&language,languages,2)){Port_SettingSave("mod_language",language);Port_SettingsWrite();}
     if (ImGui::BeginCombo(mod_l10n("Menu font"), MenuText_FontName(v.menuFont))) {
         for (int i = 0; i < MenuText_FontCount(); i++) {
@@ -1784,6 +1783,7 @@ static void experiments_tab(void) {
     if (last > 0 && last < (int)(sizeof(kLast) / sizeof(kLast[0])) && (on || last == 1)) {
         ImGui::TextDisabled("%s", mod_l10n(kLast[last]));
     }
+
 }
 
 // The Controls tab's part for the sticks: each stick of the player's controller as it is now (the dot), its deadzone
@@ -1894,6 +1894,7 @@ static void sticks_panel(int player) {
     }
 }
 
+extern "C" int PortInput_PadIds(SDL_JoystickID *,int);
 static void controls_tab(void) {
     static int player;
     char label[96];
@@ -1902,7 +1903,7 @@ static void controls_tab(void) {
     int keyboard = PortInput_KeyboardPlayer();
     const char *choices[2][6] = {{"Auto","P1","P2","P3","P4","Per-player bindings only"},{"Auto","P1","P2","P3","P4","Solo asignaciones individuales"}};
     if (ImGui::Combo(es ? "Teclado compartido para" : "Shared keyboard assigned to", &keyboard, choices[es], 6)) PortInput_SetKeyboardPlayer(keyboard);
-    ImGui::SetItemTooltip(es ? "Auto: primer jugador activo sin mando. En selección sigue la ranura activa. Las teclas compartidas se configuran en P1; se conservan las asignaciones individuales." : "Auto: first active player without a controller. In character select, follows the active slot. Shared keys are configured under P1; custom per-player bindings are preserved.");
+    ImGui::SetItemTooltip(es ? "Auto: primer jugador activo sin mando. En selecciÃ³n sigue la ranura activa. Las teclas compartidas se configuran en P1; se conservan las asignaciones individuales." : "Auto: first active player without a controller. In character select, follows the active slot. Shared keys are configured under P1; custom per-player bindings are preserved.");
     int currentKeyboard = PortInput_KeyboardOwner();
     if (currentKeyboard >= 0) ImGui::TextDisabled(es ? "Teclado actual: P%d" : "Current keyboard player: P%d", currentKeyboard + 1);
     ImGui::Separator();
@@ -1915,11 +1916,13 @@ static void controls_tab(void) {
     ImGui::SameLine();
     ImGui::RadioButton(mod_l10n("Player 4"), &player, 3);
     int *slot = PortInput_PadSlot(player), *keys = PortInput_Keys(player), *pads = PortInput_PadButtons(player);
-    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    SDL_JoystickID ids[8]={};
+    count=PortInput_PadIds(ids,8);
+    auto padName=[&](int k){return k>=0 && k<count && ids[k]?SDL_GetGamepadNameForID(ids[k]):nullptr;};
     if (*slot < 0) {
         snprintf(label, sizeof(label), mod_l10n("None"));
-    } else if (*slot < count) {
-        snprintf(label, sizeof(label), "%d: %s", *slot + 1, SDL_GetGamepadNameForID(ids[*slot]));
+    } else if (const char *device=padName(*slot)) {
+        snprintf(label, sizeof(label), "%d: %s", *slot + 1, device);
     } else {
         snprintf(label, sizeof(label), mod_l10n("Controller %d (not connected)"), *slot + 1);
     }
@@ -1927,8 +1930,8 @@ static void controls_tab(void) {
     if (ImGui::BeginCombo(mod_l10n("Controller"), label)) {
         if (ImGui::Selectable(mod_l10n("None"), *slot < 0)) { *slot = -1; PortInput_Save(); }
         for (int i = 0; i < (count > 4 ? count : 4); i++) {
-            if (i < count) {
-                snprintf(label, sizeof(label), "%d: %s", i + 1, SDL_GetGamepadNameForID(ids[i]));
+            if (const char *device=padName(i)) {
+                snprintf(label, sizeof(label), "%d: %s", i + 1, device);
             } else {
                 snprintf(label, sizeof(label), mod_l10n("Controller %d (not connected)"), i + 1);
             }
@@ -1936,7 +1939,7 @@ static void controls_tab(void) {
         }
         ImGui::EndCombo();
     }
-    SDL_free(ids);
+
     ImGui::SameLine();
     if (ImGui::Button(mod_l10n("Reset to defaults"))) {
         PortInput_ResetDefaults(player);
@@ -2080,7 +2083,7 @@ static void mod_controls_settings(){
                                       "Uses the controller assigned to each fighter, including players 3 and 4.\n"
                                       "Outside struggles the original buttons keep their normal actions.\n"
                                       "Online play keeps the game's own controls."));
-                {bool es=Port_Setting("mod_language",1)==1;const ModPadHint h[]={{MP_SQUARE,es?"Choque de energía":"Beam clash"},{MP_TRIANGLE,es?"Choque de golpes":"Rush clash"}};mod_pad_hint_items(h,2);}
+                {bool es=Port_Setting("mod_language",1)==1;const ModPadHint h[]={{MP_SQUARE,es?"Choque de energÃ­a":"Beam clash"},{MP_TRIANGLE,es?"Choque de golpes":"Rush clash"}};mod_pad_hint_items(h,2);}
                 ImGui::Separator();
                 controls_tab();
 
@@ -2096,13 +2099,13 @@ static void mod_giant_settings(){
 static void mod_training_settings(){
  {bool egg=Port_Setting("easter_eggs",0)!=0,eggCpu=Port_Setting("easter_eggs_cpu",0)!=0;bool es=Port_Setting("mod_language",1)==1;
  if(ImGui::Checkbox(es?"Easter eggs de combate":"Battle Easter eggs",&egg)){Port_SettingSave("easter_eggs",egg);Port_SettingsWrite();}
- if(ImGui::Checkbox(es?"La CPU también puede absorber":"CPU can also absorb",&eggCpu)){Port_SettingSave("easter_eggs_cpu",eggCpu);Port_SettingsWrite();}
- ImGui::TextWrapped("%s",es?"Algunos personajes pueden absorber a rivales o aliados para alcanzar nuevas formas. Si lo permites para la CPU, también podrá hacerlo por su cuenta.":"Some fighters can absorb enemies or allies to reach new forms. Allow it for the CPU if you want it to do the same on its own.");
- ImGui::TextWrapped("%s",es?"El personaje absorbido desaparece de ese combate: no puede revivir ni volver a usarse. También se puede absorber a alguien que ya haya caído.":"An absorbed fighter is removed from that battle: they cannot be revived or used again. Fallen fighters can also be absorbed.");
- ImGui::TextWrapped("%s",es?"Cada transformación tiene sus propios requisitos de personajes y reservas.":"Each transformation has its own fighter and stock requirements.");}
+ if(ImGui::Checkbox(es?"La CPU tambiÃ©n puede absorber":"CPU can also absorb",&eggCpu)){Port_SettingSave("easter_eggs_cpu",eggCpu);Port_SettingsWrite();}
+ ImGui::TextWrapped("%s",es?"Algunos personajes pueden absorber a rivales o aliados para alcanzar nuevas formas. Si lo permites para la CPU, tambiÃ©n podrÃ¡ hacerlo por su cuenta.":"Some fighters can absorb enemies or allies to reach new forms. Allow it for the CPU if you want it to do the same on its own.");
+ ImGui::TextWrapped("%s",es?"El personaje absorbido desaparece de ese combate: no puede revivir ni volver a usarse. TambiÃ©n se puede absorber a alguien que ya haya caÃ­do.":"An absorbed fighter is removed from that battle: they cannot be revived or used again. Fallen fighters can also be absorbed.");
+ ImGui::TextWrapped("%s",es?"Cada transformaciÃ³n tiene sus propios requisitos de personajes y reservas.":"Each transformation has its own fighter and stock requirements.");}
  const char *policies[]={mod_l10n("Native"),mod_l10n("More often"),mod_l10n("When outmatched")};
  const char *presets[]={mod_l10n("Standard margin"),mod_l10n("Aggressive"),mod_l10n("Always")};
- int allies=Port_Setting("cpu_transform_allies",0),enemies=Port_Setting("cpu_transform_enemies",0),preset=Port_Setting("cpu_tactics_preset",0);
+ int allies=Port_Setting("cpu_transform_allies",1),enemies=Port_Setting("cpu_transform_enemies",1),preset=Port_Setting("cpu_tactics_preset",1);
  ImGui::SeparatorText(mod_l10n("CPU transformation tactics"));
  if(ImGui::Combo(mod_l10n("Allied CPU transformations"),&allies,policies,3)){Port_SettingSave("cpu_transform_allies",allies);Port_SettingsWrite();}
  if(ImGui::Combo(mod_l10n("Enemy CPU transformations"),&enemies,policies,3)){Port_SettingSave("cpu_transform_enemies",enemies);Port_SettingsWrite();}
@@ -2114,10 +2117,13 @@ static void mod_training_settings(){
  int chance=Port_Setting("npc_transform_chance_percent",100);
  if(ImGui::SliderInt(mod_l10n("CPU transformation chance"),&chance,0,100,"%d%%")){Port_SettingSave("npc_transform_chance_percent",chance);Port_SettingsWrite();}
  static int policyCid;const char *exceptionLabels[]={mod_l10n("Follow global rules"),mod_l10n("Allow this character"),mod_l10n("Block this character")};
- if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<295;i++){ImGui::PushID(i);if(ImGui::Selectable(Port_CharaName(i),i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
+ if(ImGui::BeginCombo(mod_l10n("Character transformation exception"),Port_CharaName(policyCid))){for(int i=0;i<1024;i++){const char *cn=Port_CharaName(i);if(!cn||!cn[0])continue;ImGui::PushID(i);if(ImGui::Selectable(cn,i==policyCid))policyCid=i;ImGui::PopID();}ImGui::EndCombo();}
  char exceptionKey[48];snprintf(exceptionKey,sizeof(exceptionKey),"cpu_transform_%d",policyCid);int exception=Port_Setting(exceptionKey,0);
  if(ImGui::Combo(mod_l10n("Character policy"),&exception,exceptionLabels,3)){Port_SettingSave(exceptionKey,exception);Port_SettingsWrite();}
  ImGui::TextWrapped("%s",mod_l10n("Character exceptions override global bans. Chance still applies. Only CPU ordinary transformations are restricted; player transformations and fusion are unchanged."));
+ ImGui::TextWrapped("%s",Port_Setting("mod_language",1)==1
+    ? "Mega Roster: IA adaptativa, asistencias y desgaste de transformaciones activos. La IA respeta la dificultad elegida."
+    : "Mega Roster: adaptive AI, assists and form fatigue are active. CPU difficulty follows the selected level.");
  ImGui::SeparatorText(mod_l10n("Training behavior"));
 
  int behavior=Port_Setting("training_cpu_behavior",1);const char *names[]={mod_l10n("Idle"),mod_l10n("Fight normally"),mod_l10n("Always try beam struggle"),mod_l10n("Always try rush struggle"),mod_l10n("Charge and use ultimate")};
@@ -2134,7 +2140,7 @@ static void mod_training_settings(){
  const char*takeLabels[]={"Enable teammate takeover","Spectate after being defeated","Show takeover hints","Show takeover confirmation"};
  for(int i=0;i<4;i++){bool on=Port_Setting(takeKeys[i],1)!=0;if(ImGui::Checkbox(mod_l10n(takeLabels[i]),&on)){Port_SettingSave(takeKeys[i],on);Port_SettingsWrite();}}
  int notice=Port_Setting("takeover_confirmation_seconds",3);if(ImGui::SliderInt(mod_l10n("Takeover confirmation time"),&notice,1,10,"%d s")){Port_SettingSave("takeover_confirmation_seconds",notice);Port_SettingsWrite();}
- {bool es=Port_Setting("mod_language",1)==1;ImGui::TextWrapped("%s",es?"Si caes en combate, observa a un aliado CPU que siga en pie para tomar su lugar. No puedes controlar al compañero de otro jugador.":"If you fall in battle, spectate a living CPU teammate to take their place. You cannot take over another player's teammate.");const ModPadHint h[]={{MP_L2,"+"},{MP_SQUARE,es?"Tomar el control":"Take control"}};mod_pad_hint_items(h,2);}
+ {bool es=Port_Setting("mod_language",1)==1;ImGui::TextWrapped("%s",es?"Si caes en combate, observa a un aliado CPU que siga en pie para tomar su lugar. No puedes controlar al compaÃ±ero de otro jugador.":"If you fall in battle, spectate a living CPU teammate to take their place. You cannot take over another player's teammate.");const ModPadHint h[]={{MP_L2,"+"},{MP_SQUARE,es?"Tomar el control":"Take control"}};mod_pad_hint_items(h,2);}
  ImGui::SeparatorText(mod_l10n("Team revival"));
  bool revive=Port_Setting("revive_enabled",1)!=0;
  if(ImGui::Checkbox(mod_l10n("Enable teammate revival"),&revive)){Port_SettingSave("revive_enabled",revive);Port_SettingsWrite();}
@@ -2166,7 +2172,7 @@ static void mod_struggle_settings(){
  if(ImGui::Checkbox(mod_l10n("Helpers fly into formation"),&formation)){Port_SettingSave("assist_formation_enabled",formation);Port_SettingsWrite();}
  if(ImGui::Checkbox(mod_l10n("Follow the assisted fighter's camera"),&follow)){Port_SettingSave("assist_follow_camera",follow);Port_SettingsWrite();}
 
- {bool es=Port_Setting("mod_language",1)==1;const ModPadHint h[]={{MP_SQUARE,es?"Choque de energía":"Beam clash"},{MP_TRIANGLE,es?"Choque de golpes":"Rush clash"}};mod_pad_hint_items(h,2);}
+ {bool es=Port_Setting("mod_language",1)==1;const ModPadHint h[]={{MP_SQUARE,es?"Choque de energÃ­a":"Beam clash"},{MP_TRIANGLE,es?"Choque de golpes":"Rush clash"}};mod_pad_hint_items(h,2);}
  const char*enableKeys[]={"beam_assist_enabled","rush_assist_enabled","ultimate_boost_enabled"};
  const char*cpuKeys[]={"beam_assist_cpu","rush_assist_cpu","ultimate_boost_cpu"};
  const char*rangeKeys[]={"beam_assist_range","rush_assist_range","ultimate_boost_range"};
@@ -2199,7 +2205,7 @@ static void mod_struggle_settings(){
   if(i==1)ImGui::TextWrapped("%s",mod_l10n("Rush finisher damage scales with confirmed winning participants, up to 10,000 per losing fighter. Joined losing helpers are knocked away too."));
   ImGui::PopID();
  }
- {bool es=Port_Setting("mod_language",1)==1;const ModPadHint h[]={{MP_R3,es?"Ayudar cuando aparezca la invitación":"Help when invited"}};mod_pad_hint_items(h,1);ImGui::TextWrapped("%s",es?"Ayudar en un choque consume Ki; ayudar en un definitivo consume una reserva. La ayuda termina si te interrumpen o finaliza el ataque.":"Helping in a clash costs Ki; helping an ultimate costs one stock. Assistance ends if you are interrupted or the attack finishes.");}
+ {bool es=Port_Setting("mod_language",1)==1;const ModPadHint h[]={{MP_R3,es?"Ayudar cuando aparezca la invitaciÃ³n":"Help when invited"}};mod_pad_hint_items(h,1);ImGui::TextWrapped("%s",es?"Ayudar en un choque consume Ki; ayudar en un definitivo consume una reserva. La ayuda termina si te interrumpen o finaliza el ataque.":"Helping in a clash costs Ki; helping an ultimate costs one stock. Assistance ends if you are interrupted or the attack finishes.");}
 
 }
 static std::atomic<int> sNativeOptions[14];
@@ -2213,9 +2219,9 @@ static void mod_power_settings(bool es) {
  const char*scalesEs[]={"Todos con el mismo poder","Diferencias leves","Escala de poder moderada","Escala de poder real"};
  int preset=SDL_clamp(Port_Setting("power_scale_preset",3),0,3);
  if(ImGui::Combo(es?"Escala de poder":"Power scale",&preset,es?scalesEs:scalesEn,4)){Port_SettingSave("power_scale_preset",preset);Port_SettingsWrite();}
- ImGui::TextWrapped("%s",es?"M = millón, MM = mil millones, B = billón, T = trillón.":"M = million, MM = billion, B = trillion, T = quintillion.");
- ImGui::TextWrapped("%s",es?"Igualado: mismos valores base. Leve: diferencias pequeñas. Moderado: ventaja notable sin golpes letales. Real: conserva todo el poder. Se aplica al próximo combate local; Historia y escenarios mantienen sus reglas.":"Equal: shared base stats. Slight: small differences. Moderate: meaningful advantages without one-hit knockouts. Real: full current power. Applies to the next local fight; Story and scenarios keep their own rules.");
-    const char *rules[] = {"×5 / ×50", es ? "Porcentaje" : "Percentage"};
+ ImGui::TextWrapped("%s",es?"M = millÃ³n, MM = mil millones, B = billÃ³n, T = trillÃ³n.":"M = million, MM = billion, B = trillion, T = quintillion.");
+ ImGui::TextWrapped("%s",es?"Igualado: mismos valores base. Leve: diferencias pequeÃ±as. Moderado: ventaja notable sin golpes letales. Real: conserva todo el poder. Se aplica al prÃ³ximo combate local; Historia y escenarios mantienen sus reglas.":"Equal: shared base stats. Slight: small differences. Moderate: meaningful advantages without one-hit knockouts. Real: full current power. Applies to the next local fight; Story and scenarios keep their own rules.");
+    const char *rules[] = {"Ã—5 / Ã—50", es ? "Porcentaje" : "Percentage"};
     int rule = Port_Setting("power_gap_rule", 0) == 1;
     if (ImGui::Combo(es ? "Diferencia de poder" : "Power gap", &rule, rules, 2)) {
         Port_SettingSave("power_gap_rule", rule);
@@ -2240,16 +2246,16 @@ static void mod_power_settings(bool es) {
             Port_SettingsWrite();
         }
         ImGui::TextWrapped("%s", es
-            ? "Bajo el corte inferior, el daño se reduce en proporción al poder (mínimo 1) y se resiste el retroceso. Entre cortes, solo los golpes tienen armadura."
+            ? "Bajo el corte inferior, el daÃ±o se reduce en proporciÃ³n al poder (mÃ­nimo 1) y se resiste el retroceso. Entre cortes, solo los golpes tienen armadura."
             : "Below the lower limit damage scales with the power ratio (minimum 1), with stagger resistance. Between limits only melee is armored.");
     } else {
         ImGui::TextWrapped("%s", es
-            ? "×5 protege del retroceso de golpes físicos. ×50 amplía la protección y reduce el daño, con un mínimo de 1 de vida."
-            : "×5 prevents physical stagger. ×50 extends the protection and reduces damage, leaving at least 1 HP.");
+            ? "Ã—5 protege del retroceso de golpes fÃ­sicos. Ã—50 amplÃ­a la protecciÃ³n y reduce el daÃ±o, con un mÃ­nimo de 1 de vida."
+            : "Ã—5 prevents physical stagger. Ã—50 extends the protection and reduces damage, leaving at least 1 HP.");
     }
     if (preset == 2) {
         ImGui::TextWrapped("%s", es
-            ? "Moderada reduce las diferencias de daño y defensa. Los umbrales comparan el poder base."
+            ? "Moderada reduce las diferencias de daÃ±o y defensa. Los umbrales comparan el poder base."
             : "Moderate narrows damage and defense gaps. Thresholds compare base power.");
     } else if (preset < 2 && rule == 1) {
         ImGui::TextWrapped("%s", es ? "Porcentaje se aplica en Moderada y Real." : "Percentage applies in Moderate and Real.");
@@ -2280,12 +2286,12 @@ static void mod_battle_effects_settings(bool es) {
  bool blood=Port_Setting("blood_effects",0)!=0;if(ImGui::Checkbox(es?"Sangre":"Blood",&blood)){Port_SettingSave("blood_effects",blood?1:0);Port_SettingsWrite();}
  const char*groundEn[]={"Off","Low","High"};const char*groundEs[]={"Desactivado","Bajo","Alto"};int groundFx=SDL_clamp(Port_Setting("ground_charge_fx",0),0,2);
  if(ImGui::Combo(es?"Suelo al cargar Ki (experimental)":"Ki-charge ground effects (experimental)",&groundFx,es?groundEs:groundEn,3)){Port_SettingSave("ground_charge_fx",groundFx);Port_SettingsWrite();}
- ImGui::TextWrapped("%s",es?"Pequeñas rocas y marcas sobre suelo firme. Bajo reduce las rocas. No deforma el terreno ni altera las colisiones.":"Small rocks and marks on solid ground. Low reduces rock count. Does not deform terrain or change collision.");
+ ImGui::TextWrapped("%s",es?"PequeÃ±as rocas y marcas sobre suelo firme. Bajo reduce las rocas. No deforma el terreno ni altera las colisiones.":"Small rocks and marks on solid ground. Low reduces rock count. Does not deform terrain or change collision.");
 }
 
 static void mod_battle_match_settings(bool es) {
- const char*time[]={"60 s","90 s","180 s","240 s",es?"Sin límite":"Unlimited"};
- const char*levelEn[]={"Very easy","Easy","Normal","Hard","Very hard"};const char*levelEs[]={"Muy fácil","Fácil","Normal","Difícil","Muy difícil"};
+ const char*time[]={"60 s","90 s","180 s","240 s",es?"Sin lÃ­mite":"Unlimited"};
+ const char*levelEn[]={"Very easy","Easy","Normal","Hard","Very hard"};const char*levelEs[]={"Muy fÃ¡cil","FÃ¡cil","Normal","DifÃ­cil","Muy difÃ­cil"};
  const char*voices[]={"1","2","3","4","5","6","7"};const char*onoff[]={es?"Desactivado":"Off",es?"Activado":"On"};
  native_combo("match_time_rule",0,es?"Tiempo de combate":"Battle time",time,5);
  native_combo("match_cpu_level",1,es?"Dificultad CPU":"CPU difficulty",es?levelEs:levelEn,5);
@@ -2296,20 +2302,20 @@ static void mod_battle_match_settings(bool es) {
      Port_SettingsWrite();
  }
  ImGui::SetItemTooltip(es?"Se aplica a los tres escenarios de torneo en combates locales.":"Applies to the three tournament arenas in local battles.");
- native_combo("match_stage_destruction",5,es?"Destrucción del escenario":"Stage destruction",onoff,2);
- ImGui::TextWrapped("%s", es?"Incluye los cráteres en combates locales.":"Includes craters in local battles.");
+ native_combo("match_stage_destruction",5,es?"DestrucciÃ³n del escenario":"Stage destruction",onoff,2);
+ ImGui::TextWrapped("%s", es?"Incluye los crÃ¡teres en combates locales.":"Includes craters in local battles.");
  if (Port_MapProfilesAvailable()) {
-     const char *sizes[] = {es?"Base instalada":"Installed base", "1×", "2×", "4×"};
+     const char *sizes[] = {es?"Base instalada":"Installed base", "1Ã—", "2Ã—", "4Ã—"};
      int size = SDL_clamp(Port_Setting("map_scale_profile", 0), 0, 3);
-     if (ImGui::Combo(es?"Tamaño del mapa":"Map size", &size, sizes, 4)) {
+     if (ImGui::Combo(es?"TamaÃ±o del mapa":"Map size", &size, sizes, 4)) {
          Port_SettingSave("map_scale_profile", size);
          Port_SettingsWrite();
      }
-     ImGui::TextWrapped("%s", es?"El tamaño se aplica al reiniciar el juego.":"Map size applies after restarting the game.");
+     ImGui::TextWrapped("%s", es?"El tamaÃ±o se aplica al reiniciar el juego.":"Map size applies after restarting the game.");
  }
  ImGui::SeparatorText(es?"Transformaciones por equipo":"Team transformations");
  for(int i=0;i<10;i++){char key[64],label[64];snprintf(key,sizeof(key),"match_team_%d_transformations",i);snprintf(label,sizeof(label),es?"Equipo %d":"Team %d",i+1);bool allow=Port_Setting(key,1)!=0;if(ImGui::Checkbox(label,&allow)){Port_SettingSave(key,allow);Port_SettingsWrite();}}
- ImGui::TextWrapped("%s",es?"Estas reglas se aplican a combates locales. Historia Dragón y escenarios conservan sus reglas propias.":"These rules apply to local battles. Dragon History and scenarios retain their authored rules.");
+ ImGui::TextWrapped("%s",es?"Estas reglas se aplican a combates locales. Historia DragÃ³n y escenarios conservan sus reglas propias.":"These rules apply to local battles. Dragon History and scenarios retain their authored rules.");
 }
 
 static void mod_battle_rules_settings() {
@@ -2320,7 +2326,7 @@ static void mod_battle_rules_settings() {
             ImGui::EndChild();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem(es ? "Cinemáticas###Cinematics" : "Cinematics###Cinematics")) {
+        if (ImGui::BeginTabItem(es ? "CinemÃ¡ticas###Cinematics" : "Cinematics###Cinematics")) {
             if (ImGui::BeginChild("CinematicOptions")) mod_battle_cinematics_settings();
             ImGui::EndChild();
             ImGui::EndTabItem();
@@ -2340,17 +2346,17 @@ static void mod_battle_rules_settings() {
 }
 static void mod_native_game_settings(){
  bool es=Port_Setting("mod_language",1)==1;
- const char*camera[]={es?"Tipo 1":"Type 1",es?"Tipo 2":"Type 2",es?"Tipo 3":"Type 3"};const char*onoff[]={es?"Desactivado":"Off",es?"Activado":"On"};const char*banks[]={es?"Principal":"Primary",es?"Alternativo":"Alternate"};const char*sound[]={es?"Estéreo":"Stereo","Mono"};
- native_combo("game_camera_type",6,es?"Cámara de combate":"Battle camera",camera,3);
- native_combo("game_camera_assist",7,es?"Asistencia de cámara":"Camera assistance",onoff,2);
+ const char*camera[]={es?"Tipo 1":"Type 1",es?"Tipo 2":"Type 2",es?"Tipo 3":"Type 3"};const char*onoff[]={es?"Desactivado":"Off",es?"Activado":"On"};const char*banks[]={es?"Principal":"Primary",es?"Alternativo":"Alternate"};const char*sound[]={es?"EstÃ©reo":"Stereo","Mono"};
+ native_combo("game_camera_type",6,es?"CÃ¡mara de combate":"Battle camera",camera,3);
+ native_combo("game_camera_assist",7,es?"Asistencia de cÃ¡mara":"Camera assistance",onoff,2);
  native_combo("game_voice_bank",8,es?"Voces del disco":"Disc voice bank",banks,2);
  ImGui::TextWrapped("%s",es?"Los idiomas disponibles dependen de las voces incluidas en tu ISO.":"Available languages depend on the voices included in your ISO.");
  native_combo("game_sound_mode",9,es?"Salida de audio":"Sound output",sound,2);
- native_slider("game_music_volume",10,es?"Volumen de música del juego":"Game music volume",0,9);
+ native_slider("game_music_volume",10,es?"Volumen de mÃºsica del juego":"Game music volume",0,9);
  native_slider("game_effect_volume",11,es?"Volumen de efectos del juego":"Game effects volume",0,9);
- native_slider("game_screen_x",12,es?"Posición horizontal":"Horizontal position",-32,32);
- native_slider("game_screen_y",13,es?"Posición vertical":"Vertical position",-32,32);
- ImGui::TextWrapped("%s",es?"La asignación de botones y mandos está en Controles.":"Controller assignments and button bindings are in Controls.");
+ native_slider("game_screen_x",12,es?"PosiciÃ³n horizontal":"Horizontal position",-32,32);
+ native_slider("game_screen_y",13,es?"PosiciÃ³n vertical":"Vertical position",-32,32);
+ ImGui::TextWrapped("%s",es?"La asignaciÃ³n de botones y mandos estÃ¡ en Controles.":"Controller assignments and button bindings are in Controls.");
 }
 // F1 and Select > Settings share one full-screen mod shell and the same live consumers.
 /* Sangre y demas efectos propios (port/src/plat_fx.c). La imagen llega como RGBA, se sube UNA vez a una textura y
@@ -2444,8 +2450,8 @@ static void build(void) {
     if(sTab<0||sTab>=14)sTab=0;
     if(sCapKind==0&&(pad_pressed(ImGuiKey_GamepadL1)||pad_pressed(ImGuiKey_GamepadR1))){sTab=(sTab+(ImGui::IsKeyPressed(ImGuiKey_GamepadL1,false)?13:1))%14;sPadTab=false;}
     bool es=Port_Setting("mod_language",1)==1;
-    static const char *labels[2][14]={{"Video","Effects","Audio","Interface","Controls","Cheats","System","Extra fighters","Battle HUD","Fusion","CPU / Training","Struggles","Battle rules","Game options"},{"Video","Efectos","Audio","Interfaz","Controles","Trucos","Sistema","Luchadores extra","HUD de combate","Fusión","CPU / Entrenamiento","Choques","Reglas de combate","Opciones del juego"}};
-    static const char *desc[2][14]={{"Resolution, aspect ratio, display and graphics.","Lighting and battle effects.","Music, voices and sound levels.","Fonts, original HUD placement and interface.","Player controllers, bindings and struggle buttons.","Practice and game rule overrides.","Startup, updates and system preferences.","Additional fighters and multiplayer setup.","Rings, hexagons, health layers, Ki and Sparking.","Fusion Dance time, form drain and countdown.","Training opponents and repeated attack behavior.","Clash duration, CPU strength and win inputs.","Time, difficulty, transformations and arena destruction.","Camera, disc voices, sound and screen position."},{"Resolución, relación de aspecto y pantalla.","Iluminación y efectos de combate.","Música, voces y niveles de sonido.","Fuentes, HUD original e interfaz.","Mandos, botones y controles de choques.","Opciones de práctica y reglas.","Inicio, actualizaciones y sistema.","Luchadores adicionales y multijugador.","Anillos, hexágonos, salud, Ki y Sparking.","Duración de danza, desgaste y cuenta atrás.","CPU y ataques repetidos en entrenamiento.","Duración, fuerza CPU y controles de choques.","Tiempo, dificultad, transformaciones y destrucción.","Cámara, voces del disco, sonido y posición de pantalla."}};
+    static const char *labels[2][14]={{"Video","Effects","Audio","Interface","Controls","Cheats","System","Extra fighters","Battle HUD","Fusion","CPU / Training","Struggles","Battle rules","Game options"},{"Video","Efectos","Audio","Interfaz","Controles","Trucos","Sistema","Luchadores extra","HUD de combate","FusiÃ³n","CPU / Entrenamiento","Choques","Reglas de combate","Opciones del juego"}};
+    static const char *desc[2][14]={{"Resolution, aspect ratio, display and graphics.","Lighting and battle effects.","Music, voices and sound levels.","Fonts, original HUD placement and interface.","Player controllers, bindings and struggle buttons.","Practice and game rule overrides.","Startup, updates and system preferences.","Additional fighters and multiplayer setup.","Rings, hexagons, health layers, Ki and Sparking.","Fusion Dance time, form drain and countdown.","Training opponents and repeated attack behavior.","Clash duration, CPU strength and win inputs.","Time, difficulty, transformations and arena destruction.","Camera, disc voices, sound and screen position."},{"ResoluciÃ³n, relaciÃ³n de aspecto y pantalla.","IluminaciÃ³n y efectos de combate.","MÃºsica, voces y niveles de sonido.","Fuentes, HUD original e interfaz.","Mandos, botones y controles de choques.","Opciones de prÃ¡ctica y reglas.","Inicio, actualizaciones y sistema.","Luchadores adicionales y multijugador.","Anillos, hexÃ¡gonos, salud, Ki y Sparking.","DuraciÃ³n de danza, desgaste y cuenta atrÃ¡s.","CPU y ataques repetidos en entrenamiento.","DuraciÃ³n, fuerza CPU y controles de choques.","Tiempo, dificultad, transformaciones y destrucciÃ³n.","CÃ¡mara, voces del disco, sonido y posiciÃ³n de pantalla."}};
     float scale=SDL_max(.65f,SDL_min(1.65f,io.DisplaySize.y/850.f)),pad=16*scale,side=SDL_min(io.DisplaySize.x*.31f,225*scale);
     ImGui::SetNextWindowPos(ImVec2(0,0));ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.15f,.035f,.15f,.94f));
@@ -2492,7 +2498,7 @@ static void build(void) {
         ImGui::SameLine();if(ImGui::Button(es?"Volver":"Back"))open=false;
         ImGui::SameLine();if(ImGui::Button(es?"Salir del juego":mod_l10n("Exit game")))Ui_QuitAsk();
         if(savedUntil>ImGui::GetTime()){ImGui::SameLine();ImGui::TextColored(savedOk?ImVec4(.45f,1,.66f,1):ImVec4(1,.46f,.38f,1),"%s",savedOk?(es?"Ajustes guardados":"Settings saved"):(es?"No se pudo guardar. Reintenta.":"Save failed. Please retry."));}
-        const ModPadHint hints[]={{MP_DPAD,es?"Elegir":"Choose"},{MP_RIGHT,es?"Opciones":"Options"},{MP_CROSS,es?"Editar":"Edit"},{MP_SQUARE,es?"Guardar":"Save"},{MP_LEFT,es?"Categorías":"Categories"},{MP_TRIANGLE,es?"Volver":"Back"},{MP_L1R1,es?"Cambiar categoría":"Change category"}};
+        const ModPadHint hints[]={{MP_DPAD,es?"Elegir":"Choose"},{MP_RIGHT,es?"Opciones":"Options"},{MP_CROSS,es?"Editar":"Edit"},{MP_SQUARE,es?"Guardar":"Save"},{MP_LEFT,es?"CategorÃ­as":"Categories"},{MP_TRIANGLE,es?"Volver":"Back"},{MP_L1R1,es?"Cambiar categorÃ­a":"Change category"}};
         mod_pad_hint_items(hints,7,scale,15);
         if(sModBodyFont)ImGui::PopFont();
     }ImGui::End();ImGui::PopStyleVar(2);ImGui::PopStyleColor(11);
@@ -2500,6 +2506,102 @@ static void build(void) {
     if(!open)set_open(false);
 }
 
+// Owned exclusively by the UI thread. Only opt in reloadable menu artwork.
+// Retire the entire set after a pause so idle/speech and adjacent pages stay together.
+enum GuideSet { GUIDE_LAB, GUIDE_KAIO, GUIDE_MILK, GUIDE_BLUE, GUIDE_BLONDE,
+                GUIDE_JACKIE, GUIDE_SHIN, GUIDE_BIG, GUIDE_SERIES, GUIDE_COUNT };
+struct GuideCache {
+    SDL_GPUTexture *images[8]{};
+    bool tried[8]{};
+    Uint64 last=0;
+    int frame=0;
+    bool active=false;
+    void release(){
+        for(auto &p:images){Ui_TextureFree(p);p=nullptr;}
+        memset(tried,0,sizeof(tried));
+        active=false;
+    }
+    template<class Load> SDL_GPUTexture *get(int slot, Load load){
+        if(!tried[slot]){
+            images[slot]=load();
+            tried[slot]=true;
+        }
+        return images[slot];
+    }
+};
+static GuideCache guideSets[GUIDE_COUNT];
+static const char *guideNames[]={"lab","king-kai","milk","blue","blonde","jackie","shin","grand","series"};
+static bool guideTrace(){
+    static const bool enabled=getenv("BT3_HEAPCHK")!=nullptr;
+    return enabled;
+}
+static GuideCache &guide_use(GuideSet id){
+    auto &s=guideSets[id];
+    if(!s.active && guideTrace())fprintf(stderr,"guide: enter %s\n",guideNames[id]);
+    s.active=true;s.last=SDL_GetTicks();s.frame=ImGui::GetFrameCount();
+    return s;
+}
+static void guide_retire(){
+    const Uint64 now=SDL_GetTicks();
+    for(int i=0;i<GUIDE_COUNT;++i){
+        auto &s=guideSets[i];
+        if(!s.active || now-s.last<3000 || ImGui::GetFrameCount()-s.frame<3)continue;
+        if(guideTrace()){
+            int count=0;
+            for(auto p:s.images)count+=p!=nullptr;
+            fprintf(stderr,"guide: release %s textures=%d\n",guideNames[i],count);
+        }
+        s.release();
+    }
+}
+static SDL_GPUTexture *guide_title(GuideSet id,int slot,const char *name){
+    return guide_use(id).get(slot,[&]{return esencia_title_tex(name);});
+}
+static bool labSmooth[2]={};
+static SDL_GPUTexture *lab_actor(int i){
+    return guide_use(GUIDE_LAB).get(i,[i]{
+        uint32_t width=0,height=0;
+        auto *tex=esencia_title_tex(i?"m100-102":"m100-101",&width,&height);
+        labSmooth[i]=tex && height==3968 && width==(i?189u:177u)*20;
+        return tex;
+    });
+}
+// A single clock shared by the laboratory screens. The introduction must never
+// be revisited on the idle wrap, a new voice cue, or a lab submenu transition.
+static int lab_frame(int actor,bool motion){
+    static int last=-10,tile=-1;
+    static Uint64 start=0,epoch=0;
+    static int draws=0,changes=0;
+    const int frame=ImGui::GetFrameCount();
+    const Uint64 now=SDL_GetTicksNS();
+    if(frame-last>2){
+        start=epoch=now;draws=changes=0;tile=-1;
+    }
+    const Uint64 tick=(now-start)*60/1000000000ULL;
+    const int index=tick<40?int(tick):40+int((tick-40)%120);
+    if(guideTrace() && last!=frame){
+        ++draws;
+        changes+=(tile!=index);
+        tile=index;
+        if(now-epoch>=3000000000ULL){
+            const double seconds=double(now-epoch)*1.e-9;
+            fprintf(stderr,"guide: lab UI %.1f/s animation %.1f/s tick=%llu index=%d\n",
+                draws/seconds,changes/seconds,(unsigned long long)tick,index);
+            draws=changes=0;epoch=now;
+        }
+    }
+    last=frame;
+    if(!labSmooth[actor])return motion?int(fmod(ImGui::GetTime()*16+actor*8,24.)):0;
+    return motion?index:40;
+}
+static void lab_draw(ImDrawList *d,SDL_GPUTexture *tex,int actor,int frame,ImVec2 lo,ImVec2 hi,ImU32 tint){
+    int cols=labSmooth[actor]?20:6, rows=labSmooth[actor]?8:4;
+    int x=frame%cols,y=frame/cols;
+    d->AddImage(ImTextureRef((ImTextureID)(intptr_t)tex),lo,hi,
+        ImVec2((x+.002f)/cols,(y+.002f)/rows),ImVec2((x+.998f)/cols,(y+.998f)/rows),tint);
+}
+
+#include "guide_voice.inc"
 #include "mod_select_art.inc"
 #include "mod_menu_ui.inc"
 #include "character_ref_ui.inc"
@@ -3050,8 +3152,12 @@ static bool frame_build(void) {
         ImGui_ImplSDLGPU3_NewFrame();
     }
     ImGui_ImplSDL3_NewFrame();
+    if (ImGui::GetIO().DisplaySize.x <= 0.0f || ImGui::GetIO().DisplaySize.y <= 0.0f) {
+        return false;
+    }
     fonts_apply(); // (a face chosen for the fight panels, between two frames)
     ImGui::NewFrame();
+    guide_retire();
     if (modMenu && !arcade && !sOpen && !sQuit) arcade_shooter_prewarm();
     /* La sangre del port se dibuja antes de cualquier salida temprana (creditos, sub-menus, ...): solo dibuja, el
        tiempo lo lleva la simulacion (Battle_Update -> Port_Fx_Tick, detenido en pausa). */

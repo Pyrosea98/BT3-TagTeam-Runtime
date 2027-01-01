@@ -884,6 +884,23 @@ void BtlActChange_SetFlags(BtlActHChr *chr) {
     BtlChar_SetFlag(chr, 0x136);
     chr->holdAction = 1;
 }
+static void UiDropFlags17(BtlActHChr *chr) {
+    BtlChar_SetFlag(chr, 0x125);
+
+    BtlChar_SetFlag(chr, 0x42);
+    BtlChar_SetFlag(chr, 0x43);
+    BtlChar_SetFlag(chr, 0x44);
+    BtlChar_SetFlag(chr, 0x45);
+    BtlChar_SetFlag(chr, 0x46);
+    BtlChar_SetFlag(chr, 0xBB);
+    BtlChar_SetFlag(chr, 0x3F);
+    BtlChar_SetFlag(chr, 0x128);
+    BtlChar_SetFlag(chr, 0x1B);
+    BtlChar_SetFlag(chr, 0x1A);
+    BtlChar_SetFlag(chr, 0x136);
+    chr->holdAction = 1;
+}
+
 
 
 void BtlActChange_PushBack(BtlActHChr *chr) {
@@ -1246,6 +1263,50 @@ s32 BtlAct_TransformB(BtlActHChr *chr, s32 phase) {
 
 
 s32 BtlAct_TransformC(BtlActHChr *chr, s32 phase) {
+    extern void UiDropFocus17(int,int,int);
+    /* Keep normal and manual transformations on their original presentation. */
+    extern int UiConsumeDrop17(int,void*);
+    if(phase==0)chr->work[19]=UiConsumeDrop17(chr->player,chr);
+    if(chr->work[19]){
+        if(phase==0){
+            chr->work[3]=chr->work[1]=chr->work[2]=0;
+            BtlAnim_Play(chr,0xD4,.15f);
+            BtlChar_GetPos(chr)->unk98=BtlChar_GetPos(chr)->unk9C=0;
+            BtlMove_SetHeading(chr,BtlChar_GetPos(chr)->rot.y,0);
+        }else if(phase==1){
+            UiDropFocus17(chr->player,++chr->work[3],chr->work[2]);
+            if(chr->actionFrame==1)
+                BtlChange_RequestChara(chr->player,chr->form.chara,chr->form.costume,chr->form.variant,
+                    chr->form.animChara,chr->form.unk1C,chr->form.voiceChara);
+            BtlAnim_AdvanceLoop(chr,0);
+            if(!chr->work[2]&&BtlChange_IsLoadedFor(chr->player)){
+                BtlAnim_Request(chr,0xD4,0);
+                BtlChange_SetReady(chr->player);
+                chr->work[2]=1;
+            }else if(chr->work[2]){
+                if(chr->work[2]==1){
+                    BtlChange_SetDone(chr->player);
+                }
+                if(++chr->work[2]==10){
+                    chr->work[1]=1;
+                    BtlEvent_Raise(chr->player,0x5A);
+                }
+            }
+            BtlMove_Step(chr,6,5,7,0,0xed0979p-24f);
+            BtlMove_ApplyGravity(chr);
+            UiDropFlags17(chr);
+            BtlChar_SetFlag(chr,0x12D);
+        }else if(phase==2&&chr->work[1]){
+            BtlActChange_Finish(chr);
+        }else if(phase==3){
+            BtlEvent_Raise(chr->player,0x4D);
+            UiDropFocus17(chr->player,0,0);
+            chr->work[19]=0;
+        }
+        return 0;
+    }
+
+
     if (phase == 0) {
         BtlAnim_Play(chr, 0x177, 0x0p0f);
         BtlChar_GetPos(chr)->unk98 = 0x0p0f;
@@ -1619,6 +1680,12 @@ s32 BtlAct_Fusion(BtlActHChr *chr, s32 phase) {
                 BtlChar_SetFlag(chr, 0x130);
             } else {
                 BtlChar_SetFlag(chr, 0x131);
+            }
+            { /* The temporary partner can still be loaded. Wait for the result request on every fusion. */
+                extern void BtlChange_GetArgs(int*,int*,int*,int*,int*,int*,int*);
+                int pending=-1;
+                BtlChange_GetArgs(&pending,0,0,0,0,0,0);
+                if(pending!=chr->form.chara){BtlAnim_Advance(chr,0);break;}
             }
             if (BtlAnim_Advance(chr, 0) && BtlChange_IsLoadedFor(chr->player)) {
                 BtlAnim_Request(chr, 0x1A4, 0x0p0f);

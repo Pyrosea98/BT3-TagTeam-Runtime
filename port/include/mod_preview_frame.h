@@ -26,7 +26,8 @@ static int MPF_ChildBounds(float *box,float head,float left,float right){
  float foot=left>right?left:right,h=foot-head,top,bottom;
  if(!(h>.5f&&h<50&&head>-100000&&foot<100000))return 0;
  top=head-h*.8f;bottom=foot+h*.16f;
- if(box[1]<top)box[1]=top;if(box[4]>bottom)box[4]=bottom;
+ if(box[1]<top)box[1]=top;
+ if(box[4]>bottom)box[4]=bottom;
  return box[4]>box[1];
 }
 static float MPF_Abs(float x){return x<0?-x:x;}

@@ -1,4 +1,4 @@
-# 1 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 1 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 1 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 extern void Port_TextPatch(void*,int,const char*);
 
 # 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
@@ -969,7 +969,7 @@ void __cdecl __mingw_str_free(void *ptr);
 
   __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
 # 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
-# 4 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 4 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "/usr/x86_64-w64-mingw32/include/stdlib.h" 1 3
 # 10 "/usr/x86_64-w64-mingw32/include/stdlib.h" 3
 # 1 "/usr/x86_64-w64-mingw32/include/corecrt_wstdlib.h" 1 3
@@ -1563,7 +1563,7 @@ void * __mingw_aligned_realloc (void *_Memory, size_t _Size, size_t _Offset);
 # 211 "/usr/x86_64-w64-mingw32/include/malloc.h" 3
 #pragma pack(pop)
 # 770 "/usr/x86_64-w64-mingw32/include/stdlib.h" 2 3
-# 5 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 5 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "port/include/plat_beta8.h" 1
 
 
@@ -1600,6 +1600,8 @@ int Port_Beta8PatchFormParam(int chara, void *param);
 int Port_Beta8FormTarget(int source, int target);
 int Port_Beta8FormSlotTarget(int source, int slot, int target);
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
+int Port_Beta8FusionStockId(int chara);
+int Port_Beta8FusionPartnerAlias(int stock);
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity);
 void Port_Beta8PatchPowerText(void *section);
 void Port_Beta8ApplyMemberStats(void *rows,int count);
@@ -1623,7 +1625,7 @@ int Port_Beta8TransformCostume(int,int,int);
 const char *Port_Beta8DragonName(int);
 void Port_Beta8PatchDragonNames(void*);
 int Port_Beta8ExtraFormField(int,int,int,int);
-# 6 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 6 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 extern int Port_ModesFight(void);
 # 1 "port/include/coop_selection.h" 1
 
@@ -1651,20 +1653,147 @@ int Port_CoopMemberPad(int side,int member);
 int Port_CoopSelectionPad(int side,int member,int selecting);
 int Port_CoopTraining(void);
 int Port_CoopPlayerViews(void);
-# 8 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 8 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "port/include/mod_select.h" 1
-# 14 "port/include/mod_select.h"
+
+
+
+# 1 "port/include/ms_sagas.h" 1
+
+
+# 1 "port/include/roster_era_order.h" 1
+
+
+
+
+
+static int RosterEraKey(int id){static const int rows[][2]={
+
+{11,0},{68,1},{66,2},{356,3},{189,4},{157,5},{152,6},{333,7},{69,8},{150,9},{70,10},{156,11},{148,12},{151,13},{155,14},{154,15},{279,16},{280,17},{187,18},
+{661,19},{662,20},{663,21},{664,22},{665,23},{666,24},{667,25},{668,26},{670,27},{671,28},{672,29},
+
+{0,100},{13,101},{22,102},{25,103},{26,104},{27,105},{28,106},{301,107},{208,108},{77,109},{79,110},{80,111},{29,112},{345,113},
+
+{73,150},{612,151},{75,152},{190,153},{195,154},{197,155},{71,156},{393,157},
+
+{118,200},{338,201},{120,202},{242,203},{192,204},{121,205},{198,206},{251,207},{325,208},{209,209},{123,210},{203,211},{204,212},
+
+{1,300},{12,301},{167,302},{409,303},{24,304},{82,305},{376,306},{84,307},{85,308},{98,309},{99,310},{86,311},{87,312},{88,313},{89,314},{90,315},{91,316},{96,317},{97,318},
+
+{126,400},{125,401},{206,402},{207,403},{128,404},{263,405},
+
+{3,500},{14,501},{23,502},{159,503},{618,504},{39,505},{41,506},{31,507},{100,508},{101,509},{102,510},{103,511},{104,512},{105,513},{109,514},
+
+{20,600},{408,601},{129,602},{252,603},{253,604},{131,605},{571,606},{267,607},{135,608},{134,609},{265,610},{254,611},
+
+{34,800},{620,801},{434,802},{17,803},{44,804},{46,805},{48,806},{55,807},{56,808},{392,809},{58,810},{337,811},{320,812},{270,813},{184,814},{656,815},{335,816},{210,817},{375,818},{212,819},{205,820},{262,821},{111,822},{112,823},{114,824},{115,825},{116,826},{117,827},{51,828},
+
+{61,900},{137,901},{110,902},{62,903},{383,904},{179,905},{576,906},{277,907},{153,908},{323,909},{324,910},
+
+{181,1000},{586,1001},{578,1002},{579,1003},{580,1004},
+
+{7,1200},{122,1201},{72,1202},{81,1203},{74,1204},{186,1205},{412,1206},{64,1207},{319,1208},{257,1209},{183,1210},{300,1211},{264,1212},{258,1213},{269,1214},{255,1215},{272,1216},{140,1217},{321,1218},{322,1219},{144,1220},{145,1221},{76,1222},{261,1223},{275,1224},{276,1225},{213,1226},{146,1227},
+
+{418,2000},{423,2001},{57,2002},{60,2003},{429,2004},{528,2005},
+
+{435,2050},{524,2051},{525,2052},{526,2053},{529,2054},
+
+{600,2100},{601,2101},{428,2102},{351,2103},{535,2104},{540,2105},{541,2106},
+
+{533,2150},
+
+{445,2200},{426,2201},{359,2202},{447,2203},
+
+{607,2250},
+
+{164,2300},{602,2301},{605,2302},{367,2303},{369,2304},{371,2305},{542,2306},{543,2307},{422,2308},{523,2309},{527,2310},{427,2311},{373,2312},{544,2313},
+
+{379,2400},{449,2401},
+
+{389,2450},{545,2451},{546,2452},{599,2453},{610,2454},{394,2455},
+
+{440,2500},{444,2501},{547,2502},{548,2503},{410,2504},
+
+{161,2600},{170,2601},{177,2602},{260,2603},{256,2604},{259,2605},{271,2606},{185,2607},{278,2608},
+
+{178,2700},{268,2701},{273,2702},{385,2703},{415,2704},{395,2705},{194,2706},{641,2710},{647,2711},{653,2712},{674,2713},{677,2714},{274,2707},{291,2708},
+
+{215,2800},{214,2801},{224,2802},{234,2803},{616,2804},{247,2805},{680,2806},{681,2807},
+
+{451,3000},{457,3001},{462,3002},{463,3003},{465,3004},{469,3005},{482,3006},{484,3007},{486,3008},
+
+{467,3100},{470,3101},{478,3102},{481,3103},
+
+{474,3200},{516,3201},{519,3202},
+
+{489,3300},{490,3301},{491,3302},
+
+{492,3400},{495,3401},{497,3402},
+
+{499,3500},{503,3501},{504,3502},{506,3503},
+
+{510,3600},
+
+{512,3700},{513,3701},
+
+{522,3800}
+};unsigned i;for(i=0;i<sizeof(rows)/sizeof(rows[0]);i++)if(rows[i][0]==id)return rows[i][1];return 9000+id;}
+# 4 "port/include/ms_sagas.h" 2
+enum { SG_ALL,SG_DB,SG_SAIYAN,SG_NAMEK,SG_CELL,SG_BUU,SG_FILM,SG_GT,
+       SG_SUPER,SG_DAIMA,SG_AF,SG_HEROES,SG_WHATIF,SG_MV,SG_OTHER,SG_COUNT };
+static int sg_group(int cid){
+ int key=RosterEraKey(cid==285?255:cid);
+ /* Sort order and story membership diverge for expansion packs. */
+ switch(cid){
+ case 257:return SG_FILM; /* Kogu, Bojack crew */
+ case 291:return SG_MV; /* Super Buu U16 */
+ case 418:case 423:case 429:case 435:case 440:case 444:case 528:return SG_SUPER;
+ }
+ if(cid==194||(cid>=641&&cid<=657)||(cid>=674&&cid<=679))return SG_AF;
+ if(cid>=658&&cid<=660)return SG_GT;
+ if(key<100)return SG_DB;
+ if(key<200)return SG_SAIYAN;
+ if(key<300)return SG_FILM;
+ if(key<400)return SG_NAMEK;
+ if(key<500)return SG_FILM;
+ if(key<600)return SG_CELL;
+ if(key<800)return SG_FILM;
+ if(key<900)return SG_BUU;
+ if(key<1200)return SG_FILM;
+ if(key<2000)return SG_GT;
+ if(key<2100||(key>=2400&&key<2450)||(key>=2500&&key<2600))return SG_FILM;
+ if(key<2600)return SG_SUPER;
+ if(key<2700)return SG_DAIMA;
+ if(key<2800)return SG_HEROES;
+ if(key<3000)return SG_WHATIF;
+ return key<3900?SG_MV:SG_OTHER;
+}
+static int sg_in(int cid,int group){
+ return cid>=0 && (!group || sg_group(cid)==group || (group==SG_AF && cid==17));
+}
+static int sg_step(const int *counts,int group,int dir){
+ int n;
+ for(n=0;n<SG_COUNT;n++){
+  group=(group+dir+SG_COUNT)%SG_COUNT;
+  if(counts[group])return group;
+ }
+ return SG_ALL;
+}
+# 5 "port/include/mod_select.h" 2
+# 16 "port/include/mod_select.h"
 typedef struct MsPick {int chara,costume,team,pad;int items[8];} MsPick;
 int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
- int disabled[302],formDisabled[7];
- int roster[302];
- int forms[7];
+ int disabled[512],formDisabled[10];
+ int roster[512];
+ int forms[10];
  MsPick pick[16];
  int human_team[4],result_team,player_count;
  int team_count;
  int potara_available, potara_red, potara_bars, potara_draft;
+ int saga,sagaMenu,sagaFocus,sagaCount[SG_COUNT];
+ int dummy[16];
 } MsView;
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);
@@ -1724,7 +1853,7 @@ static int MS_Valid(const MsView *s){
   if(s->team_count>2&&((i<s->a?s->pick[i].team!=0:s->pick[i].team==0)||(i&&s->pick[i].team<s->pick[i-1].team)))return 0;
   if(s->pick[i].team<0||s->pick[i].team>=(s->team_count>2?s->team_count:s->mode==2?s->total:2))return 0;
   seen|=1u<<s->pick[i].team;
-  if(s->pick[i].chara<0||s->pick[i].chara>=330||s->pick[i].costume<0||s->pick[i].costume>7||s->pick[i].team!=MS_Side(s,i)||s->pick[i].pad < -1||s->pick[i].pad>3)return 0;
+  if(s->pick[i].chara<0||s->pick[i].chara>=1024||s->pick[i].costume<0||s->pick[i].costume>7||s->pick[i].team!=MS_Side(s,i)||s->pick[i].pad < -1||s->pick[i].pad>3)return 0;
   for(j=0;j<i;j++)if(s->pick[i].pad>=0&&s->pick[i].pad==s->pick[j].pad)return 0;
  }
  if(s->team_count>2&&seen!=((1u<<s->team_count)-1u))return 0;
@@ -1734,12 +1863,12 @@ static int MS_Valid(const MsView *s){
 static int MS_TournamentValid(const MsView *s){
  int i,j;if(!s||s->mode!=4||s->total<1||s->total>5||s->a!=s->total)return 0;
  for(i=0;i<s->total;i++){
-  const MsPick*p=&s->pick[i];if(p->chara<0||p->chara>=330||p->costume<0||p->costume>7||p->team!=0||p->pad< -1||p->pad>3)return 0;
+  const MsPick*p=&s->pick[i];if(p->chara<0||p->chara>=1024||p->costume<0||p->costume>7||p->team!=0||p->pad< -1||p->pad>3)return 0;
   for(j=0;j<i;j++)if(p->pad>=0&&s->pick[j].pad==p->pad)return 0;
  }return 1;
 }
 static int MS_Move(int cursor,int delta,int count){if(count<1)return 0;return (cursor+delta%count+count)%count;}
-# 9 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 9 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 extern int Port_ScenarioActive(void),Port_ScenarioStage(void),Port_ScenarioBgm(void);
 
 # 1 "include/common.h" 1
@@ -1750,7 +1879,7 @@ extern int Port_ScenarioActive(void),Port_ScenarioStage(void),Port_ScenarioBgm(v
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 12 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 12 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "include/menu/menu_e.h" 1
 
 
@@ -2193,7 +2322,7 @@ void TeamSel_ClipGoto(s32 flash, s32 side, s32 kind, char *label);
 void TeamSel_Init(s32 section);
 void TeamSel_Term(void);
 void TeamSel_Draw(void);
-# 13 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 13 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "include/menu/menu_f.h" 1
 
 
@@ -2224,7 +2353,7 @@ typedef struct TsSave {
 void TeamSel_Update(void);
 f32 TeamSel_Input(s32 *result);
 s32 TeamSel_Run(s32 section);
-# 14 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 14 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "include/sys/pad.h" 1
 
 
@@ -2305,7 +2434,7 @@ void Pad_Reset(s32 pad);
 s32 Pad_IsDigitalOnly(s32 pad);
 s32 Pad_TestMask(s32 pad, u32 bits, u32 mask);
 f32 Pad_StickToFloat(u8 raw, s32 deadzone);
-# 15 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 15 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 
 # 1 "port/include/mod_select_catalog.h" 1
 
@@ -2394,7 +2523,7 @@ static TsCell sMsAuthored[]={
  {44,2,{44,45,0,0,0,0,0}},
  {112,2,{112,113,187,204,235,205,0}},
  {164,0,{37,173,223,222,230,0,0}},
- {114,3,{114,115,116,195,194,199,200}},
+ {114,0,{114,0,0,0,0,0,0}},
  {48,3,{48,49,50,149,57,122,0}},
  {117,0,{117,153,0,0,0,0,0}},
  {51,4,{51,52,166,149,0,0,0}},
@@ -2426,7 +2555,7 @@ static const int sMsAuthoredStages[]={17,0,24,1,25,26,9,29,30,10,33,11,19,31,32,
 
 
 static const int sMsFamily[][2]={{213,146},{247,23},{212,210},{167,22},{214,51},{215,51},{224,51},{234,51},{161,3},{163,17},{164,28},{170,34},{177,39},{178,41},{179,44},{181,45},{182,46},{183,55},{184,61},{185,61},{186,63},{187,66},{189,68},{190,71},{192,71},{194,76},{195,77},{197,80},{198,80},{199,73},{203,82},{204,84},{205,85},{206,87},{207,88},{208,90},{209,90},{242,98},{251,99},{252,100},{253,103},{254,103},{255,109},{256,109},{257,111},{258,111},{259,113},{260,118},{261,123},{262,124},{263,124},{264,129},{265,135},{266,130},{267,131},{268,134},{269,135},{270,135},{271,136},{272,140},{273,140},{274,145},{275,146},{276,146},{277,151},{278,153},{279,154},{280,155},{180,11},{191,66},{168,152},{173,118},{231,0},{188,77},{174,75},{176,73},{175,80},{228,71},{211,82},{196,121},{165,20},{232,1},{248,131},{217,131},{171,58},{200,3},{237,34},{202,34},{250,17},{166,51},{249,110},{172,110},{169,7},{233,7},{240,122},{236,122},{246,72},{243,81},{193,74},{227,64},{201,144}};
-# 17 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 17 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 
 
 # 1 "port/include/port_costume_numbers.h" 1
@@ -2452,7 +2581,7 @@ static void Port_CostumeNumberUvs(MFlash *movie) {
         }
     }
 }
-# 20 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 20 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 
 # 1 "include/sys/save.h" 1
 
@@ -2556,7 +2685,7 @@ void Save_Init(void);
 void Save_AddItem(s32 idx);
 void Save_AddMoney(s32 amount);
 void Save_ResetRules(void);
-# 22 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 22 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 
 extern MTexRes *Port_MenuChip(s32 chara, s32 costume);
 # 1 "include/battle/col_c.h" 1
@@ -2721,7 +2850,7 @@ typedef struct FontTagDef {
                FontTagHandler handler;
                s32 hasArg;
 } FontTagDef;
-# 25 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 25 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 # 1 "port/include/plat_songs.h" 1
 # 22 "port/include/plat_songs.h"
 void PortSongs_Init(void);
@@ -2740,7 +2869,7 @@ extern int gPortSongOffsets[256];
 
 int PortSongs_Alias(const char *rel, char *out, unsigned n);
 int PortSongs_IsFile(const char *path);
-# 26 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 26 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 
 extern volatile int gUiSongX, gUiSongY, gUiSongW, gUiSongH;
 extern volatile int gUiSongIdx, gUiSongReady, gUiSongLit;
@@ -2766,7 +2895,7 @@ int PortStages_Find(const char *name);
 extern char gPortStageNames[128][64];
 extern int gPortExtraStageCount;
 extern int gPortExtraStages[128];
-# 31 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 31 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 
 extern volatile int gUiNameX, gUiNameY, gUiNameW, gUiNameH;
 extern volatile int gUiNameIdx, gUiNameReady;
@@ -2774,9 +2903,9 @@ static s32 sPortStageNameHidden;
 static s32 sPortStagesAdded;
 static s32 sPortSongsAdded;
 static s32 sPortStageRows = 6;
-# 49 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 49 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
 static MTexRes * __ptr32 __uptr sTeamFace[2];
-# 62 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 62 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
 TeamSel * __ptr32 __uptr gTeamSel = 0;
 
 static int sTeamSelFaceChara[2]={-1,-1},sTeamSelFaceCostume[2]={-1,-1};
@@ -4083,7 +4212,7 @@ void TeamSel_Draw(void) {
             }
         }
     }
-# 1376 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 1376 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
     if (gTeamSel->battleType == 2) {
         for (i = 0; i < 2; i++) {
             uv.x0 = (gTeamSel->dpLevel % 2) * 0x40;
@@ -4184,7 +4313,7 @@ void TeamSel_Draw(void) {
             }
         }
     }
-# 1487 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 1487 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
     for (i = 0; i < 2; i++) {
         flash = &gTeamSel->flash[5 + i];
         uv.x0 = (i ^ 1) * 0x20;
@@ -4478,7 +4607,7 @@ void TeamSel_Update(void) {
         }
     }
 }
-# 1803 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 1803 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
 extern int Port_Setting(const char *key, int def);
 extern int Port_LocalPlayers(void);
 extern Pad *Port_Pad(s32 pad);
@@ -5333,7 +5462,7 @@ f32 TeamSel_Input(s32 *result) {
         }
     }
 }
-# 2671 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c"
+# 2671 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c"
 s32 TeamSel_Run(s32 section) {
 
     s32 modern=Port_ModSelectEnabled(),scenarioLocked=0,retryDraft=0,previewFocus;
@@ -5643,16 +5772,20 @@ __extension__ typedef unsigned long long uintmax_t;
 
 
 
+
 struct TTConfig {int players,team_size,type,difficulty,player_team[4];};
 struct TTFighter {int character,costume;uint16_t items[8];};
 struct TTTeam {int count,owner[5],human,eliminated;struct TTFighter fighter[5];};
 struct TTState {
- int active,draft[4],draft_count,draft_pos,ready,match_armed,side_team[2],pad_route[4],member_pad[2][5],watch_pending,watch_answer;
+ int active,draft[17],draft_count,draft_pos,ready,match_armed,side_team[2],pad_route[4],member_pad[2][5],watch_pending,watch_answer;
  struct TTConfig config;struct TTTeam team[17];
 };
 int TT_Begin(struct TTState*,const struct TTConfig*);
 void TT_Cancel(struct TTState*);
 int TT_DraftTeam(const struct TTState*);
+int TT_DraftPos(const struct TTState*);
+int TT_DraftCount(const struct TTState*);
+void TT_DraftFinish(struct TTState*);
 int TT_DraftOwner(const struct TTState*,int member);
 int TT_SetMember(struct TTState*,int team,int member,const struct TTFighter*);
 int TT_CommitDraft(struct TTState*);
@@ -5671,17 +5804,17 @@ static __inline__ unsigned TT_DrawNext(unsigned*seed){unsigned x=*seed?*seed:1;x
 
 
 static __inline__ int TT_DrawFighter(const struct TTRandomChoice*p,int n,const int*exclude,int ne,unsigned*seed,struct TTFighter*out){
- int families[330],forms[330],nf=0,nt=0,i,j,family,form,cost[8],nc=0;
- if(!p||!out||!seed||n<1||n>(330*8)||ne<0||ne>5||(!exclude&&ne))return 0;
+ int families[1024],forms[1024],nf=0,nt=0,i,j,family,form,cost[8],nc=0;
+ if(!p||!out||!seed||n<1||n>(1024*8)||ne<0||ne>5||(!exclude&&ne))return 0;
  for(i=0;i<n;i++){
   int reject=0;for(j=0;j<ne;j++)if(p[i].family==exclude[j])reject=1;
   if(reject)continue;
   for(j=0;j<nf;j++)if(families[j]==p[i].family)break;
-  if(j==nf&&nf<330)families[nf++]=p[i].family;
+  if(j==nf&&nf<1024)families[nf++]=p[i].family;
  }
  if(!nf)return 0;
  family=families[TT_DrawNext(seed)%(unsigned)nf];
- for(i=0;i<n;i++)if(p[i].family==family){for(j=0;j<nt;j++)if(forms[j]==p[i].character)break;if(j==nt&&nt<330)forms[nt++]=p[i].character;}
+ for(i=0;i<n;i++)if(p[i].family==family){for(j=0;j<nt;j++)if(forms[j]==p[i].character)break;if(j==nt&&nt<1024)forms[nt++]=p[i].character;}
  if(!nt)return 0;
  form=forms[TT_DrawNext(seed)%(unsigned)nt];
  for(i=0;i<n;i++)if(p[i].family==family&&p[i].character==form){for(j=0;j<nc;j++)if(cost[j]==p[i].costume)break;if(j==nc&&nc<8)cost[nc++]=p[i].costume;}
@@ -5700,6 +5833,9 @@ void Port_TagTourCancel(void);
 int Port_TagTourActive(void);
 int Port_TagTourConfig(int field);
 int Port_TagTourDraftTeam(void);
+int Port_TagTourDraftPos(void);
+int Port_TagTourDraftCount(void);
+void Port_TagTourDraftFinish(void);
 void Port_TagTourDraftCursor(int member);
 void Port_TagTourDraftStop(void);
 int Port_TagTourDraftMember(int member,int character,int costume,const unsigned short *items);
@@ -5769,7 +5905,7 @@ static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
  v->team_count=2;v->mode=1;v->phase=1;v->total=0;v->slot=0;v->error=0;player=r->player;
  if(route==16&&variant%2)player=122;
  if(route==14){static const int g[]={10,200,233};player=g[variant%3];}
- SC_Add(v,player,player==7?2:0,0);v->pick[0].pad=0;
+ SC_Add(v,player,(player==7 || (r->family==6 && player==11))?2:0,0);v->pick[0].pad=0;
  switch(r->family){
  case 0:if(route==1){SC_Add(v,101,0,0);SC_Add(v,102,1,0);}else v->team_count=3;break;
  case 1:if(route==5){SC_Add(v,33,0,0);SC_Add(v,43,0,0);}break;
@@ -5810,14 +5946,8 @@ int Port_ScenarioIndependentTeams(void),Port_ScenarioObjectiveEnd(const int*,int
 unsigned Port_ScenarioResult(int,int,int,const int*,int,int);
 # 7 "port/include/mod_select_game.inc" 2
 extern int Port_StoryActive(void);
-static TsCell sMsCatalog[302];
-# 1 "port/include/roster_era_order.h" 1
+static TsCell sMsCatalog[512];
 
-
-
-static int RosterEraKey(int id){static const int rows[][2]={
-{11,0},{66,1},{157,2},{156,3},{70,4},{69,5},{152,6},{151,7},{150,8},{148,9},{68,10},{154,11},{155,12},{189,13},{279,14},{187,15},{280,16},{0,100},{13,101},{22,102},{25,103},{26,104},{27,105},{28,106},{301,107},{77,108},{80,109},{29,110},{73,111},{75,112},{190,113},{195,114},{197,115},{71,116},{118,200},{120,201},{242,202},{192,203},{121,204},{198,205},{251,206},{209,207},{123,208},{203,209},{204,210},{1,300},{12,301},{167,302},{24,303},{82,304},{84,305},{85,306},{86,307},{87,308},{88,309},{89,310},{90,311},{98,312},{99,313},{91,314},{96,315},{97,316},{126,400},{125,401},{206,402},{207,403},{128,404},{3,500},{14,501},{23,502},{159,503},{39,504},{41,505},{31,506},{100,507},{101,508},{102,509},{103,510},{104,511},{105,512},{109,513},{20,600},{129,601},{252,602},{253,603},{131,604},{267,605},{135,700},{134,701},{265,702},{254,703},{257,704},{34,800},{17,801},{44,802},{46,803},{48,804},{55,805},{56,806},{58,807},{184,808},{320,809},{111,810},{205,811},{262,812},{210,813},{212,814},{112,815},{113,816},{114,817},{117,818},{51,819},{61,900},{137,901},{110,902},{62,903},{317,904},{139,905},{153,906},{277,907},{179,908},{181,1000},{57,1100},{60,1101},{164,1102},{7,1200},{122,1201},{186,1202},{72,1203},{81,1204},{74,1205},{64,1206},{183,1207},{300,1208},{319,1209},{266,1210},{264,1211},{258,1212},{269,1213},{255,1214},{272,1215},{140,1216},{321,1217},{322,1218},{144,1219},{145,1220},{76,1221},{261,1222},{275,1223},{276,1224},{213,1225},{146,1226},{215,1227},{161,1300},{170,1301},{177,1302},{260,1303},{256,1304},{259,1305},{271,1306},{185,1307},{278,1308},{178,1400},{268,1401},{273,1402},{194,1403},{247,1404},{214,1405},{224,1406},{234,1407},{291,1408},{274,1409},{158,1410} ,{323,109},{324,109},{325,208},{263,405},{79,108},{208,107},{270,808}};unsigned i;for(i=0;i<sizeof(rows)/sizeof(rows[0]);i++)if(rows[i][0]==id)return rows[i][1];return 9000+id;}
-# 10 "port/include/mod_select_game.inc" 2
 static int ms_roster_key(int cid){return RosterEraKey(cid==285?255:cid);}
 static void ms_sort_catalog(MsView *v){
  int i,j;for(i=1;i<v->roster_count;i++){
@@ -5839,13 +5969,26 @@ extern void Port_ModSelectTrace(int,int,int);
 extern int Port_ModSelectTakeMouse(void);
 extern int Port_Beta8FormList(int,int*,int);
 extern int Port_Beta8IsAnyTransform(int);
+extern int Port_HasBeta25DLC(void),Port_IsBeta25(void);
+extern int Port_RosterPotaraRead(int),Port_RosterPotaraWrite(int,int);
 static int ms_next_costume(int c,int current,int delta){int n=ChrTbl_WrapCostume(c,0),next=current,k;if(n<1||n>8)return current;for(k=0;k<n;k++){next=(next+(delta<0?-1:1)+n)%n;if(Port_Beta8CostumeSelectable(c,next)&&Port_ModSelectCostumeOk(c,next))return next;}return current;}
 static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].chara<0)return i;return -1;}
+
+
+static int ms_root_outfit(int root,int form,int formOutfit){
+ int n=ChrTbl_WrapCostume(root,0),k;if(form==root)return formOutfit;if(root<0||n<1)return -1;if(n>8)n=8;
+ if(formOutfit>=0&&formOutfit<n&&Port_ModSelectCostumeOk(root,formOutfit)&&Port_Beta8FormAllowed(root,formOutfit,form)&&Port_Beta8TransformCostume(root,formOutfit,form)==formOutfit)return formOutfit;
+ for(k=0;k<n;k++)if(Port_ModSelectCostumeOk(root,k)&&Port_Beta8FormAllowed(root,k,form)&&Port_Beta8TransformCostume(root,k,form)==formOutfit)return k;
+ return -1;
+}
 extern int Port_WishCharaOpen(int);
 static void ms_refresh_forms(MsView*v,int source,int outfit,int keep){
- int all[7],n=Port_Beta8FormList(v->roster[v->cursor],all,7),i,count=0;
- if(!n){n=sMsCatalog[v->cursor].formCount;if(n>7)n=7;for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
- for(i=0;i<n;i++)if(Port_WishCharaOpen(all[i])&&Port_Beta8FormAllowed(source,outfit,all[i])&&Port_ModSelectCostumeOk(all[i],0))v->forms[count++]=all[i];
+ int all[10],n=Port_Beta8FormList(v->roster[v->cursor],all,10),i,count=0,base=v->roster[v->cursor],bo=ms_root_outfit(base,source,outfit);
+ if(!n){n=sMsCatalog[v->cursor].formCount;if(n>(int)(sizeof(sMsCatalog[0].form)/sizeof(sMsCatalog[0].form[0])))n=(int)(sizeof(sMsCatalog[0].form)/sizeof(sMsCatalog[0].form[0]));for(i=0;i<n;i++)all[i]=sMsCatalog[v->cursor].form[i];}
+ for(i=0;i<n;i++){int tc,ok,selectStandalone=(base==291&&all[i]>=291&&all[i]<=294);
+  if(bo>=0){tc=all[i]==source?outfit:all[i]==base?bo:Port_Beta8TransformCostume(base,bo,all[i]);ok=all[i]==source||Port_Beta8FormAllowed(base,bo,all[i]);}
+  else{tc=all[i]==source?outfit:Port_Beta8TransformCostume(source,outfit,all[i]);ok=all[i]==base||Port_Beta8FormAllowed(source,outfit,all[i]);}
+  if(Port_WishCharaOpen(all[i])&&(selectStandalone||ok)&&Port_ModSelectCostumeOk(all[i],tc))v->forms[count++]=all[i];}
  v->form_count=count;v->form_cursor=0;for(i=0;i<count;i++)if(v->forms[i]==keep)v->form_cursor=i;
 }
 static int ms_favorite(int chara, int toggle) {
@@ -5861,7 +6004,7 @@ static void ms_potara_status(MsView *view) {
  int chara = ms_view_chara(view);
  view->potara_available = (view->phase == 1 || view->phase == 2) &&
      view->mode >= 1 && view->mode <= 3 && !Port_ScenarioActive() &&
-     chara >= 0 && Port_ModSelectSaveCell(chara) >= 0;
+     chara >= 0 && chara < 1024;
  if (view->potara_available) {
   view->potara_red = Port_PotaraRedEnabled(chara);
   view->potara_bars = Port_PotaraHealthBars(chara);
@@ -5911,24 +6054,53 @@ static int ms_save_cell(int chara){
  }return -1;
 }
 int Port_ModSelectSaveCell(int chara){return ms_save_cell(chara);}
+static int ms_potara_identity(int chara){
+ int owner=Port_Beta8SelectFormOwner(chara),i,j;
+ if(owner>=0)return owner;
+ for(i=0;i<(int)(sizeof(sMsAuthored)/sizeof(sMsAuthored[0]));++i)
+  if(sMsAuthored[i].id==chara)return chara;
+ for(i=0;i<(int)(sizeof(sMsAuthored)/sizeof(sMsAuthored[0]));++i)
+  for(j=0;j<sMsAuthored[i].formCount;++j)
+   if(sMsAuthored[i].form[j]==chara)return sMsAuthored[i].id;
+ return chara;
+}
+static int ms_potara_cell(int chara){
+ int owner=ms_potara_identity(chara),i;
+ if(owner<161){
+  int cell=ms_save_cell(owner);
+  return cell>=0?cell:ms_save_cell(chara);
+ }
+
+ for(i=0;i<97&&i<(int)(sizeof(sMsAuthored)/sizeof(sMsAuthored[0]));++i)
+  if(sMsAuthored[i].id==owner)return i;
+ return -1;
+}
+static unsigned ms_potara_value(int chara){
+ if(chara<0||chara>=1024)return 0;
+ int cell=ms_potara_cell(chara);
+ if(cell>=0)return gSaveData->custom[cell].unk36;
+ unsigned saved=(unsigned)Port_RosterPotaraRead(ms_potara_identity(chara));
+ if(saved&0x4000)return saved&(0x8000 | 0x007F);
+
+ cell=ms_save_cell(ms_potara_identity(chara));
+ return cell>=0?gSaveData->custom[cell].unk36&(0x8000 | 0x007F):0;
+}
 int Port_PotaraRedEnabled(int chara){
- int cell=ms_save_cell(chara);
- return cell>=0&&(gSaveData->custom[cell].unk36&0x8000)!=0;
+ return (ms_potara_value(chara)&0x8000)!=0;
 }
 int Port_PotaraHealthBars(int chara){
- int cell=ms_save_cell(chara),bars;
- if(cell<0)return 0;
- bars=gSaveData->custom[cell].unk36&0x007F;
+ int bars=ms_potara_value(chara)&0x007F;
  return bars>=1&&bars<=100?bars:0;
 }
 void Port_PotaraSetOptions(int chara,int red,int healthBars){
- int cell=ms_save_cell(chara);u16 value;
- if(cell<0)return;
- value=gSaveData->custom[cell].unk36&~(0x8000 | 0x007F);
+ if(chara<0||chara>=1024)return;
+ int cell=ms_potara_cell(chara);u16 value=ms_potara_value(chara)&~(0x8000 | 0x007F);
  if(red)value|=0x8000;
  if(healthBars>=1&&healthBars<=100)value|=(u16)healthBars;
- gSaveData->custom[cell].unk36=value;
- gProgress->flags|=1;
+ if(cell>=0){
+  gSaveData->custom[cell].unk36=value;
+  gProgress->flags|=1;
+ }else Port_RosterPotaraWrite(ms_potara_identity(chara),0x4000|value);
 }
 static void rb_read(int,int,u16*);
 static void ms_items(MsView*v,int chara,int*out){int j;u16 custom[8];const u16*items=0;if(v->preset>=1&&v->preset<=3){rb_read(chara,v->preset-1,custom);items=custom;}if(v->preset>=4&&v->preset<18&&gSaveData->rec[v->preset-4].chara==chara)items=((TsSave *)gSaveData)->rec[v->preset-4].items.id;for(j=0;j<8;j++)out[j]=items?items[j]:0;}
@@ -5941,14 +6113,125 @@ static int ms_family(int cid){
  }return cid;
 }
 
+typedef struct {int valid,chara,costume;} MsLastPick;
+static MsLastPick sMsLastPick[3][16][10];
+static MsLastPick *ms_last_pick(const MsView *v,int slot){
+ if(v->mode<1||v->mode>3||slot<0||slot>=v->total||Port_ScenarioActive())return 0;
+ int team=MS_Side(v,slot),ordinal=0,i;
+ if(team<0||team>=16)return 0;
+ for(i=0;i<slot;++i)if(MS_Side(v,i)==team)++ordinal;
+ return ordinal<10?&sMsLastPick[v->mode-1][team][ordinal]:0;
+}
+static void ms_focus_last(MsView *v){
+ MsLastPick *last=ms_last_pick(v,v->slot);
+ if(!last||!last->valid)return;
+ int i,root=ms_family(last->chara),pass;
+ for(pass=0;pass<2;++pass)for(i=0;i<v->roster_count;++i)
+  if(v->roster[i]==(pass?root:last->chara)){
+  v->cursor=i;
+  {int c=pass&&v->roster[i]!=last->chara?ms_root_outfit(v->roster[i],last->chara,last->costume):last->costume;
+  v->costume=c>=0&&Port_ModSelectCostumeOk(v->roster[i],c)?c:0;}
+  return;
+ }
+}
+
 static int ms_taken(const MsView*v,int cid){(void)v;(void)cid;return 0;}
+# 1 "port/include/ms_saga_input.inc" 1
+
+
+static TsCell sgCells[512];
+static int sgRoots[512],sgSize;
+static int sg_outfit(const MsView *v,int cid){
+ return v->saga==SG_AF&&cid==17&&Port_ModSelectCostumeOk(cid,4)?4:0;
+}
+/* Only combine reviewed alternate packs, never names or shared skeletons.
+   Keep all IDs in All and use the mode's unlocked cells as the source. */
+static int sg_family(int id){
+ switch(id){
+ case 409:return 167; case 408:return 20; case 392:return 56;
+ case 337:return 58; case 375:return 210; case 383:return 62;
+ case 412:return 186; case 394:return 610;
+ default:return id;
+ }
+}
+static int sg_visible(int i,int g){
+ int id=sgRoots[i],j;
+ if(!sg_in(id,g)||(g==SG_AF&&id==17&&!Port_ModSelectCostumeOk(17,4)))return 0;
+ if(g!=SG_ALL)for(j=0;j<i;j++)
+  if(sg_family(sgRoots[j])==sg_family(id)&&sg_in(sgRoots[j],g))return 0;
+ return 1;
+}
+static int sg_costume(MsView *v,int id,int dir){
+ int next=ms_next_costume(id,v->costume,dir),i;
+ if(v->phase!=1||v->saga==SG_ALL||(dir>0?next>v->costume:next<v->costume))return next;
+ /* Crossing the end of an outfit list also cycles the alternate release. */
+ for(i=0;i<sgSize;i++){
+  int alt=sgRoots[i],outfit;
+  if(alt==id||sg_family(alt)!=sg_family(id)||!sg_in(alt,v->saga))continue;
+  outfit=ms_next_costume(alt,dir>0?-1:0,dir);
+  if(outfit<0||!Port_Beta8CostumeSelectable(alt,outfit)||!Port_ModSelectCostumeOk(alt,outfit))continue;
+  v->roster[v->cursor]=alt;sMsCatalog[v->cursor]=sgCells[i];return outfit;
+ }
+ return next;
+}
+static void sg_begin(MsView *v){
+ int i,g;
+ sgSize=v->roster_count;
+ v->saga=0;v->sagaMenu=1;v->sagaFocus=0;
+ for(g=0;g<SG_COUNT;g++)v->sagaCount[g]=0;
+ for(i=0;i<sgSize;i++){
+  int id=v->roster[i];
+  sgRoots[i]=id;sgCells[i]=sMsCatalog[i];
+  for(g=0;g<SG_COUNT;g++)if(sg_visible(i,g))v->sagaCount[g]++;
+ }
+}
+static void sg_open(MsView *v,int g){
+ int i,n=0;
+ if(g<0||g>=SG_COUNT||!v->sagaCount[g])return;
+ v->saga=v->sagaFocus=g;
+ for(i=0;i<sgSize;i++){
+  int id=sgRoots[i];
+  if(id>=0&&!sg_visible(i,g))continue;
+  v->roster[n]=id;sMsCatalog[n++]=sgCells[i];
+ }
+ v->roster_count=n;v->sagaMenu=0;v->cursor=0;v->costume=sg_outfit(v,v->roster[0]);
+ v->form_count=v->form_cursor=v->error=v->preset=0;
+}
+static int sg_input(MsView *v,unsigned pressed,unsigned repeat,unsigned held,int cmd){
+ (void)held;
+ int stick=!!(pressed&0x00200000)-!!(pressed&0x00100000);
+ int d=(repeat&(0x00000080|0x00010000))?-1:(repeat&(0x00000020|0x00020000))?1:0;
+ if(v->sagaMenu){
+  int vertical=(repeat&(0x00000010|0x00080000))?-1:(repeat&(0x00000040|0x00040000))?1:0;
+  if(pressed&0x00001000)return 0;
+  if(cmd>=6000&&cmd<6000+SG_COUNT){sg_open(v,cmd-6000);return 1;}
+  if(pressed&0x00004000){sg_open(v,v->sagaFocus);return 1;}
+  if(stick)d=stick;
+  if(vertical){
+   int order[SG_COUNT],n=0,i,pos=0;
+   for(i=0;i<SG_COUNT;i++)if(v->sagaCount[i]){if(i==v->sagaFocus)pos=n;order[n++]=i;}
+   if(n){int next=pos+4*vertical;if(next<0)next=pos+4*((n-1-pos)/4);if(next>=n)next=pos%4;v->sagaFocus=order[next];}
+  }else if(d)v->sagaFocus=sg_step(v->sagaCount,v->sagaFocus,d);
+  if(vertical||d)Snd_PlaySe(1,0);
+  return 1;
+ }
+ if((pressed&0x00001000)||cmd==6100){v->sagaMenu=1;v->sagaFocus=v->saga;return 1;}
+ if(cmd==6101||cmd==6102||stick){
+  sg_open(v,sg_step(v->sagaCount,v->saga,cmd==6101?-1:cmd==6102?1:stick));
+  Snd_PlaySe(1,0);return 1;
+ }
+ return 0;
+}
+extern void Port_ChrViewRandomStage(void);
+# 199 "port/include/mod_select_game.inc" 2
 static int ms_random(MsView *v){
- int choices[302],n=0,i;for(i=0;i<v->roster_count;i++)if(v->roster[i]>=0&&!ms_taken(v,v->roster[i]))choices[n++]=v->roster[i];
+ int choices[512],n=0,i;for(i=0;i<v->roster_count;i++)if(v->roster[i]>=0&&!ms_taken(v,v->roster[i]))choices[n++]=v->roster[i];
  return n?choices[Rand_Range(n)]:-1;
 }
 static void ms_disabled(MsView *v){int i;for(i=0;i<v->roster_count;i++)v->disabled[i]=ms_taken(v,v->roster[i]);for(i=0;i<v->form_count;i++)v->formDisabled[i]=ms_taken(v,v->forms[i]);}
 static void ms_accept(MsView *v,int chara,int costume){
  if(ms_taken(v,chara)){v->error=2;return;}v->error=0;
+ v->dummy[v->slot]=0;
  v->pick[v->slot].chara=chara;v->pick[v->slot].costume=costume;ms_items(v,chara,v->pick[v->slot].items);
  v->preset=0;v->slot=ms_first_empty(v);
 }
@@ -5985,25 +6268,25 @@ static void ms_layout(MsView *v,int a,int b){
  for(i=0;i<16;i++){v->pick[i].chara=-1;v->pick[i].costume=0;memset(v->pick[i].items,0,sizeof(v->pick[i].items));}
  if(!ms_owners(v))v->error=1;
 }
-static int ms_fill(MsView *v){int i,saved=v->slot;if(v->roster_count<1)return 0;for(i=0;i<v->total;i++)if(v->pick[i].chara<0){int c;v->slot=i;c=ms_random(v);if(c<0){v->slot=saved;return 0;}v->pick[i].chara=c;v->pick[i].costume=0;memset(v->pick[i].items,0,sizeof(v->pick[i].items));}v->slot=saved;return v->mode==4?MS_TournamentValid(v):MS_Valid(v);}
+static int ms_fill(MsView *v){int i,saved=v->slot;if(v->roster_count<1)return 0;for(i=0;i<v->total;i++)if(v->pick[i].chara<0){int c;v->slot=i;c=ms_random(v);if(c<0){v->slot=saved;return 0;}v->dummy[i]=0;v->pick[i].chara=c;v->pick[i].costume=sg_outfit(v,c);memset(v->pick[i].items,0,sizeof(v->pick[i].items));}v->slot=saved;return v->mode==4?MS_TournamentValid(v):MS_Valid(v);}
 
 static int ms_tour_init(MsView *v){
  struct TTTeam team;int i,t=Port_TagTourDraftTeam();
- if(!Port_TagTourActive()||t<0||!Port_TagTourTeam(t,&team)||team.count!=sMsTourSize)return 0;
- v->mode=4;v->phase=1;v->a=v->total=team.count;v->team_count=0;v->stage=t;
+ if(!Port_TagTourActive()||t<0||!Port_TagTourTeam(t,&team)||(!Port_Setting("tour_rivals",0)&&team.count!=sMsTourSize))return 0;
+ v->mode=4;v->phase=1;v->a=v->total=sMsTourSize;v->team_count=0;v->stage=t;
  v->slot=0;v->cursor=0;v->player_count=Port_TagTourConfig(0);
  for(i=0;i<16;i++){memset(&v->pick[i],0,sizeof(v->pick[i]));v->pick[i].chara=-1;v->pick[i].pad=i<team.count?team.owner[i]:-1;}
  return 1;
 }
 static int ms_yamcha_catalog(MsView*v){
- static struct TTRandomChoice pool[(330*8)];int n=0,i,k,j,q;
+ static struct TTRandomChoice pool[(1024*8)];int n=0,i,k,j,q;
  for(i=0;i<v->roster_count;i++)if(v->roster[i]>=0){
-  int root=v->roster[i],nc=ChrTbl_WrapCostume(v->roster[i],0),forms[7],nf=Port_Beta8FormList(root,forms,7);if(nf<1){forms[0]=root;nf=1;}
+  int root=v->roster[i],nc=ChrTbl_WrapCostume(v->roster[i],0),forms[10],nf=Port_Beta8FormList(root,forms,10);if(nf<1){forms[0]=root;nf=1;}
   for(k=0;k<nc&&k<8;k++)if(Port_ModSelectCostumeOk(root,k))for(j=0;j<nf;j++){
    int c=forms[j],co;if(!Port_Beta8FormAllowed(root,k,c))continue;co=c==root?k:Port_Beta8TransformCostume(root,k,c);
    if(co<0||co>=ChrTbl_WrapCostume(c,0)||!Port_ModSelectCostumeOk(c,co))continue;
    for(q=0;q<n;q++)if(pool[q].family==root&&pool[q].character==c&&pool[q].costume==co)break;
-   if(q==n){if(n>=(330*8))return 0;pool[n].family=root;pool[n].character=c;pool[n++].costume=co;}
+   if(q==n){if(n>=(1024*8))return 0;pool[n].family=root;pool[n].character=c;pool[n++].costume=co;}
   }
  }
  return Port_TagTourRandomCatalog(pool,n,0x59414d43u+(unsigned)Rand_Range(65536));
@@ -6013,7 +6296,15 @@ static int ms_yamcha_draw(MsView*v){
  ms_review(v);return 1;
 }
 static int ms_commit_draft(MsView *v){
- int i;if(!sMsTourOutput)return Port_ModSelectCommit(v);
+ int i;
+ if(!sMsTourOutput){
+  if(!Port_ModSelectCommit(v))return 0;
+  for(i=0;i<v->total;++i){
+   MsLastPick *last=ms_last_pick(v,i);
+   if(last){last->valid=1;last->chara=v->pick[i].chara;last->costume=v->pick[i].costume;}
+  }
+  return 1;
+ }
  if(!MS_TournamentValid(v))return 0;
  for(i=0;i<v->total;i++)if(!Port_ModSelectCostumeOk(v->pick[i].chara,v->pick[i].costume))return 0;
  memcpy(sMsTourOutput,v->pick,v->total*sizeof(MsPick));return 1;
@@ -6035,15 +6326,45 @@ static int ms_story_fixed(MsView *v){
 }
 
 static int ms_catalog(MsView *v,int random){int i;
- {static TsCell cells[302],custom[14];int count=0,customCount=0,n=sizeof(sMsAuthored)/sizeof(sMsAuthored[0]);
+ {static TsCell cells[512],custom[14];int count=0,customCount=0,n=sizeof(sMsAuthored)/sizeof(sMsAuthored[0]);
   ChrGrid_Build(&count,cells,&n,sMsAuthored,&customCount,custom);
-  for(i=0;i<count&&v->roster_count<302;i++){
-   int cid=cells[i].id;if(cid<0||cid>=330||(cid>=161&&cid<=164)||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0))continue;
+  for(i=0;i<count&&v->roster_count<512;i++){
+   int cid=cells[i].id;if((cid>=641&&cid<=679)||cid<0||cid>=1024||(cid>=161&&cid<=164)||Port_Beta8SelectFormOwner(cid)>=0||!Port_ModSelectCostumeOk(cid,0))continue;
    sMsCatalog[v->roster_count]=cells[i];v->roster[v->roster_count++]=cid;
   }
  }
 
- {static const int ids[]={265,285,161,163,164,291,300,301,317,319,320,321,322,185,271,278,323,324,325,263};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<302&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,7);}}}
+ {static const int ids[]={115,116,265,285,161,163,164,291,300,301,319,320,321,322,185,271,278,323,324,325,263,620,641,647,653,656,661,662,663,664,665,666,667,668,670,671,672,674,677,680};int k,j,have;for(k=0;k<(int)(sizeof(ids)/sizeof(ids[0]));k++){ have=0;for(j=0;j<v->roster_count;j++)if(v->roster[j]==ids[k])have=1;if(!have&&Port_Beta8SelectFormOwner(ids[k])<0&&v->roster_count<512&&Port_ModSelectCostumeOk(ids[k],0)){int at=v->roster_count++;v->roster[at]=ids[k];memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));sMsCatalog[at].id=ids[k];sMsCatalog[at].formCount=Port_Beta8FormList(ids[k],sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));}}}
+
+ if(Port_HasBeta25DLC()&&!Port_IsBeta25()){
+  static const int b25_cells[]={356,333,345,393,376,409,408,338,434,383,335,375,392,412,337,418,422,423,429,435,445,428,426,359,447,449,351,367,369,371,373,427,379,440,444,410,547,548,385,415,395,389,394,523,524,525,526,527,528,529,533,535,540,541,542,543,544,545,546,571,576,578,579,580,586,599,600,601,602,605,607,610,612,616,618};
+  int k,j,have;
+  for(k=0;k<(int)(sizeof(b25_cells)/sizeof(b25_cells[0]));k++){
+   int cid=b25_cells[k];have=0;
+   for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   if(!have&&v->roster_count<512&&Port_Beta8SelectFormOwner(cid)<0&&Port_ModSelectCostumeOk(cid,0)){
+    int at=v->roster_count++;v->roster[at]=cid;
+    memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
+    sMsCatalog[at].id=cid;
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));
+   }
+  }
+ }
+
+ if(!Port_IsBeta25()){
+  static const int mt_cells[]={451,457,462,463,465,467,469,470,474,478,481,482,484,486,489,490,491,492,495,497,499,503,504,506,510,512,513,516,519,522};
+  int k,j,have;
+  for(k=0;k<(int)(sizeof(mt_cells)/sizeof(mt_cells[0]));k++){
+   int cid=mt_cells[k];have=0;
+   for(j=0;j<v->roster_count;j++)if(v->roster[j]==cid){have=1;break;}
+   if(!have&&v->roster_count<512&&Port_Beta8SelectFormOwner(cid)<0&&Port_ModSelectCostumeOk(cid,0)){
+    int at=v->roster_count++;v->roster[at]=cid;
+    memset(&sMsCatalog[at],0,sizeof(sMsCatalog[at]));
+    sMsCatalog[at].id=cid;
+    sMsCatalog[at].formCount=Port_Beta8FormList(cid,sMsCatalog[at].form,(int)(sizeof(sMsCatalog[at].form)/sizeof(sMsCatalog[at].form[0])));
+   }
+  }
+ }
  for(int j=0,n=0;j<v->roster_count;){
   int keep=Port_WishCharaOpen(v->roster[j]);
   if(keep){sMsCatalog[n]=sMsCatalog[j];v->roster[n++]=v->roster[j];}
@@ -6051,13 +6372,13 @@ static int ms_catalog(MsView *v,int random){int i;
  }
  ms_sort_catalog(v);
  if(!v->roster_count)return 0;
- if(random&&v->roster_count<302){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}
+ if(random&&v->roster_count<512){memmove(v->roster+1,v->roster,v->roster_count*sizeof(int));memmove(sMsCatalog+1,sMsCatalog,v->roster_count*sizeof(TsCell));v->roster[0]=-1;memset(sMsCatalog,0,sizeof(TsCell));v->roster_count++;}
 return v->roster_count;
 }
 static int ms_run(MsPick *tourOutput,int tourSize){
  sMsTourOutput=tourOutput;sMsTourSize=tourSize;
  MsView v;int i,ret=0,viewer=0,last=-1,lastCost=-1,settle=0,old=-1,oldCost=-1,quitting=0;
- int frameCursor,framePhase,frameCost;
+ int frameCursor,framePhase,frameCost,frameSlot;
  unsigned pressed,repeat;Pad *pad;int cursors[4]={0},costumes[4]={0};
  Port_ModSelectClear();memset(&v,0,sizeof(v));v.active=1;v.mode=Port_ModesFight();v.player_count=Port_ModSelectPlayerCount();
 
@@ -6066,13 +6387,30 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  gProgress->flags&=~0x100;
  {int fixed=sMsTourOutput?-1:ms_story_fixed(&v);if(fixed>=0)return fixed;}
  v.a=MS_Size(Port_Setting("mod_team_a",5));if(sMsTourOutput)v.mode=4;
- if(!ms_catalog(&v,1))return 0;
+ if(!ms_catalog(&v,1))return 0;sg_begin(&v);
  Port_ModSelectTrace(0,v.mode,v.roster_count);
  {int p;for(p=0;p<4;p++){int team=p&1;if(Port_CoopActive()){int t,m;for(t=0;t<2;t++)for(m=0;m<10;m++)if(Port_CoopMemberPad(t,m)==p)team=t;}v.human_team[p]=team;}}
  if(sMsTourOutput){if(!ms_tour_init(&v))return 0;if(Port_TagTourConfig(2)==4&&(!ms_yamcha_catalog(&v)||!ms_yamcha_draw(&v)))return 0;Port_ModSelectPublish(&v);}
  else{
  ms_layout(&v,v.mode==2?5:v.a,v.mode==2?5:Port_Setting("mod_team_b",5));Port_ModSelectPublish(&v);
- if(v.mode!=2&&!Port_ScenarioActive()){int n=Port_Setting("mod_team_count",2),sizes[10],p;char key[40];if(n>=2&&n<=10){for(p=0;p<n;p++){snprintf(key,sizeof(key),"mod_team_size_%d",p);sizes[p]=Port_Setting(key,p==0?v.a:p==1?v.total-v.a:1);}if(MS_Layout(&v,sizes,n)){for(p=0;p<4;p++){snprintf(key,sizeof(key),"mod_human_team_%d",p);int t=Port_Setting(key,v.human_team[p]);v.human_team[p]=t>=0&&t<n?t:0;}if(!ms_owners(&v))v.error=1;}}}
+ if(v.mode!=2&&!Port_ScenarioActive()){int n=Port_Setting("mod_team_count",2),sizes[10],p;char key[40];if(n>=2&&n<=10){for(p=0;p<n;p++){snprintf(key,sizeof(key),"mod_team_size_%d",p);sizes[p]=Port_Setting(key,p==0?v.a:p==1?v.total-v.a:1);}/* The co-op lobby already asked each player for a side. A previous
+    single-player layout must not reassign those controllers. */
+ if(Port_CoopActive()){
+    int need[2]={0,0},total=0;
+    for(p=0;p<v.player_count && p<4;p++)if((unsigned)v.human_team[p]<2)need[v.human_team[p]]++;
+    for(p=0;p<2;p++)if(sizes[p]<need[p])sizes[p]=need[p];
+    for(p=0;p<n;p++)total+=sizes[p];
+    if(total>10){n=2;sizes[0]=need[0]?need[0]:1;sizes[1]=need[1]?need[1]:1;}
+ }
+ if(MS_Layout(&v,sizes,n)){
+    for(p=0;p<4;p++){
+       if(Port_CoopActive()&&p<v.player_count)continue;
+       snprintf(key,sizeof(key),"mod_human_team_%d",p);
+       int t=Port_Setting(key,v.human_team[p]);v.human_team[p]=t>=0&&t<n?t:0;
+    }
+    v.error=!ms_owners(&v);
+ }
+}}
 
  if(Port_ScenarioActive()){int fixed=Port_ScenarioDraft(&v);if(fixed==2)ms_review(&v);Port_ModSelectPublish(&v);}
  }
@@ -6083,11 +6421,18 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   if(root<0)root=wanted;
   for(j=0;j<v.roster_count;j++)if(v.roster[j]==root){found=j;break;}
   if(found<0){fprintf((__acrt_iob_func(2)),"bt3: select probe missing catalog id%d owner%d\n",wanted,root);return 0;}
-  v.cursor=cursors[0]=found;v.slot=0;v.phase=1;
+  v.sagaMenu=0;v.cursor=cursors[0]=found;v.slot=0;v.phase=1;
   if(wanted!=root){
    ms_refresh_forms(&v,root,0,wanted);
    if(!v.form_count||v.forms[v.form_cursor]!=wanted){fprintf((__acrt_iob_func(2)),"bt3: select probe missing form%d owner%d\n",wanted,root);return 0;}
    v.phase=2;
+  }
+  if(getenv("BT3_SAGA_PROBE")){
+   int group=atoi(getenv("BT3_SAGA_PROBE"));
+   v.phase=1;v.sagaMenu=1;v.form_count=0;
+   if(group>=0&&group<SG_COUNT)sg_open(&v,group);
+   cursors[0]=v.cursor;
+   for(j=0;j<SG_COUNT;j++)fprintf((__acrt_iob_func(2)),"bt3: saga %d cells %d\n",j,v.sagaCount[j]);
   }
   fprintf((__acrt_iob_func(2)),"bt3: select probe existing catalog id%d owner%d index%d forms%d\n",wanted,root,found,v.form_count);
  }}
@@ -6104,14 +6449,14 @@ static int ms_run(MsPick *tourOutput,int tourSize){
     Pad *other=Port_Pad(p);int slot=ms_slot_for_pad(&v,p);
     if(slot>=0&&(other->pressed||other->repeat)){
      cursors[v.pad]=v.cursor;costumes[v.pad]=v.costume;
-     v.pad=p;v.slot=slot;v.cursor=cursors[p];v.costume=costumes[p];break;
+     v.pad=p;v.slot=slot;v.cursor=cursors[p];v.costume=costumes[p];ms_focus_last(&v);break;
     }
    }
   }
-  frameCursor=v.cursor;framePhase=v.phase;frameCost=v.costume;
+  frameCursor=v.cursor;framePhase=v.phase;frameCost=v.costume;frameSlot=v.slot;
   pad=Port_Pad(v.pad);
   pressed=pad->pressed;repeat=pad->repeat;
-  if(ms_potara_input(&v,pad)){
+  if(!(v.phase==1&&v.sagaMenu)&&ms_potara_input(&v,pad)){
    pressed=repeat=0;
    Port_ModSelectTakeMouse();
    goto ms_publish;
@@ -6140,7 +6485,9 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    if(v.mode==4&&Port_TagTourConfig(2)==4){if(pressed&0x00008000){if(!ms_yamcha_draw(&v))v.error=1;goto ms_publish;}if((pressed&0x00001000)||click==-2){quitting=1;goto ms_end_frame;}}
    if((pressed&0x00001000)||click==-2){
     if(Port_ScenarioActive()){quitting=1;goto ms_end_frame;}
-    v.slot=v.total-1;v.pick[v.slot].chara=-1;v.phase=1;v.cursor=0;v.costume=0;
+    if(v.mode==4&&v.total<sMsTourSize){v.slot=v.total;v.total=v.a=sMsTourSize;}
+    else{v.slot=v.total-1;v.pick[v.slot].chara=-1;}
+    v.phase=1;v.cursor=0;v.costume=0;
    }else if((pressed&0x00004000)||click==-1){if(ms_commit_draft(&v)){ret=1;quitting=1;goto ms_end_frame;}v.error=1;}
   }else if(v.phase==2){
    int delta=0;
@@ -6148,8 +6495,8 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    else if(repeat&(0x00000020|0x00020000))delta=1;
    else if(repeat&(0x00000010|0x00080000))delta=-3;
    else if(repeat&(0x00000040|0x00040000))delta=3;
-   if(delta){int c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
-   if(pressed&(0x00000100|0x00000200)){
+   if(delta){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+   if(!(v.saga==SG_AF&&v.roster[v.cursor]==17)&&(pressed&(0x00000100|0x00000200))){
     int root=v.forms[v.form_cursor],c=ms_next_costume(root,v.costume,pressed&0x00000200?1:-1);if(c>=0&&Port_ModSelectCostumeOk(root,c)){v.costume=c;ms_refresh_forms(&v,root,c,root);}
    }
    if(pressed&0x00001000){v.phase=1;v.form_count=0;v.costume=0;}
@@ -6161,6 +6508,12 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    }
   }else{
     int delta=0,mouse=Port_ModSelectTakeMouse();
+    if(sg_input(&v,pressed,repeat,pad->held,mouse)){
+     if(!v.sagaMenu){
+      int j;for(j=0;j<4;j++){cursors[j]=v.cursor;costumes[j]=v.costume;}
+     }
+     goto ms_publish;
+    }
     if(mouse>0&&mouse<=v.roster_count){v.cursor=mouse-1;v.costume=0;}
     if(repeat&(0x00000080|0x00010000))delta=-1;
     else if(repeat&(0x00000020|0x00020000))delta=1;
@@ -6171,6 +6524,19 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      ms_favorite(v.roster[v.cursor],1);
      pressed&=~0x00004000;
     }
+    if(v.mode>=1&&v.mode<=3&&!Port_ScenarioActive()&&v.roster[v.cursor]<0&&
+       (pad->held&(0x00000100|0x00000200))==(0x00000100|0x00000200)){
+     if(pressed&0x00004000){
+      int slot=v.slot, donor=ms_random(&v);
+      if(donor<0)v.error=2;
+      else {
+       ms_accept(&v,donor,sg_outfit(&v,donor));
+       if(!v.error)v.dummy[slot]=1;
+       if(v.slot<0)ms_review(&v);
+      }
+     }
+     goto ms_publish;
+    }
     if(mouse==-4||((pad->held&0x00000002)&&(pressed&(0x00000400|0x00000800)))){
      const int dir=(pressed&0x00000400)?-1:1;
      for(int i=1;i<v.roster_count;i++){
@@ -6180,23 +6546,24 @@ static int ms_run(MsPick *tourOutput,int tourSize){
     }else if(pressed&(0x00000400|0x00000800)){
      v.cursor=MS_Move(v.cursor,pressed&0x00000800?35:-35,v.roster_count);v.costume=0;
     }
-    if(v.roster[v.cursor]>=0&&(pressed&(0x00000100|0x00000200))){
-     int count=1,c=ms_next_costume(v.roster[v.cursor],v.costume,pressed&0x00000200?1:-1);
+    if(v.saga==SG_AF&&v.roster[v.cursor]==17)v.costume=4;
+    if(v.roster[v.cursor]>=0&&!(v.saga==SG_AF&&v.roster[v.cursor]==17)&&(pressed&(0x00000100|0x00000200))){
+     int count=1,c=sg_costume(&v,v.roster[v.cursor],pressed&0x00000200?1:-1);
      if(count>0&&Port_ModSelectCostumeOk(v.roster[v.cursor],c))v.costume=c;
     }
     if(pressed&0x00001000){if(v.slot>0){v.slot--;v.pick[v.slot].chara=-1;}else {if(v.mode==4||Port_ScenarioActive()){quitting=1;goto ms_end_frame;}v.phase=0;v.cursor=0;}}
+    else if(v.mode==4&&v.slot>=1&&(pressed&0x00000008)){v.total=v.slot;v.a=v.slot;ms_review(&v);}
     else if(pressed&0x00008000){if(ms_fill(&v))ms_review(&v);else v.error=1;}
     else if(pressed&0x00004000){
      if(ms_taken(&v,v.roster[v.cursor])){v.error=2;goto ms_publish;}
-     if(v.roster[v.cursor]<0){int random=ms_random(&v);if(random<0){v.error=2;goto ms_publish;}ms_accept(&v,random,0);if(v.slot<0)ms_review(&v);goto ms_publish;}
-     v.form_count=Port_Beta8FormList(v.roster[v.cursor],v.forms,7);
-     if(!v.form_count){v.form_count=sMsCatalog[v.cursor].formCount;
-     if(v.form_count>7)v.form_count=7;
-     for(i=0;i<v.form_count;i++)v.forms[i]=sMsCatalog[v.cursor].form[i];
-     }
+     if(v.roster[v.cursor]<0){int random=ms_random(&v);if(random<0){v.error=2;goto ms_publish;}ms_accept(&v,random,sg_outfit(&v,random));if(v.slot<0)ms_review(&v);goto ms_publish;}
 
-     {int n=0,f;for(f=0;f<v.form_count;f++)if(Port_Beta8FormAllowed(v.roster[v.cursor],v.costume,v.forms[f])&&Port_ModSelectCostumeOk(v.forms[f],0))v.forms[n++]=v.forms[f];v.form_count=n;}
-     if(v.form_count>0){v.form_cursor=0;v.phase=2;}
+     ms_refresh_forms(&v,v.roster[v.cursor],v.costume,v.roster[v.cursor]);
+     if(v.form_count>0){
+      MsLastPick *last=ms_last_pick(&v,v.slot);
+      v.form_cursor=0;v.phase=2;
+      if(last&&last->valid)for(i=0;i<v.form_count;++i)if(v.forms[i]==last->chara){v.form_cursor=i;break;}
+     }
      else{
       ms_accept(&v,v.roster[v.cursor],v.costume);
       if(v.slot<0)ms_review(&v);
@@ -6205,6 +6572,12 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    }
   }
  ms_publish:
+  if(v.phase==1&&(frameSlot!=v.slot||framePhase==0||framePhase==3)){
+   ms_focus_last(&v);
+   i=ms_owner(&v);
+   cursors[i]=v.cursor;costumes[i]=v.costume;
+  }
+  if(v.phase==1&&!v.sagaMenu&&v.saga==SG_AF&&v.roster[v.cursor]==17)v.costume=4;
   ms_disabled(&v);
   if(pressed&0x00001000)Snd_PlaySe(1,2);
   else if(pressed&(0x00004000|0x00008000))Snd_PlaySe(1,v.error?7:1);
@@ -6212,9 +6585,12 @@ static int ms_run(MsPick *tourOutput,int tourSize){
   if(v.phase&&ms_view_chara(&v)>=0&&(pressed&0x00000004)){ms_cycle_preset(&v,ms_view_chara(&v));Snd_PlaySe(1,0);}
   if(old>=0&&ms_view_chara(&v)!=old)v.preset=0;
 
-  i=ms_view_chara(&v);
+  i=((v.phase==1&&v.sagaMenu)||(v.phase==3&&v.dummy[0]))?-1:ms_view_chara(&v);
   if(old!=i||oldCost!=v.costume){old=i;oldCost=v.costume;settle=0;}else settle++;
   Job_Run();v.loading=ChrView_IsLoading();
+  if((v.phase==1||v.phase==3)&&i<0&&!v.loading&&last!=-2){
+   Port_ChrViewRandomStage();last=-2;lastCost=-1;
+  }
   if(i>=0&&settle>=8&&!v.loading&&(last!=i||lastCost!=v.costume)){
    Port_ModSelectTrace(2,i,v.costume);ChrView_Show(i,v.costume,0);last=i;lastCost=v.costume;v.loading=1;
   }
@@ -6229,7 +6605,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  Port_ChrViewTournament(0);Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);
  Port_ModSelectTrace(ret?3:4,v.a,v.total-v.a);
  if(!ret)Port_ModSelectClear();
- return ret;
+ return ret?(v.mode==4?v.total:ret):0;
 }
 
 int Port_ModSelectRun(void){return ms_run(0,0);}
@@ -6258,7 +6634,7 @@ extern void Port_RosterItemPublish(int,int,int,int,const char*);
 extern int PortA11y_Utf8(char*,int,const u16*);
 static int rb_cell(int cid){int i,j;for(i=0;i<97;i++){if(sMsAuthored[i].id==cid)return i;for(j=0;j<sMsAuthored[i].formCount;j++)if(sMsAuthored[i].form[j]==cid)return i;}return -1;}
 static int rb_owner(int cid){int owner=Port_Beta8SelectFormOwner(cid);return owner>=0?owner:cid;}
-static void rb_read(int cid,int set,u16*out){int cell=rb_cell(cid);memset(out,0,16);if(cell>=0)memcpy(out,gSaveData->custom[cell].item[set],16);else Port_RosterPresetRead(rb_owner(cid),set,out);}
+static void rb_read(int cid,int set,u16*out){int cell=rb_cell(cid),k,j,empty=1;memset(out,0,16);if(cell>=0){memcpy(out,gSaveData->custom[cell].item[set],16);return;}Port_RosterPresetRead(rb_owner(cid),set,out);for(j=0;j<8;j++)if(out[j]){empty=0;break;}if(empty&&set>=0&&set<3&&gSaveData){for(k=0;k<97;k++){for(j=0;j<8;j++)if(gSaveData->custom[k].item[set][j]){memcpy(out,gSaveData->custom[k].item[set],16);return;}}}}
 extern void Port_RosterEditFocus(int);
 extern int Port_PcSaveCommit(const void *);
 extern s32 McCard_Checksum(u32 *,s32,s32);
@@ -6320,7 +6696,7 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
  MsView v;int referenceComment=0;int lastModel=-1,lastModelCost=-1;int inventoryCursor=0,picking=0,upgradeCount=1;int release=1;int result=0,old=-1,done=0,i,set=0,slot=0,status=0,focus=0;u16 equipped[8]={0},drafts[3][8]={{0}};
  if(kind<5||kind>7||count<1||count>5)return 0;
  memset(&v,0,sizeof(v));v.active=1;v.phase=1;v.mode=kind;v.player_count=1;v.total=count;v.a=count;v.slot=0;
- if(!ms_catalog(&v,0))return 0;
+ if(!ms_catalog(&v,0))return 0;sg_begin(&v);
  if(kind==7||kind==5){
      extern char *getenv(const char *);
      extern int printf(const char *,...);
@@ -6332,12 +6708,12 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
              catalog.cursor=i;
              printf("mission roster %d %d\n",c,c);
              if(kind==5){
-                 int forms[7],n=Port_Beta8FormList(c,forms,7),source;
-                 if(!n){n=sMsCatalog[i].formCount;if(n>7)n=7;for(j=0;j<n;j++)forms[j]=sMsCatalog[i].form[j];}
+                 int forms[10],n=Port_Beta8FormList(c,forms,10),source;
+                 if(!n){n=sMsCatalog[i].formCount;if(n>10)n=10;for(j=0;j<n;j++)forms[j]=sMsCatalog[i].form[j];}
 
                  for(source=-1;source<n;source++){
                      const int id=source<0?c:forms[source];
-                     if(id<0||id>=330)continue;
+                     if(id<0||id>=1024)continue;
                      for(costume=0;costume<8;costume++){
                          if(costume&&!Port_ModSelectCostumeOk(id,costume))continue;
                          ms_refresh_forms(&catalog,id,costume,id);
@@ -6438,12 +6814,23 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
 # 144 "port/include/mod_roster_browser.inc" 2
  }else{
   int delta=(repeat&(0x00000080|0x00010000))?-1:(repeat&(0x00000020|0x00020000))?1:(repeat&(0x00000010|0x00080000))?-(v.phase==2?3:7):(repeat&(0x00000040|0x00040000))?(v.phase==2?3:7):0;
-  if(delta){if(v.phase==2)v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);else v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;Snd_PlaySe(1,0);}
+  if(v.phase==1&&sg_input(&v,pressed,repeat,pad->held,cmd))goto rb_draw;
+  if(v.phase==1&&kind==7&&(cmd==6103||((pad->held&0x00000002)&&(pressed&0x00004000)))){
+   int pool[512],n=0,j,used=0;
+   for(j=0;j<v.slot;j++){int id=Port_Beta8StockAlias(out[j].chara);used+=ChrTbl_GetCost(id>=0&&id<=160?id:0);}
+   for(j=0;j<v.roster_count;j++){
+    int id=Port_Beta8StockAlias(v.roster[j]);
+    if(dp<=0||used+ChrTbl_GetCost(id>=0&&id<=160?id:0)<=dp)pool[n++]=j;
+   }
+   if(!n){status=2;Snd_PlaySe(1,7);goto rb_draw;}
+   v.cursor=pool[Rand_Range(n)];v.costume=sg_outfit(&v,v.roster[v.cursor]);goto rb_accept;
+  }
+  if(delta){if(v.phase==2){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count); c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}else{v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;}Snd_PlaySe(1,0);}
   if(v.phase==1&&(pressed&(0x00000400|0x00000800))){v.cursor=MS_Move(v.cursor,pressed&0x00000800?35:-35,v.roster_count);Snd_PlaySe(1,0);}
   if(v.phase==1&&cmd>=2000&&cmd<2000+v.roster_count){v.cursor=cmd-2000;v.costume=0;}
-  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count)v.form_cursor=cmd-3000;
-  cid=ms_view_chara(&v);
-  if(pressed&(0x00000100|0x00000200)){v.costume=ms_next_costume(cid,v.costume,pressed&0x00000200?1:-1);Snd_PlaySe(1,0);if(v.phase==2)ms_refresh_forms(&v,cid,v.costume,cid);}
+  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count&&cmd-3000!=v.form_cursor){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=cmd-3000; c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+  cid=ms_view_chara(&v);if(v.phase==1&&v.saga==SG_AF&&cid==17)v.costume=4;
+  if(!(v.saga==SG_AF&&v.roster[v.cursor]==17)&&(pressed&(0x00000100|0x00000200))){v.costume=sg_costume(&v,cid,pressed&0x00000200?1:-1);cid=ms_view_chara(&v);Snd_PlaySe(1,0);if(v.phase==2)ms_refresh_forms(&v,cid,v.costume,cid);}
   if(pressed&0x00001000){Snd_PlaySe(1,2);if(v.phase==2){v.phase=1;v.form_count=0;}else if(v.slot>0){v.slot--;v.total=count;}else done=1;}
   if((pressed&0x00004000)||cmd==3){
    if(v.phase==1){ms_refresh_forms(&v,cid,v.costume,cid);if(v.form_count>1)v.phase=2;else if(kind==5){v.form_count=1;v.forms[0]=cid;v.form_cursor=0;v.phase=2;}else goto rb_accept;}
@@ -6462,10 +6849,23 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
  if(v.phase==4||v.phase==6){int values[8],cell=rb_cell(cid),d=Port_Beta8StockAlias(cid);if(d<0||d>160)d=0;for(i=0;i<8;i++)values[i]=equipped[i];Port_RosterInfoPublish(kind,cid,set,slot,values,rb_capacity(cid),status);}
  else Port_RosterInfoPublish(kind,cid,set,v.slot,0,0,status);
  {int e,n,l;rb_progress(cid,&e,&n,&l);Port_RosterFocusPublish(kind==5&&(v.phase==3||v.phase==5)?focus:inventoryCursor,gSaveData->money,n>e?n-e:0);}
- if(kind==5){Job_Run();Port_ReferenceTick();if(v.phase==5){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(0);ChrView_Update();}}if(kind==6||kind==7){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(1);ChrView_Update();}Port_ModSelectPublish(&v);ColorFade_Draw();Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
+ if(v.phase==1&&v.sagaMenu){
+  Job_Run();
+  if(kind==5||kind==6){
+   Port_MenuScene3D(0);
+   if(kind==5)Port_ReferenceTick();
+   else if(lastModel!=-2){ChrView_Hide();lastModel=-2;lastModelCost=-1;}
+  }else{
+   v.loading=ChrView_IsLoading();Port_MenuScene3D(1);
+   if(!v.loading&&lastModel!=-2){Port_ChrViewRandomStage();lastModel=-2;lastModelCost=-1;}
+   OrbitCam_SetPadLocked(1);ChrView_Update();
+  }
+ }else{
+ if(kind==6&&lastModel==-2)Port_MenuScene3D(1);
+ if(kind==5){Job_Run();Port_ReferenceTick();if(v.phase==5){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(0);ChrView_Update();}}if(kind==6||kind==7){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(1);ChrView_Update();}}Port_ModSelectPublish(&v);ColorFade_Draw();Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
  }
  sRbView=0;if(kind==5)Port_ReferenceEnd();if(kind==6||kind==7){ChrView_Hide();ChrView_Term();}if(kind==5||kind==6)Adx_StopAll();Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);Dma_ResetBuffers();return result;
 }
-# 433 "port/include/mod_select_game.inc" 2
-# 2917 "/tmp/bt3-milk-roster-20261207/src/menu/menu_e_b.c" 2
+# 575 "port/include/mod_select_game.inc" 2
+# 2917 "/tmp/bt3-af-1213-gt/src/menu/menu_e_b.c" 2
 

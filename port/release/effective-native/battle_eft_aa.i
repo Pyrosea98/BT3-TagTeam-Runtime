@@ -1904,7 +1904,7 @@ void EftBlind_DrawOverlay(s32 view, s32 full, f32 alpha) {
     EftAaOtEntry * __ptr32 __uptr e;
 
     Vec4_Set((Vec4 * __ptr32 __uptr )&c, 0x800000p-16f, 0x800000p-16f, 0x800000p-16f, alpha);
-    p = (EftBlindPkt * __ptr32 __uptr )gOtCur;
+    if(full==2)c.x=c.y=c.z=255;p = (EftBlindPkt * __ptr32 __uptr )gOtCur;
     gOtCur = (u8 * __ptr32 __uptr )(p + 1);
     p->prim = 0x46;
     p->dmaTag = 0x20000003;

@@ -2386,10 +2386,22 @@ int Port_Beta8ExtraFormField(int,int,int,int);
 # 33 "/tmp/bt3-regresiones-010510/src/battle/battle_load.c" 2
 
 static s32 Port_BattleVoiceFile(s32 chara){
+
+ extern int Port_TestRoster(int,int),Port_TestDemoMode(void);
+ extern void Port_Dbg3(const char*,int,int,int,int);
+ int original=gSaveData->flags&1;
+
  s32 language=(gSaveData->flags&1)!=0;
+ Port_Dbg3("DF language chara old new bank",chara,original,language,chara+(language?0xC7B:0xBDA));
+
  if(chara==301)return Port_Beta8VoiceFileId(chara,language);
  if(chara>160){
   s32 stock=Port_Beta8StockAlias(chara);
+  if(chara==592 && stock==174){
+   extern int Port_VoiceDonorOverride(int);
+   stock=Port_VoiceDonorOverride(chara);
+   if(stock<0 || stock>160)stock=0;
+  }
   if(stock>=0)chara=stock;
   else {s32 file=Port_Beta8VoiceFileId(chara,language);if(file>=0)return file;chara=0;}
  }
@@ -2404,6 +2416,11 @@ static s32 Port_BattleMemberFile(s32 chara,s32 side){
  stock=Port_Beta8StockAlias(chara);
  if(stock>=0)chara=stock;
  else if(chara<0||chara>160)chara=0;
+ if(chara<0||chara>160){
+    mapped=Port_Beta8MemberFileId(chara,side);
+    if(mapped>=0)return mapped;
+    chara=0;
+ }
  return chara*2+side+8;
 }
 extern int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay, int script);
@@ -2611,7 +2628,7 @@ s32 BtlLoad_StepStageReload(BtlJob *job) {
         } else
 
         if (Battle_IsSplitScreen()) {
-            id = ((Battle_GetStage()) + 1204);
+            {int map=Battle_GetStage(); id=map+((map>=35 && map<=38)?1142:1204);}
         } else {
             id = ((Battle_GetStage()) + 1142);
         }
@@ -3145,7 +3162,7 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
         } else
 
         if (Battle_IsSplitScreen()) {
-            id = ((Battle_GetStartStage()) + 1204);
+            {int map=Battle_GetStartStage(); id=map+((map>=35 && map<=38)?1142:1204);}
         } else {
             id = ((Battle_GetStartStage()) + 1142);
         }
@@ -3786,7 +3803,7 @@ static void Port_LoadExtras(void) {
         extern int Port_LocalQuadFight(int mode, int members0, int members1, int replay, int script);
         if (!Battle_IsSplitScreen() && ({ __auto_type __r2l79 = (Battle_GetScript() >= 0); __auto_type __r2l80 = (BattleReplay_IsActive()); __auto_type __r2l81 = (setup->sides[1].memberCount); __auto_type __r2l82 = (setup->sides[0].memberCount); __auto_type __r2l83 = (Battle_GetMode()); Port_LocalQuadFight(__r2l83, __r2l82, __r2l81, __r2l80, __r2l79); })) {
             setup->rule.screenMode = 1;
-            if (!Port_CoopActive()) {
+            if (!Port_CoopActive() && !Port_ModSelectPlanCount()) {
                 setup->sides[1].control = 0;
                 setup->sides[1].pad = 1;
             }

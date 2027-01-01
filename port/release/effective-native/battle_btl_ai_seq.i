@@ -1,4 +1,4 @@
-# 1 "/src/src/battle/btl_ai_seq.c"
+# 1 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/src/src/battle/btl_ai_seq.c" 2
+# 1 "/tmp/mega-install13/src/battle/btl_ai_seq.c" 2
 # 1 "include/common.h" 1
 
 
@@ -47,7 +47,7 @@ typedef float f32;
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 2 "/src/src/battle/btl_ai_seq.c" 2
+# 2 "/tmp/mega-install13/src/battle/btl_ai_seq.c" 2
 
 
 
@@ -360,7 +360,7 @@ extern s32 BtlSide_IsPoweredUp(s32 objId);
 s32 BtlAiCond_GuardRoll(BtlAiWork *ai);
 void BtlAi_ScaleByGauge(BtlAiWork *ai, s32 *lo, s32 *hi);
 f32 BtlAi_GetLowGaugeFactor(BtlAiWork *ai);
-# 14 "/src/src/battle/btl_ai_seq.c" 2
+# 14 "/tmp/mega-install13/src/battle/btl_ai_seq.c" 2
 # 1 "include/battle/btl_ai_seq_a.h" 1
 # 13 "include/battle/btl_ai_seq_a.h"
 typedef struct BtlAiSeqStep {
@@ -464,8 +464,8 @@ s32 BtlAiStep_ReachClassNoShots(BtlAiWork *ai);
 s32 BtlAiStep_OneFrame(BtlAiWork *ai);
 s32 BtlAiStep_FacingOpponent(BtlAiWork *ai);
 s32 BtlAiStep_SwitchQueued(BtlAiWork *ai);
-# 15 "/src/src/battle/btl_ai_seq.c" 2
-# 44 "/src/src/battle/btl_ai_seq.c"
+# 15 "/tmp/mega-install13/src/battle/btl_ai_seq.c" 2
+# 44 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 typedef struct BtlAiSeqData {
                s32 size[0x29];
                BtlAiSeqActTable * __ptr32 __uptr act;
@@ -573,7 +573,7 @@ s32 BtlAiSeq_CheckHeight(BtlAiWork *ai, s32 mode) {
     }
     return 0;
 }
-# 160 "/src/src/battle/btl_ai_seq.c"
+# 160 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 s32 BtlAiSeq_CheckStageAbort(BtlAiWork *ai, s32 id) {
     BtlAiSeqA * __ptr32 __uptr seq = ((BtlAiSeqA * __ptr32 __uptr )&(ai)->seq);
     BtlAiOutput * __ptr32 __uptr out = &ai->out;
@@ -735,7 +735,7 @@ void BtlAiSeq_PhaseStart(BtlAiWork *ai) {
     }
     BtlAiSeq_PhaseRun(ai);
 }
-# 330 "/src/src/battle/btl_ai_seq.c"
+# 330 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 void BtlAiSeq_PhaseRun(BtlAiWork *ai) {
     BtlAiSeqA * __ptr32 __uptr seq = ((BtlAiSeqA * __ptr32 __uptr )&(ai)->seq);
     BtlAiSeqEntry * __ptr32 __uptr top = &(*(BtlAiSeqEntry * __ptr32 __uptr )((u8 * __ptr32 __uptr )(seq) + ((seq)->depth << 3) + 0xC));
@@ -1071,6 +1071,10 @@ s32 BtlAiPick_TransformSlot(BtlAiWork *ai, s32 n, s32 arg) {
 
 
 s32 BtlAiPick_SwitchMember(BtlAiWork *ai, s32 n, s32 arg) {
+
+    extern int Port_CpuPrideActive(int who);
+    if (Port_CpuPrideActive(ai->objId)) return 0;
+
     s32 score[8];
     s32 member[8];
     BtlAiSeqA * __ptr32 __uptr seq = ((BtlAiSeqA * __ptr32 __uptr )&(ai)->seq);
@@ -1194,7 +1198,7 @@ s32 BtlAiPick_GuardMode(BtlAiWork *ai, s32 n, s32 arg) {
     }
     return -1;
 }
-# 796 "/src/src/battle/btl_ai_seq.c"
+# 800 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 s32 BtlAiPick_Direction(BtlAiWork *ai, s32 n, s32 arg) {
     BtlAiVec pos;
     BtlAiVec rot;
@@ -1419,7 +1423,7 @@ s32 BtlAiStep_Charged(BtlAiWork *ai) {
     }
     return 0;
 }
-# 1041 "/src/src/battle/btl_ai_seq.c"
+# 1045 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 s32 BtlAiStep_GuardUntilSafe(BtlAiWork *ai) {
     BtlAiSeqA * __ptr32 __uptr seq = ((BtlAiSeqA * __ptr32 __uptr )&(ai)->seq);
     BtlAiSeqActTable * __ptr32 __uptr act = ((BtlAiSeqData * __ptr32 __uptr )gBtlAi->data)->act;
@@ -1543,7 +1547,7 @@ s32 BtlAiStep_SwitchQueued(BtlAiWork *ai) {
 
     return want == target;
 }
-# 1181 "/src/src/battle/btl_ai_seq.c"
+# 1185 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 s32 BtlAiStep_Unk14(BtlAiWork *ai) {
     BtlAiSeq * __ptr32 __uptr seq = &ai->seq;
     s8 cls = gBtlAi->data->act->actClass[BtlCharApi_GetUnk974(ai->objId)];
@@ -1640,7 +1644,7 @@ s32 BtlAiStep_WaitNear2(BtlAiWork *ai) {
     }
     return 1;
 }
-# 1293 "/src/src/battle/btl_ai_seq.c"
+# 1297 "/tmp/mega-install13/src/battle/btl_ai_seq.c"
 s32 BtlAiStep_FireSkill(BtlAiWork *ai) {
     BtlAiSeq * __ptr32 __uptr seq = &ai->seq;
     BtlAiPlan * __ptr32 __uptr plan = &ai->plan;
@@ -1929,6 +1933,15 @@ void BtlAi_SendInput(BtlAiWork *ai) {
       BtlCharApi_SetInjectedInput(ai->objId,buttons,0,0);return;
      }
     }
+
+
+
+
+
+    {extern void Port_CpuInputOverlay(int,unsigned*,float*,float*);
+     unsigned buttons=ai->out.buttons;float sx=ai->out.stickX,sy=ai->out.stickY;
+     Port_CpuInputOverlay(ai->objId,&buttons,&sx,&sy);
+     BtlCharApi_SetInjectedInput(ai->objId,buttons,sx,sy);return;}
 
     BtlCharApi_SetInjectedInput(ai->objId, ai->out.buttons, ai->out.stickX, ai->out.stickY);
 }

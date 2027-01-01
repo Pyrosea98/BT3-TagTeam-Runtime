@@ -45,8 +45,8 @@ static void series_caption(ImDrawList *d,ImVec2 s,int kind,bool es,bool draft){
 
 enum SeriesArt { SA_PLATE, SA_SKY, SA_CROWD, SA_SEAL, SA_IDLE, SA_TALK, SA_PUAR, SA_PUAR_TALK, SA_COUNT };
 static SDL_GPUTexture *series_art(int kind,SeriesArt slot){
-    static SDL_GPUTexture *textures[SA_COUNT]={};
-    static bool attempted[SA_COUNT]={};
+    static_assert(SA_COUNT<=8);auto &cache=guide_use(GUIDE_SERIES);auto &textures=cache.images;
+    auto &attempted=cache.tried;
     static int prior=0;
     if(prior!=kind){
         for(auto &tex:textures){Ui_TextureFree(tex);tex=nullptr;}
@@ -75,22 +75,22 @@ static void series_scene(ImDrawList *d,ImVec2 s,int kind,bool motion){
     series_sprite(d,series_art(kind,SA_SKY),ImVec2((area[0]+drift)*s.x,area[1]*s.y),ImVec2((area[2]+drift)*s.x,area[3]*s.y));
     if(kind==3)series_sprite(d,series_art(kind,SA_CROWD),ImVec2(0,s.y*317/864),ImVec2(s.x,s.y*445/864),int(t*12)%16,4,4);
     const float h=SDL_min(s.y*.90f,s.x*.55f),w=h*256/376;
-    const float x=s.x*.848f-w*.5f,y=s.y*.341f;
+    const float x=tournamentHostLeft(s.x,.848f,w),y=s.y*.341f;
     const int who=series_speaker(kind,false);
-    static bool gesture=false;static Uint64 began=0,lastCycle=0;static int prior=0;
-    const Uint64 now=SDL_GetTicks();
-    if(prior!=kind){prior=kind;gesture=false;}
-    if(who==SERIES_HOST && !gesture){gesture=true;began=now;lastCycle=0;}
-    const Uint64 tick=(now-began)*60/1000;
-    if(gesture && who!=SERIES_HOST && tick/96>lastCycle)gesture=false;
-    lastCycle=tick/96;
-    d->PushClipRect(ImVec2(0,0),ImVec2(s.x,s.y*.947f),true);
+    // Keep the native fighting stance continuous when Puar and Yamcha alternate.
+    const auto pose=kind==4?HostPose{motion?guideTick(96):0,false}:hostPose(kind,who==SERIES_HOST,motion,96);
+    const bool gesture=pose.gesture;
+    d->PushClipRect(ImVec2(0,0),tournamentHostClip(s),true);
     series_sprite(d,series_art(kind,gesture?SA_TALK:SA_IDLE),ImVec2(x,y),ImVec2(x+w,y+h),
-                  motion?int((gesture?tick:now*60/1000)%96):0,12,8);
+                  pose.frame,12,8);
+    const Lip *track=kind==2?(gesture?lipcell1:lipcell0):kind==3?(gesture?lipotro1:lipotro0):(gesture?lipyamcha1:lipyamcha0);
+    guideLips(kind,d,{x,y},{x+w,y+h},pose.frame,motion && who==SERIES_HOST,gesture,track);
     if(kind==4){
-        const float z=.215f*s.y,cx=s.x*.724f,bottom=s.y*(.54f+.005f*SDL_sinf(t*2.1f));
+        const float z=.215f*s.y,cx=x+w*.5f-s.x*.124f,bottom=s.y*(.54f+.005f*SDL_sinf(t*2.1f));
+        int pet=motion?guideTick(64):0;
         series_sprite(d,series_art(kind,who==SERIES_PUAR?SA_PUAR_TALK:SA_PUAR),
-            ImVec2(cx-z*.5f,bottom-z),ImVec2(cx+z*.5f,bottom),int(t*40)%64,8,8);
+            ImVec2(cx-z*.5f,bottom-z),ImVec2(cx+z*.5f,bottom),pet,8,8);
+        guideStats(GV_PUAR,pet,who==SERIES_PUAR,false,false); // native expression already includes teeth
     }
     d->PopClipRect();
 }

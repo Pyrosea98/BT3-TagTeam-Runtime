@@ -684,7 +684,40 @@ void BtlMember_PrevSwitchTarget(BtlMemberChr *chr) {
     }
 }
 # 393 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_char_member.c"
-static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int profile,int costume) {
+
+/* Wide positive combat amounts. Round at the original formula boundaries.
+   Split multiply/divide so a representable quotient never wraps. */
+typedef long long D64;
+static D64 DReal(double x){
+    return !(x>0)?0:x>=0x1p63?9223372036854775807LL:(D64)x;
+}
+static int DNative(D64 v){return v>2147483647LL?2147483647:v<0?0:(int)v;}
+static D64 DAdd(D64 a,D64 b){
+    return b>0 && a>9223372036854775807LL-b?9223372036854775807LL:a+b;
+}
+static D64 DRatio(D64 v,int m,int n){
+    if(v<=0 || m<=0 || n<=0)return 0;
+    D64 q=v/n;
+    if(q>9223372036854775807LL/m)return 9223372036854775807LL;
+    return DAdd(q*m,(v%n)*m/n);
+}
+static D64 DScale(D64 v,float k){
+    float old=(float)v*k;
+    if(v<=2147483647 && old<0x1p31f)return DReal(old);
+    return DReal((double)v*(double)k);
+}
+static D64 DRound(D64 v){return v<10 || !(v%10)?v:DAdd(v,10-v%10);}
+
+static D64 totals[16];
+D64 ReadCombo64(int actor,int legacy){
+ return (unsigned)actor<16 && legacy==2147483647 && totals[actor]>=legacy?totals[actor]:legacy;
+}
+static void StoreCombo64(int actor,BtlMemberCombo *c,D64 amount,int reset){
+ D64 sum=DAdd(reset?0:ReadCombo64(actor,c->damage),amount);
+ if((unsigned)actor<16)totals[actor]=sum;
+ c->damage=DNative(sum);
+}
+static s32 damage_from(BtlMemberChr *chr, D64 amount, s32 flags,int owner,int profile,int costume) {
  {extern int Port_DragonPowerTier(int,int);if(amount>0&&owner>=0&&Port_DragonPowerTier(owner,chr->side)>=2)return 0;}
 
     {extern int Port_ReviveProtected(int);if(Port_ReviveProtected(chr->side))return 0;}
@@ -713,12 +746,12 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
             if (BtlOpp_HasAbility(chr, 0x5D)) {
                 pct = n>=15?70:100-n*2;
             }
-            amount = MD_MulDiv(amount,pct,100);
+            amount = DRatio(amount,pct,100);
         }
     }
     if (!(flags & 0x1)) {
         s32 second = 1;
-        s32 v = ({ __auto_type __r2l1 = (BtlParam_GetDamageTakenScale(chr)); __auto_type __r2l2 = (amount); MD_FloatScale(__r2l2, __r2l1); });
+        D64 v = ({ __auto_type __r2l1 = (BtlParam_GetDamageTakenScale(chr)); __auto_type __r2l2 = (amount); DScale(__r2l2, __r2l1); });
 
         if (v <= 0 && amount > 0) {
             amount = 1;
@@ -729,7 +762,7 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
             second = BtlOpp_HasAbility(chr, 0x4C) == 0;
         }
         if (second) {
-            v = ({ __auto_type __r2l3 = (BtlStat_GetScale7(chr)); __auto_type __r2l4 = (amount); MD_FloatScale(__r2l4, __r2l3); });
+            v = ({ __auto_type __r2l3 = (BtlStat_GetScale7(chr)); __auto_type __r2l4 = (amount); DScale(__r2l4, __r2l3); });
             if (v <= 0 && amount > 0) {
                 amount = 1;
             } else {
@@ -738,7 +771,7 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         }
     }
 
-    {extern int Port_BattleScaleDamageCap(int,int);if(!(flags&0x200))amount=Port_BattleScaleDamageCap(amount,g->healthMax);}
+    {extern int Port_BattleScaleDamageCap(int,int);extern int Port_BattleScaleMode(void);if(!(flags&0x200)&&Port_BattleScaleMode()!=3)amount=Port_BattleScaleDamageCap(DNative(amount),g->healthMax);}
 
     if (flags & 0x4) {
         if (BtlMember_HasAbility(chr, 0x3F)) {
@@ -760,16 +793,23 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
     if (!BtlChar_TestFlag(chr, 3) && !(flags & 0x40)) {
         return 0;
     }
+    {extern D64 Port_PercentImpact64(int,int,int,int,D64);
+     amount=Port_PercentImpact64(owner,chr->side,profile,costume,amount);}
+    if (amount > 0) {
+        extern void Port_ExhaustionOnDamage(int, int, int);
+        extern D64 SpecialDamage64(int,D64,int);
+        if (!(flags & 0x2)) amount = SpecialDamage64(chr->side, amount, g->healthMax);
+        Port_ExhaustionOnDamage(chr->side, DNative(amount), g->healthMax);
+    }
+
     if (!(flags & 0x2) && amount >= 10) {
         s32 r = amount % 10;
 
         if (r != 0) {
-            amount = MD_Round10(amount);
+            amount = DRound(amount);
         }
     }
 
-    extern int Port_PercentImpact(int,int,int,int,int);
-    amount=Port_PercentImpact(owner,chr->side,profile,costume,amount);
     extern int Port_TrainingNoKO(int);
 
     if (Battle_GetMode() == 5 || Battle_GetMode() == 6
@@ -794,11 +834,18 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         if (amount > lethalLimit)
             amount = lethalLimit;
     }
-    g->health = health - amount;
+    {extern int DFStoryDamage(int,int,int,int);int cut=DNative(amount),applied=DFStoryDamage(owner,chr->side,health,cut);if(applied!=cut)amount=applied;}
+    g->health=health-DNative(amount);
+    if(!(flags&2)&&g->health>0&&health>g->health){
+        extern void BergAfterDamage(int,int,int,int);
+        BergAfterDamage(chr->side,health-g->health,g->healthMax,owner);
+    }
+    {extern char *getenv(const char*);extern void Port_Dbg3(const char*,int,int,int,int);
+     if(amount>0 && getenv("BT3_HEAPCHK"))Port_Dbg3("damage64 actor high low hp",chr->side,(int)(amount>>32),(int)amount,health);}
     if (amount > 0 || (flags & 0x200)) {
         if (flags & 0x8) {
             if (!(flags & 0x10)) {
-                combo->damage = MD_Add(combo->damage,amount);
+                StoreCombo64(chr->side,combo,amount,0);
                 if (!(flags & 0x20)) {
                     combo->timer = MD_ComboTimer(combo->damage);
                     if (combo->timer > 90) {
@@ -810,9 +857,9 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         } else {
             combo->hits = MD_Add(combo->hits,1);
             if (combo->hits == 1) {
-                combo->damage = amount;
+                StoreCombo64(chr->side,combo,amount,1);
             } else {
-                combo->damage = MD_Add(combo->damage,amount);
+                StoreCombo64(chr->side,combo,amount,0);
             }
             combo->timer = MD_ComboTimer(combo->damage);
             if (combo->timer > 90) {
@@ -822,6 +869,7 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
             combo->changed = 1;
         }
     }
+    if(amount>0 && health>0){extern void DFContact(int,int,int,int,int);DFContact(owner,chr->side,combo->hits,g->health,flags);}
     combo->drain = (flags >> 2) & 1;
     health = g->health;
     if (health < 0) {
@@ -1109,17 +1157,28 @@ s32 BtlMember_HasAnyListedAbility(BtlMemberChr *chr) {
 }
 
 
-static s32 Port_AssistQueuedDamage(BtlMemberChr*source,s32 damage,s32 flags){
-    extern int Port_AssistDamage(int,int,int),Port_AssistBeamQueuedDamage(int,int,int);
-    damage=({ __auto_type __r2l8 = (damage); __auto_type __r2l9 = (BtlOpp_GetPlayer(source)); __auto_type __r2l10 = (source->side); Port_AssistBeamQueuedDamage(__r2l10, __r2l9, __r2l8); });
-    return (flags&0x2000000)?Port_AssistDamage(source->side,4,damage):damage;
+
+typedef struct {D64 remain,step;} Queued64;
+static Queued64 queued[16];
+void Queue64(int id,D64 amount,D64 per){
+ if((unsigned)id<16)queued[id]=(Queued64){amount,per};
 }
-
-
-
-
-
-static int combat_damage_with_profile(void *victim,int amount,int flags,int attacker,int profile,int costume){
+static D64 Take64(int id,int total,int per,int last){
+ if((unsigned)id>=16)return last?total:per;
+ Queued64 *q=&queued[id];
+ if(DNative(q->remain)!=total||DNative(q->step)!=per)Queue64(id,total,per);
+ D64 part=last||q->step>q->remain?q->remain:q->step;
+ q->remain-=part;
+ return part;
+}
+static D64 Port_AssistQueuedDamage(BtlMemberChr*source,D64 damage,s32 flags){
+ extern int Port_AssistDamage(int,int,int),Port_AssistBeamQueuedDamage(int,int,int);
+ if(damage<=0)return damage;
+ /* Both native helpers are pure integer percentages. Read each on base 100. */
+ damage=DRatio(damage,Port_AssistBeamQueuedDamage(source->side,BtlOpp_GetPlayer(source),100),100);
+ return (flags&0x2000000)?DRatio(damage,Port_AssistDamage(source->side,4,100),100):damage;
+}
+static int combat_damage_with_profile(void *victim,D64 amount,int flags,int attacker,int profile,int costume){
     extern long long Port_CombatPowerGapForProfile(int,int,int,int);
     BtlMemberChr * __ptr32 __uptr chr = victim;
     extern int Port_PowerArmorStopsDamage(int, int);
@@ -1131,7 +1190,7 @@ static int combat_damage_with_profile(void *victim,int amount,int flags,int atta
         if (BtlMember_GetActiveGauge(chr)->health <= 1)
             return 0;
 
-        amount = gap > amount ? 1 : amount / (int)gap;
+        amount = gap > amount ? 1 : amount / gap;
         flags |= 0x400;
     }
     {extern void BulmaCombatContact(int,int);int before=BtlMember_GetActiveGauge(chr)->health;int result=damage_from(chr,amount,flags,attacker,profile,costume);if(BtlMember_GetActiveGauge(chr)->health<before)BulmaCombatContact(attacker,chr->side);return result;}
@@ -1142,14 +1201,14 @@ int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){
 }
 
 
-static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damage,s32 flags){
+static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,D64 damage,s32 flags){
     extern int Port_SatanBuuRushHit(void*,int*);
     int costume=0,profile=-1;
     if((flags&0x2000000)&&BtlMember_GetActive(source)->chara==55){
         int assist=Port_SatanBuuRushHit(source,&costume);
         if(assist>=0){profile=112;damage=assist;}
     }
-    int amount=Port_AssistQueuedDamage(source,damage,flags);
+    D64 amount=Port_AssistQueuedDamage(source,damage,flags);
     s32 lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);
     s32 slot=(flags&0x2000000)?4:(flags&0x1000000)?3:(flags&0x800000)?2:-1;
     if(slot>=2){extern int Port_StoryGenkiCinematicHit(int,int,int);if(lost>0||Port_StoryGenkiCinematicHit(source->side,victim->side,slot)){extern void Port_StoryAttackContact(int,int,int);Port_StoryAttackContact(source->side,victim->side,0x100+slot);}}
@@ -1206,7 +1265,7 @@ static void member_environment(BtlMemberChr *chr){
 void Port_GrabDiscardDamage(int actor) {
     BtlMemberChr * __ptr32 __uptr chr = BtlChar_Get(actor);
 
-    memset(&chr->queue, 0, sizeof(chr->queue));
+    Queue64(actor,0,0); memset(&chr->queue, 0, sizeof(chr->queue));
     chr->queue.drainFrom = -1;
 }
 
@@ -1230,12 +1289,13 @@ void BtlMembers_UpdateQueuedDamage(void) {
         other = BtlChar_Get(BtlOpp_GetPlayer(chr));
         if (BtlAnim_TestAttr(chr, 0x200000000)) {
             if (chr->queue.hits >= 2) {
-                Port_StoryQueuedHit(chr,other,chr->queue.perHit,chr->queue.flags);
-                chr->queue.total -= chr->queue.perHit;
+                D64 step=Take64(i,chr->queue.total,chr->queue.perHit,0);
+                Port_StoryQueuedHit(chr,other,step,chr->queue.flags);
+                chr->queue.total=(unsigned)i<16?DNative(queued[i].remain):chr->queue.total-DNative(step);
                 BtlChar_Vibrate(chr, 0x800000p-23f, 0xccccccp-27f);
                 BtlChar_Vibrate(other, 0x800000p-23f, 0xccccccp-27f);
             } else {
-                Port_StoryQueuedHit(chr,other,chr->queue.total,chr->queue.flags);
+                Port_StoryQueuedHit(chr,other,Take64(i,chr->queue.total,chr->queue.perHit,1),chr->queue.flags);
                 chr->queue.total = 0;
                 BtlChar_Vibrate(chr, 0x800000p-23f, 0x999999p-25f);
                 BtlChar_Vibrate(other, 0x800000p-23f, 0x999999p-25f);
@@ -1301,9 +1361,9 @@ void BtlMembers_UpdateQueuedDamage(void) {
         }
         if (BtlChar_TestFlag(chr, 0x8C)) {
             if (chr->queue.total > 0) {
-                Port_StoryQueuedHit(chr,other,chr->queue.total,chr->queue.flags);
+                Port_StoryQueuedHit(chr,other,Take64(i,chr->queue.total,chr->queue.perHit,1),chr->queue.flags);
             }
-            chr->queue.unk0 = 0;
+            Queue64(i,0,0);chr->queue.unk0 = 0;
             chr->queue.total = 0;
             chr->queue.hits = 0;
             chr->queue.perHit = 0;
@@ -1423,3 +1483,8 @@ int Port_StoryNappaOutfitLoaded(void*ptr,int actor){
  m=BtlMember_GetActive(c);m->costume=costume;m->gauge.variant=variant;
  BtlChange_SetDone(actor);sStoryNappaOutfit=-1;return 1;
 }
+
+void DFResolve31(BtlMemberChr* c,int a){damage_from(c,10000,0x3c0,a,-1,0);} void DFResolve(BtlMemberChr* c,int a){damage_from(c,1,0,a,-1,0);}
+
+int DFGauge(BtlMemberChr *c){return BtlMember_GetActiveGauge(c)->maxPower;}
+int CombatDamage64(void *victim,D64 amount,int flags,int attacker){return combat_damage_with_profile(victim,amount,flags,attacker,-1,0);}

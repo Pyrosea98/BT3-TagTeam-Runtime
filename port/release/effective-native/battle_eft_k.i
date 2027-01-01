@@ -1009,6 +1009,8 @@ void EftShotTech_Update(EftKTask *task) {
             EftShotTech_UpdateConnected(task);
         }
     }
+    {extern int Port_NativeTip(int,Vec4*,Vec4*,int);
+     Port_NativeTip(src->objId,&w->pos,&w->start,EftShot_TestBits(src->objId,4));}
     if (w->flags & 0x20000) {
         busy = EftShotTech_UpdateShots(src->objId, task);
     }
@@ -1095,6 +1097,14 @@ void EftShotTechMgr_Reset(EftKTask *task) {
 
 
 s32 EftTechEvt_GetEvents(s32 objId) {
+ extern int DF35age(int);int n35=DF35age(objId);
+ if(n35>=0&&n35<155){
+ if(n35==1)return 2;
+ if(n35==6)return 4;
+ if(n35==142)return 8;
+ if(n35>=143)return 0x400;
+ return 0;
+ }
     EftTechEvt * __ptr32 __uptr evt = gEftTechEvt;
     EftTechEvtEntry * __ptr32 __uptr e;
 

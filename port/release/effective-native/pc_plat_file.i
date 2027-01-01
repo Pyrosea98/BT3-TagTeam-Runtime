@@ -1,4 +1,4 @@
-# 1 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c"
+# 1 "/tmp/mega-install13/port/src/plat_file.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 396 "<built-in>" 3
@@ -1255,8 +1255,8 @@ float Port_powf(float, float);
 float Port_fmodf(float, float);
 double Port_pow(double, double);
 # 4 "<built-in>" 2
-# 1 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
-# 10 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c"
+# 1 "/tmp/mega-install13/port/src/plat_file.c" 2
+# 10 "/tmp/mega-install13/port/src/plat_file.c"
 # 1 "/usr/x86_64-w64-mingw32/include/ctype.h" 1 3
 # 43 "/usr/x86_64-w64-mingw32/include/ctype.h" 3
   extern unsigned short ** __imp__pctype;
@@ -1362,7 +1362,7 @@ int __cdecl isblank(int _C);
 
 
 int __cdecl iswblank(wint_t _C);
-# 11 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
+# 11 "/tmp/mega-install13/port/src/plat_file.c" 2
 # 1 "/usr/lib/llvm-22/lib/clang/22/include/stdint.h" 1 3
 # 56 "/usr/lib/llvm-22/lib/clang/22/include/stdint.h" 3
 # 1 "/usr/x86_64-w64-mingw32/include/stdint.h" 1 3
@@ -1415,7 +1415,7 @@ __extension__ typedef unsigned long long uint_fast64_t;
 __extension__ typedef long long intmax_t;
 __extension__ typedef unsigned long long uintmax_t;
 # 57 "/usr/lib/llvm-22/lib/clang/22/include/stdint.h" 2 3
-# 12 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
+# 12 "/tmp/mega-install13/port/src/plat_file.c" 2
 # 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
 
 
@@ -2290,7 +2290,7 @@ void __cdecl __mingw_str_free(void *ptr);
 
   __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
 # 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
-# 13 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
+# 13 "/tmp/mega-install13/port/src/plat_file.c" 2
 
 # 1 "/usr/x86_64-w64-mingw32/include/string.h" 1 3
 # 45 "/usr/x86_64-w64-mingw32/include/string.h" 3
@@ -2509,7 +2509,7 @@ void __cdecl __mingw_str_free(void *ptr);
     return _src ? wcsnlen(_src, _count) : 0;
   }
 # 191 "/usr/x86_64-w64-mingw32/include/string.h" 2 3
-# 15 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
+# 15 "/tmp/mega-install13/port/src/plat_file.c" 2
 # 1 "port/include/plat_stages.h" 1
 # 13 "port/include/plat_stages.h"
 void PortStages_Init(void);
@@ -2531,7 +2531,7 @@ int PortStages_Find(const char *name);
 extern char gPortStageNames[128][64];
 extern int gPortExtraStageCount;
 extern int gPortExtraStages[128];
-# 16 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
+# 16 "/tmp/mega-install13/port/src/plat_file.c" 2
 # 1 "port/include/plat_songs.h" 1
 # 22 "port/include/plat_songs.h"
 void PortSongs_Init(void);
@@ -2550,7 +2550,7 @@ extern int gPortSongOffsets[256];
 
 int PortSongs_Alias(const char *rel, char *out, unsigned n);
 int PortSongs_IsFile(const char *path);
-# 17 "/tmp/bt3-piccolo-ch8-20261206/port/src/plat_file.c" 2
+# 17 "/tmp/mega-install13/port/src/plat_file.c" 2
 
 
 enum { STAT_STOP = 1, STAT_READING = 2, STAT_READEND = 3, STAT_ERROR = 4 };
@@ -2568,7 +2568,7 @@ extern long Port_FileSize(const char *rel);
 extern void Port_TestSlow(int what, int amount);
 extern size_t Port_FileReadAt(const char *rel, long offset, void *buf, size_t bytes);
 
-static char sPartDir[8][64];
+static char sPartDir[8][64] = { "", "", "", "pak3us3", "", "dlc", "p25_1", "p25_2" };
 char gPortMoviePath[512];
 int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size);
 extern void *Port_LowAlloc(size_t size);
@@ -2710,7 +2710,17 @@ int ADXF_LoadPartitionNw(int ptid, char *fname, void *dir, void *ptinfo) {
         snprintf(sPartDir[3], sizeof(sPartDir[3]), "pak3us3");
     }
     if (sPartDir[4][0] == '\0') {
-        snprintf(sPartDir[4], sizeof(sPartDir[4]), "pak3us4");
+        extern int Port_IsBeta25(void);
+        snprintf(sPartDir[4], sizeof(sPartDir[4]), Port_IsBeta25() ? "dlc" : "pak3us4");
+    }
+    if (sPartDir[5][0] == '\0') {
+        snprintf(sPartDir[5], sizeof(sPartDir[5]), "dlc");
+    }
+    if (sPartDir[6][0] == '\0') {
+        snprintf(sPartDir[6], sizeof(sPartDir[6]), "p25_1");
+    }
+    if (sPartDir[7][0] == '\0') {
+        snprintf(sPartDir[7], sizeof(sPartDir[7]), "p25_2");
     }
     return 0;
 }

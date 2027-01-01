@@ -9,7 +9,7 @@ extern "C" void Port_EsenciaTitle(int state,int cursor,int count,int fade) {
                         ((unsigned)cursor<<4) | ((unsigned)count<<5) | ((unsigned)ImClamp(fade,0,128)<<8);
     sEsenciaTitle.store(word,std::memory_order_release);
 }
-static SDL_GPUTexture *esencia_title_tex(const char *name) {
+static SDL_GPUTexture *esencia_title_tex(const char *name,uint32_t *width,uint32_t *height) {
     const char *dir=getenv("BT3_ESENCIA_TITLE");
     if(!dir||!*dir)return nullptr;
     char path[1024];
@@ -23,9 +23,13 @@ static SDL_GPUTexture *esencia_title_tex(const char *name) {
     bool valid=rgba&&fread(rgba,1,bytes,file)==bytes&&fgetc(file)==EOF;
     fclose(file);
     if(!valid){SDL_free(rgba);return nullptr;}
+    if(width)*width=wh[0];if(height)*height=wh[1];
     return Ui_Texture(rgba,wh[0],wh[1]);
 }
 
+static SDL_GPUTexture *esencia_title_tex(const char *name){
+    return esencia_title_tex(name,nullptr,nullptr);
+}
 #include "esencia_tormenta_datos.inc"
 #include "esencia_ki_3d.inc"
 

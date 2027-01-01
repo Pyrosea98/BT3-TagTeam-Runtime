@@ -1850,6 +1850,25 @@ void StgCol_UpdateFighter(StgColFighter *obj, s32 keepSphere, s32 grow) {
     } else {
         StgCol_MoveFighter(obj, &ctx, zone, steps, &step, &delta, 0, keepSphere);
     }
+    /* Trace only under diagnostics. Compare the resolved sphere center
+       against both windings. A crossing is a lead, not a physics response. */
+    {
+        extern char *getenv(const char*);
+        extern void Port_Dbg3(const char*,int,int,int,int);
+        extern float CameraWallFraction(StgColVec*,StgColVec*);
+        static int trace=-1, samples, contacts, crossings;
+        if(trace<0)trace=getenv("BT3_HEAPCHK")!=0;
+        if(trace && prev && dist>.1f && obj->objId>=0 && obj->objId<16){
+            int mode=gStgColMode;
+            StgColVec end=body->cur->pos;
+            float hit=CameraWallFraction(&copy.sphere.pos,&end);
+            gStgColMode=mode;
+            if((work->flags&0x20) && __builtin_fabsf(ctx.poly.nrm.y)<.94f)contacts++;
+            if(hit>.001f && hit<.999f && ++crossings<=32)
+                Port_Dbg3("resolved crossing actor fraction1000 dist100 zone",obj->objId,(int)(hit*1000),(int)(dist*100),zone);
+            if(++samples%100==0)Port_Dbg3("sphere audit samples contacts crossings zone",samples,contacts,crossings,zone);
+        }
+    }
     pose->zone = zone;
 
     {static int once[16];int id=obj->objId;int knock=BtlCharApi_TestStageBreakB(id);if(id>=0&&id<16){if(!knock)once[id]=0;else if(Port_TerrainEnabled()&&!once[id]&&(work->flags&0x20)&&dist>0xc00000p-22f&&ctx.poly.nrm.y<(-0xd1eb85p-24f)){extern float BtlCharApi_GetHeight(int);TdEvent e;float h=BtlCharApi_GetHeight(id);memset(&e,0,sizeof(e));if(h<1||h>100)h=20;e.owner=id;e.fx=1;e.ax=e.bx=ctx.sphere.pos.x;e.az=e.bz=ctx.sphere.pos.z;e.ay=(ctx.poly.nrm.w-ctx.poly.nrm.x*e.ax-ctx.poly.nrm.z*e.az)/ctx.poly.nrm.y;e.r=h*0xe66666p-24f;e.depth=e.r*0x999999p-25f;e.sx=-ctx.poly.nrm.x/ctx.poly.nrm.y;e.sz=-ctx.poly.nrm.z/ctx.poly.nrm.y;Port_TerrainAdd(&e);once[id]=1;}}}
@@ -2351,4 +2370,66 @@ StgShadowOut *StgShadow_GetOut(void) {
 int Port_TerrainSegmentMaySkip(void*context,const void*tri,const void*bounds){
  extern int Port_TerrainRayReject(const void*,const void*,const void*);
  StgColCtx*ctx=context;return Port_TerrainRayReject(tri,&ctx->seg,bounds);
+}
+
+/* Camera only. The movement sweep rejects the back side of triangles.
+   Measure the nearest obstruction in either winding, across both endpoint zones. */
+typedef struct { StgColSeg ray; float fraction; } CameraRay;
+static s32 cameraWallLeaf(StgColNode *node,void *raw){
+    CameraRay *r=raw;
+    StgColPoly *p=ColMesh_GetPoly(gStgColMesh,node->poly);
+    if((p->flags & 0x0c000060) || __builtin_fabsf(p->nrm.y)>.94f)return 0;
+    StgColTri tri; StgColVec point; float t;
+    ColMesh_GetPolyVerts(gStgColMesh,p,tri.v,tri.v+1,tri.v+2);
+    tri.nrm=p->nrm;
+    if(!ColSeg_TestTri(&r->ray,&tri,&point,&t)){
+        StgColVec swap=tri.v[1];tri.v[1]=tri.v[2];tri.v[2]=swap;
+        if(!ColSeg_TestTri(&r->ray,&tri,&point,&t))return 0;
+    }
+    if(t>0.f && t<r->fraction)r->fraction=t;
+    return 0;
+}
+float CameraWallFraction(StgColVec *a,StgColVec *b){
+    CameraRay r={{*a,*b},1.f};
+    StgColBox box; StgColResult result;
+    int first=BtlStage_FindZoneNear(-1,a),last=BtlStage_FindZoneNear(-1,b);
+    if(first<0 && last<0)return 1.f;
+    if(first<0)first=last;
+    if(last<0)last=first;
+    ColBounds_OfSeg(&box,&r.ray);
+    StgCol_SetModeAll();
+    StgCol_QueryZone(&result,BtlStage_GetZone(first),&box,&r,cameraWallLeaf);
+    if(first!=last)StgCol_QueryZone(&result,BtlStage_GetZone(last),&box,&r,cameraWallLeaf);
+    return r.fraction;
+}
+
+/* GS world Y grows downward. Check for an eye or focus below a nearby
+   crater lip, using its original sloped surface rather than world zero. */
+float CameraRimLift(StgColVec *eye,StgColVec *target){
+    TdState t;
+    if(!Port_TerrainActive()||!Port_TerrainSnapshot(&t))return 0;
+    float lift=0;
+    for(int i=0;i<t.count && i<64;i++){
+        TdScar *c=&t.scars[i];
+        if(!(c->r>0 && c->depth>0))continue;
+        float plane=c->ay+c->sx*(eye->x-c->ax)+c->sz*(eye->z-c->az);
+        float dy=eye->y-plane;
+        if(!(dy>-(c->depth*.14f+5.f) && dy<c->depth+6.f))continue;
+        float ty=target->y-(c->ay+c->sx*(target->x-c->ax)+c->sz*(target->z-c->az));
+        float r=c->r+2.f;
+        int inside=td_dist2(c,eye->x,eye->z)<r*r;
+        int low=ty>0.f && ty<c->depth+6.f && td_dist2(c,target->x,target->z)<r*r;
+        if(!inside && !low)continue;
+        float clearance=c->depth*.14f+2.f;
+        if(clearance<5.f)clearance=5.f;
+        if(c->depth>8.f){
+            float floor=inside?TD_Depth(c,eye->x,eye->z):0.f;
+            clearance=3.f-floor;
+        }
+        float amount=dy+clearance;
+        if(amount>lift)lift=amount;
+    }
+    /* World craters reach depth 240. Limit by the local plane, not
+       by a fixed 32-unit step that leaves the camera inside deep craters. */
+    return lift>282.f?282.f:lift;
 }

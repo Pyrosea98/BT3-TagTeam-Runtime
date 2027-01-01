@@ -1000,6 +1000,7 @@ s32 BtlCharSnd_IsRequested(s32 owner, s32 kind, s32 id) {
 
 
 void BtlCharSnd_Request(Vec4 *pos, s32 owner, s32 kind, f32 near, f32 far, s32 id) {
+ extern int DFGoneSound(int,int,int); if(DFGoneSound(owner,kind,id))return;
     BtlFlagSndReqList * __ptr32 __uptr list = &gBtlChars->snd;
     BtlFlagSndReq * __ptr32 __uptr req;
     s32 ok;
@@ -1173,11 +1174,32 @@ void BtlCharSnd_PlayRequests(void) {
         switch (req->p.kind) {
         case 4:
             BtlCharSnd_CalcVolPan(&req->pos, &vol, &pan, req->p.near, req->p.far);
-            StreamSe_Play(owner, req->p.id, vol, pan);
+ { extern int DF702Audible(int);
+ if((req->p.kind==2||req->p.kind==3||req->p.kind==5||req->p.kind==6)&&vol<78&&DF702Audible(owner)){
+  extern void Port_Dbg3(const char*,int,int,int,int);
+  Port_Dbg3("DF702 voice owner id vol floor",owner,req->p.id,vol,78);
+  vol=78;pan/=2;
+ }}
+
+            extern int liveDFaudio(void);
+   if(liveDFaudio()){
+    extern void Port_Dbg3(const char*,int,int,int,int);
+    Port_Dbg3("DF stream before",owner,req->p.id,vol,pan);
+    if(req->p.id==0x8d30||req->p.id==0x8d31){vol=82;pan=0;}
+    else if(vol<68){vol=68;pan/=2;}
+   }
+   extern void trackBeam6127(int,int);trackBeam6127(owner,req->p.id);StreamSe_Play(owner, req->p.id, vol, pan);
             break;
         case 5:
         case 6:
             BtlCharSnd_CalcVolPan(&req->pos, &vol, &pan, req->p.near, req->p.far);
+ { extern int DF702Audible(int);
+ if((req->p.kind==2||req->p.kind==3||req->p.kind==5||req->p.kind==6)&&vol<78&&DF702Audible(owner)){
+  extern void Port_Dbg3(const char*,int,int,int,int);
+  Port_Dbg3("DF702 voice owner id vol floor",owner,req->p.id,vol,78);
+  vol=78;pan/=2;
+ }}
+
 
             {int* __ptr32 __uptr member=BtlMember_GetActive(chr);if(member)chara=GV_StreamDonor(member[0],chara);}
 
@@ -1185,17 +1207,38 @@ void BtlCharSnd_PlayRequests(void) {
             break;
         case 7:
             BtlCharSnd_CalcVolPan(&req->pos, &vol, &pan, req->p.near, req->p.far);
+ { extern int DF702Audible(int);
+ if((req->p.kind==2||req->p.kind==3||req->p.kind==5||req->p.kind==6)&&vol<78&&DF702Audible(owner)){
+  extern void Port_Dbg3(const char*,int,int,int,int);
+  Port_Dbg3("DF702 voice owner id vol floor",owner,req->p.id,vol,78);
+  vol=78;pan/=2;
+ }}
+
             Voice_Play(owner, req->p.id, vol, pan);
             break;
         default:
             if (Snd_IsLoopSe(gBtlSndBankMask[req->p.kind], req->p.id)) {
                 if (!BtlCharSnd_IsLoopPlaying(owner, req->p.kind, req->p.id)) {
                     BtlCharSnd_CalcVolPan(&req->pos, &vol, &pan, req->p.near, req->p.far);
+ { extern int DF702Audible(int);
+ if((req->p.kind==2||req->p.kind==3||req->p.kind==5||req->p.kind==6)&&vol<78&&DF702Audible(owner)){
+  extern void Port_Dbg3(const char*,int,int,int,int);
+  Port_Dbg3("DF702 voice owner id vol floor",owner,req->p.id,vol,78);
+  vol=78;pan/=2;
+ }}
+
                     handle = Snd_PlaySeEx(gBtlSndBankMask[req->p.kind], req->p.id, vol, pan, 0);
                     ({ __auto_type __r2l2 = (req->p.id); __auto_type __r2l3 = (req->p.kind); __auto_type __r2l4 = (owner); __auto_type __r2l5 = (handle); __auto_type __r2l6 = (BtlCharSnd_GetLoopSet(chr)); BtlCharSnd_StoreHandle(__r2l6, __r2l5, __r2l4, __r2l3, __r2l2, 0); });
                 }
             } else {
                 BtlCharSnd_CalcVolPan(&req->pos, &vol, &pan, req->p.near, req->p.far);
+ { extern int DF702Audible(int);
+ if((req->p.kind==2||req->p.kind==3||req->p.kind==5||req->p.kind==6)&&vol<78&&DF702Audible(owner)){
+  extern void Port_Dbg3(const char*,int,int,int,int);
+  Port_Dbg3("DF702 voice owner id vol floor",owner,req->p.id,vol,78);
+  vol=78;pan/=2;
+ }}
+
                 handle = Snd_PlaySeEx(gBtlSndBankMask[req->p.kind], req->p.id, vol, pan, 0);
                 ({ __auto_type __r2l7 = (req->p.id); __auto_type __r2l8 = (req->p.kind); __auto_type __r2l9 = (owner); __auto_type __r2l10 = (handle); __auto_type __r2l11 = (BtlCharSnd_GetSet(chr)); BtlCharSnd_StoreHandle(__r2l11, __r2l10, __r2l9, __r2l8, __r2l7, 1); });
             }

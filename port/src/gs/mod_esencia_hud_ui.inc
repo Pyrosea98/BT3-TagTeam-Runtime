@@ -173,7 +173,11 @@ static void esencia_battle_hud() {
         float y=origin.y+(part?99*s:217*s);
         if (slot>=4) y+=h*.5f;
         auto metric=[&](uint64_t packed,int opacity,const char *label,bool large,float dx,float dy) {
-            char number[24]; snprintf(number,sizeof(number),"%u",(unsigned)packed);
+            char number[24]; unsigned token=(unsigned)packed;
+            if(!large && (token&0x80000000u)){
+                unsigned code=0u-token, unit=code/1000000, v=code%1000000;
+                snprintf(number,sizeof(number),"%u.%02u%c",v/100,v%100,unit<5?"?BTQE"[unit]:'?');
+            }else snprintf(number,sizeof(number),"%u",token);
             const float available=(large?85:98)*s;
             float size=(large?30.f:24.f)*s*(1.f+((packed>>40)&255)*.00024f);
             size*=ImMin(1.f,available/ImMax(1.f,measure(size,number)));

@@ -40,7 +40,7 @@ static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
  v->team_count=2;v->mode=1;v->phase=1;v->total=0;v->slot=0;v->error=0;player=r->player;
  if(route==16&&variant%2)player=122;
  if(route==14){static const int g[]={10,200,233};player=g[variant%3];}
- SC_Add(v,player,player==7?2:0,0);v->pick[0].pad=0;
+ SC_Add(v,player,(player==7 || (r->family==6 && player==11))?2:0,0);v->pick[0].pad=0;
  switch(r->family){
  case 0:if(route==1){SC_Add(v,101,0,0);SC_Add(v,102,1,0);}else v->team_count=3;break;
  case 1:if(route==5){SC_Add(v,33,0,0);SC_Add(v,43,0,0);}break;

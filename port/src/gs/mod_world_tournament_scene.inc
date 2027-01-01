@@ -266,12 +266,12 @@ static SDL_GPUTexture *world_crowd(bool ancient) {
 
 static SDL_GPUTexture *world_host(bool ancient,bool speaking) {
  if(ancient){
-  static auto *idle=world_art("jackie-idle");
-  static auto *comment=world_art("jackie-talk");
+  auto *idle=guide_use(GUIDE_JACKIE).get(0,[]{return world_art("jackie-idle");});
+  auto *comment=guide_use(GUIDE_JACKIE).get(1,[]{return world_art("jackie-talk");});
   return speaking?comment:idle;
  }
- static auto *idle=world_art("kai-idle");
- static auto *comment=world_art("kai-talk");
+ auto *idle=guide_use(GUIDE_SHIN).get(0,[]{return world_art("kai-idle");});
+ auto *comment=guide_use(GUIDE_SHIN).get(1,[]{return world_art("kai-talk");});
  return speaking?comment:idle;
 }
 
@@ -413,23 +413,20 @@ static void world_scene(const TTBracketView &v) {
  }
  d->AddRectFilledMultiColor(ImVec2(0,0),s,IM_COL32(18,22,37,118),IM_COL32(18,22,37,10),
                             IM_COL32(27,16,31,4),IM_COL32(27,16,31,62));
- if(auto *actor=world_host(ancient,speaker<0)){
+ const int hostId=ancient?GV_JACKIE:GV_KAI;
+ const auto pose=hostPose(hostId,speaker<0,motion,120);
+ if(auto *actor=world_host(ancient,pose.gesture)){
   const float h=SDL_min((ancient?529.f:508.f)*k,s.x*.472f),width=h*(256.f/376.f);
   const ImVec2 foot=point(.817f,.945f);
   const float density=h/376.f;
   if(auto *shadow=ancient?jackieShadow:kaiShadow)
    d->AddImage(ImTextureRef((ImTextureID)(intptr_t)shadow),ImVec2(foot.x-126*density,foot.y-37*density),
               ImVec2(foot.x+304*density,foot.y+91*density));
-  int frame=0;
-  if(motion){
-   if(speaker<0){
-    const Uint64 start=sWorldSpeakerSince.load(std::memory_order_acquire),now=SDL_GetTicks();
-    if(now>=start)frame=(int)SDL_min((now-start)*30/1000,(Uint64)63);
-   }else frame=(int)(time*24.f)%64;
-  }
-  const float u=(frame%8)*.125f,t=(frame/8)*.125f;
-  d->AddImage(ImTextureRef((ImTextureID)(intptr_t)actor),ImVec2(foot.x-width*.5f,foot.y-h+4*density),
-    ImVec2(foot.x+width*.5f,foot.y+4*density),ImVec2(u,t),ImVec2(u+.125f,t+.125f));
+  const int frame=pose.frame;
+  const float u=(frame%15)/15.f,t=(frame/15)*.125f;
+  ImVec2 lo(foot.x-width*.5f,foot.y-h+4*density),hi(foot.x+width*.5f,foot.y+4*density);
+  d->AddImage(ImTextureRef((ImTextureID)(intptr_t)actor),lo,hi,ImVec2(u,t),ImVec2(u+1.f/15,t+.125f));
+  guideLips(hostId,d,lo,hi,frame,motion && speaker<0,pose.gesture,ancient?(pose.gesture?lipjackie1:lipjackie0):(pose.gesture?lipkai1:lipkai0));
   if(auto *grass=ancient?grassOld:grassNew)
    d->AddImage(ImTextureRef((ImTextureID)(intptr_t)grass),point(.712f,.926f),point(.922f,.964f));
  }

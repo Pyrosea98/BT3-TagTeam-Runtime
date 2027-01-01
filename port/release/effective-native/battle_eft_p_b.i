@@ -1589,12 +1589,27 @@ void EftGlow_DrawParts(EftPGlow *e, s32 objId, f32 alpha) {
         if (clip) {
             goto next;
         }
-        EftGlow_MakeFacingMtx(&m, &p->worldDir, &p->pos);
-        sx = p->size * p->width * p->widthScale;
-        sz = p->size * p->length;
+        extern int wristGlow702(int);
+        int frame=wristGlow702(objId);
+        float size=p->size;
+        EftPVec pivot=p->pos;
+        if(frame){
+          EftPVec hand,tip,chest;
+          BtlCharApi_GetNodePos(objId,35,&hand);
+          BtlCharApi_GetNodePos(objId,39,&tip);
+          BtlCharApi_GetNodePos(objId,46,&chest);
+          float factor=.068f+.073f*(frame<24?frame/24.f:1.f);
+          pivot.x=tip.x+.26f*(tip.x-hand.x)+(pivot.x-chest.x)*factor;
+          pivot.y=tip.y+.26f*(tip.y-hand.y)+(pivot.y-chest.y+6)*factor;
+          pivot.z=tip.z+.26f*(tip.z-hand.z)+(pivot.z-chest.z)*factor;
+          size*=factor;
+        }
+        EftGlow_MakeFacingMtx(&m, &p->worldDir, &pivot);
+        sx = size * p->width * p->widthScale;
+        sz = size * p->length;
         for (i = 0; i < 4; i++) {
             v.x = vtx[p->pair][i].x * sx;
-            v.y = vtx[p->pair][i].y * p->size;
+            v.y = vtx[p->pair][i].y * size;
             v.z = vtx[p->pair][i].z * sz;
             v.w = 0x800000p-23f;
             if (i >= 2) {
@@ -1627,7 +1642,11 @@ void EftGlow_DrawParts(EftPGlow *e, s32 objId, f32 alpha) {
         col[0] = p->color.x * 0xff0000p-16f;
         col[1] = p->color.y * 0xff0000p-16f;
         col[2] = p->color.z * 0xff0000p-16f;
-        a = p->color.w * 0xff0000p-16f * e->alpha * alpha;
+        a = p->color.w * 255.0f * e->alpha * alpha;
+    extern int flight6127(int),purple6127(int);
+    int n=flight6127(objId);
+    if(n>=0)a*=n<120?(col[2]>105?.092f:.176f):n<192||n>=215?0.f:.33f;
+    if(purple6127(objId)){col[0]=176;col[1]=24;col[2]=245;}
         pkt = (EftPQuadPkt * __ptr32 __uptr )gOtCur;
         gOtCur = (u32 * __ptr32 __uptr )(pkt + 1);
         if (pkt == 0) {

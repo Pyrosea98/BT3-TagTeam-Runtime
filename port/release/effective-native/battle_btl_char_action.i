@@ -1,3 +1,4 @@
+extern int UiPause17(int);
 # 1 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_char_action.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
@@ -1258,7 +1259,7 @@ void BtlAct_UpdateGauges(BtlActChr *chr) {
                 BtlChar_ClearFlag(chr, 0xBE);
             }
         } else if (!BtlChar_TestFlag(chr, 0x98)) {
-            if (!({ __auto_type __r2l32 = (BtlParam_GetKiRegenLimit(chr)); __auto_type __r2l33 = (chr); BtlMember_HasKi(__r2l33, __r2l32); })) {
+            if (!UiPause17(chr->player) && !({ __auto_type __r2l32 = (BtlParam_GetKiRegenLimit(chr)); __auto_type __r2l33 = (chr); BtlMember_HasKi(__r2l33, __r2l32); })) {
                 ({ __auto_type __r2l34 = (BtlParam_GetKiRegenRate(chr)); __auto_type __r2l35 = (chr); BtlMember_AddKi(__r2l35, __r2l34); });
             }
             if (Battle_GetMode() == 5 || Battle_GetMode() == 6) {
@@ -1561,6 +1562,7 @@ void BtlAct_Update(BtlActChr *chr) {
     if (tbl[act->current] != 0) {
         ((__typeof__(*(tbl[act->current])) *)(tbl[act->current]))(chr, 2);
     }
+    {extern int DFRequest(int,int,int);act->request=DFRequest(chr->player,act->current,act->request);}
     BtlAct_CheckForced(chr);
     if (act->request != -1) {
         if (tbl[act->current] != 0) {

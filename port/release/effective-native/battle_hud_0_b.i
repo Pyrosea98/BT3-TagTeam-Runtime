@@ -1,3 +1,4 @@
+static int guidePage[4]={-1,-1,-1,-1};extern int DFGuide(void);
 # 1 "/tmp/bt3-regresiones-010510/src/battle/hud_0_b.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
@@ -452,6 +453,21 @@ static s32 BtlText_PublishEsencia(s32 x, s32 y, s32 width) {
     view.page = list->page; view.pages = list->pages;
     view.scroll = list->scroll[list->page]; view.total = list->count[list->page];
     view.selected = list->cursor[list->page] - view.scroll;
+    if((unsigned)work->pad<4&&view.page==guidePage[work->pad]){
+      static const char *tips[6][4]={
+       {"Primer relevo","<PAD=\342\226\241> varias veces y <PAD=\342\226\263> para rematar.","Al conectar, mant\303\251n <PAD=\357\274\254\357\274\222> y pulsa <PAD=\342\226\241>.","El aliado entra con el primer golpe."},
+       {"Continuar el combo","Suelta <PAD=\357\274\254\357\274\222> y sigue pulsando <PAD=\342\226\241>.","Ya controlas al aliado que entr\303\263.","Mant\303\251n el mismo objetivo."},
+       {"Relevos en MAX","Tras el golpe de entrada, pulsa <PAD=\357\274\254\357\274\222> + <PAD=\342\226\241>.","Repite al conectar cada nuevo aliado.","Reserva <PAD=\342\226\263> para el remate final."},
+       {"Remate MAX","Inicia en MAX y conserva 3000 de reserva.","Con 8 golpes y dos participantes,","pulsa <PAD=\342\226\263> durante el ataque b\303\241sico de <PAD=\342\226\241>."},
+       {"Ataque conjunto","Hasta ocho aliados previos pueden apoyar.","Deben estar libres y tener un rayo compatible.","El rival debe seguir aturdido."},
+       {"Cambio libre","Pulsa L3 dos veces en movimiento libre.","Sin otros botones y fuera del combo.","Pasas a otro aliado sin moverlo."}};
+      __builtin_memcpy(view.category,"Tag Combos",11);
+      view.count=view.total=6;view.scroll=0;view.selected=list->cursor[list->page];
+      if((unsigned)view.selected>=6)view.selected=0;
+      for(int i=0;i<6;i++)__builtin_strcpy(view.names[i],tips[i][0]);
+      for(int k=0;k<3;k++)__builtin_strcpy(view.details[k],tips[view.selected][k+1]);
+      view.detailCount=3;Port_EsenciaSkillPublish(&view);return 1;
+    }
     for (line = script + 1; *line; line = BtlText_NextLine(line)) {
         u16 * __ptr32 __uptr p = line;
         s32 unlocked;
@@ -941,6 +957,20 @@ void BtlMenu_DrawPageTab(u64 * __ptr32 __uptr *pkt, s32 x, s32 y, s32 page) {
 
 
 
+extern int DFActive(void);
+extern int Port_NetActive(void),Port_StoryActive(void),Port_TagTourActive(void),BattleReplay_IsActive(void),BtlSeq_GetState(void);
+static int dfTicks,dfClosing;
+void DFResultReset(int closing){dfTicks=0;dfClosing=closing;Port_EsenciaPauseClear();}
+static int DFCarousel(BtlMenu *m){return gPauseMenuWhich==1&&m==gBtlMenu->top&&m==PauseMenu_GetMenu(1)&&BtlSeq_GetState()==6&&!Port_NetActive()&&!Port_StoryActive()&&!Port_TagTourActive()&&!BattleReplay_IsActive();}
+static void DFTint(u64 * __ptr32 __uptr *pkt,int side,int pct){
+ for(int j=0;j<64;j++){
+   int alpha=side?j*2:((j<32?j:63-j)*5);
+   if(alpha>117)alpha=117;alpha=alpha*pct/100;
+   int x=side?192+j*5:j*8;
+   BtlMenu_PauseFill(pkt,x,side?0:352,x+(side?5:8),side?448:408,((u32)alpha<<24)|0x49203A);
+   if(!side)BtlMenu_PauseFill(pkt,x,352,x+8,354,((u32)(alpha/2)<<24)|0x78BFE0);
+ }
+}
 void BtlMenu_Draw(u64 * __ptr32 __uptr *pkt, BtlMenu *menu) {
     s32 pad = gBtlMenu->pad;
     BtlMenuList * __ptr32 __uptr list = &gBtlMenu->list[pad];
@@ -953,6 +983,40 @@ void BtlMenu_Draw(u64 * __ptr32 __uptr *pkt, BtlMenu *menu) {
     s32 x;
     s32 y;
 
+    if(DFCarousel(menu)){
+        Port_EsenciaPauseClear();
+        if(dfClosing)return;
+        if(BtlMenu_HasOpenSub(menu)){for(int q=0;q<menu->count;q++)if(menu->items[q].sub)BtlMenu_Draw(pkt,menu->items[q].sub);return;}
+        if(menu->state!=BTL_MENU_STATE_ACTIVE||menu->cursor<0||menu->cursor>=menu->count)return;
+        s32 id=menu->items[menu->cursor].text[pad];
+        if(id>=0){
+          int side=DFActive();
+          if(dfTicks<30)dfTicks++;
+          float t=side?dfTicks/22.f:1.f;if(t>1)t=1;t=t*t*(3-2*t);
+          int alpha=(int)(128*t),slide=(int)((1-t)*63);
+          DFTint(pkt,side,(int)(100*t));
+          Font_PushStyle();Font_PushCursor();Font_SetAlign(1);
+          Font_SetShadowMode(2);Font_SetShadowColorRGBA(0,0,0,alpha*3/4);Font_SetShadowOffset(1,2);
+          if(side){
+           Font_SetScale(1.03f);Font_SetColorRGBA(248,205,127,alpha);
+           Font_PrintAsciiAt(390+slide,80,Port_Setting("mod_language",1)==1?"VICTORIA":"VICTORY");
+           BtlMenu_PauseFill(pkt,325+slide,117,455+slide,119,((u32)alpha<<24)|0x78BFE0);
+           int row=0;
+           for(int n=0;n<menu->count;n++){
+            int tid=menu->items[n].text[pad];if(tid<0)continue;
+            int y=144+row++*36,on=n==menu->cursor;
+            if(on){BtlMenu_PauseFill(pkt,296+slide,y-5,490+slide,y+24,((u32)(alpha*3/4)<<24)|0x583252);BtlMenu_PauseFill(pkt,296+slide,y-5,298+slide,y+24,((u32)alpha<<24)|0x78BFE0);}
+            Font_SetScale(on?.77f:.69f);Font_SetColorRGBA(on?255:232,on?213:224,on?139:242,menu->items[n].disabled?alpha/3:alpha);
+            Font_SetHome(392+slide,y);Font_Print(BtlMenu_GetItemText(tid));
+           }
+          }else{
+           Font_SetScale(.89f);Font_SetColorRGBA(255,210,135,128);
+           Font_PrintAsciiAt(111,367,"<");Font_PrintAsciiAt(401,367,">");
+           Font_SetColorRGBA(255,249,232,128);Font_SetHome(256,367);Font_Print(BtlMenu_GetItemText(id));
+          }
+          Font_PopCursor();Font_PopStyle();return;
+        }
+    }
     switch (menu->state) {
     case BTL_MENU_STATE_OPEN:
     case BTL_MENU_STATE_OPENING:
@@ -1242,6 +1306,14 @@ s32 BtlMenu_Update(s32 which, BtlMenu *parent, BtlMenu *menu, s32 pad) {
     }
     FontIcon_SetPadType(gBtlMenu->padType);
     BtlText_CountEntries();
+    if((unsigned)pad<4){
+      BtlMenuList * __ptr32 __uptr li=&gBtlMenu->list[pad];
+      guidePage[pad]=-1;
+      if(getenv("BT3_ESENCIA_INTERFACE")&&li->pages>0&&li->pages<10&&DFGuide()){
+       guidePage[pad]=li->pages;li->count[li->pages++]=6;
+      }
+      if(li->page>=li->pages)li->page=0;
+    }
     gBtlMenu->skillList = 0;
     BtlMenu_FixCursor(menu);
     if (menu->open >= 0) {
@@ -1340,7 +1412,7 @@ s32 BtlMenu_Update(s32 which, BtlMenu *parent, BtlMenu *menu, s32 pad) {
             }
         }
         move = 0;
-        old = menu->cursor;
+        old = menu->cursor;if(DFCarousel(menu)){if(press&1)press|=8;if(press&2)press|=4;}
         if (pad >= 0) {
             if (press & 0x00000008) {
                 if (sound) {

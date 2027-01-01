@@ -75,7 +75,8 @@ static void mod_startup_draw(void) {
         line(kModCreditUrls[2],292,13,colour(255,255,255));
         line(kModThanks[es?1:0],341,12,colour(255,255,255));
         snprintf(title,sizeof(title),"%s: %s",es?kModCreditRolesEs[4]:kModCreditRoles[4],kModCreditNames[4]);
-        line(title,371,17,colour(255,192,72));
+        line(title,360,16,colour(255,192,72));
+        line("Mega Roster - Jose Luis (@Nigh061tmare)",382,15,colour(255,192,72));
         line(es?"¡Gracias!":"Thank you!",408,19,colour(255,192,72));
     }
 }
@@ -90,6 +91,7 @@ static void mod_credits_settings(void) {
         if(kModCreditUrls[i][0])ImGui::TextLinkOpenURL(kModCreditUrls[i],kModCreditUrls[i]);
         ImGui::PopID();
     }
+    ImGui::TextWrapped("Mega Roster - Jose Luis (@Nigh061tmare)");
     ImGui::TextWrapped("%s",kModThanks[es?1:0]);
     ImGui::TextWrapped("%s: %s",es?"Pruebas y colaboración":"Testing and feedback",kModTesterNames);
     ImGui::Separator();

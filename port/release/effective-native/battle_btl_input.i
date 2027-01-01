@@ -1444,6 +1444,7 @@ void BtlInput_Sample(BtlInputChr *chr) {
     }
 
 
+    {extern void TimeButton(int,unsigned);TimeButton(chr->player,in->rawHeld);}
     {extern unsigned Port_FusionConsentInput(int,unsigned,unsigned),Port_AssistInput(int,unsigned,unsigned);in->rawHeld=Port_FusionConsentInput(chr->player,in->rawHeld,0x00000004);in->rawHeld=Port_AssistInput(chr->player,in->rawHeld,0x00000004);}
 
     BtlInput_BuildRecord(chr);
@@ -1466,6 +1467,7 @@ void BtlInput_Update(BtlInputChr *chr) {
 
     BtlChar_GetPad(chr);
     BtlInput_Fetch(chr, &buttons, &commands, stick);
+    {extern int TimeCpuStep(int);int cmd=TimeCpuStep(chr->player);if(cmd){stick[0]=stick[1]=127;buttons=BtlInput_MergeStick(chr,cmd&255,stick);commands=BtlInput_BuildCommands(chr,buttons,in->held);}}
     released = in->held & ~buttons;
     rawX = in->stickRaw[0];
     rawY = in->stickRaw[1];

@@ -977,6 +977,22 @@ void HudCombo_UpdateHits(HudCNode *node) {
 
 
 static s32 sEsenciaComboPart = -1;
+static int labels[6];
+static int PackAmount(long long v){
+ if(v<1000000000)return (int)v;
+ long long unit=1000000000;
+ for(int i=1;;i++,unit*=1000){
+    long long r=(v/(unit/100)+(v%(unit/100)>=unit/200));
+    if(r<100000 || i==4)return -(i*1000000+r);
+ }
+}
+void SetWideLabel(int side,int value,int fresh,int who){
+ extern long long ComboDisplay64(int,int);
+ int slot=sEsenciaComboPart>=0?2+sEsenciaComboPart:side;
+ HudCombo_SetDamage(side,value,fresh);
+ if((unsigned)slot<6)labels[slot]=PackAmount(ComboDisplay64(who,value));
+}
+
 extern char *getenv(const char *name);
 extern void Port_EsenciaCombo(s32 slot, s32 kind, s32 value, s32 alpha, s32 pop);
 
@@ -1004,7 +1020,8 @@ void HudCombo_DrawSprites(HudCNode *node) {
             const s32 value = hits ? (s32)gHudCombo->hits[side] : gHudCombo->damage[side];
             if (value > 0 && state != 10 && gHudCombo->hide.value < 0xf851ebp-24f) {
                 const s32 shownAlpha = (s32)(alpha * (0x800000p-23f-gHudCombo->hide.value));
-                Port_EsenciaCombo(slot,hits ? 0 : 1,value,shownAlpha,pop);
+                {int idx=sEsenciaComboPart>=0?slot:side;
+                Port_EsenciaCombo(slot,hits ? 0 : 1,!hits&&value>=1000000000&&(unsigned)idx<6&&labels[idx]<0?labels[idx]:value,shownAlpha,pop);}
 
             }
             return;
@@ -1257,7 +1274,7 @@ void HudCombo_DrawParts(HudCNode *root) {
             m->who = who + 1;
         }
         HudCombo_SlotSwap(m, k);
-        Port_HudComboFeed(k, who);
+        sEsenciaComboPart=r; Port_HudComboFeed(k, who);
         Vu0Cur_Push();
         Mtx_StoreIdentity(mtx);
         mtx[0][0] = 0x800000p-24f;

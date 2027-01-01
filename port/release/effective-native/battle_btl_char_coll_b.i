@@ -1,3 +1,4 @@
+extern int Ui17(int,int,int,int);
 # 1 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_char_coll_b.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
@@ -489,7 +490,7 @@ extern s32 BtlSkill_GetFrames(BtlCollChr *chr, s32 slot);
 
 s32 BtlColl_StartThrow(BtlCollChr *atk, BtlCollChr *def, s32 slot, u32 techFlags) {
 
-    if(Port_PowerArmorTier(atk->side,def->side)>=2)return 0;
+    extern int Port_ChangeLocal(void); if(Port_PowerArmorTier(atk->side,def->side)>=2 && !(slot==4 && BtlSuper_GetId(atk,slot)==640 && Port_ChangeLocal()))return 0;
 
     s32 pick = 0;
     s32 back;
@@ -1189,10 +1190,13 @@ void BtlColl_ApplyRushHit(BtlCollChr *chr, BtlCollChr *atk, BtlCollHit *hit, s32
     s32 dmg;
     s32 n;
 
+    extern int DFSupport(int,int);
+    int support=slot==2&&DFSupport(atk->side,chr->side);
+    if(support&&(hit->flags&16)&&react==15)react=3;
     r->id = react;
     r->unk18 = 0;
     r->slot = slot;
-    alt = (hit->flags >> 4) & 1;
+    alt = !support && ((hit->flags >> 4) & 1);
     BtlChar_SetFlag(chr, 0x94);
     if (front) {
         chr->react.faceYaw = yaw;
@@ -1626,6 +1630,11 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
     {extern int Port_StoryAuthoredVictim(int,int,int);
      if(hit->owner&&Port_StoryAuthoredVictim(hit->owner->side,chr->side,hit->owner->slot))return 0;}
 
+    extern int UiVector17(int,int,int,int,float,float);
+    extern void Shot21(int,float,float);
+    if(!hit->owner||hit->owner->slot<2)Shot21(chr->side,hit->pos.y,hit->vel.y);
+    if(hit->owner && UiVector17(chr->side,hit->owner->side,2,hit->owner->slot,hit->vel.x,hit->vel.z))return 1;
+    if(!hit->owner && hit->atk && UiVector17(chr->side,hit->atk->side,2,-1,hit->vel.x,hit->vel.z))return 1;
     if (BtlChar_TestFlag(chr, 0xAA)) {
         return 1;
     }
@@ -2271,7 +2280,7 @@ void BtlColl_UpdateGround(BtlCollChr *chr) {
         if (pose->groundPos.y < BtlChar_RingOutHeight()) {
             BtlChar_ClearFlag(chr, 0x17);
         }
-        if (BtlColl_RingOutEnabled()) {
+        extern int DFProtectO(void*);if (!DFProtectO(chr)&&BtlColl_RingOutEnabled()) {
             if ((obj->work->hitFlags & 0x20) && !(obj->work->unk18060 & 0xC0)) {
                 BtlChar_SetHeldFlag(chr, 7);
             }
@@ -2462,4 +2471,27 @@ void BtlColl_SetFramesToReach(BtlCollChr *chr, f32 scale) {
         return;
     }
     BtlColl_SetUnk1294(chr, (s32)((need - have) / rate + 0xfd70a3p-24f));
+}
+int UiForecast17(int id,void*raw){
+ BtlCollHit*h=raw;
+ BtlCollChr*c=BtlChar_FindByObjId(id);
+ extern int UiReady17(int);
+ extern int Port_StoryAuthoredVictim(int,int,int),Port_ReviveProtected(int);
+ return c&&h->owner&&h->owner->slot>=2&&h->owner->slot<=4&&UiReady17(c->side)&&
+ !Port_ReviveProtected(c->side)&&!BtlChar_IsFrozen(c)&&!case07_allow_external_technique(c,h)&&
+ !Port_StoryAuthoredVictim(h->owner->side,c->side,h->owner->slot);
+}
+void UiAhead17(int id,void*raw,float x,float z){
+ BtlCollHit*h=raw;
+ BtlCollChr*c=BtlChar_FindByObjId(id);
+ extern int UiVector17(int,int,int,int,float,float);
+ UiVector17(c->side,h->owner->side,2,h->owner->slot,x,z);
+}
+
+void UiRadius17(int id,void*raw,float*lo,float*hi){
+ BtlCollHit*h=raw;
+ if(!h->owner||h->owner->slot<2||h->owner->slot>4)return;
+ BtlCollChr*c=BtlChar_FindByObjId(id);
+ extern void UiZone17(int,int,int,float*,float*);
+ if(c)UiZone17(c->side,h->owner->side,h->owner->slot,lo,hi);
 }

@@ -48,9 +48,10 @@ static void esencia_bardock_draw(ImDrawList *d, ImVec2 size, ImVec2 uv0, ImVec2 
     drawBase(right,top,artW,bottom);
     drawBase(0,bottom,artW,artH);
 
-    const int frame=(int)fmodf(t*60.f,float(cols*rows));
+    const int frame=guideTick(cols*rows);
     const int x=frame%cols*celW+pad, y=frame/cols*celH+pad;
     d->AddImage(ImTextureRef((ImTextureID)(intptr_t)hair),point(left,top),point(right,bottom),
                 ImVec2(float(x)/(cols*celW),float(y)/(rows*celH)),
                 ImVec2(float(x+cropW)/(cols*celW),float(y+cropH)/(rows*celH)),tint);
+    guideLips(GV_BARD,d,point(left,top),point(right,bottom),frame,head && bardock_caption(sBardockLine.load(),true),false,lipbardock0);
 }

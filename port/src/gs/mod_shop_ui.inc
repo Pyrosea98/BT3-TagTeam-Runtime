@@ -65,7 +65,7 @@ static void shop_draw(const ShopView& v){
     focus=motion?ImClamp(focus+ImClamp(target-focus,-step,step),0.f,1.f):target;
     const float zoom=1+.24f*focus*focus*(3-2*focus);
     shop_coast(d,sz,time,motion,zoom);
-    shop_launch(d,v.guide&1,pt(W*.78f+(-W*.02f-320)*zoom,108+(22-108)*zoom),640*k*zoom,time,motion);
+    shop_launch(d,v.guide&1,pt(W*.78f+(-W*.02f-320)*zoom,108+(22-108)*zoom),640*k*zoom,time,motion,v.voice>=0 && v.voice<30);
     if(esencia_weather_read(surfClip,"roshi-playa.wav")){
         SDL_SetAudioStreamGain(surfClip.stream,.42f*ImClamp(gPortSePercent,0,100)/100.f);
         int queued=SDL_GetAudioStreamQueued(surfClip.stream);
@@ -109,15 +109,21 @@ static void shop_draw(const ShopView& v){
         const char *speech=es?v.speech:en[v.voice];
         if(*speech){
             ImFont *body=ImGui::GetFont();
-            float right=W*.76f-52,wrap=ImMin(290.f,right-px-32);
-            ImVec2 measure=body->CalcTextSizeA(18*k,FLT_MAX,wrap*k,speech);
-            float x=right-measure.x/k-22;
-            float y=x<px+pw+8?top-12-measure.y/k-16:105;
+            // Leftmost visible texel across each 120-frame animation in 640-unit space.
+            const float extent=(v.guide&1)?160.f:114.f;
+            const float right=W*.78f-(W*.02f+extent)*zoom-24.f;
+            const float gap=right-(px+pw+12.f);
+            const bool header=gap<245.f;
+            const float wrap=header?ImMin(390.f,ImMax(150.f,right-262.f)):ImMin(290.f,gap-24.f);
+            const float fontSize=header && wrap<300.f?16.f:18.f;
+            const ImVec2 measure=body->CalcTextSizeA(fontSize*k,FLT_MAX,wrap*k,speech);
+            const float x=right-measure.x/k-22;
+            const float y=header?ImMax(4.f,top-12.f-measure.y/k-16.f):105.f;
             ImVec2 a=pt(x,y),b=pt(right,y+measure.y/k+16);
             ImU32 shade=IM_COL32(28,22,36,230);
             d->AddRectFilled(a,b,shade,6*k);
             d->AddTriangleFilled(ImVec2(b.x,b.y-15*k),ImVec2(b.x+9*k,b.y-6*k),ImVec2(b.x,b.y-5*k),shade);
-            d->AddText(body,18*k,pt(x+11,y+8),white,speech,nullptr,wrap*k);
+            d->AddText(body,fontSize*k,pt(x+11,y+8),white,speech,nullptr,wrap*k);
         }
     }
     if(v.level==0){row(es?"Comprar objetos Z":"Buy Z items","",0,v.menu==0);row(es?"Ver objetos Z":"View Z items","",1,v.menu==1);}

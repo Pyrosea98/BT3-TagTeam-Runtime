@@ -33,6 +33,8 @@ int Port_Beta8PatchFormParam(int chara, void *param); /* writes the split form c
 int Port_Beta8FormTarget(int source, int target); /* the entry a transformation of `source` really loads */
 int Port_Beta8FormSlotTarget(int source, int slot, int target); /* ... with the free-slot SSJ4 link */
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result); /* the result entry */
+int Port_Beta8FusionStockId(int chara);      /* Vegeta Majin 620..623 -> Vegeta Fin 34/35/36/237 */
+int Port_Beta8FusionPartnerAlias(int stock); /* recipe partner 34/35/36/237 -> Vegeta Majin 620..623, else -1 */
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity);
 void Port_Beta8PatchPowerText(void *section);
 void Port_Beta8ApplyMemberStats(void *rows,int count);

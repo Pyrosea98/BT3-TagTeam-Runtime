@@ -1,13 +1,15 @@
 /* Modded select: no PS2 pointers in the render-thread snapshot. */
 #ifndef MOD_SELECT_H
 #define MOD_SELECT_H
+#include "ms_sagas.h"
 #define MS_MAX 16 /* story drafts; the selector UI limits itself to MS_UI_MAX */
 #define MS_UI_MAX 10
-#define MS_ROSTER 302
-#define MS_CHARACTERS 330
+#define MS_ROSTER 512
+#define MS_CHARACTERS 1024
 #define MS_PAGE 35
 #define MS_COLS 7
-#define MS_FORMS 7
+#define MS_FORMS 10
+#define MS_POTARA_ROSTER_SET 0x4000 /* sidecar only: even Default can override inherited legacy values */
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -22,6 +24,8 @@ typedef struct MsView {
  int human_team[4],result_team,player_count; /* result_team is winning team + 1; zero hides it. */
  int team_count; /* 0 retains the original two-team/FFA layout. */
  int potara_available, potara_red, potara_bars, potara_draft;
+ int saga,sagaMenu,sagaFocus,sagaCount[SG_COUNT];
+ int dummy[MS_MAX];
 } MsView;
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);

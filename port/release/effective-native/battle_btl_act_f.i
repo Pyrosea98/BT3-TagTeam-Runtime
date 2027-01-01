@@ -657,32 +657,58 @@ void BtlSuper_Leave(BtlSuperChr *chr, s32 cls) {
 static int sSatanBuuRushHit[16];
 
 
-static s32 rush_damage_total(BtlSuperChr *chr,s32 damage){
-    damage=MD_Round10(damage);
-    if(BtlChar_TestFlag(chr,0xA0))damage=MD_Add(damage,damage/2);
+
+/* Wide positive combat amounts. Round at the original formula boundaries.
+   Split multiply/divide so a representable quotient never wraps. */
+typedef long long D64;
+static D64 DReal(double x){
+    return !(x>0)?0:x>=0x1p63?9223372036854775807LL:(D64)x;
+}
+static int DNative(D64 v){return v>2147483647LL?2147483647:v<0?0:(int)v;}
+static D64 DAdd(D64 a,D64 b){
+    return b>0 && a>9223372036854775807LL-b?9223372036854775807LL:a+b;
+}
+static D64 DRatio(D64 v,int m,int n){
+    if(v<=0 || m<=0 || n<=0)return 0;
+    D64 q=v/n;
+    if(q>9223372036854775807LL/m)return 9223372036854775807LL;
+    return DAdd(q*m,(v%n)*m/n);
+}
+static D64 DScale(D64 v,float k){
+    float old=(float)v*k;
+    if(v<=2147483647 && old<0x1p31f)return DReal(old);
+    return DReal((double)v*(double)k);
+}
+static D64 DRound(D64 v){return v<10 || !(v%10)?v:DAdd(v,10-v%10);}
+
+static D64 Share64(D64 damage,int hits,D64 cap,int grab){
+ if(damage<=0||hits<0)return 0;
+ D64 raw=damage/(hits+5LL);
+ if(raw>cap)raw=cap;
+ D64 up=raw%10?DAdd(raw,10-raw%10):raw;
+ if(grab)return hits&&up>(damage-1)/hits?raw:up;
+ return hits>1&&up>(damage-1)/(hits-1)?raw:up;
+}
+extern D64 RushBase64(void*,int),MeleeDamage64(void*),ScaleCombat64(void*,int);
+extern void Queue64(int,D64,D64);
+static D64 rush_damage_total(BtlSuperChr *chr,D64 damage){
+    damage=DRound(damage);
+    if(BtlChar_TestFlag(chr,0xA0))damage=DAdd(damage,damage/2);
     if(chr->unkEE8)damage/=2;
     return damage;
 }
 
-static s32 rush_damage_share(s32 damage,s32 hits,s32 cap){
-    s32 share=BtlUtil_Min(damage/(hits+5),cap);
-    s32 rem=share%10;
-    return rem?share-rem+10:share;
-}
-
-
-
 void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
     Vec4 v;
     Vec4 rot;
-    s32 damage;
+    D64 damage;
     s32 drain;
     s32 from;
     s32 to;
     s32 tmp;
     s32 immune;
 
-    int player=chr->player;
+    int player=chr->player;Queue64(player,0,0);
     if(player>=0&&player<16)sSatanBuuRushHit[player]=-1;
 
     BtlChar_SetFlag(chr, 0xA1);
@@ -700,15 +726,16 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
     chr->drainFrom = -1;
     chr->drainTo = -1;
     if (!(BtlSuper_GetFlags(chr, cls) & 0x1000000)) {
-        damage=({ __auto_type __r2l37 = (BtlSuper_GetDamage(chr,cls,0,1)); __auto_type __r2l38 = (chr); rush_damage_total(__r2l38, __r2l37); });
+        damage=({ __auto_type __r2l37 = (RushBase64(chr,cls)); __auto_type __r2l38 = (chr); rush_damage_total(__r2l38, __r2l37); });
         if (fromAnim) {
             chr->dmgHits = ({ __auto_type __r2l39 = (BtlChar_GetObj(chr)); BtlObjAnim_QueryEvent(__r2l39, 0x200000000, 0, 3); });
         } else {
             chr->dmgHits = chr->rushHits;
         }
-        chr->dmgUnk0 = damage;
-        chr->dmgTotal = damage;
-        chr->dmgPerHit=({ __auto_type __r2l40 = (Port_CombatScaleDamage(chr,15000)); __auto_type __r2l41 = (chr->dmgHits); __auto_type __r2l42 = (damage); rush_damage_share(__r2l42, __r2l41, __r2l40); });
+        D64 per=Share64(damage,chr->dmgHits,ScaleCombat64(chr,15000),0);
+        Queue64(player,damage,per);
+        chr->dmgUnk0=chr->dmgTotal=DNative(damage);
+        chr->dmgPerHit=DNative(per);
         chr->dmgFlags = 0x180;
         switch (cls) {
         case 2:
@@ -727,7 +754,7 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
             extern s32 BtlSuper_GetThrowCostume(BtlSuperChr*,s32);
             int costume=BtlSuper_GetThrowCostume(chr,cls);
             int total=Port_SatanBuuRushTotal(chr,costume);
-            if(total>=0)sSatanBuuRushHit[player]=({ __auto_type __r2l43 = (Port_SatanBuuRushCap(costume)); __auto_type __r2l44 = (chr->dmgHits); __auto_type __r2l45 = (rush_damage_total(chr,total)); rush_damage_share(__r2l45, __r2l44, __r2l43); });
+            if(total>=0)sSatanBuuRushHit[player]=({ __auto_type __r2l43 = (Port_SatanBuuRushCap(costume)); __auto_type __r2l44 = (chr->dmgHits); __auto_type __r2l45 = (rush_damage_total(chr,total)); DNative(Share64(__r2l45,__r2l44,__r2l43,0)); });
         }
 
         immune = BtlOpp_GetParamWord0(chr) & 0x80;
@@ -757,9 +784,10 @@ void BtlSuper_SetupRushDamage(BtlSuperChr *chr, s32 cls, s32 fromAnim) {
         }
         if (BtlSuper_GetFlags(chr, cls) & 0x400) {
             chr->dmgPerHit = 0;
+            Queue64(player,damage,0);
             chr->dmgFlags |= 0x200;
             if (chr->unkEC4) {
-                chr->dmgUnk0 = 1;
+                Queue64(player,1,0);chr->dmgUnk0 = 1;
                 chr->dmgTotal = 1;
                 chr->dmgFlags |= 3;
             }
@@ -850,7 +878,7 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
                 BtlChar_SetHeldFlag(chr, 0xA7);
             }
 
-            {extern int Port_StoryBeamChargeGate(int);int gate=Port_StoryBeamChargeGate(chr->player);
+            {extern int Port_StoryBeamChargeGate(int);extern int DFChargeLock(int);int gate=DFChargeLock(chr->player);if(!gate)gate=Port_StoryBeamChargeGate(chr->player);
              if(gate==1){*timer=0;BtlChar_ClearFlag(chr,0xA7);}
              else if(gate==2)BtlChar_SetHeldFlag(chr,0xA7);}
 
@@ -1345,7 +1373,7 @@ void BtlAct_SuperChargeHandler(BtlSuperChr *chr, s32 phase) {
                 chr->chargeFull++;
             }
 
-            {extern int Port_StoryBeamChargeGate(int);int gate=Port_StoryBeamChargeGate(chr->player);
+            {extern int Port_StoryBeamChargeGate(int);extern int DFChargeLock(int);int gate=DFChargeLock(chr->player);if(!gate)gate=Port_StoryBeamChargeGate(chr->player);
              if(gate==1){*timer=0;chr->work[0]&=~1;}
              else if(gate==2){chr->work[0]|=1;chr->charge=0x800000p-23f;}}
 
@@ -1524,7 +1552,7 @@ void BtlAct_SuperRepeatHandler(BtlSuperChr *chr, s32 phase) {
             }
 
 
-            {extern int Port_StoryBeamChargeGate(int);int gate=Port_StoryBeamChargeGate(chr->player);
+            {extern int Port_StoryBeamChargeGate(int);extern int DFChargeLock(int);int gate=DFChargeLock(chr->player);if(!gate)gate=Port_StoryBeamChargeGate(chr->player);
              if(gate==1){*timer=0;BtlChar_ClearFlag(chr,0xA7);}
              else if(gate==2)BtlChar_SetHeldFlag(chr,0xA7);}
 
@@ -2106,11 +2134,17 @@ extern f32 BtlMoveParam_GetTurnMax(ActGChr *chr, s32 n);
 
 extern f32 BtlSuper_GetRushSpeed(ActGChr *chr, s32 slot);
 # 1828 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_act_f.c"
+extern int Port_ChangeLocal(void);
 void BtlAct_SuperRushDashHandler(ActGChr *chr, s32 phase) {
     s32 * __ptr32 __uptr still = &chr->work[2];
     s32 * __ptr32 __uptr frames = &chr->work[3];
     s32 slot = ((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAct_GetCurrentClass))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAct_GetCurrentClass)))(chr);
 
+    BtlSuperChr * __ptr32 __uptr sc=(BtlSuperChr * __ptr32 __uptr)chr;
+    int local=slot==4&&BtlSuper_GetId(sc,slot)==640&&Port_ChangeLocal();
+    extern void Port_FlightReset(int);extern int Port_FlightHit(int);
+    if(local&&phase==0)Port_FlightReset(chr->player);
+    if(local&&phase==3&&!Port_FlightHit(chr->player))Port_FlightReset(chr->player);
     if (phase == 0) {
         ((__typeof__(*(((void (* __ptr32 __uptr )(ActGChr *chr, s32 anim, f32 blend))BtlAnim_Play))) *)(((void (* __ptr32 __uptr )(ActGChr *chr, s32 anim, f32 blend))BtlAnim_Play)))(chr, ((slot) * 0x22 + 0xC1 + (0)), 0x999999p-26f);
         ((__typeof__(*(((void (* __ptr32 __uptr )(ActGChr *chr, s32 mode, f32 maxStep))BtlMove_TurnYaw))) *)(((void (* __ptr32 __uptr )(ActGChr *chr, s32 mode, f32 maxStep))BtlMove_TurnYaw)))(chr, 2, 0xc90fdap-22f);
@@ -2132,12 +2166,28 @@ void BtlAct_SuperRushDashHandler(ActGChr *chr, s32 phase) {
                 break;
         }
     }
+    if(local&&phase==0){extern void Port_PrimeBeam(int);Port_PrimeBeam(chr->player);BtlAnim_Play(sc,354,0);*frames=0;}
     if (phase == 1) {
         ActGPose * __ptr32 __uptr pose = ((__typeof__(*(((ActGPose * __ptr32 __uptr (* __ptr32 __uptr )(ActGChr *chr))BtlChar_GetPos))) *)(((ActGPose * __ptr32 __uptr (* __ptr32 __uptr )(ActGChr *chr))BtlChar_GetPos)))(chr);
         s32 moving = 0;
         f32 lean = 0x0p0f;
         f32 blend;
 
+        if(local&&(BtlAnim_GetId(sc)==0x14B||BtlAnim_GetId(sc)==354)){
+          if(BtlAnim_GetId(sc)==0x14B){extern void Port_PrimeBeam(int);Port_PrimeBeam(chr->player);ChrCam_EndCut(sc);BtlAnim_Play(sc,354,.1f);*frames=0;}
+          pose->speed=0;BtlSuper_SetClass(sc,slot);
+          BtlSuper_SetFiringFlags(sc);
+          if(BtlInput_TestAction(sc,0x6F,1)){
+             BtlChar_SetHeldFlag(sc,0x9E);BtlChar_SetHeldFlag(sc,0x9D);BtlChar_SetHeldFlag(sc,0x9C);
+             if(BtlChar_IsFlagRaised(sc,0x9C)){
+              BtlCharSnd_PlayCommon(sc,0x14);BtlCharSnd_PlayCommon(sc,0x15);BtlCharSnd_PlayCommon(sc,0x1C);
+             }
+          }
+          extern int Port_BeamReleased(int);if(*frames==51)ChrCam_EndCut(sc);
+          if(++*frames<95)BtlAnim_Advance(sc,0);
+          if(Port_BeamReleased(chr->player)||*frames>=104){BtlChar_SetFlag(sc,0x49);BtlChar_SetFlag(sc,0x47);}
+          return;
+        }
         switch (((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId)))(chr)) {
             case 0x105:
             case 0x127:
@@ -2193,7 +2243,9 @@ void BtlAct_SuperRushDashHandler(ActGChr *chr, s32 phase) {
                 lean = 0x800000p-23f - BtlAnim_GetProgress(chr);
                 break;
         }
-        if (moving) {
+        if(moving && slot==4 && BtlSuper_GetId((BtlSuperChr * __ptr32 __uptr)chr,slot)==640 && Port_ChangeLocal()){
+            pose->speed=0.0f;
+        } else if (moving) {
             f32 speed = BtlSuper_GetRushSpeed(chr, slot);
 
             if (chr->work[0] & 1) {
@@ -2240,6 +2292,9 @@ void BtlAct_SuperRushDashHandler(ActGChr *chr, s32 phase) {
     if (phase == 2) {
         ActGPose * __ptr32 __uptr pose = ((__typeof__(*(((ActGPose * __ptr32 __uptr (* __ptr32 __uptr )(ActGChr *chr))BtlChar_GetPos))) *)(((ActGPose * __ptr32 __uptr (* __ptr32 __uptr )(ActGChr *chr))BtlChar_GetPos)))(chr);
 
+        if(local&&BtlAnim_GetId(sc)==354&&(BtlChar_TestFlag(sc,0x63)||*frames>=230)){
+            Port_FlightReset(chr->player);BtlAct_Request(sc,0xB);return;
+        }
         switch (((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId)))(chr)) {
             case 0x105:
             case 0x127:
@@ -2552,6 +2607,12 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
         }
     }
     if (phase == 1) {
+        {extern void Port_FlightFace(int);if(chr->thr.tech==640&&(chr->work[0]&1))Port_FlightFace(chr->player);
+        if(chr->thr.tech==640&&Port_ChangeLocal()){
+         extern int Port_FlightStep(int);int beat=Port_FlightStep(chr->thr.atkSide);
+         if(beat>0&&beat<24)return;
+         if(beat>=67&&BtlAnim_GetId((BtlSuperChr * __ptr32 __uptr)chr)>=354)BtlAnim_JumpToEnd(chr);
+        }}
         s32 level = ({ __auto_type __r2l102 = (((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId)))(chr)); __auto_type __r2l103 = (chr); BtlAct_GetMotionLevel(__r2l103, __r2l102); });
 
         if (((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_IsNew))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_IsNew)))(chr)) {
@@ -2569,6 +2630,7 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
                 }
             }
         } else if (chr->work[0] & 4) {
+            if(chr->thr.tech==640&&Port_ChangeLocal()&&level<2&&chr->actionFrame>4)BtlAnim_JumpToEnd(chr);
             if (level < chr->thr.unk10 - 1) {
                 ({ __auto_type __r2l107 = (0x0p0f); __auto_type __r2l108 = (((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr))BtlAnim_GetId)))(chr) + 1); __auto_type __r2l109 = (chr); ((__typeof__(*(((s32 (* __ptr32 __uptr )(ActGChr *chr, s32 next, f32 blend, s32 flags))BtlAnim_AdvanceThen))) *)(((s32 (* __ptr32 __uptr )(ActGChr *chr, s32 next, f32 blend, s32 flags))BtlAnim_AdvanceThen)))(__r2l109, __r2l108, __r2l107, 0); });
             } else {
@@ -2618,7 +2680,7 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
                                 }
                             }
                         }
-                        BtlPartner_PlayAnim(chr, level - chr->thr.unk18 + 0x19D);
+                        {extern int D701Pair(int);if(!D701Pair(chr->player)||level<=2)BtlPartner_PlayAnim(chr, level - chr->thr.unk18 + 0x19D);}
                     }
                     BtlPartner_StepAnim(chr);
                 }
@@ -2816,6 +2878,7 @@ void BtlAct_SuperRushSequenceHandler(ActGChr *chr, s32 phase) {
             }
         }
     }
+    if(phase==3&&chr->thr.tech==640){extern void Port_FlightReset(int);Port_FlightReset(chr->player);}
     if (phase == 3) {
         ((__typeof__(*(((void (* __ptr32 __uptr )(ActGChr *chr, s32 bit))BtlChar_SetFlag))) *)(((void (* __ptr32 __uptr )(ActGChr *chr, s32 bit))BtlChar_SetFlag)))(chr, 0x37);
         ((__typeof__(*(((void (* __ptr32 __uptr )(ActGChr *chr, s32 bit))BtlChar_SetFlag))) *)(((void (* __ptr32 __uptr )(ActGChr *chr, s32 bit))BtlChar_SetFlag)))(chr, 0xCD);
@@ -3610,8 +3673,7 @@ s32 BtlAct_ChangeRandomCharaHandler(ActGChr *chr, s32 phase) {
 
 void BtlActThrow_SetupDamage(ActGChr *chr, s32 extraHit) {
     ActGObj * __ptr32 __uptr obj = ((__typeof__(*(((ActGObj * __ptr32 __uptr (* __ptr32 __uptr )(ActGChr *chr))BtlChar_GetObj))) *)(((ActGObj * __ptr32 __uptr (* __ptr32 __uptr )(ActGChr *chr))BtlChar_GetObj)))(chr);
-    s32 damage;
-    s32 rem;
+    D64 damage;
     s32 immune;
     s32 drainKi;
     s32 drainHealth;
@@ -3623,22 +3685,12 @@ void BtlActThrow_SetupDamage(ActGChr *chr, s32 extraHit) {
     if (extraHit) {
         chr->queue.hits++;
     }
-    damage = BtlAtk_GetDamage(chr);
-    chr->queue.unk0 = damage;
-    chr->queue.total = damage;
-    chr->queue.perHit = damage / (chr->queue.hits + 5);
-    chr->queue.flags = 0x10000000;
-    if (damage <= 0) {
-        chr->queue.flags = 0x10000200;
-    }
-    rem = chr->queue.perHit % 10;
-    if (rem) {
-        s32 up = chr->queue.perHit - rem + 10;
-
-        if ((long long)up * chr->queue.hits < chr->queue.unk0) {
-            chr->queue.perHit = up;
-        }
-    }
+    damage=MeleeDamage64(chr);
+    D64 per=Share64(damage,chr->queue.hits,9223372036854775807LL,1);
+    Queue64(chr->player,damage,per);
+    chr->queue.unk0=chr->queue.total=DNative(damage);
+    chr->queue.perHit=DNative(per);
+    chr->queue.flags=damage>0?0x10000000:0x10000200;
     chr->queue.unk14 = 0;
     chr->queue.drainHealth = 0;
     chr->queue.drainHealthStep = 0;

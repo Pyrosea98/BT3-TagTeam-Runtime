@@ -1067,6 +1067,7 @@ void EftBlastObj_UpdateParts(s32 objId, EftOTask *task, EftOSet *set, s32 reset)
     for (g = 0; g < 19; g++) {
         if (*set->mask & (1 << g)) {
             EftOGroupDef * __ptr32 __uptr gd = set->grp[g].def;
+            if (!gd) continue;
 
             for (p = 0; p < gd->count; p++) {
                 s32 idx = set->grp[g].first + p;

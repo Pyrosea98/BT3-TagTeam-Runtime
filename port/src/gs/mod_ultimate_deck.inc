@@ -157,7 +157,7 @@ static bool ultimate_deck_draw() {
         list = sUltimateDeckList;
         result = sUltimateResult;
     }
-    const int frame = motion ? (int)fmod(t * 16.0, 24.0) : 0;
+    
     const float zoom = android18 && motion ? 1.08f + .018f*sinf((float)t*.43f) : 1.08f;
     const float scale = ImMax(size.x / 1983.f, size.y / 793.f) * zoom;
     const float room = size.x - b.x;
@@ -166,8 +166,8 @@ static bool ultimate_deck_draw() {
     const ImVec2 labMax(labMin.x + 1983.f * scale, labMin.y + 793.f * scale);
 
     static auto *lab = esencia_title_tex("m100-lab");
-    static auto *guide17 = esencia_title_tex("m100-101");
-    static auto *guide18 = esencia_title_tex("m100-102");
+    auto *guide17 = lab_actor(0);
+    auto *guide18 = lab_actor(1);
     auto *guide = android18 ? guide18 : guide17;
     auto *d = ImGui::GetBackgroundDrawList();
     auto paintSurround = [&](ImVec2 min, ImVec2 max) {
@@ -199,10 +199,11 @@ static bool ultimate_deck_draw() {
         const float floor = ImMin(size.y - 32 * k, b.y - 5 * k);
         head = ImVec2(center, floor - h);
         d->AddEllipseFilled(ImVec2(center, floor), ImVec2(half * .84f, 8 * k), IM_COL32(9, 12, 20, 160));
-        d->AddImage(ImTextureRef((ImTextureID)(intptr_t)guide),
-                    ImVec2(center - half, floor - h), ImVec2(center + half, floor),
-                    ImVec2((frame % 6 + .002f) / 6, (frame / 6 + .002f) / 4),
-                    ImVec2((frame % 6 + .998f) / 6, (frame / 6 + .998f) / 4));
+        const int frame=lab_frame(android18,motion);
+        lab_draw(d,guide,android18,frame,ImVec2(center-half,floor-h),ImVec2(center+half,floor),IM_COL32_WHITE);
+        const int cue=results?result.speech:list.speech;
+        if(motion && cue>0 && cue<=IM_ARRAYSIZE(ultimateSpeech))
+            lab_mouth(d,android18,frame,cue,ImVec2(center-half,floor-h),ImVec2(center+half,floor));
     }
 
     static const char *const names[][2] = {

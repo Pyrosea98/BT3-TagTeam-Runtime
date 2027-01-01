@@ -3247,11 +3247,26 @@ static void GC_Step(GcState*s,int quality,int paused){
 
 static int GCA_StageAllowed(int stage){if(stage>=0 && stage==PortStages_GrandTournamentIsland())return 1;if((stage==39 || PortStages_ImportedArena(stage)==3) && Port_GroundStageMaterial(stage)==1)return 1;switch(stage){case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 7:case 9:case 10:case 11:case 12:case 13:case 14:case 15:case 17:case 19:case 20:case 21:case 22:case 23:case 24:case 25:case 26:case 27:case 28:case 29:case 30:case 31:case 32:case 34:case 40:case 42:case 43:return 1;default:return 0;}}
 
-static int GCA_Power(long long power){int decades=0;volatile int mantissa;float exponent;int level;
- if(power<10000000000000LL)return 0;
- while(power>10000000LL){power/=10;decades++;}mantissa=(int)power;
- exponent=(float)decades+Port_logf((float)mantissa)*0xde5bd8p-25f;
- level=(int)(0xfa0000p-16f+0xfa0000p-17f*(exponent-0xd00000p-20f));if(level<250)level=250;if(level>1000)level=1000;return level;
+
+extern long long Port_CharaPowerValue(int,int);
+static float GcaLogPower(long long power){
+ int decades=0;volatile int mantissa;
+ while(power>10000000LL){power/=10;decades++;}
+ mantissa=(int)power;
+ return (float)decades+Port_logf((float)mantissa)*.4342944819f;
+}
+static int GCA_Power(long long power){
+ long long threshold=Port_CharaPowerValue(6,0);
+ int level;
+ if(threshold<=0||power<threshold)return 0;
+ if(power<5000000000000LL){
+  float floor=GcaLogPower(threshold),span=12.698970f-floor;
+  level=span>0.f?(int)(175.f+50.f*(GcaLogPower(power)-floor)/span):175;
+  return level<175?175:level>224?224:level;
+ }
+ if(power<10000000000000LL)return 225+(int)((power-5000000000000LL)/200000000000LL);
+ level=(int)(250.f+125.f*(GcaLogPower(power)-13.f));
+ return level<250?250:level>1000?1000:level;
 }
 typedef struct {int tier,age,ttl,charging,max,strength;} GcaActor;
 typedef struct {GcaActor actors[16];int level;} GcaState;
@@ -3639,7 +3654,9 @@ void Port_GroundChargeTick(void){int q=Port_Setting("ground_charge_fx",0),stoppe
 
 static int gc_surface(int stage){return Port_GroundStageMaterial(stage);}
 
-void Port_GroundChargeTouch(int actor,void*ground,void*normal,int eligible,float height,int stage,long long power){EftVec*p=ground,*n=normal;int before=sGroundCharge.next,surface=gc_surface(stage),tier=GC_PowerTier(power);if(!p||!n)return;
+void Port_GroundChargeTouch(int actor,void*ground,void*normal,int eligible,float height,int stage,long long power){
+ extern int BulmaGuest(int);if(BulmaGuest(actor))return;
+EftVec*p=ground,*n=normal;int before=sGroundCharge.next,surface=gc_surface(stage),tier=GC_PowerTier(power);if(!p||!n)return;
  height=GC_EffectHeight(height,tier);
  GC_Touch(&sGroundCharge,actor,(GcVec){p->x,p->y,p->z},(GcVec){n->x,n->y,n->z},eligible&&surface>=0);
  if(actor>=0&&actor<16&&eligible&&surface>=0){sTerrainChargePower[actor]=power;sGroundCharge.actors[actor].height=height;sGroundCharge.actors[actor].surface=surface;sGroundCharge.actors[actor].tier=tier;}
@@ -3740,6 +3757,8 @@ static void GC_MarkMesh(const GcMark*m,int quality){
 }
 # 111 "port/include/mod_ground_charge.inc" 2
 void Port_GroundChargeAtmosphereTouch(int actor,long long power,int charging,int max,int eligible){
+ extern int BulmaGuest(int);if(BulmaGuest(actor))return;
+
  static int seen[16];GCA_Touch(&sChargeAtmosphere,actor,power,charging,max,eligible&&GCA_StageAllowed(Battle_GetStage()));
  if(actor>=0&&actor<16&&(charging||max)&&seen[actor]++<3)Port_GroundTrace("atmosphere(actor,strength,eligible,chargingMax)",actor,GCA_Power(power),eligible,charging+2*max);
 }

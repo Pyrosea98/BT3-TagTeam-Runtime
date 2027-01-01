@@ -988,11 +988,104 @@ static const unsigned int sMdProfiles[][163]={
 static const int sMdPeaks[]={2147483647,5000000,2250000,40000000,40000000,100000,80000000,80000000,5000000,5000000,5000000,5000000,100000,30000,80000,80000,80000,100000,40000000,2147483647,10000000,18000000,100000,50000,50000,50000,50000,48000,120000,1000000,2000000,8000000,80000000,2900000,5800000,23200000,232000000,5800000,11600000,46400000,464000000,4500000,30000};
 static const int sMdOldPeaks[]={65535,48288,28486,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,48288,48288,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,65535,48288,48288,65535,65535,48288,65535,65535,48288,65535};
 static const float sMdDefence[]={0x8637bdp-43f,0xc24a53p-31f,0x90d0c2p-30f,0x89624ep-32f,0x89624ep-32f,0xabbae2p-28f,0xc24a53p-33f,0xc24a53p-33f,0xc24a53p-31f,0xc24a53p-31f,0xc24a53p-31f,0xc24a53p-31f,0xabbae2p-28f,0x9cc470p-27f,0xc00000p-28f,0xc00000p-28f,0xc00000p-28f,0xabbae2p-28f,0x89624ep-32f,0x8637bdp-43f,0x89624ep-31f,0xccccccp-32f,0xabbae2p-28f,0xf2dce8p-28f,0xf2dce8p-28f,0xf2dce8p-28f,0xf2dce8p-28f,0xf7def5p-28f,0x9cc470p-28f,0xd93923p-30f,0x999999p-30f,0x999999p-31f,0xc24a53p-33f,0xff1d9fp-31f,0xb464e0p-31f,0xb464e0p-32f,0xe42eb3p-34f,0xb464e0p-31f,0xff1d9fp-32f,0xff1d9fp-33f,0xa1596ep-34f,0xccccccp-31f,0x9cc470p-27f};
-static int MD_ProfileIndex(int id,unsigned int costume){int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),mid,key;if(id<0||id>=295||costume>7)return -1;key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?lo:-1;}
-static int MD_Offense(int id,unsigned int costume,int value){int row=MD_ProfileIndex(id,costume);if(row<0||value<=0)return value;if(sMdPeaks[row]==2147483647)return 2147483647;return MD_MulDiv(value,sMdPeaks[row],sMdOldPeaks[row]);}
-static float MD_Defence(int id,unsigned int costume,float original){int row=MD_ProfileIndex(id,costume);return row<0?original:sMdDefence[row];}
+static int MD_MultiverseDonor(int id){
+ switch(id){
+
+  case 452:case 453:case 455:case 458:case 459:case 462:case 475:case 476:case 487:
+  case 490:case 500:case 501:case 505:case 507:case 508:case 511:case 513:case 514:case 515:
+  case 517:case 519:case 520:return 294;
+  case 454:case 460:case 478:case 502:case 509:case 518:return 218;
+  case 464:case 477:case 488:case 496:case 512:return 57;
+  case 456:case 461:case 521:case 522:return 219;
+  case 479:return 221;
+  case 480:return 249;
+  case 481:return 52;
+  case 471:return 222;
+  case 472:return 172;
+  case 473:return 59;
+
+  case 330:case 336:case 337:case 352:case 359:case 368:
+  case 435:case 436:case 441:case 442:case 444:case 446:return 294;
+  case 354:case 397:case 434:case 437:return 218;
+  case 351:case 367:case 379:case 400:case 418:case 423:case 426:case 438:case 443:return 57;
+  case 369:case 439:case 445:return 219;
+  case 385:return 220;
+  case 447:case 449:return 221;
+  case 346:case 364:case 365:case 372:case 407:case 419:return 52;
+  case 331:case 347:case 355:case 360:case 363:case 366:case 374:case 381:
+  case 410:case 420:case 424:case 431:case 432:case 448:case 450:return 172;
+  case 332:case 342:case 371:case 377:case 378:case 386:case 388:case 389:
+  case 390:case 402:case 411:case 415:case 417:case 421:case 422:case 427:case 433:return 59;
+  case 358:case 382:case 391:case 425:return 230;
+  case 344:case 348:case 349:case 350:case 357:case 370:case 373:case 380:
+  case 394:case 401:case 403:case 405:case 406:case 413:case 428:return 241;
+  case 343:case 384:case 387:case 395:case 398:case 399:case 404:case 414:
+  case 416:case 429:case 430:return 164;
+
+  case 526:case 528:case 529:case 535:case 536:return 294;
+  case 524:case 525:case 546:return 218;
+  case 530:case 531:case 533:case 537:case 538:return 57;
+  case 539:case 540:case 541:return 219;
+  case 542:case 543:case 545:case 549:case 551:case 552:case 553:return 52;
+  case 523:case 527:case 547:case 548:return 172;
+  case 532:case 534:case 544:case 550:case 554:case 555:case 556:return 59;
+
+  case 599:case 609:return 241;
+  case 600:case 601:return 164;
+  case 602:case 603:case 607:case 610:return 52;
+  case 604:case 608:return 219;
+  case 605:case 612:case 618:return 294;
+  case 606:case 615:case 616:case 619:return 57;
+  case 611:case 613:return 59;
+  case 614:return 230;
+  case 617:return 172;
+  default:return -1;
+ }
+}
+static float md_powf_ll(long long power){
+ union{unsigned bits;float value;}n;unsigned long long v;unsigned mantissa;int exponent=0;
+ if(power<=0)return 0x0p0f;v=(unsigned long long)power;
+ while(v>1){v>>=1;exponent++;}
+ mantissa=exponent>23?(unsigned)((unsigned long long)power>>(exponent-23)):(unsigned)power<<(23-exponent);
+ n.bits=((unsigned)(127+exponent)<<23)|(mantissa&0x7fffffu);return n.value;
+}
+static float md_scale_factor(int id,unsigned int costume){
+ extern long long Port_CharaPowerValue(int,int);
+ extern float Port_powf(float,float);
+ long long pw=Port_CharaPowerValue(id,(int)costume);
+ if(pw<=0)return (-0x800000p-23f);
+ float pM=md_powf_ll(pw)/0xf42400p-4f;
+ if(pM<0x83126ep-33f)pM=0x83126ep-33f;
+ return Port_powf(pM,0xd70a3dp-25f);
+}
+static float md_eq_curve(float f){
+ extern float Port_logf(float);
+ return 0x999999p-23f+0x8cccccp-23f*Port_logf(0x800000p-23f+f);
+}
+static int MD_ProfileIndex(int id,unsigned int costume){int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),mid,key;if(id>=330&&id<=417){int orig=id-330+165,k=orig*8+(int)costume,l=0,h=hi,m;while(l<h){m=l+(h-l)/2;if(sMdKeys[m]<k)l=m+1;else h=m;}if(l<hi&&sMdKeys[l]==k)return l;}{int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}if(id<0||id>=295||costume>7)return -1;key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?lo:-1;}
+static int MD_Offense(int id,unsigned int costume,int value){
+ if(value<=0)return value;
+ {
+  float f=md_scale_factor(id,costume);
+  if(f>0x0p0f){double scaled=(double)value*(double)f*0x13333333333333p-51;return scaled>=0x1fffffffc00000p-22?2147483647:scaled<0x10000000000000p-52?1:(int)scaled;}
+ }
+ int row=MD_ProfileIndex(id,costume);if(row<0)return value;if(sMdPeaks[row]==2147483647)return 2147483647;return MD_MulDiv(value,sMdPeaks[row],sMdOldPeaks[row]);
+}
+static float MD_Defence(int id,unsigned int costume,float original){
+ {
+  float f=md_scale_factor(id,costume);
+  if(f>0x0p0f){float d=md_eq_curve(f)/(0x999999p-22f*f);return d<0x8637bdp-43f?0x8637bdp-43f:d>0xc00000p-20f?0xc00000p-20f:d;}
+ }
+ int row=MD_ProfileIndex(id,costume);return row<0?original:sMdDefence[row];
+}
 static unsigned int MD_Profile(int id,unsigned int costume,int attack,unsigned int original){
  int lo=0,hi=(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0])),key,mid;
+ (void)attack;
+ if(original>0u&&md_scale_factor(id,costume)>0x0p0f){
+  int scaled=MD_Offense(id,costume,original>0x7FFFFFFFu?0x7FFFFFFF:(int)original);
+  return scaled>0?(unsigned int)scaled:1u;
+ }
+ {int md=MD_MultiverseDonor(id);if(md>=0){id=md;costume=0;}}
  if(id<0||id>=295||costume>7||attack<0||attack>=163||!original)return original;
  key=id*8+(int)costume;while(lo<hi){mid=lo+(hi-lo)/2;if(sMdKeys[mid]<key)lo=mid+1;else hi=mid;}
  return lo<(int)(sizeof(sMdKeys)/sizeof(sMdKeys[0]))&&sMdKeys[lo]==key?sMdProfiles[lo][attack]:original;
@@ -1472,7 +1565,7 @@ static float PS_Strength(long long power,int mode){
  }
 
 
- z=lp-Port_logf(0x9184e7p23f);v=Port_expf(z*(z<0x0p0f?0xccccccp-27f:0x800000p-25f));
+ z=lp-Port_logf(0x9184e7p23f);v=Port_expf(z*(z<0x0p0f?0x800000p-25f:0x999999p-25f));
  return v;
 }
 # 7 "/tmp/bt3/src/battle/btl_tech_b.c" 2
@@ -1716,10 +1809,11 @@ static int bt_safe_damage_top(float base,float strength){
  return result>=2147483648.f?2147483647:result>0?(int)result:0;
 }
 
-static void bt_scale_table(StCombatData*s,float strength,int nativeYajirobe){
+static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativeYajirobe){
  int i,old=0,top;
+ float atk=strength*hpScale;
  for(i=0;i<(nativeYajirobe?64:163);i++){int v=st_combat_raw(s->atk+i);if(v>old)old=v;}
- top=bt_safe_damage_top(nativeYajirobe?0xa80000p-19f:0xfa0000p-13f,strength);
+ top=bt_safe_damage_top(nativeYajirobe?0xa80000p-19f:0xfa0000p-13f,atk);
  for(i=0;i<163;i++){
   int normal=bt_scale_positive(st_combat_raw(s->atk+i),top,old),guard;
   unsigned short originalGuard;memcpy(&originalGuard,s->atk[i].rest,2);
@@ -1727,9 +1821,9 @@ static void bt_scale_table(StCombatData*s,float strength,int nativeYajirobe){
   memcpy(s->atk[i].rest,&(unsigned short){(unsigned short)guard},2);st_combat_write(s->atk+i,normal);
  }
  old=0;for(i=0;i<13;i++)if(s->ki[i].damage>old)old=s->ki[i].damage;
- top=bt_safe_damage_top(nativeYajirobe?0xb68000p-14f:0x960000p-13f,strength);for(i=0;i<13;i++){s->ki[i].damage=bt_scale_positive(s->ki[i].damage,top,old);s->ki[i].guardDamage=bt_scale_positive(s->ki[i].guardDamage,top,old);}
- for(i=0;i<3;i++){int raw=s->super.damage[i];top=bt_safe_damage_top(nativeYajirobe?(i==0?0xeb0000p-16f:i==1?0xd70000p-16f:0xf28000p-15f):(i==0?0xcb2000p-11f:i==1?0x84d000p-10f:0xbb8000p-10f),strength);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
- old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=bt_safe_damage_top(nativeYajirobe?0xfa0000p-14f:0x9c4000p-11f,strength);
+ top=bt_safe_damage_top(nativeYajirobe?0xb68000p-14f:0x960000p-13f,atk);for(i=0;i<13;i++){s->ki[i].damage=bt_scale_positive(s->ki[i].damage,top,old);s->ki[i].guardDamage=bt_scale_positive(s->ki[i].guardDamage,top,old);}
+ for(i=0;i<3;i++){int raw=s->super.damage[i];top=bt_safe_damage_top(nativeYajirobe?(i==0?0xeb0000p-16f:i==1?0xd70000p-16f:0xf28000p-15f):(i==0?0xcb2000p-11f:i==1?0x84d000p-10f:0xbb8000p-10f),atk);if(raw>0){s->super.damage[i]=top;s->super.guardDamage[i]=bt_scale_positive(s->super.guardDamage[i],top,raw);}}
+ old=0;for(i=0;i<2;i++)if(s->skill.damage[i]>old)old=s->skill.damage[i];top=bt_safe_damage_top(nativeYajirobe?0xfa0000p-14f:0x9c4000p-11f,atk);
  for(i=0;i<2;i++){s->skill.damage[i]=bt_scale_positive(s->skill.damage[i],top,old);s->skill.guardDamage[i]=bt_scale_positive(s->skill.guardDamage[i],top,old);}
  s->param.damageTaken=(nativeYajirobe?0xf00000p-20f:0x800000p-23f)/strength;s->param.hitReactScale=0x800000p-23f;
  {unsigned short cls=0;unsigned flags;memcpy(s->param.unk0,&cls,2);memcpy(&flags,s->param.unk0+0x10,4);flags&=~12u;memcpy(s->param.unk0+0x10,&flags,4);}
@@ -1778,6 +1872,33 @@ static void world_final_strength(StCombatData *s,long long factor){
 }
 
 static int bt_reference_power(int c){return c==301?970:c==323||c==324?800:c==326||c==327?8000:0;}
+
+/* Apply the existing difficulty floor to the power used by the live profile,
+   after move normalization. Resolve by actor, never by bracket position. */
+static float final_profile_factor(void *c,int id,int costume){
+ extern int Port_TagTourActive(void),Port_WorldFinalRank(int),BtlChar_GetCount(void);
+ extern long long Port_CharaPowerValue(int,int),Port_WorldFinalPower(int,long long);
+ extern float Port_powf(float,float);
+ extern void Port_GroundTrace(const char*,int,int,int,int);
+ if(!c||!Port_TagTourActive())return 0.f;
+ int a=*(int*)c,count=BtlChar_GetCount();
+ if(a<0||a>=count||BtlChar_Get(a)!=c){
+  for(a=0;a<count&&BtlChar_Get(a)!=c;a++){}
+  if(a>=count)return 0.f;
+ }
+ int rank=Port_WorldFinalRank(a);
+ if(!rank)return 0.f;
+ long long pw=Port_CharaPowerValue(id,costume),target=Port_WorldFinalPower(rank,pw);
+ if(pw<=0||target<=pw)return 0.f;
+ static int last=-1;
+ if(last!=id){last=id;Port_GroundTrace("final actor/id/rank/powerMillions",a,id,rank,(int)(target/1000000LL));}
+ return Port_powf(md_powf_ll(target)/1000000.f,0xd70a3dp-25f);
+}
+static int final_offense(float f,int value){
+ if(value<=0)return value;
+ double v=(double)value*(double)f*0x13333333333333p-51;
+ return v>=2147483647.0?2147483647:v<1.0?1:(int)v;
+}
 static void *bt_combat_table(void*fighter,int kind,void*original){
  BtlTechBChr*c=fighter;BtlTechBMember*m;BtlTechBObj*o;StCombatData*s;int a,mode,rank,cacheKey;float strength;
  if(!c||Port_StoryActive()||Port_NetActive()||BattleReplay_IsActive())return original;
@@ -1786,7 +1907,14 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
  s=&sBtCombat[a];if(!s->valid||sBtObjects[a]!=o||s->chara!=m->chara||sBtCostume[a]!=m->costume||sBtMode[a]!=cacheKey){
  memcpy(&s->param,o->param,sizeof(s->param));memcpy(s->atk,o->atk,sizeof(s->atk));memcpy(s->ki,o->kiBlast,sizeof(s->ki));memcpy(&s->super,o->super,sizeof(s->super));memcpy(&s->skill,o->skill,sizeof(s->skill));
  if(mode!=3 || bt_reference_power(m->chara)){strength=mode==-1?bt_dragon_form_factor(a,m->chara,m->costume):mode==3?Port_sqrtf((float)bt_reference_power(m->chara)/0x960000p-13f):PS_Strength(Port_WorldFinalPower(rank,Port_CharaPowerValue(m->chara,m->costume)),mode);
- bt_scale_table(s,strength,mode==3&&bt_reference_power(m->chara)>0);}if(rank)world_final_strength(s,world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),mode));s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=cacheKey;
+ {
+  float hpScale=0x800000p-23f;
+  if(mode==2){
+   int hpMax=*(const int*)((const unsigned char*)m+0x44);
+   if(hpMax>60000)hpScale=Port_powf((float)hpMax/0xea6000p-8f,0xd99999p-24f);
+  }
+  bt_scale_table(s,strength,hpScale,mode==3&&bt_reference_power(m->chara)>0);
+ }}if(rank && !(mode==3 && m->chara!=301 && final_profile_factor(c,m->chara,m->costume)>0.f))world_final_strength(s,world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),mode));s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=cacheKey;
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}
 }
@@ -1869,8 +1997,40 @@ f32 BtlParam_GetChargeRateA(BtlTechBChr *chr) {
 
 extern int Port_NetActive(void),BattleReplay_IsActive(void);
 static int Port_CombatLocal(void){return !Port_NetActive()&&!BattleReplay_IsActive();}
-int Port_CombatScaleDamage(void *fighter,int value){BtlTechBChr* __ptr32 __uptr c=(BtlTechBChr* __ptr32 __uptr )fighter;BtlTechBMember* __ptr32 __uptr m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;m=BtlMember_GetActive(c);return m?MD_Offense(m->chara,m->costume,value):value;}
-static float Port_CombatDefence(BtlTechBChr*c,float original){BtlTechBMember* __ptr32 __uptr m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return original;m=BtlMember_GetActive(c);if(m && MD_ProfileIndex(m->chara,m->costume)>=0){int rank=Port_WorldFinalRank(*(int*)c);float scale=MD_Defence(m->chara,m->costume,original);if(rank)scale*=world_final_inverse(world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),3));return scale;}return original;}
+static int Port_NormalizeKiBlast(BtlTechBChr *chr,int value){BtlKiBlastData*ki;int i,old=0;if(value<=0||!chr||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;ki=STC_kiBlast(chr);for(i=0;i<13;i++)if(ki[i].damage>old)old=ki[i].damage;if(old>1500){int n=MD_MulDiv(value,1200,old);return n<1?1:n;}return value;}
+static int Port_NormalizeSuper(BtlTechBChr *chr,int slot,int value){BtlSuperData*s;int raw,cap,top;if(value<=0||!chr||slot<2||slot>4||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;s=STC_super(chr);raw=s->damage[slot-2];cap=slot==2?12000:slot==3?14000:18000;top=slot==2?6500:slot==3?8500:12000;if(raw>cap){int n=MD_MulDiv(value,top,raw);return n<1?1:n;}return value;}
+static int Port_NormalizeSkill(BtlTechBChr *chr,int value){BtlSkillData*s;int old;if(value<=0||!chr||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;s=STC_skill(chr);old=s->damage[0]>s->damage[1]?s->damage[0]:s->damage[1];if(old>7500){int n=MD_MulDiv(value,5000,old);return n<1?1:n;}return value;}
+
+/* Wide positive combat amounts. Round at the original formula boundaries.
+   Split multiply/divide so a representable quotient never wraps. */
+typedef long long D64;
+static D64 DReal(double x){
+    return !(x>0)?0:x>=0x1p63?9223372036854775807LL:(D64)x;
+}
+static int DNative(D64 v){return v>2147483647LL?2147483647:v<0?0:(int)v;}
+static D64 DAdd(D64 a,D64 b){
+    return b>0 && a>9223372036854775807LL-b?9223372036854775807LL:a+b;
+}
+static D64 DRatio(D64 v,int m,int n){
+    if(v<=0 || m<=0 || n<=0)return 0;
+    D64 q=v/n;
+    if(q>9223372036854775807LL/m)return 9223372036854775807LL;
+    return DAdd(q*m,(v%n)*m/n);
+}
+static D64 DScale(D64 v,float k){
+    float old=(float)v*k;
+    if(v<=2147483647 && old<0x1p31f)return DReal(old);
+    return DReal((double)v*(double)k);
+}
+static D64 DRound(D64 v){return v<10 || !(v%10)?v:DAdd(v,10-v%10);}
+D64 ScaleCombat64(void *fighter,int value){BtlTechBChr* __ptr32 __uptr c=(BtlTechBChr* __ptr32 __uptr )fighter;BtlTechBMember* __ptr32 __uptr m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;m=BtlMember_GetActive(c);float ff=m&&m->chara!=301?final_profile_factor(c,m->chara,m->costume):0.f;if(m&&!(ff>0.f))ff=md_scale_factor(m->chara,m->costume);
+ if(ff>0.f&&value>0){D64 v=DReal((double)value*ff*0x13333333333333p-51);return v?v:1;}
+ return m?MD_Offense(m->chara,m->costume,value):value;}
+int Port_CombatScaleDamage(void *fighter,int value){return DNative(ScaleCombat64(fighter,value));}
+static float Port_CombatDefence(BtlTechBChr*c,float original){BtlTechBMember* __ptr32 __uptr m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return original;m=BtlMember_GetActive(c);if(m&&m->chara!=301){
+ float ff=final_profile_factor(c,m->chara,m->costume);
+ if(ff>0.f){float d=md_eq_curve(ff)/(0x999999p-22f*ff);return d<0x8637bdp-43f?0x8637bdp-43f:d>12.f?12.f:d;}
+ }if(m && MD_ProfileIndex(m->chara,m->costume)>=0){int rank=Port_WorldFinalRank(*(int*)c);float scale=MD_Defence(m->chara,m->costume,original);if(rank)scale*=world_final_inverse(world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),3));return scale;}return m?MD_Defence(m->chara,m->costume,original):original;}
 
 
 f32 BtlParam_GetChargeRateB(BtlTechBChr *chr) {
@@ -2236,7 +2396,7 @@ s32 BtlKiBlast_GetDamage(BtlTechBChr *chr) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = ({ __auto_type __r2l70 = (kind); __auto_type __r2l71 = (({ __auto_type __r2l11 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l12 = (Port_CombatScaleDamage(chr,damage)); MD_FloatScale(__r2l12, __r2l11); })); __auto_type __r2l72 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l72, __r2l71, __r2l70); });
+    damage = ({ __auto_type __r2l70 = (kind); __auto_type __r2l71 = (({ __auto_type __r2l11 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l12 = (Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage))); MD_FloatScale(__r2l12, __r2l11); })); __auto_type __r2l72 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l72, __r2l71, __r2l70); });
     if (hits >= 2) {
         damage /= hits;
     }
@@ -2251,7 +2411,7 @@ s32 BtlKiBlast_GetDamageOfHit(BtlTechBHit *hit) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = ({ __auto_type __r2l73 = (kind); __auto_type __r2l74 = (({ __auto_type __r2l13 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l14 = (Port_CombatScaleDamage(chr,damage)); MD_FloatScale(__r2l14, __r2l13); })); __auto_type __r2l75 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l75, __r2l74, __r2l73); });
+    damage = ({ __auto_type __r2l73 = (kind); __auto_type __r2l74 = (({ __auto_type __r2l13 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l14 = (Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage))); MD_FloatScale(__r2l14, __r2l13); })); __auto_type __r2l75 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l75, __r2l74, __r2l73); });
     if (hits >= 2) {
         damage /= hits;
     }
@@ -2264,7 +2424,7 @@ s32 BtlKiBlast_GetDamageOf(BtlTechBChr *chr, u32 kind) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = ({ __auto_type __r2l76 = (kind); __auto_type __r2l77 = (({ __auto_type __r2l15 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l16 = (Port_CombatScaleDamage(chr,damage)); MD_FloatScale(__r2l16, __r2l15); })); __auto_type __r2l78 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l78, __r2l77, __r2l76); });
+    damage = ({ __auto_type __r2l76 = (kind); __auto_type __r2l77 = (({ __auto_type __r2l15 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l16 = (Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage))); MD_FloatScale(__r2l16, __r2l15); })); __auto_type __r2l78 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l78, __r2l77, __r2l76); });
     if (hits >= 2) {
         damage /= hits;
     }
@@ -2278,7 +2438,7 @@ s32 BtlKiBlast_GetGuardDamage(BtlTechBChr *chr) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = ({ __auto_type __r2l79 = (kind); __auto_type __r2l80 = (({ __auto_type __r2l17 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l18 = (Port_CombatScaleDamage(chr,damage)); MD_FloatScale(__r2l18, __r2l17); })); __auto_type __r2l81 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l81, __r2l80, __r2l79); });
+    damage = ({ __auto_type __r2l79 = (kind); __auto_type __r2l80 = (({ __auto_type __r2l17 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l18 = (Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage))); MD_FloatScale(__r2l18, __r2l17); })); __auto_type __r2l81 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l81, __r2l80, __r2l79); });
     if (hits > 0) {
         damage /= hits;
     }
@@ -2293,7 +2453,7 @@ s32 BtlKiBlast_GetGuardDamageOfHit(BtlTechBHit *hit) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = ({ __auto_type __r2l82 = (kind); __auto_type __r2l83 = (({ __auto_type __r2l19 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l20 = (Port_CombatScaleDamage(chr,damage)); MD_FloatScale(__r2l20, __r2l19); })); __auto_type __r2l84 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l84, __r2l83, __r2l82); });
+    damage = ({ __auto_type __r2l82 = (kind); __auto_type __r2l83 = (({ __auto_type __r2l19 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l20 = (Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage))); MD_FloatScale(__r2l20, __r2l19); })); __auto_type __r2l84 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l84, __r2l83, __r2l82); });
     if (hits > 0) {
         damage /= hits;
     }
@@ -2306,7 +2466,7 @@ s32 BtlKiBlast_GetGuardDamageOf(BtlTechBChr *chr, u32 kind) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = ({ __auto_type __r2l85 = (kind); __auto_type __r2l86 = (({ __auto_type __r2l21 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l22 = (Port_CombatScaleDamage(chr,damage)); MD_FloatScale(__r2l22, __r2l21); })); __auto_type __r2l87 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l87, __r2l86, __r2l85); });
+    damage = ({ __auto_type __r2l85 = (kind); __auto_type __r2l86 = (({ __auto_type __r2l21 = (BtlStat_GetKiBlastDamageScale(chr)); __auto_type __r2l22 = (Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage))); MD_FloatScale(__r2l22, __r2l21); })); __auto_type __r2l87 = (chr); BtlKiBlast_ScaleDamageByAbility(__r2l87, __r2l86, __r2l85); });
     if (hits > 0) {
         damage /= hits;
     }
@@ -2872,17 +3032,17 @@ f32 BtlSuper_GetGuardPush(BtlTechBChr *chr, s32 slot) {
 }
 
 
-s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
-    s32 damage = STC_super(chr)->damage[slot - 2];
+static D64 WideBtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
+    D64 damage = STC_super(chr)->damage[slot - 2];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=ScaleCombat64(chr,Port_NormalizeSuper(chr,slot,damage));
     switch (slot) {
     case 2:
     case 3:
-        damage = ({ __auto_type __r2l50 = (BtlStat_GetBlast2DamageScale(chr)); __auto_type __r2l51 = (damage); MD_FloatScale(__r2l51, __r2l50); });
+        damage = ({ __auto_type __r2l50 = (BtlStat_GetBlast2DamageScale(chr)); __auto_type __r2l51 = (damage); DScale(__r2l51, __r2l50); });
         break;
     case 4:
-        damage = ({ __auto_type __r2l52 = (BtlStat_GetUltimateDamageScale(chr)); __auto_type __r2l53 = (damage); MD_FloatScale(__r2l53, __r2l52); });
+        damage = ({ __auto_type __r2l52 = (BtlStat_GetUltimateDamageScale(chr)); __auto_type __r2l53 = (damage); DScale(__r2l53, __r2l52); });
         break;
     }
     if (!total) {
@@ -2890,19 +3050,21 @@ s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     }
     return damage;
 }
+s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {return DNative(WideBtlSuper_GetBaseDamage(chr,slot,total));}
 
 
-s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
-    s32 damage = STC_super(chr)->guardDamage[slot - 2];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+static D64 WideBtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
+    D64 damage = STC_super(chr)->guardDamage[slot - 2];
+
+    damage=ScaleCombat64(chr,Port_NormalizeSuper(chr,slot,damage));
     switch (slot) {
     case 2:
     case 3:
-        damage = ({ __auto_type __r2l54 = (BtlStat_GetBlast2DamageScale(chr)); __auto_type __r2l55 = (damage); MD_FloatScale(__r2l55, __r2l54); });
+        damage = ({ __auto_type __r2l54 = (BtlStat_GetBlast2DamageScale(chr)); __auto_type __r2l55 = (damage); DScale(__r2l55, __r2l54); });
         break;
     case 4:
-        damage = ({ __auto_type __r2l56 = (BtlStat_GetUltimateDamageScale(chr)); __auto_type __r2l57 = (damage); MD_FloatScale(__r2l57, __r2l56); });
+        damage = ({ __auto_type __r2l56 = (BtlStat_GetUltimateDamageScale(chr)); __auto_type __r2l57 = (damage); DScale(__r2l57, __r2l56); });
         break;
     }
     if (!total) {
@@ -2910,6 +3072,8 @@ s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     }
     return damage;
 }
+s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {return DNative(WideBtlSuper_GetBaseGuardDamage(chr,slot,total));}
+
 
 
 s32 BtlSuper_GetKiCost(BtlTechBChr *chr, s32 slot) {
@@ -3064,31 +3228,32 @@ s32 BtlSuper_GetFrames238(BtlTechBChr *chr, s32 slot) {
     return STC_super(chr)->time238[slot - 2] * 0xf00000p-19f;
 }
 # 1361 "/tmp/bt3/src/battle/btl_tech_b.c"
-static s32 super_damage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total,int directBase) {
+static D64 super_damage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total,int directBase) {
     u32 flags = BtlSuper_GetFlags(chr, slot);
-    s32 damage;
+    D64 damage;
 
     if (directBase>=0) {
         damage=directBase;
     } else if (guard) {
-        damage = BtlSuper_GetBaseGuardDamage(chr, slot, total);
+        damage = WideBtlSuper_GetBaseGuardDamage(chr, slot, total);
     } else {
-        damage = BtlSuper_GetBaseDamage(chr, slot, total);
+        damage = WideBtlSuper_GetBaseDamage(chr, slot, total);
     }
-    damage = MD_Round10(damage);
+    damage = DRound(damage);
     if (BtlChar_TestFlag(chr, 0xA4)) {
-        damage = MD_Round10(MD_MulDiv(damage,3,10));
+        {extern int DFShotPercent(int); int pct=DFShotPercent(*(int * __ptr32 __uptr )chr);
+        damage = DRound(DRatio(damage,pct,100));}
     }
     if (BtlChar_TestFlag(chr, 6) && slot != 4) {
-        damage = MD_Round10(MD_Add(damage,damage/5));
+        damage = DRound(DAdd(damage,damage/5));
     }
     if (BtlChar_TestFlag(chr, 0x9C)) {
-        damage = MD_Round10(MD_Add(damage,damage/10));
+        damage = DRound(DAdd(damage,damage/10));
     }
     if ((flags & 0x8000) && BtlChar_TestFlag(chr, 0x98)) {
-        damage = MD_Round10(({ __auto_type __r2l58 = (MD_MulDiv(damage,3,10)); __auto_type __r2l59 = (damage); MD_Add(__r2l59, __r2l58); }));
+        damage = DRound(({ __auto_type __r2l58 = (DRatio(damage,3,10)); __auto_type __r2l59 = (damage); DAdd(__r2l59, __r2l58); }));
     }
-    damage = MD_FromDouble((double)((float)damage + (float)damage * (chr->techCharge * (BtlSuper_GetChargeScale(chr, slot) - 0x800000p-23f))));
+    damage = DReal((double)((float)damage + (float)damage * (chr->techCharge * (BtlSuper_GetChargeScale(chr, slot) - 0x800000p-23f))));
     if (flags & 0x10) {
         if (BtlOpp_HasAbility(chr, 0x37)) {
             damage = 1;
@@ -3098,40 +3263,40 @@ static s32 super_damage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total,int direct
     case 0x268:
         switch (chr->unkE5C) {
         case 1:
-            damage = MD_Add(damage,damage/2);
+            damage = DAdd(damage,damage/2);
             break;
         case 2:
-            damage = ({ __auto_type __r2l60 = (MD_MulDiv(damage,13,10)); __auto_type __r2l61 = (damage); MD_Add(__r2l61, __r2l60); });
+            damage = ({ __auto_type __r2l60 = (DRatio(damage,13,10)); __auto_type __r2l61 = (damage); DAdd(__r2l61, __r2l60); });
             break;
         case 3:
-            damage = ({ __auto_type __r2l62 = (MD_MulDiv(damage,25,10)); __auto_type __r2l63 = (damage); MD_Add(__r2l63, __r2l62); });
+            damage = ({ __auto_type __r2l62 = (DRatio(damage,25,10)); __auto_type __r2l63 = (damage); DAdd(__r2l63, __r2l62); });
             break;
         }
-        damage = MD_Round10(damage);
+        damage = DRound(damage);
         break;
     case 0x2CD:
-        damage = MD_Round10(({ __auto_type __r2l64 = (MD_MulDiv(damage,chr->unkE60,5)); __auto_type __r2l65 = (damage); MD_Add(__r2l65, __r2l64); }));
+        damage = DRound(({ __auto_type __r2l64 = (DRatio(damage,chr->unkE60,5)); __auto_type __r2l65 = (damage); DAdd(__r2l65, __r2l64); }));
         break;
     case 0x2D5:
-        damage = MD_Round10(({ __auto_type __r2l66 = (BtlOpp_GetUnk20F318(chr)); __auto_type __r2l67 = (damage); MD_FloatScale(__r2l67, __r2l66); }));
+        damage = DRound(({ __auto_type __r2l66 = (BtlOpp_GetUnk20F318(chr)); __auto_type __r2l67 = (damage); DScale(__r2l67, __r2l66); }));
         break;
     }
     if (slot == 4 && directBase<0) {
         if (BtlMember_HasAbility(chr, 0x6F)) {
-            damage = MD_Round10(MD_Add(damage,damage/5));
+            damage = DRound(DAdd(damage,damage/5));
         }
     }
     if (directBase<0 && !Port_StoryActive() && BtlMember_HasAbility(chr, 0x77)) {
-        damage = Port_CombatScaleDamage(chr,999999) / BtlSuper_GetHitCount(chr, slot);
+        damage = ScaleCombat64(chr,999999) / BtlSuper_GetHitCount(chr, slot);
     }
 
-    {extern int Port_AssistDamage(int,int,int);if(!total)damage=Port_AssistDamage(*(int* __ptr32 __uptr )chr,slot,damage);}
+    {extern int Port_AssistDamage(int,int,int);if(!total)damage=Port_AssistDamage(*(int* __ptr32 __uptr )chr,slot,DNative(damage));}
 
     return damage;
 }
 
 s32 BtlSuper_GetDamage(BtlTechBChr *chr,s32 slot,s32 guard,s32 total){
-    return super_damage(chr,slot,guard,total,-1);
+    return DNative(super_damage(chr,slot,guard,total,-1));
 }
 
 
@@ -3147,7 +3312,7 @@ int Port_SatanBuuRushTotal(void *fighter,int costume){
     base=BtlChar_GetObj(chr)->super->damage[2];
     if(mode==3)base=MD_Offense(112,costume,base);
     else if(base>0)base=({ __auto_type __r2l88 = (({ __auto_type __r2l68 = (mode); __auto_type __r2l69 = (Port_CharaPowerValue(112,costume)); PS_Strength(__r2l69, __r2l68); })); MD_FloatScale(12000, __r2l88); });
-    return super_damage(chr,4,0,1,base);
+    return DNative(super_damage(chr,4,0,1,base));
 }
 int Port_SatanBuuRushCap(int costume){
     return Port_BattleScaleMode()==3?MD_Offense(112,costume,15000):15000;
@@ -3331,7 +3496,7 @@ f32 BtlSkill_GetGuardPush(BtlTechBChr *chr, s32 slot) {
 s32 BtlSkill_GetDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_skill(chr)->damage[slot];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSkill(chr,damage));
     if (!total) {
         damage /= BtlSkill_GetHitCount(chr, slot);
     }
@@ -3342,7 +3507,7 @@ s32 BtlSkill_GetDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 s32 BtlSkill_GetGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_skill(chr)->guardDamage[slot];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSkill(chr,damage));
     if (!total) {
         damage /= BtlSkill_GetHitCount(chr, slot);
     }
@@ -3451,3 +3616,5 @@ void BtlGame_PreUpdate(void) {
 s32 BtlGame_Update(void) {
     return BtlSeq_Update();
 }
+
+D64 RushBase64(void *p,int slot){return super_damage(p,slot,0,1,-1);}

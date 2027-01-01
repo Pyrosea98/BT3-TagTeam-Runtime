@@ -1,4 +1,4 @@
-# 1 "/src/src/battle/btl_char_fx.c"
+# 1 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/src/src/battle/btl_char_fx.c" 2
+# 1 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 # 1 "include/common.h" 1
 
 
@@ -47,7 +47,7 @@ typedef float f32;
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 2 "/src/src/battle/btl_char_fx.c" 2
+# 2 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 
 # 1 "port/include/plat_beta8.h" 1
 
@@ -85,6 +85,8 @@ int Port_Beta8PatchFormParam(int chara, void *param);
 int Port_Beta8FormTarget(int source, int target);
 int Port_Beta8FormSlotTarget(int source, int slot, int target);
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
+int Port_Beta8FusionStockId(int chara);
+int Port_Beta8FusionPartnerAlias(int stock);
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity);
 void Port_Beta8PatchPowerText(void *section);
 void Port_Beta8ApplyMemberStats(void *rows,int count);
@@ -108,7 +110,39 @@ int Port_Beta8TransformCostume(int,int,int);
 const char *Port_Beta8DragonName(int);
 void Port_Beta8PatchDragonNames(void*);
 int Port_Beta8ExtraFormField(int,int,int,int);
-# 4 "/src/src/battle/btl_char_fx.c" 2
+# 4 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
+# 1 "port/include/mega_power_fx.inc" 1
+
+extern long long Port_CharaPowerValue(int,int);
+extern int BtlCharApi_GetCostume(int),Port_NetActive(void),BattleReplay_IsActive(void);
+static int FxPowerBand(long long p){
+ if(p>=1000000000000000000LL)return 5;
+ if(p>=100000000000000000LL)return 4;
+ if(p>=1000000000000000LL)return 3;
+ if(p>=100000000000000LL)return 2;
+ return p>=10000000000000LL;
+}
+static int FxActive(int obj,int c){
+ if(obj<0||c<0||Port_NetActive()||BattleReplay_IsActive())return 0;
+ return FxPowerBand(Port_CharaPowerValue(c,BtlCharApi_GetCostume(obj)));
+}
+
+static int FxShakeBand(int obj,int c){
+ int t=Port_Beta8EffectTier(c),b=FxActive(obj,c);
+ int floor=t==2?5:t==1?2:0;
+ return b>floor?b:floor;
+}
+static float FxShake(int b,int burst){
+ static const float sustained[6]={0xc00000p-23f,0xc00000p-23f,0x800000p-22f,0xa00000p-22f,0xc00000p-22f,0xe00000p-22f};
+ static const float instant[6]={0x0p0f,0x800000p-23f,0xc00000p-23f,0x800000p-22f,0xa00000p-22f,0xc00000p-22f};
+ return burst?instant[b]:sustained[b];
+}
+static float FxAura(int obj,int c){
+ static const float scale[6]={0x800000p-23f,0x8cccccp-23f,0x999999p-23f,0xacccccp-23f,0xb99999p-23f,0xc00000p-23f};
+ float special=Port_Beta8AuraMultiplier(c),general=scale[FxActive(obj,c)];
+ return special>general?special:general;
+}
+# 5 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 extern s32 BtlCharApi_GetChara(s32);
 
 # 1 "include/battle/btl_char_member.h" 1
@@ -377,7 +411,7 @@ s32 BtlChar_GetHitSoundLine(s32 kind);
 void BtlChar_SpawnFxBits3C(BtlMemberChr *chr);
 void BtlChar_SpawnFxBits0(BtlMemberChr *chr);
 void BtlChar_SpawnHitFx(BtlMemberChr *chr);
-# 7 "/src/src/battle/btl_char_fx.c" 2
+# 8 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 
 # 1 "include/battle/battle_setup.h" 1
 
@@ -694,10 +728,12 @@ s32 BattleSide_IsFormChanged(s32 side);
 BattleMember *BattleSide_GetMember(s32 side, s32 idx);
 void BattleSide_SetMemberItems(s32 side, s32 idx, BattleItemSet *items);
 s32 BattleSide_IsCharaUsable(s32 side, s32 chara);
-# 9 "/src/src/battle/btl_char_fx.c" 2
+# 10 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 extern BtlMemberChr *BtlChar_Get(s32);
 extern void BtlChar_ClearFlag(BtlMemberChr*,s32);
 # 1 "port/include/mod_big_beam_probe.inc" 1
+
+
 
 
 # 1 "/usr/x86_64-w64-mingw32/include/stdlib.h" 1 3
@@ -1462,13 +1498,13 @@ void * __mingw_aligned_realloc (void *_Memory, size_t _Size, size_t _Offset);
 # 211 "/usr/x86_64-w64-mingw32/include/malloc.h" 3
 #pragma pack(pop)
 # 770 "/usr/x86_64-w64-mingw32/include/stdlib.h" 2 3
-# 4 "port/include/mod_big_beam_probe.inc" 2
+# 6 "port/include/mod_big_beam_probe.inc" 2
 static int sBeamProbe,sBeamProbeSlot,sBeamProbeFrame,sBeamProbeFired;
 void Port_BigBeamFixtureSetup(int defender,int attacker,int slot){
     extern int Port_BeamFixtureMode(void);
     const char *outfit=getenv("BT3_COSTUME");
     int costume=outfit?atoi(outfit):0;
-    if(defender<0||defender>329||attacker<0||attacker>329||slot<2||slot>4)return;
+    if(defender<0||defender>1023||attacker<0||attacker>1023||slot<2||slot>4)return;
     if(costume<0||costume>7)return;
     Battle_ClearWork();BattleSetup_SetRule(0,Port_BeamFixtureMode(),8,0,7,1,0);
     BattleSetup_SetSide(0,1,0,1,1,1,0,0);
@@ -1513,7 +1549,7 @@ static void big_beam_fixture_tick(void){
        Port_Dbg3("beam fixture health change frame/defender/attacker/stock",gGsFrame,d->health,a->health,d->blast);
      }}
 }
-# 12 "/src/src/battle/btl_char_fx.c" 2
+# 13 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 # 1 "port/include/mod_blood.h" 1
 # 29 "port/include/mod_blood.h"
 # 1 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 1 3
@@ -1649,7 +1685,7 @@ static void Blood_Color(int chara, int *r, int *g, int *b) {
     if (g) { *g = G; }
     if (b) { *b = B; }
 }
-# 13 "/src/src/battle/btl_char_fx.c" 2
+# 14 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 # 1 "port/include/plat_fx.h" 1
 # 25 "port/include/plat_fx.h"
 void Port_Fx_Init(void);
@@ -1678,7 +1714,7 @@ void Port_Fx_Clear(void);
 
 
 int Port_Fx_Live(void);
-# 14 "/src/src/battle/btl_char_fx.c" 2
+# 15 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 # 1 "port/include/mod_blood_progress.h" 1
 
 
@@ -1715,7 +1751,7 @@ static int BloodProgress_Update(BloodProgress *s,unsigned int member,int health,
     if(level>s->entry[i].level)s->entry[i].level=level;
     return s->entry[i].level;
 }
-# 15 "/src/src/battle/btl_char_fx.c" 2
+# 16 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
 static BloodProgress blood_progress;
 static int blood_logged_level[16];
 static int blood_surface_objects[16],blood_surface_native[16];
@@ -1726,12 +1762,56 @@ int Port_BloodSurfaceActor(int type,int object) {
     for(i=0;i<16;i++)if((blood_surface_valid&(1u<<i))&&(blood_surface_objects[i]==object||blood_surface_native[i]==object))return i;
     return -1;
 }
+
+int Port_RagdollFighter(int i,int *objA,int *objB,int *health,int *healthMax) {
+    extern int Port_StoryVisualObjectId(int,int);
+    BtlMemberChr * __ptr32 __uptr c;BtlMemberGauge * __ptr32 __uptr g;
+    if(i<0||i>=BtlChar_GetCount()||!(c=BtlChar_Get(i)))return 0;
+    if(!BtlMember_GetActive(c)||!(g=BtlMember_GetActiveGauge(c))||g->healthMax<=0)return 0;
+    *objA=c->objId;*objB=Port_StoryVisualObjectId(i,c->objId);*health=g->health;*healthMax=g->healthMax;
+    return 1;
+}
 void Port_BloodProgressClear(void) {
     blood_surface_valid=0;
     int i;for(i=0;i<16;i++){blood_logged_level[i]=-1;blood_surface_objects[i]=blood_surface_native[i]=-1;}
     BloodProgress_Clear(&blood_progress);
 }
 
+
+// Use only for combat effects. Story camera and scripted poses keep native anchors.
+static int bloodBadAnchor(float dx,float dy,float dz,float h){
+ return !(dx*dx+dy*dy+dz*dz<=h*h*.0625f);
+}
+int Port_CombatSpray(int actor,int q,int level){
+ extern int Port_StoryMouthPose(int,Vec4*,Vec4*);
+ extern void Port_Fx_WorldMouthSpit(const Vec4*,const Vec4*,int);
+ extern float BtlCharApi_GetHeight(s32);
+ extern void BtlCharApi_GetNodeMtx(s32,s32,Mtx44*);
+ extern void Port_Dbg3(const char*,int,int,int,int);
+ extern BtlMemberChr*BtlChar_Get(s32);
+ Vec4 p,d;Mtx44 head;
+ if(!Port_Fx_Enabled()||!Port_StoryMouthPose(actor,&p,&d))return 0;
+ BtlMemberChr *c=BtlChar_Get(actor);
+ float h=BtlCharApi_GetHeight(c->objId);
+ if(!(h>0&&h<2048))return 0;
+ // Use the same visible skeleton as Port_StoryMouthPose. Missing nodes
+ // yield identity matrices, which can look valid close to world origin.
+ extern void *BtlObj_Get(s32);
+ extern s32 BtlObj_HasNode(void*,s32);
+ extern int Port_StoryVisualObjectId(int,int);
+ int object=Port_StoryVisualObjectId(actor,c->objId);
+ void *body=BtlObj_Get(object);
+ if(!body||!BtlObj_HasNode(body,47))return 0;
+ BtlCharApi_GetNodeMtx(object,47,&head);
+ Vec4 center=*(Vec4*)&head.m[3];
+ int repaired=!BtlObj_HasNode(body,49)||bloodBadAnchor(p.x-center.x,p.y-center.y,p.z-center.z,h);
+ if(repaired){
+    p.x=center.x+d.x*h*.045f;p.y=center.y+d.y*h*.045f;p.z=center.z+d.z*h*.045f;
+ }
+ Port_Fx_WorldMouthSpit(&p,&d,(int)(h*q));
+ Port_Dbg3("combat spray actor level scale anchorFallback",actor,level,q,repaired);
+ return 1;
+}
 
 void Port_BloodProgressTick(void) {
     extern int Port_BloodReviewEnabled(int);
@@ -1788,6 +1868,14 @@ void Port_BloodProgressTick(void) {
          blood_surface_valid|=1u<<i;}
 
 
+        if(level<=prior)continue;
+        {extern int Port_StoryActive(void),Port_ScenarioActive(void);
+         if(!Port_StoryActive()&&!Port_ScenarioActive()){
+            Port_Fx_SetTint(r,green,b);
+            Port_CombatSpray(i,level==1?48:level==2?76:104,level);
+            Port_Fx_ResetTint();
+            continue;
+         }}
         if(!Port_StoryMouthPose(i,&p,&d))continue;
         {extern float BtlCharApi_GetHeight(s32);h=BtlCharApi_GetHeight(c->objId);}
         if(level>=2&&prior<2){
@@ -1805,7 +1893,7 @@ void Port_BloodProgressTick(void) {
 
 
 extern void BtlCharApi_ShakeCamsNear(Vec4*,f32,f32,f32,f32);
-# 120 "/src/src/battle/btl_char_fx.c"
+# 130 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 extern void *memset(void *dst, s32 c, u32 n);
 extern s32 BtlUtil_Clamp(s32 v, s32 lo, s32 hi);
 extern s32 BtlUtil_Min(s32 a, s32 b);
@@ -2631,8 +2719,8 @@ void BtlPartner_PushAngle(FxChr *chr, f32 yaw, f32 speed, f32 arg);
 void BtlPartner_PushDir(FxChr *chr, Vec4 *dir, f32 speed, f32 arg);
 void BtlPartner_SetObjFloats(FxChr *chr, f32 a, f32 b);
 void BtlPartner_SetFlag80(FxChr *chr, s32 on);
-# 670 "/src/src/battle/btl_char_fx.c" 2
-# 682 "/src/src/battle/btl_char_fx.c"
+# 680 "/tmp/mega-install13/src/battle/btl_char_fx.c" 2
+# 692 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 extern void *memset(void *dst, s32 c, u32 n);
 extern f32 Port_atan2f(f32 y, f32 x);
 extern void Vec4_Copy(Vec4 *dst, Vec4 *src);
@@ -2780,12 +2868,12 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
         EftAura_Command(chr->objId, 7);
     }
 
-    {int c=BtlCharApi_GetChara(chr->objId),tier=Port_Beta8EffectTier(c);
+    {int c=BtlCharApi_GetChara(chr->objId),tier=FxShakeBand(chr->objId,c);
      int held=((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,7)&&!((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,0x14);
      float amount=Port_Beta8ChargeUpdate(chr->player,chr->objId,c,held);
      if(amount>0&&!((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,0x14)){
       float charging=0x800000p-24f+0x800000p-24f*amount;if(level<charging)level=charging;
-      if(held)ChrCam_AddShake(chr,(tier==2?0xe00000p-22f:tier==1?0x800000p-22f:0xc00000p-23f)*amount,0xccccccp-26f);
+      if(held)({ __auto_type __r2l21 = (0xccccccp-26f); __auto_type __r2l22 = (FxShake(tier,0)*amount); __auto_type __r2l23 = (chr); ChrCam_AddShake(__r2l23, __r2l22, __r2l21); });
      }}
 
     if (level > 0x0p0f) {
@@ -2800,14 +2888,14 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
 
         if(((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,7)&&!((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,8)&&!((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,0x14)&&!Port_NetActive()&&!BattleReplay_IsActive()){
             int c=BtlCharApi_GetChara(chr->objId);
-            if(Port_Beta8EffectTier(c)||c==224||c==234){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}
+            if(FxShakeBand(chr->objId,c)||c==224||c==234){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}
         }
 
         if (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew)))(chr, 7)) {
             EftAura_Command(chr->objId, 2);
 
-            { int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));
-              if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?0xc00000p-22f:0xc00000p-23f,0xccccccp-26f); }
+            { int tier=({ __auto_type __r2l24 = (BtlCharApi_GetChara(chr->objId)); __auto_type __r2l25 = (chr->objId); FxShakeBand(__r2l25, __r2l24); });
+              if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())({ __auto_type __r2l26 = (0xccccccp-26f); __auto_type __r2l27 = (FxShake(tier,1)); __auto_type __r2l28 = (chr); ChrCam_AddShake(__r2l28, __r2l27, __r2l26); }); }
 
             BtlParam_GetUnk0(chr);
         }
@@ -2837,7 +2925,7 @@ void BtlFx_UpdateChargeFx(FxChr *chr) {
     if (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr, 8)) {
         EftCharge_Burst(chr->objId);
 
-        if(((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew)))(chr,8)){int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?0xc00000p-22f:0xc00000p-23f,0xccccccp-26f);}
+        if(((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew)))(chr,8)){int tier=({ __auto_type __r2l29 = (BtlCharApi_GetChara(chr->objId)); __auto_type __r2l30 = (chr->objId); FxShakeBand(__r2l30, __r2l29); });if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())({ __auto_type __r2l31 = (0xccccccp-26f); __auto_type __r2l32 = (FxShake(tier,1)); __auto_type __r2l33 = (chr); ChrCam_AddShake(__r2l33, __r2l32, __r2l31); });}
 
     }
 }
@@ -2906,7 +2994,7 @@ void BtlFx_UpdateScreenFilter(FxChr *chr) {
     StgBlur_SetColor1Rgba(chr->side, 0x80, 0x80, 0x80, b);
     StgBlur_SetColor2Rgba(chr->side, 0x80, 0x80, 0x80, c);
     if (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr, 9)) {
-        ({ __auto_type __r2l21 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unk80); __auto_type __r2l22 = (chr->side); StgBlur_SetCenter(__r2l22, __r2l21, 0); });
+        ({ __auto_type __r2l34 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unk80); __auto_type __r2l35 = (chr->side); StgBlur_SetCenter(__r2l35, __r2l34, 0); });
     }
 }
 
@@ -2939,7 +3027,7 @@ void BtlFx_SpawnFastMoveFx(FxChr *chr) {
         }
     }
 }
-# 996 "/src/src/battle/btl_char_fx.c"
+# 1006 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 void BtlFx_SpawnSpeedLines(FxChr *chr) {
     f32 angle;
     f32 eps;
@@ -2963,7 +3051,7 @@ void BtlFx_SpawnSpeedLines(FxChr *chr) {
         EftRay_CreateByValue(*(FxLineArg * __ptr32 __uptr )(&arg));
     }
 }
-# 1027 "/src/src/battle/btl_char_fx.c"
+# 1037 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 extern void *memset(void *dst, s32 c, u32 n);
 extern void Vec4_Copy(Vec4 *dst, Vec4 *src);
 extern f32 Vec3_Length(Vec4 *v);
@@ -3090,7 +3178,7 @@ void BtlFx_SpawnReq18(FxChr *chr) {
         EftRay_StartHit(chr->objId, *(Vec4 * __ptr32 __uptr )(&pos), 0, 0, 1, 0x800000p-24f);
     }
 }
-# 1165 "/src/src/battle/btl_char_fx.c"
+# 1175 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 static inline void Fx_FootDust(s32 objId, Vec4 *pos, f32 scale) {
     EftGndDust_SpawnImpact(objId, pos, scale);
 }
@@ -3114,10 +3202,10 @@ void BtlFx_UpdateGroundFx(FxChr *chr) {
 
     {extern void Port_GroundChargeTouch(int,void*,void*,int,float,int,long long);extern long long Port_CharaPowerValue(int,int);extern int BtlCharApi_GetCostume(int);extern float BtlCharApi_GetHeight(int);extern int Battle_GetStage(void);extern int BtlAct_GetCurrent(void*),Port_SequencePartner(int),Port_StoryHeld(int),BtlCharApi_IsHidden(int);
      FxPose* __ptr32 __uptr p=((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr);int wet=BtlStage_GetWaterLevel(&water)&&p->unkB0.y>=water;
-     long long power=({ __auto_type __r2l23 = (BtlCharApi_GetCostume(chr->objId)); __auto_type __r2l24 = (BtlCharApi_GetChara(chr->objId)); Port_CharaPowerValue(__r2l24, __r2l23); });
+     long long power=({ __auto_type __r2l36 = (BtlCharApi_GetCostume(chr->objId)); __auto_type __r2l37 = (BtlCharApi_GetChara(chr->objId)); Port_CharaPowerValue(__r2l37, __r2l36); });
      {extern void Port_GroundChargeAtmosphereTouch(int,long long,int,int,int);
       int eligible=!BtlCharApi_IsHidden(chr->objId)&&!Port_StoryHeld(chr->player)&&Port_SequencePartner(chr->player)<0&&BtlMember_GetHealthRatio((BtlMemberChr* __ptr32 __uptr )chr)>0;
-      ({ __auto_type __r2l25 = (eligible); __auto_type __r2l26 = (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag)))(chr,6)); __auto_type __r2l27 = (BtlAct_GetCurrent(chr)==0x37&&((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,7)); __auto_type __r2l28 = (power); __auto_type __r2l29 = (chr->player); Port_GroundChargeAtmosphereTouch(__r2l29, __r2l28, __r2l27, __r2l26, __r2l25); });}
+      ({ __auto_type __r2l38 = (eligible); __auto_type __r2l39 = (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag)))(chr,6)); __auto_type __r2l40 = (BtlAct_GetCurrent(chr)==0x37&&((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,7)); __auto_type __r2l41 = (power); __auto_type __r2l42 = (chr->player); Port_GroundChargeAtmosphereTouch(__r2l42, __r2l41, __r2l40, __r2l39, __r2l38); });}
 
      int ok=BtlAct_GetCurrent(chr)==0x37&&((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,7)&&((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag)))(chr,0xF)&&!wet&&!BtlCharApi_IsHidden(chr->objId)&&!Port_StoryHeld(chr->player)&&Port_SequencePartner(chr->player)<0;
 
@@ -3125,7 +3213,7 @@ void BtlFx_UpdateGroundFx(FxChr *chr) {
       if(Port_Setting("ground_charge_fx",0)>0&&BtlAct_GetCurrent(chr)==0x37&&((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr,7)&&chr->player>=0&&chr->player<16&&seen[chr->player]++<12){
        int why=(((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag)))(chr,0xF)?1:0)|(wet?2:0)|(BtlCharApi_IsHidden(chr->objId)?4:0)|(Port_StoryHeld(chr->player)?8:0)|(Port_SequencePartner(chr->player)>=0?16:0);
        Port_GroundTrace("admission(actor,ok,flags,normalYx100)",chr->player,ok,why,(int)(p->unkC0.y*100));}}
-     ({ __auto_type __r2l30 = (power); __auto_type __r2l31 = (Battle_GetStage()); __auto_type __r2l32 = (BtlCharApi_GetHeight(chr->objId)); __auto_type __r2l33 = (ok); __auto_type __r2l34 = (&p->unkC0); __auto_type __r2l35 = (&p->unkB0); __auto_type __r2l36 = (chr->player); Port_GroundChargeTouch(__r2l36, __r2l35, __r2l34, __r2l33, __r2l32, __r2l31, __r2l30); });
+     ({ __auto_type __r2l43 = (power); __auto_type __r2l44 = (Battle_GetStage()); __auto_type __r2l45 = (BtlCharApi_GetHeight(chr->objId)); __auto_type __r2l46 = (ok); __auto_type __r2l47 = (&p->unkC0); __auto_type __r2l48 = (&p->unkB0); __auto_type __r2l49 = (chr->player); Port_GroundChargeTouch(__r2l49, __r2l48, __r2l47, __r2l46, __r2l45, __r2l44, __r2l43); });
     }
 
     if (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_IsFxBitNew)))(chr, 0x30)) {
@@ -3154,7 +3242,7 @@ void BtlFx_UpdateGroundFx(FxChr *chr) {
         if (under) {
             EftGndDust_SpawnBurst(chr->objId, 0x800000p-23f, 0x800000p-23f);
         } else {
-            ({ __auto_type __r2l37 = (0x800000p-23f); __auto_type __r2l38 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unkC0); __auto_type __r2l39 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unkB0); __auto_type __r2l40 = (chr->objId); EftGndDust_SpawnLanding(__r2l40, __r2l39, __r2l38, __r2l37); });
+            ({ __auto_type __r2l50 = (0x800000p-23f); __auto_type __r2l51 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unkC0); __auto_type __r2l52 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unkB0); __auto_type __r2l53 = (chr->objId); EftGndDust_SpawnLanding(__r2l53, __r2l52, __r2l51, __r2l50); });
         }
     }
     if (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 bit))BtlChar_TestFxBit)))(chr, 0x31)) {
@@ -3183,7 +3271,7 @@ void BtlFx_UpdateWaterFx(FxChr *chr) {
                 pos.y = water;
                 pos.z = pose->pos.z;
                 pos.w = 0x800000p-23f;
-                ({ __auto_type __r2l41 = (((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->vel.y); __auto_type __r2l42 = (*(Vec4 * __ptr32 __uptr )(&pos)); __auto_type __r2l43 = (chr->objId); EftWater_AddSplashFor(__r2l43, __r2l42, 0, __r2l41); });
+                ({ __auto_type __r2l54 = (((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->vel.y); __auto_type __r2l55 = (*(Vec4 * __ptr32 __uptr )(&pos)); __auto_type __r2l56 = (chr->objId); EftWater_AddSplashFor(__r2l56, __r2l55, 0, __r2l54); });
                 if (((__typeof__(*(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag))) *)(((s32 (* __ptr32 __uptr )(FxChr *chr, s32 flag))BtlChar_TestFlag)))(chr, 0x11)) {
                     ((__typeof__(*(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon))) *)(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon)))(chr, 0x3A);
                 } else {
@@ -3342,11 +3430,11 @@ void BtlFx_SpawnClashFlash(FxChr *chr) {
     }
     if (size > 0x0p0f) {
         BtlCharApi_GetNodePos(chr->objId, 3, &a);
-        ({ __auto_type __r2l44 = (&b); __auto_type __r2l45 = (BtlOpp_GetObjId(chr)); BtlCharApi_GetNodePos(__r2l45, 3, __r2l44); });
+        ({ __auto_type __r2l57 = (&b); __auto_type __r2l58 = (BtlOpp_GetObjId(chr)); BtlCharApi_GetNodePos(__r2l58, 3, __r2l57); });
         Vec4_Lerp(&arg.pos, &a, &b, 0x800000p-24f);
         arg.objId = chr->objId;
         arg.unk28 = 0;
-        ({ __auto_type __r2l46 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unk80); __auto_type __r2l47 = (&arg.pos2); Vec4_Copy(__r2l47, __r2l46); });
+        ({ __auto_type __r2l59 = (&((__typeof__(*(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos))) *)(((FxPose * __ptr32 __uptr (* __ptr32 __uptr )(FxChr *chr))BtlChar_GetPos)))(chr)->unk80); __auto_type __r2l60 = (&arg.pos2); Vec4_Copy(__r2l60, __r2l59); });
         arg.kind = 6;
         EftImpact_SpawnHitScaled(&arg, size);
         arg.kind = 0xD;
@@ -3474,7 +3562,7 @@ void BtlFx_UpdateObjFlag80(FxChr *chr) {
         }
     }
 }
-# 1561 "/src/src/battle/btl_char_fx.c"
+# 1571 "/tmp/mega-install13/src/battle/btl_char_fx.c"
 void BtlFx_FireKiBlast(FxChr *chr) {
     FxHitArg2 arg;
     Vec4 hitPos;
@@ -3644,7 +3732,7 @@ void BtlFx_FireKiBlast(FxChr *chr) {
             ((__typeof__(*(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon))) *)(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon)))(chr, 1);
             break;
         default:
-            ({ __auto_type __r2l48 = (BtlChar_FrameMod(2) + 0xF); __auto_type __r2l49 = (chr); ((__typeof__(*(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon))) *)(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon)))(__r2l49, __r2l48); });
+            ({ __auto_type __r2l61 = (BtlChar_FrameMod(2) + 0xF); __auto_type __r2l62 = (chr); ((__typeof__(*(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon))) *)(((void (* __ptr32 __uptr )(FxChr *chr, s32 sound))BtlCharSnd_PlayCommon)))(__r2l62, __r2l61); });
             break;
         }
         BtlChar_SetSmallVibration(chr, 0xccccccp-27f);
@@ -3690,4 +3778,16 @@ void Port_StoryGuardImpact(int actor,const Vec4*point){
  extern BtlMemberChr*BtlChar_Get(s32);BtlMemberChr* __ptr32 __uptr c;FxPosArg req;
  if(actor<0||actor>=16||!point||(c=BtlChar_Get(actor))==((void* __ptr32 __uptr )0))return;
  memset(&req,0,sizeof(req));req.objId=c->objId;req.kind=9;req.pos=*point;req.pos2.z=0x800000p-23f;EftImpact_SpawnHitScaled(&req,0x8f5c28p-25f);
+}
+
+void DF36Ki(FxChr *chr,int enemy){
+ FxHitArg2 arg={0}; Vec4 hand;
+ arg.code=21;
+ BtlCharApi_GetNodePos(enemy,17,&arg.pos);
+ BtlCharApi_GetNodePos(chr->objId,arg.code,&hand);
+ arg.pos.x-=hand.x;arg.pos.y-=hand.y;arg.pos.z-=hand.z;arg.pos.w=0;
+ Vec3_Normalize(&arg.pos,&arg.pos);
+ arg.objId=arg.objId2=chr->objId;arg.unk16=BtlChar_GetObj((BtlMemberChr*)chr)->unkA24;
+ arg.type=0;arg.level=0;arg.size=1;arg.unk1B=BtlKiBlast_GetUnk3(chr);arg.unk1C=45;arg.unk20=14.f;arg.unk24=0;arg.unk28=BtlKiBlast_GetUnk28(chr);arg.unk2C=BtlKiBlast_GetUnk2C(chr);arg.unk34=arg.unk38=1;arg.unk3C=(BtlKiBlast_GetFlags(chr)>>5)&1;
+ EftKiBlast_Fire(arg);
 }

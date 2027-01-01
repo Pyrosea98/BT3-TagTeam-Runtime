@@ -26,8 +26,9 @@ static bool rb_kaio_scene(ImDrawList *d,ImVec2 size){
     float width=ImMin(W*.64f,850.f);
     float actorW=ImMin(W-width-left-12,410.f),actorH=actorW*715/699;
     float actorX=width+left+(W-width-left-actorW)*.5f;
-    static SDL_GPUTexture *pose[]={esencia_title_tex("evo-kaio-3d-0"),esencia_title_tex("evo-kaio-3d-1")};
-    int frame=motion?(int)fmodf(t*60.f,120.f):0,cell=frame%60;
+    SDL_GPUTexture *pose[]={guide_title(GUIDE_KAIO,0,"evo-kaio-3d-0"),guide_title(GUIDE_KAIO,1,"evo-kaio-3d-1")};
+    int frame=motion?guideTick(120):0,cell=frame%60;
+    guideStats(GV_KING,frame,false,false,false);
     d->AddEllipseFilled(pt(actorX+actorW*.54f,627),ImVec2(actorW*.28f*k,7*k),IM_COL32(42,25,52,64));
     if(pose[frame/60])d->AddImage(ImTextureRef((ImTextureID)(intptr_t)pose[frame/60]),pt(actorX,635-actorH),pt(actorX+actorW,635),
         ImVec2(((cell%10)*400+.5f)/4000,((cell/10)*400+.5f)/2400),ImVec2(((cell%10+1)*400-.5f)/4000,((cell/10+1)*400-.5f)/2400));

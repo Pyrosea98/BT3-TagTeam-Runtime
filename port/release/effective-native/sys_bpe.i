@@ -92,7 +92,7 @@ void Heap_Free(void *ptr);
 # 4 "/src/src/sys/bpe.c" 2
 
 
-void *Bpe_Decode(void *src, void *dst, s32 *rawSize) {
+static void *DecodeBlock(void *src, void *dst, s32 *rawSize, int motion) {
     u8 left[256];
     u8 right[256];
     u8 stack[256];
@@ -103,14 +103,20 @@ void *Bpe_Decode(void *src, void *dst, s32 *rawSize) {
     s16 c;
     s16 count;
     s16 i;
-    s16 blockSize;
+    s32 blockSize;
+    s32 remaining, written = 0;
     s32 hi;
     void * __ptr32 __uptr buf;
 
+    if (!src) { if (rawSize) *rawSize = 0; return 0; }
     size = *(s32 * __ptr32 __uptr )src;
     src = (s32 * __ptr32 __uptr )src + 1;
     packSize = *(s32 * __ptr32 __uptr )src;
     src = (s32 * __ptr32 __uptr )src + 1;
+    if (size < 0 || packSize < 0) {
+        if (rawSize) *rawSize = 0;
+        return 0;
+    }
     if (rawSize != 0) {
         *rawSize = size;
     }
@@ -119,9 +125,19 @@ void *Bpe_Decode(void *src, void *dst, s32 *rawSize) {
     } else {
         buf = Heap_Alloc(size, 0x20, 0, 2);
     }
+    if (!buf) { if (rawSize) *rawSize = 0; return 0; }
     out = buf;
     in = src;
-    while (in - (u8 * __ptr32 __uptr )src != packSize) {
+    int clipped=0;
+    if(motion && packSize>motion){
+        clipped=packSize-motion;
+        if(clipped>3 || !dst || !rawSize)goto invalid;
+        packSize=motion;
+    }
+    remaining = packSize;
+    while (remaining > 0) {
+        if (remaining == 0) goto invalid;
+        remaining--;
         count = *in++;
         for (i = 0; i < 256; i++) {
             left[i] = i;
@@ -135,19 +151,36 @@ void *Bpe_Decode(void *src, void *dst, s32 *rawSize) {
             if (c == 256) {
                 break;
             }
+            if (c > 255 || count >= 256 - c) goto invalid;
             for (i = 0; i <= count; i++, c++) {
+                if (remaining == 0) goto invalid;
+                remaining--;
                 left[c] = *in++;
                 if (c != left[c]) {
+                    if (remaining == 0) goto invalid;
+                    remaining--;
                     right[c] = *in++;
                 }
             }
             if (c == 256) {
                 break;
             }
+            if (remaining == 0) goto invalid;
+            remaining--;
             count = *in++;
         }
+        if (remaining == 0) goto invalid;
+        remaining--;
         hi = *in++;
+        if (remaining == 0) goto invalid;
+        remaining--;
         blockSize = *in++ + (hi << 8);
+        /* A word-rounded entry can end inside the last literal block.
+           Never borrow bytes from the following motion or pad a dictionary. */
+        if(clipped && blockSize>remaining){
+            if(blockSize-remaining!=clipped || remaining==0)goto invalid;
+            blockSize=remaining;
+        }
         i = 0;
         for (;;) {
             if (i != 0) {
@@ -156,15 +189,41 @@ void *Bpe_Decode(void *src, void *dst, s32 *rawSize) {
                 if (blockSize-- == 0) {
                     break;
                 }
+                if (remaining == 0) goto invalid;
+                remaining--;
                 c = *in++;
             }
             if (c == left[c]) {
+                if (written >= size) goto invalid;
+                written++;
                 *out++ = c;
             } else {
+                if (i > 254) goto invalid;
                 stack[i++] = right[c];
                 stack[i++] = left[c];
             }
         }
     }
+    /* The animation loader must exclude word padding from its bounds,
+       even when the common decoder accepts the declared length. */
+    if(motion && rawSize && size-written<=3)*rawSize=written;
+    if (size - written > 3) {
+        /* Only the fighter loader validates partial output. Never expose unwritten bytes. */
+        if (!motion || !dst || !rawSize || written<148 || size>49152 ||
+            size-written>96 || (size-written)*20>size) goto invalid;
+        *rawSize=written;
+    }
     return buf;
+invalid:
+    if (rawSize) *rawSize = 0;
+    if (!dst) Heap_Free(buf);
+    return 0;
+}
+
+void *Bpe_Decode(void *src, void *dst, s32 *rawSize){
+    return DecodeBlock(src,dst,rawSize,0);
+}
+void Bpe_FighterMotion(void *src,void *dst,s32 *rawSize,int span){
+    if(span<=0){*rawSize=0;return;}
+    DecodeBlock(src,dst,rawSize,span);
 }

@@ -2350,11 +2350,25 @@ void Bracket_SetupBattle(LBracket *b) {
         int right=b->entrant[b->match_[b->match].ent[1]].unk2-0x5400;
         int swap=!(b->entrant[b->match_[b->match].ent[0]].flags&1);
         if(Port_TagTourMatch(left,right,swap)){
+            extern void Port_Dbg3(const char*,int,int,int,int);
+            Port_Dbg3("tournament left/right/swap/views",left,right,swap,Port_TagTourViews());
+            Port_Dbg3("tournament socket owners zero-based",Port_TagTourPadRoute(0),Port_TagTourPadRoute(1),Port_TagTourPadRoute(2),Port_TagTourPadRoute(3));
             int side;for(side=0;side<2;side++){struct TTTeam team;int m,id=side==(swap?1:0)?left:right;
                 Port_TagTourTeam(id,&team);
                 BattleSetup_SetSide(side,team.owner[0]>=0?0:2,side,team.count,1,1,0,0);
-                for(m=0;m<team.count;m++)BattleSetup_SetMember(side,m,team.fighter[m].character,team.fighter[m].costume,0,
+                /* Restore the native round loadout for CPU entrants only.
+                   Keep player teams and explicitly equipped slots intact. */
+                for(m=0;m<team.count;m++){
+                    int k;
+                    if(!team.human){
+                        for(k=0;k<8;k++){
+                            if(!team.fighter[m].items[k])
+                                team.fighter[m].items[k]=b->cpu[((LTourProgress * __ptr32 __uptr )gProgress)->level*5 +b->round].item.id[k]+1;
+                        }
+                    }
+                    BattleSetup_SetMember(side,m,team.fighter[m].character,team.fighter[m].costume,0,
                     b->cpu[((LTourProgress * __ptr32 __uptr )gProgress)->level*5 +b->round].cpuLevel,m==0?health[side]:0xc80000p-17f,(void* __ptr32 __uptr )team.fighter[m].items);
+                }
             }
         }
     }

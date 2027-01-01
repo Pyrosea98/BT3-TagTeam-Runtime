@@ -1612,7 +1612,7 @@ void StgFx_DrawPost(void) {
     Fade_DrawSlot2();
     if (*gStgFx == 0) {
         GfxWater_Draw();
-        StgBlur_DrawAll();
+        extern int DF38CleanView(void);if(!DF38CleanView())StgBlur_DrawAll();
         GfxLens_DrawFull();
         ScrWarp_Update();
     }

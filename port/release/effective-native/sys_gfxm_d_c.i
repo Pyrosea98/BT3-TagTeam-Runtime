@@ -1173,6 +1173,7 @@ void ObjDraw_DrawParts(ObjDrawObj *obj, ObjDrawView *view, s32 mode, u64 tex0, u
     if (mode == 2) {
         Vec4_Copy(&flat, &view->unk30);
     }
+    extern int UiActor17(void*); extern int UiEcho17(int); int uiActor=UiActor17(obj); int stamp17=65536+2048*(12+UiEcho17(uiActor));
     part = obj->mdl.parts;
     mdl = &obj->mdl;
     k = 0x800000p-16f;
@@ -1195,7 +1196,7 @@ void ObjDraw_DrawParts(ObjDrawObj *obj, ObjDrawView *view, s32 mode, u64 tex0, u
                         Mtx_Copy(&pkt->mtxB, &node->mtxB);
                         Mtx_Copy(&pkt->mtxA, &node->mtxA);
                         Vec4_Copy(&pkt->ofsA, &part->ofsA);
-                        Vec4_Copy(&pkt->ofsB, &part->ofsB);
+                        Vec4_Copy(&pkt->ofsB, &part->ofsB); if(uiActor>=0 && (unsigned)part->node<96)pkt->ofsA.w=stamp17+uiActor*128+part->node;
                         Mtx_MakeNormalLight(&pkt->light, &view->lightDir, &D_002EC2C0, &D_002EC2C0);
                         Vec4_Copy(&pkt->color, &view->color);
                         Vec4_Copy(&pkt->k, &D_002C3440);
@@ -1264,7 +1265,7 @@ void ObjDraw_DrawParts(ObjDrawObj *obj, ObjDrawView *view, s32 mode, u64 tex0, u
         Mtx_Copy(&pkt->mtxB, &headNode->mtxB);
         Mtx_Copy(&pkt->mtxA, &headNode->mtxA);
         Vec4_Copy(&pkt->ofsA, &headPart->ofsA);
-        Vec4_Copy(&pkt->ofsB, &headPart->ofsB);
+        Vec4_Copy(&pkt->ofsB, &headPart->ofsB); if(uiActor>=0 && (unsigned)headPart->node<96)pkt->ofsA.w=stamp17+uiActor*128+headPart->node;
         Mtx_MakeNormalLight(&pkt->light, &view->lightDir, &D_002EC2C0, &D_002EC2C0);
         Vec4_Copy(&pkt->color, &view->color);
         Vec4_Copy(&pkt->k, &D_002C3440);
@@ -1406,6 +1407,7 @@ static void SpaceWish_AmberBlend(ObjDrawObj *obj) {
 }
 # 761 "/tmp/bt3-wish-pomulos/src/sys/gfxm_d_c.c" 2
 void BtlObjDraw_DrawModel(ObjDrawObj *obj) {
+ extern int wrapOnly701(void*);if(wrapOnly701(obj))return;
     ObjDrawState * __ptr32 __uptr state = &obj->state;
     ObjDrawView * __ptr32 __uptr view = obj->state.view;
     u32 mask;
@@ -1428,6 +1430,7 @@ void BtlObjDraw_DrawModel(ObjDrawObj *obj) {
 
 
 void BtlObjDraw_DrawModelFade(ObjDrawObj *obj) {
+ extern int wrapOnly701(void*);if(wrapOnly701(obj))return;
     ObjDrawMdl * __ptr32 __uptr mdl = &obj->mdl;
     ObjDrawView * __ptr32 __uptr view = obj->state.view;
     ObjDrawPkt * __ptr32 __uptr pkt;
@@ -1458,6 +1461,7 @@ void BtlObjDraw_DrawModelFade(ObjDrawObj *obj) {
 
 
 void ObjDraw_DrawPartsFlat(ObjDrawObj *obj) {
+ extern int wrapOnly701(void*);if(wrapOnly701(obj))return;
     ObjDraw_DrawParts(obj, obj->state.view, 2, 0, 0, 0);
 }
 

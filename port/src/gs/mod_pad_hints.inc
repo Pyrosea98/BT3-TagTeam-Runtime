@@ -1,8 +1,8 @@
 
 /* Shared PlayStation hints. Geometry is independent of texture/font coverage. */
-enum ModPadGlyph {MP_CROSS,MP_TRIANGLE,MP_SQUARE,MP_CIRCLE,MP_DPAD,MP_LEFT,MP_RIGHT,MP_LR,MP_R3,MP_SELECT,MP_L1R1,MP_L2R2,MP_L2,MP_START,MP_UD,MP_SQUARE_UD,MP_UP,MP_DOWN};
+enum ModPadGlyph {MP_CROSS,MP_TRIANGLE,MP_SQUARE,MP_CIRCLE,MP_DPAD,MP_LEFT,MP_RIGHT,MP_LR,MP_R3,MP_SELECT,MP_L1R1,MP_L2R2,MP_L2,MP_START,MP_UD,MP_SQUARE_UD,MP_UP,MP_DOWN,MP_RS_LR,MP_L3_CROSS,MP_L3_BUMPERS};
 struct ModPadHint {int button;const char *label;};
-static float mod_pad_width(int kind){return kind==MP_SQUARE_UD?46.f:kind==MP_START?37.f:kind==MP_SELECT?42.f:(kind==MP_L1R1||kind==MP_L2R2)?56.f:kind==MP_R3||kind==MP_L2?25.f:18.f;}
+static float mod_pad_width(int kind){return kind==MP_L3_CROSS?56.f:kind==MP_L3_BUMPERS?96.f:kind==MP_RS_LR?46.f:kind==MP_SQUARE_UD?46.f:kind==MP_START?37.f:kind==MP_SELECT?42.f:(kind==MP_L1R1||kind==MP_L2R2)?56.f:kind==MP_R3||kind==MP_L2?25.f:18.f;}
 static void mod_pad_glyph(ImDrawList*d,int kind,ImVec2 c,float k){
  const ImU32 white=IM_COL32(235,231,238,255);float rr=6*k,th=SDL_max(1.f,1.65f*k);
  auto line=[&](float x,float y,float a,float b,ImU32 col){d->AddLine(ImVec2(c.x+(x+1)*k,c.y+(y+1)*k),ImVec2(c.x+(a+1)*k,c.y+(b+1)*k),IM_COL32(0,0,0,190),th+1);d->AddLine(ImVec2(c.x+x*k,c.y+y*k),ImVec2(c.x+a*k,c.y+b*k),col,th);};
@@ -14,6 +14,12 @@ static void mod_pad_glyph(ImDrawList*d,int kind,ImVec2 c,float k){
  case MP_SQUARE:d->AddRect(ImVec2(c.x-rr,c.y-rr),ImVec2(c.x+rr,c.y+rr),IM_COL32(237,132,208,255),0,0,th);break;
  case MP_CIRCLE:d->AddCircle(c,rr,IM_COL32(251,116,106,255),24,th);break;
  case MP_DPAD:line(-7,0,7,0,white);line(0,-7,0,7,white);line(-7,0,-4,-3,white);line(-7,0,-4,3,white);line(7,0,4,-3,white);line(7,0,4,3,white);line(0,-7,-3,-4,white);line(0,-7,3,-4,white);line(0,7,-3,4,white);line(0,7,3,4,white);break;
+ case MP_L3_CROSS:case MP_L3_BUMPERS:{
+    const float plus=kind==MP_L3_CROSS?3.f:-16.f;
+    pill("L3",plus-19,23);
+    line(plus-3,0,plus+3,0,white);line(plus,-3,plus,3,white);
+    mod_pad_glyph(d,kind==MP_L3_CROSS?MP_CROSS:MP_L1R1,ImVec2(c.x+19*k,c.y),k);
+    break;}
  case MP_SQUARE_UD:
     mod_pad_glyph(d,MP_SQUARE,ImVec2(c.x-13*k,c.y),k);
     line(-3,0,3,0,white);line(0,-3,0,3,white);
@@ -26,6 +32,7 @@ static void mod_pad_glyph(ImDrawList*d,int kind,ImVec2 c,float k){
  };
  vertical(0,kind==MP_UP?-1:1);break;}
  case MP_START:pill("START",0,35);break;
+ case MP_RS_LR:arrow(-16,-1);pill("R",0,17);arrow(16,1);break;
  case MP_R3:pill("R3",0,23);break;case MP_SELECT:pill("SELECT",0,40);break;
  case MP_L1R1:pill("L1",-15,24);pill("R1",15,24);break;
  case MP_L2R2:pill("L2",-15,24);pill("R2",15,24);break;

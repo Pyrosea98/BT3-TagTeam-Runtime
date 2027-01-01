@@ -2556,7 +2556,23 @@ static inline EftTexEntry *EftSurfRt_GetTex(EftSurfRt *rt, s32 idx) {
 
 
 
+static int Namek_LiquidLevel(int stage,int has,float native,float radius,float*out){
+ if(stage==3){
+  *out=60.f;
+  if(radius==1200.f)*out=30.f;
+  if(radius==4800.f)*out=120.f;
+  return 1;
+ }
+ if(!has)return 0;
+ *out=native;return 1;
+}
 void EftSurf_DrawMeshes(void) {
+    extern int BtlStage_GetId(void);
+    extern float BtlStage_GetRadius(void);
+    float lavaY=0.f;
+    int dyingNamek=BtlStage_GetId()==3;
+    if(dyingNamek)Namek_LiquidLevel(3,0,0.f,BtlStage_GetRadius(),&lavaY);
+
     EftSurfVtx out[9];
     EftFVec diff;
     EftFVec cam;
@@ -2655,6 +2671,11 @@ void EftSurf_DrawMeshes(void) {
             for (k = 0; k < 3; k++) {
                 ClipVtx_Set(&out[k], tri->v[k].pos, tri->v[k].st, tri->v[k].color);
                 out[k].pos[3] = 0x800000p-23f;
+                /* Namek's animated lava material has a shallow sheet below
+                   the solid crust. Keep the original cascades and deep pools.
+                   Change the transient world position before clipping only. */
+                if(dyingNamek && mesh->tex==1 && out[k].pos[1]>=0.f && out[k].pos[1]<lavaY)
+                    out[k].pos[1]=lavaY;
                 out[k].st[2] = 0x800000p-23f;
                 out[k].st[3] = 0x800000p-23f;
                 if (flags & 0x80) {

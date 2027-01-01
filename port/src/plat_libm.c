@@ -34,6 +34,7 @@ uint64_t __negdf2(uint64_t a) { return a ^ 0x8000000000000000ull; }
 uint64_t __extendsfdf2(uint32_t a) { return q((double)f(a)); }
 uint32_t __truncdfsf2(uint64_t a) { return u((float)d(a)); }
 int32_t __fixdfsi(uint64_t a) { return (int32_t)d(a); }
+int64_t __fixdfdi(uint64_t a) { return (int64_t)d(a); }
 uint32_t __fixunsdfsi(uint64_t a) { return (uint32_t)d(a); }
 uint64_t __floatsidf(int32_t v) { return q((double)v); }
 uint64_t __floatunsidf(uint32_t v) { return q((double)v); }

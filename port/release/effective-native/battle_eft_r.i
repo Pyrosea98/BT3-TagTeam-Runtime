@@ -49,7 +49,7 @@ typedef float f32;
 # 6 "include/common.h" 2
 # 2 "/src/src/battle/eft_r.c" 2
 
-extern int Port_StoryChargeHandActive(int);
+extern int Port_StoryChargeHandActive(int);extern float chargeReadability(int);extern int purple6127(int);
 
 
 # 1 "include/battle/eft_owner.h" 1
@@ -1093,6 +1093,36 @@ void EftStruggle_Step(EftRTask *task) {
     }
     Vec3_Lerp(&w->pos, &r1->pose.start, &r0->pose.start, w->bias);
     w->pos.w = one;
+    {
+    extern int beam706(void),burst706(void);extern float travel706(int);
+    int who=beam706();
+    if(who>=0&&(r0->objId==who||r1->objId==who)){
+      EftRRec *g=r0->objId==who?r0:r1,*ve=g==r0?r1:r0;
+      int h=burst706();
+      float u=(h-145)/45.f;if(u<0)u=0;if(u>1)u=1;
+      float d=h>=190?travel706(h-190):0;
+      extern int counter706(void);
+      if(counter706()){
+       float c=(h-160)/124.f;if(c<0)c=0;if(c>1)c=1;
+       float r=h<160?u:.33333f;
+       float f=(.30f+.70f*r*r)*(1.f-c*c*(3.f-2.f*c));
+       Vec3_Lerp(&w->pos,&ve->pose.start,&g->pose.start,f);
+       g->task->pos=ve->task->pos=w->pos;
+       EftClashSpark_SetPos(w->spark,&w->pos);
+       EftClashSpark_SetScale(w->spark,1.f-.55f*c);
+       return;
+      }
+      float f=.30f+.70f*u*u;
+      Vec3_Lerp(&w->pos,&ve->pose.start,&g->pose.start,f);
+      float shift=d-(15.f-.008f*d-4.f*(h>190?(h-190)/99.f:0))*u*u+(h>=190?.015f*(h-190):0);w->pos.y-=shift*.443f+3.f*u;w->pos.z-=shift;
+      g->task->pos=w->pos;
+      if(h<190)ve->task->pos=w->pos;
+      else if(h==190){EftTechEvt_RequestExpire(ve->objId);int l=ve->objId;BtlScene_Reset(l==0?2:l==1?3:l+3);}
+      if(h%10==0){extern void Port_Dbg3(const char*,int,int,int,int);Port_Dbg3("real beam",h,g->objId,(int)w->pos.y,(int)w->pos.z);}
+      EftClashSpark_SetPos(w->spark,&w->pos);
+      EftClashSpark_SetScale(w->spark,h<185?1.f:.08f);
+      return;
+    }}
     t = r0->src->def->unk30;
     t = p0 * t * k;
     Vec4_Sub(&v, &r0->pose.start, &w->pos);
@@ -1105,6 +1135,22 @@ void EftStruggle_Step(EftRTask *task) {
     Vec3_Normalize(&v, &v);
     Vec3_Scale(&v, &v, t);
     Vec3_Add(&r1->task->pos, &w->pos, &v);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
 
@@ -1348,7 +1394,7 @@ void EftCharge_SpawnParts(s32 objId, EftRTask *task, EftRSet *set) {
                                                  w->mask);
 
                 if (f != 0) {
-                    EftEmit_Spawn(set, &w->state, &w->nodes, &w->pos, &dir, objId, 0, 3, part, sub, f, w->scale);
+                    EftEmit_Spawn(set, &w->state, &w->nodes, &w->pos, &dir, objId, 0, 3, part, sub, f, w->scale*(purple6127(objId)?.035f:.50f+.50f*chargeReadability(objId)));
                 }
             }
         }

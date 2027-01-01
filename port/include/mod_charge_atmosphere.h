@@ -1,5 +1,4 @@
-/* Independent atmosphere policy. Threshold10 Spanish billones; canonical power
- * only. Crater sizing/tiers and battle normalization are deliberately separate. */
+/* Threshold follows Goku SSJ3 in his default costume. */
 #ifndef MOD_CHARGE_ATMOSPHERE_H
 #define MOD_CHARGE_ATMOSPHERE_H
 #include "mod_ground_charge.h"
@@ -7,13 +6,27 @@
 extern int Port_GroundStageMaterial(int), PortStages_ImportedArena(int);
 extern int PortStages_GrandTournamentIsland(void);
 static int GCA_StageAllowed(int stage){if(stage>=0 && stage==PortStages_GrandTournamentIsland())return 1;if((stage==39 || PortStages_ImportedArena(stage)==3) && Port_GroundStageMaterial(stage)==1)return 1;switch(stage){case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 7:case 9:case 10:case 11:case 12:case 13:case 14:case 15:case 17:case 19:case 20:case 21:case 22:case 23:case 24:case 25:case 26:case 27:case 28:case 29:case 30:case 31:case 32:case 34:case 40:case 42:case 43:return 1;default:return 0;}}
-#define GCA_THRESHOLD 10000000000000LL
-static int GCA_Power(long long power){int decades=0;volatile int mantissa;float exponent;int level;
- if(power<GCA_THRESHOLD)return 0;
- while(power>10000000LL){power/=10;decades++;}mantissa=(int)power;
- exponent=(float)decades+logf((float)mantissa)*.4342944819f;
- level=(int)(250.f+125.f*(exponent-13.f));if(level<250)level=250;if(level>1000)level=1000;return level;
+extern long long Port_CharaPowerValue(int,int);
+static float GcaLogPower(long long power){
+ int decades=0;volatile int mantissa;
+ while(power>10000000LL){power/=10;decades++;}
+ mantissa=(int)power;
+ return (float)decades+logf((float)mantissa)*.4342944819f;
 }
+static int GCA_Power(long long power){
+ long long threshold=Port_CharaPowerValue(6,0);
+ int level;
+ if(threshold<=0||power<threshold)return 0;
+ if(power<5000000000000LL){
+  float floor=GcaLogPower(threshold),span=12.698970f-floor;
+  level=span>0.f?(int)(175.f+50.f*(GcaLogPower(power)-floor)/span):175;
+  return level<175?175:level>224?224:level;
+ }
+ if(power<10000000000000LL)return 225+(int)((power-5000000000000LL)/200000000000LL);
+ level=(int)(250.f+125.f*(GcaLogPower(power)-13.f));
+ return level<250?250:level>1000?1000:level;
+}
+
 typedef struct {int tier,age,ttl,charging,max,strength;} GcaActor;
 typedef struct {GcaActor actors[GC_ACTORS];int level;} GcaState;
 static void GCA_Reset(GcaState*s){unsigned i;unsigned char*p=(unsigned char*)s;for(i=0;i<sizeof(*s);i++)p[i]=0;}

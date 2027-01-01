@@ -1,4 +1,4 @@
-# 1 "/src/port/src/plat_fcache.c"
+# 1 "/tmp/mega-install13/port/src/plat_fcache.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 396 "<built-in>" 3
@@ -1255,8 +1255,518 @@ float Port_powf(float, float);
 float Port_fmodf(float, float);
 double Port_pow(double, double);
 # 4 "<built-in>" 2
-# 1 "/src/port/src/plat_fcache.c" 2
-# 12 "/src/port/src/plat_fcache.c"
+# 1 "/tmp/mega-install13/port/src/plat_fcache.c" 2
+# 12 "/tmp/mega-install13/port/src/plat_fcache.c"
+# 1 "/usr/x86_64-w64-mingw32/include/pthread.h" 1 3
+# 62 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 1 3
+# 84 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_header_macro.h" 1 3
+# 85 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
+
+
+
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_ptrdiff_t.h" 1 3
+# 18 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_ptrdiff_t.h" 3
+typedef long long int ptrdiff_t;
+# 89 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
+
+
+
+
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_size_t.h" 1 3
+# 18 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_size_t.h" 3
+typedef long long unsigned int size_t;
+# 94 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
+# 103 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_wchar_t.h" 1 3
+# 24 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_wchar_t.h" 3
+typedef unsigned short wchar_t;
+# 104 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
+
+
+
+
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_null.h" 1 3
+# 109 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
+# 128 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_offsetof.h" 1 3
+# 129 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
+# 63 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+# 1 "/usr/x86_64-w64-mingw32/include/errno.h" 1 3
+# 64 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+# 1 "/usr/x86_64-w64-mingw32/include/sys/types.h" 1 3
+# 43 "/usr/x86_64-w64-mingw32/include/sys/types.h" 3
+typedef unsigned short _ino_t;
+
+typedef unsigned short ino_t;
+
+
+
+
+
+typedef unsigned int _dev_t;
+
+typedef unsigned int dev_t;
+# 62 "/usr/x86_64-w64-mingw32/include/sys/types.h" 3
+__extension__
+typedef long long _pid_t;
+
+
+
+
+typedef _pid_t pid_t;
+
+
+
+
+
+typedef unsigned short _mode_t;
+
+
+typedef _mode_t mode_t;
+
+
+
+# 1 "/usr/x86_64-w64-mingw32/include/_mingw_off_t.h" 1 3
+
+
+
+
+  typedef long _off_t;
+
+  typedef long off32_t;
+
+
+
+
+
+  __extension__ typedef long long _off64_t;
+
+  __extension__ typedef long long off64_t;
+# 26 "/usr/x86_64-w64-mingw32/include/_mingw_off_t.h" 3
+typedef off32_t off_t;
+# 82 "/usr/x86_64-w64-mingw32/include/sys/types.h" 2 3
+
+
+typedef unsigned int useconds_t;
+
+
+
+
+struct timespec {
+  time_t tv_sec;
+  long tv_nsec;
+};
+
+struct itimerspec {
+  struct timespec it_interval;
+  struct timespec it_value;
+};
+
+
+
+
+
+__extension__
+typedef unsigned long long _sigset_t;
+# 65 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+
+# 1 "/usr/x86_64-w64-mingw32/include/process.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/process.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/corecrt_startup.h" 1 3
+# 14 "/usr/x86_64-w64-mingw32/include/corecrt_startup.h" 3
+__attribute__ ((__dllimport__)) char **__cdecl __p__acmdln(void);
+
+
+__attribute__ ((__dllimport__)) wchar_t **__cdecl __p__wcmdln(void);
+
+
+typedef void (__cdecl *_PVFV)(void);
+typedef int (__cdecl *_PIFV)(void);
+typedef void (__cdecl *_PVFI)(int);
+
+typedef struct _onexit_table_t {
+    _PVFV* _first;
+    _PVFV* _last;
+    _PVFV* _end;
+} _onexit_table_t;
+
+typedef int (__cdecl *_onexit_t)(void);
+
+__attribute__ ((__dllimport__)) int __cdecl _initialize_onexit_table(_onexit_table_t*);
+__attribute__ ((__dllimport__)) int __cdecl _register_onexit_function(_onexit_table_t*,_onexit_t);
+__attribute__ ((__dllimport__)) int __cdecl _execute_onexit_table(_onexit_table_t*);
+# 11 "/usr/x86_64-w64-mingw32/include/process.h" 2 3
+# 32 "/usr/x86_64-w64-mingw32/include/process.h" 3
+  typedef void (__cdecl *_beginthread_proc_type)(void *);
+  typedef unsigned ( *_beginthreadex_proc_type)(void *);
+
+  __attribute__ ((__dllimport__)) uintptr_t __cdecl _beginthread(_beginthread_proc_type _StartAddress,unsigned _StackSize,void *_ArgList);
+  __attribute__ ((__dllimport__)) void __cdecl _endthread(void) __attribute__ ((__noreturn__));
+  __attribute__ ((__dllimport__)) uintptr_t __cdecl _beginthreadex(void *_Security,unsigned _StackSize,_beginthreadex_proc_type _StartAddress,void *_ArgList,unsigned _InitFlag,unsigned *_ThrdAddr);
+  __attribute__ ((__dllimport__)) void __cdecl _endthreadex(unsigned _Retval) __attribute__ ((__noreturn__));
+# 61 "/usr/x86_64-w64-mingw32/include/process.h" 3
+  typedef void ( *_tls_callback_type)(void*,unsigned long,void*);
+  __attribute__ ((__dllimport__)) void __cdecl _register_thread_local_exe_atexit_callback(_tls_callback_type callback);
+
+  void __cdecl __attribute__ ((__nothrow__)) _cexit(void);
+  void __cdecl __attribute__ ((__nothrow__)) _c_exit(void);
+
+  __attribute__ ((__dllimport__)) int __cdecl _getpid(void);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _cwait(int *_TermStat,intptr_t _ProcHandle,int _Action);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execl(const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execle(const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execlp(const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execlpe(const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execv(const char *_Filename,const char *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execve(const char *_Filename,const char *const *_ArgList,const char *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execvp(const char *_Filename,const char *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _execvpe(const char *_Filename,const char *const *_ArgList,const char *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnl(int _Mode,const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnle(int _Mode,const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnlp(int _Mode,const char *_Filename,const char *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnlpe(int _Mode,const char *_Filename,const char *_ArgList,...);
+
+
+
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnv(int _Mode,const char *_Filename,const char *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnve(int _Mode,const char *_Filename,const char *const *_ArgList,const char *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnvp(int _Mode,const char *_Filename,const char *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnvpe(int _Mode,const char *_Filename,const char *const *_ArgList,const char *const *_Env);
+# 97 "/usr/x86_64-w64-mingw32/include/process.h" 3
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexecl(const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexecle(const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexeclp(const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexeclpe(const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexecv(const wchar_t *_Filename,const wchar_t *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexecve(const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexecvp(const wchar_t *_Filename,const wchar_t *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wexecvpe(const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
+
+
+
+
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnl(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnle(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnlp(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnlpe(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnv(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnve(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnvp(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList);
+  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnvpe(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
+# 126 "/usr/x86_64-w64-mingw32/include/process.h" 3
+  intptr_t __cdecl _loaddll(char *_Filename);
+  int __cdecl _unloaddll(intptr_t _Handle);
+  int (__cdecl *__cdecl _getdllprocaddr(intptr_t _Handle,char *_ProcedureName,intptr_t _Ordinal))(void);
+# 158 "/usr/x86_64-w64-mingw32/include/process.h" 3
+  int __cdecl getpid(void) ;
+
+
+
+  intptr_t __cdecl cwait(int *_TermStat,intptr_t _ProcHandle,int _Action) ;
+
+  int __cdecl execl(const char *_Filename,const char *_ArgList,...) ;
+  int __cdecl execle(const char *_Filename,const char *_ArgList,...) ;
+  int __cdecl execlp(const char *_Filename,const char *_ArgList,...) ;
+  int __cdecl execlpe(const char *_Filename,const char *_ArgList,...) ;
+
+
+
+
+
+
+  intptr_t __cdecl spawnl(int,const char *_Filename,const char *_ArgList,...) ;
+  intptr_t __cdecl spawnle(int,const char *_Filename,const char *_ArgList,...) ;
+  intptr_t __cdecl spawnlp(int,const char *_Filename,const char *_ArgList,...) ;
+  intptr_t __cdecl spawnlpe(int,const char *_Filename,const char *_ArgList,...) ;
+
+
+
+
+
+  __attribute__ ((__dllimport__)) int __cdecl execv(const char *_Filename,char *const _ArgList[]) ;
+  __attribute__ ((__dllimport__)) int __cdecl execve(const char *_Filename,char *const _ArgList[],char *const _Env[]) ;
+  __attribute__ ((__dllimport__)) int __cdecl execvp(const char *_Filename,char *const _ArgList[]) ;
+  __attribute__ ((__dllimport__)) int __cdecl execvpe(const char *_Filename,char *const _ArgList[],char *const _Env[]) ;
+
+
+
+
+
+
+  __attribute__ ((__dllimport__)) intptr_t __cdecl spawnv(int,const char *_Filename,char *const _ArgList[]) ;
+  __attribute__ ((__dllimport__)) intptr_t __cdecl spawnve(int,const char *_Filename,char *const _ArgList[],char *const _Env[]) ;
+  __attribute__ ((__dllimport__)) intptr_t __cdecl spawnvp(int,const char *_Filename,char *const _ArgList[]) ;
+  __attribute__ ((__dllimport__)) intptr_t __cdecl spawnvpe(int,const char *_Filename,char *const _ArgList[],char *const _Env[]) ;
+# 67 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+# 1 "/usr/lib/llvm-22/lib/clang/22/include/limits.h" 1 3
+# 25 "/usr/lib/llvm-22/lib/clang/22/include/limits.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/limits.h" 1 3
+# 26 "/usr/lib/llvm-22/lib/clang/22/include/limits.h" 2 3
+# 68 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+# 1 "/usr/x86_64-w64-mingw32/include/signal.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/signal.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/pthread_signal.h" 1 3
+# 11 "/usr/x86_64-w64-mingw32/include/signal.h" 2 3
+
+
+
+
+
+
+
+  typedef int sig_atomic_t;
+# 48 "/usr/x86_64-w64-mingw32/include/signal.h" 3
+  typedef void (*__p_sig_fn_t)(int);
+# 57 "/usr/x86_64-w64-mingw32/include/signal.h" 3
+  extern void **__cdecl __pxcptinfoptrs(void);
+
+
+  __p_sig_fn_t __cdecl signal(int _SigNum,__p_sig_fn_t _Func);
+  int __cdecl raise(int _SigNum);
+# 69 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+
+# 1 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 1 3
+# 15 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 3
+#pragma pack(push,8)
+# 53 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 3
+  struct __timeb32 {
+    __time32_t time;
+    unsigned short millitm;
+    short timezone;
+    short dstflag;
+  };
+
+
+  struct timeb {
+    time_t time;
+    unsigned short millitm;
+    short timezone;
+    short dstflag;
+  };
+
+
+  struct __timeb64 {
+    __time64_t time;
+    unsigned short millitm;
+    short timezone;
+    short dstflag;
+  };
+
+
+
+  __attribute__ ((__dllimport__)) void __cdecl _ftime64(struct __timeb64 *_Time);
+  __attribute__ ((__dllimport__)) void __cdecl _ftime32(struct __timeb32 *_Time);
+# 103 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 3
+  void __cdecl ftime (struct timeb *);
+# 123 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 3
+#pragma pack(pop)
+
+# 1 "/usr/x86_64-w64-mingw32/include/sec_api/sys/timeb_s.h" 1 3
+# 10 "/usr/x86_64-w64-mingw32/include/sec_api/sys/timeb_s.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 1 3
+# 11 "/usr/x86_64-w64-mingw32/include/sec_api/sys/timeb_s.h" 2 3
+
+
+
+
+
+  __attribute__ ((__dllimport__)) errno_t __cdecl _ftime32_s(struct __timeb32 *_Time);
+  __attribute__ ((__dllimport__)) errno_t __cdecl _ftime64_s(struct __timeb64 *_Time);
+# 126 "/usr/x86_64-w64-mingw32/include/sys/timeb.h" 2 3
+# 71 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+
+# 1 "/usr/x86_64-w64-mingw32/include/pthread_compat.h" 1 3
+# 73 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+# 160 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+void * pthread_timechange_handler_np(void * dummy);
+int pthread_delay_np (const struct timespec *interval);
+int pthread_num_processors_np(void);
+int pthread_set_num_processors_np(int n);
+# 180 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+typedef long pthread_once_t;
+typedef unsigned pthread_mutexattr_t;
+typedef unsigned pthread_key_t;
+typedef void *pthread_barrierattr_t;
+typedef int pthread_condattr_t;
+typedef int pthread_rwlockattr_t;
+# 196 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+typedef uintptr_t pthread_t;
+
+typedef struct _pthread_cleanup _pthread_cleanup;
+struct _pthread_cleanup
+{
+    void (*func)(void *);
+    void *arg;
+    _pthread_cleanup *next;
+};
+# 239 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+struct sched_param {
+  int sched_priority;
+};
+
+int sched_yield(void);
+int sched_get_priority_min(int pol);
+int sched_get_priority_max(int pol);
+int sched_getscheduler(pid_t pid);
+int sched_setscheduler(pid_t pid, int pol, const struct sched_param *param);
+
+
+
+typedef struct pthread_attr_t pthread_attr_t;
+struct pthread_attr_t
+{
+    unsigned p_state;
+    void *stack;
+    size_t s_size;
+    struct sched_param param;
+};
+
+int pthread_attr_setschedparam(pthread_attr_t *attr, const struct sched_param *param);
+int pthread_attr_getschedparam(const pthread_attr_t *attr, struct sched_param *param);
+int pthread_getschedparam(pthread_t thread, int *pol, struct sched_param *param);
+int pthread_setschedparam(pthread_t thread, int pol, const struct sched_param *param);
+int pthread_attr_setschedpolicy (pthread_attr_t *attr, int pol);
+int pthread_attr_getschedpolicy (const pthread_attr_t *attr, int *pol);
+
+
+typedef intptr_t pthread_spinlock_t;
+typedef intptr_t pthread_mutex_t;
+typedef intptr_t pthread_cond_t;
+typedef intptr_t pthread_rwlock_t;
+typedef void *pthread_barrier_t;
+# 291 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+extern void (**_pthread_key_dest)(void *);
+int pthread_key_create(pthread_key_t *key, void (* dest)(void *));
+int pthread_key_delete(pthread_key_t key);
+void * pthread_getspecific(pthread_key_t key);
+int pthread_setspecific(pthread_key_t key, const void *value);
+
+pthread_t pthread_self(void);
+int pthread_once(pthread_once_t *o, void (*func)(void));
+void pthread_testcancel(void);
+int pthread_equal(pthread_t t1, pthread_t t2);
+void pthread_tls_init(void);
+void _pthread_cleanup_dest(pthread_t t);
+int pthread_get_concurrency(int *val);
+int pthread_set_concurrency(int val);
+void pthread_exit(void *res);
+void _pthread_invoke_cancel(void);
+int pthread_cancel(pthread_t t);
+int pthread_kill(pthread_t t, int sig);
+unsigned _pthread_get_state(const pthread_attr_t *attr, unsigned flag);
+int _pthread_set_state(pthread_attr_t *attr, unsigned flag, unsigned val);
+int pthread_setcancelstate(int state, int *oldstate);
+int pthread_setcanceltype(int type, int *oldtype);
+int pthread_create_wrapper(void *args);
+int pthread_create(pthread_t *th, const pthread_attr_t *attr, void *(* func)(void *), void *arg);
+int pthread_join(pthread_t t, void **res);
+int pthread_detach(pthread_t t);
+int pthread_setname_np(pthread_t thread, const char *name);
+int pthread_getname_np(pthread_t thread, char *name, size_t len);
+
+
+int pthread_rwlock_init(pthread_rwlock_t *rwlock_, const pthread_rwlockattr_t *attr);
+int pthread_rwlock_wrlock(pthread_rwlock_t *l);
+int pthread_rwlock_timedwrlock(pthread_rwlock_t *rwlock, const struct timespec *ts);
+int pthread_rwlock_rdlock(pthread_rwlock_t *l);
+int pthread_rwlock_timedrdlock(pthread_rwlock_t *l, const struct timespec *ts);
+int pthread_rwlock_unlock(pthread_rwlock_t *l);
+int pthread_rwlock_tryrdlock(pthread_rwlock_t *l);
+int pthread_rwlock_trywrlock(pthread_rwlock_t *l);
+int pthread_rwlock_destroy (pthread_rwlock_t *l);
+
+int pthread_cond_init(pthread_cond_t *cv, const pthread_condattr_t *a);
+int pthread_cond_destroy(pthread_cond_t *cv);
+int pthread_cond_signal (pthread_cond_t *cv);
+int pthread_cond_broadcast (pthread_cond_t *cv);
+int pthread_cond_wait (pthread_cond_t *cv, pthread_mutex_t *external_mutex);
+int pthread_cond_timedwait(pthread_cond_t *cv, pthread_mutex_t *external_mutex, const struct timespec *t);
+int pthread_cond_timedwait_relative_np(pthread_cond_t *cv, pthread_mutex_t *external_mutex, const struct timespec *t);
+
+int pthread_mutex_lock(pthread_mutex_t *m);
+int pthread_mutex_timedlock(pthread_mutex_t *m, const struct timespec *ts);
+int pthread_mutex_unlock(pthread_mutex_t *m);
+int pthread_mutex_trylock(pthread_mutex_t *m);
+int pthread_mutex_init(pthread_mutex_t *m, const pthread_mutexattr_t *a);
+int pthread_mutex_destroy(pthread_mutex_t *m);
+
+int pthread_barrier_destroy(pthread_barrier_t *b);
+int pthread_barrier_init(pthread_barrier_t *b, const void *attr, unsigned int count);
+int pthread_barrier_wait(pthread_barrier_t *b);
+
+int pthread_spin_init(pthread_spinlock_t *l, int pshared);
+int pthread_spin_destroy(pthread_spinlock_t *l);
+
+int pthread_spin_lock(pthread_spinlock_t *l);
+int pthread_spin_trylock(pthread_spinlock_t *l);
+int pthread_spin_unlock(pthread_spinlock_t *l);
+
+int pthread_attr_init(pthread_attr_t *attr);
+int pthread_attr_destroy(pthread_attr_t *attr);
+int pthread_attr_setdetachstate(pthread_attr_t *a, int flag);
+int pthread_attr_getdetachstate(const pthread_attr_t *a, int *flag);
+int pthread_attr_setinheritsched(pthread_attr_t *a, int flag);
+int pthread_attr_getinheritsched(const pthread_attr_t *a, int *flag);
+int pthread_attr_setscope(pthread_attr_t *a, int flag);
+int pthread_attr_getscope(const pthread_attr_t *a, int *flag);
+int pthread_attr_getstackaddr(const pthread_attr_t *attr, void **stack);
+int pthread_attr_setstackaddr(pthread_attr_t *attr, void *stack);
+int pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *size);
+int pthread_attr_setstacksize(pthread_attr_t *attr, size_t size);
+
+int pthread_mutexattr_init(pthread_mutexattr_t *a);
+int pthread_mutexattr_destroy(pthread_mutexattr_t *a);
+int pthread_mutexattr_gettype(const pthread_mutexattr_t *a, int *type);
+int pthread_mutexattr_settype(pthread_mutexattr_t *a, int type);
+int pthread_mutexattr_getpshared(const pthread_mutexattr_t *a, int *type);
+int pthread_mutexattr_setpshared(pthread_mutexattr_t * a, int type);
+int pthread_mutexattr_getprotocol(const pthread_mutexattr_t *a, int *type);
+int pthread_mutexattr_setprotocol(pthread_mutexattr_t *a, int type);
+int pthread_mutexattr_getprioceiling(const pthread_mutexattr_t *a, int * prio);
+int pthread_mutexattr_setprioceiling(pthread_mutexattr_t *a, int prio);
+int pthread_getconcurrency(void);
+int pthread_setconcurrency(int new_level);
+
+int pthread_condattr_destroy(pthread_condattr_t *a);
+int pthread_condattr_init(pthread_condattr_t *a);
+int pthread_condattr_getpshared(const pthread_condattr_t *a, int *s);
+int pthread_condattr_setpshared(pthread_condattr_t *a, int s);
+
+
+typedef int clockid_t;
+
+
+
+int pthread_condattr_getclock (const pthread_condattr_t *attr,
+       clockid_t *clock_id);
+int pthread_condattr_setclock(pthread_condattr_t *attr,
+       clockid_t clock_id);
+int __pthread_clock_nanosleep(clockid_t clock_id, int flags, const struct timespec *rqtp, struct timespec *rmtp);
+
+int pthread_barrierattr_init(void **attr);
+int pthread_barrierattr_destroy(void **attr);
+int pthread_barrierattr_setpshared(void **attr, int s);
+int pthread_barrierattr_getpshared(void **attr, int *s);
+
+
+struct _pthread_cleanup ** pthread_getclean (void);
+void * pthread_gethandle (pthread_t t);
+void * pthread_getevent ();
+
+unsigned long long _pthread_rel_time_in_ms(const struct timespec *ts);
+unsigned long long _pthread_time_in_ms(void);
+unsigned long long _pthread_time_in_ms_from_timespec(const struct timespec *ts);
+int _pthread_tryjoin (pthread_t t, void **res);
+int pthread_rwlockattr_destroy(pthread_rwlockattr_t *a);
+int pthread_rwlockattr_getpshared(pthread_rwlockattr_t *a, int *s);
+int pthread_rwlockattr_init(pthread_rwlockattr_t *a);
+int pthread_rwlockattr_setpshared(pthread_rwlockattr_t *a, int s);
+# 428 "/usr/x86_64-w64-mingw32/include/pthread.h" 3
+# 1 "/usr/x86_64-w64-mingw32/include/pthread_unistd.h" 1 3
+# 429 "/usr/x86_64-w64-mingw32/include/pthread.h" 2 3
+# 13 "/tmp/mega-install13/port/src/plat_fcache.c" 2
 # 1 "/usr/lib/llvm-22/lib/clang/22/include/stdint.h" 1 3
 # 56 "/usr/lib/llvm-22/lib/clang/22/include/stdint.h" 3
 # 1 "/usr/x86_64-w64-mingw32/include/stdint.h" 1 3
@@ -1264,8 +1774,6 @@ double Port_pow(double, double);
 # 1 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 1 3
 # 103 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 3
 # 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_wchar_t.h" 1 3
-# 24 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_wchar_t.h" 3
-typedef unsigned short wchar_t;
 # 104 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 2 3
 # 135 "/usr/lib/llvm-22/lib/clang/22/include/stddef.h" 3
 # 1 "/usr/lib/llvm-22/lib/clang/22/include/__stddef_wint_t.h" 1 3
@@ -1309,7 +1817,7 @@ __extension__ typedef unsigned long long uint_fast64_t;
 __extension__ typedef long long intmax_t;
 __extension__ typedef unsigned long long uintmax_t;
 # 57 "/usr/lib/llvm-22/lib/clang/22/include/stdint.h" 2 3
-# 13 "/src/port/src/plat_fcache.c" 2
+# 14 "/tmp/mega-install13/port/src/plat_fcache.c" 2
 # 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
 
 
@@ -1335,27 +1843,7 @@ __extension__ typedef unsigned long long uintmax_t;
     char *_tmpfname;
   };
   typedef struct _iobuf FILE;
-# 78 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
-# 1 "/usr/x86_64-w64-mingw32/include/_mingw_off_t.h" 1 3
-
-
-
-
-  typedef long _off_t;
-
-  typedef long off32_t;
-
-
-
-
-
-  __extension__ typedef long long _off64_t;
-
-  __extension__ typedef long long off64_t;
-# 26 "/usr/x86_64-w64-mingw32/include/_mingw_off_t.h" 3
-typedef off32_t off_t;
-# 79 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
-
+# 80 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
 __attribute__ ((__dllimport__)) FILE *__cdecl __acrt_iob_func(unsigned index);
 
 
@@ -1976,32 +2464,7 @@ int __cdecl __mingw_str_wide_utf8 (const wchar_t * const wptr, char **mbptr, siz
 int __cdecl __mingw_str_utf8_wide (const char *const mbptr, wchar_t ** wptr, size_t * buflen);
 # 1537 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
 void __cdecl __mingw_str_free(void *ptr);
-
-
-
-
-
-
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnl(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnle(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnlp(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnlpe(int _Mode,const wchar_t *_Filename,const wchar_t *_ArgList,...);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnv(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnve(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnvp(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _wspawnvpe(int _Mode,const wchar_t *_Filename,const wchar_t *const *_ArgList,const wchar_t *const *_Env);
-# 1568 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnv(int _Mode,const char *_Filename,const char *const *_ArgList);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnve(int _Mode,const char *_Filename,const char *const *_ArgList,const char *const *_Env);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnvp(int _Mode,const char *_Filename,const char *const *_ArgList);
-  __attribute__ ((__dllimport__)) intptr_t __cdecl _spawnvpe(int _Mode,const char *_Filename,const char *const *_ArgList,const char *const *_Env);
-
-
-
-
-
-
-
+# 1579 "/usr/x86_64-w64-mingw32/include/stdio.h" 3
 #pragma pack(pop)
 
 # 1 "/usr/x86_64-w64-mingw32/include/sec_api/stdio_s.h" 1 3
@@ -2184,7 +2647,8 @@ void __cdecl __mingw_str_free(void *ptr);
 
   __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
 # 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
-# 14 "/src/port/src/plat_fcache.c" 2
+# 15 "/tmp/mega-install13/port/src/plat_fcache.c" 2
+
 # 1 "/usr/x86_64-w64-mingw32/include/string.h" 1 3
 # 45 "/usr/x86_64-w64-mingw32/include/string.h" 3
   __attribute__ ((__dllimport__)) void *__cdecl _memccpy(void *_Dst,const void *_Src,int _Val,size_t _MaxCount);
@@ -2402,15 +2866,64 @@ void __cdecl __mingw_str_free(void *ptr);
     return _src ? wcsnlen(_src, _count) : 0;
   }
 # 191 "/usr/x86_64-w64-mingw32/include/string.h" 2 3
-# 15 "/src/port/src/plat_fcache.c" 2
+# 17 "/tmp/mega-install13/port/src/plat_fcache.c" 2
 extern void Port_StateTouch(void *p, unsigned long n);
 
 extern const char *Port_FileRoot(void);
 
-enum { SLOTS = 32 };
+enum { SLOTS = 256 };
 static struct { char rel[128]; FILE *fp; long size; unsigned long used; } sSlot[SLOTS];
 static unsigned long sClock;
 static volatile int sLock;
+
+static pthread_once_t sMapProfileOnce = 0;
+static const char *sMapProfileRoot;
+static const char *sMapProfile;
+
+static void map_profile_init(void) {
+    extern int Port_Setting(const char *, int);
+    static const char *profiles[] = {"base", "1x", "2x", "4x"};
+    const char *root = getenv("BT3_MAP_PROFILES");
+    if (root != ((void*)0) && *root != '\0') {
+        int selected = Port_Setting("map_scale_profile", 0);
+        sMapProfileRoot = root;
+        if (selected < 0 || selected >= (int)(sizeof(profiles) / sizeof(profiles[0]))) selected = 0;
+        sMapProfile = profiles[selected];
+    }
+}
+
+int Port_MapProfilesAvailable(void) {
+    pthread_once(&sMapProfileOnce, map_profile_init);
+    return sMapProfileRoot != ((void*)0);
+}
+
+const char *Port_MapProfileActive(void) {
+    Port_MapProfilesAvailable();
+    return sMapProfile;
+}
+
+static FILE *map_profile_open(const char *rel, const char *stage, char *path, size_t n) {
+    const char *leaf;
+    int id, length = 0, written;
+
+    if (!Port_MapProfilesAvailable() || sMapProfile == ((void*)0)) return ((void*)0);
+    if (stage != ((void*)0)) {
+        if (strcmp(sMapProfile, "base") == 0) return ((void*)0);
+        leaf = strrchr(stage, '/');
+        leaf = leaf == ((void*)0) ? stage : leaf + 1;
+        const char *backslash = strrchr(leaf, '\\');
+        if (backslash != ((void*)0)) leaf = backslash + 1;
+        written = snprintf(path, n, "%s/%s/stages/%s", sMapProfileRoot, sMapProfile, leaf);
+    } else {
+        if (strncmp(rel, "pak3us1/", 8) != 0 && strncmp(rel, "pzs3us1/", 8) != 0) return ((void*)0);
+        leaf = rel + 8;
+        if (strlen(leaf) != 9 || sscanf(leaf, "%5d.bin%n", &id, &length) != 1 || length != 9) return ((void*)0);
+        if (!((id >= 1141 && id <= 1175) || (id >= 1180 && id <= 1182) ||
+              (id >= 1203 && id <= 1237) || (id >= 1242 && id <= 1244))) return ((void*)0);
+        written = snprintf(path, n, "%s/%s/mods/pak3us1/%s", sMapProfileRoot, sMapProfile, leaf);
+    }
+    return written >= 0 && (size_t)written < n ? fopen(path, "rb") : ((void*)0);
+}
 
 
 
@@ -2420,27 +2933,61 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
     extern int PortStages_Alias(const char *rel, char *out, unsigned n);
     extern int PortSongs_Alias(const char *rel, char *out, unsigned n);
     char target[256];
-    FILE *fp = ((void *)0);
+    int external_stage = PortStages_Alias(rel, target, (unsigned)sizeof(target));
+    FILE *fp = map_profile_open(rel, external_stage ? target : ((void*)0), path, n);
+    if (fp != ((void*)0)) return fp;
 
 
 
-    if (PortStages_Alias(rel, target, (unsigned)sizeof(target)) || PortSongs_Alias(rel, target, (unsigned)sizeof(target))) {
+    if (external_stage || PortSongs_Alias(rel, target, (unsigned)sizeof(target))) {
         snprintf(path, n, "%s", target);
         fp = fopen(path, "rb");
-        if (fp == ((void *)0)) {
+        if (fp == ((void*)0)) {
             snprintf(path, n, "%s/%s", Port_FileRoot(), target);
             fp = fopen(path, "rb");
         }
     }
-    if (fp == ((void *)0)) {
+    if (fp == ((void*)0)) {
         snprintf(path, n, "%s/mods/%s", Port_FileRoot(), rel);
         fp = fopen(path, "rb");
     }
-    if (fp == ((void *)0)) {
+    if (fp == ((void*)0)) {
         snprintf(path, n, "%s/%s", Port_FileRoot(), rel);
         fp = fopen(path, "rb");
     }
+    if (fp == ((void*)0) && strncmp(rel, "pak3us4/", 8) == 0) {
+        snprintf(path, n, "%s/dlc/%s", Port_FileRoot(), rel + 8);
+        fp = fopen(path, "rb");
+    }
+    if (fp == ((void*)0) && strncmp(rel, "dlc/", 4) == 0) {
+        snprintf(path, n, "%s/pak3us4/%s", Port_FileRoot(), rel + 4);
+        fp = fopen(path, "rb");
+    }
     return fp;
+}
+
+/* Called with sLock held. Only the file cache owns these streams. Game
+   handles retain the relative path and offset and reopen on the next read. */
+static int discard_idle_files(unsigned long recent, int *kept) {
+    int closed=0, live=0;
+    for(int i=0;i<SLOTS;i++){
+        if(!sSlot[i].fp)continue;
+        if(sClock-sSlot[i].used < recent){live++;continue;}
+        fclose(sSlot[i].fp);
+        sSlot[i].fp=0;
+        closed++;
+    }
+    if(kept)*kept=live;
+    return closed;
+}
+
+void Port_FileCacheBattleEnd(void){
+    int kept,closed;
+    while(__sync_lock_test_and_set(&sLock,1)){}
+    closed=discard_idle_files(32,&kept);
+    __sync_lock_release(&sLock);
+    if(getenv("BT3_HEAPCHK"))
+        fprintf((__acrt_iob_func(2)),"bt3: file cache battle exit closed=%d kept=%d\n",closed,kept);
 }
 
 static int slot_of(const char *rel) {
@@ -2449,18 +2996,20 @@ static int slot_of(const char *rel) {
     FILE *fp;
 
     for (i = 0; i < SLOTS; i++) {
-        if (sSlot[i].fp != ((void *)0) && strcmp(sSlot[i].rel, rel) == 0) {
+        if (sSlot[i].fp != ((void*)0) && strcmp(sSlot[i].rel, rel) == 0) {
             sSlot[i].used = ++sClock;
             return i;
         }
     }
     fp = Port_FileOpenHost(rel, path, sizeof(path));
-    if (fp == ((void *)0)) {
+    if(!fp && (*_errno())==24 && discard_idle_files(0,0))
+        fp = Port_FileOpenHost(rel, path, sizeof(path));
+    if (fp == ((void*)0)) {
         fprintf((__acrt_iob_func(2)), "bt3: file not found: %s\n", path);
         return -1;
     }
     for (i = 0; i < SLOTS; i++) {
-        if (sSlot[i].fp == ((void *)0)) {
+        if (sSlot[i].fp == ((void*)0)) {
             old = i;
             break;
         }
@@ -2468,7 +3017,7 @@ static int slot_of(const char *rel) {
             old = i;
         }
     }
-    if (sSlot[old].fp != ((void *)0)) {
+    if (sSlot[old].fp != ((void*)0)) {
         fclose(sSlot[old].fp);
     }
     snprintf(sSlot[old].rel, sizeof(sSlot[old].rel), "%s", rel);

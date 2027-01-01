@@ -397,3 +397,23 @@ void Fade_DrawScreen(void) {
 void Fade_DrawSlot2(void) {
     FadeSlot_Draw(&gFade[2]);
 }
+static u64 timeXY(int x,int y){
+ return ((u64)(1792+x)<<4)|((u64)(1824+y)<<20);
+}
+void TimeTint(int form,int age,int ki){
+ int hit=form==428,flash=age<5?5-age:0;
+ int pulse=(!hit&&ki<18000)?(age%6<3?age%6:6-age%6)*4:0;
+ u64 * __ptr32 __uptr p=Dma_BeginDirect();
+ Gfx_PutDefaultEnv(&p);
+ u64 * __ptr32 __uptr tag=p;p+=2;
+ do{*p++=(0x30000);*p++=(0x47);}while(0);
+ do{*p++=(0xe0ULL|(0x31ULL<<24)|(1ULL<<32));*p++=(0x4e);}while(0);
+ do{*p++=(0x46);*p++=(0);}while(0);
+ do{*p++=((u64)(hit?0x922614:0x246799)|((u64)((hit?39:30)+pulse)<<24)|(0x3F800000ULL<<32));*p++=(1);}while(0);
+ do{*p++=(timeXY(0,0));*p++=(5);}while(0);do{*p++=(timeXY(512,448));*p++=(5);}while(0);
+ if(flash){
+  do{*p++=(0x46);*p++=(0);}while(0);do{*p++=((u64)(hit?0xffe5cc:0xdbfaff)|((u64)(flash*7)<<24)|(0x3F800000ULL<<32));*p++=(1);}while(0);do{*p++=(timeXY(0,0));*p++=(5);}while(0);do{*p++=(timeXY(512,448));*p++=(5);}while(0);
+ }
+ tag[0]=(u64)((p-tag-2)/2)|0x8000ULL|(1ULL<<60);tag[1]=14;
+ Dma_EndDirect(p);
+}

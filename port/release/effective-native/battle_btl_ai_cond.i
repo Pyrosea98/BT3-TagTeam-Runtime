@@ -1,4 +1,4 @@
-# 1 "/src/src/battle/btl_ai_cond.c"
+# 1 "/tmp/mega-install13/src/battle/btl_ai_cond.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/src/src/battle/btl_ai_cond.c" 2
+# 1 "/tmp/mega-install13/src/battle/btl_ai_cond.c" 2
 # 1 "include/common.h" 1
 
 
@@ -47,7 +47,7 @@ typedef float f32;
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 2 "/src/src/battle/btl_ai_cond.c" 2
+# 2 "/tmp/mega-install13/src/battle/btl_ai_cond.c" 2
 
 
 
@@ -360,7 +360,7 @@ extern s32 BtlSide_IsPoweredUp(s32 objId);
 s32 BtlAiCond_GuardRoll(BtlAiWork *ai);
 void BtlAi_ScaleByGauge(BtlAiWork *ai, s32 *lo, s32 *hi);
 f32 BtlAi_GetLowGaugeFactor(BtlAiWork *ai);
-# 14 "/src/src/battle/btl_ai_cond.c" 2
+# 14 "/tmp/mega-install13/src/battle/btl_ai_cond.c" 2
 # 1 "include/battle/btl_ai_think.h" 1
 
 
@@ -610,7 +610,7 @@ void AiThink_Think(AiThWork *ai);
 void AiThink_BindData(s32 owned);
 void AiThink_ReadKit(AiThWork *ai);
 void AiThink_ResetSide(s32 side, s32 owned);
-# 15 "/src/src/battle/btl_ai_cond.c" 2
+# 15 "/tmp/mega-install13/src/battle/btl_ai_cond.c" 2
 # 1 "include/sys/common.h" 1
 
 
@@ -631,7 +631,7 @@ extern CommonRes * __ptr32 __uptr gCommonRes;
 void Common_LoadBoot(void);
 void Common_Reload(void);
 void Common_Init(void);
-# 16 "/src/src/battle/btl_ai_cond.c" 2
+# 16 "/tmp/mega-install13/src/battle/btl_ai_cond.c" 2
 # 1 "include/sys/heap.h" 1
 
 
@@ -658,8 +658,8 @@ typedef struct HeapBlock {
 void Heap_Init(void);
 void *Heap_Alloc(s32 size, u32 align, s32 fromTail, s32 heap);
 void Heap_Free(void *ptr);
-# 17 "/src/src/battle/btl_ai_cond.c" 2
-# 30 "/src/src/battle/btl_ai_cond.c"
+# 17 "/tmp/mega-install13/src/battle/btl_ai_cond.c" 2
+# 30 "/tmp/mega-install13/src/battle/btl_ai_cond.c"
                                                                  ;
                                                                  ;
                                                                  ;
@@ -823,6 +823,7 @@ s32 BtlAiCond_GuardRoll(BtlAiWork *ai) {
     BtlAiStatus * __ptr32 __uptr st = &ai->status;
     s8 cls = gBtlAi->data->act->actClass[BtlCharApi_GetUnk974((gPortTarget[ai->objId]))];
     s32 roll = Rand_Range(100);
+    s32 failRate;
 
     if (!((u32)(cls - 1) < 7) && cls != 0x16 && cls != 0x17) {
         return 0;
@@ -830,7 +831,8 @@ s32 BtlAiCond_GuardRoll(BtlAiWork *ai) {
     if (st->flags & 0x1000000) {
         return 0;
     }
-    if (roll < 25) {
+    failRate = (ai->level >= 29) ? 5 : ((ai->level >= 21) ? 12 : 25);
+    if (roll < failRate) {
         return 0;
     }
     st->react &= ~0x10000;
@@ -1323,7 +1325,7 @@ s32 BtlAi_GetQuadRate(BtlAiWork *ai, u32 kind, s32 off, s8 *base_lo, s8 *base_hi
     }
     return BtlAi_ScaleByLevel(ai->level, lo, hi);
 }
-# 725 "/src/src/battle/btl_ai_cond.c"
+# 727 "/tmp/mega-install13/src/battle/btl_ai_cond.c"
 extern s32 D_002EDA70[];
 extern AiThCondFunc D_002C4768[];
 extern u8 D_002EDC70[];
@@ -1371,7 +1373,7 @@ extern s32 BtlSide_IsPoweredUp(s32 objId);
 
 s32 AiThink_TestMove(AiThWork *ai);
 s32 AiThink_TestSkill(AiThWork *ai);
-# 788 "/src/src/battle/btl_ai_cond.c"
+# 790 "/tmp/mega-install13/src/battle/btl_ai_cond.c"
 s32 AiThink_GetSubRate(AiThWork *ai, s32 col, s8 *base_lo, s8 *base_hi) {
     s32 lo;
     s32 hi;
@@ -1760,7 +1762,7 @@ s32 AiThink_TestMove(AiThWork *ai) {
     }
     return 1;
 }
-# 1185 "/src/src/battle/btl_ai_cond.c"
+# 1187 "/tmp/mega-install13/src/battle/btl_ai_cond.c"
 s32 AiThink_TestSkill(AiThWork *ai) {
     s32 list[4];
     s32 gauge;

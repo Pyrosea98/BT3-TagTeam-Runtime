@@ -1,4 +1,4 @@
-# 1 "/tmp/bulma-ref/src/battle/view_a_d.c"
+# 1 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 1 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/common.h" 1
 
 
@@ -47,7 +47,7 @@ typedef float f32;
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 2 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 2 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/battle/view_a.h" 1
 
 
@@ -452,7 +452,7 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
                    ChrGridCell *custom);
 void StgGrid_ApplyUnlocks(s32 *count, s32 *ids);
 void BgmList_ApplyUnlocks(s32 *count, s32 *ids);
-# 3 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 3 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/battle/orbit_cam.h" 1
 
 
@@ -648,7 +648,7 @@ f32 OrbitCam_GetPitchLimit(void);
 void OrbitCam_ClearAngles(void);
 void OrbitCam_SetPadLocked(s32 locked);
 void OrbitCam_SetFloorClamp(s32 clamp);
-# 4 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 4 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/sys/common.h" 1
 
 
@@ -669,7 +669,7 @@ extern CommonRes * __ptr32 __uptr gCommonRes;
 void Common_LoadBoot(void);
 void Common_Reload(void);
 void Common_Init(void);
-# 5 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 5 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/sys/fade.h" 1
 
 
@@ -741,7 +741,7 @@ void Fade_Start(s32 idx, s32 dir, f32 seconds);
 void Fade_UpdateAll(void);
 void Fade_DrawScreen(void);
 void Fade_DrawSlot2(void);
-# 6 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 6 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/sys/file.h" 1
 
 
@@ -843,7 +843,7 @@ void *File_LoadSync(s32 id, void *buf, s32 unused);
 s32 File_GetSize(s32 id);
 ADXF File_OpenById(s32 id);
 void File_StartAdxById(ADXT_HN adxt, s32 id);
-# 7 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 7 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/sys/heap.h" 1
 
 
@@ -870,7 +870,7 @@ typedef struct HeapBlock {
 void Heap_Init(void);
 void *Heap_Alloc(s32 size, u32 align, s32 fromTail, s32 heap);
 void Heap_Free(void *ptr);
-# 8 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 8 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 
 # 1 "port/include/plat_beta8.h" 1
 
@@ -908,6 +908,8 @@ int Port_Beta8PatchFormParam(int chara, void *param);
 int Port_Beta8FormTarget(int source, int target);
 int Port_Beta8FormSlotTarget(int source, int slot, int target);
 int Port_Beta8FusionResult(int source, int scost, int partner, int pcost, int result);
+int Port_Beta8FusionStockId(int chara);
+int Port_Beta8FusionPartnerAlias(int stock);
 int Port_Beta8AppendSelectForms(int chara,int *forms,int count,int capacity);
 void Port_Beta8PatchPowerText(void *section);
 void Port_Beta8ApplyMemberStats(void *rows,int count);
@@ -931,7 +933,7 @@ int Port_Beta8TransformCostume(int,int,int);
 const char *Port_Beta8DragonName(int);
 void Port_Beta8PatchDragonNames(void*);
 int Port_Beta8ExtraFormField(int,int,int,int);
-# 10 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 10 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "include/sys/pad.h" 1
 
 
@@ -1012,20 +1014,141 @@ void Pad_Reset(s32 pad);
 s32 Pad_IsDigitalOnly(s32 pad);
 s32 Pad_TestMask(s32 pad, u32 bits, u32 mask);
 f32 Pad_StickToFloat(u8 raw, s32 deadzone);
-# 11 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 11 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "port/include/mod_select.h" 1
-# 14 "port/include/mod_select.h"
+
+
+
+# 1 "port/include/ms_sagas.h" 1
+
+
+# 1 "port/include/roster_era_order.h" 1
+
+
+
+
+
+static int RosterEraKey(int id){static const int rows[][2]={
+
+{11,0},{68,1},{66,2},{356,3},{189,4},{157,5},{152,6},{333,7},{69,8},{150,9},{70,10},{156,11},{148,12},{151,13},{155,14},{154,15},{279,16},{280,17},{187,18},
+{661,19},{662,20},{663,21},{664,22},{665,23},{666,24},{667,25},{668,26},{670,27},{671,28},{672,29},
+
+{0,100},{13,101},{22,102},{25,103},{26,104},{27,105},{28,106},{301,107},{208,108},{77,109},{79,110},{80,111},{29,112},{345,113},
+
+{73,150},{612,151},{75,152},{190,153},{195,154},{197,155},{71,156},{393,157},
+
+{118,200},{338,201},{120,202},{242,203},{192,204},{121,205},{198,206},{251,207},{325,208},{209,209},{123,210},{203,211},{204,212},
+
+{1,300},{12,301},{167,302},{409,303},{24,304},{82,305},{376,306},{84,307},{85,308},{98,309},{99,310},{86,311},{87,312},{88,313},{89,314},{90,315},{91,316},{96,317},{97,318},
+
+{126,400},{125,401},{206,402},{207,403},{128,404},{263,405},
+
+{3,500},{14,501},{23,502},{159,503},{618,504},{39,505},{41,506},{31,507},{100,508},{101,509},{102,510},{103,511},{104,512},{105,513},{109,514},
+
+{20,600},{408,601},{129,602},{252,603},{253,604},{131,605},{571,606},{267,607},{135,608},{134,609},{265,610},{254,611},
+
+{34,800},{620,801},{434,802},{17,803},{44,804},{46,805},{48,806},{55,807},{56,808},{392,809},{58,810},{337,811},{320,812},{270,813},{184,814},{656,815},{335,816},{210,817},{375,818},{212,819},{205,820},{262,821},{111,822},{112,823},{114,824},{115,825},{116,826},{117,827},{51,828},
+
+{61,900},{137,901},{110,902},{62,903},{383,904},{179,905},{576,906},{277,907},{153,908},{323,909},{324,910},
+
+{181,1000},{586,1001},{578,1002},{579,1003},{580,1004},
+
+{7,1200},{122,1201},{72,1202},{81,1203},{74,1204},{186,1205},{412,1206},{64,1207},{319,1208},{257,1209},{183,1210},{300,1211},{264,1212},{258,1213},{269,1214},{255,1215},{272,1216},{140,1217},{321,1218},{322,1219},{144,1220},{145,1221},{76,1222},{261,1223},{275,1224},{276,1225},{213,1226},{146,1227},
+
+{418,2000},{423,2001},{57,2002},{60,2003},{429,2004},{528,2005},
+
+{435,2050},{524,2051},{525,2052},{526,2053},{529,2054},
+
+{600,2100},{601,2101},{428,2102},{351,2103},{535,2104},{540,2105},{541,2106},
+
+{533,2150},
+
+{445,2200},{426,2201},{359,2202},{447,2203},
+
+{607,2250},
+
+{164,2300},{602,2301},{605,2302},{367,2303},{369,2304},{371,2305},{542,2306},{543,2307},{422,2308},{523,2309},{527,2310},{427,2311},{373,2312},{544,2313},
+
+{379,2400},{449,2401},
+
+{389,2450},{545,2451},{546,2452},{599,2453},{610,2454},{394,2455},
+
+{440,2500},{444,2501},{547,2502},{548,2503},{410,2504},
+
+{161,2600},{170,2601},{177,2602},{260,2603},{256,2604},{259,2605},{271,2606},{185,2607},{278,2608},
+
+{178,2700},{268,2701},{273,2702},{385,2703},{415,2704},{395,2705},{194,2706},{641,2710},{647,2711},{653,2712},{674,2713},{677,2714},{274,2707},{291,2708},
+
+{215,2800},{214,2801},{224,2802},{234,2803},{616,2804},{247,2805},
+
+{451,3000},{457,3001},{462,3002},{463,3003},{465,3004},{469,3005},{482,3006},{484,3007},{486,3008},
+
+{467,3100},{470,3101},{478,3102},{481,3103},
+
+{474,3200},{516,3201},{519,3202},
+
+{489,3300},{490,3301},{491,3302},
+
+{492,3400},{495,3401},{497,3402},
+
+{499,3500},{503,3501},{504,3502},{506,3503},
+
+{510,3600},
+
+{512,3700},{513,3701},
+
+{522,3800}
+};unsigned i;for(i=0;i<sizeof(rows)/sizeof(rows[0]);i++)if(rows[i][0]==id)return rows[i][1];return 9000+id;}
+# 4 "port/include/ms_sagas.h" 2
+enum { SG_ALL,SG_DB,SG_SAIYAN,SG_NAMEK,SG_CELL,SG_BUU,SG_FILM,SG_GT,
+       SG_SUPER,SG_DAIMA,SG_AF,SG_HEROES,SG_WHATIF,SG_MV,SG_OTHER,SG_COUNT };
+static int sg_group(int cid){
+ int key=RosterEraKey(cid==285?255:cid);
+ if(cid==194||(cid>=641&&cid<=657)||(cid>=674&&cid<=679))return SG_AF;
+ if(cid>=658&&cid<=660)return SG_GT;
+ if(key<100)return SG_DB;
+ if(key<200)return SG_SAIYAN;
+ if(key<300)return SG_FILM;
+ if(key<400)return SG_NAMEK;
+ if(key<500)return SG_FILM;
+ if(key<600)return SG_CELL;
+ if(key<800)return SG_FILM;
+ if(key<900)return SG_BUU;
+ if(key<1200)return SG_FILM;
+ if(key<2000)return SG_GT;
+ if(key<2100||(key>=2400&&key<2450)||(key>=2500&&key<2600))return SG_FILM;
+ if(key<2600)return SG_SUPER;
+ if(key<2700)return SG_DAIMA;
+ if(key<2800)return SG_HEROES;
+ if(key<3000)return SG_WHATIF;
+ return key<3900?SG_MV:SG_OTHER;
+}
+static int sg_in(int cid,int group){
+ return cid>=0 && (!group || sg_group(cid)==group || (group==SG_AF && cid==17));
+}
+static int sg_step(const int *counts,int group,int dir){
+ int n;
+ for(n=0;n<SG_COUNT;n++){
+  group=(group+dir+SG_COUNT)%SG_COUNT;
+  if(counts[group])return group;
+ }
+ return SG_ALL;
+}
+# 5 "port/include/mod_select.h" 2
+# 16 "port/include/mod_select.h"
 typedef struct MsPick {int chara,costume,team,pad;int items[8];} MsPick;
 int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
- int disabled[302],formDisabled[7];
- int roster[302];
- int forms[7];
+ int disabled[512],formDisabled[10];
+ int roster[512];
+ int forms[10];
  MsPick pick[16];
  int human_team[4],result_team,player_count;
  int team_count;
  int potara_available, potara_red, potara_bars, potara_draft;
+ int saga,sagaMenu,sagaFocus,sagaCount[SG_COUNT];
+ int dummy[16];
 } MsView;
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);
@@ -1085,7 +1208,7 @@ static int MS_Valid(const MsView *s){
   if(s->team_count>2&&((i<s->a?s->pick[i].team!=0:s->pick[i].team==0)||(i&&s->pick[i].team<s->pick[i-1].team)))return 0;
   if(s->pick[i].team<0||s->pick[i].team>=(s->team_count>2?s->team_count:s->mode==2?s->total:2))return 0;
   seen|=1u<<s->pick[i].team;
-  if(s->pick[i].chara<0||s->pick[i].chara>=330||s->pick[i].costume<0||s->pick[i].costume>7||s->pick[i].team!=MS_Side(s,i)||s->pick[i].pad < -1||s->pick[i].pad>3)return 0;
+  if(s->pick[i].chara<0||s->pick[i].chara>=1024||s->pick[i].costume<0||s->pick[i].costume>7||s->pick[i].team!=MS_Side(s,i)||s->pick[i].pad < -1||s->pick[i].pad>3)return 0;
   for(j=0;j<i;j++)if(s->pick[i].pad>=0&&s->pick[i].pad==s->pick[j].pad)return 0;
  }
  if(s->team_count>2&&seen!=((1u<<s->team_count)-1u))return 0;
@@ -1095,12 +1218,12 @@ static int MS_Valid(const MsView *s){
 static int MS_TournamentValid(const MsView *s){
  int i,j;if(!s||s->mode!=4||s->total<1||s->total>5||s->a!=s->total)return 0;
  for(i=0;i<s->total;i++){
-  const MsPick*p=&s->pick[i];if(p->chara<0||p->chara>=330||p->costume<0||p->costume>7||p->team!=0||p->pad< -1||p->pad>3)return 0;
+  const MsPick*p=&s->pick[i];if(p->chara<0||p->chara>=1024||p->costume<0||p->costume>7||p->team!=0||p->pad< -1||p->pad>3)return 0;
   for(j=0;j<i;j++)if(p->pad>=0&&s->pick[j].pad==p->pad)return 0;
  }return 1;
 }
 static int MS_Move(int cursor,int delta,int count){if(count<1)return 0;return (cursor+delta%count+count)%count;}
-# 12 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 12 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "port/include/mod_preview_frame.h" 1
 
 
@@ -1130,7 +1253,8 @@ static int MPF_ChildBounds(float *box,float head,float left,float right){
  float foot=left>right?left:right,h=foot-head,top,bottom;
  if(!(h>0x800000p-24f&&h<50&&head>-100000&&foot<100000))return 0;
  top=head-h*0xccccccp-24f;bottom=foot+h*0xa3d70ap-26f;
- if(box[1]<top)box[1]=top;if(box[4]>bottom)box[4]=bottom;
+ if(box[1]<top)box[1]=top;
+ if(box[4]>bottom)box[4]=bottom;
  return box[4]>box[1];
 }
 static float MPF_Abs(float x){return x<0?-x:x;}
@@ -1146,7 +1270,7 @@ static float MPF_GroundLift(float left,float right,float top,float bottom){
  if(!(foot>=top-h*0xccccccp-27f&&foot<=bottom+h*0xccccccp-27f)||foot<=0x800000p-24f)return 0;
  return -foot-0xccccccp-28f;
 }
-# 13 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 13 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "port/include/plat_stages.h" 1
 # 13 "port/include/plat_stages.h"
 void PortStages_Init(void);
@@ -1168,14 +1292,14 @@ int PortStages_Find(const char *name);
 extern char gPortStageNames[128][64];
 extern int gPortExtraStageCount;
 extern int gPortExtraStages[128];
-# 14 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 14 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 # 1 "port/include/tag_tournament_theme.h" 1
 
 
 
 static int TT_ThemeStage(int type,int other){switch(type){case 0:return 4;case 1:return 40;case 2:return 6;case 3:return other>=0?other:7;case 4:return 19;default:return 4;}}
 static int TT_ThemeMusic(int type){switch(type){case 0:return 0x10B29;case 1:case 3:return 0x10B18;case 2:return 0x10B24;default:return 0x10B1B;}}
-# 15 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 15 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 static int sChrViewFitPending,sChrViewFitChara;
 static int sChrViewDynamic;
 static int sChrViewTournament;
@@ -1192,7 +1316,7 @@ extern void BtlRes_FreeSingle(void *);
 extern void Port_StageSurfacePreviewInit(s32 size);
 extern void Port_StageSurfacePreviewDraw(void);
 extern void Port_StageSurfacePreviewTerm(void);
-# 42 "/tmp/bulma-ref/src/battle/view_a_d.c"
+# 42 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c"
 extern void *memset(void *dst, s32 c, u32 n);
 
 
@@ -1259,6 +1383,7 @@ extern void *File_Request3(s32 id, void *buf, s32 unused) __asm__("File_Request"
 
 
 ChrView * __ptr32 __uptr gChrView = 0;
+static int mannequin,manFrame;
 
 
 
@@ -1400,13 +1525,22 @@ s32 ChrView_StepLoad(ChrViewJob *job) {
 
 
             &job->slot->file, file);
+
+
+
+        if(mannequin&&sChrViewDynamic){
+            ChrViewFile * __ptr32 __uptr motion=&job->slot->file[1];
+            motion->id=0x598;motion->size=File_GetSize(motion->id);
+            motion->buf=File_Request3(motion->id,0,0);
+        }
+
         job->state++;
         break;
     case 2:
         if (File_UpdateRequests() == 0) {
             return 0;
         }
-        job->slot->obj = BtlObj_Create(3, &job->slot->file, 1);
+        job->slot->obj = BtlObj_Create(mannequin?0:3, &job->slot->file, 1);
         job->obj = BtlObj_Get(job->slot->obj);
 
 
@@ -1518,6 +1652,7 @@ s32 ChrView_CancelLoad(void) {
 
 
 s32 ChrView_Hide(void) {
+    mannequin=0;
     ChrViewSlot * __ptr32 __uptr slot = ChrView_GetCur();
 
     gChrView->stageOn = 0;
@@ -1536,8 +1671,38 @@ s32 ChrView_Hide(void) {
 }
 
 
-s32 ChrView_Show(s32 chara, s32 costume, s32 damaged) {
+static s32 manShow(s32,s32,s32,int);
+int Port_ViewerMannequin(void *obj){
+ return mannequin&&gChrView&&gChrView->cur&&BtlObj_Get(gChrView->cur->obj)==obj;
+}
+static void manPose(void){
+ extern void BtlObjAnim_PlayAuto(u8 *, int, int);
+ extern int BtlObj_HasWork(u8*);
+ static const int times[]={0,66,82,151,197,219,241,265,314,336,358,380};
+ static const int clips[]={0,0x34,0x35,0,55,56,57,0,403,404,405,0};
+ int i;
+ if(!mannequin||!gChrView->cur||ChrView_IsLoading()||!gChrView->cur->file[1].buf)return;
+ if(!BtlObj_HasWork(BtlObj_Get(gChrView->cur->obj)))return;
+ for(i=0;i<12;i++)if(manFrame==times[i]){
+  ({ __auto_type __r2l4 = (clips[i]); __auto_type __r2l5 = (BtlObj_Get(gChrView->cur->obj)); BtlObjAnim_PlayAuto(__r2l5, __r2l4, 2); });
+ }
+ manFrame=(manFrame+1)%441;
+}
+void Port_ChrViewRandomStage(void){
+    if(ChrView_IsLoading())return;
+    if(ChrView_GetCur())ChrView_Hide();
+    ChrView_SetupCamera(0);
+    manShow(0,0,0,1);manFrame=0;
+    gChrView->stageOn=1;
+    gChrView->visible=1;
+    StgAmb_Init();
+}
+
+
+
+static s32 manShow(s32 chara,s32 costume,s32 damaged,int dummy) {
     ChrViewJob * __ptr32 __uptr job;
+    mannequin=dummy;
 
     if (ChrView_IsLoading() == 1) {
         ChrView_CancelLoad();
@@ -1551,6 +1716,7 @@ s32 ChrView_Show(s32 chara, s32 costume, s32 damaged) {
     Job_Push((Job * __ptr32 __uptr )job);
     return 1;
 }
+s32 ChrView_Show(s32 chara,s32 costume,s32 damaged){return manShow(chara,costume,damaged,0);}
 
 
 static f32 ChrView_FootBottom(u8 *obj,u8 *part,s32 node,f32 bodyHeight){
@@ -1579,6 +1745,9 @@ void ChrView_Update(void) {
     } else {
         gBtlStage->flags |= 1;
     }
+
+    manPose();
+
     BtlObj_UpdateAll();
     if(refStreetActive)refHostPose();
 
@@ -1592,7 +1761,7 @@ void ChrView_Update(void) {
         u8 * __ptr32 __uptr left=ChrView_Node(obj,0xB),* __ptr32 __uptr right=ChrView_Node(obj,0xF);
         if(left&&right){
 
-            f32 lift=({ __auto_type __r2l4 = (box[4]); __auto_type __r2l5 = (box[1]); __auto_type __r2l6 = (ChrView_FootBottom(obj,right,0xF,box[4]-box[1])); __auto_type __r2l7 = (ChrView_FootBottom(obj,left,0xB,box[4]-box[1])); MPF_GroundLift(__r2l7, __r2l6, __r2l5, __r2l4); });
+            f32 lift=({ __auto_type __r2l6 = (box[4]); __auto_type __r2l7 = (box[1]); __auto_type __r2l8 = (ChrView_FootBottom(obj,right,0xF,box[4]-box[1])); __auto_type __r2l9 = (ChrView_FootBottom(obj,left,0xB,box[4]-box[1])); MPF_GroundLift(__r2l9, __r2l8, __r2l7, __r2l6); });
             if(sChrViewFitChara==187&&lift==0){f32 lf=ChrView_FootBottom(obj,left,0xB,box[4]-box[1]),rf=ChrView_FootBottom(obj,right,0xF,box[4]-box[1]);f32 foot=lf>rf?lf:rf;if(foot<(-0x800000p-24f)&&foot>-1000)lift=-foot-0xccccccp-28f;}
             if(lift!=0){
                 Vec4 target;*(f32 * __ptr32 __uptr )(obj+0x954)+=lift;
@@ -1624,7 +1793,7 @@ void ChrView_Update(void) {
             if(sChrViewFitChara==275||sChrViewFitChara==276){float body=box[4]-box[1],width=(box[3]-box[0])/(wide*0xb33333p-24f);dist=(body>width?body:width)*0xf33333p-23f+(box[5]-box[2])*0x999999p-26f;}
 
 
-            if(sChrViewFitChara==275&&dist>100){float factor=100/dist;*(f32* __ptr32 __uptr )(obj+0xA20)*=factor;*(f32* __ptr32 __uptr )(obj+0x954)*=factor;BtlObjXf_Update(obj);BtlObjPose_CalcMatrices(obj);BtlObj_UpdateBounds(obj,obj+0xA40);dist=100;y=(box[1]+box[4])*0x800000p-24f+(box[4]-box[1])*0xccccccp-28f;}
+            if((sChrViewFitChara==275||sChrViewFitChara==666)&&dist>100){float factor=100/dist;*(f32* __ptr32 __uptr )(obj+0xA20)*=factor;*(f32* __ptr32 __uptr )(obj+0x954)*=factor;BtlObjXf_Update(obj);BtlObjPose_CalcMatrices(obj);BtlObj_UpdateBounds(obj,obj+0xA40);dist=100;y=(box[1]+box[4])*0x800000p-24f+(box[4]-box[1])*0xccccccp-28f;}
             OrbitCam_SetTarget((box[0]+box[3])*0x800000p-24f+dist*0x86a7efp-25f*wide*(sStagePreviewId==41?-1:1),y,(box[2]+box[5])*0x800000p-24f);
             OrbitCam_SetDist(dist);OrbitCam_SetDistRange(dist,dist);OrbitCam_Update(0);
             Port_ModSelectTrace(5,sChrViewFitChara,(int)(dist*100));sChrViewFitPending=0;
@@ -1750,6 +1919,7 @@ void ChrView_Init(void) {
 
 
 void ChrView_Term(void) {
+    mannequin=0;
     s32 i;
 
     for (i = 0; i < 2; i++) {
@@ -1841,7 +2011,7 @@ int Port_StagePreviewStep(int stage){
   OrbitCam_SetPadLocked(1);
   radius=BtlStage_GetRadius();
   if(!(radius>50&&radius<100000))radius=400;
-  sStagePreviewGero = ({ __auto_type __r2l8 = ("Laboratorio_Gero.unk"); __auto_type __r2l9 = (PortStages_File(stage)); strcmp(__r2l9, __r2l8); }) == 0;
+  sStagePreviewGero = ({ __auto_type __r2l10 = ("Laboratorio_Gero.unk"); __auto_type __r2l11 = (PortStages_File(stage)); strcmp(__r2l11, __r2l10); }) == 0;
   if (sStagePreviewGero) {
 
    const float scale = radius / 0x80c000p-13f;
@@ -1849,7 +2019,7 @@ int Port_StagePreviewStep(int stage){
    sStagePreviewPitch = 0x0p0f;
    OrbitCam_SetTarget(-0xe60000p-17f * scale,-0x900000p-16f * scale,0x820000p-15f * scale);
    radius = 0xb50000p-15f * scale;
-  } else if (({ __auto_type __r2l10 = ("Grand_Tournament_Island.unk"); __auto_type __r2l11 = (PortStages_File(stage)); strcmp(__r2l11, __r2l10); }) == 0) {
+  } else if (({ __auto_type __r2l12 = ("Grand_Tournament_Island.unk"); __auto_type __r2l13 = (PortStages_File(stage)); strcmp(__r2l13, __r2l12); }) == 0) {
    sStagePreviewAngle = 0x9eb851p-22f;
    sStagePreviewPitch = (-0xf0a3d7p-25f);
    const float islandScale=radius/0x80c000p-13f;
@@ -1868,7 +2038,7 @@ int Port_StagePreviewStep(int stage){
   OrbitCam_SetDistRange(radius,radius);
  }
  sStagePreviewAngle += sStagePreviewGero ? 0x9374bcp-30f : 0xc49ba5p-33f;
- ({ __auto_type __r2l12 = (sStagePreviewGero ? Mathf_Sin(sStagePreviewAngle)*0x851eb8p-27f : sStagePreviewAngle); __auto_type __r2l13 = (sStagePreviewPitch); OrbitCam_SetAngles(__r2l13, __r2l12, 0); });
+ ({ __auto_type __r2l14 = (sStagePreviewGero ? Mathf_Sin(sStagePreviewAngle)*0x851eb8p-27f : sStagePreviewAngle); __auto_type __r2l15 = (sStagePreviewPitch); OrbitCam_SetAngles(__r2l15, __r2l14, 0); });
  ChrView_Update();
  return 1;
 }
@@ -1900,7 +2070,7 @@ enum { SIM_KARIN_TOWER = 0x7000, SIM_EARTH = 0x7001 };
 static int SimVisitStage(int face,int event) {
     if (face == 0) {
         for (int id=0x2A; id<0x2A +PortStages_Count(); ++id)
-            if (!({ __auto_type __r2l14 = ("King_Kai_Planet.unk"); __auto_type __r2l15 = (PortStages_File(id)); strcmp(__r2l15, __r2l14); })) return id;
+            if (!({ __auto_type __r2l16 = ("King_Kai_Planet.unk"); __auto_type __r2l17 = (PortStages_File(id)); strcmp(__r2l17, __r2l16); })) return id;
         return 7;
     }
     if (face == 1) return SIM_KARIN_TOWER;
@@ -1971,7 +2141,7 @@ static void SimVisit(int face,int event,int action) {
     if (face >= 0) {
         int chara = face == 0 ? 208 : face == 4 ? 187 : face == 5 ? 280 : face == 9 ? 58 : -1;
         if (chara >= 0) {
-            ({ __auto_type __r2l16 = (ChrView_GetModelFile(chara,0,0)); __auto_type __r2l17 = (visitFiles); BtlRes_LoadSingle(1, __r2l17, __r2l16); });
+            ({ __auto_type __r2l18 = (ChrView_GetModelFile(chara,0,0)); __auto_type __r2l19 = (visitFiles); BtlRes_LoadSingle(1, __r2l19, __r2l18); });
             while (!File_UpdateRequests()) {}
         } else {
             visitFiles[0].buf = (void * __ptr32 __uptr )Port_SimReadModel(refStreetActive && face==6 ? 106 : face,&visitFiles[0].size);
@@ -1986,7 +2156,7 @@ static void SimVisit(int face,int event,int action) {
             }
         }
     }
-    ({ __auto_type __r2l18 = (Port_SimClock()-start); __auto_type __r2l19 = (sStagePreviewId); __auto_type __r2l20 = (face); Port_SimTiming(__r2l20, __r2l19, __r2l18); });
+    ({ __auto_type __r2l20 = (Port_SimClock()-start); __auto_type __r2l21 = (sStagePreviewId); __auto_type __r2l22 = (face); Port_SimTiming(__r2l22, __r2l21, __r2l20); });
 }
 
 int Port_SimGuestVisible(void) { return visitObj >= 0 ? visitFace+1 : 0; }
@@ -2004,7 +2174,7 @@ int Port_SimPaozBegin(int fighter, int costume) {
     sStagePreviewFile = file;
     sStagePreviewSize = size;
     ChrView_Init();
-    simSlot = ({ __auto_type __r2l21 = (Port_Beta8ResolveFile(fighter,costume,0,2,0x599+10*fighter)); __auto_type __r2l22 = (Port_Beta8ResolveFile(fighter,costume,0,1,0x598+10*fighter)); __auto_type __r2l23 = (ChrView_GetModelFile(fighter,costume,0)); BtlRes_Request(0, __r2l23, __r2l22, __r2l21); });
+    simSlot = ({ __auto_type __r2l23 = (Port_Beta8ResolveFile(fighter,costume,0,2,0x599+10*fighter)); __auto_type __r2l24 = (Port_Beta8ResolveFile(fighter,costume,0,1,0x598+10*fighter)); __auto_type __r2l25 = (ChrView_GetModelFile(fighter,costume,0)); BtlRes_Request(0, __r2l25, __r2l24, __r2l23); });
     if (simSlot >= 0) {
         while (!File_UpdateRequests()) {}
         simActor = BtlObj_CreateChara(simSlot);
@@ -2129,7 +2299,7 @@ void Port_SimPaozDraw(int action,int face,int event) {
     f32 bearing = flying && !reduced ? 0xc90fdap-23f-phase+0xa3d70ap-25f : 0xc90fdap-22f;
     if (flying && sStagePreviewId == SIM_EARTH) bearing = reduced ? 0x0p0f : simOrbit+0xc90fdap-23f;
     OrbitCam_SetAngles(flying ? (-0xf5c28fp-26f) : (-0xb851ebp-27f),bearing,0);
-    ({ __auto_type __r2l24 = (root[2]); __auto_type __r2l25 = (root[1]-height*0x851eb8p-24f); __auto_type __r2l26 = (root[0]+dist*0x8f5c28p-26f*Port_WideFactor()); OrbitCam_SetTarget(__r2l26, __r2l25, __r2l24); });
+    ({ __auto_type __r2l26 = (root[2]); __auto_type __r2l27 = (root[1]-height*0x851eb8p-24f); __auto_type __r2l28 = (root[0]+dist*0x8f5c28p-26f*Port_WideFactor()); OrbitCam_SetTarget(__r2l28, __r2l27, __r2l26); });
     if (visitObj >= 0) {
         f32 * __ptr32 __uptr box = (f32 * __ptr32 __uptr )(BtlObj_Get(visitObj)+0xAF4);
         f32 h = box[4]-box[1];
@@ -2142,21 +2312,21 @@ void Port_SimPaozDraw(int action,int face,int event) {
     ChrView_Update();
 }
 
-# 1 "/tmp/bulma-ref/src/battle/character_ref_scene.inc" 1
+# 1 "/tmp/bt3-af-1213-gt/src/battle/character_ref_scene.inc" 1
 
 
 static int refScene;
 
 
-# 1 "/tmp/bulma-ref/src/battle/bulma-model-size.inc" 1
-# 7 "/tmp/bulma-ref/src/battle/character_ref_scene.inc" 2
+# 1 "/tmp/bt3-af-1213-gt/src/battle/bulma-model-size.inc" 1
+# 7 "/tmp/bt3-af-1213-gt/src/battle/character_ref_scene.inc" 2
 static int refLine=-1,refSpeech;
 static float refHeight,refAperture;
 static const u16 * __ptr32 __uptr refKeys;
 static int refKeyCount,refLipFrame;
 struct RefDeform {unsigned offset;float x,y,breeze,lip,restZ,advance;};
 static const struct RefDeform facialVerts[]={
-# 1 "/tmp/bulma-ref/src/battle/gestos-vertices.inc" 1
+# 1 "/tmp/bt3-af-1213-gt/src/battle/gestos-vertices.inc" 1
 {485176,(-0xb00346p-25f),(-0xf42edcp-20f),0xbd0a8cp-33f,0x0p0f},
 {485272,0xef34d6p-31f,(-0xf36041p-20f),0xd3fb95p-32f,0x0p0f},
 {485412,(-0xd6e621p-24f),(-0xda00e7p-20f),0xd0e560p-27f,0x0p0f},
@@ -3288,10 +3458,10 @@ static const struct RefDeform facialVerts[]={
 {546924,0xcc09c3p-27f,(-0xe65661p-20f),0xd53acfp-28f,0x0p0f},
 {546972,(-0xef37fbp-28f),(-0xdff9dap-20f),0xa9c7a7p-27f,0x0p0f},
 {547020,(-0xa51761p-26f),(-0xe1d85ap-20f),0x968879p-27f,0x0p0f},
-# 14 "/tmp/bulma-ref/src/battle/character_ref_scene.inc" 2
+# 14 "/tmp/bt3-af-1213-gt/src/battle/character_ref_scene.inc" 2
 };
 static const struct {unsigned offset;float v;} refMouthUV[]={
-# 1 "/tmp/bulma-ref/src/battle/expresion-labios.inc" 1
+# 1 "/tmp/bt3-af-1213-gt/src/battle/expresion-labios.inc" 1
 {569604,0x98f944p-24f},
 {569652,0x9beac5p-24f},
 {569700,0x9a453fp-24f},
@@ -3526,7 +3696,7 @@ static const struct {unsigned offset;float v;} refMouthUV[]={
 {600644,0x8f2c81p-24f},
 {600692,0x9f9bcep-24f},
 {600740,0x9f9bcep-24f},
-# 17 "/tmp/bulma-ref/src/battle/character_ref_scene.inc" 2
+# 17 "/tmp/bt3-af-1213-gt/src/battle/character_ref_scene.inc" 2
 };
 static void refExpression(float wind){
     float wanted=0;
@@ -3681,7 +3851,7 @@ void Port_RefEnd(void) {
     Port_StagePreviewEnd();
     refScene = refStreetActive = 0;
 }
-# 994 "/tmp/bulma-ref/src/battle/view_a_d.c" 2
+# 1040 "/tmp/bt3-af-1213-gt/src/battle/view_a_d.c" 2
 
 void Port_SimPaozEnd(void) {
     extern void BtlRes_Free(int);

@@ -1,3 +1,4 @@
+extern int Ui17(int,int,int,int);
 # 1 "/tmp/bt3-regresiones-ea69fb99-v2/src/battle/btl_char_hit.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
@@ -794,7 +795,30 @@ static int percent_armor_tier(int by, int at) {
     return ({ __auto_type __r2l6 = (tournament_actor_power(at,d->chara, d->costume)); __auto_type __r2l7 = (tournament_actor_power(by,a->chara, a->costume)); Port_PercentArmorTier(__r2l7, __r2l6); });
 }
 
-int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
+
+/* Wide positive combat amounts. Round at the original formula boundaries.
+   Split multiply/divide so a representable quotient never wraps. */
+typedef long long D64;
+static D64 DReal(double x){
+    return !(x>0)?0:x>=0x1p63?9223372036854775807LL:(D64)x;
+}
+static int DNative(D64 v){return v>2147483647LL?2147483647:v<0?0:(int)v;}
+static D64 DAdd(D64 a,D64 b){
+    return b>0 && a>9223372036854775807LL-b?9223372036854775807LL:a+b;
+}
+static D64 DRatio(D64 v,int m,int n){
+    if(v<=0 || m<=0 || n<=0)return 0;
+    D64 q=v/n;
+    if(q>9223372036854775807LL/m)return 9223372036854775807LL;
+    return DAdd(q*m,(v%n)*m/n);
+}
+static D64 DScale(D64 v,float k){
+    float old=(float)v*k;
+    if(v<=2147483647 && old<0x1p31f)return DReal(old);
+    return DReal((double)v*(double)k);
+}
+static D64 DRound(D64 v){return v<10 || !(v%10)?v:DAdd(v,10-v%10);}
+D64 Port_PercentImpact64(int by, int at, int profile, int costume, D64 amount) {
     extern long long Port_CharaPowerValue(int, int);
     if(amount <= 0 || !Port_PercentArmorActive() || by<0 || at<0 || by==at ||
        by>=BtlChar_GetCount() || at>=BtlChar_GetCount()) return amount;
@@ -806,17 +830,17 @@ int Port_PercentImpact(int by, int at, int profile, int costume, int amount) {
     long long defense=tournament_actor_power(at,b->chara,b->costume);
     if(attack<=0 || defense<=attack || Port_PercentArmorTier(attack,defense)!=2) return amount;
     unsigned long long x=attack, y=defense, value=0;
-    if(x <= (~0ULL)/(unsigned)amount) value=x*(unsigned)amount/y;
+    if(x <= (~0ULL)/(unsigned long long)amount) value=x*(unsigned long long)amount/y;
     else {
         /* Long division of amount*x by y; signed input powers leave one carry bit. */
         unsigned long long rem=0;
-        for(unsigned bit=1u<<30;bit;bit>>=1) {
+        for(unsigned long long bit=1ULL<<62;bit;bit>>=1) {
             value*=2; rem*=2;
             if(rem>=y){rem-=y; ++value;}
-            if((unsigned)amount&bit){rem+=x; if(rem>=y){rem-=y; ++value;}}
+            if((unsigned long long)amount&bit){rem+=x; if(rem>=y){rem-=y; ++value;}}
         }
     }
-    return value?(int)value:1;
+    return value?(D64)value:1;
 }
 
 extern int Port_DragonPowerTier(int,int);
@@ -1451,7 +1475,168 @@ s32 BtlHit_CheckClash(void) {
 
 
 
-s32 BtlHit_CheckRush(void) {
+extern int Port_NetActive(void), BattleReplay_IsActive(void), Port_StoryActive(void);
+extern int Port_IsEnemy(int,int), BtlSuper_GetId(HitChr *,int);
+int Port_ChangeLocal(void) {
+    return !Port_NetActive() && !BattleReplay_IsActive() && !Port_StoryActive();
+}
+static int immune(int id) {
+    switch(id) {
+    case 100: case 103: case 128: case 129: case 130:
+    case 156: case 252: case 253: case 263: return 1;
+    default: return 0;
+    }
+}
+typedef struct { int live,target,age,hit; Vec4 p,q,tip; float dist,travel; } Flight;
+Flight flight[16];
+
+extern float BtlSuper_GetShotSpeed(HitChr*,int);
+extern int Port_Team(int),Port_FusionConsumedActor(int);
+extern void Port_StoryFaceFrame(int,int);
+extern void Port_Dbg2(const char*,int,int);
+int Port_FlightHit(int i){return i>=0&&i<16&&flight[i].hit;}
+int Port_FlightStep(int i){return i>=0&&i<16?flight[i].hit:0;}
+int Port_FlightAge(int i){return i>=0&&i<16?flight[i].age:0;}
+void Port_FlightReset(int i){
+ if(i>=0&&i<16){Flight *f=&flight[i];
+ 
+ if(f->hit){Port_StoryFaceFrame(i,0);Port_StoryFaceFrame(f->target,0);}
+ f->live=f->age=f->hit=0;}
+}
+static Vec4 centerAt(HitChr * __ptr32 __uptr c,float height){
+ Vec4 p=BtlChar_GetPos(c)->pos;p.y-=height*BtlCharApi_GetHeight(c->objId);p.w=1;return p;
+}
+static int beamResult[16];
+int Port_OndaOwner(int obj){
+ int i;
+ for(i=0;i<BtlChar_GetCount()&&i<16;i++){
+  HitChr * __ptr32 __uptr a;
+  if(!flight[i].live)continue;
+  a=BtlChar_Get(i);
+  if(a&&a->objId==obj)return i;
+ }
+ return -1;
+}
+int Port_OndaLaunch(int obj,Vec4 *at,Vec4 *dir){
+ int i=Port_OndaOwner(obj);Flight *f;HitChr * __ptr32 __uptr a,* __ptr32 __uptr b;
+ if(i<0)return 0;
+ f=&flight[i];if(f->live!=2||f->hit||f->target>=BtlChar_GetCount())return -1;
+ a=BtlChar_Get(i);b=BtlChar_Get(f->target);if(!b)return -1;
+ BtlCharApi_GetNodePos(obj,3,at);at->w=1;
+ f->p=f->tip=*at;f->q=centerAt(b,.56f);
+ dir->x=f->q.x-at->x;dir->y=f->q.y-at->y;dir->z=f->q.z-at->z;dir->w=0;
+ f->dist=Port_sqrtf(dir->x*dir->x+dir->y*dir->y+dir->z*dir->z);
+ if(!(f->dist>.01f))return -1;
+ dir->x/=f->dist;dir->y/=f->dist;dir->z/=f->dist;
+ beamResult[i]=-2;f->live=1;f->age=0;f->travel=0;
+ Port_Dbg2("onda launch / distance",i,(int)f->dist);
+ return 1;
+}
+int Port_OndaAdvance(int obj,Vec4 *pos,float r){
+ int i=Port_OndaOwner(obj),j,first=-1;Flight *f;float best=1.e8f,x,y,z,delta;
+ if(i<0)return 1;
+ f=&flight[i];if(f->hit||f->live!=1||beamResult[i]!=-2)return 1;
+ x=pos->x-f->tip.x;y=pos->y-f->tip.y;z=pos->z-f->tip.z;delta=Port_sqrtf(x*x+y*y+z*z);
+ if(delta<.01f)return 0;
+ if(!f->age)Port_Dbg2("onda step / radius x100",(int)(delta*100),(int)(r*100));
+ ++f->age;
+ for(j=0;j<BtlChar_GetCount();j++){
+  extern float Port_OndaContact(int,Vec4*,Vec4*,float);
+  HitChr * __ptr32 __uptr c=BtlChar_Get(j);float hit;
+  if(!c||i==j||Port_Team(j)==15||Port_FusionConsumedActor(j)||!BtlMember_GetActive(c)||BtlMember_GetActiveGauge(c)->health<=0)continue;
+  hit=Port_OndaContact(c->objId,&f->tip,pos,r);
+  /* A fast entrant can be at its new world position before the pose updates. */
+  if(j!=f->target&&hit<0){
+   Vec4 m=centerAt(c,.56f);
+   float u=m.x-f->tip.x,v=m.y-f->tip.y,w=m.z-f->tip.z;
+   float t=(u*x+v*y+w*z)/(delta*delta);
+   if(t<0)t=0;if(t>1)t=1;
+   u-=t*x;v-=t*y;w-=t*z;
+   if(u*u+v*v+w*w<=r*r)hit=t*delta;
+  }
+  if(hit>=0&&hit<best){best=hit;first=j;}
+ }
+ f->tip=*pos;f->travel+=delta;
+ if(first<0&&f->travel<f->dist+delta)return 0;
+ Port_Dbg2("onda first / tick",first,f->age);
+ beamResult[i]=first;return 1;
+}
+static int changeRay(HitChr * __ptr32 __uptr a,HitChr * __ptr32 __uptr target){
+ int i=a->player,first;
+ if(!target||i<0||i>=16||flight[i].live!=1)return -1;
+ first=beamResult[i];if(first==-2)return -2;
+ if(first!=target->player||first!=flight[i].target||!Port_IsEnemy(i,first)||immune(BtlMember_GetActive(target)->chara))return -1;
+ return first;
+}
+int Port_OndaLink(int obj,Vec4 *a,Vec4 *b){
+ extern int Port_StoryMouthPose(int,Vec4*,Vec4*);
+ int i=Port_OndaOwner(obj);Vec4 f,g;
+ if(i<0||flight[i].hit>56||beamResult[i]!=flight[i].target)return 0;
+ if(!Port_StoryMouthPose(i,a,&f)||!Port_StoryMouthPose(flight[i].target,b,&g))return 0;
+
+ {int victim=flight[i].hit<19; Vec4 d=victim?g:f;
+ Vec4 *nearEnd=victim?b:a,*farEnd=victim?a:b;
+ float side=victim?-1.f:1.f;
+ float push=victim?1.03f:2.20f;
+ nearEnd->x+=d.x*push;nearEnd->z+=d.z*push;nearEnd->y+=d.y*push-(victim?.52f:1.72f);
+ if(!victim){nearEnd->x-=.36f*d.z;nearEnd->z+=.36f*d.x;}*farEnd=*nearEnd;
+ farEnd->x+=d.x*12+side*d.z*19;farEnd->z+=d.z*12-side*d.x*19;
+ farEnd->y+=d.y*12+10;
+ }
+ return 1;
+}
+int Port_FlightCam(Vec4 *eye,Vec4 *rot){
+ int i;
+ for(i=0;i<BtlChar_GetCount()&&i<16;i++){
+  Flight *f=&flight[i];HitChr * __ptr32 __uptr a,* __ptr32 __uptr b;Vec4 at;
+  float dx,dz;
+  if(!f->live||f->target<0||f->target>=BtlChar_GetCount())continue;
+  a=BtlChar_Get(i);b=BtlChar_Get(f->target);if(!a||!b)continue;
+  if(f->hit){
+   if(BtlAct_GetCurrent(a)!=303&&BtlAct_GetCurrent(a)!=285){Port_FlightReset(i);continue;}
+   if(f->hit>70)continue;
+   
+   {extern int Port_StoryMouthPose(int,Vec4*,Vec4*);
+    int side=f->hit<19?f->target:i;
+    Vec4 front;HitChr * __ptr32 __uptr c=side==i?a:b;
+    float h=BtlCharApi_GetHeight(c->objId);
+    if(!Port_StoryMouthPose(side,&at,&front))return 0;
+    at.y-=.065f*h;at.w=1;*eye=at;
+    eye->x+=h*(front.x*.31f+front.z*.05f);
+    eye->z+=h*(front.z*.31f-front.x*.05f);
+    eye->y+=h*(front.y*.31f-.075f);
+   }
+  }else continue;
+  dx=at.x-eye->x;dz=at.z-eye->z;rot->x=Port_atan2f(eye->y-at.y,Port_sqrtf(dx*dx+dz*dz));rot->y=Port_atan2f(dx,dz);rot->z=rot->w=0;return 1;
+ }
+ return 0;
+}
+void Port_FlightFace(int i){
+ if(i>=0&&i<16&&flight[i].hit)++flight[i].hit;
+}
+
+void Port_PrimeBeam(int i){
+ if(i>=0&&i<16){int j=BtlOpp_GetPlayer(BtlChar_Get(i));if(j>=0&&j<BtlChar_GetCount()){flight[i].target=j;flight[i].live=2;}}
+}
+int Port_FlightEyes(int j){if(j>=0&&j<16&&flight[j].live)return 31;
+ int i;for(i=0;i<16;i++)if(flight[i].hit&&(i==j||flight[i].target==j))return i==j?31:30;
+ return -1;
+}
+
+int Port_NativeTip(int obj,Vec4 *tip,Vec4 *start,int fire){return 0;}
+ int Port_BeamReleased(int i){return i>=0&&i<16&&flight[i].live==1;}
+ int Port_OndaRole(void *obj){
+ int i,j;
+ for(i=0;i<16;i++)if(flight[i].live){
+  if(i>=BtlChar_GetCount())continue;
+  if(BtlChar_Get(i)&&BtlChar_GetObj(BtlChar_Get(i))==obj)return i+1;
+  j=flight[i].target;
+  if(flight[i].hit&&j>=0&&j<BtlChar_GetCount()&&BtlChar_Get(j)&&BtlChar_GetObj(BtlChar_Get(j))==obj)return -(j+1);
+ }
+ return 0;
+ }
+ int Port_OndaDim(void){int i;for(i=0;i<16;i++)if(flight[i].live)return flight[i].hit>50?0:95;return 0;}
+ s32 BtlHit_CheckRush(void) {
     s32 i;
 
     for (i = 0; i < BtlChar_GetCount(); i++) {
@@ -1466,7 +1651,9 @@ s32 BtlHit_CheckRush(void) {
         if (!BtlChar_TestFlag(a, 0x49)) {
             continue;
         }
-        if (!BtlMove_IsBlockedByOpponent(a)) {
+        if (BtlAct_GetCurrentClass(a)==4 && BtlSuper_GetId(a,4)==640 && Port_ChangeLocal()) {
+            int result=changeRay(a,b);if(result==-2)continue;if(result<0)goto miss;
+        } else if (!BtlMove_IsBlockedByOpponent(a)) {
             continue;
         }
         BtlAnim_GetFlags(BtlAnim_GetId(a));
@@ -1490,6 +1677,7 @@ s32 BtlHit_CheckRush(void) {
             BtlChar_SetFlag(a, 0x129);
             continue;
         }
+        if (!authored && Ui17(b->player,a->player,1,tech))goto miss;
         if (!authored && BtlChar_IsFree(b) && b->unk107C > 0) {
             if (BtlChar_TestFlag(a, 0xA5)) {
                 if ((st & 0x31) && !BtlHit_IsFromBehind(a, b)) {
@@ -1577,7 +1765,7 @@ s32 BtlHit_CheckRush(void) {
             BtlChar_SetFlag(a, 0x63);
             continue;
         }
-        if (BtlColl_StartThrow(a, b, tech, tf)) {
+        if (BtlColl_StartThrow(a, b, tech, tf)) { if(tech==4&&a->player<16&&flight[a->player].live)flight[a->player].hit=1;
             return 1;
         }
     }
@@ -1825,7 +2013,9 @@ static void port_blood_arm(HitChr *atk, s32 react, s32 kind) {
 
       int br,bg,bb;extern void Port_Fx_SetTint(int,int,int),Port_Fx_ResetTint(void);
       Blood_Color(dm->chara,&br,&bg,&bb);Port_Fx_SetTint(br,bg,bb);
-      Port_Fx_WorldSpit(&p,&d,(int)(h*scale*0x800000p-15f));
+      extern int Port_CombatSpray(int,int,int),Port_ScenarioActive(void);
+      if(Port_StoryActive()||Port_ScenarioActive()||!Port_CombatSpray(atk->status.target,(int)(scale*80),0))
+          Port_Fx_WorldSpit(&p,&d,(int)(h*scale*0x800000p-15f));
       Port_Fx_ResetTint();}
     }
 }
@@ -1854,6 +2044,9 @@ void BtlHit_ApplyHit(HitChr *atk) {
     def = BtlChar_Get(atk->status.target);
     dobj = BtlChar_GetObj(def);
     kind = BtlAtk_GetId(atk);
+    if(def){
+     if(Ui17(def->player,atk->player,0,kind))return;
+    }
     af = BtlAtk_GetFlags(atk);
     state = BtlAnim_GetId(def);
     st = BtlAnim_GetFlags(state);
@@ -2099,19 +2292,19 @@ void BtlHit_ApplyHit(HitChr *atk) {
         break;
     default: {
         s32 type = 0;
-        s32 dmg = BtlAtk_GetDamage(atk);
+        extern D64 MeleeDamage64(void*); extern int CombatDamage64(void*,D64,int,int); D64 dmg=MeleeDamage64(atk);
 
         switch (kind) {
         case 0x75:
         case 0x76:
         case 0x77:
         case 0x78:
-            dmg = ({ __auto_type __r2l34 = (({ __auto_type __r2l30 = (BtlUtil_Clamp(atk->unkD88 + def->unkD88 - 1, 0, 5)); __auto_type __r2l31 = (dmg); MD_MulDiv(__r2l31, __r2l30, 5); })); __auto_type __r2l35 = (dmg); MD_Add(__r2l35, __r2l34); });
+            dmg = ({ __auto_type __r2l34 = (({ __auto_type __r2l30 = (BtlUtil_Clamp(atk->unkD88 + def->unkD88 - 1, 0, 5)); __auto_type __r2l31 = (dmg); DRatio(__r2l31, __r2l30, 5); })); __auto_type __r2l35 = (dmg); DAdd(__r2l35, __r2l34); });
             break;
         default:
             if (def->react.back) {
                 if (!(af & 0x8000000) && !(st & 0x800)) {
-                    dmg = MD_Add(dmg,dmg/5);
+                    dmg = DAdd(dmg,dmg/5);
                 }
             }
             break;
@@ -2127,7 +2320,7 @@ void BtlHit_ApplyHit(HitChr *atk) {
             type = 0x200000 + atk->unkE0C;
             break;
         }
-        Port_CombatDamageFrom(def, dmg, type, atk->player);
+        CombatDamage64(def, dmg, type, atk->player);
         break;
     }
     }
@@ -2150,7 +2343,7 @@ void BtlColl_Update(void) {
     HitChr * __ptr32 __uptr chr;
 
     for (i = 0; i < BtlChar_GetCount(); i++) {
-        BtlHit_BeginFrame(BtlChar_Get(i));
+        {extern void UiTick17(int); if(i<12) UiTick17(i);} BtlHit_BeginFrame(BtlChar_Get(i));
     }
     if (BtlHit_CheckClash()) {
         return;

@@ -1257,7 +1257,14 @@ void EftShotFx_DrawLines(void) {
     EftShotFxLine * __ptr32 __uptr p;
 
     Mtx_Copy((Mtx44 * __ptr32 __uptr )&mtx, &gBtlCamView->world2screen);
-    for (p = (*(EftShotFxWork * __ptr32 __uptr * __ptr32 __uptr )&gEftShotFx)->head; p != 0; p = p->next) {
+        {int i;
+     for(i=0;i<16;i++){
+      extern int Port_FlightStep(int);extern void EftBlind_DrawOverlay(int,int,float);
+      int beat=Port_FlightStep(i);
+      if(beat>51)EftBlind_DrawOverlay(0,2,beat>=58?128:(beat-51)*18);
+     }
+    }
+for (p = (*(EftShotFxWork * __ptr32 __uptr * __ptr32 __uptr )&gEftShotFx)->head; p != 0; p = p->next) {
         if (p->flags & 0x02) {
             EftShotFx_BuildQuad(quad, p);
             EftShotFx_DrawQuad(quad, mtx, 0, 0, 0, (u32)p->alpha, &(*(EftShotFxWork * __ptr32 __uptr * __ptr32 __uptr )&gEftShotFx)->tex[p->tex].tex0, p->blend);

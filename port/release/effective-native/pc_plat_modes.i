@@ -1,4 +1,4 @@
-# 1 "/src/port/src/plat_modes.c"
+# 1 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 396 "<built-in>" 3
@@ -1255,8 +1255,8 @@ float Port_powf(float, float);
 float Port_fmodf(float, float);
 double Port_pow(double, double);
 # 4 "<built-in>" 2
-# 1 "/src/port/src/plat_modes.c" 2
-# 26 "/src/port/src/plat_modes.c"
+# 1 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
+# 26 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c"
 # 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
 
 
@@ -2131,7 +2131,7 @@ void __cdecl __mingw_str_free(void *ptr);
 
   __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
 # 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
-# 27 "/src/port/src/plat_modes.c" 2
+# 27 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
 
 # 1 "/usr/x86_64-w64-mingw32/include/string.h" 1 3
 # 45 "/usr/x86_64-w64-mingw32/include/string.h" 3
@@ -2350,11 +2350,11 @@ void __cdecl __mingw_str_free(void *ptr);
     return _src ? wcsnlen(_src, _count) : 0;
   }
 # 191 "/usr/x86_64-w64-mingw32/include/string.h" 2 3
-# 29 "/src/port/src/plat_modes.c" 2
-# 1 "/src/port/src/plat_fighters.h" 1
-# 11 "/src/port/src/plat_fighters.h"
-# 1 "/src/port/src/../include/port_fighters.h" 1
-# 19 "/src/port/src/../include/port_fighters.h"
+# 29 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
+# 1 "/tmp/bt3-af-1213-gt/port/src/plat_fighters.h" 1
+# 11 "/tmp/bt3-af-1213-gt/port/src/plat_fighters.h"
+# 1 "/tmp/bt3-af-1213-gt/port/src/../include/port_fighters.h" 1
+# 19 "/tmp/bt3-af-1213-gt/port/src/../include/port_fighters.h"
 int Port_FightExtras(void);
 int Port_FightChara(int k);
 int Port_FightCostume(int k);
@@ -2367,7 +2367,8 @@ int Port_FightRoster(void);
 
 extern int gPortExtraSlot[(16 - 2)], gPortExtraObj[(16 - 2)];
 extern int gPortExtraObjs;
-# 12 "/src/port/src/plat_fighters.h" 2
+int Port_IsFormAllowed(int currentChara, int costume, int targetChara);
+# 12 "/tmp/bt3-af-1213-gt/port/src/plat_fighters.h" 2
 
 
 int Port_ExtraCount(void);
@@ -2403,7 +2404,7 @@ int Port_ModesFight(void);
 int Port_ModesCount(void);
 const char *Port_ModesName(int mode);
 const char *Port_ModesPlayersName(int n);
-# 30 "/src/port/src/plat_modes.c" 2
+# 30 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
 # 1 "port/include/coop_selection.h" 1
 
 
@@ -2430,21 +2431,143 @@ int Port_CoopMemberPad(int side,int member);
 int Port_CoopSelectionPad(int side,int member,int selecting);
 int Port_CoopTraining(void);
 int Port_CoopPlayerViews(void);
-# 31 "/src/port/src/plat_modes.c" 2
+# 31 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
 # 1 "port/include/mod_select.h" 1
-# 14 "port/include/mod_select.h"
+
+
+
+# 1 "port/include/ms_sagas.h" 1
+
+
+# 1 "port/include/roster_era_order.h" 1
+
+
+
+
+
+static int RosterEraKey(int id){static const int rows[][2]={
+
+{11,0},{68,1},{66,2},{356,3},{189,4},{157,5},{152,6},{333,7},{69,8},{150,9},{70,10},{156,11},{148,12},{151,13},{155,14},{154,15},{279,16},{280,17},{187,18},
+{661,19},{662,20},{663,21},{664,22},{665,23},{666,24},{667,25},{668,26},{670,27},{671,28},{672,29},
+
+{0,100},{13,101},{22,102},{25,103},{26,104},{27,105},{28,106},{301,107},{208,108},{77,109},{79,110},{80,111},{29,112},{345,113},
+
+{73,150},{612,151},{75,152},{190,153},{195,154},{197,155},{71,156},{393,157},
+
+{118,200},{338,201},{120,202},{242,203},{192,204},{121,205},{198,206},{251,207},{325,208},{209,209},{123,210},{203,211},{204,212},
+
+{1,300},{12,301},{167,302},{409,303},{24,304},{82,305},{376,306},{84,307},{85,308},{98,309},{99,310},{86,311},{87,312},{88,313},{89,314},{90,315},{91,316},{96,317},{97,318},
+
+{126,400},{125,401},{206,402},{207,403},{128,404},{263,405},
+
+{3,500},{14,501},{23,502},{159,503},{618,504},{39,505},{41,506},{31,507},{100,508},{101,509},{102,510},{103,511},{104,512},{105,513},{109,514},
+
+{20,600},{408,601},{129,602},{252,603},{253,604},{131,605},{571,606},{267,607},{135,608},{134,609},{265,610},{254,611},
+
+{34,800},{620,801},{434,802},{17,803},{44,804},{46,805},{48,806},{55,807},{56,808},{392,809},{58,810},{337,811},{320,812},{270,813},{184,814},{656,815},{335,816},{210,817},{375,818},{212,819},{205,820},{262,821},{111,822},{112,823},{114,824},{115,825},{116,826},{117,827},{51,828},
+
+{61,900},{137,901},{110,902},{62,903},{383,904},{179,905},{576,906},{277,907},{153,908},{323,909},{324,910},
+
+{181,1000},{586,1001},{578,1002},{579,1003},{580,1004},
+
+{7,1200},{122,1201},{72,1202},{81,1203},{74,1204},{186,1205},{412,1206},{64,1207},{319,1208},{257,1209},{183,1210},{300,1211},{264,1212},{258,1213},{269,1214},{255,1215},{272,1216},{140,1217},{321,1218},{322,1219},{144,1220},{145,1221},{76,1222},{261,1223},{275,1224},{276,1225},{213,1226},{146,1227},
+
+{418,2000},{423,2001},{57,2002},{60,2003},{429,2004},{528,2005},
+
+{435,2050},{524,2051},{525,2052},{526,2053},{529,2054},
+
+{600,2100},{601,2101},{428,2102},{351,2103},{535,2104},{540,2105},{541,2106},
+
+{533,2150},
+
+{445,2200},{426,2201},{359,2202},{447,2203},
+
+{607,2250},
+
+{164,2300},{602,2301},{605,2302},{367,2303},{369,2304},{371,2305},{542,2306},{543,2307},{422,2308},{523,2309},{527,2310},{427,2311},{373,2312},{544,2313},
+
+{379,2400},{449,2401},
+
+{389,2450},{545,2451},{546,2452},{599,2453},{610,2454},{394,2455},
+
+{440,2500},{444,2501},{547,2502},{548,2503},{410,2504},
+
+{161,2600},{170,2601},{177,2602},{260,2603},{256,2604},{259,2605},{271,2606},{185,2607},{278,2608},
+
+{178,2700},{268,2701},{273,2702},{385,2703},{415,2704},{395,2705},{194,2706},{641,2710},{647,2711},{653,2712},{674,2713},{677,2714},{274,2707},{291,2708},
+
+{215,2800},{214,2801},{224,2802},{234,2803},{616,2804},{247,2805},
+
+{451,3000},{457,3001},{462,3002},{463,3003},{465,3004},{469,3005},{482,3006},{484,3007},{486,3008},
+
+{467,3100},{470,3101},{478,3102},{481,3103},
+
+{474,3200},{516,3201},{519,3202},
+
+{489,3300},{490,3301},{491,3302},
+
+{492,3400},{495,3401},{497,3402},
+
+{499,3500},{503,3501},{504,3502},{506,3503},
+
+{510,3600},
+
+{512,3700},{513,3701},
+
+{522,3800}
+};unsigned i;for(i=0;i<sizeof(rows)/sizeof(rows[0]);i++)if(rows[i][0]==id)return rows[i][1];return 9000+id;}
+# 4 "port/include/ms_sagas.h" 2
+enum { SG_ALL,SG_DB,SG_SAIYAN,SG_NAMEK,SG_CELL,SG_BUU,SG_FILM,SG_GT,
+       SG_SUPER,SG_DAIMA,SG_AF,SG_HEROES,SG_WHATIF,SG_MV,SG_OTHER,SG_COUNT };
+static int sg_group(int cid){
+ int key=RosterEraKey(cid==285?255:cid);
+ if(cid==194||(cid>=641&&cid<=657)||(cid>=674&&cid<=679))return SG_AF;
+ if(cid>=658&&cid<=660)return SG_GT;
+ if(key<100)return SG_DB;
+ if(key<200)return SG_SAIYAN;
+ if(key<300)return SG_FILM;
+ if(key<400)return SG_NAMEK;
+ if(key<500)return SG_FILM;
+ if(key<600)return SG_CELL;
+ if(key<800)return SG_FILM;
+ if(key<900)return SG_BUU;
+ if(key<1200)return SG_FILM;
+ if(key<2000)return SG_GT;
+ if(key<2100||(key>=2400&&key<2450)||(key>=2500&&key<2600))return SG_FILM;
+ if(key<2600)return SG_SUPER;
+ if(key<2700)return SG_DAIMA;
+ if(key<2800)return SG_HEROES;
+ if(key<3000)return SG_WHATIF;
+ return key<3900?SG_MV:SG_OTHER;
+}
+static int sg_in(int cid,int group){
+ return cid>=0 && (!group || sg_group(cid)==group || (group==SG_AF && cid==17));
+}
+static int sg_step(const int *counts,int group,int dir){
+ int n;
+ for(n=0;n<SG_COUNT;n++){
+  group=(group+dir+SG_COUNT)%SG_COUNT;
+  if(counts[group])return group;
+ }
+ return SG_ALL;
+}
+# 5 "port/include/mod_select.h" 2
+# 16 "port/include/mod_select.h"
 typedef struct MsPick {int chara,costume,team,pad;int items[8];} MsPick;
 int Port_RosterBrowse(int kind,MsPick *out,int count,int dp);
 typedef struct MsView {
  int active,phase,mode,a,total,slot,cursor,costume,roster_count,stage,stage_count,error,pad,loading,form_cursor,form_count,preset;
- int disabled[302],formDisabled[7];
- int roster[302];
- int forms[7];
+ int disabled[512],formDisabled[10];
+ int roster[512];
+ int forms[10];
  MsPick pick[16];
  int human_team[4],result_team,player_count;
  int team_count;
+ int potara_available, potara_red, potara_bars, potara_draft;
+ int saga,sagaMenu,sagaFocus,sagaCount[SG_COUNT];
+ int dummy[16];
 } MsView;
-typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160];} MsStageView;
+typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;
 void Port_ModernStagePublish(const MsStageView *view);
 int Port_ModernStageActive(void);
 void Port_ModSelectPublish(const MsView *view);
@@ -2463,6 +2586,10 @@ int Port_ModSelectWinnerPad(void);
 int Port_ModSelectWinningTeam(void);
 int Port_ModSelectPlayerWin(void);
 int Port_ModSelectItems(int actor,unsigned short *out);
+int Port_ModSelectSaveCell(int chara);
+int Port_PotaraRedEnabled(int chara);
+int Port_PotaraHealthBars(int chara);
+void Port_PotaraSetOptions(int chara,int red,int healthBars);
 int Port_ModSelectEnabled(void);
 int Port_ModSelectCostumeOk(int chara,int costume);
 
@@ -2498,7 +2625,7 @@ static int MS_Valid(const MsView *s){
   if(s->team_count>2&&((i<s->a?s->pick[i].team!=0:s->pick[i].team==0)||(i&&s->pick[i].team<s->pick[i-1].team)))return 0;
   if(s->pick[i].team<0||s->pick[i].team>=(s->team_count>2?s->team_count:s->mode==2?s->total:2))return 0;
   seen|=1u<<s->pick[i].team;
-  if(s->pick[i].chara<0||s->pick[i].chara>=330||s->pick[i].costume<0||s->pick[i].costume>7||s->pick[i].team!=MS_Side(s,i)||s->pick[i].pad < -1||s->pick[i].pad>3)return 0;
+  if(s->pick[i].chara<0||s->pick[i].chara>=1024||s->pick[i].costume<0||s->pick[i].costume>7||s->pick[i].team!=MS_Side(s,i)||s->pick[i].pad < -1||s->pick[i].pad>3)return 0;
   for(j=0;j<i;j++)if(s->pick[i].pad>=0&&s->pick[i].pad==s->pick[j].pad)return 0;
  }
  if(s->team_count>2&&seen!=((1u<<s->team_count)-1u))return 0;
@@ -2508,12 +2635,12 @@ static int MS_Valid(const MsView *s){
 static int MS_TournamentValid(const MsView *s){
  int i,j;if(!s||s->mode!=4||s->total<1||s->total>5||s->a!=s->total)return 0;
  for(i=0;i<s->total;i++){
-  const MsPick*p=&s->pick[i];if(p->chara<0||p->chara>=330||p->costume<0||p->costume>7||p->team!=0||p->pad< -1||p->pad>3)return 0;
+  const MsPick*p=&s->pick[i];if(p->chara<0||p->chara>=1024||p->costume<0||p->costume>7||p->team!=0||p->pad< -1||p->pad>3)return 0;
   for(j=0;j<i;j++)if(p->pad>=0&&s->pick[j].pad==p->pad)return 0;
  }return 1;
 }
 static int MS_Move(int cursor,int delta,int count){if(count<1)return 0;return (cursor+delta%count+count)%count;}
-# 32 "/src/port/src/plat_modes.c" 2
+# 32 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
 # 1 "port/include/mod_scenarios.h" 1
 
 
@@ -2521,9 +2648,10 @@ static int MS_Move(int cursor,int delta,int count){if(count<1)return 0;return (c
 
 
 
+
 typedef struct ScRoute {int family,rank,player,achievement;const char *name[2],*brief[2];} ScRoute;
-static const ScRoute scRoutes[18]={
- {0,0,-1,2,{"Protect the androids","Protege a los androides"},{"Cell hunts Androids 17 and 18 while you seek an opening. Three sides share one battlefield. Defeat Cell, even if he manages to become perfect.","Cell acecha a los androides 17 y 18 mientras buscas una oportunidad. Tres bandos comparten el campo de batalla. Derrota a Cell, aunque alcance la perfecci\303\263n."}},
+static const ScRoute scRoutes[22]={
+ {0,0,-1,2,{"Protect the androids","Protege a los androides"},{"Cell hunts Androids 17 and 18 while you seek an opening. Three sides share one battlefield. Defeat Cell while both Android 17 and Android 18 are still alive.","Cell acecha a los androides 17 y 18 mientras buscas una oportunidad. Tres bandos comparten el campo de batalla. Derrota a Cell con los androides 17 y 18 todav\303\255a con vida."}},
  {0,1,100,3,{"Android 16","Androide 16"},{"Cell has unleashed a terrifying power. Android 16 stands with 17 and 18 against him. Defeat this fearsome enemy, even if he manages to absorb your friends.","Cell ha desatado un poder aterrador. El androide 16 une fuerzas con 17 y 18 para enfrentarlo. Vence a este enemigo, aunque consiga absorber a tus amigos."}},
  {0,2,23,4,{"Piccolo (End)","Piccoro (Fin)"},{"Piccolo stands between Cell and his perfect form. Use his strength and cunning to win, even if Cell fulfills his ambition.","Piccoro se interpone entre Cell y su forma perfecta. Usa su fuerza y su astucia para vencer, aunque Cell cumpla su ambici\303\263n."}},
  {0,3,33,5,{"A perfect opponent","Un rival perfecto"},{"Vegeta wants a worthy opponent. Let Cell absorb 17 and 18, then prove that even perfection is no match for Super Vegeta.","Vegeta quiere un rival a su altura. Deja que Cell absorba a 17 y 18 y demuestra que ni la perfecci\303\263n puede con Super Vegeta."}},
@@ -2540,19 +2668,23 @@ static const ScRoute scRoutes[18]={
  {4,3,10,1,{"Legend of Super Saiyan 4","Leyenda del Super Saiyan 4"},{"One last battle for the fate of the Dragon Balls. Defeat all seven Shadow Dragons and claim victory as Super Saiyan 4 Goku.","Una \303\272ltima batalla por el destino de las esferas del drag\303\263n. Derrota a los siete dragones oscuros y alcanza la victoria como Goku Super Saiyan 4."}},
  {5,1,-1,15,{"Multiverse Buu","Buu Multiverso"},{"Goku and Vegeta are weakened and drained. Stand beside them against this strange Buu, whose hunger seeks Vegeta first, then Goku. Find a way to win.","Goku y Vegeta est\303\241n debilitados y sin fuerzas. Lucha a su lado contra este extra\303\261o Buu, cuyo apetito busca primero a Vegeta y despu\303\251s a Goku. Encuentra la forma de vencer."}},
  {5,2,7,16,{"The GT answer","La respuesta GT"},{"Buu seeks the strength of the exhausted Goku and Vegeta. Let him absorb them and reach Full Power, then unite the GT warriors as Vegetto. Win without becoming a Super Saiyan.","Buu ans\303\255a la fuerza de Goku y Vegeta, ya agotados. Deja que los absorba y alcance su m\303\241ximo poder; despu\303\251s une a los guerreros GT en Vegetto. Vence sin recurrir al Super Saiyan."}},
- {5,3,21,17,{"Gohan's last stand","La \303\272ltima batalla de Gohan"},{"Goku and Vegeta have little strength left, but Gohan, Gotenks and Piccolo refuse to surrender. Lead them against Multiverse Buu and end his hunger for Saiyan power.","A Goku y Vegeta les quedan pocas fuerzas, pero Gohan, Gotenks y Piccoro no piensan rendirse. Gu\303\255alos contra Buu Multiverso y acaba con su hambre de poder Saiyan."}}
+ {5,3,21,17,{"Gohan's last stand","La \303\272ltima batalla de Gohan"},{"Goku and Vegeta have little strength left, but Gohan, Gotenks and Piccolo refuse to surrender. Lead them against Multiverse Buu and end his hunger for Saiyan power.","A Goku y Vegeta les quedan pocas fuerzas, pero Gohan, Gotenks y Piccoro no piensan rendirse. Gu\303\255alos contra Buu Multiverso y acaba con su hambre de poder Saiyan."}},
+ {6,0,-1,26,{"Demon King's return","El regreso del rey demonio"},{"Defeat Demon King Piccolo and the two sons he summons as he loses health.","Derrota al Rey Demonio Piccoro y a los dos hijos que invoca al perder vida."}},
+ {6,1,11,27,{"Goku against the Demon King","Goku contra el rey demonio"},{"Defeat the Demon King, Tambourine and Drum as Kid Goku.","Vence al rey demonio, Tambourine y Drum con Goku ni\303\261o."}},
+ {6,2,189,28,{"Mutaito's challenge","El desaf\303\255o de Mutaito"},{"Defeat the Demon King and his sons as Mutaito. Mafuba is available as his ultimate.","Vence al rey demonio y a sus hijos con Mutaito. Puedes usar Mafuba como ataque definitivo."}},
+ {6,3,66,29,{"Roshi against the Demon King","Roshi contra el rey demonio"},{"Defeat the Demon King and his sons as Master Roshi.","Vence al rey demonio y a sus hijos con el Maestro Roshi."}}
 };
-static const char *scFamilies[2][6]={{"Prevent Perfection","Android Assault","Stop Buu's Feast","Baby's Invasion","Seven Shadow Dragons","Multiverse Buu"},{"Impide la perfecci\303\263n","Asalto androide","Det\303\251n el fest\303\255n de Buu","La invasi\303\263n de Baby","Los siete dragones","Buu Multiverso"}};
-static int SC_First(int family){int i;for(i=0;i<18;i++)if(scRoutes[i].family==family)return i;return 0;}
-static int SC_DefaultStage(int route){static const int stages[6]={11,14,1,29,29,1};return route>=0&&route<18?stages[scRoutes[route].family]:-1;}
-static int SC_Count(int family){int i,n=0;for(i=0;i<18;i++)if(scRoutes[i].family==family)n++;return n;}
+static const char *scFamilies[2][7]={{"Prevent Perfection","Android Assault","Stop Buu's Feast","Baby's Invasion","Seven Shadow Dragons","Multiverse Buu","Demon King Piccolo"},{"Impide la perfecci\303\263n","Asalto androide","Det\303\251n el fest\303\255n de Buu","La invasi\303\263n de Baby","Los siete dragones","Buu Multiverso","Rey Demonio Piccoro"}};
+static int SC_First(int family){int i;for(i=0;i<22;i++)if(scRoutes[i].family==family)return i;return 0;}
+static int SC_DefaultStage(int route){static const int stages[7]={11,14,1,29,29,1,17};return route>=0&&route<22?stages[scRoutes[route].family]:-1;}
+static int SC_Count(int family){int i,n=0;for(i=0;i<22;i++)if(scRoutes[i].family==family)n++;return n;}
 static void SC_Add(MsView*v,int id,int costume,int team){MsPick*p=&v->pick[v->total++];MsPick empty={0};*p=empty;p->chara=id;p->costume=costume;p->team=team;p->pad=-1;}
 static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
- int i,slot,player;unsigned weakSlots=0;const ScRoute*r;if(route<0||route>=18||!v)return 0;r=&scRoutes[route];
+ int i,slot,player;unsigned weakSlots=0;const ScRoute*r;if(route<0||route>=22||!v)return 0;r=&scRoutes[route];
  v->team_count=2;v->mode=1;v->phase=1;v->total=0;v->slot=0;v->error=0;player=r->player;
  if(route==16&&variant%2)player=122;
  if(route==14){static const int g[]={10,200,233};player=g[variant%3];}
- SC_Add(v,player,player==7?2:0,0);v->pick[0].pad=0;
+ SC_Add(v,player,(player==7 || (r->family==6 && player==11))?2:0,0);v->pick[0].pad=0;
  switch(r->family){
  case 0:if(route==1){SC_Add(v,101,0,0);SC_Add(v,102,1,0);}else v->team_count=3;break;
  case 1:if(route==5){SC_Add(v,33,0,0);SC_Add(v,43,0,0);}break;
@@ -2574,6 +2706,7 @@ static int SC_BuildDraft(MsView*v,int route,int variant,unsigned*weak){
  case 3:SC_Add(v,255,0,1);if(route==10)SC_Add(v,255,0,1);SC_Add(v,72,2,1);SC_Add(v,81,2,1);SC_Add(v,74,0,1); break;
  case 4:{static const int dragons[]={146,261,76,145,275,213,276};for(i=0;i<7;i++)SC_Add(v,dragons[i],0,1);}break;
  case 5:SC_Add(v,291,0,1);break;
+ case 6:SC_Add(v,155,0,1);SC_Add(v,154,0,1);SC_Add(v,279,0,1);break;
  }
  if(weak)*weak=weakSlots;
  v->slot=player<0?0:-1;return player<0?1:2;
@@ -2590,7 +2723,7 @@ int Port_ScenarioCpuScope(int);
 int Port_ScenarioCpuFormGoal(int,int,int);
 int Port_ScenarioIndependentTeams(void),Port_ScenarioObjectiveEnd(const int*,int),Port_ScenarioBossBuff(int),Port_ScenarioHealthMax(int,int);
 unsigned Port_ScenarioResult(int,int,int,const int*,int,int);
-# 33 "/src/port/src/plat_modes.c" 2
+# 33 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
 
 
 
@@ -2673,6 +2806,7 @@ void Port_ModesPad(int socket) {
 void Port_ModesSheets(int off, int on) {
     sSet = 0;
     sReady = MenuText_RelabelSheets((unsigned)off, (unsigned)on);
+    if (!sReady) { sReady = 1; }
     if (!sReady) {
         static int said;
         if (!said) {
@@ -76942,12 +77076,13 @@ typedef struct _MODEMSETTINGS {
 
 
 
-static uint16_t rp_items[326][3][8];static int rp_loaded;
+
+static uint16_t rp_items[1024][3][8];static int rp_loaded;
 static uint32_t rp_hash(const void*p,size_t n){const unsigned char*b=p;uint32_t h=2166136261u;for(size_t i=0;i<n;i++)h=(h^b[i])*16777619u;return h;}
 static int rp_path(char*p,size_t n,const char*s){const char*root=getenv("BT3_SAVES");if(!root||!*root)root="saves";int k=snprintf(p,n,"%s/roster-presets-v1%s",root,s);return k>0&&(size_t)k<n;}
-static void rp_load(void){char path[1100];FILE*f;uint32_t h[3];if(rp_loaded)return;rp_loaded=1;if(!rp_path(path,sizeof(path),".dat"))return;f=fopen(path,"rb");if(!f)return;if(fread(h,sizeof(h),1,f)!=1||h[0]!=0x31505242||h[1]!=sizeof(rp_items)||fread(rp_items,1,sizeof(rp_items),f)!=sizeof(rp_items)||fgetc(f)!=(-1)||h[2]!=rp_hash(rp_items,sizeof(rp_items)))memset(rp_items,0,sizeof(rp_items));fclose(f);}
-int Port_RosterPresetRead(int cid,int set,uint16_t*out){if(!out||cid<0||cid>=326||set<0||set>=3)return 0;rp_load();memcpy(out,rp_items[cid][set],16);return 1;}
-int Port_RosterPresetWrite(int cid,int set,const uint16_t*in){char path[1100],tmp[1100];FILE*f;uint16_t old[8];uint32_t h[3];if(!in||cid<0||cid>=326||set<0||set>=3)return 0;for(int i=0;i<8;i++)if(in[i]>350)return 0;rp_load();memcpy(old,rp_items[cid][set],16);memcpy(rp_items[cid][set],in,16);if(!rp_path(path,sizeof(path),".dat")||!rp_path(tmp,sizeof(tmp),".tmp"))goto fail;f=fopen(tmp,"wb");if(!f)goto fail;h[0]=0x31505242;h[1]=sizeof(rp_items);h[2]=rp_hash(rp_items,sizeof(rp_items));int ok=fwrite(h,sizeof(h),1,f)==1&&fwrite(rp_items,1,sizeof(rp_items),f)==sizeof(rp_items);if(fclose(f))ok=0;if(!ok)goto fail;
+static void rp_load(void){char path[1100];FILE*f;uint32_t h[3];size_t old_sz=326u*3u*8u*sizeof(uint16_t);if(rp_loaded)return;rp_loaded=1;if(!rp_path(path,sizeof(path),".dat"))return;f=fopen(path,"rb");if(!f)return;if(fread(h,sizeof(h),1,f)==1&&h[0]==0x31505242&&(h[1]==sizeof(rp_items)||h[1]==old_sz)){size_t n=h[1];if(fread(rp_items,1,n,f)!=n||fgetc(f)!=(-1)||h[2]!=rp_hash(rp_items,n))memset(rp_items,0,sizeof(rp_items));}fclose(f);}
+int Port_RosterPresetRead(int cid,int set,uint16_t*out){if(!out||cid<0||cid>=1024||set<0||set>=3)return 0;rp_load();memcpy(out,rp_items[cid][set],16);return 1;}
+int Port_RosterPresetWrite(int cid,int set,const uint16_t*in){char path[1100],tmp[1100];FILE*f;uint16_t old[8];uint32_t h[3];if(!in||cid<0||cid>=1024||set<0||set>=3)return 0;for(int i=0;i<8;i++)if(in[i]>350)return 0;rp_load();memcpy(old,rp_items[cid][set],16);memcpy(rp_items[cid][set],in,16);if(!rp_path(path,sizeof(path),".dat")||!rp_path(tmp,sizeof(tmp),".tmp"))goto fail;f=fopen(tmp,"wb");if(!f)goto fail;h[0]=0x31505242;h[1]=sizeof(rp_items);h[2]=rp_hash(rp_items,sizeof(rp_items));int ok=fwrite(h,sizeof(h),1,f)==1&&fwrite(rp_items,1,sizeof(rp_items),f)==sizeof(rp_items);if(fclose(f))ok=0;if(!ok)goto fail;
 
  if(!MoveFileExA(tmp,path,0x00000001|0x00000008))goto fail;
 
@@ -76956,16 +77091,67 @@ int Port_RosterPresetWrite(int cid,int set,const uint16_t*in){char path[1100],tm
  return 1;fail:memcpy(rp_items[cid][set],old,16);return 0;}
 
 
-static uint32_t rp_level[326][2];static int rp_level_loaded;
+static uint32_t rp_level[1024][2];static int rp_level_loaded;
 static int rp_level_path(char*p,size_t n,const char*s){const char*root=getenv("BT3_SAVES");if(!root||!*root)root="saves";int k=snprintf(p,n,"%s/roster-capacity-v1%s",root,s);return k>0&&(size_t)k<n;}
-static void rp_level_load(void){char path[1100];uint32_t h[3];FILE*f;if(rp_level_loaded)return;rp_level_loaded=1;if(!rp_level_path(path,sizeof(path),".dat")||!(f=fopen(path,"rb")))return;int ok=fread(h,sizeof(h),1,f)==1&&h[0]==0x314c5242&&h[1]==sizeof(rp_level)&&fread(rp_level,1,sizeof(rp_level),f)==sizeof(rp_level)&&fgetc(f)==(-1)&&h[2]==rp_hash(rp_level,sizeof(rp_level));fclose(f);for(int i=0;i<326&&ok;i++)if(rp_level[i][0]>6||rp_level[i][1]>0x7fffffff)ok=0;if(!ok)memset(rp_level,0,sizeof(rp_level));}
-int Port_RosterLevelRead(int cid,int*out){if(cid<0||cid>=326||!out)return 0;rp_level_load();out[0]=rp_level[cid][0];out[1]=rp_level[cid][1];return 1;}
-int Port_RosterLevelWrite(int cid,int level,int exp){char path[1100],tmp[1100];uint32_t old[2],h[3];FILE*f;if(cid<0||cid>=326||level<0||level>6||exp<0)return 0;rp_level_load();memcpy(old,rp_level[cid],sizeof(old));rp_level[cid][0]=level;rp_level[cid][1]=exp;if(!rp_level_path(path,sizeof(path),".dat")||!rp_level_path(tmp,sizeof(tmp),".tmp")||!(f=fopen(tmp,"wb")))goto fail;h[0]=0x314c5242;h[1]=sizeof(rp_level);h[2]=rp_hash(rp_level,sizeof(rp_level));int ok=fwrite(h,sizeof(h),1,f)==1&&fwrite(rp_level,1,sizeof(rp_level),f)==sizeof(rp_level);if(fclose(f))ok=0;if(!ok)goto fail;
+static void rp_level_load(void){char path[1100];uint32_t h[3];FILE*f;size_t old_sz=326u*2u*sizeof(uint32_t);if(rp_level_loaded)return;rp_level_loaded=1;if(!rp_level_path(path,sizeof(path),".dat")||!(f=fopen(path,"rb")))return;int ok=fread(h,sizeof(h),1,f)==1&&h[0]==0x314c5242&&(h[1]==sizeof(rp_level)||h[1]==old_sz);if(ok){size_t n=h[1];ok=fread(rp_level,1,n,f)==n&&fgetc(f)==(-1)&&h[2]==rp_hash(rp_level,n);}fclose(f);for(int i=0;i<1024&&ok;i++)if(rp_level[i][0]>6||rp_level[i][1]>0x7fffffff)ok=0;if(!ok)memset(rp_level,0,sizeof(rp_level));}
+int Port_RosterLevelRead(int cid,int*out){if(cid<0||cid>=1024||!out)return 0;rp_level_load();out[0]=rp_level[cid][0];out[1]=rp_level[cid][1];return 1;}
+int Port_RosterLevelWrite(int cid,int level,int exp){char path[1100],tmp[1100];uint32_t old[2],h[3];FILE*f;if(cid<0||cid>=1024||level<0||level>6||exp<0)return 0;rp_level_load();memcpy(old,rp_level[cid],sizeof(old));rp_level[cid][0]=level;rp_level[cid][1]=exp;if(!rp_level_path(path,sizeof(path),".dat")||!rp_level_path(tmp,sizeof(tmp),".tmp")||!(f=fopen(tmp,"wb")))goto fail;h[0]=0x314c5242;h[1]=sizeof(rp_level);h[2]=rp_hash(rp_level,sizeof(rp_level));int ok=fwrite(h,sizeof(h),1,f)==1&&fwrite(rp_level,1,sizeof(rp_level),f)==sizeof(rp_level);if(fclose(f))ok=0;if(!ok)goto fail;
 
  if(!MoveFileExA(tmp,path,0x00000001|0x00000008))goto fail;
 
 
 
  return 1;fail:memcpy(rp_level[cid],old,sizeof(old));return 0;}
-# 243 "/src/port/src/plat_modes.c" 2
+
+
+static uint16_t rp_potara[1024];
+static int rp_potara_loaded;
+static int rp_potara_path(char *path,size_t size,const char *extension){
+ const char *root=getenv("BT3_SAVES");
+ if(!root||!*root)root="saves";
+ int n=snprintf(path,size,"%s/roster-potara-v1%s",root,extension);
+ return n>0&&(size_t)n<size;
+}
+static void rp_potara_load(void){
+ char path[1100];uint32_t header[3];FILE *f;size_t old_sz=330u*sizeof(uint16_t);
+ if(rp_potara_loaded)return;
+ rp_potara_loaded=1;
+ if(!rp_potara_path(path,sizeof(path),".dat")||!(f=fopen(path,"rb")))return;
+ int ok=fread(header,sizeof(header),1,f)==1&&header[0]==0x31545250u&&
+     (header[1]==sizeof(rp_potara)||header[1]==old_sz);
+ if(ok){size_t n=header[1];ok=fread(rp_potara,1,n,f)==n&&fgetc(f)==(-1)&&header[2]==rp_hash(rp_potara,n);}
+ fclose(f);
+ if(!ok)memset(rp_potara,0,sizeof(rp_potara));
+}
+int Port_RosterPotaraRead(int cid){
+ if(cid<0||cid>=(int)(sizeof(rp_potara)/sizeof(*rp_potara)))return 0;
+ rp_potara_load();
+ return rp_potara[cid];
+}
+int Port_RosterPotaraWrite(int cid,int options){
+ char path[1100],tmp[1100];uint32_t header[3];FILE *f;
+ if(cid<0||cid>=(int)(sizeof(rp_potara)/sizeof(*rp_potara))||
+    (options&~0xc07f)||(options&127)>100)return 0;
+ if(!rp_potara_path(path,sizeof(path),".dat")||!rp_potara_path(tmp,sizeof(tmp),".tmp"))return 0;
+ rp_potara_load();
+ uint16_t before=rp_potara[cid];
+ if(before==options)return 1;
+ f=fopen(tmp,"wb");
+ if(!f)return 0;
+ rp_potara[cid]=(uint16_t)options;
+ header[0]=0x31545250u;
+ header[1]=sizeof(rp_potara);
+ header[2]=rp_hash(rp_potara,sizeof(rp_potara));
+ int ok=fwrite(header,sizeof(header),1,f)==1&&
+     fwrite(rp_potara,1,sizeof(rp_potara),f)==sizeof(rp_potara);
+ if(fclose(f))ok=0;
+
+ if(ok)ok=MoveFileExA(tmp,path,0x00000001|0x00000008)!=0;
+
+
+
+ if(!ok)rp_potara[cid]=before;
+ return ok;
+}
+# 244 "/tmp/bt3-af-1213-gt/port/src/plat_modes.c" 2
 

@@ -1,4 +1,4 @@
-# 1 "/src/src/battle/btl_ai_mgr.c"
+# 1 "/tmp/mega-install13/src/battle/btl_ai_mgr.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3
 # 395 "<built-in>" 3
@@ -38,7 +38,7 @@ typedef long long s64;
 typedef unsigned long long u64;
 typedef float f32;
 # 3 "<built-in>" 2
-# 1 "/src/src/battle/btl_ai_mgr.c" 2
+# 1 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 # 1 "include/common.h" 1
 
 
@@ -47,7 +47,7 @@ typedef float f32;
 # 5 "include/common.h" 2
 # 1 "include/types.h" 1
 # 6 "include/common.h" 2
-# 2 "/src/src/battle/btl_ai_mgr.c" 2
+# 2 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 # 1 "/usr/x86_64-w64-mingw32/include/stdio.h" 1 3
 
 
@@ -976,7 +976,7 @@ void __cdecl __mingw_str_free(void *ptr);
 
   __attribute__ ((__dllimport__)) size_t __cdecl _fread_nolock_s(void *_DstBuf,size_t _DstSize,size_t _ElementSize,size_t _Count,FILE *_File);
 # 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
-# 3 "/src/src/battle/btl_ai_mgr.c" 2
+# 3 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 
 
 
@@ -1298,7 +1298,7 @@ void BtlAiMove_Init(BtlAiWork *s);
 void BtlAiMove_Start(BtlAiWork *s);
 void BtlAiMove_Run(BtlAiWork *s);
 void BtlAiMove_End(BtlAiWork *s);
-# 15 "/src/src/battle/btl_ai_mgr.c" 2
+# 15 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 # 1 "include/battle/battle.h" 1
 
 
@@ -1483,7 +1483,7 @@ s32 Battle_Draw(void);
 s32 Battle_DrawSplit(void);
 void Battle_Loop(void);
 s32 Battle_Main(void);
-# 16 "/src/src/battle/btl_ai_mgr.c" 2
+# 16 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 # 1 "include/battle/btl_seq.h" 1
 
 
@@ -1637,7 +1637,7 @@ void BtlText_DrawScrollBar(void *pkt, s32 unused, s32 x, s32 y0, s32 y1);
 void BtlText_CountEntries(void);
 u16 *BtlText_FindEntry(s32 n);
 void BtlText_DrawEntryName(s32 x, s32 y, s32 n, s32 align, f32 alpha);
-# 17 "/src/src/battle/btl_ai_mgr.c" 2
+# 17 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 # 1 "include/sys/heap.h" 1
 
 
@@ -1664,7 +1664,7 @@ typedef struct HeapBlock {
 void Heap_Init(void);
 void *Heap_Alloc(s32 size, u32 align, s32 fromTail, s32 heap);
 void Heap_Free(void *ptr);
-# 18 "/src/src/battle/btl_ai_mgr.c" 2
+# 18 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
 # 1 "include/sys/rand.h" 1
 
 
@@ -1684,8 +1684,8 @@ void Rand_SeedByArray(u32 *key, s32 keyLen);
 u32 Rand_Next(void);
 void Rand_Init(void);
 u32 Rand_Range(u32 n);
-# 19 "/src/src/battle/btl_ai_mgr.c" 2
-# 46 "/src/src/battle/btl_ai_mgr.c"
+# 19 "/tmp/mega-install13/src/battle/btl_ai_mgr.c" 2
+# 46 "/tmp/mega-install13/src/battle/btl_ai_mgr.c"
 extern void *memset(void *dst, s32 c, u32 n);
 
 extern void Vec3_Add(BtlAiVec *dst, BtlAiVec *a, BtlAiVec *b);
@@ -2205,7 +2205,13 @@ s32 BtlAiMove_Check(BtlAiWork *s) {
     if ((act->flags & 0x10) && m->mode == 2) {
         return 2;
     }
-    return BtlAiMove_BuildPath(s) ? 0 : 3;
+    if (!BtlAiMove_BuildPath(s)) return 3;
+    {
+        extern int Port_Setting(const char *, int), Port_NetActive(void), BattleReplay_IsActive(void), Port_StoryActive(void);
+        if (BtlChar_GetCount() >= 3 && !Port_NetActive() && !BattleReplay_IsActive() && !Port_StoryActive() &&
+            Port_Setting("map_scale_profile",1) >= 2) return 2;
+    }
+    return 0;
 }
 
 

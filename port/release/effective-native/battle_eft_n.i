@@ -94,6 +94,36 @@ float Port_Beta8AuraMultiplier(int chara);
 void Port_Beta8ChargeReset(void);
 float Port_Beta8ChargeUpdate(int player,int obj,int chara,int charging);
 float Port_Beta8ChargeScale(int obj);
+extern long long Port_CharaPowerValue(int,int);
+extern int BtlCharApi_GetCostume(int),Port_NetActive(void),BattleReplay_IsActive(void);
+static int FxPowerBand(long long p){
+ if(p>=1000000000000000000LL)return 5;
+ if(p>=100000000000000000LL)return 4;
+ if(p>=1000000000000000LL)return 3;
+ if(p>=100000000000000LL)return 2;
+ return p>=10000000000000LL;
+}
+static int FxActive(int obj,int c){
+ if(obj<0||c<0||Port_NetActive()||BattleReplay_IsActive())return 0;
+ return FxPowerBand(Port_CharaPowerValue(c,BtlCharApi_GetCostume(obj)));
+}
+
+static int FxShakeBand(int obj,int c){
+ int t=Port_Beta8EffectTier(c),b=FxActive(obj,c);
+ int floor=t==2?5:t==1?2:0;
+ return b>floor?b:floor;
+}
+static float FxShake(int b,int burst){
+ static const float sustained[6]={1.5f,1.5f,2.f,2.5f,3.f,3.5f};
+ static const float instant[6]={0.f,1.f,1.5f,2.f,2.5f,3.f};
+ return burst?instant[b]:sustained[b];
+}
+static float FxAura(int obj,int c){
+ static const float scale[6]={1.f,1.10f,1.20f,1.35f,1.45f,1.50f};
+ float special=Port_Beta8AuraMultiplier(c),general=scale[FxActive(obj,c)];
+ return special>general?special:general;
+}
+
 int Port_Beta8Ssj4Object(int obj);
 void Port_Beta8Ssj4Load(int obj,int chara,void*param);
 void Port_Beta8Ssj4TraceAura(int obj,int flags);
@@ -1086,6 +1116,8 @@ static inline void EftAura_OtAdd(OtPrim *p, s32 z, s32 layer) {
 }
 
 void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
+    extern int UiAura52(int,int);
+    int master52=aura->type==5&&UiAura52(objId,0)==5;
     Mtx44 mtx;
     Vec4 * __ptr32 __uptr corner[2];
     Vec4 * __ptr32 __uptr uv[4];
@@ -1153,7 +1185,23 @@ void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
             dir.z += away.z * d * 0x800000p-24f;
         }
         Vec3_Normalize(&ndir, &dir);
-        EftAura_BuildFlameMtx(&mtx, &ndir, &f->pos);
+        {
+     extern int rear701(int,Vec4*);
+     Vec4 source=f->pos,eye;
+     if(rear701(objId,&eye)){
+      Vec4 head,axis,v;BtlCharApi_GetNodePos(objId,46,&head);
+      Vec4_Sub(&axis,&head,&eye);Vec3_Normalize(&axis,&axis);
+      Vec4_Sub(&v,&source,&head);
+      float depth=Vec3_Dot(&v,&axis);
+      float screen=Vec3_Dot(&v,&v)-depth*depth;
+      if(depth<2.f&&screen<196.f){
+       float w=screen<64.f?1.f:(196.f-screen)/132.f;
+       float shift=(3.f-depth)*w*w*(3-2*w);
+       source.x+=axis.x*shift;source.y+=axis.y*shift;source.z+=axis.z*shift;
+      }
+     }
+     EftAura_BuildFlameMtx(&mtx,&ndir,&source);
+   }
         w = f->stretch * f->scale * aura->unk58;
         h = f->size * f->scale * aura->unk58;
         for (i = 0; i < 4; i++) {
@@ -1190,7 +1238,7 @@ void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
         z = (scr[0].z + scr[1].z + scr[2].z + scr[3].z) >> 10;
         rgb[0] = (u32)(f->color.x * 0xff0000p-16f);
         rgb[1] = (u32)(f->color.y * 0xff0000p-16f);
-        rgb[2] = (u32)(f->color.z * 0xff0000p-16f);
+        rgb[2] = (u32)(f->color.z * 0xff0000p-16f);extern int purple6127(int);if(purple6127(objId)){rgb[0]=176;rgb[1]=28;rgb[2]=250;}
         for (i = 0; i < 4; i++) {
             al[i] = (u32)(fade[i] * (f->color.w * 0xff0000p-16f * a));
         }
@@ -1209,6 +1257,15 @@ void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
         pkt->gif0 = 0xE400000000008001;
         pkt->gif1 = 0x42142142142160;
         pkt->next = 0;
+        /* Use the existing flame mask. Keep the tint of each strand
+           for its lifetime, with a white core and a cooler edge. */
+        if(master52){
+            int tone=(f->part+f->flip*3+f->unk4*2)%5;
+            rgb[0]=tone==0?205:tone==1?184:76;
+            rgb[1]=tone==0?221:tone==1?68:114;
+            rgb[2]=255;
+            for(i=0;i<4;i++){int alpha52=(int)(al[i]*2.35f);al[i]=alpha52>255?255:alpha52;}
+        }
         pkt->v[0].r = rgb[0];
         pkt->v[0].g = rgb[1];
         pkt->v[0].b = rgb[2];
@@ -1352,6 +1409,7 @@ void EftAura_SetType(EftAuraWork *aura, s32 objId, s32 type, s32 paramFlags) {
     s32 alt = 0;
     s32 multi;
 
+    extern int UiAura52(int,int);type=UiAura52(objId,type);
     aura->flags &= ~0x80;
     if ((u32)(type - 8) < 3) {
         aura->flags |= 0x80;
@@ -1394,7 +1452,7 @@ void EftAura_Setup(EftAuraWork *aura, s32 objId) {
         aura->scale = 0xb33333p-24f;
     }
 
-    aura->scale *= Port_Beta8AuraMultiplier(BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
+    aura->scale *= FxAura(objId,BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
     {extern int Port_StoryExecutionAura(int);if(Port_StoryExecutionAura(objId))aura->scale*=0xccccccp-25f;}
     {extern int Port_StoryRescueAura(int);if(Port_StoryRescueAura(objId))aura->scale*=0x8cccccp-24f;}
 
@@ -1518,7 +1576,10 @@ void EftAuraTask_Draw(EftNTask *task) {
     }
     Vu0Cur_Push();
     Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
-    EftAura_DrawFlames(aura, *objId, alpha);
+    extern float chargeReadability(int);extern int purple6127(int);
+    Vec4 ca=aura->colorStart,cb=aura->colorEnd;
+    if(purple6127(*objId)){aura->colorStart.x=.72f;aura->colorStart.y=.10f;aura->colorStart.z=1.f;aura->colorEnd.x=.37f;aura->colorEnd.y=.02f;aura->colorEnd.z=.84f;}
+    EftAura_DrawFlames(aura,*objId,alpha*chargeReadability(*objId));aura->colorStart=ca;aura->colorEnd=cb;
     Vu0Cur_Pop();
 }
 

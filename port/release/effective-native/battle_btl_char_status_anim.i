@@ -304,6 +304,7 @@ void BtlAnim_HideModelNode10(void *handle, s32 model) {
 
 
 void BtlAnim_Play(BtlStatChr *chr, s32 anim, f32 blend) {
+ {extern int DFKeep(int,int,int,int);extern int DFArmed(void);if(DFArmed()&&DFKeep(*(s32 * __ptr32 __uptr )chr,BtlAnim_GetId(chr),anim,(int)BtlAnim_GetFrame(chr))){BtlAnimObj * __ptr32 __uptr frozen=&BtlChar_GetObj(chr)->anim;if(frozen->frame<1.f&&frozen->length>1.f)frozen->frame=frozen->length-1.f;BtlAnim_SetObjRate(chr,0.f);return;}}
     BtlAnimIds * __ptr32 __uptr ids = &chr->anim;
     BtlStatObj * __ptr32 __uptr obj = BtlChar_GetObj(chr);
     s32 n;
@@ -369,6 +370,7 @@ story_motion_started:
 
 
 void BtlAnim_PlayKeep(BtlStatChr *chr, s32 anim, f32 blend) {
+ {extern int DFKeep(int,int,int,int);extern int DFArmed(void);if(DFArmed()&&DFKeep(*(s32 * __ptr32 __uptr )chr,BtlAnim_GetId(chr),anim,(int)BtlAnim_GetFrame(chr))){BtlAnimObj * __ptr32 __uptr frozen=&BtlChar_GetObj(chr)->anim;if(frozen->frame<1.f&&frozen->length>1.f)frozen->frame=frozen->length-1.f;BtlAnim_SetObjRate(chr,0.f);return;}}
     BtlStatObj * __ptr32 __uptr obj = BtlChar_GetObj(chr);
     BtlAnimIds * __ptr32 __uptr ids = &chr->anim;
 
@@ -530,6 +532,7 @@ void BtlAnim_JumpToEnd(BtlStatChr *chr) {
 
 
 void BtlAnim_EnableHandle(BtlStatChr *chr) {
+    if (!BtlChar_GetObj(chr)->anim.handle) return;
     ({ __auto_type __r2l4 = (BtlChar_GetObj(chr)->anim.handle); BtlObjAnim_ZeroRootAxes(__r2l4, 1, 1, 1); });
 }
 

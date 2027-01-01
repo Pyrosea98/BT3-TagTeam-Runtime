@@ -3209,7 +3209,20 @@ BtlTask *BtlTask_AddBefore(BtlTask *task, BtlTaskCls *cls, void *arg) {
 }
 
 
+extern void * __ptr32 __uptr gEftImpactList;
+extern void EftImpactMgr_Update(void*);
+extern int TimeWorld(void);
+
+static BtlTask * __ptr32 __uptr visibleFx[192];
+static int fxReady,fxCount,fxStage,fxAge[192];
+void TimeFxReset(void){fxReady=fxCount=fxStage=0;}
+static void forgetFx(BtlTask*t){
+ for(int j=0;j<fxCount;j++)if(visibleFx[j]==t)visibleFx[j]=0;
+}
 void BtlTask_Init(BtlTask *task, BtlTaskCls *cls, void *arg) {
+    if(fxCount<192&&(fxStage||(task->list==gEftImpactList&&TimeWorld()))){
+     visibleFx[fxCount]=task;fxAge[fxCount++]=fxStage?fxStage:5;
+    }
     task->bits = ~3;
     task->pos.w = 0x800000p-23f;
     task->chr = 0;
@@ -3249,6 +3262,7 @@ void BtlTask_KillCur(void) {
 
 
 void BtlTask_Kill(BtlTask *task) {
+    if(fxCount)forgetFx(task);
     BtlTaskList * __ptr32 __uptr list = task->list;
 
     if (task->cls->term != 0) {
@@ -3280,6 +3294,7 @@ void BtlTask_SetTagBits(BtlTask *task, s32 bits) {
 
 
 void BtlTask_SetPos(BtlTask *task, EftAeVec pos) {
+    if (!task) return;
     Vec4_Copy(&task->pos, (Vec4 * __ptr32 __uptr )&pos);
 }
 
@@ -3348,7 +3363,20 @@ static s32 Port_VramRoom(s32 image, s32 clut, s32 *clutAt) {
 
 
 
+
+static EftAeVram savedFX;
+static int savedTop,validFX;
+void TimeKeep(int freeze){
+ if(!gEftVram)return;
+ if(!freeze){
+  validFX=gEftVram->count<=512;
+  if(validFX){savedFX=*gEftVram;savedTop=sPortClutTop;}
+ }else if(validFX && !gEftVram->count){
+  *gEftVram=savedFX;sPortClutTop=savedTop;
+ }
+}
 void EftVram_Init(void) {
+ validFX=0;
     gEftVram = Heap_Alloc(sizeof(EftAeVram), 0x20, 0, 2);
     memset(gEftVram, 0, sizeof(EftAeVram));
     gEftVram->imageNext = 0x2B00;
@@ -3356,7 +3384,7 @@ void EftVram_Init(void) {
 }
 
 
-void EftVram_Term(void) {
+void EftVram_Term(void) { validFX=0;
 
     Port_Dbg3("effect textures of a frame, the most: textures / blocks of palettes / images end at block / -", sPortVramPeak[0],
               sPortVramPeak[1], sPortVramPeak[2], 0);
@@ -3600,4 +3628,29 @@ void EftTexSet_Load4(EftAeTexSet4 *set, void *pack) {
         set->tex[i].image = &hdr->images[i];
         set->tex[i].tex0 = hdr->images[i].tex0;
     }
+}
+
+void TimeFxDrawStep(void){
+ if(!fxCount)return;
+ BtlTask * __ptr32 __uptr saved=gBtlTaskCur;
+ int j,began=0;
+ for(j=0;j<fxCount;j++){
+  BtlTask * __ptr32 __uptr task=visibleFx[j];
+  if(!task||fxAge[j]<=0||((BtlTaskBits * __ptr32 __uptr )(task))->dead)continue;
+  if(!began){TimeKeep(1);if(!fxReady){EftImpactMgr_Update(0);fxReady=1;}began=1;}
+  fxStage=fxAge[j];gBtlTaskCur=task;
+  if(task->cls->update){((__typeof__(*(task->cls->update)) *)(task->cls->update))(task);
+   if(visibleFx[j]&&task->cls->draw)((BtlTaskBits * __ptr32 __uptr )(task))->updated=1;
+  }
+  fxStage=0;
+ }
+
+ for(j=0;j<fxCount;j++){
+  BtlTask * __ptr32 __uptr task=visibleFx[j];
+  if(!task||fxAge[j]<=0||((BtlTaskBits * __ptr32 __uptr )(task))->dead)continue;
+  if(task->cls->postUpdate){((__typeof__(*(task->cls->postUpdate)) *)(task->cls->postUpdate))(task);}
+  fxAge[j]--;
+ }
+ if(began)TimeKeep(0);gBtlTaskCur=saved;
+
 }

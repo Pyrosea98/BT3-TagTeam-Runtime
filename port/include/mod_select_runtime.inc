@@ -34,6 +34,12 @@ int Port_ModSelectCommit(const MsView *v){
 int Port_ModSelectPlanCount(void){return sMsReady&&Port_ModSelectEnabled()?sMsPlan.total:0;}
 int Port_ModSelectItems(int actor,unsigned short *out){MsPick p;int i;if(!out||!Port_ModSelectPlan(&p,actor))return 0;for(i=0;i<8;i++)out[i]=(unsigned short)p.items[i];return 1;}
 int Port_ModSelectPlan(MsPick *out,int actor){int slot;if(!out||!Port_ModSelectPlanCount())return 0;slot=MS_RootSlot(&sMsPlan,actor);if(slot<0)return 0;*out=sMsPlan.pick[slot];return 1;}
+int Port_DummyActor(int actor){
+ int slot;
+ if(!sMsFight||actor<0||actor>=Port_ModSelectPlanCount())return 0;
+ slot=MS_RootSlot(&sMsPlan,actor);
+ return slot>=0&&slot<sMsPlan.total&&sMsPlan.dummy[slot];
+}
 static int ms_fight_setup(int mode,int replay,int script){
  int i,stage,bgm;MsPick p;
  if(!Port_ModSelectPlanCount()||replay||script||((mode!=0)&&(mode!=6||sMsPlan.mode!=3)))return 0;

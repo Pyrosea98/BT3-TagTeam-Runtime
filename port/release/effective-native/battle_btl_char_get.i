@@ -545,6 +545,7 @@ Pad *BtlChar_GetPad(BtlCharGetChr *chr) {
 
 
 s32 BtlChar_IsFrozen(BtlCharGetChr *chr) {
+ {extern int TimeHeldActor(int);if(TimeHeldActor(chr->player))return 1;}
 
     {extern int Port_FusionConsumedActor(int);if(Port_FusionConsumedActor(chr->player))return 1;}
 

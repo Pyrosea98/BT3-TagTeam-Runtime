@@ -786,7 +786,7 @@ void BtlChar_PoseToObj(BtlCtlChr *chr, s32 keepRoot) {
     Vec4_Copy(&obj->rot, &pose->rot);
     obj->scale = chr->scale;
 
-    {extern float Port_GiantScale(const void*);obj->scale*=Port_GiantScale(obj);}
+    {extern float BergPoseScale(void*,void*);obj->scale*=BergPoseScale(chr,obj);}
 
     if (BtlChar_TestFlag(chr, 0x2B)) {
         apply = 0;

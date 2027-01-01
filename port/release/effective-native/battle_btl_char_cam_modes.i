@@ -662,7 +662,8 @@ void ChrCam_CalcLockOn(ChrCamChr *chr, Vec4 *eye, Vec4 *rot, Vec4 *target) {
     scale = BtlCharApi_GetHeight(chr->objId);
     ({ __auto_type __r2l3 = (&BtlChar_GetPos(chr)->pos); __auto_type __r2l4 = (&pos); Vec4_Copy(__r2l4, __r2l3); });
     floorY = BtlStage_GetBottom() + scale * 0x800000p-24f;
-    if (floorY < pos.y) {
+    extern int Port_PitAnchor(void*);
+    if (floorY < pos.y && !Port_PitAnchor(&pos)) {
         pos.y = floorY;
     }
     BtlOpp_GetTargetPos(chr, &opp);
@@ -991,7 +992,7 @@ void ChrCam_Update(ChrCamChr *chr) {
     Vec4 shakePos;
     Vec4 shakeRot;
     Vec4 d;
-    s32 keepBehind = 0;
+    s32 keepBehind = 0, fixedFollow = 0;
     s32 turn = 0;
     s32 smooth;
     f32 limit;
@@ -1011,6 +1012,7 @@ void ChrCam_Update(ChrCamChr *chr) {
         goto shake;
     } else if (BtlChar_TestFlag(chr, 0xDC) || BtlChar_TestFlag(chr, 0xB8)) {
         ChrCam_CalcFixed(chr, &eye, &rot, &target);
+        fixedFollow = 1;
         turn = 1;
     } else if (BtlChar_TestFlag(chr, 5)) {
         ChrCam_CalcLockOn(chr, &eye, &rot, &target);
@@ -1041,6 +1043,46 @@ shake:
     if (BtlChar_TestPrevFlag(chr, 0xCE)) {
         smooth = 0;
     }
+    /* Only discard stale interpolation on the ordinary survivor chase camera.
+       Use the requested offset as the scale, including giant and far camera modes.
+       The native stage collision test still runs below. */
+    extern int LocalTourWatch(int);
+    if(keepBehind && LocalTourWatch(chr->side)){
+        Vec4 delta;
+        Vec4 *anchor=&BtlChar_GetPos(chr)->pos;
+        Vec4_Sub(&delta,&eye,anchor);
+        float desired=Vec3_Length(&delta);
+        Vec4_Sub(&delta,&cam->eye,anchor);
+        float old=Vec3_Length(&delta);
+        int reset=smooth && desired>1.f && old>desired*2.f+10.f;
+        if(reset)smooth=0;
+        static int trace=-1,ticks[16];
+        extern char *getenv(const char*);
+        extern void Port_Dbg3(const char*,int,int,int,int);
+        if(trace<0)trace=getenv("BT3_HEAPCHK")!=0;
+        if(trace && (unsigned)chr->side<16 && (reset || !(ticks[chr->side]++%30)))
+            Port_Dbg3("KO follow actor old desired reset",chr->side,(int)old,(int)desired,reset);
+    }
+    /* On the low side of a deep impact, make room for both fighters.
+       Feed the offset to normal smoothing and the native collision test. */
+    if(turn){
+        extern int Port_PitAnchor(void*);
+        Vec4 feet=BtlChar_GetPos(chr)->pos;
+        if(Port_PitAnchor(&feet)){
+            Vec4 opponent;
+            BtlOpp_GetTargetPos(chr,&opponent);
+            float height=BtlCharApi_GetHeight(chr->objId);
+            float gap=feet.y-opponent.y;
+            if(height>0.f && gap>height*.5f){
+                float k=(gap/height-.5f)*.32f;
+                if(k>.68f)k=.68f;
+                Vec4 trial=eye;
+                trial.x+=(eye.x-target.x)*k;
+                trial.z+=(eye.z-target.z)*k;
+                if(BtlUtil_LengthXZ(&trial)<limit)eye=trial;
+            }
+        }
+    }
     rate = ChrCam_GetRate(chr, &eye, &target);
     if (smooth) {
         Vec4_Lerp(&cam->eye, &eye, &cam->eye, rate);
@@ -1052,7 +1094,14 @@ shake:
     if (keepBehind) {
         ChrCam_KeepBehindHead(chr, &cam->eye, &rot);
     }
-    cam->hit = BtlCam_TraceStage(&cam->pos, &cam->eye, &cam->target, &cam->hitFrac, &cam->hitObj);
+    Vec4 safeEye=cam->eye;
+    if(keepBehind || fixedFollow){
+        extern void Port_PitEye(void*);
+        float view[7]={safeEye.x,safeEye.y,safeEye.z,target.x,target.y,target.z,0.f};
+        Port_PitEye(view);
+        safeEye.y=view[1];rot.x+=view[6]*(turn?.53f:1.f);
+    }
+    cam->hit = BtlCam_TraceStage(&cam->pos, &safeEye, &cam->target, &cam->hitFrac, &cam->hitObj);
     if (cam->hit && turn) {
         ChrCam_TurnToOpponent(chr, &rot);
     }
@@ -1070,6 +1119,44 @@ shake:
     cam->eye.w = 0x800000p-23f;
     cam->rot.w = 0x0p0f;
     cam->pos.w = 0x800000p-23f;
+    if(keepBehind || fixedFollow){
+        extern void CameraClearWall(Vec4*,Vec4*,Vec4*,int);
+        CameraClearWall(&cam->pos,&cam->target,&cam->rot,chr->side);
+        /* A restored co-op partner can stand inside the chase lens after a
+           melee step. Pull the rendered eye along the already cleared ray.
+           Leave the chase state, aim and fighter positions alone. */
+        {
+            extern int Port_TargetHuman(int),Port_Team(int),Port_FusionConsumedActor(int);
+            extern int Port_CoopActive(void),Port_NetActive(void),BattleReplay_IsActive(void),BtlSeq_GetState(void);
+            int count=BtlChar_GetCount(),who=chr->side;
+            if(count>=3 && who>=0 && who<count && Port_CoopActive() &&
+               !Port_NetActive() && !BattleReplay_IsActive() && BtlSeq_GetState()==3 && Port_TargetHuman(who)){
+                int j;
+                for(j=0;j<count;j++){
+                    if(j==who || Port_Team(j)!=Port_Team(who) || !Port_TargetHuman(j) || Port_FusionConsumedActor(j))continue;
+                    ChrCamChr *ally=BtlChar_Get(j);
+                    if(!ally || ally->objId<0)continue;
+                    Vec4 *feet=&BtlChar_GetPos(ally)->pos;
+                    float x=cam->pos.x-feet->x,z=cam->pos.z-feet->z,h=feet->y-cam->pos.y;
+                    float height=BtlCharApi_GetHeight(ally->objId);
+                    if(!(height>0.f && h>=0.f && h<1.3f*height))continue;
+                    float radius=.46f*height;
+                    if(x*x+z*z>=radius*radius)continue;
+                    float dx=cam->target.x-cam->pos.x,dz=cam->target.z-cam->pos.z;
+                    float r=Port_sqrtf(dx*dx+dz*dz);
+                    if(!(r>1.f))continue;
+                    float dot=(dx*x+dz*z)/r;
+                    float step=Port_sqrtf(dot*dot+radius*radius-x*x-z*z)-dot;
+                    if(!(step>0.f && step<.55f*r))continue;
+                    float k=step/r;
+                    cam->pos.x+=k*dx;
+                    cam->pos.z+=k*dz;
+                    cam->pos.y+=k*(cam->target.y-cam->pos.y);
+                }
+            }
+        }
+
+    }
     cam->target.w = 0x800000p-23f;
 }
 

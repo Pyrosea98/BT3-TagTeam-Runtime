@@ -77199,15 +77199,44 @@ static void low_region_take(void) {
 
 
 
+
+// The existing snapshot root owns an address-ordered chain of free spans.
+// Links live in the 16-byte block headers, never in the game payload.
+typedef struct LowSpan { uint64_t bytes; struct LowSpan *next; } LowSpan;
+static void low_link(LowSpan *prev, LowSpan *next) {
+    if (prev) prev->next = next;
+    else sLowList[0].head = next;
+    sLowSizes = sLowList[0].head != 0;
+}
+static LowSpan *low_reuse(size_t bytes) {
+    LowSpan *prev = 0, *cur = sLowList[0].head, *best = 0, *before = 0;
+    for (; cur; prev = cur, cur = cur->next) {
+        if (cur->bytes >= bytes && (!best || cur->bytes < best->bytes)) {
+            best = cur;
+            before = prev;
+            if (cur->bytes == bytes) break;
+        }
+    }
+    if (best) {
+        LowSpan *next = best->next;
+        if (best->bytes > bytes) {
+            LowSpan *rest = (LowSpan *)((uint8_t *)best + bytes);
+            rest->bytes = best->bytes - bytes;
+            rest->next = next;
+            next = rest;
+        }
+        low_link(before, next);
+    }
+    return best;
+}
 void *Port_LowAlloc(size_t size) {
-
-
-
-
-
+    if (size > 0x0C000000u - 16u) {
+        fprintf((__acrt_iob_func(2)), "bt3: oversized allocation %zu\n", size);
+        exit(2);
+    }
     size_t total = (size + 16 + 255) & ~(size_t)255;
     uint64_t *p = ((void *)0);
-    int i;
+
 
     if (total > 4096) {
         total = (total + 4095) & ~(size_t)4095;
@@ -77217,14 +77246,8 @@ void *Port_LowAlloc(size_t size) {
     if (sLowArena == ((void *)0)) {
         low_region_take();
     }
-    for (i = 0; i < sLowSizes; i++) {
-        if (sLowList[i].size == total && sLowList[i].head != ((void *)0)) {
-            p = sLowList[i].head;
-            sLowList[i].head = *(void **)p;
-            memset(p, 0, total);
-            break;
-        }
-    }
+
+    p = (uint64_t *)low_reuse(total);
     if (p == ((void *)0)) {
         if ((size_t)(sLowArena + 0x0C000000u - sLowNext) < total) {
             fprintf((__acrt_iob_func(2)), "bt3: no memory below 4 GB for %zu bytes\n", size);
@@ -77248,9 +77271,11 @@ void *Port_LowAlloc(size_t size) {
 
 
 
-        memset(p, 0, total);
+
     }
+    memset(p, 0, total);
     p[0] = total;
+    p[1] = 0x42543341u;
     __sync_lock_release(&sLowLock);
     return p + 2;
 
@@ -77258,27 +77283,80 @@ void *Port_LowAlloc(size_t size) {
 
 }
 
+
 void Port_LowFree(void *addr) {
-
-    if (addr != ((void *)0)) {
-        uint64_t *p = (uint64_t *)addr - 2, total = p[0];
-        int i;
-        while (__sync_lock_test_and_set(&sLowLock, 1)) {
+    if (!addr) return;
+    uintptr_t base = (uintptr_t)addr - 16;
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    if (base >= (uintptr_t)sLowArena && base < (uintptr_t)sLowNext &&
+        !((base - (uintptr_t)sLowArena) & 255)) {
+        uint64_t *h = (uint64_t *)base;
+        if (h[1] == 0x42543341u && h[0] && !(h[0] & 255) &&
+            h[0] <= (uintptr_t)sLowNext - base) {
+            LowSpan *prev = 0, *before = 0, *next = sLowList[0].head;
+            LowSpan *span = (LowSpan *)base;
+            while (next && (uintptr_t)next < base) {
+                before = prev;
+                prev = next;
+                next = next->next;
+            }
+            span->bytes = h[0];
+            span->next = next;
+            if (next && base + span->bytes == (uintptr_t)next) {
+                span->bytes += next->bytes;
+                span->next = next->next;
+            }
+            if (prev && (uintptr_t)prev + prev->bytes == base) {
+                prev->bytes += span->bytes;
+                prev->next = span->next;
+                span = prev;
+                prev = before;
+            }
+            // Keep pages committed so a rollback can restore a longer snapshot.
+            if ((uint8_t *)span + span->bytes == sLowNext) {
+                sLowNext = (uint8_t *)span;
+                low_link(prev, 0);
+            } else low_link(prev, span);
         }
-        for (i = 0; i < sLowSizes && sLowList[i].size != total; i++) {
-        }
-        if (i == sLowSizes && sLowSizes < LOW_SIZES) {
-            sLowList[sLowSizes].size = total;
-            sLowList[sLowSizes].head = ((void *)0);
-            sLowSizes++;
-        }
-        if (i < sLowSizes) {
-            *(void **)p = sLowList[i].head;
-            sLowList[i].head = p;
-        }
-        __sync_lock_release(&sLowLock);
     }
+    __sync_lock_release(&sLowLock);
+}
+void Port_LowUsage(int end) {
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    size_t used = sLowArena ? sLowNext - sLowArena : 0;
+    size_t committed = sLowArena ? sLowCommitted - sLowArena : 0;
+    size_t largest = 0x0C000000u - used;
+    for (LowSpan *s = sLowList[0].head; s; s = s->next) {
+        used -= s->bytes;
+        if (largest < s->bytes) largest = s->bytes;
+    }
+    __sync_lock_release(&sLowLock);
+    fprintf((__acrt_iob_func(2)), "bt3: arena %s liveKiB=%zu committedKiB=%zu largestFreeKiB=%zu\n",
+        end ? "exit" : "entry", used/1024, committed/1024, largest/1024);
+}
 
-
-
+// Battle objects may still reference older move lists during a transformation.
+// Release every generation after Battle_Term. Root and links are snapshotted.
+unsigned Port_BattleTextAlloc(int bytes) {
+    if (bytes <= 0) return 0;
+    void **node = Port_LowAlloc((size_t)bytes + 16);
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    *node = sLowList[1].head;
+    sLowList[1].head = node;
+    __sync_lock_release(&sLowLock);
+    return (unsigned)(uintptr_t)((uint8_t *)node + 16);
+}
+void Port_BattleTextRelease(void) {
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    void **node = sLowList[1].head;
+    sLowList[1].head = 0;
+    __sync_lock_release(&sLowLock);
+    int count = 0;
+    while (node) {
+        void **next = *node;
+        Port_LowFree(node);
+        node = next;
+        ++count;
+    }
+    if (count) fprintf((__acrt_iob_func(2)), "bt3: released %d battle text buffers\n", count);
 }

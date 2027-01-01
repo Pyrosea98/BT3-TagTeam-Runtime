@@ -53,20 +53,21 @@ static void shop_coast(ImDrawList *d,ImVec2 size,float time,bool motion,float zo
     if(motion && cloud)layer(cloud,true);
 }
 
-static void shop_launch(ImDrawList *d,int guide,ImVec2 start,float side,float time,bool motion){
+static void shop_launch(ImDrawList *d,int guide,ImVec2 start,float side,float time,bool motion,bool voiced){
     static SDL_GPUTexture *base[]={esencia_title_tex("tienda-azul"),esencia_title_tex("tienda-rubia")};
-    static SDL_GPUTexture *hair[2]={};
+    SDL_GPUTexture *hair[2]={};
     if(!base[guide])return;
-    if(motion && !hair[guide])hair[guide]=esencia_title_tex(guide?"tienda-brisa-rubia":"tienda-brisa-azul");
+    if(motion)hair[guide]=guide_title(guide?GUIDE_BLONDE:GUIDE_BLUE,0,guide?"tienda-brisa-rubia":"tienda-brisa-azul");
     auto at=[&](float x,float y){return ImVec2(start.x+x*side/640.f,start.y+y*side/640.f);};
     auto piece=[&](int x,int y,int r,int b){
         d->AddImage(ImTextureRef((ImTextureID)(intptr_t)base[guide]),at(x,y),at(r,b),ImVec2(x/640.f,y/640.f),ImVec2(r/640.f,b/640.f));
     };
     if(!motion || !hair[guide]){piece(0,0,640,640);return;}
     piece(0,0,640,6);piece(0,6,120,326);piece(520,6,640,326);piece(0,326,640,640);
-    const int frame=(int)fmodf(time*60.f,120.f);
+    const int frame=guideTick(120);
     const int x=(frame%10)*322+1,y=(frame/10)*258+1;
     d->AddImage(ImTextureRef((ImTextureID)(intptr_t)hair[guide]),at(120,6),at(520,326),
        ImVec2(x/3220.f,y/3096.f),ImVec2((x+320)/3220.f,(y+256)/3096.f));
+    guideLips(guide?GV_BLONDE:GV_BLUE,d,at(120,6),at(520,326),frame,voiced,false,guide?lipblonde0:lipblue0);
 }
 

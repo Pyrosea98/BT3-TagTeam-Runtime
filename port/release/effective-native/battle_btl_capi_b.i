@@ -3924,7 +3924,7 @@ void Port_StoryFaceFrame(int actor,int mode){
 
  if(mode==21||mode==22||mode==23||mode==24||mode==27||mode==28||mode==29){BtlObj_SetEyeFrame(o,2);eyeOwned|=1u<<actor;mode=mode==27?3:mode==28?10:mode==29?9:8;}
  else if(eyeOwned&(1u<<actor)){BtlObj_SetEyeFrame(o,9);eyeOwned&=~(1u<<actor);}
- if(mode==25){BtlObj_SetEyeFrame(o,0);eyeOwned|=1u<<actor;mode=6;}
+ if(mode==31){BtlObj_SetEyeFrame(o,3);eyeOwned|=1u<<actor;mode=7;} if(mode==25){BtlObj_SetEyeFrame(o,0);eyeOwned|=1u<<actor;mode=6;}
  if(mode==26){BtlObj_SetEyeFrame(o,3);eyeOwned|=1u<<actor;mode=6;}
  if(mode==30){BtlObj_SetEyeFrame(o,3);eyeOwned|=1u<<actor;mode=3;}
  if(mode==20)mode=10;
@@ -4072,3 +4072,12 @@ void Port_StoryHurtVoice(int actor){
 
 
 int Port_StoryDiscPalette(int actor){extern int BtlKiBlast_GetUnk3(void*);BtlCapiBChr* __ptr32 __uptr c=BtlChar_Get(actor);int kind=c?BtlKiBlast_GetUnk3(c):2;return kind==2?1:kind==4?2:kind==6?3:0;}
+
+long long ComboDisplay64(int side,int legacy){
+    if(legacy!=2147483647)return legacy;
+    BtlCapiBChr *chr=BtlChar_FindBySide(side);
+    if(!chr)return legacy;
+    BtlCapiBChr *opp=BtlChar_Get(BtlOpp_GetPlayer(chr));
+    extern long long ReadCombo64(int,int);
+    return opp&&opp->comboDamage==legacy?ReadCombo64(opp->player,legacy):legacy;
+}

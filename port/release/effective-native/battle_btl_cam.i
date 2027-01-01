@@ -1287,7 +1287,9 @@ void BtlCam_BuildView(BtlCamView *view, s32 apply) {
 }
 
 
+static int afterSpecial;
 void BtlCam_Reset(void) {
+    afterSpecial=0;
     memset(gBtlCam, 0, sizeof(BtlCam));
     BtlCam_InitViews();
     gBtlCam->cur = &gBtlCam->views[0];
@@ -1422,6 +1424,51 @@ s32 Port_ViewOwnObj(s32 view) {
 
 
 
+static int furyView17(BtlCamView*v,int id){
+ extern int FuryPose17(int,float*);
+ static int start[12],last[12];
+ float p[5];
+ if((unsigned)id>=12||!v->priority||!FuryPose17(id,p))return 0;
+ float dx=v->pos.x-p[0],dz=v->pos.z-p[2];
+ if(dx*dx+dz*dz>36)return 0;
+ int tick=(int)p[4];
+ if(tick<last[id]||tick-last[id]>1)start[id]=tick;
+ last[id]=tick;
+ float t=(tick-start[id])/145.f;
+ if(t>1)t=1;
+ t=t*t*(3-2*t);
+ float angle=p[3]+1.14f-.83f*t,r=24-5*t;
+ v->pos.x=p[0]+r*Port_sinf(angle);
+ v->pos.z=p[2]+r*Port_cosf(angle);
+ v->pos.y=p[1]-11.5f-2.2f*t;
+ v->rot.x=v->rot.z=0;v->rot.y=angle+3.14159265f;
+ return 1;
+}
+
+static float focusWrap17(float a){
+ while(a>3.141593f)a-=6.2831853f;
+ while(a< -3.141593f)a+=6.2831853f;
+ return a;
+}
+static void focusView17(BtlCamView*v,int id){
+ extern int UiGetFocus17(int,float*);
+ float o[6];
+ if(furyView17(v,id)||!UiGetFocus17(id,o))return;
+ float w=o[0],x=o[1]-v->pos.x,z=o[3]-v->pos.z;
+ float d=Port_sqrtf(o[4]*o[4]+o[5]*o[5]);
+ float sign=x*o[5]-z*o[4]>0?1:-1;
+ float yaw=Port_atan2f(x,z);
+ float end=Port_atan2f(sign*o[5]-.25f*o[4],-sign*o[4]-.25f*o[5]);
+ float turn=focusWrap17(end-yaw)*w;
+ float radius=Port_sqrtf(x*x+z*z)*(1-w)+w*(15+.65f*d);
+ v->pos.x=o[1]-Port_sinf(yaw+turn)*radius;
+ v->pos.z=o[3]-Port_cosf(yaw+turn)*radius;
+ v->pos.y+=w*(o[2]-v->pos.y);
+ v->rot.y+=w*focusWrap17(yaw-v->rot.y)+turn;
+ v->rot.x*=1-w;
+}
+
+
 void BtlCam_UpdateView(s32 side) {
     BtlCamView * __ptr32 __uptr view = gBtlCam->cur;
     s32 objId = BattleSide_GetObjId(side);
@@ -1441,7 +1488,7 @@ void BtlCam_UpdateView(s32 side) {
             sPortViewObj[side] = objId;
             BtlCharApi_GetCamPose(objId, &view->pos, &view->rot);
             view->priority = BtlCharApi_HasCamPriority(objId);
-            BtlCam_BuildView(view, 1);
+            focusView17(view, objId); {extern int GiantShotView(int,Vec4*,Vec4*);GiantShotView(objId,&view->pos,&view->rot);} BtlCam_BuildView(view, 1);
             return;
         }
     }
@@ -1478,7 +1525,26 @@ void BtlCam_UpdateView(s32 side) {
         s32 w = Port_Spectated(side);
         {extern int Port_FusionViews(int);if(Port_FusionViews(-1)>0)w=Port_Spectated(Port_FusionViews(side));}
         if(((Port_TagTourActive()&&Port_TagTourViews()==2)||Port_CoopPlayerViews()==2)){extern s32 Port_QuarterFighter(s32 q);w=Port_Spectated(Port_QuarterFighter(side));}
-        if (w != side) {
+        /* Single-view tournament battles also follow the human socket.
+           Skip spectator and fusion layouts. */
+        if(side==0 && Port_TagTourActive() && Port_TagTourViews()==1){
+            extern s32 Port_QuarterFighter(s32);
+            extern int Port_FusionViews(int);
+            int socket=0;while(socket<4 && Port_TagTourPadRoute(socket)<0)socket++;
+            if(socket<4 && Port_FusionViews(-1)<=0)w=Port_Spectated(Port_QuarterFighter(socket));
+        }
+        extern int FreeViewActor(int);
+        int actor=FreeViewActor(side);
+        if(actor>=0){
+            static int last[2]={-1,-1};
+            extern void Port_GroundTrace(const char*,int,int,int,int);
+            w=Port_Spectated(actor);
+            objId=Port_FighterObjId(w);
+            if(last[side]!=actor){
+                last[side]=actor;
+                Port_GroundTrace("free view/actor/subject/object",side,actor,w,objId);
+            }
+        }else if (w != side) {
             objId = w >= 2 ? Port_FighterObjId(w) : BattleSide_GetObjId(w);
         }
     }
@@ -1491,6 +1557,15 @@ void BtlCam_UpdateView(s32 side) {
         extern s32 Port_FighterObjId(s32);
         int actor=Port_StoryCameraActor();
         if(actor>=0&&side==0)objId=Port_FighterObjId(actor);
+        if(Port_TagTourActive() && side<Port_TagTourViews()){
+            static int reports, last[2]={-1,-1},owner[2]={-2,-2};
+            extern void Port_GroundTrace(const char*,int,int,int,int);
+            int pad0=Port_TagTourPadRoute(0),pad1=Port_TagTourPadRoute(1);
+            if(reports<160 && (last[side]!=objId||owner[0]!=pad0||owner[1]!=pad1)){reports++;
+                Port_GroundTrace("tour camera view/object/pad0/pad1",side,objId,pad0,pad1);
+                last[side]=objId;owner[0]=pad0;owner[1]=pad1;
+            }
+        }
         sPortViewObj[side] = objId;
     }
 
@@ -1505,7 +1580,7 @@ void BtlCam_UpdateView(s32 side) {
       Port_Dbg3("story view position",side,(s32)view->pos.x,(s32)view->pos.y,(s32)view->pos.z);
      }}
 
-    BtlCam_BuildView(view, 1);
+    focusView17(view, objId); {extern int GiantShotView(int,Vec4*,Vec4*);GiantShotView(objId,&view->pos,&view->rot);} BtlCam_BuildView(view, 1);
 }
 
 
@@ -1541,32 +1616,17 @@ s32 BtlCam_TraceStage(Vec4 *out, Vec4 *from, Vec4 *to, f32 *frac, s32 *hitObj) {
     Vec4_Copy(&seg.b, &b);
     seg.radius = 0x800000p-22f;
 
-    if (objA != objB) {
-        obj = objA;
-        if (StgCol_TraceSphere(obj, &seg, &hitPos, &t, unk) != 0) {
-            Vec4_Copy(out, &hitPos);
-            ret = 1;
-            f = t;
-        } else {
-            obj = objB;
-            if (StgCol_TraceSphere(obj, &seg, &hitPos, &t, unk) != 0) {
-                Vec4_Copy(out, &hitPos);
-                ret = 1;
-                f = t;
-            } else {
-                ret = 0;
-                f = 0x800000p-23f;
-            }
-        }
-    } else {
-        obj = objA;
-        if (StgCol_TraceSphere(obj, &seg, &hitPos, &t, unk) != 0) {
-            Vec4_Copy(out, &hitPos);
-            ret = 1;
-            f = t;
-        } else {
-            f = 0x800000p-23f;
-            ret = 0;
+    /* A zone boundary need not be the nearest occluder. Trace both
+       endpoint zones from the same focus and retain the closest contact. */
+    obj = objA;
+    ret = 0;
+    f = 1.f;
+    for(int pass=0;pass<2;pass++){
+        int zone=pass?objB:objA;
+        if(zone<0 || (pass && objB==objA))continue;
+        if(StgCol_TraceSphere(zone,&seg,&hitPos,&t,unk) && (!ret || t<f)){
+            Vec4_Copy(out,&hitPos);
+            ret=1; f=t; obj=zone;
         }
     }
     if (frac != 0) {
@@ -1609,6 +1669,32 @@ void BtlCam_SetLayout(s32 split, s32 apply) {
 }
 
 
+
+/* Use the existing reverse angle only if both bodies are well outside
+   the priority shot and the other camera actually sees a fighter. */
+static int duelVisible(View*v,Vec4*p,int margin){
+ extern s32 Mtx_ProjectPoint(s32*,Mtx44*,Vec4*);
+ s32 scr[4] __attribute__((aligned(16)));
+ for(int i=0;i<2;i++)for(int h=0;h<3;h++){
+    Vec4 at=p[i];at.y-=9.f*h;
+    Mtx_ProjectPoint(scr,&v->world2screen,&at);
+    if(scr[3]>0 && scr[0]>=0x7000-margin && scr[0]<0x9000+margin &&
+       scr[1]>=0x7200-margin && scr[1]<0x8e00+margin)return 1;
+ }
+ return 0;
+}
+static int duelPriority(int idx){
+ extern int DuelSubjects(Vec4*);
+ Vec4 p[2] __attribute__((aligned(16)));
+ if((unsigned)idx>1||Battle_IsSplitScreen()||!DuelSubjects(p))return idx;
+ if(!duelVisible(&gBtlCam->views[idx].view,p,512)&&duelVisible(&gBtlCam->views[1-idx].view,p,-160)){
+    static int reports;
+    extern void Port_GroundTrace(const char*,int,int,int,int);
+    if(reports<8){reports++;Port_GroundTrace("duel recovery from/to/priority/alt",idx,1-idx,gBtlCam->views[idx].priority,gBtlCam->views[1-idx].priority);}
+    return 1-idx;
+ }
+ return idx;
+}
 s32 BtlCam_GetPriorityView(void) {
     s32 best = -1;
     s32 bestPri = -9999;
@@ -1628,11 +1714,11 @@ s32 BtlCam_GetPriorityView(void) {
     }
     if (count >= 2) {
         if (bestPri > 0) {
-            return BtlCam_GetDefaultView();
+            return duelPriority(BtlCam_GetDefaultView());
         }
         return -1;
     }
-    return best;
+    return bestPri>0?duelPriority(best):best;
 }
 
 
@@ -1647,7 +1733,7 @@ void BtlCam_ApplyView(s32 scissor) {
 
 
     {extern int Port_StoryPiercingCamera(void*,void*);static View impact;Vec4 eye,rot;
-     if(gDemoCam&&Port_StoryPiercingCamera(&eye,&rot)){impact=gDemoCam->view;View_SetTransform(&impact.world2view,&impact.world2view2,&eye,&rot);View_UpdateMatrices(&impact,&eye);gDemoCam->view=impact;View_Apply(&gDemoCam->view,scissor);gBtlCamView=&gDemoCam->view;return;}}
+     extern int DFView(Vec4*,Vec4*);extern int Port_FlightCam(Vec4*,Vec4*);if(gDemoCam&&(DFView(&eye,&rot)||Port_FlightCam(&eye,&rot)||Port_StoryPiercingCamera(&eye,&rot))){impact=gDemoCam->view;View_SetTransform(&impact.world2view,&impact.world2view2,&eye,&rot);View_UpdateMatrices(&impact,&eye);gDemoCam->view=impact;View_Apply(&gDemoCam->view,scissor);gBtlCamView=&gDemoCam->view;return;}}
 
 
 
@@ -1681,10 +1767,12 @@ s32 BtlCam_UpdateOverride(void) {
     s32 ret = 0;
     s32 idx;
 
+    if(afterSpecial>0)afterSpecial--;
     if (!Battle_IsSplitScreen() || BattleReplay_IsActive() != 0) {
         idx = BtlCam_GetPriorityView();
         if (idx < 0) {
             idx = BtlCam_GetDefaultView();
+            if(afterSpecial>0)idx=duelPriority(idx);
         }
         BtlCam_SelectView(idx);
         ret = 1;
@@ -1719,6 +1807,7 @@ s32 BtlCam_UpdateOverride(void) {
     {extern int Port_StoryApplyFixedCamera(void);Port_StoryApplyFixedCamera();}
 
     if (DemoCam_IsActive() != 0) {
+        afterSpecial=25;
         DemoCam_Update();
         ret = 1;
     }
@@ -1930,4 +2019,62 @@ s32 Port_ModHudProjectFine(s32 q,Vec4 *pos,s32 *x,s32 *y){
   Mtx_ProjectPoint(scr,&gBtlCam->views[idx].view.world2screen,pos);if(scr[3]<=0)return 0;*x=scr[0];*y=scr[1];
  }
  *x-=0x7000;*y-=0x7200;return 1;
+}
+
+/* Correct only the rendered position. Preserve the native chase eye for the next tick. */
+void CameraClearWall(Vec4 *eye,Vec4 *target,Vec4 *rot,int actor){
+    extern int Port_NetActive(void),BtlSeq_GetState(void);
+    extern float CameraWallFraction(Vec4*,Vec4*);
+    extern char *getenv(const char*);
+    extern void Port_Dbg3(const char*,int,int,int,int);
+    int phase=BtlSeq_GetState();
+    if((Battle_GetWork()->flags&0x2000)||(phase!=3 && phase!=4)||Port_NetActive()||BattleReplay_IsActive())return;
+    extern float CameraRimLift(Vec4*,Vec4*);
+    float lift=CameraRimLift(eye,target);
+    if(lift>.01f){
+        Vec4 trial=*eye,clear;
+        trial.y-=lift;
+        BtlCam_TraceStage(&clear,&trial,target,0,0);
+        float dx=target->x-clear.x,dz=target->z-clear.z;
+        float span=Port_sqrtf(dx*dx+dz*dz);
+        if(clear.y<eye->y && span>1.f && CameraWallFraction(target,&clear)>=1.f){
+            *eye=clear;
+            rot->x=Port_atan2f(eye->y-target->y,span);
+            rot->y=Port_atan2f(dx,dz);
+            if(getenv("BT3_HEAPCHK"))Port_Dbg3("rim camera actor lift100",actor,(int)(100*lift),0,0);
+            return;
+        }
+    }
+    if(phase!=3)return; /* KO hold: only lift out of dynamic terrain. */
+    float f=CameraWallFraction(target,eye);
+    if(!(f<1.f))return;
+    float x=eye->x-target->x,y=eye->y-target->y,z=eye->z-target->z;
+    float len=Port_sqrtf(x*x+y*y+z*z);
+    if(!(len>1.f))return;
+    float k=f-2.f/len;
+    if(k<0.f)k=0.f;
+    Vec4 best=*target;
+    best.x+=k*x;best.y+=k*y;best.z+=k*z;
+    float distance=k*len;
+    int choice=0;
+    /* Tight corners need room for the fighter. Prefer a small turn, test both
+       shoulders and keep the normal swept sphere test for floor and props. */
+    for(int i=1;i<=4 && distance<len*.62f;i++){
+        float angle=(i<=2?.94f:1.75f)*(i&1?1.f:-1.f);
+        float sn=Port_sinf(angle),cs=Port_cosf(angle);
+        Vec4 trial=*eye,hit;
+        trial.x=target->x+x*cs-z*sn;trial.z=target->z+z*cs+x*sn;
+        BtlCam_TraceStage(&hit,&trial,target,0,0);
+        float dx=hit.x-target->x,dy=hit.y-target->y,dz=hit.z-target->z;
+        float room=Port_sqrtf(dx*dx+dy*dy+dz*dz);
+        if(room>distance+1.f && room<=len+.1f && CameraWallFraction(target,&hit)>=1.f){
+            best=hit;distance=room;choice=i;
+        }
+    }
+    if(distance<.1f)return;
+    *eye=best;
+    x=target->x-eye->x;z=target->z-eye->z;
+    rot->y=Port_atan2f(x,z);
+    rot->x=Port_atan2f(eye->y-target->y,Port_sqrtf(x*x+z*z));
+    if(getenv("BT3_HEAPCHK"))Port_Dbg3("wall camera actor fraction1000 angle distance",actor,(int)(1000*f),choice,(int)distance);
 }

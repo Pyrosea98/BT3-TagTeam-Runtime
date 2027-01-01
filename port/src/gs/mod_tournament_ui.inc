@@ -86,39 +86,47 @@ static void big_tournament_background(ImDrawList *draw,ImVec2 screen) {
         IM_COL32(16,24,44,12),IM_COL32(16,24,44,16),IM_COL32(16,24,44,48));
 }
 
+// Share the footer edge with the renderer. Cover a fractional last row
+// under the gold rule, since ImGui scissors truncate to whole pixels.
+static float tournamentFooterTop(float height){
+    return height-21.f*(height/448.f);
+}
+static ImVec2 tournamentHostClip(ImVec2 size){
+    return ImVec2(size.x,SDL_ceilf(tournamentFooterTop(size.y)));
+}
+static float tournamentHostLeft(float screenWidth,float center,float width){
+    return SDL_min(screenWidth*center-width*.5f,screenWidth-width);
+}
+
 static void big_tournament_host(ImDrawList *draw, ImVec2 screen) {
     if (!Port_BigTournamentHostEnabled()) return;
     const char *dir = getenv("BT3_ESENCIA_TOUR_BIG");
-    static auto *smoothIdle=tournament_art(dir,"host-idle-96");
-    static auto *smoothSpeech=tournament_art(dir,"host-speech-96");
+    auto *smoothIdle=guide_use(GUIDE_BIG).get(0,[&]{return tournament_art(dir,"host-idle-96");});
+    auto *smoothSpeech=guide_use(GUIDE_BIG).get(1,[&]{return tournament_art(dir,"host-speech-96");});
     const bool smooth=smoothIdle && smoothSpeech;
-    static auto *idle=smooth?smoothIdle:tournament_art(dir,"host-idle");
-    static auto *speech=smooth?smoothSpeech:tournament_art(dir,"host-speech");
+    auto *idle=smooth?smoothIdle:guide_use(GUIDE_BIG).get(2,[&]{return tournament_art(dir,"host-idle");});
+    auto *speech=smooth?smoothSpeech:guide_use(GUIDE_BIG).get(3,[&]{return tournament_art(dir,"host-speech");});
     const auto cue=big_voice();
     const int voice=sBigVoiceState.load();
     const bool speaking=cue.host() && cue.elapsed>=35 && voice!=0 && voice!=5;
     const bool motion=Port_Setting("mod_title_motion",1)!=0;
     const unsigned count=smooth?96:24, fps=smooth?60:24, columns=smooth?12:8, rows=count/columns;
     // Both loops meet at the neutral pose. Finish the current gesture when the line ends.
-    const Uint64 now=SDL_GetTicks();
-    static Uint64 gestureStart=0, lastCycle=0;
-    if(speaking && !gestureStart){gestureStart=now;lastCycle=0;}
-    Uint64 tick=gestureStart?(now-gestureStart)*fps/1000:0;
-    if(gestureStart && !speaking && tick/count>lastCycle){gestureStart=0;}
-    lastCycle=tick/count;
-    auto *texture=gestureStart && speech?speech:idle;
+    const auto pose=hostPose(GV_GRAND,speaking,motion,count,fps);
+    auto *texture=pose.gesture && speech?speech:idle;
     if(!texture)return;
-    const unsigned frame=motion?unsigned((gestureStart?tick:now*fps/1000)%count):0;
+    const unsigned frame=pose.frame;
     const bool island=big_tournament_plate()!=nullptr;
     const float height=SDL_min(screen.y*(island?.84f:.46f),screen.x*.47f);
     const float width=height*(256.f/376.f);
-    const float x=screen.x*(island?.848f:.875f)-width*.5f;
+    const float x=tournamentHostLeft(screen.x,island?.848f:.875f,width);
     const float y=island?screen.y*.355f:screen.y*.45f;
-    if(island) draw->PushClipRect(ImVec2(0,0),ImVec2(screen.x,screen.y*.947f),true);
+    if(island) draw->PushClipRect(ImVec2(0,0),tournamentHostClip(screen),true);
     const ImVec2 uvMin(float(frame % columns)/columns,float(frame/columns)/rows);
     const ImVec2 uvMax(uvMin.x + 1.f/columns, uvMin.y + 1.f/rows);
     draw->AddImage(ImTextureRef((ImTextureID)(intptr_t)texture),
                    ImVec2(x,y), ImVec2(x+width,y+height), uvMin, uvMax);
+    if(smooth)guideLips(GV_GRAND,draw,{x,y},{x+width,y+height},frame,motion && speaking,pose.gesture,pose.gesture?lipgrand1:lipgrand0);
     if(island) draw->PopClipRect();
 }
 
@@ -431,7 +439,7 @@ static void tournament_draw(){
  tournament_bracket_draw();
  unsigned v=sTournamentView.load(std::memory_order_acquire);int stage=v&255,round=(v>>24)&255;
  bool es=Port_Setting("mod_language",1)==1;ImVec2 screen=ImGui::GetIO().DisplaySize;float k=screen.y/448.f;
- ImDrawList *dl=ImGui::GetForegroundDrawList();float y=screen.y-21*k;
+ ImDrawList *dl=ImGui::GetForegroundDrawList();float y=tournamentFooterTop(screen.y);
  dl->AddRectFilled(ImVec2(0,y),screen,IM_COL32(67,30,58,220));
  dl->AddLine(ImVec2(10*k,y),ImVec2(screen.x-10*k,y),IM_COL32(241,192,65,220),k);
  ImFont *font=Ui_FontBold();if(!font)font=ImGui::GetFont();
@@ -451,7 +459,7 @@ static void tournament_draw(){
   float xx=260*k;dl->AddRect(ImVec2(xx,cy-4*k),ImVec2(xx+8*k,cy+4*k),IM_COL32(240,132,200,255),0,0,1.5f*k);
   label(es?"Omitir CPU vs CPU":"Skip CPU vs CPU",xx+13*k,IM_COL32(255,245,226,255),145*k);
  }
- char title[96];if(stage==2&&sTagTourHud[0].load()>=0)snprintf(title,sizeof(title),es?"Equipo %d - P%d - Miembro %d":"Team %d - P%d - Member %d",sTagTourHud[0].load()+1,sTagTourHud[2].load()+1,sTagTourHud[1].load()+1);
+ char title[128];if(stage==2&&sTagTourHud[0].load()>=0){int t=sTagTourHud[0].load();if(t>=4||(t>0&&Port_TagTourConfig(0)==0))snprintf(title,sizeof(title),es?"Contendientes CPU %d · Triángulo: el resto al azar":"CPU Contenders %d · Triangle: rest random",t+1);else snprintf(title,sizeof(title),es?"Equipo %d - P%d - Miembro %d":"Team %d - P%d - Member %d",t+1,sTagTourHud[2].load()+1,sTagTourHud[1].load()+1);}
  else if(stage==3)snprintf(title,sizeof(title),es?"Torneo - Ronda %d":"Tournament - Round %d",round+1);
  else snprintf(title,sizeof(title),"%s",stage==2?(es?"Torneo - Participantes":"Tournament - Entrants"):(es?"Torneo - Ajustes":"Tournament - Setup"));
  if(world&&stage==3&&screen.x>=590*k)

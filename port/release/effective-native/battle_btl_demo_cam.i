@@ -683,7 +683,10 @@ s32 DemoCam_Update(void) {
 
     if (sPortHold) {
         gDemoCam->view = sPortHeldView;
-        View_Apply(&gDemoCam->view, 1);
+        {extern int Port_FlightCam(Vec4*,Vec4*);extern int GiantShotView(int,Vec4*,Vec4*); Vec4 pe,pr;if(GiantShotView(-1,&pe,&pr)||Port_FlightCam(&pe,&pr)){
+ View_SetTransform(&gDemoCam->view.world2view,&gDemoCam->view.world2view2,&pe,&pr);
+ View_UpdateMatrices(&gDemoCam->view,&pe);}}
+ View_Apply(&gDemoCam->view, 1);
         return 0;
     }
 
@@ -716,7 +719,10 @@ s32 DemoCam_Update(void) {
 
         View_SetTransform(&gDemoCam->view.world2view, &gDemoCam->view.world2view2, &pos, &rot);
         View_UpdateMatrices(&gDemoCam->view, &pos);
-        View_Apply(&gDemoCam->view, 1);
+        {extern int Port_FlightCam(Vec4*,Vec4*);extern int GiantShotView(int,Vec4*,Vec4*); Vec4 pe,pr;if(GiantShotView(-1,&pe,&pr)||Port_FlightCam(&pe,&pr)){
+ View_SetTransform(&gDemoCam->view.world2view,&gDemoCam->view.world2view2,&pe,&pr);
+ View_UpdateMatrices(&gDemoCam->view,&pe);}}
+ View_Apply(&gDemoCam->view, 1);
         return 0;
     } else {
         Mtx44 inv;
@@ -833,7 +839,10 @@ s32 DemoCam_Update(void) {
         }
 
         View_UpdateMatrices(&gDemoCam->view, (Vec4 * __ptr32 __uptr )inv.m[3]);
-        View_Apply(&gDemoCam->view, 1);
+        {extern int Port_FlightCam(Vec4*,Vec4*);extern int GiantShotView(int,Vec4*,Vec4*); Vec4 pe,pr;if(GiantShotView(-1,&pe,&pr)||Port_FlightCam(&pe,&pr)){
+ View_SetTransform(&gDemoCam->view.world2view,&gDemoCam->view.world2view2,&pe,&pr);
+ View_UpdateMatrices(&gDemoCam->view,&pe);}}
+ View_Apply(&gDemoCam->view, 1);
         return 0;
     }
 }

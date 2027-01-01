@@ -886,12 +886,16 @@ s32 Battle_Update(void) {
     Port_HeapCheck("update: after BtlChars_UpdateInput");
     BtlChars_UpdateMain();
     Port_HeapCheck("update: after BtlChars_UpdateMain");
+    {extern int TimeWorld(void);extern void EftHit_BeginFrame(void),EftCam_Update(void);
+    extern int TimeCastOwner(void);extern void TimeFxDrawStep(void),TimeCastTest(int);if(TimeWorld()&&TimeCastOwner()<0){EftHit_BeginFrame();EftCam_Update();TimeFxDrawStep();}
+    else {
     BtlScene_Update();
     Port_HeapCheck("update: after BtlScene_Update");
-    EftDet_Update();
+    TimeCastTest(1);    EftDet_Update();TimeCastTest(0);
     Port_HeapCheck("update: after EftDet_Update");
     BtlScene_PostUpdate();
     Port_HeapCheck("update: after BtlScene_PostUpdate");
+    }}
     BtlChars_PostScene();
     Port_HeapCheck("update: after BtlChars_PostScene");
     BtlScene_CheckStageChange();
@@ -1183,6 +1187,7 @@ void Battle_Loop(void) {
             Battle_Draw();
         }
 
+        {extern void TimePaint(void);TimePaint();}
         Gfx_EndFrame(Port_FightVsyncs());
 
 
@@ -1201,6 +1206,10 @@ s32 Battle_Main(void) {
 
     {extern void Port_ModHudResetViews(void),Port_Beta8ChargeReset(void);Port_ModHudResetViews();Port_Beta8ChargeReset();}
 
+    extern void Port_TourBattleInput(int);
+    Port_TourBattleInput(1);
+    extern void Port_LowUsage(int);
+    Port_LowUsage(0);
     Battle_Init();
 
     {extern void PortInput_KeyboardContext(u32);extern int Port_LocalPlayers(void);
@@ -1208,6 +1217,7 @@ s32 Battle_Main(void) {
      PortInput_KeyboardContext((1u<<n)-1);}
 
     Battle_Loop();
+    Port_TourBattleInput(0);
 
     {extern void PortInput_KeyboardContext(u32);PortInput_KeyboardContext(0);}
 
@@ -1215,6 +1225,11 @@ s32 Battle_Main(void) {
     PortPanels_SetSceneVisible(0);
 
     Battle_Term();
+    extern void Port_BattleTextRelease(void);
+    Port_BattleTextRelease();
+    extern void Port_FileCacheBattleEnd(void);
+    Port_FileCacheBattleEnd();
+    Port_LowUsage(1);
     Battle_GetWork()->running = 0;
     return 1;
 }

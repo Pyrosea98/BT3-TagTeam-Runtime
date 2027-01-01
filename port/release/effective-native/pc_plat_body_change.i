@@ -2721,3 +2721,13 @@ void Port_BodyChangeLoaded(void *actor){
   bc.active=0;
  }
 }
+int giantPiccoloGround(void *o){
+ extern void *BtlChar_GetObj(void*);
+ extern int BtlChar_TestFlag(void*,int);
+ for(int i=0;i<BtlChar_GetCount();i++){
+  void *a=BtlChar_Get(i);if(!a||BtlChar_GetObj(a)!=o)continue;
+  BtlMember *m=member(a);
+  return m&&m->chara==22&&m->costume==3&&!BtlChar_TestFlag(a,17);
+ }
+ return 0;
+}

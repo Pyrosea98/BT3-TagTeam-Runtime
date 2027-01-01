@@ -2641,7 +2641,9 @@ s32 Port_HudPartCount(void) {
     extern s32 Port_QuadThree(void);
     return Port_QuadMode() ? (Port_QuadThree() ? 3 : 4) : 2;
 }
+extern int FreeViewActor(int);
 s32 Port_HudPartFighter(s32 r) {
+    {int a=FreeViewActor(r);if(a>=0)return Port_Spectated(a);}
     {extern int Port_FusionViews(int);if(Port_FusionViews(-1)>0)return Port_FusionViews(r);}
     extern s32 Port_QuadMode(void);
     extern s32 Port_QuarterFighter(s32 q);
@@ -2659,7 +2661,8 @@ static void HudExtra_DrawParts(void) {
     s32 quad = Port_QuadMode(), n = Port_HudPartCount(), r, role, three = Port_QuadThree();
 
     for (r = 0; r < n; r++) {
-        s32 me = quad ? Port_QuarterFighter(r) : r;
+        int freeActor=quad?-1:FreeViewActor(r);
+        s32 me = quad ? Port_QuarterFighter(r) : freeActor>=0?freeActor:r;
         s32 w = Port_Spectated(me);
         s32 t = w == me ? Port_CamTarget(me) : gPortTarget[w];
         f32 top = quad && r >= 2 ? 0xe40000p-16f : 0x800000p-22f;

@@ -15,7 +15,7 @@ extern void Port_RosterItemPublish(int,int,int,int,const char*);
 extern int PortA11y_Utf8(char*,int,const u16*);
 static int rb_cell(int cid){int i,j;for(i=0;i<97;i++){if(sMsAuthored[i].id==cid)return i;for(j=0;j<sMsAuthored[i].formCount;j++)if(sMsAuthored[i].form[j]==cid)return i;}return -1;}
 static int rb_owner(int cid){int owner=Port_Beta8SelectFormOwner(cid);return owner>=0?owner:cid;}
-static void rb_read(int cid,int set,u16*out){int cell=rb_cell(cid);memset(out,0,16);if(cell>=0)memcpy(out,gSaveData->custom[cell].item[set],16);else Port_RosterPresetRead(rb_owner(cid),set,out);}
+static void rb_read(int cid,int set,u16*out){int cell=rb_cell(cid),k,j,empty=1;memset(out,0,16);if(cell>=0){memcpy(out,gSaveData->custom[cell].item[set],16);return;}Port_RosterPresetRead(rb_owner(cid),set,out);for(j=0;j<8;j++)if(out[j]){empty=0;break;}if(empty&&set>=0&&set<3&&gSaveData){for(k=0;k<97;k++){for(j=0;j<8;j++)if(gSaveData->custom[k].item[set][j]){memcpy(out,gSaveData->custom[k].item[set],16);return;}}}}
 extern void Port_RosterEditFocus(int);
 extern int Port_PcSaveCommit(const void *);
 extern s32 McCard_Checksum(u32 *,s32,s32);
@@ -77,7 +77,7 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
  MsView v;int referenceComment=0;int lastModel=-1,lastModelCost=-1;int inventoryCursor=0,picking=0,upgradeCount=1;int release=1;int result=0,old=-1,done=0,i,set=0,slot=0,status=0,focus=0;u16 equipped[8]={0},drafts[3][8]={{0}};
  if(kind<5||kind>7||count<1||count>5)return 0;
  memset(&v,0,sizeof(v));v.active=1;v.phase=1;v.mode=kind;v.player_count=1;v.total=count;v.a=count;v.slot=0;
- if(!ms_catalog(&v,0))return 0;
+ if(!ms_catalog(&v,0))return 0;sg_begin(&v);
  if(kind==7||kind==5){
      extern char *getenv(const char *);
      extern int printf(const char *,...);
@@ -143,12 +143,23 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
 #include "kaio_edit_input.inc"
  }else{
   int delta=(repeat&(PAD_LEFT|PAD_LSTICK_LEFT))?-1:(repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))?1:(repeat&(PAD_UP|PAD_LSTICK_UP))?-(v.phase==2?3:MS_COLS):(repeat&(PAD_DOWN|PAD_LSTICK_DOWN))?(v.phase==2?3:MS_COLS):0;
-  if(delta){if(v.phase==2)v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);else v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;Snd_PlaySe(1,0);}
+  if(v.phase==1&&sg_input(&v,pressed,repeat,pad->held,cmd))goto rb_draw;
+  if(v.phase==1&&kind==7&&(cmd==6103||((pad->held&PAD_L3)&&(pressed&PAD_CROSS)))){
+   int pool[MS_ROSTER],n=0,j,used=0;
+   for(j=0;j<v.slot;j++){int id=Port_Beta8StockAlias(out[j].chara);used+=ChrTbl_GetCost(id>=0&&id<=160?id:0);}
+   for(j=0;j<v.roster_count;j++){
+    int id=Port_Beta8StockAlias(v.roster[j]);
+    if(dp<=0||used+ChrTbl_GetCost(id>=0&&id<=160?id:0)<=dp)pool[n++]=j;
+   }
+   if(!n){status=2;Snd_PlaySe(1,7);goto rb_draw;}
+   v.cursor=pool[Rand_Range(n)];v.costume=sg_outfit(&v,v.roster[v.cursor]);goto rb_accept;
+  }
+  if(delta){if(v.phase==2){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);/* Carry the outfit across forms like the main selector does: costume 0 is not selectable for every form. */c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}else{v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;}Snd_PlaySe(1,0);}
   if(v.phase==1&&(pressed&(PAD_L1|PAD_R1))){v.cursor=MS_Move(v.cursor,pressed&PAD_R1?MS_PAGE:-MS_PAGE,v.roster_count);Snd_PlaySe(1,0);}
   if(v.phase==1&&cmd>=2000&&cmd<2000+v.roster_count){v.cursor=cmd-2000;v.costume=0;}
-  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count)v.form_cursor=cmd-3000;
-  cid=ms_view_chara(&v);
-  if(pressed&(PAD_L2|PAD_R2)){v.costume=ms_next_costume(cid,v.costume,pressed&PAD_R2?1:-1);Snd_PlaySe(1,0);if(v.phase==2)ms_refresh_forms(&v,cid,v.costume,cid);}
+  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count&&cmd-3000!=v.form_cursor){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=cmd-3000;/* Same outfit carry as the pad path: a stale outfit can be unselectable for the clicked form. */c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+  cid=ms_view_chara(&v);if(v.phase==1&&v.saga==SG_AF&&cid==17)v.costume=4;
+  if(!(v.saga==SG_AF&&v.roster[v.cursor]==17)&&(pressed&(PAD_L2|PAD_R2))){v.costume=sg_costume(&v,cid,pressed&PAD_R2?1:-1);cid=ms_view_chara(&v);Snd_PlaySe(1,0);if(v.phase==2)ms_refresh_forms(&v,cid,v.costume,cid);}
   if(pressed&PAD_TRIANGLE){Snd_PlaySe(1,2);if(v.phase==2){v.phase=1;v.form_count=0;}else if(v.slot>0){v.slot--;v.total=count;}else done=1;}
   if((pressed&PAD_CROSS)||cmd==3){
    if(v.phase==1){ms_refresh_forms(&v,cid,v.costume,cid);if(v.form_count>1)v.phase=2;else if(kind==5){v.form_count=1;v.forms[0]=cid;v.form_cursor=0;v.phase=2;}else goto rb_accept;}
@@ -167,7 +178,13 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
  if(v.phase==4||v.phase==6){int values[8],cell=rb_cell(cid),d=Port_Beta8StockAlias(cid);if(d<0||d>160)d=0;for(i=0;i<8;i++)values[i]=equipped[i];Port_RosterInfoPublish(kind,cid,set,slot,values,rb_capacity(cid),status);}
  else Port_RosterInfoPublish(kind,cid,set,v.slot,NULL,0,status);
  {int e,n,l;rb_progress(cid,&e,&n,&l);Port_RosterFocusPublish(kind==5&&(v.phase==3||v.phase==5)?focus:inventoryCursor,gSaveData->money,n>e?n-e:0);}
- if(kind==5){Job_Run();Port_ReferenceTick();if(v.phase==5){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(0);ChrView_Update();}}if(kind==6||kind==7){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(1);ChrView_Update();}Port_ModSelectPublish(&v);ColorFade_Draw();Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
+ if(v.phase==1&&v.sagaMenu){
+  Job_Run();v.loading=ChrView_IsLoading();Port_MenuScene3D(1);
+  if(!v.loading&&lastModel!=-2){Port_ChrViewRandomStage();lastModel=-2;lastModelCost=-1;}
+  OrbitCam_SetPadLocked(1);ChrView_Update();
+ }else{
+ if(kind==5&&lastModel==-2){ChrView_Hide();Port_MenuScene3D(0);lastModel=-1;}
+ if(kind==5){Job_Run();Port_ReferenceTick();if(v.phase==5){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(0);ChrView_Update();}}if(kind==6||kind==7){Job_Run();v.loading=ChrView_IsLoading();if(!v.loading&&(lastModel!=cid||lastModelCost!=v.costume)){ChrView_Show(cid,v.costume,0);lastModel=cid;lastModelCost=v.costume;v.loading=1;}OrbitCam_SetPadLocked(1);ChrView_Update();}}Port_ModSelectPublish(&v);ColorFade_Draw();Gfx_EndFrame(1);Dma_Flush();File_Stub264D90();
  }
  sRbView=NULL;if(kind==5)Port_ReferenceEnd();if(kind==6||kind==7){ChrView_Hide();ChrView_Term();}if(kind==5||kind==6)Adx_StopAll();Port_MenuScene3D(0);PortInput_KeyboardContext(0);v.active=0;Port_ModSelectPublish(&v);Dma_ResetBuffers();return result;
 }
