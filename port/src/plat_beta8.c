@@ -2400,6 +2400,9 @@ static void b8_reduce_reviewed_form_costs(int source,int costume,unsigned char*p
 
 void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  unsigned char*p=(unsigned char*)param;int j;if(!p)return;Port_Beta8PatchFormParam(source,param);
+ /* Round 203: Roshi's Traje 2 comes from another disc, whose parameter leads to the old Max Power (67, a duplicate taken out
+    in round 12 and refused by Port_Beta8FormAllowed): he could not transform. Every outfit goes to 191. */
+ if(source==66)for(j=0;j<4;j++)if(p[0x98+j]==67)p[0x98+j]=191;
  /* Round 88: Gohan (Joven) Traje 5 stops at SSJ (no 16), Trunks (29M) Traje 6 at the Dai Ni Dankai (no 43) */
  for(j=0;j<4;j++)if(p[0x98+j]!=255&&!r88_form_allowed(source,costume,p[0x98+j])){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;if(p[0xac]==j)p[0xac]=255;}
  if(source==285||source==255){
