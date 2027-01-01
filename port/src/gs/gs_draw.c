@@ -137,6 +137,7 @@ typedef struct Tex {
     unsigned char hdDeferred; /* Round 29b fix: HD held back by the per-frame upload budget */
     unsigned hdGen;
     float avg[3];            /* round 169: its average colour, by alpha, 0..1 */
+    int ink;                 /* round 205: a fighter's ramp whose shadow is black ink (toon_mask) */
 } Tex;
 static Tex sTex[MAX_TEX];
 /* ---- Round 169: the modern look (F1 > Effects). From PRODIGYBT3's Tenkaichi3-PAL-Online and the BT4decomp port
@@ -262,6 +263,7 @@ static void light_add(float x0, float y0, float x1, float y1, float z, float r, 
    the ramp away from the picture, so its brightest end is the shadow. Red: 0 lit .. 255 darkest, where gs.frag
    cuts the light from the shadow; green: how much the game itself takes away there; blue: 1 + what it takes away in the light, 0 for a row that is no shading ramp (a flat
    one keeps the game's own way). 256 wide. */
+static int sToonInk; /* (round 205: the ramp just made, toon_mask; kept in Tex.ink) */
 static uint32_t *toon_mask(const uint32_t *px, uint32_t w, uint32_t h, uint32_t *ow, uint32_t *oh) {
     const uint32_t W = w < 256 ? 256 : w;
     uint32_t *out = (uint32_t *)malloc((size_t)W * h * 4), x, y;
@@ -270,11 +272,22 @@ static uint32_t *toon_mask(const uint32_t *px, uint32_t w, uint32_t h, uint32_t 
     }
     for (y = 0; y < h; y++) {
         const uint8_t *row = (const uint8_t *)(px + (size_t)y * w);
+        int ink;
         float lmin = 1e9f, lmax = -1e9f;
         for (x = 0; x < w; x++) {
             float l = row[x * 4] * 0.3f + row[x * 4 + 1] * 0.59f + row[x * 4 + 2] * 0.11f;
             lmin = l < lmin ? l : lmin;
             lmax = l > lmax ? l : lmax;
+        }
+        /* Round 205: two grey ramps that make silver paint dark: the definitive Ultra Instinct's hair (nothing in the light, as
+           good as everything in the shade: black with a silver edge) and the -Sign-'s (even steps, 0 25 50 75 100: dark
+           grey). With a painter's soft shadow both were the same light grey: these stay as the game has them (0 below:
+           gs.frag's plain) and lit as the game does (GsGpu_DrawVu0). */
+        { const uint8_t *end = row + (size_t)(w - 1) * 4, *c1 = row + (size_t)(w * 18 / 31) * 4, *c2 = row + (size_t)(w * 22 / 31) * 4, *c3 = row + (size_t)(w * 26 / 31) * 4;
+          ink = lmin < 8.0f && end[0] == end[1] && end[1] == end[2] && (end[0] >= 140 || (end[0] == 100 && c1[0] == 25 && c2[0] == 50 && c3[0] == 75)); }
+        if (y == 0) {
+            sToonInk = ink;
+            if (ink && getenv("BT3_TOON_LOG") != NULL) { fprintf(stderr, "ramp: ink, ends in %d\n", row[w * 4 - 4]); }
         }
         for (x = 0; x < W; x++) {
             float sx = ((float)x + 0.5f) * w / W - 0.5f, f, l0, l1, l, t, e, al;
@@ -293,7 +306,7 @@ static uint32_t *toon_mask(const uint32_t *px, uint32_t w, uint32_t h, uint32_t 
             e = t; /* (gs.frag cuts it, as wide as a pixel needs) */
             dst[0] = (uint8_t)(e * 255.0f + 0.5f);
             dst[1] = (uint8_t)(l + 0.5f);
-            dst[2] = lmax - lmin > 10.0f ? (uint8_t)(1.5f + lmin * 254.0f / 255.0f) : 0; /* (what it takes away in the light too: some models are painted lighter than they are shown) */
+            dst[2] = lmax - lmin > 10.0f && !ink ? (uint8_t)(1.5f + lmin * 254.0f / 255.0f) : 0; /* (what it takes away in the light too: some models are painted lighter than they are shown) */
             dst[3] = (uint8_t)(al + 0.5f);
         }
     }
@@ -938,6 +951,8 @@ static GsTex texture_get(int ctx) {
     gGpuTexNs += gpu_now() - tex_t0;
     t = &sTex[gsTexCount];
     memcpy(t->avg, sTexAvg, sizeof(t->avg));
+    t->ink = sToonInk;
+    sToonInk = 0;
     sTexAvg[0] = sTexAvg[1] = sTexAvg[2] = 1.0f;
     t->tex = replaced ? sBackend->texCreate(rw, rh, packFormat, pack.levels) : sBackend->texCreate(rw, rh, GS_TEXFMT_RGBA8, 1);
     if (t->tex == 0) {
@@ -2120,7 +2135,7 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
     GsDraw d, *last, base;
     float us, vs;
     uint32_t i, k;
-    int anime = 0;
+    int anime = 0, ink = 0;
 
     if (count < 3 || gsVuVertCount + count > MAX_VU_VERTS || gsVuIdxCount + (count - 2) * 3 > MAX_VU_IDX || gsDrawCount == MAX_DRAWS ||
         gsVuUniCount == MAX_VU_UNIFORMS) {
@@ -2150,6 +2165,7 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
                     consts[92], consts[93], consts[94], consts[95], base.mode[0], base.mode[1], base.mode[2], base.mode[3],
                     consts[88], consts[89], consts[90], consts[91], base.sampler);
         }
+        ink = sLast != NULL && sLast->tex == d.tex && sLast->ink;
         d.tex2 = d.tex;
         d.tex = base.tex;
         d.sampler = base.sampler;
@@ -2173,6 +2189,19 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
     memcpy(u.pivotB, &consts[36], 16);
     memcpy(u.screen, &consts[56], 64);
     u.light[0] = consts[40]; u.light[1] = consts[44]; u.light[2] = consts[48]; u.light[3] = consts[52];
+    if (ink) { /* round 205: the light of the game's own close-ups (ObjDraw_SetLight, 0x400000): from the eye, a little aside */
+        float f[3] = {consts[59], consts[63], consts[67]}, r[3] = {consts[56], consts[60], consts[64]}, n, dot; /* (the matrix's w and x rows) */
+        n = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+        if (n > 0.0f) {
+            for (i = 0; i < 3; i++) { f[i] /= n; }
+            dot = r[0] * f[0] + r[1] * f[1] + r[2] * f[2];
+            for (i = 0; i < 3; i++) { r[i] -= dot * f[i]; }
+            n = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+            for (i = 0; i < 3 && n > 0.0f; i++) { r[i] = r[i] / n * 0.7f - f[i]; }
+            n = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+            for (i = 0; i < 3 && n > 0.0f; i++) { u.light[i] = r[i] / n; }
+        }
+    }
     memcpy(u.color0, &consts[88], 16);
     memcpy(u.color1, &consts[92], 16);
     u.misc[0] = (float)(gGs.xyoffset[ctx] & 0xFFFF) / 16.0f;
