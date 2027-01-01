@@ -42,7 +42,7 @@ static int fw_escapes(int v,FwRun*f){int*ki=(int*)((unsigned char*)tc_gauge(v)+0
  if(*ki<10000||!fw_flying(tc_act(v)))return 0;
  if(Port_TargetHuman(v)){if(!(sFwPress[v]&FW_GUARD))return 0;}
  else {if(f->rolled)return 0;f->rolled=1;if(tc_rand(100)>=4+9*Port_CpuBand(v))return 0;}
- *ki-=10000;BtlAct_Request(BtlChar_Get(v),0xD7);return 1;}
+ if(!BtlChar_TestFlag(BtlChar_Get(v),6))*ki-=10000;BtlAct_Request(BtlChar_Get(v),0xD7);return 1;}
 static void fw_run(int i,const FollowR132Cfg*cfg){
  FwRun*f=&sFx[i];FollowR132State*s=&sFw[i];FollowR132In in;FollowR132Out out;int v=f->victim,a,va,was=s->phase;void*m;
  if(v<0||!tc_present(v)||tc_hp(v)<=0||fw_busy(i)){fw_end(i,Port_FollowBusy(i)?"it cannot go on":0);follow_r132_reset(s);return;}
@@ -61,7 +61,7 @@ static void fw_run(int i,const FollowR132Cfg*cfg){
  if(was==FOLLOW_R132_ST_NONE&&s->phase==FOLLOW_R132_ST_WINDOW)sFwTally[0]++;
  if(s->phase==FOLLOW_R132_ST_PENDING){
   if(!f->asked){fw_start(i,out.req_act);return;}
-  if(a==f->want){int ki=0;if(follow_r132_confirm(s,cfg,in.ki,&ki)){*(int*)((unsigned char*)m+0x4c)-=ki;sFwTally[s->active_act==FOLLOW_R132_ACT_VANISH?2:1]++;
+  if(a==f->want){int ki=0;if(follow_r132_confirm(s,cfg,in.ki,&ki)){if(BtlChar_TestFlag(BtlChar_Get(i),6))ki=0;*(int*)((unsigned char*)m+0x4c)-=ki;sFwTally[s->active_act==FOLLOW_R132_ACT_VANISH?2:1]++;
    if(sFwSaid<120){sFwSaid++;fprintf(stderr,"bt3: follow: actor%d %s actor%d, %d away (Ki %d)\n",i,s->active_act==FOLLOW_R132_ACT_VANISH?"vanishes after":"runs after",v,in.dist_q8/256,ki);}}
    else fw_end(i,"no Ki");}
   return;}

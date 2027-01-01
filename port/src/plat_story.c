@@ -17,11 +17,11 @@ int Port_Bt2Button(void) {
 }
 
 /* The language BT2's story and menu speak: 1 = English. The setting "bt2_voice" (the Audio tab): 0 = as the game's own
-   voice option (`game`), 1 = English, 2 = Japanese. Read at every line, so a change is heard at the next one. */
+   voice option (`game`), 1 = English, 2 = Japanese (the default, round 207). Read at every line, so a change is heard at the next one. */
 extern int Port_Setting(const char *name, int def);
 int Port_Bt2English(int game) {
     const char *test = TEST_SWITCH("BT2_VOICE");
-    int v = test != NULL ? atoi(test) : Port_Setting("bt2_voice", 0);
+    int v = test != NULL ? atoi(test) : Port_Setting("bt2_voice", 2);
     return v == 1 ? 1 : v == 2 ? 0 : game != 0;
 }
 

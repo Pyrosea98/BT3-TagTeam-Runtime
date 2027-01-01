@@ -178,6 +178,7 @@ extern int Port_IsBeta25(void);
 static int tap_seal_on(void) { return !Port_IsBeta25() && Port_Setting("tapion_hildegarn_seal", 1) != 0; }
 static int sBattleLogStarted = 0;
 static int sBattleLogFrame = 0;
+static int ult_who(void) { static int w = -1; extern char *getenv(const char *); extern int atoi(const char *); if (w < 0) w = getenv("BT3_ULT_WHO") ? atoi(getenv("BT3_ULT_WHO")) : 0; return w; } /* (the tests) whose ultimate BT3_ULT_* are about */
 /* Round 90 (log: Gohan's MAX POWER "ki stops at 49997, under its ultimate (100000)"): eleven mechanics (Gohan's rage,
    Broly, Black, Moro, the copiers, the ki thieves, the regenerators) clamped the ki to a fixed 50000, taking away
    whatever a full bar of 100000 held. The cap is now the fighter's own ki maximum (never under 50000). */
@@ -2137,7 +2138,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 /* Round 41: a fight of 9:24 (Vados vs Cucatail): after ~3 minutes the angel tires of dodging (20% ->
                    10%), after ~5 minutes 5%, so long fights come to an end. */
                 if ((x % 100u) < (sBattleLogFrame > 9000 ? 5u : sBattleLogFrame > 5400 ? 10u : 20u)) {
-                    *(int *)((unsigned char *)dg + 12) = dKi - 10000;
+                    if (!BtlChar_TestFlag(dc, 6)) *(int *)((unsigned char *)dg + 12) = dKi - 10000; /* (round 207) */
                     battle_log("ANGEL-EVADE actor=%d by=%d amount=%d ki=%d", defSide, hitIdx, amount, dKi - 10000);
                     return 0;
                 }
@@ -2156,7 +2157,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
                 if (x == 0) x = 0x6D2B79F5u;
                 x ^= x << 13; x ^= x >> 17; x ^= x << 5;
                 if ((x % 100u) < 15u) {
-                    *(int *)((unsigned char *)dg + 12) = dKi - 5000;
+                    if (!BtlChar_TestFlag(dc, 6)) *(int *)((unsigned char *)dg + 12) = dKi - 5000; /* (round 207) */
                     battle_log("HILDE-PHASE actor=%d by=%d amount=%d ki=%d", defSide, hitIdx, amount, dKi - 5000);
                     return 0;
                 }
@@ -2858,7 +2859,7 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
         if (wearHits) drain = 0; /* already counted above */
         sFormStamina[actor] -= drain;
         if (sFormStamina[actor] < 0) sFormStamina[actor] = 0;
-        if (g) {
+        if (g && !BtlChar_TestFlag(chr, 6)) { /* round 207: in MAX POWER nothing but a technique spends ki (the game's own rule): one blow of these left the ultimate, which asks for the whole bar, out of reach */
             int ki = ct_read(g, 12) - pct * 45;
             if (ki < 0) ki = 0;
             *(int*)((unsigned char*)g + 12) = ki;
@@ -3234,7 +3235,7 @@ void Port_FormExhaustionTick(void) {
         {   /* Round 177 (the tests, BT3_ULT_EVERY=<frames>): fighter 0 uses its ultimate that often, for the beams' times */
             static int every = -1; extern char *getenv(const char *); extern int atoi(const char *);
             if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
-            if (every > 0 && i == 0 && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) BtlAct_Request(chr, 0x108);
+            if (every > 0 && i == ult_who() && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) BtlAct_Request(chr, 0x108);
         }
         {   /* Round 193 (the tests, BT3_RUSH_BY=<fighter>,<frames>): he uses his rush technique that often */
             static int by = -2, gap = 300; extern char *getenv(const char *); extern int atoi(const char *); extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32);
@@ -3246,8 +3247,22 @@ void Port_FormExhaustionTick(void) {
         {   /* Round 189 (the tests, BT3_ULT_GATE=1): fighter 0 in MAX POWER from frame 120 on: may it use its ultimate? */
             static int gate = -1; extern char *getenv(const char *); extern s32 BtlAct_CanUseTechnique(BtlActJChr *, s32); extern void BtlChar_SetHeldFlag(BtlActJChr *, s32);
             if (gate < 0) gate = getenv("BT3_ULT_GATE") != NULL;
-            if (gate && i == 0 && sBattleLogFrame >= 120) {
+            if (gate && i == ult_who() && sBattleLogFrame >= 120) {
                 if (sBattleLogFrame == 120) { *(int *)((unsigned char *)g + 12) = ct_read(g, 16); BtlChar_SetHeldFlag(chr, 6); }
+                static int seen = -1, back = 0;
+                if (sBattleLogFrame == 120) { const char *e = getenv("BT3_ULT_FORM"); back = e ? atoi(e) : 0; seen = -1; } /* BT3_ULT_FORM=<slot + 1>: he changes form first */
+                if (back > 0 && !BtlChar_IsFrozen(chr) && Port_FormPresentationOwner() < 0 && BtlAct_QueueTransform(chr, back - 1)) { BtlAct_Request(chr, BtlAct_GetQueued(chr)); back = 0; }
+                if (seen != cid) {
+                    extern s32 BtlSuper_GetBaseDamage(BtlActJChr *, s32, s32), BtlSuper_GetBaseGuardDamage(BtlActJChr *, s32, s32), BtlSuper_GetId(BtlActJChr *, s32), BtlSuper_GetHitCount(BtlActJChr *, s32), BtlSuper_GetType(BtlActJChr *, s32);
+                    int k; seen = cid;
+                    extern s32 BtlSuper_GetShots(BtlActJChr *, s32), BtlSuper_GetHitsB(BtlActJChr *, s32), BtlSuper_GetHitsC(BtlActJChr *, s32), BtlSuper_GetReact(BtlActJChr *, s32), BtlSuper_GetReactAlt(BtlActJChr *, s32), BtlSuper_GetHitDirKind(BtlActJChr *, s32), BtlSuper_GetFlags(BtlActJChr *, s32);
+                    extern float BtlSuper_GetPush(BtlActJChr *, s32), BtlSuper_GetShotSpeed(BtlActJChr *, s32), BtlSuper_GetShotTime(BtlActJChr *, s32);
+                    for (k = 2; k < 5; k++) fprintf(stderr, "bt3: ult hits: chara %d costume %d slot %d shots %d x %d x %d react %d alt %d dir %d flags 0x%X push %d speed %d time %d\n", cid, m->costume, k, BtlSuper_GetShots(chr, k), BtlSuper_GetHitsB(chr, k), BtlSuper_GetHitsC(chr, k),
+                        BtlSuper_GetReact(chr, k), BtlSuper_GetReactAlt(chr, k), BtlSuper_GetHitDirKind(chr, k), BtlSuper_GetFlags(chr, k), (int)(BtlSuper_GetPush(chr, k) * 100), (int)(BtlSuper_GetShotSpeed(chr, k) * 100), (int)(BtlSuper_GetShotTime(chr, k) * 100));
+                    for (k = 2; k < 5; k++)
+                        fprintf(stderr, "bt3: ult data: chara %d costume %d slot %d id 0x%X type %d damage %d guard %d hits %d ki %d\n", cid, m->costume, k, BtlSuper_GetId(chr, k), BtlSuper_GetType(chr, k),
+                                BtlSuper_GetBaseDamage(chr, k, 1), BtlSuper_GetBaseGuardDamage(chr, k, 1), BtlSuper_GetHitCount(chr, k), BtlSuper_GetKiCost(chr, k));
+                }
                 *(int *)((unsigned char *)g + 28) = 30000;
                 if (sBattleLogFrame % 30 == 15 && sBattleLogFrame < 600)
                     fprintf(stderr, "bt3: ult gate: chara %d max power %d locked %d ki %d cost %d usable %d\n", cid, BtlChar_TestFlag(chr, 6),

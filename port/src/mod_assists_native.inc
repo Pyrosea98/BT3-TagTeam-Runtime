@@ -18,6 +18,13 @@ static int sAssistPaidCount[16][4];
 static unsigned sAssistPaidMask[16][4];
 typedef struct AssistRushOutcome{int state,winner,participants,count,damage;unsigned victims;}AssistRushOutcome;
 static AssistRushOutcome sRushOutcome[16];
+/* Round 207: nobody joins a person's own attack by himself. The CPU's partners come when he asks for them (the assist
+   button while the attack is on); between CPUs it goes on by itself. Setting assist_player_call, 0: as before. */
+static int sAsCall[16]; /* his call is on: until that attack is over */
+static int as_person(int j){static int test=-2;extern int Port_DummyActor(int) __attribute__((weak));if(test==-2){const char*e=getenv("BT3_ASSIST_PERSON");test=e&&*e?atoi(e):-1;}
+ return j==test||(Port_TargetHuman(j)&&!(Port_DummyActor&&Port_DummyActor(j)));} /* BT3_ASSIST_PERSON=<fighter>, BT3_ASSIST_PRESS=<tick of his attack> (the tests): he counts as a person */
+static int as_uncalled(int j){return j>=0&&j<16&&!sAsCall[j]&&Port_Setting("assist_player_call",1)&&as_person(j);}
+extern int BtlChar_TestFlag(void*,int);
 static int sAsAsk=-1; /* whose attack the cost is asked for */
 extern const char*Port_CharaName(int);
 extern void Port_AssistRushVictim(int,int,int);
@@ -164,7 +171,7 @@ static void as_b2_fire(int i,int j){int k=as_b2_slot(i),q=as_pair(i,j);if(k<0||q
 static void as_b2_tick(int n){static const int pct[5]={25,45,65,80,95};int i,j;
  for(j=0;j<n;j++)if(sB2Cd[j])sB2Cd[j]--;
  for(j=0;j<n;j++){if(!as_b2(j)){sB2Age[j]=0;sB2Will[j]=0;continue;}
-  if(++sB2Age[j]==1)for(i=0;i<n;i++)if(!Port_TargetHuman(i)){int b=Port_CpuBand(i);sB2Seed=sB2Seed*1664525u+1013904223u;if((int)((sB2Seed>>16)%100)<pct[b<0?0:b>4?4:b])sB2Will[j]|=1u<<i;}
+  if(++sB2Age[j]==1&&!as_uncalled(j))for(i=0;i<n;i++)if(!Port_TargetHuman(i)){int b=Port_CpuBand(i);sB2Seed=sB2Seed*1664525u+1013904223u;if((int)((sB2Seed>>16)%100)<pct[b<0?0:b>4?4:b])sB2Will[j]|=1u<<i;}
   if(sB2Age[j]>=3&&sB2Age[j]<=45&&sB2Will[j]&&Port_Setting("combined_blasts",1)&&Port_Setting("ultimate_boost_cpu",1))for(i=0;i<n;i++)if((sB2Will[j]&(1u<<i))&&as_b2_can(i,j)){as_b2_fire(i,j);break;}}}
 /* Round 193: the relay. When a blow of j's sends a rival flying, a partner may go on with his second blast, within a
    second, once for each launch and once in eight seconds for the same rival. He pays his own ki, nothing is added, and
@@ -183,7 +190,7 @@ static void as_relay_tick(int n){static const int pct[5]={15,30,45,60,75};int i,
   if(as_flying(a)&&!as_flying(sRlLast[v])&&!sRlCd[v]&&Port_Setting("combined_relay",1)){int by=-1;
    for(j=0;j<n;j++)if(Port_Team(j)!=Port_Team(v)&&gPortTarget[j]==v&&as_alive(j)&&as_near(j,v,30)&&BtlAct_IsAttackId(BtlAct_GetCurrent(BtlChar_Get(j)))){by=j;break;}
    if(by>=0){sRlBy[v]=by+1;sRlAge[v]=30;sRlWill[v]=0;
-    for(i=0;i<n;i++)if(!Port_TargetHuman(i)){int b=Port_CpuBand(i);sB2Seed=sB2Seed*1664525u+1013904223u;if((int)((sB2Seed>>16)%100)<pct[b<0?0:b>4?4:b])sRlWill[v]|=1u<<i;}}}
+    if(!as_uncalled(by))for(i=0;i<n;i++)if(!Port_TargetHuman(i)){int b=Port_CpuBand(i);sB2Seed=sB2Seed*1664525u+1013904223u;if((int)((sB2Seed>>16)%100)<pct[b<0?0:b>4?4:b])sRlWill[v]|=1u<<i;}}}
   sRlLast[v]=a;
   if(sRlAge[v]>0&&sRlAge[v]<=26&&sRlWill[v]&&Port_Setting("ultimate_boost_cpu",1))for(i=0;i<n;i++)if((sRlWill[v]&(1u<<i))&&as_relay_can(i,v)){as_relay_fire(i,v);break;}}}
 /* The CPU: a partner is by its side and could join its Blast 2 now. */
@@ -265,14 +272,14 @@ static int as_find(int who){int j,n=BtlChar_GetCount();extern int Port_BodyChang
  if(Port_BodyChangeUltimate&&Port_BodyChangeBest&&who>=0&&who<n&&!Port_TargetHuman(who)&&Port_BodyChangeUltimate(BtlChar_Get(who))&&Port_BodyChangeBest(who)>=0)return -1; /* round 196: he has a body to steal first */
  if(!as_local()||as_paused()||Port_StoryAssistBlocked()||who<0||who>=n||who>=16||!as_free(who))return -1;
  for(j=0;j<n&&j<16;j++)if(j!=who&&Port_Team(j)==Port_Team(who)&&as_alive(j)){
-  int k=as_kind(j);if(k&&Port_Setting(as_enabled(k),1)&&as_count(j,k,1)<as_max(k)&&!(sAssistPaidMask[j][k]&(1u<<who))&&as_near(who,j,as_range(k))&&(sAsAsk=j,as_canpay(who,k)))return j;
+  int k=as_kind(j);if(k&&!(k==3&&!Port_TargetHuman(who)&&as_uncalled(j))&&Port_Setting(as_enabled(k),1)&&as_count(j,k,1)<as_max(k)&&!(sAssistPaidMask[j][k]&(1u<<who))&&as_near(who,j,as_range(k))&&(sAsAsk=j,as_canpay(who,k)))return j;
  }return -1;
 }
 static void as_release(int i){NativeAssist*s=&sAssist[i];void*c=BtlChar_Get(i);
  /* Do not overwrite a hit, death, transformation or another owner's action. */
  if(c&&s->state&&(BtlAct_GetCurrent(c)==7||BtlAct_GetCurrent(c)==15))BtlAct_Request(c,11);{int blocked=s->blocked||sAssistHeld[i];memset(s,0,sizeof(*s));s->blocked=blocked;}
 }
-void Port_AssistReset(void){memset(sMove,0,sizeof(sMove));memset(sMoveSay,0,sizeof(sMoveSay));memset(sMoveTold,0,sizeof(sMoveTold));memset(sRole,0,sizeof(sRole));memset(sRoleMove,0,sizeof(sRoleMove));memset(sPostKey,0,sizeof(sPostKey));memset(sMoveNear,0,sizeof(sMoveNear));memset(sRlAge,0,sizeof(sRlAge));memset(sRlCd,0,sizeof(sRlCd));memset(sRlLast,0,sizeof(sRlLast));memset(sMoveShot,255,sizeof(sMoveShot));memset(sPairAct,0,sizeof(sPairAct));memset(sPairTry,0,sizeof(sPairTry));memset(sAssistPair,0,sizeof(sAssistPair));memset(sPairWait,0,sizeof(sPairWait));memset(sB2Age,0,sizeof(sB2Age));memset(sB2Cd,0,sizeof(sB2Cd));memset(sB2Will,0,sizeof(sB2Will));memset(sRushOutcome,0,sizeof(sRushOutcome));memset(sAssistPaidCount,0,sizeof(sAssistPaidCount));memset(sAssistPaidMask,0,sizeof(sAssistPaidMask));memset(sAssist,0,sizeof(sAssist));memset(sAssistHeld,0,sizeof(sAssistHeld));memset(sBeamQueueTarget,0,sizeof(sBeamQueueTarget));memset(sBeamQueueMult,0,sizeof(sBeamQueueMult));sBeamPendingWinner=sBeamPendingLoser=sBeamPendingMult=0;}
+void Port_AssistReset(void){memset(sAsCall,0,sizeof(sAsCall));memset(sMove,0,sizeof(sMove));memset(sMoveSay,0,sizeof(sMoveSay));memset(sMoveTold,0,sizeof(sMoveTold));memset(sRole,0,sizeof(sRole));memset(sRoleMove,0,sizeof(sRoleMove));memset(sPostKey,0,sizeof(sPostKey));memset(sMoveNear,0,sizeof(sMoveNear));memset(sRlAge,0,sizeof(sRlAge));memset(sRlCd,0,sizeof(sRlCd));memset(sRlLast,0,sizeof(sRlLast));memset(sMoveShot,255,sizeof(sMoveShot));memset(sPairAct,0,sizeof(sPairAct));memset(sPairTry,0,sizeof(sPairTry));memset(sAssistPair,0,sizeof(sAssistPair));memset(sPairWait,0,sizeof(sPairWait));memset(sB2Age,0,sizeof(sB2Age));memset(sB2Cd,0,sizeof(sB2Cd));memset(sB2Will,0,sizeof(sB2Will));memset(sRushOutcome,0,sizeof(sRushOutcome));memset(sAssistPaidCount,0,sizeof(sAssistPaidCount));memset(sAssistPaidMask,0,sizeof(sAssistPaidMask));memset(sAssist,0,sizeof(sAssist));memset(sAssistHeld,0,sizeof(sAssistHeld));memset(sBeamQueueTarget,0,sizeof(sBeamQueueTarget));memset(sBeamQueueMult,0,sizeof(sBeamQueueMult));sBeamPendingWinner=sBeamPendingLoser=sBeamPendingMult=0;}
 extern int Port_AssistSafePoint(int,float*),Port_AssistCommitPosition(int,const float*,float),Port_CamTarget(int);
 extern int Port_AssistPathBlocked(const float*,const float*);
 extern float BtlCharApi_GetRadius(int);
@@ -319,6 +326,23 @@ static void as_begin(int i,int target){NativeAssist*s=&sAssist[i];void*c=BtlChar
  if(p)for(j=0;j<3;j++)s->start[j]=p[j];
  BtlChar_SetHeldFlag(c,0xAF);BtlChar_SetHeldFlag(c,0xB0);BtlAct_Request(c,(s->kind==2||s->forming)?15:7);
 }
+/* Round 207: what a person could ask for now with the assist button: 1 help in his ultimate, 2 a partner's Blast 2 with
+   his, 3 a partner's finish after his launch. 0: there is nobody, or it is asked for already. */
+static int as_cpu_mate(int i,int who){extern int Port_DummyActor(int) __attribute__((weak));return i!=who&&Port_Team(i)==Port_Team(who)&&!Port_TargetHuman(i)&&!(Port_DummyActor&&Port_DummyActor(i));}
+static int as_call_kind(int who){int i,v,n=BtlChar_GetCount();if(n>16)n=16;
+ if(!as_local()||as_paused()||who<0||who>=n||!as_uncalled(who)||!Port_Setting("ultimate_boost_cpu",1)||!as_alive(who))return 0;
+ if(as_kind(who)==3){if(!Port_StoryAssistBlocked()&&Port_Setting(as_enabled(3),1)&&as_count(who,3,1)<as_max(3))
+   for(i=0;i<n;i++)if(as_cpu_mate(i,who)&&as_free(i)&&as_near(i,who,as_range(3))&&(sAsAsk=who,as_canpay(i,3)))return 1;
+  return 0;}
+ if(sB2Age[who]>0&&sB2Age[who]<=45&&Port_Setting("combined_blasts",1))for(i=0;i<n;i++)if(as_cpu_mate(i,who)&&as_b2_can(i,who))return 2;
+ if(Port_Setting("combined_relay",1))for(v=0;v<n;v++)if(sRlAge[v]>0&&sRlBy[v]-1==who&&!sRlWill[v])for(i=0;i<n;i++)if(as_cpu_mate(i,who)&&as_relay_can(i,v))return 3;
+ return 0;}
+static int as_call(int who){int i,v,n=BtlChar_GetCount(),k=as_call_kind(who);if(n>16)n=16;
+ if(k==1)sAsCall[who]=1;
+ else if(k==2){for(i=0;i<n;i++)if(as_cpu_mate(i,who))sB2Will[who]|=1u<<i;}
+ else if(k==3){for(v=0;v<n;v++)if(sRlAge[v]>0&&sRlBy[v]-1==who)for(i=0;i<n;i++)if(as_cpu_mate(i,who))sRlWill[v]|=1u<<i;}
+ if(k)fprintf(stderr,"bt3: assist call: actor%d asks for %s\n",who,k==1?"help in the ultimate":k==2?"a Blast 2 together":"a chain finish");
+ return k;}
 /* Called before BuildRecord: consume R3 on an available invitation, including release,
    so delayed release-based transformation/fusion queries never see the assist press. */
 unsigned Port_AssistInput(int who,unsigned raw,unsigned r3){int press;if(who<0||who>=16)return raw;
@@ -326,12 +350,15 @@ unsigned Port_AssistInput(int who,unsigned raw,unsigned r3){int press;if(who<0||
  press=(raw&r3)&&!sAssistHeld[who];sAssistHeld[who]=raw&r3;
  if(sAssist[who].blocked){if(!(raw&r3))sAssist[who].blocked=0;return raw&~r3;}
  if(sAssist[who].state){sAssist[who].blocked=1;return 0;}
+ if(press&&Port_TargetHuman(who)&&as_call(who)){sAssist[who].blocked=1;return raw&~r3;}
  if(press&&!(raw&0xFF00u)&&Port_TargetHuman(who)){int t=as_find(who);if(t>=0){as_begin(who,t);sAssist[who].blocked=1;return raw&~r3;}if((t=as_b2_find(who))>=0){as_b2_fire(who,t);sAssist[who].blocked=1;return raw&~r3;}if((t=as_relay_find(who))>=0){as_relay_fire(who,t);sAssist[who].blocked=1;return raw&~r3;}{extern int Port_StoryActive(void);if(Port_StoryActive())fprintf(stderr,"bt3: story assist unavailable: actor%d action%d free%d (check nearby active clash, Ki, helper limit)\n",who,BtlAct_GetCurrent(BtlChar_Get(who)),as_free(who));}}
  return raw;
 }
 void Port_AssistTick(void){int i,n=BtlChar_GetCount();if(!as_local()||Port_StoryAssistBlocked()){for(i=0;i<n&&i<16;i++)as_release(i);Port_AssistReset();return;}if(as_paused())return;if(n>16)n=16;
  as_names_log();as_move_tick(n);as_pair_tick(n);as_b2_tick(n);as_relay_tick(n);
- for(i=0;i<n;i++)if(!as_kind(i)){sAssistPair[i]=0;memset(sAssistPaidCount[i],0,sizeof(sAssistPaidCount[i]));memset(sAssistPaidMask[i],0,sizeof(sAssistPaidMask[i]));}
+ {static int at=-2;static int run[16];if(at==-2){const char*e=getenv("BT3_ASSIST_PRESS");at=e&&*e?atoi(e):-1;} /* (the tests) */
+  if(at>=0)for(i=0;i<n;i++)if(as_person(i)){run[i]=as_kind(i)==3||sB2Age[i]>0?run[i]+1:0;if(run[i]>=at&&at&&run[i]%at==0)as_call(i);}}
+ for(i=0;i<n;i++)if(!as_kind(i)){sAsCall[i]=0;sAssistPair[i]=0;memset(sAssistPaidCount[i],0,sizeof(sAssistPaidCount[i]));memset(sAssistPaidMask[i],0,sizeof(sAssistPaidMask[i]));}
  for(i=0;i<n;i++){
   NativeAssist*s=&sAssist[i];void*c=BtlChar_Get(i),*m;int t,k,a,want;
   if(!s->state){extern int Port_DummyActor(int) __attribute__((weak));if(!Port_TargetHuman(i)&&!(Port_DummyActor&&Port_DummyActor(i))){t=as_find(i);if(t>=0&&Port_Setting(as_cpu(as_kind(t)),1))as_begin(i,t);}continue;}
@@ -350,7 +377,7 @@ void Port_AssistTick(void){int i,n=BtlChar_GetCount();if(!as_local()||Port_Story
    }
    if(a!=want){BtlAct_Request(c,want);if(++s->age>6||!((a>=11&&a<=26)||a==67))as_release(i);continue;}
    sAsAsk=t;if(!as_canpay(i,k)){as_release(i);continue;}
-   *(int*)((unsigned char*)m+(k==3?0x54:0x4c))-=as_cost(i,k);s->paid=1;s->state=2;as_credit_for(t,k,i);
+   if(k==3||!BtlChar_TestFlag(c,6))*(int*)((unsigned char*)m+(k==3?0x54:0x4c))-=as_cost(i,k); /* (round 207: no ki in MAX POWER) */s->paid=1;s->state=2;as_credit_for(t,k,i);
    if(k==3){int q=as_pair(i,t);if(q>=0){sPairWait[i]=t+1;sPairAge[i]=sPairAct[i]=sPairRun[i]=sPairMiss[i]=sPairTry[i]=0; /* round 190: every pair's partner attacks too; 191: each one who helps */
     if(!sAssistPair[t]){sAssistPair[t]=q+1;sPairHit[t]=0;sMoveTold[t]=0;sMoveShot[t]=-1;
     fprintf(stderr,"bt3: combined attack: helper%d caster%d %s\n",i,t,kAsPairs[q].en);}
@@ -389,6 +416,7 @@ int Port_AssistDamage(int who,int slot,int damage){long long v;
 }
 void Port_AssistHud(int who,int*kind,int*state,int*helpers){int t;*kind=*state=*helpers=0;if(who<0||who>=16||!as_local())return;
  if(sAssist[who].state){*kind=sAssist[who].kind;*state=sAssist[who].state+1;return;}
+ if(Port_TargetHuman(who)&&as_call_kind(who)){*kind=3;*state=4;*helpers=as_contributions(who,3);return;} /* round 207 */
  *kind=as_kind(who);if(*kind){*helpers=as_contributions(who,*kind);return;}
  if(Port_TargetHuman(who)&&(t=as_find(who))>=0){*kind=as_kind(t);*state=1;}
  else if(Port_TargetHuman(who)&&(as_b2_find(who)>=0||as_relay_find(who)>=0)){*kind=3;*state=1;} /* (round 185) */

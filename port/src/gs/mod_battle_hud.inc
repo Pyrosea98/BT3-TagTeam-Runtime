@@ -235,6 +235,7 @@ static void mh_status(ImDrawList *d,const FpActor &a,ImVec2 c,float r,float k,fl
  if(a.assistKind&&(a.assistState||a.assistHelpers||a.assistMove[0])){
   bool es=sMhConfig.es;char msg[96];const char*kind=a.assistKind==1?(es?"Rayo":"Beam"):a.assistKind==2?(es?"Acometida":"Rush"):a.assistMove[0]?a.assistMove:(es?"Definitivo":"Ultimate");
   if(a.assistState==1)snprintf(msg,sizeof(msg),es?"R3: ayudar (%s)":"R3: assist (%s)",kind);
+  else if(a.assistState==4)snprintf(msg,sizeof(msg),"%s",es?"R3: pedir ayuda":"R3: call a partner");
   else if(a.assistState)snprintf(msg,sizeof(msg),es?"%s: %s":"%s: %s",kind,a.assistState==2?(es?"uniéndose":"joining"):(es?"asistiendo":"assisting"));
   else if(!a.assistHelpers)snprintf(msg,sizeof(msg),es?"Definitivo: %s":"Ultimate: %s",kind);
   else snprintf(msg,sizeof(msg),es?"%s +%d aliados":"%s +%d helpers",kind,a.assistHelpers);
@@ -497,6 +498,7 @@ static void mod_battle_hud_draw(){
   if(mode==0&&v.me>=0&&v.me<st.actorCount){const FpActor&a=st.actor[v.me];if(a.assistKind&&(a.assistState||a.assistHelpers||a.assistMove[0])){
    bool es=sMhConfig.es;char hint[96];const char*kind=a.assistKind==1?(es?"rayo":"beam"):a.assistKind==2?(es?"acometida":"rush"):a.assistMove[0]?a.assistMove:(es?"definitivo":"ultimate");
    if(a.assistState==1)snprintf(hint,sizeof(hint),es?"R3: ayudar (%s)":"R3: assist (%s)",kind);
+   else if(a.assistState==4)snprintf(hint,sizeof(hint),"%s",es?"R3: pedir ayuda":"R3: call a partner");
    else if(a.assistState)snprintf(hint,sizeof(hint),es?"Asistencia: %s":"Assisting: %s",kind);
    else if(!a.assistHelpers)snprintf(hint,sizeof(hint),es?"Definitivo: %s":"Ultimate: %s",kind);
    else snprintf(hint,sizeof(hint),es?"%s: %d ayudantes":"%s: %d helpers",kind,a.assistHelpers);

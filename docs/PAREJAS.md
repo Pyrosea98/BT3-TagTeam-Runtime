@@ -8,7 +8,7 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 
 Desde la ronda 201 **todas** las parejas de las tablas de abajo atacan también por turnos y con colocación propia. Los tríos y grupos que salen de juntar parejas están en `docs/PAREJAS-AMPLIADAS.md`.
 
-Tienen su propia colocación y sus turnos: unos abren, otros presionan y otro remata. Se activan solos si los que ayudan forman uno de ellos (R3 cerca de quien lanza el definitivo; la CPU también lo hace). Vale cualquier versión o forma con ese nombre. La tabla está en `port/include/combo_moves.h`.
+Tienen su propia colocación y sus turnos: unos abren, otros presionan y otro remata. Se activan solos si los que ayudan forman uno de ellos (R3 cerca de quien lanza el definitivo; si lo lanzas tú, pulsa R3 para llamar a tu compañero; entre la CPU es automático). Vale cualquier versión o forma con ese nombre. La tabla está en `port/include/combo_moves.h`.
 
 ### Parejas
 

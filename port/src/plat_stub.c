@@ -460,8 +460,33 @@ int scePad2Read(int socket, unsigned char *data) {
     return n;
 }
 
+/* (the tests, round 207) BT3_PAD_TEST=<controller 1..4>[,<r3>]: that controller charges and asks for the ultimate
+   (L2, then down and Triangle) again and again; with a second number it also taps R3 after it. */
+static int pad_test(int socket, unsigned char *data) {
+    static int at = -2, r3, t;
+    int i, k;
+
+    if (at == -2) {
+        const char *e = getenv("BT3_PAD_TEST");
+        at = e != NULL ? atoi(e) - 1 : -1;
+        r3 = e != NULL && strchr(e, ',') != NULL;
+    }
+    if (at < 0 || socket != at) { return 0; }
+    k = t++ % 120;
+    data[0] = data[1] = 0xFF;
+    for (i = 2; i < 6; i++) { data[i] = 0x80; }
+    for (i = 6; i < 18; i++) { data[i] = 0; }
+    if (k < 50) { data[1] &= ~0x01; }
+    if (k >= 38 && k < 50) { data[0] &= ~0x40; }
+    if (k >= 42 && k < 48) { data[1] &= ~0x10; }
+    if (r3 && k >= 60 && k % 20 < 3) { data[0] &= ~0x04; }
+    return 1;
+}
+
 static int pad_read(int socket, unsigned char *data) {
     int i;
+
+    if (pad_test(socket, data)) { return 18; }
 
     if (!sPadFilesTried) {
         sPadFilesTried = 1;

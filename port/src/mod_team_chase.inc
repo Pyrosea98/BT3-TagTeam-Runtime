@@ -104,6 +104,7 @@ static int tc_open(int victim){
  m=tc_gauge(opener);pct=as_bound("team_chase_ki_cost_percent",10,0,100);cost=(int)((long long)as_read(m,0x50)*pct/100);
  if(as_read(m,0x4c)<cost)return 0;
  if(!Port_TargetHuman(partner)&&!Port_TargetHuman(opener)){sTc.cooldown=30;if(tc_rand(100)>=25+12*Port_CpuBand(partner))return 0;sTc.cooldown=0;}
+ if(BtlChar_TestFlag(BtlChar_Get(opener),6))cost=0; /* round 207: in MAX POWER the ki is the ultimate's */
  *(int*)((unsigned char*)m+0x4c)-=cost;
  {int skipped=sTc.skipped;memset(&sTc,0,sizeof(sTc));sTc.skipped=skipped;}
  sTc.victim=victim;sTc.opener=opener;sTc.partner=partner;sTc.turn=partner;sTc.other=opener;sTc.ticks=sTc.window=33;sTc.wait=3;sTc.state=TC_TURN;
