@@ -484,6 +484,7 @@ s32 BtlAct_CheckTransformInput(BtlActJChr *chr) {
 s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
 #ifdef PORT
     {extern int Port_FormPresentationOwner(void);int owner=Port_FormPresentationOwner();if(owner>=0&&owner!=chr->player)return 0;}
+    {extern s32 Port_ChangeSceneBusy(s32);if(Port_ChangeSceneBusy(chr->player))return 0;} /* round 193 */
     {extern int Port_QuickTransformRunning(int);if(Port_QuickTransformRunning(chr->player))return 0;} /* round 31c */
 #endif
     s32 chara = BtlParam_GetSlotId(chr, index);
@@ -869,6 +870,7 @@ s32 BtlAct_CheckFusionInput(BtlActJChr *chr) {
 s32 BtlAct_QueueFusion(BtlActJChr *chr, s32 index, s32 partner) {
 #ifdef PORT
     {extern int Port_FormPresentationOwner(void);int owner=Port_FormPresentationOwner();if(owner>=0&&owner!=chr->player)return 0;}
+    {extern s32 Port_ChangeSceneBusy(s32);if(Port_ChangeSceneBusy(chr->player))return 0;} /* round 193 */
 #endif
     s32 chara = BtlParam_GetUnkB4(chr, index);
     s32 cost = BtlParam_GetCostAE(chr, index);

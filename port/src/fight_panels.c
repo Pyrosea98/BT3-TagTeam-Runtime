@@ -329,6 +329,7 @@ static void read_actors(FpState *st){
   {extern void Port_TeamChaseHud(int,int*,int*);Port_TeamChaseHud(i,&a->chaseKind,&a->chaseLeft);} /* round 131 */
   {extern void Port_FollowHud(int,int*,int*);if(!a->chaseKind)Port_FollowHud(i,&a->chaseKind,&a->chaseLeft);} /* round 132 */
   {extern void Port_AssistHud(int,int*,int*,int*);Port_AssistHud(i,&a->assistKind,&a->assistState,&a->assistHelpers);}
+  {extern void Port_AssistMoveHud(int,char*,int);Port_AssistMoveHud(i,a->assistMove,(int)sizeof(a->assistMove));if(a->assistMove[0]&&!a->assistKind)a->assistKind=3;} /* round 193 */
   {extern void Port_KaiokenHud(int,int*,int*);Port_KaiokenHud(i,&a->kaioken,&a->kaiokenTension);} /* round 45 */
   {extern int Port_KaiokenNoTint(int);a->kaiokenAndroid=Port_KaiokenNoTint(i);} /* round 61 */
   {extern void Port_SpeedHud(int,int*);int o[7];Port_SpeedHud(i,o);a->speedKind=o[0];a->speedLv=o[1];a->speedLvMax=o[2];a->speedBar=o[3];a->speedCd=o[4];a->speedBlind=o[5];a->speedPp=o[6];} /* round 113 */

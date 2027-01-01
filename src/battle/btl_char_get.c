@@ -289,7 +289,12 @@ s32 BtlChar_Rand(void) {
     u64 state = gBtlChars->randState;
     s32 next = (state * 714025 + 4096) % 150889;
 
+#ifdef PORT
+    extern s32 Port_TimeGoesOn(void); /* round 193: a scene the others go on through: their luck does too */
+    if (!BtlChars_IsTimeStopped() || Port_TimeGoesOn()) {
+#else
     if (!BtlChars_IsTimeStopped()) {
+#endif
         gBtlChars->randState = next;
     }
     return next;

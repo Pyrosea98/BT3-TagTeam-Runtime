@@ -4,6 +4,59 @@ Compañero cerca de quien lanza el definitivo + R3. Todas suman un 25 % de daño
 Cualquier combinación de dos luchadores tiene ataque: si no hay línea propia, vale la de sus grupos, al final de la tabla.
 La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la primera.
 
+## Ataques especiales: parejas míticas, tríos y grupos
+
+Tienen su propia colocación y sus turnos: unos abren, otros presionan y otro remata. Se activan solos si los que ayudan forman uno de ellos (R3 cerca de quien lanza el definitivo; la CPU también lo hace). Vale cualquier versión o forma con ese nombre. La tabla está en `port/include/combo_moves.h`.
+
+### Parejas
+
+| Ataque | Quiénes | Mínimo | Efecto |
+|---|---|---|---|
+| Kamehameha Padre e Hijo | Goku + Gohan | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Destello Final Kamehameha | Goku + Vegeta | 2 | 15 % más de daño, el rival pierde una reserva |
+| Sacrificio de Rivales | Goku + Piccolo | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Herencia del Futuro | Gohan Futuro + Trunks | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Danza de la Destrucción | 17 + 18 | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Doble Travesura Saiyajin | Goten + Trunks (Niño) o Trunks (U.16) o Trunks (GT) | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Supernova del Clan Frío | Freezer + Cooler | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Galick Ho Padre e Hijo | Vegeta + Trunks | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Makankosappo de Maestro y Alumno | Piccolo + Gohan Bestia | 2 | 15 % más de daño, el rival pierde una reserva |
+| Juicio del Plan Cero Humanos | Zamas + Goku Black | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Cañón de Hermanas del Universo 6 | Caulifla + Kale | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Justicia en Estéreo | Gamma 1 + Gamma 2 | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+
+### Tríos
+
+| Ataque | Quiénes | Mínimo | Efecto |
+|---|---|---|---|
+| Kamehameha Familiar | Goku + Gohan + Goten | 3 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Último Asalto del Universo 7 | 17 + Goku + Freezer | 3 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| Los Tres Grandes Super Saiyajin | Trunks + Vegeta + Goku | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Gran Viaje Galáctico | Pan + Trunks (GT) + Goku (GT) | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Supervivientes de Namek | Krilin + Gohan (Niño) + Vegeta | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Defensores de la Tierra | Yamcha + Krilin + Tenshinhan | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Frente de la Justicia | Dyspo + Toppo + Jiren | 3 | 15 % más de daño, el rival pierde una reserva |
+| Triángulo del Peligro | Bergamo + Basil + Lavender | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Protocolo: Eliminar a Goku | 15 + 14 + 13 | 3 | El rival pierde la mitad del ki, 15 % más de daño |
+| Sentencia del Clan Frío | Cold + Cooler + Freezer | 3 | 15 % más de daño, el rival pierde una reserva |
+
+### Grupos (si falta alguien, sale igual con un solo efecto)
+
+| Ataque | Quiénes | Mínimo | Efecto |
+|---|---|---|---|
+| ¡Formación Especial Ginyu! | Guldo + Burter + Jeice + Recoome + Ginyu | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Asalto de Clase Baja | Tottepo o Borgos + Pumbukin + Fasha + Toma o Tora + Bardock | 3 | 15 % más de daño, el ayudante recupera su reserva |
+| Emboscada de la Banda de Hera | Bujin + Bido + Zangya + Kogu + Bojack | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Cacería del Escuadrón Acorazado | Neiz + Dore + Salza + Cooler | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Cataclismo de las Siete Estrellas | Haze o Eis o Oceanus + Haze o Eis o Oceanus o Naturon + Neo o Nuova o Rage o Naturon + Neo o Nuova o Rage o Naturon + Omega o Syn | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Voluntad del Universo 7 | Cinco del Universo 7 (Goku, Vegeta, Gohan, Piccolo, Krilin, Tenshinhan, Freezer, 17, 18, Roshi), con Freezer, 17, 18 o Roshi | 4 | 25 % más de daño si uno está casi sin vida, recuperan un tercio del ki |
+| Ofensiva de los Guerreros Z | Cinco guerreros Z (Krilin, Tenshinhan, Yamcha, Chaoz, Piccolo, Goku, Gohan, Vegeta), con dos terrícolas o Piccolo al menos | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Exterminio Imperial | Freezer + hasta cuatro entre Zarbon, Dodoria, Tagoma, Shisame y sus soldados | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+
+**Remate en cadena:** si un compañero lanza al rival por los aires, tienes un segundo para seguir con tu Blast 2 (R3). Una vez por lanzamiento.
+
+## Todas las parejas
+
 | Pareja | Ataque | Efecto propio |
 |---|---|---|
 | Gohan Futuro y Trunks | Maestro y aprendiz del futuro | Los dos atacan, 15 % más de daño |
@@ -118,7 +171,7 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 | Goku Black y Towa | Ki de otra línea temporal | Los dos atacan, el rival pierde la mitad del ki, recuperan un tercio del ki |
 | Trunks y Zamas | La espada de la esperanza | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Vegetto y Zamas | Duelo de Potara | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
-| Bills y Zamas | Hakai a un traidor | Los dos atacan, el rival pierde la mitad del ki, el rival pierde una reserva, 15 % más de daño |
+| Bills y Zamas | Hakai a un traidor | Los dos atacan, el rival pierde la mitad del ki, 15 % más de daño |
 | Goku y Zamas | Justicia divina | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Gogeta y Broly | La batalla definitiva | Los dos atacan, 15 % más de daño, el rival pierde una reserva |
 | Gogeta y Janemba | Polvo de estrellas purificador | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
@@ -163,12 +216,12 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 | Arale y Freezer | La niña más fuerte | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Goku y Bills | Batalla de dioses | Los dos atacan, recuperan un tercio del ki, 15 % más de daño |
 | Bills y Buu | Por un pudin | Los dos atacan, recuperan un 5 % de vida, el rival pierde una reserva |
-| Bills y Quitela | Rivales eternos | Los dos atacan, el rival pierde la mitad del ki, 15 % más de daño, el rival pierde una reserva |
+| Bills y Quitela | Rivales eternos | Los dos atacan, el rival pierde la mitad del ki, 15 % más de daño |
 | Bills y Toppo | Candidatos a destructor | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Raditz y Piccolo | Makankosappo decisivo | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Nappa y Piccolo | Sacrificio por Gohan | Los dos atacan, 15 % más de daño, 25 % más de daño si uno está casi sin vida |
 | Nappa y Tenshinhan | Kikoho final | Los dos atacan, 15 % más de daño, 25 % más de daño si uno está casi sin vida |
-| Nappa y Chaoz | Adiós, Ten | Los dos atacan, 15 % más de daño, 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| Nappa y Chaoz | Adiós, Ten | Los dos atacan, 15 % más de daño, 25 % más de daño si uno está casi sin vida |
 | Nappa y Krilin | Kienzan a traición | Los dos atacan, el rival pierde la mitad del ki, el rival pierde una reserva |
 | Nappa y Gohan | Masenko por el maestro | Los dos atacan, 15 % más de daño, 25 % más de daño si uno está casi sin vida |
 | Saibaiman y Yamcha | Autodestrucción a traición | Los dos atacan, 15 % más de daño, el rival pierde una reserva |
@@ -431,7 +484,7 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 | Nam y Tenshinhan | Salto cruzado | Los dos atacan, el rival pierde la mitad del ki |
 | Devilman y Krilin | Rayo del corazón puro | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Devilman y Roshi | Rayo del corazón puro | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
-| Devilman y Buu | Rayo del corazón impuro | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, el rival pierde una reserva |
+| Devilman y Buu | Rayo del corazón impuro | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Fasha y Turles | Saiyans sin piedad | Los dos atacan, el rival pierde la mitad del ki |
 | Fasha y Gine | Compañeras de escuadrón | Los dos atacan, recuperan un 5 % de vida, recuperan un tercio del ki |
 | Fasha y Nappa | Conquista planetaria | Los dos atacan, 15 % más de daño |
@@ -621,9 +674,10 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 | Monaka y Satan | Héroes de mentira | Los dos atacan, recuperan un 5 % de vida, el rival pierde una reserva |
 | Monaka y Botamo | La victoria imposible | Los dos atacan, recuperan un 5 % de vida, el rival pierde una reserva |
 | Monaka y Vegeta | El secreto mejor guardado | Los dos atacan, recuperan un 5 % de vida, recuperan un tercio del ki |
-| Gast y Goku | Ladrón de cuerpos | Los dos atacan, absorben un 10 % de vida |
-| Gast y Vegeta | Ladrón de cuerpos | Los dos atacan, absorben un 10 % de vida |
-| Gast y Vegetto | Ladrón de cuerpos | Los dos atacan, absorben un 10 % de vida |
+| Gast y Piccolo | Dos legados de Namek | Los dos atacan, recuperan un 5 % de vida, 15 % más de daño |
+| Gast y Goku | El namekiano definitivo | Los dos atacan, recuperan un tercio del ki, 15 % más de daño |
+| Gast y Vegeta | El namekiano definitivo | Los dos atacan, recuperan un tercio del ki, 15 % más de daño |
+| Gast y Vegetto | El namekiano definitivo | Los dos atacan, recuperan un tercio del ki, 15 % más de daño |
 | Copy Vegeta y Goku | El original y la copia | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Copy Vegeta y Trunks | El original y la copia | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Copy Vegeta y Gotenks | Rescate de Potofu | Los dos atacan, 15 % más de daño, el rival pierde una reserva |
@@ -832,9 +886,9 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 | Awamo y Wiss | Ángeles exentos | Los dos atacan, recuperan un 5 % de vida, recuperan un tercio del ki |
 | Sour y Wiss | Consejo de ángeles | Los dos atacan, recuperan un 5 % de vida, recuperan un tercio del ki |
 | Camparri y Wiss | Consejo de ángeles | Los dos atacan, recuperan un 5 % de vida, recuperan un tercio del ki |
-| Xeniloum y Eleim | Dioses del Universo 19 | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, recuperan un tercio del ki |
-| Phipsil y Eleim | Dioses del Universo 19 | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, recuperan un tercio del ki |
-| Phipsil y Xeniloum | Dioses del Universo 19 | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, recuperan un tercio del ki |
+| Xeniloum y Eleim | Ultra Armaduras del Universo 19 | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, recuperan un tercio del ki |
+| Phipsil y Eleim | Ultra Armaduras del Universo 19 | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, recuperan un tercio del ki |
+| Phipsil y Xeniloum | Ultra Armaduras del Universo 19 | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki, recuperan un tercio del ki |
 | Xeniloum y Vegetto | Visitantes del Multiverso | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Eleim y Vegetto | Visitantes del Multiverso | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
 | Phipsil y Goku | Visitantes del Multiverso | Los dos atacan, 15 % más de daño, el rival pierde la mitad del ki |
@@ -1477,9 +1531,6 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 | Milk y Pan | Abuela y nieta | Los dos atacan, recuperan un 5 % de vida |
 | Milk y Roshi | El abanico de fuego | Los dos atacan, 15 % más de daño |
 | Tarble y Bills | Encuentro de príncipes | Los dos atacan, recuperan un 5 % de vida |
-| Cualquier Baby y Gohan | Posesión en familia | Los dos atacan, absorben un 10 % de vida, el rival pierde la mitad del ki |
-| Cualquier Baby y Goten | Posesión en familia | Los dos atacan, absorben un 10 % de vida, el rival pierde la mitad del ki |
-| Cualquier Baby y Trunks | Posesión en familia | Los dos atacan, absorben un 10 % de vida, el rival pierde la mitad del ki |
 | Cualquier Baby y Bra | Posesión en familia | Los dos atacan, absorben un 10 % de vida, el rival pierde la mitad del ki |
 | Cualquier Baby y Pan | La nieta que resistió | Los dos atacan, 25 % más de daño si uno está casi sin vida |
 | Cualquier Baby y Uub | El rival inesperado | Los dos atacan, 15 % más de daño |

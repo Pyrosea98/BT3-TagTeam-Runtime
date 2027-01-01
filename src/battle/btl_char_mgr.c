@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/time_stop.h"
 #ifdef PORT
 extern int Port_StoryHeld(int);
 #endif
@@ -927,12 +928,12 @@ void BtlChars_UpdateFreeze(void) {
     }
 #endif
 #ifdef PORT
-    { int owner=Port_FormPresentationOwner(),held=0,free_=0;extern int Port_FormFreezeWants(int,int);extern void Port_FormFreezeNote(int,int,int);
+    { int owner=Port_FormPresentationOwner(),held=0,free_=0;extern s32 Port_SequencePartner(s32);extern int Port_FormFreezeWants(int,int);extern void Port_FormFreezeNote(int,int,int);
       /* Round 29 (T3): only the rivals near the transforming fighter (35) or fighting it, and anyone changing form
          themselves, wait; the rest of the fight goes on (transform_freeze_scope 0: everyone waits, as before) */
       if(owner>=0&&!Port_DefusionPresenting(owner))for(i=0;i<BtlChar_GetCount()&&i<16;i++){
        chr=BtlChar_Get(i);
-       if(i==owner){chr->freezeNext=0;chr->freezeDelay=0;}
+       if(i==owner||Port_SequencePartner(owner)==i){chr->freezeNext=0; /* (193: the two of a rush move together) */chr->freezeDelay=0;}
        else if(Port_FormFreezeWants(i,owner)){chr->freezeNext=1;chr->freezeDelay=0;held++;}
        else free_++;
       }
@@ -1545,7 +1546,7 @@ void BtlChar_UpdateSeqFlags(BtlMgrChr *chr) {
         break;
     }
     BtlChar_UpdateLockOn(chr);
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         BtlChar_SetHeldFlag(chr, 0x135);
     } else {
         BtlChar_ClearFlag(chr, 0x135);
@@ -1666,7 +1667,7 @@ void BtlChar_UpdateStage8(BtlMgrChr *chr) {
     if (gBtlChars->flags & BTL_CHARS_STARTED) {
         started = 1;
     }
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         started = 0;
     }
     StgCol_UpdateFighter(obj, flag, BtlCharApi_IsChanging(chr->objId) ? 0 : started);
@@ -2280,6 +2281,12 @@ void BtlChars_UpdateInput(void) {
         gBtlChars->frame &= 0x3FFFFFFF;
         gBtlChars->unk1C = BtlUtil_Max(gBtlChars->unk1C - 1, 0);
     }
+#ifdef PORT
+    else if (gBtlChars->flags & BTL_CHARS_STARTED) { /* round 193: the frame count is the others' clock */
+        extern s32 Port_TimeGoesOn(void);
+        if (Port_TimeGoesOn()) gBtlChars->frame = (gBtlChars->frame + 1) & 0x3FFFFFFF;
+    }
+#endif
     BtlChars_CheckRoundReset();
     BtlChars_UpdateFreeze();
     BtlCharSnd_ClearRequests();

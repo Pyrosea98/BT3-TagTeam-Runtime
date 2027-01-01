@@ -33,7 +33,7 @@ typedef struct FpSide {
 #define FP_ACTORS 16
 #define FP_VIEWS 4
 typedef struct FpActor {
- int assistKind,assistState,assistHelpers;
+ int assistKind,assistState,assistHelpers;char assistMove[64]; /* round 193: the combined move at hand ("": none) */
  int fusionReadyMask,fusionAccept,fusionProgress;
  int reviveTarget,reviveProgress,reviveRecovering,reviveInsufficient;
  int chaseKind,chaseLeft; /* round 131: team chase, 1 Cross / 2 Triangle, what is left of the window (per mille) */

@@ -61,6 +61,10 @@ void BtlCharApi_GetNodePos(int o, int n, void *p) { (void)n; memcpy(p, P(o), 16)
 static int blasts, dust; int EftImpact_SpawnBlast(void *a, float b, float c) { (void)a; (void)b; (void)c; blasts++; return 0; }
 void EftGndDust_SpawnBurst(int a, float b, float c) { (void)a; (void)b; (void)c; dust++; } void EftGndDust_SpawnLandingScaled(int a, void *b, void *c, float d, float e) { (void)a; (void)b; (void)c; (void)d; (void)e; dust++; }
 #define GAME_PTR *
+void *BtlChar_GetObj(void *c) { return c; } int BtlObjFlash_Start(void *o, int n) { (void)o; return n; }
+int BtlChar_FrameMod(int n) { static int f; return f++ % n; }
+int BtlAct_CanUseTechnique(void *c, int n) { (void)c; (void)n; return 0; } void BtlAct_ClearQueue(void *c) { (void)c; }
+int BtlAct_IsAttackId(int a) { (void)a; return 0; } int BtlSuper_GetKiCost(void *c, int n) { (void)c; (void)n; return 0; }
 #include "../../src/mod_revive_native.inc"
 #include "../../src/mod_assists_native.inc"
 #include "../../src/mod_team_chase.inc"

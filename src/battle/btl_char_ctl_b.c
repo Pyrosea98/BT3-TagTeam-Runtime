@@ -74,6 +74,7 @@ static s32 sStrandAct = -1;  /* >= 0: the change being served is finished from h
 extern s32 BtlChar_IsFrozen(void *), BtlChar_GetCount(void);
 static s32 sStrandCross; /* frames its owner has been held by another fighter's change */
 static s32 sStrandTicks, sStrandNow = -1;
+static void Port_BystanderTick(void); /* round 193 */
 static BtlChangeReq *sStrandCur;
 
 static void Port_StrandAsk(s32 player) {
@@ -308,6 +309,9 @@ void BtlChange_Update(void) {
     } else {
         q->timeStop = 1;
     }
+#ifdef PORT
+    Port_BystanderTick();
+#endif
 }
 
 #ifdef PORT
@@ -319,7 +323,14 @@ int Port_ChangeWaited(s32 player){extern s32 BtlChar_FrameMod(s32);return player
 
 /* Queues a character model change (transformation, fusion, member switch) for a player. */
 void BtlChange_RequestChara(s32 player, s32 chara, s32 costume, s32 variant, s32 animChara, s32 unk18, s32 voiceChara) {
-    BtlChangeReq *req = BtlChange_Alloc();
+    BtlChangeReq *req;
+#ifdef PORT
+    extern s32 Port_ChangeAskedTwice(s32, s32, s32);
+    if (Port_ChangeAskedTwice(player, chara, costume)) { /* round 193: the same one is waiting already */
+        return;
+    }
+#endif
+    req = BtlChange_Alloc();
 #ifdef PORT
     if (player >= 0 && player < 12) { extern s32 BtlChar_FrameMod(s32); sPortChangeReq[player] = BtlChar_FrameMod(0x7fffffff); }
     Port_StrandAsk(player);
@@ -421,6 +432,112 @@ s32 BtlChange_IsLoaded(void) {
 s32 BtlChars_IsTimeStopped(void) {
     return gBtlChars->change.timeStop;
 }
+
+#ifdef PORT
+/* Round 193: that word stood for everybody, which with two fighters is the two of the scene. With more, a partner's
+   rush whose rival's clothes tear (or that brings somebody in) left all the others without their controls until its
+   animation was over. The time stops for the scene's own fighters only (ai_change_strand.h). Online, in replays and
+   in Story it stops for all, as before. */
+extern int Port_Setting(const char *, int), BattleReplay_IsActive(void), Port_StoryActive(void), Port_FormFreezeWants(int, int);
+extern s32 gPortTarget[];
+extern s32 Port_SequencePartner(s32 i);
+extern int Port_FusionPresentationPartner(int); /* (the one who is being fused has no fight of his own) */
+s32 Port_TimeGoesOn(void) {
+    BtlChangeQueue *q = &gBtlChars->change;
+
+    return q->timeStop != 0 && q->cur != NULL && (u32)q->cur->player < (u32)BtlChar_GetCount() && BtlChar_GetCount() > 2 &&
+           Port_Setting("bystanders_go_on", 1) && !Port_NetActive() && !BattleReplay_IsActive() && !Port_StoryActive();
+}
+s32 Port_TimeStoppedAt(s32 i) {
+    s32 owner, act, now;
+
+    if (!gBtlChars->change.timeStop) {
+        return 0;
+    }
+    if (!Port_TimeGoesOn() || (u32)i >= (u32)BtlChar_GetCount()) {
+        return 1;
+    }
+    owner = gBtlChars->change.cur->player;
+    act = BtlAct_GetCurrent(BtlChar_Get(owner));
+    now = BtlAct_GetCurrent(BtlChar_Get(i));
+    return ai_change_stops(act, i == owner || Port_SequencePartner(owner) == i || gPortTarget[owner] == i || Port_FusionPresentationPartner(i),
+                           (now >= 0xEC && now <= 0xF8) || Port_ChangePending(i), Port_FormFreezeWants(i, owner));
+}
+/* (every fighter's first word is its place in the roster) */
+s32 Port_TimeStoppedFor(const void *chr) {
+    return Port_TimeStoppedAt(*(const s32 *)chr);
+}
+/* 1 while this fighter's own change waits behind another's, whose scene the others go on through. */
+s32 Port_ChangeWaits(s32 i) {
+    return Port_TimeGoesOn() && gBtlChars->change.cur->player != i && Port_ChangePending(i);
+}
+/* A form changed by somebody outside a technique's scene would have to wait for it to end, held in his own change. */
+s32 Port_ChangeSceneBusy(s32 i) {
+    s32 act;
+
+    if (!Port_TimeGoesOn() || gBtlChars->change.cur->player == i) {
+        return 0;
+    }
+    act = BtlAct_GetCurrent(BtlChar_Get(gBtlChars->change.cur->player));
+    return act >= 0x104 && act <= 0x13F;
+}
+/* 1 when the same model of this fighter is in the queue already, behind another's change. */
+static s32 same_model(const BtlChangeReq *r, s32 player, s32 chara, s32 costume) {
+    return r->player == player && r->kind == BTL_CHANGE_KIND_CHARA && r->chara == chara && r->costume == costume;
+}
+s32 Port_ChangeAskedTwice(s32 player, s32 chara, s32 costume) {
+    BtlChangeQueue *q = &gBtlChars->change;
+    s32 i;
+
+    if (!Port_ChangeWaits(player)) {
+        return 0;
+    }
+    for (i = q->read; i != q->write; i = (i + 1) % BTL_CHANGE_RING) {
+        if (same_model(&q->req[i], player, chara, costume)) {
+            return 1;
+        }
+    }
+    for (i = 0; i < sPortChangeMoreCount; i++) {
+        if (same_model(&sPortChangeMore[i], player, chara, costume)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+/* One line in the log for each scene the others went on through; BT3_BYSTANDER_LOG=1: each of them, too. */
+static void Port_BystanderTick(void) {
+    static s32 owner = -1, act, frames, most;
+    extern char *getenv(const char *);
+    s32 i, n = 0;
+
+    if (!Port_TimeGoesOn()) {
+        if (owner >= 0 && frames >= 10 && most > 0) {
+            fprintf(stderr, "bt3: scene: actor%d's change (action 0x%X) took %d frames, %d others went on\n", (int)owner, (unsigned)act, (int)frames, (int)most);
+        }
+        owner = -1;
+        return;
+    }
+    if (owner != gBtlChars->change.cur->player) {
+        owner = gBtlChars->change.cur->player;
+        act = BtlAct_GetCurrent(BtlChar_Get(owner));
+        frames = most = 0;
+    }
+    frames++;
+    for (i = 0; i < BtlChar_GetCount(); i++) {
+        s32 stopped = Port_TimeStoppedAt(i);
+
+        n += !stopped;
+        if (frames % 15 == 0 && getenv("BT3_BYSTANDER_LOG") != NULL) {
+            fprintf(stderr, "bt3: bystander: actor%d stopped %d frozen %d action 0x%X (owner %d action 0x%X frame %d)\n", (int)i, (int)stopped,
+                    (int)BtlChar_IsFrozen(BtlChar_Get(i)), (unsigned)BtlAct_GetCurrent(BtlChar_Get(i)), (int)owner,
+                    (unsigned)BtlAct_GetCurrent(BtlChar_Get(owner)), (int)frames);
+        }
+    }
+    if (n > most) {
+        most = n;
+    }
+}
+#endif
 
 /* Returns the player that owns the active request, or -1. */
 s32 BtlChange_GetPlayer(void) {

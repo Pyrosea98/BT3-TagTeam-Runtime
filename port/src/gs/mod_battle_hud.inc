@@ -232,10 +232,11 @@ static void mh_status(ImDrawList *d,const FpActor &a,ImVec2 c,float r,float k,fl
   mh_text(d,ImVec2(button.x,button.y-3*k),6*k,IM_COL32(255,240,195,255),"R3",true);
   mh_text(d,ImVec2(button.x,button.y-18*k),7*k,IM_COL32(255,224,145,245),sMhConfig.es?"Aceptar fusión":"Accept fusion",true,110*k);
  }
- if(a.assistKind&&(a.assistState||a.assistHelpers)){
-  bool es=sMhConfig.es;char msg[96];const char*kind=a.assistKind==1?(es?"Rayo":"Beam"):a.assistKind==2?(es?"Acometida":"Rush"):(es?"Definitivo":"Ultimate");
+ if(a.assistKind&&(a.assistState||a.assistHelpers||a.assistMove[0])){
+  bool es=sMhConfig.es;char msg[96];const char*kind=a.assistKind==1?(es?"Rayo":"Beam"):a.assistKind==2?(es?"Acometida":"Rush"):a.assistMove[0]?a.assistMove:(es?"Definitivo":"Ultimate");
   if(a.assistState==1)snprintf(msg,sizeof(msg),es?"R3: ayudar (%s)":"R3: assist (%s)",kind);
   else if(a.assistState)snprintf(msg,sizeof(msg),es?"%s: %s":"%s: %s",kind,a.assistState==2?(es?"uniéndose":"joining"):(es?"asistiendo":"assisting"));
+  else if(!a.assistHelpers)snprintf(msg,sizeof(msg),es?"Definitivo: %s":"Ultimate: %s",kind);
   else snprintf(msg,sizeof(msg),es?"%s +%d aliados":"%s +%d helpers",kind,a.assistHelpers);
   mh_text(d,ImVec2(c.x,infoY),9*k,IM_COL32(255,221,135,245),msg,true,145*k);
  }
@@ -462,7 +463,7 @@ static void mod_battle_hud_draw(){
    float k=r/17,extra=a.fusionSeconds>0&&sMhConfig.timer?1:0;
    float below=r+(names?(extra?31:23):(extra?23:14))*k,info=r+(extra?35:27)*k;
    if(a.fusionMove>=0&&sMhConfig.owner){below=fmaxf(below,info+6*k);info+=9*k;if(sMhConfig.countdown&&sMhConfig.controls!=4&&sMhConfig.controls!=5){below=fmaxf(below,info+6*k);info+=9*k;}}
-   if(a.assistKind&&(a.assistState||a.assistHelpers))below=fmaxf(below,info+9*k);
+   if(a.assistKind&&(a.assistState||a.assistHelpers||a.assistMove[0]))below=fmaxf(below,info+9*k);
    float above=r+(a.fusionAccept?40:a.reviveProgress||a.reviveInsufficient||a.reviveRecovering?29:extra?13:9)*k;
    // Anchor the lowest label above the head, never clamp it down onto the model.
    ImVec2 c(roundf(mh_clamp(head.x,lo.x+r*1.8f,hi.x-r*1.8f)),roundf(head.y-below-22*sy*scale));
@@ -486,10 +487,11 @@ static void mod_battle_hud_draw(){
    snprintf(value,sizeof(value),"%s / %s",hp,maxHp);mh_text(d,ImVec2(x+46*k,y+21*k),7*k,sMhTrail[who].notice>0&&sMhTrail[who].delta<0?IM_COL32(255,85,75,255):IM_COL32(123,241,164,255),value,false,w-50*k);
    snprintf(value,sizeof(value),"Ki %.1f",a.ki/20000.f);mh_text(d,ImVec2(x+46*k,y+32*k),7*k,IM_COL32(112,211,255,255),value);
   }
-  if(mode==0&&v.me>=0&&v.me<st.actorCount){const FpActor&a=st.actor[v.me];if(a.assistKind&&(a.assistState||a.assistHelpers)){
-   bool es=sMhConfig.es;char hint[96];const char*kind=a.assistKind==1?(es?"rayo":"beam"):a.assistKind==2?(es?"acometida":"rush"):(es?"definitivo":"ultimate");
+  if(mode==0&&v.me>=0&&v.me<st.actorCount){const FpActor&a=st.actor[v.me];if(a.assistKind&&(a.assistState||a.assistHelpers||a.assistMove[0])){
+   bool es=sMhConfig.es;char hint[96];const char*kind=a.assistKind==1?(es?"rayo":"beam"):a.assistKind==2?(es?"acometida":"rush"):a.assistMove[0]?a.assistMove:(es?"definitivo":"ultimate");
    if(a.assistState==1)snprintf(hint,sizeof(hint),es?"R3: ayudar (%s)":"R3: assist (%s)",kind);
    else if(a.assistState)snprintf(hint,sizeof(hint),es?"Asistencia: %s":"Assisting: %s",kind);
+   else if(!a.assistHelpers)snprintf(hint,sizeof(hint),es?"Definitivo: %s":"Ultimate: %s",kind);
    else snprintf(hint,sizeof(hint),es?"%s: %d ayudantes":"%s: %d helpers",kind,a.assistHelpers);
    mh_text(d,ImVec2(lo.x+8*sy,hi.y-42*sy),10*sy,IM_COL32(255,221,135,255),hint,false,hi.x-lo.x-16*sy);
   }}

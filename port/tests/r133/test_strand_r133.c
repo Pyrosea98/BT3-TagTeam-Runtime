@@ -13,5 +13,10 @@ int main(void) {
     check("133Q in Story 10 s, and 30 s inside a scene", !ai_change_stranded(3, 0x104, 0xB, 299, 1) && ai_change_stranded(3, 0x104, 0xB, 300, 1) && !ai_change_stranded(3, 0x106, 0x106, 899, 1) && ai_change_stranded(3, 0x106, 0x106, 900, 1));
     check("133Q two changes at once: 2 s", !ai_change_crossed(3, 1, 0xED, 59) && ai_change_crossed(3, 1, 0xED, 60) && !ai_change_crossed(3, 0, 0xED, 999) && !ai_change_crossed(3, 1, 7, 999) && !ai_change_crossed(1, 1, 0xED, 999));
     check("133Q no vanishing out of a scene or over a change", ai_change_may_vanish(0xC1, 0) && !ai_change_may_vanish(0xC1, 1) && !ai_change_may_vanish(0x104, 0) && !ai_change_may_vanish(0xEC, 0));
+    /* Round 193: the time stops for the scene's own fighters only */
+    ok = 1;
+    for (t = 0x104; t <= 0x13F; t++) if (ai_change_stops(t, 0, 0, 1) || !ai_change_stops(t, 1, 0, 0) || !ai_change_stops(t, 0, 1, 0)) ok = 0;
+    check("193A a technique's scene stops its own fighters, not the others", ok);
+    check("193A a change of form stops who it holds", ai_change_stops(0xEC, 0, 0, 1) && !ai_change_stops(0xEC, 0, 0, 0) && ai_change_stops(0xF4, 1, 0, 0) && ai_change_stops(0x103, 0, 0, 1) && ai_change_stops(0x140, 0, 0, 1));
     return bad != 0;
 }

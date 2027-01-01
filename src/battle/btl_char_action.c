@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/time_stop.h"
 #ifdef PORT
 #include "mod_grab_interrupt.h"
 #endif
@@ -828,7 +829,7 @@ void BtlAct_UpdateGauges(BtlActChr *chr) {
     BtlActVitals *v;
     s32 cap;
 
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         return;
     }
     if (!BtlChar_TestFlag(chr, 3)) {
@@ -991,7 +992,15 @@ void BtlAct_UpdateTimers(BtlActChr *chr) {
     if (BtlChar_TestFlag(chr, 0x8B)) {
         Vec4_Add(&BtlChar_GetPos(chr)->pos, &BtlChar_GetPos(chr)->pos, &chr->unkF30);
     }
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
+#ifdef PORT
+        /* Round 193: he waits his turn behind another's change; an action that asks on its first frame would ask again on
+           every one of them */
+        extern s32 Port_ChangeWaits(s32);
+        if (Port_ChangeWaits(chr->player)) {
+            chr->actionFrame++;
+        }
+#endif
         return;
     }
     if (!BtlChar_TestFlag(chr, 0x82)) {

@@ -3234,6 +3234,13 @@ void Port_FormExhaustionTick(void) {
             if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
             if (every > 0 && i == 0 && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) BtlAct_Request(chr, 0x108);
         }
+        {   /* Round 193 (the tests, BT3_RUSH_BY=<fighter>,<frames>): he uses his rush technique that often */
+            static int by = -2, gap = 300; extern char *getenv(const char *); extern int atoi(const char *); extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32);
+            if (by == -2) { const char *e = getenv("BT3_RUSH_BY"); by = -1; if (e) { by = atoi(e); while (*e && *e != ',') e++; if (*e) gap = atoi(e + 1); if (gap < 30) gap = 30; } }
+            if (i == by && sBattleLogFrame > 60 && sBattleLogFrame % gap == 0 && !BtlChar_IsFrozen(chr)) {
+                int k; for (k = 2; k < 5; k++) { int a = BtlAct_GetTechniqueAction(chr, k); if (a >= 0x11B && a <= 0x120) { BtlAct_Request(chr, a); break; } }
+            }
+        }
         {   /* Round 189 (the tests, BT3_ULT_GATE=1): fighter 0 in MAX POWER from frame 120 on: may it use its ultimate? */
             static int gate = -1; extern char *getenv(const char *); extern s32 BtlAct_CanUseTechnique(BtlActJChr *, s32); extern void BtlChar_SetHeldFlag(BtlActJChr *, s32);
             if (gate < 0) gate = getenv("BT3_ULT_GATE") != NULL;
@@ -3542,7 +3549,8 @@ void Port_FormExhaustionTick(void) {
                 sExhaustionPendingChara[i] = -1;
             } else if (!BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && BtlChar_IsFree(chr) && !Port_ClashActorBusy(i) && sCollapseHold[i] == 0) {
                 extern int Port_FormPresentationOwner(void);
-                if (Port_FormPresentationOwner() < 0) {
+                extern s32 Port_ChangeSceneBusy(s32);
+                if (Port_FormPresentationOwner() < 0 && !Port_ChangeSceneBusy(i)) {
                     int pSlot = sExhaustionPendingSlot[i] - 1;
                     if (BtlAct_QueueTransform(chr, pSlot)) {
                         BtlAct_Request(chr, BtlAct_GetQueued(chr));

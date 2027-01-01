@@ -1168,7 +1168,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
    if(s->plan==3||s->eHpPct<=35)sc+=cost/5000;else if(ki-cost<CT_KI_RESERVE){if(k>0&&ct_band(who)>=2&&!BtlChar_TestFlag(c,6))continue;sc-=15;}} /* Round 28: never empty the defence's ki on a Blast 2 */
   {int tot=(int)s->supTry[0]+(int)s->supTry[1]+(int)s->supTry[2];sc+=(ct_ucb((int)s->supOk[k],(int)s->supTry[k],tot)-60)*2/5;} /* Round 44b: UCB1 */
   sc+=ct_r110_blast_sc(who,act); /* Round 110: Blast 2 tags */
-  {extern int Port_ComboReady(int),Port_ComboBlastReady(int);if(k==0?Port_ComboReady(who):Port_ComboBlastReady(who))sc+=k==0?25:12;} /* Rounds 182 and 185: his partner can join it */
+  {extern int Port_ComboReady(int),Port_ComboBlastReady(int);int cr=k==0?Port_ComboReady(who):Port_ComboBlastReady(who);if(cr)sc+=k?12:cr<2?25:s->eHpPct<=12&&cr>2?0:25+10*(cr-1);} /* Rounds 182 and 185: his partner can join it. 193: the more in a move the better, not on one about to fall */
   if(s->tgt>=0&&Port_ActorWheelTurns(s->tgt)>=0)sc-=20*Port_ActorWheelKnows(s->tgt,k==0?4:rush?3:2)+(k==0&&s->eHpPct>45?40:0); /* round 149: what his wheel knows least; the ultimate kept to finish */
   if(sc>bestSc){bestSc=sc;best=k;bestAct=act;}}
  if(best<0)return 0;
@@ -4145,6 +4145,7 @@ static int Port_SettingFuseVariety(void){return Port_Setting("cpu_fuse_variety",
 static int Port_CpuTryFusion(BtlActJChr*c){
  extern int Port_FusionPartnerActor(int,int),Port_FusionConsumedActor(int),Port_FormPresentationOwner(void);
  int who=c->player,cid,action,target,k,slot,start,member,partner,ef,et,family,tier,score;BtlActJChr*enemy,*ally;BtlActJGauge*g,*eg;
+ {extern s32 Port_ChangeSceneBusy(s32) __attribute__((weak));if(Port_ChangeSceneBusy&&Port_ChangeSceneBusy(who))return 0;}
  if(!Port_CpuTransformOverride(c)||Port_FormPresentationOwner()>=0||Port_ClashActorBusy(who))return 0;
  cid=BtlMember_GetActive(c)->chara;
  if(sCpuTactics[who].age<sCpuFusionEval[who])return 0;sCpuFusionEval[who]=sCpuTactics[who].age+10;

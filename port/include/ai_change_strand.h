@@ -23,6 +23,14 @@ static inline int ai_change_stranded(int state, int asked, int now, int ticks, i
 static inline int ai_change_crossed(int state, int frozen, int other, int ticks) {
     return (state == 3 || state == 4) && frozen && other >= 0xEC && other <= 0xF8 && ticks >= AI_STRAND_CROSS;
 }
+/* Round 193: the time stands still while a change is served, for the two of its scene; in a fight of more than two
+   everybody else goes on. act: the action of the change's owner. in_scene: this fighter is the owner, the other one of
+   his rush sequence or his target. changing: it has a change of its own. held: what a change of form holds near it.
+   1 = the time stands still for this fighter. */
+static inline int ai_change_stops(int act, int in_scene, int changing, int held) {
+    if (in_scene || changing) return 1;
+    return (act >= 0x104 && act <= 0x13F) ? 0 : held != 0;
+}
 /* 1 = this fighter may vanish out of its action: not in a scene, and no change of its own on its way. */
 static inline int ai_change_may_vanish(int act, int pending) { return !pending && act < 0xEC; }
 #endif

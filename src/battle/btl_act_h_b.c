@@ -2,6 +2,7 @@
 extern int Port_EggTransformPay(void*,int);
 #endif
 #include "common.h"
+#include "battle/time_stop.h"
 #ifdef PORT
 #include "mod_grab_interrupt.h"
 #endif
@@ -2217,7 +2218,7 @@ void BtlSkill_Apply(BtlActIChr *chr, s32 slot) {
 
 /* Per-frame countdown of the skill timers (not while time is stopped). */
 void BtlSkill_UpdateTimers(BtlActIChr *chr) {
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         return;
     }
     if (--chr->skillTimerE < 0) {
