@@ -3297,7 +3297,7 @@ void Port_FormExhaustionTick(void) {
         {   /* Round 177 (the tests, BT3_ULT_EVERY=<frames>): fighter 0 uses its ultimate that often, for the beams' times */
             static int every = -1; extern char *getenv(const char *); extern int atoi(const char *);
             if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
-            if (every > 0 && i == ult_who() && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) { extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32); int a = BtlAct_GetTechniqueAction(chr, 4), k, n = BtlChar_GetCount();
+            if (every > 0 && i == ult_who() && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) { extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32); int a = BtlAct_GetTechniqueAction(chr, getenv("BT3_ULT_SLOT") ? atoi(getenv("BT3_ULT_SLOT")) : 4), k, n = BtlChar_GetCount(); /* (BT3_ULT_SLOT: 2 and 3, his Blast 2) */
                 for (k = 0; k < n; k++) fprintf(stderr, "bt3: ult every: actor%d chara %d health %d action 0x%X\n", k, BtlMember_GetActive(BtlChar_Get(k))->chara, BtlMember_GetActiveGauge(BtlChar_Get(k))->health, a);
                 BtlAct_Request(chr, a > 0 ? a : 0x108); }
             { /* (the same test) a rush, every sixth frame: where both are, how fast, and what flags it got */

@@ -453,7 +453,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     else if (chara == 736) { chara = 459; costume = 0; } /* round 49g: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (U.18) SSJ2 (459): model, animations and attacks, closest to Vegeta (Fin) */
     else if (chara == 749) { if (kind == 0) return 0x43000000 | (30952 + (damaged ? 6000 : 0)); chara = 38; costume = 1; } /* round 142: his SSJ4 Full Power: the moves of the SSJ4 */
     else if (chara == 807) { if (kind == 0) return 0x43000000 | (30954 + (costume & 3) + (damaged ? 6000 : 0)); chara = 464; } /* round 145: Uub (U.18) Kaioken Trascendido: his own four bodies, the moves of his Maximo Kaioken */
-    else if (chara == 805) { if (kind == 0) return 0x43000000 | (30970 + (damaged ? 6000 : 0)); chara = 172; costume = 0; } /* round 209: Gogeta (U.18) Full Control: his base body with the eyes of the power, the moves of his SSJ3 */
+    else if (chara == 805) { if (kind == 0) return 0x43000000 | (30970 + (damaged ? 6000 : 0)); chara = kind <= 3 ? 450 : 172; costume = 0; } /* round 209: Gogeta (U.18) Full Control: his base body with the eyes of the power; round 210: the techniques of Super Gogeta (450), whose data is in his body file too */
     else if (chara == 759) { if (kind == 0) return 0x43000000 | (R157_FILE_GOTENKS_SSJ2 + (damaged ? 6000 : 0)); chara = 49; costume = 0; } /* round 157: Gotenks (U.16/18) SSJ2 */
     else if (chara == 733) { if (kind == 0) return 0x43000000 | (30950 + (damaged ? 6000 : 0)); chara = 236; costume = 1; } /* round 142: Vegeta (GT) SSJ3: his own body, the moves of his SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
