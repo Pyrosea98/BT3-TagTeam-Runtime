@@ -1145,6 +1145,22 @@ static int ct_r128_mp(BtlActJChr *c,int i){CtBrain *s;BtlActJGauge *g;AiR128MpIn
 #include "mod_r169_team.inc" /* Round 169 */
 /* Round 196: until when his ki is kept for the Body Change (0: nothing to keep it for). */
 static int sBodyWant[CT_N];
+/* Round 201: the order to go for a body was lost: ten other habits run after it in the same tick, and the next ticks'
+   reactions too. sBodyAct: he did something for it in this tick, nothing else decides; sBodyGo: until when the leap just
+   ordered is insisted on. */
+static int sBodyAct[CT_N],sBodyGo[CT_N];
+/* Flying, charging or in the middle of his own blows is no reason to wait (measured: four fifths of the time he was "busy"). */
+static int ct_body_free(int i,BtlActJChr *c,int reeling){
+ int a=BtlAct_GetCurrent(c);
+ if(ct_free(c,i))return 1;
+ return (a==0xF||a==0x10||a==0x37||ct_idle_act(a)||(reeling&&a==0x44))&&BtlChar_IsFree(c)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!Port_ClashActorBusy(i);}
+static int ct_body_hold(int i,BtlActJChr *c){
+ int now=ct_now(),act;
+ if(sBodyGo[i]<=now||sBodyGo[i]>now+30)return 0;
+ act=BtlAct_GetCurrent(c);
+ if(act==0x11D||ct_in_hitstun(act)||ct_is_down(act)||!BtlAct_CanUseTechnique(c,4)){sBodyGo[i]=0;return 0;}
+ if(ct_body_free(i,c,0))BtlAct_SetQueue(c,0,0x11D);
+ return 1;}
 static int ct_super(BtlActJChr *c,int who,int ult){
  static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart,only=0;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
  smart=s&&Port_Setting("cpu_expert_supers",1);
@@ -2827,6 +2843,10 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   }}}
   /* Round 27aj (SuperCombo BT3 Defense; very hard CPU footage): every rush-type Blast 2 crushes a guard, so a
      rush super coming in close is vanished (ki allowing) or stepped around, never guarded. */
+  /* Round 201: nobody expects the body change: it is read one time in three (bc_read), or it never caught a CPU. */
+  if(ea==0x11D&&s->tgt>=0&&s->tgt<BtlChar_GetCount()){extern int Port_BodyChangeUltimate(void*) __attribute__((weak)),Port_BodyChangeSoul(int);
+   if(Port_BodyChangeUltimate&&Port_BodyChangeSoul(s->tgt)&&Port_BodyChangeUltimate(BtlChar_Get(s->tgt))&&!ct_chance(i,0xBD1u,Port_Setting("bc_read",33))){
+    fprintf(stderr,"bt3: cpu brain: actor%d does not read actor%d's body change\n",i,s->tgt);s->defenseCd=now+75;return;}}
   if(ea>=0x11B&&ea<=0x120&&s->d<=30.0f&&cid!=277&&Port_Setting("cpu_expert_defense",1)){
    int v=ki>=CT_KI_RESERVE?ct_pick_vanish(i):-1;s->beamSide^=1;
    if(!(v>=0&&ct_queue(c,i,v))&&!ct_queue(c,i,s->beamSide?0x1C:0x1D))ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END);
@@ -2979,22 +2999,30 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
   static int said[CT_N],bcCd[CT_N];int best=Port_BodyChangeBest(i),mpw=BtlChar_TestFlag(c,6)!=0,can=best>=0&&(mpw||ct_read(g,20)>=100000);
   if(now<bcCd[i]-400)bcCd[i]=0; /* (a new fight) */
   sBodyWant[i]=can?now+40:0;
+  {static int tr[CT_N];if(now<tr[i])tr[i]=0;if(now>=tr[i]+150&&Port_Setting("bc_trace",0)){tr[i]=now;
+   fprintf(stderr,"bt3: bc trace: actor%d best %d tgt %d can %d max %d ki %d stock %d d %d act 0x%X rival 0x%X on %d free %d cd %d\n",i,best,s->tgt,can,mpw,ct_read(g,12),ct_read(g,20),(int)s->d,BtlAct_GetCurrent(c),s->eAct,best>=0?gPortTarget[best]:-9,ct_free(c,i),bcCd[i]-now);}}
   if(can&&now>=bcCd[i]){
    if(s->tgt!=best){gPortTarget[i]=best;bcCd[i]=now+10;if(said[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d wants actor%d's body (hp %d%%)\n",i,best,s->hpPct);return;}
-   if(ct_free(c,i)&&s->sensed){
+   if(!mpw&&BtlAct_GetCurrent(c)==0x37&&s->sensed&&!ct_threat(i)){sBodyAct[i]=now+1;if(!ct_hold_active(i))ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT,0);return;} /* round 201: on with it until MAX */
+   if(s->sensed&&ct_body_free(i,c,ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)&&s->d<=24.0f)){
     if(BtlAct_CanUseTechnique(c,4)){
      /* He leaps at the rival: the surest moment is a rival charging, reeling or with his back turned; the others wait
         while there is MAX POWER left. */
-     int open=s->eAct==0x37||s->backSeen||(ct_in_hitstun(s->eAct)&&s->d<=14.0f),left=ct_read(g,28)/(BtlParam_GetMaxPowerDrain?(BtlParam_GetMaxPowerDrain(c)>0?BtlParam_GetMaxPowerDrain(c):100):100);
-     if(s->d<=(float)(open?60:40)&&(open||left<Port_Setting("bc_wait",420))&&!ct_is_down(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!Port_TechBanned(i,BtlAct_GetTechniqueAction(c,4))){
-      BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);bcCd[i]=now+75;
+     BtlActJGauge*bg=BtlMember_GetActiveGauge(BtlChar_Get(best));int tired=bg&&ct_read(bg,12)<CT_KI_RESERVE; /* (no ki to vanish with) */
+     int away=gPortTarget[best]>=0&&gPortTarget[best]!=i&&!ct_free(BtlChar_Get(best),best), /* round 201: in a team fight, busy with somebody else */
+      open=away||tired||s->eAct==0x37||s->backSeen||(ct_in_hitstun(s->eAct)&&s->d<=24.0f),left=ct_read(g,28)/(BtlParam_GetMaxPowerDrain?(BtlParam_GetMaxPowerDrain(c)>0?BtlParam_GetMaxPowerDrain(c):100):100);
+     {int k,near=0; /* another rival on top of him cuts the leap short: he waits a little for a gap (bc_calm) */
+      for(k=0;k<BtlChar_GetCount()&&k<CT_N;k++)if(k!=best&&ct_alive_enemy(i,k)&&gPortTarget[k]==i&&ct_dist_ab(i,k)<=(float)Port_Setting("bc_calm",22)&&!ct_in_hitstun(BtlAct_GetCurrent(BtlChar_Get(k)))&&!ct_is_down(BtlAct_GetCurrent(BtlChar_Get(k))))near=1;
+      if(near&&left>90){bcCd[i]=now+4;return;}}
+     if(s->d<=(float)(open?46:40)&&(open||left<Port_Setting("bc_wait",250))&&!ct_is_down(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!Port_TechBanned(i,BtlAct_GetTechniqueAction(c,4))){
+      BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);bcCd[i]=now+75;ct_hold_cancel(i);sBodyAct[i]=now+1;sBodyGo[i]=now+14;
       fprintf(stderr,"bt3: cpu brain: actor%d goes for the body change (hp %d%%, d=%d, rival 0x%X%s, %d left)\n",i,s->hpPct,(int)s->d,s->eAct,open?" open":"",left);return;}
-     if(s->d>(open?40.0f:12.0f)&&BtlAct_GetCurrent(c)!=0x34){BtlAct_SetQueue(c,0,0x34);bcCd[i]=now+12;return;} /* dash in */
+     if(s->d>(open?40.0f:12.0f)&&BtlAct_GetCurrent(c)!=0x34){ct_hold_cancel(i);BtlAct_SetQueue(c,0,0x34);bcCd[i]=now+12;sBodyAct[i]=now+1;return;} /* dash in */
      bcCd[i]=now+6;
-    }else if(!mpw&&(ct_charge_safe(i)||(s->d>16.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_threat(i)))&&
-      ct_charge(c,i,BtlMember_IsKiFull(c)?60:100,BtlMember_IsKiFull(c)?120:200,CT_HOLD_CANCEL_ON_HIT,0)){bcCd[i]=now+12;
+    }else if(!mpw&&(ct_charge_safe(i)||((s->d>16.0f||(gPortTarget[best]>=0&&gPortTarget[best]!=i))&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_threat(i)))&&
+      ct_charge(c,i,BtlMember_IsKiFull(c)?60:100,BtlMember_IsKiFull(c)?120:200,CT_HOLD_CANCEL_ON_HIT,0)){bcCd[i]=now+12;sBodyAct[i]=now+1;
      if(said[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d charges for the body change (hp %d%%)\n",i,s->hpPct);return;}
-    else if(!mpw&&s->d<=16.0f&&ct_read(g,12)>=CT_KI_RESERVE&&!ct_melee_act(s->eAct)&&ct_queue(c,i,0x20)){bcCd[i]=now+14;return;} /* room first */
+    else if(!mpw&&s->d<=16.0f&&ct_read(g,12)>=CT_KI_RESERVE&&!ct_melee_act(s->eAct)&&ct_queue(c,i,0x20)){bcCd[i]=now+14;sBodyAct[i]=now+1;return;} /* room first */
    }
   }
  }}
@@ -4114,12 +4142,16 @@ static void ct_brain_tick(void){
   if(ct_r168_def(i))ct_r168_decide(i,c); /* Round 168 */
   if(BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i)){if(!(s->reactKind==2&&ct_r168_def(i)))s->reactKind=0;continue;}
   if(!s->sensed)continue;
+  {static int on[CT_N],at[CT_N];int a=BtlAct_GetCurrent(c),v=gPortTarget[i]; /* bc_trace: the leap, tick by tick */
+   if(sBodyGo[i]>ct_now()&&!on[i]&&Port_Setting("bc_trace",0)){on[i]=70;at[i]=0;fprintf(stderr,"bt3: bc leap: actor%d",i);}
+   if(on[i]>0&&--on[i]%5==0&&v>=0&&v<BtlChar_GetCount()){fprintf(stderr," [%X d%d >%d %X%s]",a,(int)ct_dist_ab(i,v),v,BtlAct_GetCurrent(BtlChar_Get(v)),BtlChar_IsFrozen(BtlChar_Get(v))?"*":"");if(!on[i])fprintf(stderr,"\n");}}
+  if(ct_body_hold(i,c))continue; /* Round 201 */
   ct_plan(i,c,g,m);
   if(s->reactKind==2&&ct_r168_def(i))ct_r168_act(i,c,g,m);else /* Round 168 */
   ct_react_detect(i,c,m);
   if(s->reactKind&&!(s->reactKind==2&&ct_r168_def(i))&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
   if(ct_r133_tick(i,c,g,m))continue; /* Round 133: a trick under way, or something just begun */
-  ct_char_ai(i,c,g,m);
+  ct_char_ai(i,c,g,m);if(sBodyAct[i]==ct_now()+1)continue; /* Round 201 */
   ct_spacing(i,c,g,m);
   ct_super_eval(i);
   ct_maxpower(i,c,g);
@@ -4290,10 +4322,18 @@ int Port_CpuHitDefense(int def,int atk,int kind){
 static AiR131Grudge sR131G[CT_N][CT_N];static int sR131Now;
 void Port_CpuGrudge(int by,int who){int now=ct_now();if(who<0||who>=CT_N||by<0||by>=CT_N)return;if(now<sR131Now)memset(sR131G,0,sizeof(sR131G));sR131Now=now;ai_r131_hit(&sR131G[who][by],now);}
 static int ct_r131_grudge(int who,int by){return ct_now()<sR131Now||!Port_Setting("cpu_grudge",1)?0:ai_r131_grudge(&sR131G[who][by],ct_now());}
+/* Round 201: whoever is after a body keeps his eyes on that one, and on whom he leaps at until the leap is over: the choice
+   of targets took him back to the closest rival one tick later, and in team fights the body change caught nobody. -1: free. */
+static int ct_body_target(int who,int cur){extern int Port_BodyChangeBest(int),Port_BodyChangeUltimate(void*) __attribute__((weak));BtlActJChr*c=BtlChar_Get(who);int t;
+ if(!c||!Port_BodyChangeUltimate||!Port_BodyChangeUltimate(c))return -1;
+ if(BtlAct_GetCurrent(c)==0x11D||sBodyGo[who]>ct_now())return cur>=0&&cur<CT_N&&ct_alive_enemy(who,cur)?cur:-1;
+ if(sBodyWant[who]<=ct_now()||sBodyWant[who]>ct_now()+60)return -1;
+ t=Port_BodyChangeBest(who);return t>=0&&t<CT_N&&ct_alive_enemy(who,t)?t:-1;}
 int Port_CpuTeamRescue(int who,int cur){ /* Round 169: btl_char_flag_opp.c; -1 none */
  BtlActJChr *c;int h,n=BtlChar_GetCount();
  if(who<0||who>=CT_N||n<4||who>=n||!ct_gate()||!Port_Setting("cpu_smart_targeting",1))return -1;
  ct_tm_tick();c=BtlChar_Get(who);if(!c||ct_read(c,0x1278)!=1||BtlChar_IsDead(c)||ct_band(who)<2)return -1;
+ if(ct_body_target(who,cur)>=0)return -1;
  h=ct_tm_rescue(who,cur);if(h>=0){sCtB[who].lockTgt=h+1;sCtB[who].lockUntil=ct_now()+30;}
  return h;}
 int Port_CpuBrainTarget(int who,int cur){
@@ -4305,6 +4345,7 @@ int Port_CpuBrainTarget(int who,int cur){
  s=&sCtB[who];now=ct_now();n=BtlChar_GetCount();
  for(k=0;k<n&&k<CT_N;k++)if(ct_alive_enemy(who,k))alive++;
  if(alive<2){s->lockTgt=0;return -1;}
+ {int t=ct_body_target(who,cur);if(t>=0){s->lockTgt=t+1;s->lockUntil=now+30;return t;}}
  alone=ct_l129_alone(who);
  if(s->lockTgt>0&&!ct_due(s->lockUntil)){int t=s->lockTgt-1;
   if(ct_alive_enemy(who,t)){float dt=ct_dist_ab(who,t);int brk=dt>90.0f;

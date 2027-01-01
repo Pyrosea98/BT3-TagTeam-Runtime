@@ -111,6 +111,9 @@ static int bc_trouble(int src){void*p=BtlChar_Get(src);BtlMember*a=p?member(p):N
 int Port_BodyChangeBest(int src){int i,n=BtlChar_GetCount(),best=-1,bs=-1,s;
  if(src<0||src>=BC_MAX||!Port_BodyChangeSoul(src)||sBcFrame<sBcNextOk[src]||sBcSwaps[src]>=2||!bc_trouble(src))return -1;
  for(i=0;i<n&&i<BC_MAX;i++){s=bc_score(src,i,0);if(s>bs){bs=s;best=i;}}
+ /* Round 201: with several rivals he does not change his mind at every blow: the one picked stays while he is worth two
+    thirds of the best. */
+ {static int pick[BC_MAX];int p=pick[src]-1;if(best>=0&&p>=0&&p!=best&&p<n&&(s=bc_score(src,p,0))>=0&&s*3>=bs*2)best=p;pick[src]=best+1;}
  return best;}
 /* CPU: only the chosen body. */
 int Port_BodyChangeReady(int src,int tgt){return tgt>=0&&Port_BodyChangeBest(src)==tgt;}

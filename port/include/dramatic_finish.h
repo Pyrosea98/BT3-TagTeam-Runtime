@@ -13,6 +13,14 @@ static int FN_Rivals(int a,int b){
  return 0;}
 /* 0 low and wide (rushes), 1 from above closing across his gaze, 2 over the shoulder, 3 straight in (the duels). */
 static int FN_Style(int kind,int win,int lose){if(FN_Rivals(win,lose))return 3;if(kind==2)return 0;return 1+((unsigned)win%2u);}
+/* Round 201: the duels everybody remembers end in two beats: first both of them, seen from behind the winner's shoulder
+   (the blow's work is done), then the cut to his face. How long the first lasts, and where the camera stands then: angle
+   from the line that joins them, height, distance; it drifts backwards while the other one falls. */
+#define FN_BEAT 42
+static FnShot FN_Both(int win,int lose,int tick){
+ FnShot r;float u=(float)tick/(float)FN_BEAT,side=(win*7+lose*3)%2?1.f:-1.f;u=u<0.f?0.f:u>1.f?1.f:u;
+ r.side=side*(.52f-.16f*u);r.rise=-.10f-.14f*u;r.dist=1.55f+.55f*u;r.roll=side*.05f*(1.f-u);
+ return r;}
 static FnShot FN_Frame(int style,int tick){
  static const float k[4][6]={{-.55f,.43f,-.52f,.55f,2.2f,-1.42f},{-.36f,.58f,-.28f,.40f,1.95f,-1.22f},{.52f,-.42f,-.12f,.16f,1.6f,-.90f},{.40f,-.34f,-.10f,.18f,1.85f,-1.18f}};
  const float *s=k[style&3];float u=tick/75.f,w=(tick-75)/27.f;FnShot r;

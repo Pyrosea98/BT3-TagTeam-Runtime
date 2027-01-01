@@ -758,6 +758,10 @@ static unsigned char sLayerRef[MAX_DRAWS];
    - where its number is there, nothing but its own first layer has been drawn there since, so the second layer
      blends over the same colour as in order, and the later strips' second layers only where their own number is;
    - numbers run 1..255 inside a group of at most 255 pairs; groups follow each other whole.
+   Round 201: since the modern shading (round 179) a strip has a third layer over those two (misc[3] 6, its shade): no run
+   of pairs was left and nothing was grouped. Runs of three go x0 x1 ... y0 y1 ... z0 z1 ...: the same argument holds for
+   the third (its triangles are the first's, it is drawn only where its own first layer still is the last one drawn, and
+   there its own second layer came before it, as in order).
    Drawing only, the Vulkan back end; the same list for each of a tick's pictures (in place: a regrouped run no
    longer alternates, so the next picture of the tick leaves it). BT3_GROUP_LAYERS=0: as before. */
 static int pair_same_triangles(const GsDraw *x, const GsDraw *y) {
@@ -790,9 +794,84 @@ static int group_draw_ok(const GsDraw *d) {
     return !d->native && d->vu == 1 && !d->wall && (key & (1u << 24 | 3u << 27)) == 0 && ((key >> 10) & 3) == 2 &&
            d->mode[3] == 0 && d->misc[1] == 0.0f;
 }
+static int sDrawStat = -1, sDrawStats[11]; /* round 201 */
+/* BT3_GROUP_AB=<n>: every n frames the same picture is drawn twice, grouped and in order (-n: both in order, the control),
+   and the two are compared, pixel by pixel. */
+static int sGroupOff, sAbStep;
+static SDL_GPUTransferBuffer *sAbBuf[2];
+static int ab_every(void) { static int v = -1; if (v == -1) v = getenv("BT3_GROUP_AB") != NULL ? atoi(getenv("BT3_GROUP_AB")) : 0; return v; }
+static void ab_take(SDL_GPUCommandBuffer *cmd, int which, SDL_GPUTexture *tex) {
+    SDL_GPUCopyPass *cp;
+    SDL_GPUTextureRegion from;
+    SDL_GPUTextureTransferInfo to;
+    if (sAbBuf[which] == NULL) {
+        SDL_GPUTransferBufferCreateInfo ci;
+        SDL_zero(ci);
+        ci.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        ci.size = 512 * SCALE * 448 * SCALE * 4;
+        sAbBuf[which] = SDL_CreateGPUTransferBuffer(sDev, &ci);
+    }
+    SDL_zero(from);
+    SDL_zero(to);
+    from.texture = tex;
+    from.w = 512 * SCALE;
+    from.h = 448 * SCALE;
+    from.d = 1;
+    to.transfer_buffer = sAbBuf[which];
+    cp = SDL_BeginGPUCopyPass(cmd);
+    SDL_DownloadFromGPUTexture(cp, &from, &to);
+    SDL_EndGPUCopyPass(cp);
+}
+static void ab_compare(void) {
+    const uint8_t *a, *b;
+    uint32_t k, n = 512 * SCALE * 448 * SCALE, diff = 0, big = 0;
+    int top = 0, c;
+    SDL_WaitForGPUIdle(sDev);
+    a = SDL_MapGPUTransferBuffer(sDev, sAbBuf[0], false);
+    b = SDL_MapGPUTransferBuffer(sDev, sAbBuf[1], false);
+    for (k = 0; a != NULL && b != NULL && k < n; k++) {
+        int w = 0;
+        for (c = 0; c < 3; c++) { int q = abs(a[k * 4 + c] - b[k * 4 + c]); if (q > w) w = q; }
+        diff += w > 0;
+        big += w > 4;
+        if (w > top) top = w;
+    }
+    fprintf(stderr, "group-ab: frame %u, %u draws: %u pixels of %u differ, %u by more than 4, at most by %d\n", gGsFrame, gsDrawCount, diff, n, big, top);
+    if (big > 200 && getenv("BT3_GROUP_AB_OUT") != NULL) {
+        int w;
+        for (w = 0; w < 2; w++) {
+            char name[512];
+            FILE *fp;
+            snprintf(name, sizeof(name), "%s_%05u_%d.ppm", getenv("BT3_GROUP_AB_OUT"), gGsFrame, w);
+            fp = fopen(name, "wb");
+            if (fp == NULL) break;
+            fprintf(fp, "P6\n%d %d\n255\n", 512 * SCALE, 448 * SCALE);
+            for (k = 0; k < n; k++) fwrite((w ? b : a) + k * 4, 1, 3, fp);
+            fclose(fp);
+        }
+    }
+    SDL_UnmapGPUTransferBuffer(sDev, sAbBuf[0]);
+    SDL_UnmapGPUTransferBuffer(sDev, sAbBuf[1]);
+}
+/* BT3_DRAW_LIST: once, the draws of a picture as they come, to see what alternates. */
+static void draw_list(void) {
+    static int done;
+    uint32_t i, k;
+    if (done || getenv("BT3_DRAW_LIST") == NULL || gsDrawCount < 4000 || gGsFrame < 900) return;
+    done = 1;
+    for (i = 0; i < gsDrawCount; i++) {
+        const GsDraw *d = &gsDraws[i];
+        const Vu0Uniform *u = &gsVuUni[d->uniform];
+        uint32_t h = 2166136261u;
+        if (d->vu) for (k = 0; k < 40 * 4; k++) h = (h ^ ((const uint8_t *)u->boneA)[k]) * 16777619u;
+        fprintf(stderr, "dl %u vu%d nat%d tg%d n%u key%08x tex%llx/%llx mode%d,%d,%d,%d misc%.2f,%.2f,%.2f,%.2f bone%08x layer%.1f wall%d ok%d%d\n", i, d->vu, d->native, d->target, d->count,
+                d->native || d->pipeline < 0 ? 0 : sPipes[d->pipeline].key, (unsigned long long)d->tex, (unsigned long long)d->tex2, d->mode[0], d->mode[1], d->mode[2], d->mode[3],
+                d->misc[0], d->misc[1], d->misc[2], d->misc[3], h, d->vu ? u->misc[3] : 0.0f, d->wall, group_draw_ok(d), d->native ? 0 : first_layer_ok(d));
+    }
+}
 static void group_layers(void) {
     static int on = -1;
-    static GsDraw tmp[2 * 255];
+    static GsDraw tmp[3 * 255];
     unsigned pairs=0;
     uint32_t a = 0, b, k, m, n;
     if (on < 0) {
@@ -801,12 +880,15 @@ static void group_layers(void) {
     if (!on || !sShadowStencil) {
         return; /* (BT3_GROUP_AB: the first drawing of a shot picture without, the second with -- or without, the control) */
     }
+    draw_list();
     if (!sLayerReplay) sLayerReplay=malloc(MAX_DRAWS*sizeof(*sLayerReplay));
     if (!sLayerReplay) return;
     memset(sLayerRef,0,gsDrawCount*sizeof(*sLayerRef));
+    if (sGroupOff) return;
     while (a + 3 < gsDrawCount) {
         const GsDraw *s = &gsDraws[a];
         float lx, ly;
+        uint32_t w, j; /* layers of a strip: 2 or 3 */
         if (!group_draw_ok(s) || !group_draw_ok(&gsDraws[a + 1]) || !first_layer_ok(s)) {
             a++;
             continue;
@@ -817,39 +899,49 @@ static void group_layers(void) {
             a++;
             continue;
         }
+        w = group_draw_ok(&gsDraws[a + 2]) && gsVuUni[gsDraws[a + 2].uniform].misc[3] == 6.0f && pair_same_triangles(s, &gsDraws[a + 2]) ? 3 : 2;
         /* the run: pairs (x, y) with the same target and scissor, at most 255 */
-        for (b = a; b + 1 < gsDrawCount && (b - a) / 2 < 255; b += 2) {
+        for (b = a; b + w - 1 < gsDrawCount && (b - a) / w < 255; b += w) {
             const GsDraw *x = &gsDraws[b], *y = &gsDraws[b + 1];
             if (!group_draw_ok(x) || !group_draw_ok(y) || x->target != s->target || y->target != s->target ||
                 memcmp(x->scissor, s->scissor, sizeof(s->scissor)) != 0 || memcmp(y->scissor, s->scissor, sizeof(s->scissor)) != 0 ||
                 gsVuUni[x->uniform].misc[3] != lx || gsVuUni[y->uniform].misc[3] != ly || !first_layer_ok(x) || !pair_same_triangles(x, y)) {
                 break;
             }
+            if (w == 3) {
+                const GsDraw *z = &gsDraws[b + 2];
+                if (!group_draw_ok(z) || z->target != s->target || memcmp(z->scissor, s->scissor, sizeof(s->scissor)) != 0 ||
+                    gsVuUni[z->uniform].misc[3] != 6.0f || !pair_same_triangles(x, z)) {
+                    break;
+                }
+            }
         }
-        m = (b - a) / 2; /* pairs */
+        m = (b - a) / w; /* strips */
         if (m < 2) {
             a++;
             continue;
         }
         for (k = 0; k < m; k++) {
-            int px = pipe_get(sPipes[gsDraws[a + 2 * k].pipeline].key | 1u << 27);
-            int py = pipe_get(sPipes[gsDraws[a + 2 * k + 1].pipeline].key | 1u << 28);
-            if (px < 0 || py < 0 || sPipes[px].key != (sPipes[gsDraws[a+2*k].pipeline].key | 1u<<27) || sPipes[py].key != (sPipes[gsDraws[a+2*k+1].pipeline].key | 1u<<28)) {
+            for (j = 0; j < w; j++) {
+                const GsDraw *o = &gsDraws[a + w * k + j];
+                uint32_t key = sPipes[o->pipeline].key | (j == 0 ? 1u << 27 : 1u << 28);
+                int q = pipe_get(key);
+                if (q < 0 || sPipes[q].key != key) {
+                    break;
+                }
+                tmp[m * j + k] = *o;
+                tmp[m * j + k].pipeline = q;
+            }
+            if (j < w) {
                 break;
             }
-            tmp[k] = gsDraws[a + 2 * k];
-            tmp[k].pipeline = px;
-
-            tmp[m + k] = gsDraws[a + 2 * k + 1];
-            tmp[m + k].pipeline = py;
-
         }
         if (k < m) {
             return; /* (no pipeline for it: the rest as it is) */
         }
-        n = 2 * m;
+        n = w * m;
         memcpy(&sLayerReplay[a], tmp, n * sizeof(GsDraw));
-        for(k=0;k<m;k++) sLayerRef[a+k]=sLayerRef[a+m+k]=(unsigned char)(k+1);
+        for(k=0;k<n;k++) sLayerRef[a+k]=(unsigned char)(k%m+1);
         pairs+=m;
         a += n;
     }
@@ -1173,6 +1265,10 @@ static void vk_frame_end(void) {
     extern SDL_GPUTexture *BulmaStreetTexture(void);
     SDL_GPUTexture *refPlate=BulmaStreetTexture();
     int lastRef=0;
+    sAbStep = ab_every() != 0 && gGsFrame % (unsigned)abs(ab_every()) == 0 && gsDrawCount > 1500;
+    sGroupOff = sAbStep && ab_every() < 0;
+ab_again:
+    cur = -1;
     group_layers();
     /* replay the frame */
     lastPipe = lastUni = lastSampler = -1;
@@ -1513,7 +1609,24 @@ static void vk_frame_end(void) {
         /* Only what changed since the previous draw is set again: most of a frame's 2,000 draws differ from their
            neighbour in one thing (the matrix, or the texture), and each call below costs time in the graphics
            driver (a texture binding makes the library write a new descriptor set). */
-        if (d->vu && (int)d->uniform != lastUni) {
+        if (sDrawStat >= 0) { /* BT3_DRAW_STAT: why two draws in a row are two */
+            int k = 0;
+            sDrawStats[0]++;
+            if ((int)d->pipeline != lastPipe) { sDrawStats[1]++; k = 1; }
+            if (d->vu && (int)d->uniform != lastUni) {
+                sDrawStats[2]++; k = 1;
+                if (lastUni >= 0 && memcmp(&gsVuUni[d->uniform], &gsVuUni[lastUni], sizeof(Vu0Uniform)) == 0) sDrawStats[3]++;
+            }
+            if ((SDL_GPUTexture *)(uintptr_t)d->tex != lastTex || (SDL_GPUTexture *)(uintptr_t)d->tex2 != lastTex2) { sDrawStats[4]++; k = 1; }
+            if ((int)d->sampler != lastSampler) { sDrawStats[5]++; k = 1; }
+            if (d->blendc != lastBlend) { sDrawStats[6]++; }
+            if (!haveScissor || memcmp(d->scissor, lastScissor, sizeof(d->scissor)) != 0) { sDrawStats[7]++; k = 1; }
+            if (!k) sDrawStats[8]++;
+            sDrawStats[9] += d->vu == 0;
+            sDrawStats[10] += d->count;
+        }
+        if (d->vu && (int)d->uniform != lastUni &&
+            (lastUni < 0 || memcmp(&gsVuUni[d->uniform], &gsVuUni[lastUni], sizeof(Vu0Uniform)) != 0)) {
             SDL_PushGPUVertexUniformData(cmd, 0, &gsVuUni[d->uniform], sizeof(Vu0Uniform));
             lastUni = (int)d->uniform;
         }
@@ -1576,7 +1689,27 @@ static void vk_frame_end(void) {
     for (i = 0; best < 0 && i < gsTargetCount; i++) {
         best = i;
     }
+    if (sAbStep && best >= 0) {
+        ab_take(cmd, sAbStep - 1, sTgCol[best]);
+        if (sAbStep == 1) {
+            sAbStep = 2;
+            sGroupOff = 1;
+            pass = NULL;
+            refPlateDrawn = 0;
+            for (i = 0; i < gsTargetCount; i++) gsTargets[i].cleared = 0;
+            goto ab_again;
+        }
+        sGroupOff = 0;
+    }
     sEndT[2] = gpu_now();
+    if (sDrawStat < 0 && sDrawStat != -2) sDrawStat = getenv("BT3_DRAW_STAT") != NULL ? 0 : -2;
+    if (sDrawStat >= 0 && ++sDrawStat >= 300) {
+        fprintf(stderr, "draws: per picture %d: pipeline %d, matrix %d (the same again %d), texture %d, sampler %d, blend %d, scissor %d, nothing %d, 2D %d, vertices %d\n",
+                sDrawStats[0] / 300, sDrawStats[1] / 300, sDrawStats[2] / 300, sDrawStats[3] / 300, sDrawStats[4] / 300, sDrawStats[5] / 300,
+                sDrawStats[6] / 300, sDrawStats[7] / 300, sDrawStats[8] / 300, sDrawStats[9] / 300, sDrawStats[10] / 300);
+        memset(sDrawStats, 0, sizeof(sDrawStats));
+        sDrawStat = 0;
+    }
     if (gpu_offscreen()) {
         sw = 1920; sh = 1080;
         if (sOffTex == NULL) {
@@ -1721,7 +1854,18 @@ static void vk_frame_end(void) {
         }
     }
     sEndT[4] = gpu_now();
-    SDL_SubmitGPUCommandBuffer(cmd); { extern void Port_LagMark(int what); Port_LagMark('S'); }
+    if (gpu_offscreen()) { /* round 201: no window to wait for: at most two pictures on their way, or a busy card piles them up in memory */
+        static SDL_GPUFence *way[2];
+        static int turn;
+        if (way[turn] != NULL) {
+            SDL_WaitForGPUFences(sDev, true, &way[turn], 1);
+            SDL_ReleaseGPUFence(sDev, way[turn]);
+        }
+        way[turn] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        turn ^= 1;
+    } else SDL_SubmitGPUCommandBuffer(cmd);
+    { extern void Port_LagMark(int what); Port_LagMark('S'); }
+    if (sAbStep == 2) { ab_compare(); sAbStep = 0; }
     {   /* BT3_GS_VERBOSE: once a second, where the end of the frame spends its time */
         static uint64_t sum[5];
         static int count;

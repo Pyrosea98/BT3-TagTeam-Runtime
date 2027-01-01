@@ -2872,7 +2872,8 @@ static s32 Cmd_Say(s32 phase, void *w) {
         return 0;
     }
     if (phase == GSC_PHASE_UPDATE) {
-        if (++work[2] > 15 && Port_Bt2Button()) { Port_Bt2Say("line cut short by cross: line, frame", work[0], work[2]); return 1; }
+        s32 cross = Port_Bt2Button(); /* (round 201: asked every frame, or a cross held since the menu counted as a new one) */
+        if (++work[2] > 15 && cross) { Port_Bt2Say("line cut short by cross: line, frame", work[0], work[2]); return 1; }
         if (Port_Bt2Fast() && work[2] > 40 && !gBtlScript.cam.active) { Voice_Stop(0); return 1; }
         move_mouth(work[0], lip_step());
         if (sStory.event && work[0] < sStory.count && sStory.lines[work[0]].voice >= 0) { /* the text goes by the voice, also when pictures come late */
@@ -3378,7 +3379,7 @@ s32 Bt2Story_NoSwitch(void) { return Bt2Story_Fighting() && sPart.rule == RULE_A
 s32 Bt2Story_SceneOver(void) { return sStory.active && !sStory.fight && sStory.started; }
 /* START during a scene: its commands are ended one after the other (their abort phases). Round 194: one tap took the
    whole scene away without a word; now a tap says how, and START held for two thirds of a second does it. */
-static s32 sSkipHeld;
+static s32 sSkipHeld, sSkipFree; /* round 201: sSkipFree: START has been seen up in this scene (one held since the menu is no order) */
 static void skip_scene(void) {
     sSkipHeld = 0;
     Port_Bt2Say("scene skipped (START held): line, frame", sStory.line, sStory.begun);
@@ -3386,7 +3387,7 @@ static void skip_scene(void) {
 }
 s32 Bt2Story_Skip(void) {
     if (!sStory.active || sStory.started) { return 0; }
-    if (sSkipHeld == 0) { sSkipHeld = 1; Port_Bt2SkipHint(); }
+    if (sSkipHeld == 0 && sSkipFree) { sSkipHeld = 1; Port_Bt2SkipHint(); }
     return 1;
 }
 
@@ -3534,8 +3535,9 @@ void Bt2Story_Update(s32 task) {
     charge_sounds(Bt2Story_InScene());
     struggle_sounds(Bt2Story_InScene());
     if (Bt2Story_InScene()) { show_fighters(0); move_sounds(); poses_ahead(); attack_time(); body_lightning(); event_marks(); }
-    if (sStory.active && !sStory.begun && !sStory.started) { sStory.begun = 1; begin_scene(); }
+    if (sStory.active && !sStory.begun && !sStory.started) { sStory.begun = 1; sSkipHeld = sSkipFree = 0; begin_scene(); }
     if (sStory.active && !sStory.started && sStory.begun++ == Port_Bt2SkipAt()) { Port_Bt2Log("skipped at line", sStory.line, 0); skip_scene(); }
+    if (!BtlPause_StartHeld()) { sSkipFree = 1; }
     if (sSkipHeld > 0) {
         if (!sStory.active || sStory.started || !BtlPause_StartHeld()) { sSkipHeld = 0; } else if (++sSkipHeld > 20) { skip_scene(); }
     }

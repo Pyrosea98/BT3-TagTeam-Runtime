@@ -6,17 +6,36 @@ La tabla está en `port/include/combo_pairs.h`: si dos líneas encajan, vale la 
 
 ## Ataques especiales: parejas míticas, tríos y grupos
 
+Desde la ronda 201 **todas** las parejas de las tablas de abajo atacan también por turnos y con colocación propia. Los tríos y grupos que salen de juntar parejas están en `docs/PAREJAS-AMPLIADAS.md`.
+
 Tienen su propia colocación y sus turnos: unos abren, otros presionan y otro remata. Se activan solos si los que ayudan forman uno de ellos (R3 cerca de quien lanza el definitivo; la CPU también lo hace). Vale cualquier versión o forma con ese nombre. La tabla está en `port/include/combo_moves.h`.
 
 ### Parejas
 
 | Ataque | Quiénes | Mínimo | Efecto |
 |---|---|---|---|
+| Resplandor Blue | Goku Blue + Vegeta Blue | 2 | 15 % más de daño, el rival pierde una reserva |
+| Big Bang Kamehameha por Cien | Goku SSJ4 + Vegeta SSJ4 | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Dioses en Tierra de Mortales | Goku Instinto + Vegeta Ego | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Revolución Saiyajin | Goku (Kakumei) + Vegeta (Kakumei) | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Viaje al Reino de los Demonios | Goku (Daima) + Vegeta (Daima) | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Rivales Eternos | Goku (GT) + Vegeta (GT) | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Travesura de la Revolución | Goten (Kakumei) + Trunks (Kakumei) | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Furia Gemela de la Revolución | Caulifla (Kakumei) + Kale (Kakumei) | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Maestro y Alumno de la Revolución | Piccolo (Kakumei) + Gohan (Kakumei) | 2 | 15 % más de daño, el rival pierde una reserva |
+| Último Tren del Futuro | Gohan Futuro (New Hope) + Trunks (New Hope) | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Príncipes del Otro Mundo | Vegeta (New Hope) + Trunks (New Hope) | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Carne y Metal | Krilin (New Hope) + Androide (New Hope) | 2 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Pacto de Majin | Bojack (New Hope) + Dabura (New Hope) | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Infierno Desatado | Janemba (New Hope) + Cell (New Hope) | 2 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Triclops de Otra Esperanza | Tenshinhan (New Hope) + Chaoz (New Hope) | 2 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Alumno del Gran Viaje | Majuub + Goku (GT) | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Lobo Androide y Maestro Tortuga | Android Yamcha + Krilin (U.9) | 2 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
 | Kamehameha Padre e Hijo | Goku + Gohan | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
 | Destello Final Kamehameha | Goku + Vegeta | 2 | 15 % más de daño, el rival pierde una reserva |
 | Sacrificio de Rivales | Goku + Piccolo | 2 | 15 % más de daño, el rival pierde la mitad del ki |
-| Herencia del Futuro | Gohan Futuro + Trunks | 2 | 15 % más de daño, recuperan un tercio del ki |
-| Danza de la Destrucción | 17 + 18 | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Herencia del Futuro | Gohan (Futuro) + Trunks | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Danza de la Destrucción | Androide 17 + Androide 18 | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
 | Doble Travesura Saiyajin | Goten + Trunks (Niño) o Trunks (U.16) o Trunks (GT) | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
 | Supernova del Clan Frío | Freezer + Cooler | 2 | 15 % más de daño, el rival pierde la mitad del ki |
 | Galick Ho Padre e Hijo | Vegeta + Trunks | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
@@ -24,27 +43,544 @@ Tienen su propia colocación y sus turnos: unos abren, otros presionan y otro re
 | Juicio del Plan Cero Humanos | Zamas + Goku Black | 2 | 15 % más de daño, el rival pierde la mitad del ki |
 | Cañón de Hermanas del Universo 6 | Caulifla + Kale | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
 | Justicia en Estéreo | Gamma 1 + Gamma 2 | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Abuelo y Nieta | Goku (GT) + Pan | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Alumnos de la Escuela Tortuga | Goku (Niño) o Goku (Daima) + Krilin | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Ladrón del Desierto y Niño con Cola | Goku (Niño) o Goku (Daima) + Yamcha | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Carrera a Villa Pingüino | Goku (Niño) o Goku (Daima) + Arale | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Bola de Cuatro Estrellas | Goku (Niño) o Goku (Daima) + Abuelo Gohan | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Kamehameha del Maestro | Goku (Niño) o Goku (Daima) + Roshi | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Amistad en la Torre Músculo | Goku (Niño) o Goku (Daima) + Androide 8 | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Amigos de Toda la Vida | Goku + Krilin | 2 | 25 % más de daño si uno está casi sin vida, recuperan un tercio del ki |
+| Kamehameha Original | Goku + Roshi | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Cañón del Legado | Goku + Bardock | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Hermanos de Sangre | Goku + Raditz | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Hijo de Gine | Goku + Gine | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Matrimonio del Monte Paoz | Goku + Milk | 2 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Campeones del Otro Mundo | Goku + Paikuhan | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Maestro y Reencarnación | Goku + Uub | 2 | Recuperan un tercio del ki, 25 % más de daño si uno está casi sin vida |
+| Puño del Dragón y Espada del Héroe | Goku + Tapion | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Asesino y Guerrero | Goku + Hit | 2 | 15 % más de daño, el rival pierde una reserva |
+| Aprendiz de los Ángeles | Goku + Whis | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Patrulla del Instinto | Goku + Merus | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Doble Furia Saiyajin | Goku + Broly (Super) | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Héroe de la Leyenda | Goku + Shallot | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Tregua Imposible | Goku + Freezer | 2 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| Visitante del Otro Reino | Goku (Daima) + Glorio | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Gran Pareja Justiciera | Gohan + Videl | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Padre e Hija | Gohan + Pan | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Hermanos Son | Gohan + Goten | 2 | 25 % más de daño si uno está casi sin vida, recuperan un tercio del ki |
+| Compañeros de Namek | Gohan (Niño) + Krilin | 2 | Recuperan un 5 % de vida, el ayudante recupera su reserva |
+| Lección en el Desierto | Gohan (Niño) + Piccolo | 2 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| Makankosappo y Masenko | Gohan + Piccolo | 2 | 15 % más de daño, el rival pierde una reserva |
+| Deja Salir tu Ira | Gohan + Androide 16 | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Poder Oculto Liberado | Gohan + Supremo Kaiosama | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Detectives con Capa | Gohan + Gamma | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Gran Saiyaman contra el Mal | Saiyaman + Videl | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Padre e Hijo del Guerrero | Gohan + Milk | 2 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Amor entre Humano y Androide | Krilin + Androide 18 | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Escuela de la Tortuga | Krilin + Roshi | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Kienzan y Kikoho | Krilin + Tenshinhan | 2 | 15 % más de daño, el rival pierde una reserva |
+| Lobo y Disco | Krilin + Yamcha | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Escuela de la Grulla | Tenshinhan + Chaoz | 2 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Lobo y Grulla | Tenshinhan + Yamcha | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Colmillo Telequinético | Yamcha + Chaoz | 2 | El rival pierde una reserva, recuperan un tercio del ki |
+| Lobo y Tortuga | Yamcha + Roshi | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Vieja Rivalidad de Escuelas | Tenshinhan + Roshi | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Maestro del Maestro | Mutaito + Roshi | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Maestros de la Tortuga | Abuelo Gohan + Roshi | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Samurái de Karin | Yajirobe + Krilin | 2 | Recuperan un 5 % de vida, el ayudante recupera su reserva |
+| Espada en el Momento Justo | Yajirobe + Goku | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Espada y Grulla | Yajirobe + Tenshinhan | 2 | El ayudante recupera su reserva, el rival pierde una reserva |
+| Fusión Namekiana | Piccolo + Nail | 2 | 15 % más de daño, recuperan un 5 % de vida |
+| Las Dos Mitades | Piccolo + Kami | 2 | 15 % más de daño, recuperan un 5 % de vida |
+| Guardianes del Templo | Kami + Popo | 2 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Empate en Alta Mar | Piccolo + Androide 17 | 2 | El rival pierde una reserva, recuperan un tercio del ki |
+| Capas al Viento | Piccolo + Gamma 2 | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Clones y Fantasmas | Piccolo + Gotenks | 2 | Recuperan un tercio del ki, el rival pierde la mitad del ki |
+| Niñeros del Templo | Piccolo + Goten o Trunks (Niño) | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Protector de Pan | Piccolo + Pan | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Campeones de Ciudad Satán | Mr. Satan + Videl | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Mejores Amigos | Mr. Satan + Buu | 2 | Absorben un 10 % de vida, 25 % más de daño si uno está casi sin vida |
+| Abuelo Campeón | Mr. Satan + Pan | 2 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| La Bondad y su Reencarnación | Majin Buu + Uub | 2 | Absorben un 10 % de vida, recuperan un tercio del ki |
+| Nueva Generación | Uub + Pan | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Nueva Era de Guerreros | Uub + Goten o Trunks | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Patrulla de Carretera | Androide 16 + Androide 17 | 2 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Gigante y Dama de Hierro | Androide 16 + Androide 18 | 2 | Recuperan un 5 % de vida, el rival pierde la mitad del ki |
+| Invasión Saiyajin | Vegeta + Nappa | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Últimos de su Raza | Vegeta + Raditz | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Avanzadilla Saiyajin | Nappa + Raditz | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Jardín de Saibaiman | Nappa + Saibaiman | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Rey y Príncipe | Rey Vegeta + Vegeta | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Príncipes sin Planeta | Vegeta + Tarble | 2 | Recuperan un tercio del ki, 25 % más de daño si uno está casi sin vida |
+| Herencia Real | Rey Vegeta + Tarble | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Rebelión contra Freezer | Rey Vegeta + Bardock | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Mentor de Otro Universo | Vegeta + Cabba | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Discípulo de la Destrucción | Vegeta + Beerus | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Entrenamiento de Élite | Vegeta + Whis | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Orgullo de la Última Batalla | Vegeta + Toppo | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Príncipe y Princesa | Vegeta + Bra | 2 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Venganza del Cereal | Vegeta + Granolah | 2 | El rival pierde una reserva, 15 % más de daño |
+| Majin por Voluntad Propia | Vegeta Majin o Majin Vegeta + Babidi | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Protector de la Corporación Cápsula | Vegeta + Androide 18 | 2 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Amor en el Planeta Vegeta | Bardock + Gine | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Ira de la Clase Baja | Bardock + Raditz | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Camaradas de Escuadrón | Bardock + Toma | 2 | 25 % más de daño si uno está casi sin vida, el ayudante recupera su reserva |
+| Guerrera y Líder | Bardock + Fasha | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Madre e Hijo de Otra Historia | Gine + Raditz | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Dobles de la Clase Baja | Turles + Raditz | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Cosecha del Árbol Sagrado | Turles + un esbirro de Turles | 2 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Control Paterno | Broly + Paragus | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Amigos de Vampa | Broly (Super) + Cheelai | 2 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Leyendas de Dos Universos | Broly + Kale | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Encadenados por el Mal | Cumber + Hearts | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Sangre de Sadala | Rey Sadala + Cabba | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Resistencia del Futuro | Future Mai + Trunks | 2 | 25 % más de daño si uno está casi sin vida, el ayudante recupera su reserva |
+| La Espada Prestada | Tapion + Trunks | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Hermanos de la Ocarina | Tapion + Minotia | 2 | Recuperan un 5 % de vida, el rival pierde una reserva |
+| Patrullero del Tiempo | Trunks + Goku | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Lágrimas por el Maestro | Gohan (Futuro) + Piccolo | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Doble Fusión | Vegetto + Gogeta | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Tío y Sobrina | Goten + Pan | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Amigos de Otra Generación | Trunks (GT) + Pan | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Fantasmas y Padres | Gotenks + Vegetto o Gogeta | 2 | Recuperan un tercio del ki, el rival pierde la mitad del ki |
+| Destructor y Ángel | Beerus + Whis | 2 | 15 % más de daño, el rival pierde una reserva |
+| Dúo Glotón del Universo 6 | Champa + Vados | 2 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Pelea de Hermanos | Beerus + Champa | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Cetros Hermanos | Whis + Vados | 2 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Destrucción del Universo 11 | Vermoud + Marcarita | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Destrucción del Universo 9 | Sidra + Mojito | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Destrucción del Universo 10 | Rumsshi + Kus | 2 | 15 % más de daño, el rival pierde una reserva |
+| Destrucción del Universo 8 | Liquir + Korn | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Destrucción del Universo 4 | Quitela + Cognac | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Destrucción del Universo 1 | Iwan + Awamo | 2 | El rival pierde una reserva, recuperan un tercio del ki |
+| Destrucción del Universo 2 | Helles + Sour | 2 | 15 % más de daño, recuperan un 5 % de vida |
+| Destrucción del Universo 3 | Mosco + Camparri | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Destrucción del Universo 12 | Giin + Martinu | 2 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Destrucción del Universo 5 | Arak + Cucatail | 2 | Recuperan un tercio del ki, el rival pierde la mitad del ki |
+| El Gran Sacerdote y su Hijo | Daishinkan + Whis o Merus | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Maestro y Discípulo Caído | Gowasu + Zamas | 2 | Recuperan un 5 % de vida, el rival pierde la mitad del ki |
+| Justicia Imparable | Jiren + Toppo | 2 | 15 % más de daño, el rival pierde una reserva |
+| Velocidad y Poder | Jiren + Dyspo | 2 | El rival pierde una reserva, 15 % más de daño |
+| Luz y Justicia | Toppo + Dyspo | 2 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Orgullo de Sadala | Cabba + Caulifla o Kefla | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Protector de Kale | Cabba + Kale | 2 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Golpe a Destiempo | Hit + Cabba o Caulifla o Kale o Kefla | 2 | El rival pierde una reserva, 15 % más de daño |
+| Namekianos del Universo 6 | Saonel + Pirina | 2 | Recuperan un 5 % de vida, 15 % más de daño |
+| Muro del Universo 6 | Botamo + Magetta | 2 | El ayudante recupera su reserva, el rival pierde una reserva |
+| Amor en Estéreo | Ribrianne o Brianne + Rozie o Kakunsa | 2 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Salto de la Pantera | Rozie + Kakunsa | 2 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Lobos del Universo 9 | Bergamo + Basil o Lavender | 2 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Veneno y Patadas | Lavender + Basil | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Emperadores de Dos Universos | Freezer + Frost | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Francotirador y Cazador | Hit + Granolah | 2 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Guardaespaldas Imperiales | Zarbon + Dodoria | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Belleza y Crueldad | Freezer + Zarbon | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Orden de Exterminio | Freezer + Dodoria | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Capitán del Emperador | Freezer + Capitán Ginyu | 2 | El ayudante recupera su reserva, el rival pierde una reserva |
+| Padre del Terror | Freezer + Cold | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Herederos del Frío | Cooler + Cold | 2 | 15 % más de daño, el rival pierde una reserva |
+| Renacimiento del Emperador | Freezer + Sorbet o Tagoma o Shisame | 2 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Infierno en la Tierra | Freezer + Cell | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Escolta Acorazada | Cooler + Salza | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Dúo Acorazado | Neiz o Salza + Dore | 2 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Cometa Púrpura | Burter + Jeice | 2 | El rival pierde una reserva, 15 % más de daño |
+| Fuerza y Parálisis | Recoome + Guldo | 2 | El rival pierde una reserva, 15 % más de daño |
+| Capitán y Mano Derecha | Capitán Ginyu + Jeice | 2 | El ayudante recupera su reserva, recuperan un tercio del ki |
+| Pose de Tres Puntos | Capitán Ginyu + Recoome o Burter o Guldo | 2 | Recuperan un tercio del ki, 15 % más de daño |
+| Juego de Cell | Cell + Cell Jr. | 2 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Absorción Perfecta | Cell + Androide 17 o Androide 18 | 2 | Absorben un 10 % de vida, 15 % más de daño |
+| Maestro y Creación | Dr. Gero + Androide 19 | 2 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Proyecto de la Patrulla Roja | Dr. Gero + Androide 17 o Androide 18 o Androide 16 | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Red Ribbon Moderna | Gamma + Beta | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Dúo de Metal | Androide 14 + Androide 15 | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Genio y Monstruo | Dr. Gero + Cell | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Invocación de Majin Buu | Babidi + Buu | 2 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Rey Demonio a Sueldo | Babidi + Dabura | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Nave de Babidi | Pui-Pui + Yakon | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Guardián de la Primera Planta | Dabura + Pui-Pui o Yakon | 2 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Maldad Pura y Maldad Infantil | Super Buu + Kid Buu | 2 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Las Dos Caras de Buu | Majin Buu + Kid Buu | 2 | Absorben un 10 % de vida, 25 % más de daño si uno está casi sin vida |
+| Piratas de Hera | Bojack + Zangya | 2 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Espada de Hera | Bojack + Kogu | 2 | 15 % más de daño, el rival pierde una reserva |
+| Hermanos de la Trampa | Bujin + Bido | 2 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Banda del Espacio Profundo | Zangya + Kogu o Bujin o Bido | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Clan de Slug | Slug + un esbirro de Slug | 2 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Pesadilla del Infierno | Janemba + Hildegarn | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Guardián contra el Caos | Janemba + Paikuhan | 2 | 15 % más de daño, recuperan un 5 % de vida |
+| Ciencia Congelada | Wheelo + Kochin | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Odio de los Tsufuru | Lychee + Hatchiyack | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Herederos del Odio | Hatchiyack + Baby | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Ladrones de Cuerpos | Baby + Capitán Ginyu | 2 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Imperio Tsufuru | Baby + Super 17 | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Mutante de Otro Planeta | Rilld + Sigma o Luud | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Mar y Veneno | Oceanus + Haze | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Fuego y Hielo | Neo + Eis | 2 | 15 % más de daño, el rival pierde una reserva |
+| Trueno y Terremoto | Rage + Naturon | 2 | El rival pierde una reserva, 15 % más de daño |
+| La Estrella Mayor | Omega o Syn + Neo o Eis o Haze o Rage o Naturon o Oceanus | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Reflejos Oscuros | Goku Black + Vegeta Black | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Patrulla Galáctica | Jaco + Merus | 2 | El ayudante recupera su reserva, recuperan un tercio del ki |
+| Agentes de Apoyo | Jaco + Goku o Vegeta | 2 | El ayudante recupera su reserva, recuperan un tercio del ki |
+| Devorador de Planetas | Moro + Saganbo | 2 | Absorben un 10 % de vida, el rival pierde una reserva |
+| Copia y Original | Moro + Seven | 2 | Absorben un 10 % de vida, recuperan un tercio del ki |
+| Cerealiano y Heeter | Granolah + Gas | 2 | El rival pierde una reserva, 15 % más de daño |
+| Tiempo Corrompido | Towa + Mira | 2 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Hijo de los Demonios | Towa + Fuu | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Núcleo del Universo | Hearts + Zamas o Fuu | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Majins del Tercer Ojo | Kuu + Duu | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Creación de Arinsu | Kuu o Duu + Buu | 2 | Absorben un 10 % de vida, 15 % más de daño |
+| Trono del Reino Demoníaco | Gomah + Dabura o Kuu o Duu | 2 | El rival pierde la mitad del ki, 15 % más de daño |
+| Guardianes de las Bolas | Tamagami + Tamagami | 2 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Reyes Demonio de Dos Épocas | Rey Demonio Piccolo + Dabura | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Padre e Hijo Demonio | Rey Demonio Piccolo + Tambourine o Drum | 2 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Ejército de la Cinta Roja | Tao Pai Pai + General Blue | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Destrucción Revolucionaria | Bills (Kakumei) + Freezer (Kakumei) | 2 | 15 % más de daño, el rival pierde la mitad del ki |
+| Herederos de Kakumei | Amaron + Dromel | 2 | 15 % más de daño, el rival pierde una reserva |
+| Pacto Demoníaco | Salaga + Doola | 2 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Armadura de Kebia | Pepino + Amaron o Dromel o Doola o Salaga | 2 | 15 % más de daño, el ayudante recupera su reserva |
+| Dos Cuerpos, Dos Mentes | Androides 17 y 18 + Androide 16 | 2 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Dios y Mortal | Goku y Shin + Vegeta | 2 | 15 % más de daño, recuperan un tercio del ki |
+| Parásito Divino | Vegetto Black + Zamas | 2 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Linaje de Fusiones | Vegetto (U.16) + Bra | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Hermanastros | Xicor + Gohan Af o Goten | 2 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Cañones del Espacio Muerto | Eleim o Phipsil + Xeniloum o Phipsil | 2 | 15 % más de daño, el rival pierde la mitad del ki |
 
 ### Tríos
 
 | Ataque | Quiénes | Mínimo | Efecto |
 |---|---|---|---|
+| Trío de Ases de la Revolución | Goku (Kakumei) + Vegeta (Kakumei) + Gohan (Kakumei) | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Maestros de la Revolución | Krilin (Kakumei) + Yamcha (Kakumei) + Tenshinhan (Kakumei) | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Última Esperanza | Goten (New Hope) + Krilin (New Hope) + Gohan (New Hope) | 3 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Guerreros del Otro Mundo | Vegeta (New Hope) + Trunks (New Hope) + Piccolo (New Hope) | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Legión Majin | Dabura (New Hope) + Bojack (New Hope) + Janemba (New Hope) | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Trío Daima | Goku (Daima) + Vegeta (Daima) + Glorio | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Trío Blue | Goku Blue + Vegeta Blue + Vegetto Blue o Gogeta Blue | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Cuarto Nivel | Goku SSJ4 + Vegeta SSJ4 + Gohan SSJ4 o Vegetto SSJ4 o Gogeta SSJ4 | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
 | Kamehameha Familiar | Goku + Gohan + Goten | 3 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
-| Último Asalto del Universo 7 | 17 + Goku + Freezer | 3 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| Último Asalto del Universo 7 | Androide 17 + Goku + Freezer | 3 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
 | Los Tres Grandes Super Saiyajin | Trunks + Vegeta + Goku | 3 | 15 % más de daño, el rival pierde la mitad del ki |
 | Gran Viaje Galáctico | Pan + Trunks (GT) + Goku (GT) | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
 | Supervivientes de Namek | Krilin + Gohan (Niño) + Vegeta | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
 | Defensores de la Tierra | Yamcha + Krilin + Tenshinhan | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
 | Frente de la Justicia | Dyspo + Toppo + Jiren | 3 | 15 % más de daño, el rival pierde una reserva |
 | Triángulo del Peligro | Bergamo + Basil + Lavender | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
-| Protocolo: Eliminar a Goku | 15 + 14 + 13 | 3 | El rival pierde la mitad del ki, 15 % más de daño |
+| Protocolo: Eliminar a Goku | Androide 15 + Androide 14 + Androide 13 | 3 | El rival pierde la mitad del ki, 15 % más de daño |
 | Sentencia del Clan Frío | Cold + Cooler + Freezer | 3 | 15 % más de daño, el rival pierde una reserva |
+| Familia Son al Completo | Goku + Milk + Gohan o Goten | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Tres Generaciones | Goku + Gohan + Pan | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Cuatro Estrellas de Familia | Bardock + Raditz + Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Reencuentro de la Clase Baja | Bardock + Gine + Raditz o Goku | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Alumnos del Maestro Tortuga | Roshi + Krilin + Goku o Yamcha | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Gran Torneo de Artes Marciales | Goku (Niño) + Krilin o Yamcha + Tenshinhan o Nam o Chaoz | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Escuela de la Grulla al Completo | Tao Pai Pai + Tenshinhan + Chaoz | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Kikoho de Apoyo | Chaoz + Yamcha + Tenshinhan | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Defensa contra los Saiyajins | Piccolo + Krilin + Gohan (Niño) | 3 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Batalla Final de Namek | Piccolo + Gohan + Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Trío Saiyajin Invasor | Raditz + Nappa + Vegeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Príncipe, Guerrero y Emperador | Vegeta + Goku + Freezer | 3 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| La Casa Real de Vegeta | Tarble + Vegeta + Rey Vegeta | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Familia Cápsula | Bra + Trunks + Vegeta | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Padres e Hijos contra Broly | Goten + Trunks (Niño) + Gohan o Krilin | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Travesura a Tres Bandas | Goten + Trunks (Niño) + Gotenks o Pan o Videl | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Niños bajo Vigilancia | Goten + Trunks (Niño) + Piccolo | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Androides Rebeldes | Androide 17 + Androide 18 + Androide 16 | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| La Perfección de Cell | Androide 17 + Androide 18 + Cell | 3 | Absorben un 10 % de vida, 15 % más de daño |
+| Salvar el Futuro | Gohan (Futuro) + Trunks + Future Mai o Goku o Vegeta o Piccolo | 3 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| Cruzada contra Zamas | Trunks + Goku + Vegeta o Vegetto | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Liga Anti-Buu | Mr. Satan + Majin Buu + Goku o Vegeta o Gohan | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Invasión de Babidi | Pui-Pui o Yakon + Dabura + Babidi o Buu o Vegeta Majin | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Un Buu, Muchas Caras | Majin Buu + Super Buu + Kid Buu | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Los Tres Videntes del Mal | Freezer + Cell + Buu | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Reunión del Infierno | Cell + Freezer o Cooler + Janemba o Bojack o Broly | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Ginyu Azul y Rojo | Burter + Jeice + Capitán Ginyu | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Fuerza Bruta Ginyu | Guldo + Recoome + Capitán Ginyu o Burter o Jeice | 3 | El rival pierde una reserva, 15 % más de daño |
+| Mando Imperial | Zarbon + Dodoria + Freezer | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Resurrección F | Sorbet + Tagoma o Shisame + Freezer | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Armadura de Cooler | Salza + Dore o Neiz + Cooler | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Conquista de Slug | Angila + Dorodabo + Slug | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Semillas del Poder | Amond o Daiz + Cacao o Rasin o Lakasei o Daiz + Turles | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Trampa de Hera | Bujin + Bido + Bojack o Zangya o Kogu | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Trágica Familia Legendaria | Paragus + Broly + Bio Broly o Rey Vegeta o Cheelai | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Leyendas Desatadas | Broly + Kale + Cumber o Kefla | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Héroes de la Ocarina | Minotia + Tapion + Trunks | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Caza del Dragón Maligno | Pan + Majuub o Uub + Goku (GT) | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Sombras de Hielo y Fuego | Eis + Neo + Omega o Syn | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Aguas Contaminadas | Haze + Oceanus + Rage o Naturon o Omega o Syn | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Conquista Tsufuru | Hatchiyack o Lychee + Super 17 o Rilld + Baby | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Supersaiyanos del Universo 6 | Cabba + Caulifla + Kale | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Ases del Universo 6 | Cabba o Caulifla o Kale o Kefla + Frost o Botamo o Magetta + Hit | 3 | 15 % más de daño, el rival pierde una reserva |
+| Defensa Namekiana | Saonel + Pirina + Piccolo o Nail o Kefla | 3 | Recuperan un 5 % de vida, 15 % más de daño |
+| Doncellas del Amor | Kakunsa + Rozie + Ribrianne o Brianne | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Consejo de Destructores | Champa + Vermoud o Sidra o Quitela o Helles o Iwan o Mosco + Beerus | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Coro de Ángeles | Vados + Marcarita o Merus o Mojito o Cognac o Korn o Kus o Awamo + Whis | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Picnic de los Dioses | Beerus + Whis + Goku o Vegeta | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Dioses del Universo 6 | Vados + Champa + Hit o Cabba | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Plan Cero Dioses | Zamas + Goku Black + Vegeta Black o Hearts | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Patrulla Galáctica al Completo | Jaco + Merus + Goku o Vegeta o Buu | 3 | El ayudante recupera su reserva, recuperan un tercio del ki |
+| Fuga de la Prisión Galáctica | Saganbo + Seven o Shimorekka o Yunba o Yuzun + Moro | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Ajuste de Cuentas Cerealiano | Granolah + Vegeta o Goku + Gas o Bardock | 3 | El rival pierde una reserva, 15 % más de daño |
+| Conspiración Demoníaca | Towa + Mira + Fuu o Janemba o Dabura | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Corte del Rey Demonio | Kuu + Duu + Gomah | 3 | El rival pierde la mitad del ki, 15 % más de daño |
+| Guardianes Tamagami | Tamagami + Tamagami + Tamagami | 3 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Engendros del Rey Demonio | Tambourine + Drum + Rey Demonio Piccolo | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Superhéroes al Rescate | Gamma 1 + Gamma 2 + Piccolo o Gohan | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Ciencia de la Patrulla Roja | Androide 19 + Androide 16 o Androide 17 o Androide 18 + Dr. Gero | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Fusiones Legendarias | Gotenks + Gogeta + Vegetto | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Familia Crilin | Krilin + Androide 18 + Roshi o Androide 17 o Gohan o Goku | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Justicia de Ciudad Satán | Mr. Satan + Videl + Saiyaman o Gohan o Pan | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Dragon Ball: los Comienzos | Roshi o Abuelo Gohan + Yamcha o Krilin o Yajirobe + Goku (Niño) | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Saiyajins del Multiverso | Nappa (U.13) + Raditz (U.13) + Vegeta (U.13) o Goku (U.13) | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Familia Vegetto | Gohan o Videl o Pan + Bra + Vegetto (U.16) | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Secretos de Kakumei | Dromel + Amaron + Pepino o Salaga o Doola | 3 | 15 % más de daño, el rival pierde una reserva |
+| Trío Triclops | Tenshinhan + Krilin + Piccolo | 3 | El rival pierde una reserva, 15 % más de daño |
+| Muro de Hierro | Androide 16 + Androide 8 o Androide 19 + Androide 13 o Androide 14 o Androide 15 o Gamma | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| El Precio de la Inmortalidad | Garlic + Dabura + Malvados | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Espadas del Mañana | Tapion + Dabura + Trunks | 3 | 15 % más de daño, el ayudante recupera su reserva |
+| Duelo de Titanes Verdes | Broly + Kale + Piccolo | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Ruta de la Serpiente | Goku + Yamcha + Tenshinhan o Chaoz | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Entrenamiento con Kaio | Goku + Piccolo + Tenshinhan o Yamcha | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Cien Veces la Gravedad | Vegeta + Trunks + Goku | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Habitación del Tiempo | Vegeta + Goku + Gohan | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Generaciones de la Sala del Tiempo | Piccolo + Gotenks + Gohan | 3 | Recuperan un tercio del ki, 25 % más de daño si uno está casi sin vida |
+| Cena en Casa de los Son | Milk + Goku + Goten | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Madre Coraje | Milk + Videl + Androide 18 | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Madres de Guerreros | Gine + Milk + Androide 18 o Videl | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Dos Madres, Un Hijo | Gine + Milk + Goku | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Abuelos de Pan | Mr. Satan + Goku + Pan | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Padres Orgullosos | Gohan + Videl + Pan | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Tía 18 al Rescate | Androide 18 + Pan + Videl | 3 | Recuperan un 5 % de vida, el rival pierde una reserva |
+| Nietos de Leyenda | Pan + Bra + Goten o Trunks | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Azul contra las Sombras | Gogeta + Goku (GT) + Vegeta (GT) | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Maestros de Goku | Abuelo Gohan + Roshi + Goku (Niño) | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Del Maestro al Alumno | Mutaito + Roshi + Goku | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Sellado Maligno | Mutaito o Roshi + Piccolo + Goku | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| El Mafuba y el Demonio | Mutaito + Roshi + Rey Demonio Piccolo | 3 | El rival pierde una reserva, 15 % más de daño |
+| Palacio de Kami | Popo + Kami + Goku o Piccolo | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Tres en Uno | Kami + Nail + Piccolo | 3 | 15 % más de daño, recuperan un 5 % de vida |
+| Torre Sagrada | Yajirobe + Popo + Goku (Niño) | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Emboscada Samurái | Yajirobe + Gohan + Krilin | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Rabo Cortado | Yajirobe + Krilin + Vegeta | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Lluvia de Discos | Krilin + Androide 18 + Freezer | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Kienzan Triple | Krilin + Vegeta + Frost o Freezer o Goku | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Kamehameha de Tres Generaciones | Goku + Gohan + Goten | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Kamehameha Padre, Hijo y Nieta | Goten + Gohan + Pan | 3 | 15 % más de daño, recuperan un 5 % de vida |
+| Kamehameha de Linaje | Bardock + Goku + Gohan o Goten | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Galick Gun en Familia | Rey Vegeta + Vegeta + Trunks o Bra | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Big Bang en Familia | Vegeta + Trunks + Goten | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Señores de la Élite | Rey Vegeta + Nappa + Vegeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Tres de la Nave Espacial | Saibaiman + Nappa + Vegeta | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Saibaiman a la Carga | Saibaiman + Nappa + Raditz | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Secuestro de Gohan | Raditz + Piccolo + Goku | 3 | El rival pierde una reserva, 15 % más de daño |
+| Sacrificio de Hermanos | Raditz + Piccolo + Gohan (Niño) | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Raditz Redimido | Raditz + Gohan + Goku | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| El Último Ozaru | Gran Mono Vegeta + Nappa + Raditz | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Luna Llena | Gran Mono Bardock + Gran Mono Turles o Raditz + Gran Mono Vegeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Escuadrón de Bardock | Toma + Fasha + Bardock | 3 | 25 % más de daño si uno está casi sin vida, el ayudante recupera su reserva |
+| Últimas Palabras de Toma | Toma + Borgos + Bardock | 3 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| Carne de Meat Planet | Dodoria + Toma + Bardock | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Traición Imperial | Dodoria + Zarbon + Vegeta | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Elegancia Imperial | Zarbon + Jeice + Frost o Freezer | 3 | Recuperan un tercio del ki, el rival pierde una reserva |
+| Cazadores de Bolas de Namek | Cui + Dodoria + Zarbon | 3 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Tres Élites Imperiales | Appule o Cui + Zarbon + Vegeta | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Defensores de Namek | Nail + Krilin + Gohan (Niño) | 3 | Recuperan un 5 % de vida, 15 % más de daño |
+| Última Defensa de Nail | Nail + Piccolo + Freezer | 3 | Recuperan un 5 % de vida, el rival pierde una reserva |
+| Furia en Namek | Krilin + Freezer + Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Ginyu en Cuerpo Ajeno | Jeice + Goku + Capitán Ginyu | 3 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Ranas de Namek | Capitán Ginyu + Vegeta + Gohan o Krilin | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Equipo de Reserva Ginyu | Guldo + Jeice + Burter o Recoome | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Carrera de Velocidad | Burter + Dyspo + Hit o Jiren | 3 | El rival pierde una reserva, 15 % más de daño |
+| Tiempo Detenido | Guldo + Hit + Malvados | 3 | El rival pierde una reserva, 15 % más de daño |
+| Llegada del Joven Misterioso | Cold + Freezer + Trunks | 3 | 15 % más de daño, el ayudante recupera su reserva |
+| Dinastía del Frío | Frost + Cooler + Freezer | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Tres Coronas de Hielo | Cold + Frost + Freezer | 3 | 15 % más de daño, el rival pierde una reserva |
+| Legión Metal Cooler | Metal Cooler + Metal Cooler + Metal Cooler | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Escuadra Blindada | Salza + Dore + Neiz | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Venganza de Cooler | Cooler + Salza + Goku | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Duelo bajo el Glaciar | Cooler + Piccolo + Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Despertar del Doctor | Dr. Gero + Androide 17 + Androide 18 | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Chatarra Peligrosa | Androide 8 + Androide 16 + Androide 19 | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Corazón de Máquina | Androide 8 + Androide 16 + Arale | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Inventos Imposibles | Arale + Androide 8 + Androide 18 | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Hermanos contra el Destino | Androide 17 + Androide 18 + Piccolo | 3 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| El Bio-Androide y sus Hijos | Cell Jr. + Cell Jr. + Cell | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Juego Sangriento | Cell + Androide 16 + Gohan | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Últimos Segundos del Torneo | Androide 16 + Mr. Satan + Gohan | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Retransmisión en Directo | Mr. Satan + Cell + Goku o Gohan | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Ciclo Vital | Cell 1ª o Cell Imperfecto o Cell + Cell (Super) + Cell Max | 3 | Absorben un 10 % de vida, 15 % más de daño |
+| Creaciones de Gero | Androide 8 + Androide 19 + Cell | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Dos Cell, Un Doctor | Dr. Gero + Cell Jr. + Cell | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Androides contra Zamas | Androide 17 + Androide 18 + Trunks | 3 | 25 % más de daño si uno está casi sin vida, el rival pierde una reserva |
+| Mañana sin Esperanza | Androide 17 + Androide 18 + Gohan (Futuro) | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Discípulos del Futuro | Gohan (Futuro) + Trunks + Tapion | 3 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| Viajeros del Tiempo | Trunks + Future Mai + Goku Black | 3 | Recuperan un tercio del ki, 25 % más de daño si uno está casi sin vida |
+| Ataque a la Nave | Piccolo + Krilin + Gohan | 3 | 15 % más de daño, el rival pierde una reserva |
+| Supremos en Peligro | Supremo Kaio-shin + Kibitoshin + Gohan o Goku | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Escalera de Babidi | Pui-Pui + Yakon + Babidi | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Escupitajo de Piedra | Dabura + Babidi + Buu | 3 | El rival pierde una reserva, el ayudante recupera su reserva |
+| La Herencia de Majin Buu | Majin Buu + Uub + Mr. Satan | 3 | Absorben un 10 % de vida, recuperan un tercio del ki |
+| Absorción Múltiple | Gotenks + Piccolo + Buu | 3 | Absorben un 10 % de vida, 15 % más de daño |
+| Hambre Sin Fin | Buu + Cell + Moro | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Bestia contra Majin | Gohan + Buu + Vegetto | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| La Esperanza Son los Campeones | Mr. Satan + Vegeta + Goku | 3 | Recuperan un 5 % de vida, 15 % más de daño |
+| Dos Goku, Un Príncipe | Goku + Goku (GT) + Vegeta | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Hijo de la Luna y Piratas | Bojack + Trunks + Gohan | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Galáctico Sin Fronteras | Zangya + Bojack + Kogu | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Anillo del Otro Mundo | Paikuhan + Goku + Janemba | 3 | 15 % más de daño, recuperan un 5 % de vida |
+| Gran Torneo del Más Allá | Abo o Abokado o Paikuhan + Goku + Cell o Freezer | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Festival de Kaios | King Kai o Kaio del Norte + un Kaio + Paikuhan | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Cárcel Espiritual | Janemba + Gogeta + Paikuhan | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Fusión en el Infierno | Goku + Vegeta + Gogeta | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Fusión de los Pendientes | Goku + Vegeta + Vegetto | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Fusión de los Niños | Goten + Trunks + Gotenks | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Fusión del Universo 6 | Caulifla + Kale + Kefla | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Fusiones Divinas | Kefla + Vegetto + Gogeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Danza de la Metamorphosis | Goten + Gotenks + Gogeta | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Aura Legendaria | Kefla + Broly + Gogeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Rugido del Kashvar | Hildegarn + Minotia + Tapion | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Magia Antigua | Babidi + Hildegarn + Janemba | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Cabezas de Ciencia | Dr. Gero + Kochin + Wheelo | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Laboratorio del Terror | Lychee + Dr. Gero + Wheelo | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Odio Concentrado | Lychee + Baby + Hatchiyack | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Guerreros Fantasma | Turles + Slug + Cooler | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Gigantes sin Piedad | Slug Gigante + Hildegarn + Gran Mono Vegeta o Gran Mono Baby | 3 | 15 % más de daño, el ayudante recupera su reserva |
+| Gemelos del Árbol | Rasin + Cacao + Turles | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Invierno de Slug | Dorodabo + Angila + Piccolo | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Demonio Namekiano | Slug + Rey Demonio Piccolo + Garlic | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Familia Legendaria | Paragus + Kid Broly o Broly + Gine | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Trío de la Destrucción Saiyajin | Broly + Cumber + Broly (Super) | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Cuidado con Broly | Piccolo + Trunks + Broly | 3 | 15 % más de daño, el rival pierde una reserva |
+| Mano a Mano en Nueva Vegeta | Vegeta + Paragus + Broly | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Hielo de Vampa | Paragus + Freezer + Broly (Super) | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Un Hogar en Vampa | Cheelai + Goku + Broly (Super) | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Batalla del Polo | Goku + Vegeta + Broly (Super) | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Padres de Dos Mundos | Bardock + Rey Vegeta + Paragus | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Carrera de la Fortaleza | Pan + Piccolo + Gamma 2 | 3 | El ayudante recupera su reserva, el rival pierde una reserva |
+| Sacrificio de Gamma 2 | Gamma 1 + Gamma 2 + Cell Max | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Alumna de Piccolo | Pan + Gohan + Piccolo | 3 | Recuperan un tercio del ki, 25 % más de daño si uno está casi sin vida |
+| Magenta y sus Héroes | Magenta + Gamma 1 + Gamma 2 | 3 | El ayudante recupera su reserva, 15 % más de daño |
+| Los Errores de la Red Ribbon | Magenta + Androide 8 + Cell Max | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Soldados de la Torre | General Blue + Tao Pai Pai + General Blue o Androide 8 | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Mercenarios | Tao Pai Pai + General Blue + Cell o Dr. Gero | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Grulla contra Tortuga | Tao Pai Pai + Roshi + Tenshinhan | 3 | 15 % más de daño, el rival pierde una reserva |
+| Piloto contra Niños | Pilaf + Pilaf + Goku (Niño) | 3 | Recuperan un tercio del ki, el rival pierde una reserva |
+| Torneo de los Inicios | Nam + Roshi + Yamcha o Krilin | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Retadores del 22.º Torneo | Tenshinhan + Chaoz + Krilin o Yamcha | 3 | Recuperan un tercio del ki, el rival pierde una reserva |
+| Semillas del Demonio | Drum + Tambourine + Piccolo | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Majins de Arinsu | Kuu + Duu + Buu | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Los Tres Mundos Demoníacos | Glorio + Tamagami + Goku (Daima) | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Golpe a Gomah | Goku (Daima) + Piccolo + Gomah | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Batalla del Tercer Ojo | Vegeta (Daima) + Goku (Daima) + Gomah | 3 | El rival pierde la mitad del ki, 15 % más de daño |
+| Bolas del Reino Demoníaco | Tamagami + Glorio + Vegeta (Daima) | 3 | El ayudante recupera su reserva, el rival pierde una reserva |
+| Caos Temporal | Mira + Fuu + Goku Black o Zamas | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Experimento de Fuu | Fuu + Cumber + Hearts | 3 | El rival pierde una reserva, 15 % más de daño |
+| Prisión del Planeta Prison | Cumber + Goku + Vegeta | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Guerreros del Núcleo | Hearts + Cumber + Zamas | 3 | El rival pierde la mitad del ki, 15 % más de daño |
+| Devorar la Galaxia | Moro + Seven + Buu | 3 | Absorben un 10 % de vida, el rival pierde una reserva |
+| Magia contra Instinto | Moro + Vegeta + Goku | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Fisión del Espíritu | Vegeta + Merus + Moro | 3 | El rival pierde una reserva, recuperan un 5 % de vida |
+| Maestros del Instinto | Whis + Merus + Goku | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Banda de Moro | Shimorekka + Yunba + Moro | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Gemelos de Moro | Miza o Iwaza o Kikaza + Yuzun o Zauyogi + Saganbo | 3 | Absorben un 10 % de vida, el rival pierde una reserva |
+| Padre contra Gas | Bardock + Gas + Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| El Más Fuerte del Universo | Granolah + Gas + Freezer | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Sangre Azul y Ojo Rojo | Granolah + Vegeta + Beerus | 3 | El rival pierde una reserva, 15 % más de daño |
+| Retador de Bills | Goku + Vegeta + Beerus | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Siesta Interrumpida | Mr. Satan + Beerus + Whis | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Banquete Estelar | Champa + Beerus + Whis o Vados | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Juicio Divino | Beerus + Zamas + Gowasu | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Traición en el Templo | Gowasu + Zamas + Goku Black | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Supremos del Cielo | Gowasu + Supremo Kaio-shin + Kibitoshin | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Torneo de Zeno | Daishinkan + Guardaespaldas + Zeno o Whis | 3 | 15 % más de daño, recuperan un tercio del ki |
+| La Cima del Poder | Black Freezer + Goku Instinto + Vegeta Ego | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Bestia Despierta | Piccolo + Gohan Bestia + Pan o Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Trío Dorado | Golden Freezer + Goku + Vegeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Estrategia de Gohan | Gohan + Piccolo + Androide 17 o Androide 18 | 3 | El rival pierde una reserva, recuperan un 5 % de vida |
+| Última Plataforma | Androide 17 + Goku + Jiren | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Poder contra Confianza | Jiren + Vegeta + Goku | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Tropas de Asalto del Orgullo | Kahseral + Zoire o Cocotte + Dyspo | 3 | 15 % más de daño, el ayudante recupera su reserva |
+| Barrera del Orgullo | Cocotte + Kettle o Kunshi + Toppo | 3 | Recuperan un 5 % de vida, el rival pierde una reserva |
+| Canción de Amor | Ribrianne o Brianne + Kakunsa + Vikal o Harmira | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Francotiradores de Amor | Prum + Harmira + Ribrianne o Brianne | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Gas Venenoso | Lavender + Haze + Basil | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Ladrones del Universo 9 | Hop + Comfey + Chappil o Oregano | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Mechas del Universo 3 | Biarra + Nigrissi o Narirama + Koitsukai | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Fusión Mecánica | Koitsukai + Panchia o Bollarator + Anilaza | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Invisibles e Insectos | Gamisaras + Damom + Ganos o Quitela | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Ilusiones del Universo 4 | Shantza + Caway + Dercori o Monna | 3 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Técnica del Universo 10 | Murichim + Obuni + Rubalt o Murisam o Methiop | 3 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| Batalla de Obuni | Obuni + Gohan + Piccolo | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Muros y Metales | Botamo + Magetta + Frost | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Sicario y Campeones | Hit + Goku + Jiren | 3 | 15 % más de daño, el rival pierde una reserva |
+| Alumna Rebelde | Cabba + Vegeta + Caulifla | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Chispa Saiyajin | Caulifla + Goku + Kefla o Kale | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Chicas de Dos Universos | Caulifla + Kale + Androide 18 o Videl | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Sombras de la Tierra | Rage + Haze + Naturon | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Fuego, Hielo y Mar | Oceanus + Neo + Eis | 3 | 15 % más de daño, el rival pierde una reserva |
+| Dragón de Siete Estrellas | Naturon + Pan + Goku (GT) | 3 | El rival pierde una reserva, 25 % más de daño si uno está casi sin vida |
+| Honor de Cuatro Estrellas | Neo + Goku (GT) + Eis o Omega o Syn | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Última Batalla de GT | Vegeta (GT) + Goku (GT) + Omega o Syn | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Cuerpo Robado | Baby + Vegeta (GT) + Goku (GT) | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Uub Supera a Buu | Majin Buu + Majuub + Goku (GT) | 3 | Recuperan un tercio del ki, 15 % más de daño |
+| Gemelos Infernales | Androide 17 + Super 17 + Dr. Gero | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Infierno de GT | Super 17 + Cell + Freezer | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Mutantes de M-2 | Luud + Rilld + Baby o Sigma | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Muñecas de Luud | Luud + Pan + Trunks | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Kefla y la Revolución | Kefla (Kakumei) + Broly (Kakumei) + Goku (Kakumei) | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Destructor de la Revolución | Amaron + Dromel + Bills (Kakumei) | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Traidores de Kebia | Salaga + Doola + Dromel | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| El Rey y sus Guerreros | Rey Sadala + Cabba + Caulifla | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Magia de Otra Esperanza | Janemba (New Hope) + Cell (New Hope) + Dabura (New Hope) | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Androides y Esperanza | Krilin (New Hope) + Androide (New Hope) + Tenshinhan (New Hope) | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Kaioken de la Tierra | Krilin (New Hope) + Chaoz (New Hope) + Goten (New Hope) | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Tres Humanos, Mil Batallas | Krilin + Yamcha + Chaoz | 3 | 25 % más de daño si uno está casi sin vida, recuperan un tercio del ki |
+| Viejos y Sabios | Roshi + Abuelo Gohan + Kami | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Sangre de Dos Gohan | Abuelo Gohan + Gohan + Goku | 3 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Padre y Maestro | Piccolo + Goku + Gohan | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Príncipe, Ladrón y Triclops | Vegeta + Yamcha + Tenshinhan | 3 | Recuperan un tercio del ki, 25 % más de daño si uno está casi sin vida |
+| Cabezas Rapadas | Krilin + Tenshinhan + Nappa o Jiren | 3 | Recuperan un tercio del ki, el ayudante recupera su reserva |
+| Cascarrabias | Vegeta + Piccolo + Beerus | 3 | 15 % más de daño, el rival pierde una reserva |
+| Espadas Cruzadas | Trunks + Tapion + Yajirobe o Dabura | 3 | 15 % más de daño, el rival pierde una reserva |
+| Magos Oscuros | Babidi + Towa + Moro | 3 | El rival pierde una reserva, absorben un 10 % de vida |
+| Inmortales | Garlic + Zamas + Cell o Moro | 3 | Recuperan un 5 % de vida, el rival pierde la mitad del ki |
+| Ladrones de Energía | Androide 19 + Dr. Gero + Yakon o Moro | 3 | Absorben un 10 % de vida, recuperan un tercio del ki |
+| Gigantes de Hierro | Rilld + Magetta + Androide 16 o Metal Cooler | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Rugosos y Bravos | Nappa + Dodoria + Recoome | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Reyes sin Trono | Rey Vegeta + Cold + Slug o Rey Sadala | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Cazadores de Recompensas | Granolah + Hit + Tao Pai Pai | 3 | El rival pierde una reserva, 15 % más de daño |
+| Guerreras Implacables | Androide 18 + Zangya + Towa o Fasha | 3 | 15 % más de daño, el rival pierde una reserva |
+| Chicas de la Tierra | Videl + Androide 18 + Pan o Bra o Arale | 3 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Saiyajins de Pura Cepa | Caulifla + Fasha + Gine o Kale | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Maldad Azul | Zarbon + Burter + General Blue o Zangya | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Rivales Honorables | Hit + Paikuhan + Jiren o Obuni | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Aliados por Necesidad | Vegeta + Piccolo + Androide 17 o Androide 18 | 3 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| Enemigos Redimidos | Piccolo + Vegeta + Buu o Androide 18 o Tenshinhan | 3 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Traidores al Imperio | Vegeta + Capitán Ginyu + Tagoma | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Ambición Desmedida | Freezer + Goku Black + Cell | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Señores del Mal | Rey Demonio Piccolo + Freezer + Buu | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Terror de Tres Épocas | Vegeta + Cell + Freezer | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Trío de Saiyajins Oscuros | Turles + Cumber + Goku Black | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Rosa, Azul y Dorado | Goku Black + Goku + Vegeta | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Mandato Divino del Universo 1 | (U.1) + Awamo + Iwan | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 2 | (U.2) + Sour + Helles | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 3 | (U.3) + Camparri + Mosco | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 4 | (U.4) + Cognac + Quitela | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 5 | (U.5) + Cucatail + Arak | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 6 | (U.6) + Vados + Champa | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 7 | Goku o Vegeta o Gohan + Whis + Beerus | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 8 | (U.8) + Korn + Liquir | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 9 | (U.9) + Mojito + Sidra | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 10 | (U.10) + Kus + Rumsshi | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 11 | (U.11) + Marcarita + Vermoud | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Mandato Divino del Universo 12 | (U.12) + Martinu + Giin | 3 | 15 % más de daño, recuperan un tercio del ki |
 
 ### Grupos (si falta alguien, sale igual con un solo efecto)
 
 | Ataque | Quiénes | Mínimo | Efecto |
 |---|---|---|---|
-| ¡Formación Especial Ginyu! | Guldo + Burter + Jeice + Recoome + Ginyu | 3 | El rival pierde una reserva, recuperan un tercio del ki |
+| Ejército de la Revolución | Krilin (Kakumei) o Yamcha (Kakumei) o Tenshinhan (Kakumei) + Goten (Kakumei) o Trunks (Kakumei) o Gotenks (Kakumei) + Piccolo (Kakumei) o Gohan (Kakumei) + Vegeta (Kakumei) o Cabba (Kakumei) + Goku (Kakumei) o Broly (Kakumei) | 3 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| La Resistencia de New Hope | Krilin (New Hope) o Tenshinhan (New Hope) + Yamcha (New Hope) o Chaoz (New Hope) + Piccolo (New Hope) o Vegeta (New Hope) + Trunks (New Hope) o Goten (New Hope) + Gohan (New Hope) o Goku (New Hope) | 3 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| ¡Formación Especial Ginyu! | Guldo + Burter + Jeice + Recoome + Capitán Ginyu | 3 | El rival pierde una reserva, recuperan un tercio del ki |
 | Asalto de Clase Baja | Tottepo o Borgos + Pumbukin + Fasha + Toma o Tora + Bardock | 3 | 15 % más de daño, el ayudante recupera su reserva |
 | Emboscada de la Banda de Hera | Bujin + Bido + Zangya + Kogu + Bojack | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
 | Cacería del Escuadrón Acorazado | Neiz + Dore + Salza + Cooler | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
@@ -52,6 +588,86 @@ Tienen su propia colocación y sus turnos: unos abren, otros presionan y otro re
 | Voluntad del Universo 7 | Cinco del Universo 7 (Goku, Vegeta, Gohan, Piccolo, Krilin, Tenshinhan, Freezer, 17, 18, Roshi), con Freezer, 17, 18 o Roshi | 4 | 25 % más de daño si uno está casi sin vida, recuperan un tercio del ki |
 | Ofensiva de los Guerreros Z | Cinco guerreros Z (Krilin, Tenshinhan, Yamcha, Chaoz, Piccolo, Goku, Gohan, Vegeta), con dos terrícolas o Piccolo al menos | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
 | Exterminio Imperial | Freezer + hasta cuatro entre Zarbon, Dodoria, Tagoma, Shisame y sus soldados | 3 | El ayudante recupera su reserva, el rival pierde la mitad del ki |
+| Ejército Majin | Pui-Pui + Yakon + Dabura + Vegeta Majin + Buu o Babidi | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Imperio de los Demonios del Frío | Cold + Frost + Metal Cooler o Salza + Cooler + Freezer | 3 | 15 % más de daño, el rival pierde una reserva |
+| Batallón Androide | Androide 19 o Androide 8 o Dr. Gero + Androide 16 o Androide 13 o Androide 14 + Androide 17 o Androide 15 + Androide 18 + Cell o Super 17 o Gamma | 4 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Familia Son y Cápsula | Pan o Bra o Videl + Goten + Trunks + Vegeta o Gohan + Goku | 4 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Saiyajins Unidos | Raditz o Turles o Nappa + Bardock o Rey Vegeta + Gohan o Goten o Trunks o Cabba o Caulifla o Kale + Vegeta + Goku o Broly | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Liga de los Villanos | Bojack o Janemba o Broly o Turles o Slug + Buu o Dabura + Baby o Omega o Zamas + Cell + Freezer o Cooler | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Universo 6 al Ataque | Botamo o Magetta o Frost + Saonel o Pirina + Cabba + Caulifla o Kale o Kefla + Hit | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Tropas del Orgullo | Cocotte o Zoire o Kunshi o Kettle + Kahseral o Tupper o Vewon + Dyspo + Toppo + Jiren | 4 | 15 % más de daño, el rival pierde una reserva |
+| Brigada del Amor | Zarbuto o Rabanra o Zirloin o Jimizu + Vikal o Harmira o Prum + Kakunsa + Rozie + Ribrianne o Brianne | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Asesinos del Universo 9 | Hop o Hyssop o Oregano o Chappil o Comfey + Sorrel o Hoh o Roselle + Basil + Lavender + Bergamo | 4 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Ingenieros del Universo 3 | Narirama o Nigrissi o Biarra + Katopesla o Bollarator + Maji-Kayo o Panca + Koitsukai o Paparoni + Anilaza o Mosco | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Guerreros Invisibles del Universo 4 | Gamisaras + Damom + Shantza o Nink o Majora + Caway o Monna o Dercori + Ganos o Quitela | 3 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Honor del Universo 10 | Lilibeu o Napapa o Jilcol + Murisam o Rubalt o Zircor + Murichim o Methiop o Dium + Obuni + Rumsshi o Kus | 3 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| Mesa de los Destructores | Iwan o Helles o Mosco o Arak + Quitela o Liquir o Giin + Sidra o Rumsshi + Champa o Vermoud + Beerus | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Corte de los Ángeles | Awamo o Sour o Camparri + Cognac o Cucatail o Korn o Martinu + Mojito o Kus o Merus + Vados o Marcarita + Whis o Daishinkan | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Consejo de los Kaio-shin | un Kaio + Kaio-shin del Norte o Kaio-shin del Sur o Kaio del Norte + Kaio-shin del Este o Kaio-shin del Oeste + Supremo Kaio-shin o Kibitoshin o Gowasu + Gran Kaio-shin o Grand Kaioshin | 3 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Fusiones Imposibles | Gokhan o Vegehan o Truhan o Gokoro + Gohanks o Gotenks + Gogetto o Majuubl + Kefla o Gogeta + Vegetto | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Aullido de los Grandes Monos | Gran Mono Raditz o Gran Mono Nappa o Raditz (Gran Mono) + Gran Mono Bardock o Gran Mono Fasha o Toma (Gran Mono) + Gran Mono Turles o Shorty (Gran Mono) o Scarface (Gran Mono) + Gran Mono Rey o Gran Mono Vegeta + Gran Mono Baby o Ozaru | 3 | 15 % más de daño, el rival pierde la mitad del ki |
+| Ejército de Slug | Slug + Angila + Dorodabo + un esbirro de Slug + Slug Gigante | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Tropa del Árbol Sagrado | Turles + Amond + Daiz + Cacao o Rasin + Rasin o Lakasei | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Corte del Reino Demoníaco | Tamagami + Kuu + Duu + Dabura o Towa o Mira + Gomah | 4 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Patrulla del Tiempo Oscura | Towa + Mira + Fuu + Black o Zamas + Hearts o Cumber | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Evasión Galáctica | Shimorekka o Yunba + Yuzun o Zauyogi + Miza o Iwaza o Kikaza + Saganbo o Seven + Moro | 4 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Clásicos del Torneo | Roshi o Nam o Chaoz + Yamcha + Krilin + Tenshinhan + Goku (Niño) o Piccolo | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Guerreros GT | Pan + Goten (GT) o Gohan (GT) + Trunks (GT) o Uub + Vegeta (GT) + Goku (GT) | 4 | 25 % más de daño si uno está casi sin vida, recuperan un 5 % de vida |
+| Ejército Saibaiman | Saibaiman + Raditz + Nappa + Saibaiman + Vegeta | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Escuadrón de las Guerreras | Videl o Milk + Pan o Bra o Arale + Gine o Fasha o Zangya o Towa + Caulifla o Kale o Cheelai + Androide 18 o Kefla | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Alianza Namekiana | Kami + Nail + Saonel + Pirina + Piccolo | 3 | Recuperan un 5 % de vida, 15 % más de daño |
+| Aliados Inesperados | Mr. Satan o Yajirobe o Jaco + Androide 17 o Androide 18 o Androide 16 + Buu o Hit o Jiren o Toppo + Freezer + Goku o Vegeta | 4 | 25 % más de daño si uno está casi sin vida, 15 % más de daño |
+| La Batalla de los Dioses | Krilin o Piccolo o Androide 18 + Gohan o Gotenks + Vegeta + Goku + Beerus o Whis | 4 | 15 % más de daño, recuperan un tercio del ki |
+| Clan Saiyajin de Bardock | Gine + Raditz + Goten o Gohan + Goku + Bardock | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Gran Familia Son | Milk o Videl + Pan + Goten + Gohan + Goku | 4 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Familia Briefs Ampliada | Bra + Tarble + Trunks + Rey Vegeta + Vegeta | 4 | Recuperan un 5 % de vida, 25 % más de daño si uno está casi sin vida |
+| Supervivientes de Namek | Krilin + Gohan + Nail o Piccolo + Vegeta + Goku | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Ejército en Namek | Cui o Appule + Dodoria + Zarbon + Capitán Ginyu + Freezer | 4 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Asalto a Namek | Recoome + Burter + Jeice + Capitán Ginyu + Freezer | 4 | El rival pierde una reserva, el rival pierde la mitad del ki |
+| Contra los Androides | Tenshinhan o Yamcha + Krilin + Piccolo + Trunks + Vegeta o Goku | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Juegos de Cell | Krilin + Androide 16 + Trunks + Goku o Vegeta + Gohan | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Camada de Cell | Cell Jr. + Cell Jr. + Cell Jr. + Cell Jr. + Cell | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Dr. Gero y Compañía | Androide 19 + Androide 16 + Androide 17 + Androide 18 + Dr. Gero | 4 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Todos los Cuerpos de Cell | Androide 17 + Androide 18 + Cell Jr. + Dr. Gero + Cell | 4 | Absorben un 10 % de vida, 15 % más de daño |
+| Invasión Majin Completa | Pui-Pui + Yakon + Babidi + Dabura + Buu | 4 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Todos contra Buu | Mr. Satan + Piccolo + Gotenks + Gohan + Goku o Vegeta o Vegetto | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Mil Caras de Majin | Majin Buu + Super Buu + Buu Pura + Buu Gotenks o Buu Gohan + Kid Buu | 3 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Saga del Otro Mundo | King Kai o Kaio del Norte o un Kaio + Paikuhan + Abo o Gine + Cell o Freezer + Goku | 4 | Recuperan un tercio del ki, 15 % más de daño |
+| Aquelarre de Brujos | Babidi + Towa + Garlic + Janemba + Moro | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Dinastía de la Ciencia | Kochin + Lychee + Rotta o Magenta + Dr. Gero + Wheelo | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Señores del Cine | Slug + Turles + Cooler + Bojack + Janemba o Broly | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Escuadrón Cooler Completo | Neiz + Dore + Salza + Metal Cooler + Cooler | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Huérfanos de Vegeta | Tarble + Nappa + Raditz + Broly + Vegeta | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Ejército Saiyajin | Toma + Fasha + Paragus + Nappa + Rey Vegeta o Bardock | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Vampa en Llamas | Cheelai + Paragus + Freezer + Gogeta o Goku + Broly (Super) | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Batalla contra Broly | Piccolo + Trunks + Gohan + Vegeta + Goku | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Superhéroes Red Ribbon | Magenta + Gamma 1 + Gamma 2 + Pan + Piccolo o Gohan | 4 | El ayudante recupera su reserva, 15 % más de daño |
+| Contra Cell Max | Krilin o Androide 18 + Gotenks + Gamma 2 + Piccolo + Gohan | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Patrulla Roja Clásica | Dr. Gero + Androide 19 + Androide 8 + General Blue + Tao Pai Pai | 3 | El rival pierde la mitad del ki, el ayudante recupera su reserva |
+| Recuerdos de la Infancia | Arale + Krilin + Yamcha + Roshi + Goku (Niño) | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Hijos del Rey Demonio | Tambourine + Drum + Piccolo + Garlic + Rey Demonio Piccolo | 3 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Gran Aventura | Pan + Trunks (GT) + Uub o Majuub + Vegeta (GT) + Goku (GT) | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
+| Imperio de Baby | Sigma o Luud + Rilld + Lychee o Hatchiyack + Super 17 + Baby | 3 | El rival pierde la mitad del ki, absorben un 10 % de vida |
+| Infierno de la Tierra GT | Androide 19 o Dr. Gero + Cell + Freezer + Androide 17 + Super 17 | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Torneo del Poder: Universo 7 | Roshi + Krilin o Tenshinhan + Androide 17 o Androide 18 + Freezer + Goku o Gohan o Vegeta | 5 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Finalistas del Torneo | Androide 17 + Freezer + Toppo + Goku o Vegeta + Jiren | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Campeones de los Universos | Obuni + Ribrianne o Brianne o Bergamo + Hit o Kefla + Goku + Jiren | 4 | 15 % más de daño, recuperan un tercio del ki |
+| Aullido del Universo 9 | Hop + Chappil o Comfey o Oregano + Basil + Lavender + Bergamo | 4 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Escuadrón del Amor | Prum o Harmira o Jimizu + Rozie + Kakunsa + Vikal + Ribrianne o Brianne | 4 | Recuperan un 5 % de vida, recuperan un tercio del ki |
+| Jóvenes de Sadala | Cabba + Caulifla + Kale + Rey Sadala + Kefla | 4 | 15 % más de daño, recuperan un tercio del ki |
+| Reyes de los Universos | Champa + Vados + Beerus + Whis + Daishinkan o Zeno | 4 | Recuperan un tercio del ki, 15 % más de daño |
+| Corte de Zeno | Guardaespaldas + Daishinkan + Angeles + Destructores + Zeno | 3 | 15 % más de daño, recuperan un tercio del ki |
+| Patrulla contra Moro | Jaco + Merus + Majin Buu + Vegeta + Goku | 4 | El ayudante recupera su reserva, recuperan un tercio del ki |
+| Fugitivos de Moro | Presos + Presos + Presos + Seven o Saganbo + Moro | 4 | Absorben un 10 % de vida, el rival pierde la mitad del ki |
+| Saga de Granolah | Gas + Granolah + Bardock + Vegeta + Goku | 4 | El rival pierde una reserva, 15 % más de daño |
+| Batalla de Dioses Oscuros | Zamas + Vegeta Black + Goku Black + Hearts + Cumber | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Futuro en Llamas | Future Mai + Gohan (Futuro) + Trunks + Vegeta + Goku o Vegetto | 4 | 15 % más de daño, 25 % más de daño si uno está casi sin vida |
+| Expedición Daima | Supremo Kaio-shin o Piccolo + Glorio + Tamagami + Vegeta (Daima) + Goku (Daima) | 4 | Recuperan un tercio del ki, 15 % más de daño |
+| Torneo de Tamagamis | Tamagami + Tamagami + Tamagami + Glorio + Goku (Daima) | 3 | El rival pierde una reserva, el ayudante recupera su reserva |
+| Ejército Demoníaco | Reinodemonio + Reinodemonio + Reinodemonio + Reinodemonio + Gomah o Dabura o Garlic | 4 | El rival pierde la mitad del ki, el rival pierde una reserva |
+| Salto a la Revolución | Cabba (Kakumei) + Caulifla (Kakumei) + Kale (Kakumei) + Broly (Kakumei) + Kefla (Kakumei) o Goku (Kakumei) | 4 | 15 % más de daño, recuperan un tercio del ki |
+| Enemigos de la Revolución | Salaga + Doola + Dromel + Amaron + Bills (Kakumei) o Freezer (Kakumei) | 4 | 15 % más de daño, el rival pierde la mitad del ki |
+| Escuela de Artes Marciales | Tortuga + Tortuga + Grulla + Grulla + Goku | 4 | Recuperan un tercio del ki, recuperan un 5 % de vida |
 
 **Remate en cadena:** si un compañero lanza al rival por los aires, tienes un segundo para seguir con tu Blast 2 (R3). Una vez por lanzamiento.
 

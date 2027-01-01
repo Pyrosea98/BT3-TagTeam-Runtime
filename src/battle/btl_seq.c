@@ -2276,7 +2276,7 @@ s32 BtlSeqFinish_Enter(BtlSeqWaitCtx *ctx) {
     timer = &ctx->timer;
     Ramp_Start(timer, 3.5f, 0.0f, 1.0f);
 #ifdef PORT
-    fn_enter(); /* round 200 */
+    if (fn_enter() && fnBeat) { Ramp_Start(timer, 3.5f + (f32)fnBeat / 30.0f, 0.0f, 1.0f); } /* rounds 200, 201 */
 #endif
     if (BattleResult_IsKo()) {
         if (BattleResult_IsWinnerEvent59Clear()) {

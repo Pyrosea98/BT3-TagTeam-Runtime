@@ -1096,6 +1096,11 @@ void BtlChars_UpdateObjFlag2(void) {
 qte:
     /* An ending can show its defeated actor without reviving him. The next normal
        visibility pass restores KO hiding as soon as this scoped scene ends. */
+    /* Round 201: in a fight of two the winner of a dramatic finish stayed hidden when his last blow had just made him
+       vanish (flag 0xB of a rush): the camera closed in on nobody. */
+    {extern int Port_FinishAlone(int);int alone;
+     for(i=0;i<BtlChar_GetCount();i++)if((alone=Port_FinishAlone(i))>=0){
+       if(alone)BtlChar_GetObj(BtlChar_Get(i))->flags|=2;else BtlChar_GetObj(BtlChar_Get(i))->flags&=~2;}}
     {extern s32 Port_StorySceneActorShown(s32 side);
      for(i=0;i<BtlChar_GetCount();i++)if(Port_StorySceneActorShown(i))
        BtlChar_GetObj(BtlChar_Get(i))->flags|=2;}

@@ -24,9 +24,28 @@ static void is(const char *want, int count, int n, const char *const *who) {
     }
 }
 #define IS(want, count, ...) do { const char *const w_[] = {__VA_ARGS__}; is(want, count, (int)(sizeof(w_) / sizeof(w_[0])), w_); } while (0)
+/* Round 201: the whole table holds together, and the quick mask says what asking key by key says. */
+static void table(void) {
+    static const char *const who[] = {"Goku (Fin)", "Vegeta Ultra Ego", "Androide #17", "Gohan (Futuro)", "Basil (U.9)", "Majin Buu", "guest"};
+    static unsigned char mask[AS_MOVES];
+    int m, s, i;
+    for (m = 0; m < AS_MOVES; m++) {
+        const ComboMove *q = &kAsMoves[m];
+        const int n = as_move_size(q);
+        if (n < 2 || q->min < 2 || q->min > n || q->must < 0 || q->must > n || strlen(q->es) > 64 || strlen(q->en) > 64) { printf("FAIL row %d %s\n", m, q->en); bad++; }
+    }
+    for (i = 0; i < (int)(sizeof(who) / sizeof(who[0])); i++) {
+        const unsigned o = as_others(who[i]);
+        as_move_mask(who[i], mask);
+        for (m = 0; m < AS_MOVES; m++) for (s = 0; s < as_move_size(&kAsMoves[m]); s++)
+            if (((mask[m] >> s) & 1) != as_alt(who[i], kAsMoves[m].s[s].key, o)) { printf("FAIL mask %s %s\n", who[i], kAsMoves[m].en); bad++; }
+    }
+}
 int main(int argc, char **argv) {
+    table();
     IS("Father-Son Kamehameha", 2, "Goku (Super)", "Gohan Super Saiyajin 2");
-    IS("Final Flash Kamehameha", 2, "Goku Super Saiyajin Blue", "Vegeta Blue Evolution");
+    IS("Final Flash Kamehameha", 2, "Goku (Fin)", "Vegeta Super Saiyajin 2");
+    IS("Blue Radiance", 2, "Goku Super Saiyajin Blue", "Vegeta Blue Evolution");
     IS("Rivals' Sacrifice", 2, "Goku (Inicio)", "Piccoro (Inicio)");
     IS("Legacy of the Future", 2, "Gohan (Futuro)", "Trunks (Espada)");
     IS("Accel Dance", 2, "Androide #17", "Androide #18");
@@ -48,9 +67,23 @@ int main(int argc, char **argv) {
     IS("Will of Universe 7", 5, "Goku (Super)", "Vegeta (Super)", "Gohan (DBS) Definitivo", "Golden Freezer", "Androide 17 (Super)");
     IS("Low-Class Saiyan Raid", 5, "Bardock", "Toma", "Fasha", "Pumbukin", "Tottepo");
     IS("Father-Son Kamehameha", 2, "Goku (Super)", "Gohan", "Hit"); /* the third one is in none */
-    IS("", 0, "Goku Black", "Vegeta"); /* not that Goku */
-    IS("", 0, "Goku (Ni\xC3\xB1o)", "Gohan");
-    IS("", 0, "Nappa", "Raditz");
+    IS("Stolen Identity", 2, "Goku Black", "Vegeta"); /* not that Goku */
+    IS("Father-Son Kamehameha", 2, "Goku (Ni\xC3\xB1o)", "Gohan");
+    IS("Alliance Between Universes", 2, "Nappa", "Hit");
+    /* round 201 */
+    IS("Saiyan Vanguard", 2, "Nappa", "Raditz");
+    IS("Purple Comet Attack", 2, "Burter", "Jeice");
+    IS("Lifelong Friends", 2, "Goku (Fin)", "Krillin");
+    IS("Saiyan Revolution", 2, "Goku (Kakumei)", "Vegeta (Kakumei)");
+    IS("Destroyer and Angel", 2, "Bills", "Wiss");
+    IS("Gods Among Mortals", 2, "Goku Instinto Dominado", "Vegeta Ultra Ego");
+    IS("Student of the Grand Tour", 2, "Goku (GT)", "Majuub");
+    IS("Rebel Androids", 3, "Androide #16", "Androide #17", "Androide #18");
+    IS("Saiyan Invaders", 3, "Raditz", "Nappa", "Vegeta (Explorador)");
+    IS("The Son Family", 3, "Goku (Fin)", "Milk", "Gohan");
+    IS("Court of the Demon King", 3, "Majin Kuu", "Majin Duu", "Gomah");
+    IS("Empire of the Cold Demons", 5, "King Cold", "Frost (U.6)", "Metal Cooler", "Cooler", "Golden Freezer");
+    IS("Assassins of Universe 9", 4, "Sorrel (U.9)", "Basil (U.9)", "Lavender (U.9)", "Bergamo (U.9)");
     if (argc > 1) {
         static unsigned char mask[AS_MOVES];
         static int have[AS_MOVES][AM_SLOTS];

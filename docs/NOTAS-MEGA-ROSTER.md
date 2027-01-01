@@ -687,10 +687,11 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
-### Rondas 178 a 200: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
+### Rondas 178 a 201: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
 
 Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 
+- **201, 4.502 ataques combinados y repaso:** de 30 ataques con colocación propia se pasa a 4.502 (1713 parejas, 1923 tríos y 866 grupos). Cualquier pareja del roster tiene ya el suyo, por turnos. Los escritos a mano van siempre delante (`docs/PAREJAS.md`); después, los que salen de juntar parejas que ya se conocen (`docs/PAREJAS-AMPLIADAS.md`). Gana el que usa a más gente del equipo. El cambio de cuerpo de la CPU espera a que el rival esté descolocado y ya no se le olvida a medias; y una CPU solo lo ve venir una de cada tres veces (antes lo esquivaba casi siempre), también cuando lo lanza el jugador. En la historia de BT2, una escena solo se salta manteniendo START. En los duelos famosos el remate cinematográfico empieza con los dos luchadores en pantalla si están cerca; tras un golpe cuerpo a cuerpo el ganador ya no sale invisible ni con los brazos en cruz. El dibujo de los personajes con sombreado moderno se agrupa y pide mucho menos al procesador.
 - **200, remate cinematográfico:** si una técnica derriba al último rival, el ganador se queda solo en pantalla en la pose del golpe y la cámara se le acerca a la cara; después sigue la escena de victoria de siempre. Vale para el jugador y para la CPU, en combates locales. Cuatro encuadres, uno propio para los duelos famosos (`dramatic_finish`). Idea y encuadre de Pyrosea98; sus cinco duelos con guion propio no están.
 - **199, parrilla por sagas:** al entrar se elige saga (16, más New Hope) y solo salen sus personajes (`saga_menu`). L3 y L2 convierten a un rival en muñeco de práctica. Super Buu (Multiverse) pasa al final de los de su saga. Los mandos se asignan por su nombre, también en los torneos. De Pyrosea98.
 - **198, vista del combate:** auras y temblor según el poder (`power_aura_fx`), cámara que no atraviesa paredes (`camera_clear_walls`) y cráteres que se pueden quitar (`match_craters`). De Pyrosea98.

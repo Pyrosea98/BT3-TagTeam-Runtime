@@ -402,7 +402,9 @@ void Port_AssistMoveHud(int who,char*out,int size){int t,m=-1,n=0,es=Port_Settin
   if((t=as_find(who))>=0){if(as_kind(t)==3){int g[AM_WHO],c=1,j;signed char slot[AM_WHO];g[0]=t;for(j=0;j<BtlChar_GetCount()&&j<16&&c<AM_WHO-1;j++)if(j!=t&&j!=who&&(sAssistPaidMask[t][3]&(1u<<j)))g[c++]=j;g[c++]=who;m=as_move_of(g,c,slot,&n);if(m>=0&&slot[c-1]<0)m=-1;}}
   else if(as_b2_find(who)<0&&as_relay_find(who)>=0){snprintf(out,size,"%s",es?"remate en cadena":"chain finish");return;}
   else if(as_free(who)&&BtlAct_CanUseTechnique(BtlChar_Get(who),4))m=as_move_near(who,&n);}
- if(m>=0)snprintf(out,size,"%s x%d",es?kAsMoves[m].es:kAsMoves[m].en,n);
+ if(m>=0){char name[72];const char*q=es?kAsMoves[m].es:kAsMoves[m].en;int i; /* round 201: of a name made of two, the panel has room for the first */
+  for(i=0;q[i]&&i<(int)sizeof(name)-1;i++){if((kAsMoves[m].fx&AM_AUTO)&&q[i]==' '&&((q[i+1]=='+'&&q[i+2]==' ')||(es?q[i+1]=='c'&&q[i+2]=='o'&&q[i+3]=='n'&&q[i+4]==' ':q[i+1]=='w'&&q[i+2]=='i'&&q[i+3]=='t'&&q[i+4]=='h')))break;name[i]=q[i];}
+  name[i]=0;snprintf(out,size,"%s x%d",name,n);}
 }
 
 int Port_AssistHolding(int who){return who>=0&&who<16&&as_local()&&sAssist[who].state;}

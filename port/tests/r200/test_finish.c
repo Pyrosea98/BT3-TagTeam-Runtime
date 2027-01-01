@@ -20,6 +20,16 @@ int main(void) {
         }
         assert(b.roll == 0.0f && b.rise > 0.0f && b.rise < 0.15f && b.dist < 0.8f);
     }
+    /* Round 201: the first beat of a duel: no jumps, never inside the winner, both ways round on some side. */
+    for (s = 0; s < 64; s++) {
+        FnShot a = FN_Both(s % 8 * 13, s / 8 * 17, 0), b;
+        assert(fabsf(a.side) > 0.4f && fabsf(a.side) < 0.6f && a.dist >= 1.5f);
+        for (t = 1; t <= FN_BEAT + 20; t++, a = b) {
+            b = FN_Both(s % 8 * 13, s / 8 * 17, t);
+            assert(b.dist >= a.dist && b.dist - a.dist < 0.03f && a.side * b.side > 0.0f && fabsf(b.side - a.side) < 0.02f && b.rise < 0.0f);
+        }
+        assert(b.dist < 2.3f && fabsf(b.roll) < 1e-6f);
+    }
     puts("r200: dramatic finish ok");
     return 0;
 }
