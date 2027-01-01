@@ -234,6 +234,14 @@ static int ms_slot_for_pad(MsView *v,int p){
  }
  return -1;
 }
+/* Round 209: every mode keeps its own numbers. A free-for-all (its ten fighters were written as ten teams of one) and Spectate
+   used to change the teams of Team Battle, and the other way round. Not stored yet: what was there before. */
+static const char *ms_team_key(const MsView *v,const char *name,int t){static char k[48];
+ if(t<0)snprintf(k,sizeof(k),"%s%s",v->player_count==0?"watch_":"",name);else snprintf(k,sizeof(k),"%s%s_%d",v->player_count==0?"watch_":"",name,t);return k;}
+static int ms_team_get(const MsView *v,const char *name,int t,int def){char k[48]; /* Spectate starts from the numbers of the played mode until it has its own */
+ if(t<0)snprintf(k,sizeof(k),"%s",name);else snprintf(k,sizeof(k),"%s_%d",name,t);
+ {int shared=Port_Setting(k,def);return v->player_count==0?Port_Setting(ms_team_key(v,name,t),shared):shared;}}
+static void ms_team_put(const MsView *v,const char *name,int t,int value){Port_SettingSave(ms_team_key(v,name,t),value);}
 static void ms_layout(MsView *v,int a,int b){
  int i;v->team_count=2;v->a=MS_Size(a);b=MS_Size(b);if(v->a+b>MS_UI_MAX)b=MS_UI_MAX-v->a;v->total=v->a+b;v->slot=0;v->error=0;
  for(i=0;i<MS_MAX;i++){v->autofill[i]=0;v->pick[i].chara=-1;v->pick[i].costume=0;memset(v->pick[i].items,0,sizeof(v->pick[i].items));}
@@ -636,7 +644,7 @@ static int ms_run_open(MsPick *tourOutput,int tourSize){
     ignoring every button until the screen is abandoned. The draft owns its loader (Job_Run below). */
  gProgress->flags&=~MPROG_FREEZE;
  {int fixed=sMsTourOutput?-1:ms_story_fixed(&v);if(fixed>=0)return fixed;}
- v.a=MS_Size(Port_Setting("mod_team_a",5));if(sMsTourOutput)v.mode=4;
+ v.a=MS_Size(ms_team_get(&v,"mod_team_a",-1,5));if(sMsTourOutput)v.mode=4;
  if(!ms_catalog(&v,1))return 0;
  sg_begin(&v);
  if(getenv("BT3_FUSION_DUMP")){int d,r;extern const char *Port_CharaName(int);
@@ -662,11 +670,11 @@ static int ms_run_open(MsPick *tourOutput,int tourSize){
  {int p;for(p=0;p<4;p++){int team=p&1;if(Port_CoopActive()){int t,m;for(t=0;t<2;t++)for(m=0;m<10;m++)if(Port_CoopMemberPad(t,m)==p)team=t;}v.human_team[p]=team;}}
  if(sMsTourOutput){if(!ms_tour_init(&v))return 0;if(Port_TagTourConfig(2)==4&&(!ms_yamcha_catalog(&v)||!ms_yamcha_draw(&v)))return 0;Port_ModSelectPublish(&v);}
  else{
- ms_layout(&v,v.mode==2?5:v.a,v.mode==2?5:Port_Setting("mod_team_b",5));Port_ModSelectPublish(&v);
+ {int n=ms_team_get(&v,"ffa_fighters",-1,10);n=n<2?2:n>10?10:n;ms_layout(&v,v.mode==2?(n+1)/2:v.a,v.mode==2?n/2:ms_team_get(&v,"mod_team_b",-1,5));}Port_ModSelectPublish(&v);
  v.tower=tw_allowed(&v)||(tw_mode()&&!Port_ScenarioActive()&&!Port_StoryActive())?tw_mode():0;
  if(v.tower==3){int n=tw_opt(3,MO_STAGE);ms_layout(&v,n/2,n/2);} /* round 209: how many at once */
  else if(v.tower){int z[2];z[0]=Port_Setting("tower_team",Port_Setting("mod_team_a",3));z[0]=z[0]<1?1:z[0]>5?5:z[0];z[1]=1;MS_Layout(&v,z,2);{int p;for(p=0;p<4;p++)v.human_team[p]=0;}if(!ms_owners(&v))v.error=1;} /* his team; the rivals are the tower's business */
- else if(v.mode!=2&&!Port_ScenarioActive()){int n=Port_Setting("mod_team_count",2),sizes[10],p;char key[40];if(n>=2&&n<=10){for(p=0;p<n;p++){snprintf(key,sizeof(key),"mod_team_size_%d",p);sizes[p]=Port_Setting(key,p==0?v.a:p==1?v.total-v.a:1);}if(MS_Layout(&v,sizes,n)){for(p=0;p<4;p++){snprintf(key,sizeof(key),"mod_human_team_%d",p);int t=Port_Setting(key,v.human_team[p]);v.human_team[p]=t>=0&&t<n?t:0;}if(!ms_owners(&v))v.error=1;}}}
+ else if(v.mode!=2&&!Port_ScenarioActive()){int n=ms_team_get(&v,"mod_team_count",-1,2),sizes[10],p;if(n>=2&&n<=10){for(p=0;p<n;p++)sizes[p]=ms_team_get(&v,"mod_team_size",p,p==0?v.a:p==1?v.total-v.a:1);if(MS_Layout(&v,sizes,n)){for(p=0;p<4;p++){int t=ms_team_get(&v,"mod_human_team",p,v.human_team[p]);v.human_team[p]=t>=0&&t<n?t:0;}if(!ms_owners(&v))v.error=1;}}}
 
  if(Port_ScenarioActive()){int fixed=Port_ScenarioDraft(&v);if(fixed==2)ms_review(&v);Port_ModSelectPublish(&v);}
  }
@@ -681,7 +689,7 @@ static int ms_run_open(MsPick *tourOutput,int tourSize){
   if(found<0){fprintf(stderr,"bt3: select probe missing catalog id%d owner%d\n",wanted,root);return 0;}
   v.cursor=cursors[0]=found;v.slot=0;v.phase=1;
   if(wanted!=root){
-   ms_refresh_forms(&v,root,0,wanted);
+   {const char *o=getenv("BT3_SELECT_PROBE_OUTFIT");v.costume=o?atoi(o):0;}ms_refresh_forms(&v,root,v.costume,wanted);
    if(!v.form_count||v.forms[v.form_cursor]!=wanted){fprintf(stderr,"bt3: select probe missing form%d owner%d\n",wanted,root);return 0;}
    v.phase=2;
   }
@@ -737,7 +745,7 @@ static int ms_run_open(MsPick *tourOutput,int tourSize){
       if(!ms_owners(&v))v.error=1;else v.error=0;
      }
     }
-    if(pressed&PAD_CROSS){if(ms_owners(&v)){int at;for(at=0;at<v.total;at++){v.pick[at].chara=-1;v.pick[at].costume=0;memset(v.pick[at].items,0,sizeof(v.pick[at].items));}v.slot=0;v.phase=1;v.cursor=0;v.error=0;memset(v.autofill,0,sizeof(v.autofill));if(v.tower){if(v.tower!=3)Port_SettingSave("tower_team",v.a);}else{Port_SettingSave("mod_team_a",v.a);Port_SettingSave("mod_team_b",MS_Count(&v,1));{int t;char key[40];Port_SettingSave("mod_team_count",MS_Teams(&v));for(t=0;t<MS_Teams(&v);t++){snprintf(key,sizeof(key),"mod_team_size_%d",t);Port_SettingSave(key,MS_Count(&v,t));}for(t=0;t<4;t++){snprintf(key,sizeof(key),"mod_human_team_%d",t);Port_SettingSave(key,v.human_team[t]);}}}Port_SettingsWrite();}else v.error=1;}
+    if(pressed&PAD_CROSS){if(ms_owners(&v)){int at;for(at=0;at<v.total;at++){v.pick[at].chara=-1;v.pick[at].costume=0;memset(v.pick[at].items,0,sizeof(v.pick[at].items));}v.slot=0;v.phase=1;v.cursor=0;v.error=0;memset(v.autofill,0,sizeof(v.autofill));if(v.tower){if(v.tower!=3)Port_SettingSave("tower_team",v.a);}else if(v.mode==2)ms_team_put(&v,"ffa_fighters",-1,v.total);else{int t;ms_team_put(&v,"mod_team_a",-1,v.a);ms_team_put(&v,"mod_team_b",-1,MS_Count(&v,1));ms_team_put(&v,"mod_team_count",-1,MS_Teams(&v));for(t=0;t<MS_Teams(&v);t++)ms_team_put(&v,"mod_team_size",t,MS_Count(&v,t));for(t=0;t<4;t++)ms_team_put(&v,"mod_human_team",t,v.human_team[t]);}Port_SettingsWrite();}else v.error=1;}
     if(pressed&PAD_TRIANGLE){quitting=1;goto ms_end_frame;}
   }else if(v.phase==3){
    int click=Port_ModSelectTakeMouse();

@@ -386,6 +386,13 @@ static SDL_EnumerationResult SDLCALL walk(void *userdata, const char *dir, const
     SDL_PathInfo info;
 
     (void)userdata;
+    /* Round 209: a picture is known by its name: asking the disk about each of a big pack (178 000 files) was most of the
+       time before the window had its first picture. */
+    if (strlen(name) > 4 && (SDL_strcasecmp(name + strlen(name) - 4, ".png") == 0 || SDL_strcasecmp(name + strlen(name) - 4, ".dds") == 0)) {
+        free(path);
+        add(dir, name);
+        return SDL_ENUM_CONTINUE;
+    }
     snprintf(path, n, "%s%s", dir, name);
     if (SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_DIRECTORY) {
         strcat(path, "/");
@@ -402,6 +409,7 @@ void TexPack_Init(void) {
     size_t n = strlen(root);
     char *dir = malloc(n + 2);
     uint32_t i, dup = 0;
+    uint64_t t0 = SDL_GetTicks();
     SDL_PathInfo info;
 
     if (root[0] == '\0' || !SDL_GetPathInfo(root, &info) || info.type != SDL_PATHTYPE_DIRECTORY) {
@@ -441,7 +449,7 @@ void TexPack_Init(void) {
     }
     if (sImgCount > 1) qsort(sImgKey, sImgCount, sizeof(uint64_t), img_cmp);
     atexit(recolor_run); /* round 95 (registered after autohd_run: atexit runs it first, before the upscaler starts) */
-    fprintf(stderr, "bt3: texture pack: %u replacement textures in %s (%u more with a name already seen)\n", sCount - dup, root, dup);
+    fprintf(stderr, "bt3: texture pack: %u replacement textures in %s (%u more with a name already seen), %u ms\n", sCount - dup, root, dup, (unsigned)(SDL_GetTicks() - t0));
 }
 
 int TexPack_Count(void) {

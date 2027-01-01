@@ -719,6 +719,7 @@ void Port_ThirdTransformTaken(int frame, int index, int chara) {
     fprintf(stderr, "bt3: the third fighter is made to transform at frame %d (picture %u): transformation %d, into character %d\n", frame, gGsFrame, index, chara);
 }
 /* (the experiment's tool) BT3_THIRD_DAMAGED=<frame>: src/battle/btl_char_mgr.c, BtlChars_UpdateMain. */
+int Port_DamagedWho(void) { const char *e = getenv("BT3_DAMAGED_WHO"); return e ? atoi(e) : 2; }
 int Port_ThirdDamagedDue(int frame) {
     static int at = -2;
     extern unsigned gGsFrame;

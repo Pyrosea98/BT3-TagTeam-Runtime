@@ -59,7 +59,7 @@ static int MD_MultiverseDonor(int id){
   case 517:case 519:case 520:return 294;
   case 454:case 460:case 478:case 502:case 509:case 518:return 218;
   case 464:case 807:case 477:case 488:case 496:case 512:return 57;
-  case 456:case 461:case 521:case 522:return 219;
+  case 456:case 461:case 805:case 521:case 522:return 219;
   case 479:return 221;
   case 480:return 249;
   case 481:return 52;

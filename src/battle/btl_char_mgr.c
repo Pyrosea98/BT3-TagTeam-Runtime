@@ -2406,8 +2406,9 @@ void BtlChars_UpdateMain(void) {
            the damaged costume if it does not wear it. For showing that model change in a run without a window.) */
         extern int Port_ThirdDamagedDue(int frame); /* port/src/plat_stub.c: 1 once, when the frame has come */
         extern s32 BtlChar_FrameMod(s32 n);
-        if (BtlChar_GetCount() > 2 && Port_ThirdDamagedDue(BtlChar_FrameMod(0x7FFFFFFF))) {
-            BtlChar_SetHeldFlag(BtlChar_Get(2), 0xAB);
+        extern int Port_DamagedWho(void); /* (BT3_DAMAGED_WHO=<fighter>: another one than the third) */
+        if (BtlChar_GetCount() > Port_DamagedWho() && Port_ThirdDamagedDue(BtlChar_FrameMod(0x7FFFFFFF))) {
+            BtlChar_SetHeldFlag(BtlChar_Get(Port_DamagedWho()), 0xAB);
         }
     }
 #endif

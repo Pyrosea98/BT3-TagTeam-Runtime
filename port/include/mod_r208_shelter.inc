@@ -79,4 +79,6 @@ static int ct_r208_steer(int i,BtlActJChr *c,unsigned *buttons,float *sx,float *
  if((st==SH_CORNER||st==SH_BREAK)&&h<60.0f)*buttons|=0x800u;else if(h>90.0f)*buttons|=0x1000u;
  if(st!=SH_RETURN&&st!=SH_HIDE&&(now+i*5)%18<2)*buttons|=0x2u; /* a dash the way he is going */
  return 1;}
+/* Round 209: another fighter in this place (the Royal Rumble): the plans, the waits and the fear were the fallen one's. */
+void Port_CpuFighterReplaced(int i){if(i<0||i>=CT_N)return;ct_tac_reset_one(i);sR127Wait[i]=0;sR208[i].st.state=sR208[i].st.since=sR208[i].st.seen=sR208[i].st.finish=sR208[i].st.rest=0;}
 static void ct_r208_report(void){int i;for(i=0;i<CT_N;i++)if(sR208[i].runs)fprintf(stderr,"bt3: cpu shelter: actor%d: %d times, %d s, the form back %d times\n",i,sR208[i].runs,sR208[i].ticks/30,sR208[i].back);memset(sR208,0,sizeof(sR208));}

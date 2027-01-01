@@ -22,6 +22,10 @@ static void rr_row(int actor){MsPick p;int c=-1,k=0,n=sRrTab.fallen; /* (as he c
 int Port_RumbleFirst(int actor,int before){if(actor<0||actor>=16||!Port_RumbleOn())return 0;
  if(before<=0&&sRrTab.down[actor])return 0;
  sRrTab.down[actor]=1;return 1;}
+/* Round 209: 1, once, when the entrant announced for `actor` is the one who stands there now. */
+static int sRrFresh[16];
+int Port_RumbleFresh(int actor,int chara){if(actor<0||actor>=16||!sRrFresh[actor])return 0;if(!Port_RumbleOn()){sRrFresh[actor]=0;return 0;}
+ if(chara!=sRrFresh[actor]-1)return 0;sRrFresh[actor]=0;return 1;}
 /* Actor `actor` has fallen (btl_char_member.c), `by` put him out (-1: nobody knows). */
 void Port_RumbleFall(int actor,int by){extern int BtlChar_GetCount(void),BtlChar_IsDead(void*);extern void *BtlChar_Get(int);int i,left=-1,all;
  if(!Port_RumbleOn()||sRrTab.done||actor<0||actor>=16)return;
@@ -39,7 +43,7 @@ int Port_RumbleRow(int place,int *chara,int *costume,int *kos,int *pad){int n=sR
 /* The next one in for actor `actor` (btl_char_member.c). Players do not come back: their fight ends with them. */
 int Port_RumbleNext(int actor,int *chara,int *costume){extern const char *Port_CharaName(int);extern void Port_UiNotice(const char*);MsPick p;char line[160];const char *n;
  if(!Port_RumbleOn()||sRr.next>=sRr.count||(Port_ModSelectPlan(&p,actor)&&p.pad>=0))return 0;
- *chara=sRr.chara[sRr.next];*costume=sRr.costume[sRr.next];sRr.next++;sRr.entered++;if(actor>=0&&actor<16){sRrTab.who[actor]=*chara+1;sRrTab.dress[actor]=*costume;}
+ *chara=sRr.chara[sRr.next];*costume=sRr.costume[sRr.next];sRr.next++;sRr.entered++;if(actor>=0&&actor<16){sRrTab.who[actor]=*chara+1;sRrTab.dress[actor]=*costume;sRrFresh[actor]=*chara+1;}
  n=Port_CharaName(*chara);
  snprintf(line,sizeof(line),Port_Setting("mod_language",1)==1?"¡Entra %s!  (%d de %d)":"%s comes in!  (%d of %d)",n&&n[0]?n:"?",sRr.entered,sMsPlan.total+sRr.count);
  Port_UiNotice(line);

@@ -1,4 +1,4 @@
-"""Rounds 133 and 210: L3 in a fight nobody plays: spectator camera -> first team -> wide -> one fighter -> again; L1 and R1.
+"""Rounds 133, 209 and 210: L3 in a fight nobody plays: spectator camera -> first team -> wide -> one fighter -> again; L1 and R1.
 Compiles Port_UpdateComView as it is in btl_char_flag_opp.c against small stand-ins."""
 import pathlib, re, subprocess, sys, tempfile
 
@@ -18,9 +18,10 @@ static int Port_TargetHuman(int k) { return k == human; }
 static int Port_NetActive(void) { return 0; }
 static int BattleReplay_IsActive(void) { return 0; }
 static int BtlSeq_GetState(void) { return 3; }
-static int Port_Setting(const char *k, int d) { (void)d; return !strcmp(k, "spectator_view_test") ? 0 : strcmp(k, "spectator_camera") ? cycle : spect; }
+static int Port_Setting(const char *k, int d) { (void)d; return !strcmp(k, "spectator_view_test") || !strcmp(k, "spectator_step_test") ? 0 : strcmp(k, "spectator_camera") ? cycle : spect; }
 int Port_RumbleWho(int c, int *d) { *d = 0; return c; }
-static int Port_Team(int c) { return c == 0 || c == 2 ? 0 : 1; }
+static int solo;
+static int Port_Team(int c) { return solo ? c : c == 0 || c == 2 ? 0 : 1; }
 void Port_UiNotice(const char *s) { (void)s; } const char *Port_CharaName(int c) { (void)c; return "x"; }
 void BtlNotice_Join(char *o, s32 n, const char *a, const char *b) { snprintf(o, n, "%s%s", a, b ? b : ""); }
 static int BtlChar_Get(int c) { return c; }
@@ -36,8 +37,10 @@ int main(void) {
     assert(idle() == -1 && !Port_ComViewWide());
     assert(hit() == 0 && !Port_ComViewWide() && hit() == -1 && Port_ComViewWide() && hit() == 0 && hit() == -1 && !Port_ComViewWide());
     puts("PASS 210 L3 goes round the four views");
-    assert(hit() == 0 && key(0x800) == 2 && key(0x800) == 0 && key(0x400) == 2);            /* the first team: 0 and 2 */
-    dead[2] = 1; for (i = 0; i < 44; i++) assert(idle() == 2); assert(idle() == 0);           /* a second and a half, then his mate */
+    assert(hit() == 0 && sComMode == 1 && key(0x800) == 1 && sComMode == 3 && key(4) == 2 && key(0x800) == 3 && key(0x800) == 0 && key(0x400) == 3); /* 209: everybody, not his team alone */
+    assert(hit() == -1 && hit() == 0 && sComMode == 1);                                       /* back in the first team: 0 and 2 */
+    dead[0] = 1; for (i = 0; i < 44; i++) assert(idle() == 0); assert(idle() == 2); dead[0] = 0; /* a second and a half, then his mate */
+    dead[2] = 1; for (i = 0; i < 44; i++) assert(idle() == 2); assert(idle() == 0);
     dead[0] = 1; for (i = 0; i < 45; i++) idle(); assert(Port_ComViewChosen() == -1 && sComMode == 0); /* nobody left: the director */
     dead[0] = dead[2] = 0; assert(key(0x800) == 0 && sComMode == 3 && key(0x800) == 1 && key(0x400) == 0 && key(0x400) == 3);
     dead[0] = 1; assert(key(0x800) == 1); dead[1] = 1; for (i = 0; i < 20; i++) assert(idle() == 1);
@@ -46,7 +49,11 @@ int main(void) {
     memset(dead, 0, sizeof dead); sComView = -1; sComMode = 0; spect = 0;
     assert(hit() == 0 && sComMode == 1 && hit() == 1 && sComMode == 3 && hit() == 0);
     puts("PASS 210 L3 without the spectator camera");
-    spect = 1; human = 0; assert(hit() == -1); human = -1; cycle = 0; assert(hit() == -1);
+    spect = 1; solo = 1; sComView = -1; sComMode = 0;
+    assert(hit() == -1 && sComMode == 2 && hit() == 0 && sComMode == 3 && hit() == -1 && sComMode == 0 && key(0x400) == 3);
+    solo = 0; sComView = -1; sComMode = 0;
+    puts("PASS 209 no team view where everybody is alone");
+    human = 0; assert(hit() == -1); human = -1; cycle = 0; assert(hit() == -1);
     puts("PASS 133 L3 stays out of a player's fight");
     return 0;
 }

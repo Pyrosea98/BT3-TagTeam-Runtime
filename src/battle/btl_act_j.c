@@ -504,10 +504,11 @@ s32 BtlAct_CheckTransformInput(BtlActJChr *chr) {
 /* Fills the form-change request for transformation `index` and queues its action (0xEC..0xF0 by sequence). */
 s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
 #ifdef PORT
-    {extern int Port_FormPresentationOwner(void);int owner=Port_FormPresentationOwner();if(owner>=0&&owner!=chr->player)return 0;}
-    {extern s32 Port_ChangeSceneBusy(s32);if(Port_ChangeSceneBusy(chr->player))return 0;} /* round 193 */
-    {extern int Port_QuickTransformRunning(int);if(Port_QuickTransformRunning(chr->player))return 0;} /* round 31c */
-    {extern int Port_DummyActor(int);if(Port_DummyActor(chr->player))return 0;} /* round 199 */
+    extern int Port_TransformRefused(int,int,int); /* round 209: always 0; says why */
+    {extern int Port_FormPresentationOwner(void);int owner=Port_FormPresentationOwner();if(owner>=0&&owner!=chr->player)return Port_TransformRefused(chr->player,index,1);}
+    {extern s32 Port_ChangeSceneBusy(s32);if(Port_ChangeSceneBusy(chr->player))return Port_TransformRefused(chr->player,index,2);} /* round 193 */
+    {extern int Port_QuickTransformRunning(int);if(Port_QuickTransformRunning(chr->player))return Port_TransformRefused(chr->player,index,3);} /* round 31c */
+    {extern int Port_DummyActor(int);if(Port_DummyActor(chr->player))return Port_TransformRefused(chr->player,index,4);} /* round 199 */
 #endif
     s32 chara = BtlParam_GetSlotId(chr, index);
     s32 cost = BtlParam_GetSlotCost(chr, index);
@@ -519,15 +520,15 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
 #ifdef PORT
     chara = Port_Beta8FormSlotTargetForCostume(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, (int)index, chara);
     if (!Port_IsFormAllowed(BtlMember_GetActive(chr)->chara, BtlMember_GetActive(chr)->costume, chara)) {
-        return 0;
+        return Port_TransformRefused(chr->player,index,5);
     }
-    if (Port_FormLocked(chr->player, chara) == 1) return 0; /* round 170 */
-    {extern int Port_PairBusy(int) __attribute__((weak));if(Port_PairBusy&&Port_PairBusy(chr->player))return 0;} /* round 191 */
-    {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,1))return 0;} /* round 27 */
+    if (Port_FormLocked(chr->player, chara) == 1) return Port_TransformRefused(chr->player,index,6); /* round 170 */
+    {extern int Port_PairBusy(int) __attribute__((weak));if(Port_PairBusy&&Port_PairBusy(chr->player))return Port_TransformRefused(chr->player,index,7);} /* round 191 */
+    {extern int Port_R27GroupFusion(int,int,int,int);if(!Port_R27GroupFusion(chr->player,BtlMember_GetActive(chr)->chara,chara,1))return Port_TransformRefused(chr->player,index,8);} /* round 27 */
 #endif
     #ifdef PORT
-    if(!Port_ExhaustionCollapseQueued(chr,index)&&Port_IrreversibleFormDrop(chr,chara))return 0;
-    cost=eg_queue(chr,chara,cost);if(cost<0)return 0;
+    if(!Port_ExhaustionCollapseQueued(chr,index)&&Port_IrreversibleFormDrop(chr,chara))return Port_TransformRefused(chr->player,index,9);
+    cost=eg_queue(chr,chara,cost);if(cost<0)return Port_TransformRefused(chr->player,index,10);
     #endif
     chr->form.index = index;
     chr->form.chara = chara;

@@ -1461,10 +1461,8 @@ void Port_BodyChangeSwapState(int a, int b) {
     battle_log("BODY-STATE actor=%d <-> actor=%d", a, b);
 }
 
-void Port_FormExhaustionReset(void) {
-    int i;
-    memset(sExhaustionCharaCooldown, 0, sizeof(sExhaustionCharaCooldown)); memset(sExhLockAny, 0, sizeof(sExhLockAny)); memset(sR170, 0, sizeof(sR170)); /* round 170 */
-    for (i = 0; i < EXH_N; i++) {
+static void exh_reset_one(int i) {
+    {
         sExhaustionCollapsedInThisKnockdown[i] = 0;
         sExhaustionRollCooldown[i] = 0;
         sExhaustionPendingSlot[i] = 0;
@@ -1540,6 +1538,21 @@ void Port_FormExhaustionReset(void) {
         sR6LastChara[i] = -1;
         sTapSealFrame[i] = 0;
     }
+}
+/* Round 209: another fighter stands where a fallen one stood (the Royal Rumble's next entrant): nothing of the one before
+   is his: neither his wear and locked forms, nor what he had adapted to, copied or taken. */
+static void exh_fresh(int i) {
+    extern void Port_CpuFighterReplaced(int) __attribute__((weak));
+    if (r170_lock(1) != sExhaustionCharaCooldown[0]) { memset(sExhaustionCharaCooldown[i], 0, sizeof(sExhaustionCharaCooldown[i])); sExhLockAny[i] = 0; }
+    memset(&sR170[i], 0, sizeof(sR170[i]));
+    exh_reset_one(i);
+    if (Port_CpuFighterReplaced) Port_CpuFighterReplaced(i);
+    fprintf(stderr, "bt3: fresh fighter: actor%d starts with nothing of the one before\n", i);
+}
+void Port_FormExhaustionReset(void) {
+    int i;
+    memset(sExhaustionCharaCooldown, 0, sizeof(sExhaustionCharaCooldown)); memset(sExhLockAny, 0, sizeof(sExhLockAny)); memset(sR170, 0, sizeof(sR170)); /* round 170 */
+    for (i = 0; i < EXH_N; i++) exh_reset_one(i);
     sBattleLogStarted = 0;
     sBattleLogFrame = 0;
     memset(sStallAt, 0, sizeof(sStallAt)); memset(sStallInit, 0, sizeof(sStallInit)); memset(sStallFired, 0, sizeof(sStallFired)); memset(sStallBanN, 0, sizeof(sStallBanN));
@@ -2627,6 +2640,14 @@ int Port_R111LastHitBy(int victim, int now) {
     if (victim < 0 || victim >= EXH_N || sR111HitBy[victim] < 0) return -2;
     return (now - sR111HitAt[victim] >= 0 && now - sR111HitAt[victim] <= 2) ? sR111HitBy[victim] : -2;
 }
+/* Round 209: a change of form that was asked for and refused (btl_act_j.c): says which check did it. */
+int Port_TransformRefused(int actor, int slot, int why) {
+    static int said[EXH_N], last[EXH_N];
+    if (actor < 0 || actor >= EXH_N) return 0;
+    if (last[actor] != why * 8 + slot) { last[actor] = why * 8 + slot; said[actor] = 0; }
+    if (said[actor]++ < 3) fprintf(stderr, "bt3: transform refused: actor%d slot%d check%d\n", actor, slot, why);
+    return 0;
+}
 /* (the tests, BT3_DMG_LOG=1): every blow, who takes it and what both are at */
 void Port_DamageLog(int actor, int owner, int asked, int before, int after, int flags) {
     static int on = -1; extern char *getenv(const char *); BtlActJChr *c;
@@ -3272,6 +3293,7 @@ void Port_FormExhaustionTick(void) {
             }
         }
         if (g->health <= 0) continue;
+        { extern int Port_RumbleFresh(int, int) __attribute__((weak)); if (Port_RumbleFresh && Port_RumbleFresh(i, m->chara)) exh_fresh(i); } /* round 209 */
         {   /* Round 177 (the tests, BT3_ULT_EVERY=<frames>): fighter 0 uses its ultimate that often, for the beams' times */
             static int every = -1; extern char *getenv(const char *); extern int atoi(const char *);
             if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
@@ -3408,7 +3430,7 @@ void Port_FormExhaustionTick(void) {
                                norm == 246 || cid == 329 || cid == 344 || cid == 349 || cid == 358 ||
                                cid == 365 || cid == 366 || cid == 384 || cid == 407 ||
                                cid == 411 || cid == 430 || cid == 534));
-        int is_unique_control = (cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
+        int is_unique_control = (cid == 805 /* round 209 */ || cid == 443 || cid == 406 || cid == 354 || cid == 456 || cid == 461 || cid == 477 || cid == 505 ||
                                  cid == 518 || norm == 205 || norm == 213 || norm == 217 || cid == 378 || cid == 380 ||
                                  cid == 381 || cid == 382 || norm == 242 || cid == 532 || cid == 550 || cid == 556 ||
                                  cid == 558 || cid == 561 || cid == 573 || cid == 574 || cid == 575 || cid == 597 ||
@@ -3464,7 +3486,7 @@ void Port_FormExhaustionTick(void) {
                                    norm == 149 || norm == 222 || norm == 229 || cid == 598 || (!Port_IsBeta25() && cid == 42));
         int is_experienced_kaioken = (cid == 455 || cid == 363 || cid == 364 ||
                                       cid == 557 || cid == 559);
-        int is_full_control = (norm == 21 || cid == 813 /* round 30g: Trunks (U.12) masters his Ultra SSJ */ || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 ||
+        int is_full_control = (norm == 21 || cid == 813 /* round 30g: Trunks (U.12) masters his Ultra SSJ */ || cid == 405 || cid == 406 || cid == 443 || cid == 456 || cid == 461 || cid == 805 ||
                                cid == 477 || cid == 532 || cid == 561 || cid == 354 || cid == 332 || cid == 347 ||
                                cid == 348 || cid == 433 || cid == 127 || cid == 588 ||
                                (cid >= 3 && cid <= 5 && m->costume == 2));
@@ -3535,7 +3557,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 556) ws = 2;
                 else if (cid == 143) ws = 9; /* Baby's golden Great Ape */
                 else if (cid == 115 || cid == 116 || cid == 294) ws = 21;
-                else if (cid == 456 || cid == 461 || cid == 532 || cid == 405) ws = 22;
+                else if (cid == 456 || cid == 461 || cid == 805 || cid == 532 || cid == 405) ws = 22;
                 else if (cid == 505 || cid == 558) ws = 23;
                 else if (cid == 611) ws = 24;
                 else if (cid == 736) ws = 25;
@@ -3839,6 +3861,7 @@ void Port_FormExhaustionTick(void) {
                     /* Gogeta Ultra Ego Instint -> Gogeta Blue (219) o Base (110) */
                     targetDest = (hpPct >= 40) ? 219 : 110;
                 } else if (cid == 456) { targetDest = (hpPct >= 40) ? 454 : 451;
+                } else if (cid == 805) { targetDest = (hpPct >= 40) ? 172 : 110; /* round 209 */
                 } else if (cid == 461) { targetDest = (hpPct >= 40) ? 460 : 457;
                 } else if (cid == 329) { targetDest = (hpPct >= 40) ? 315 : 73;
                 } else if (cid == 496) { targetDest = 495;
@@ -3916,6 +3939,7 @@ void Port_FormExhaustionTick(void) {
                 if (cid == 518) targetDest = (hpPct >= 40) ? 517 : 516; /* Broly U.20 LSSJ -> SSJ o Base */
                 else if (cid == 505) targetDest = 504;                  /* Raditz Potencial Liberado -> Base */
                 else if (cid == 456) targetDest = (hpPct >= 40) ? 454 : 451; /* Goku U.18 Control Total -> SSJ3 o Base */
+                else if (cid == 805) targetDest = (hpPct >= 40) ? 172 : 110; /* round 209: Gogeta (U.18) Control Total -> SSJ3 o Base */
                 else if (cid == 461) targetDest = (hpPct >= 40) ? 460 : 457; /* Vegeta U.18 Control Total -> SSJ3 o Base */
                 else if (cid == 443) targetDest = (hpPct >= 40) ? 442 : 440; /* Gohan Super Definitivo -> SSJ2 o Base */
                 else if (cid == 477) targetDest = (hpPct >= 40) ? 476 : 474; /* Gohan U.20 Definitivo -> SSJ2 o Base */

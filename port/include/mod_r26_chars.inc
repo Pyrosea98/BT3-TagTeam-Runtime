@@ -182,7 +182,7 @@ static const SuperExpCharInfo kR26Chars[R26_LAST_ID - R26_FIRST_ID + 1] = {
     { 802, 86, 2, "Cold = Ginyu (U.8) 6a Forma", "12MM", 280000, 95000, 100000, 7, 806 },
     { 803, 94, 2, "Freezer (U.8) Forma Final", "750M", 190000, 85000, 100000, 6, 728 },
     { 804, 95, 1, "Freezer (U.8) 5a Forma", "1.5MM", 213000, 90000, 100000, 6, 728 },
-    { 0 }, /* 805: free */
+    { 805, 110, 4, "Gogeta (U.18) Control Total", "833B", 1090000, 100000, 100000, 7, 110 }, /* round 209 (by hand): Traje 4 of Gogeta, the two of Universe 18 fused: x1667 of his base, as theirs */
     { 806, 86, 3, "Cold = Ginyu (U.8)", "150M", 160000, 80000, 100000, 6, -1 },
     { 807, 64, 4, "Uub (U.18) Kaioken Trascendido", "200MM", 500000, 100000, 100000, 7, 463 }, /* round 145 (by hand): DB Multiverse, chapter 82 */
     { 808, 58, 3, "Merus (Mortal)", "300.000B", 1100000, 100000, 100000, 7, -1 },

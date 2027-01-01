@@ -1564,6 +1564,12 @@ const char *Port_CharaNameCostume(int chara, int costume) {
     if (chara == 558) return "Android Yamcha (U.9) Potencia Máxima";
     if (chara == 428) return r93_is_hit_anime(chara, costume) ? "Hit (Anime)" : "Hit (Manga)"; /* Round 93 */
     if (chara == 544 && costume == 2) return "Dyspo (Velocidad de la Luz Máxima)"; /* Round 94 */
+    if (costume == 3 && !Port_IsBeta25()) switch (chara) { /* round 209: the fusion of Goku and Vegeta (U.18) */
+    case 110: return "Gogeta (U.18)";
+    case 53: return "Gogeta (U.18) Super Saiyajin";
+    case 249: return "Gogeta (U.18) Super Saiyajin 2";
+    case 172: return "Gogeta (U.18) Super Saiyajin 3";
+    }
     return Port_CharaName(chara);
 }
 int Port_CharaNameString(int chara, unsigned short *out, int cap) {

@@ -453,6 +453,7 @@ int Port_Beta8FileId(int chara, int costume, int damaged, int kind) {
     else if (chara == 736) { chara = 459; costume = 0; } /* round 49g: Vegeta SSJ2 Principe de la Destruccion wears Vegeta (U.18) SSJ2 (459): model, animations and attacks, closest to Vegeta (Fin) */
     else if (chara == 749) { if (kind == 0) return 0x43000000 | (30952 + (damaged ? 6000 : 0)); chara = 38; costume = 1; } /* round 142: his SSJ4 Full Power: the moves of the SSJ4 */
     else if (chara == 807) { if (kind == 0) return 0x43000000 | (30954 + (costume & 3) + (damaged ? 6000 : 0)); chara = 464; } /* round 145: Uub (U.18) Kaioken Trascendido: his own four bodies, the moves of his Maximo Kaioken */
+    else if (chara == 805) { if (kind == 0) return 0x43000000 | (30970 + (damaged ? 6000 : 0)); chara = 172; costume = 0; } /* round 209: Gogeta (U.18) Full Control: his base body with the eyes of the power, the moves of his SSJ3 */
     else if (chara == 759) { if (kind == 0) return 0x43000000 | (R157_FILE_GOTENKS_SSJ2 + (damaged ? 6000 : 0)); chara = 49; costume = 0; } /* round 157: Gotenks (U.16/18) SSJ2 */
     else if (chara == 733) { if (kind == 0) return 0x43000000 | (30950 + (damaged ? 6000 : 0)); chara = 236; costume = 1; } /* round 142: Vegeta (GT) SSJ3: his own body, the moves of his SSJ2 */
     else if (chara == 728) { chara = 91; costume = 0; } /* round 29c: Freezer (U.8) 1a / 3a Forma wear the stock 1a / 3a forms */
@@ -907,6 +908,7 @@ if(Port_IsBeta25()){
  if(r93_is_hit_anime(chara,costume)||r94_is_dyspo_light(chara,costume)||(r90_is_early_cell(chara)&&costume>=4)||r119_is_gohan_af_copy(chara,costume)||r134_is_gt_copy(chara,costume)||r142_is_vgt_copy(chara,costume))costume=r88_stat_costume(chara,costume); /* Round 93: the copy's portrait (round 119: Gohan (AF) 6 / 7) */
  if(chara==807)return (int)(0x43000000u|(30958u+(unsigned)(costume&3))); /* round 145: Uub (U.18) Kaioken Trascendido */
  if(chara==749)return (int)(0x43000000u|30953u);
+ if(chara==805)return (int)(0x43000000u|30971u); /* round 209: Gogeta (U.18) Full Control */
  if(chara==759)return (int)(0x43000000u|30962u); /* round 157: Gotenks (U.16/18) SSJ2 */
  if(chara==733)return (int)(0x43000000u|30951u); /* round 142: Vegeta (GT) SSJ3 */
  /* Round 122: the guests 825..827 have no portrait of their own in their mods; a missing packed portrait made the
@@ -2814,6 +2816,11 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
   int pr=(source==34||source==620)?17:source==17?34:source==159?39:159;unsigned char res=(source==34||source==620||source==17)?SX_R(616):SX_R(618);
   for(j=0;j<3;j++)if(p[0xB4+j]==255){p[0xB4+j]=res;p[0xAE + j]=3;p[0xB1+j]=2;p[0xB7+j]=(unsigned char)pr;p[0xBA+4*j]=(unsigned char)pr;p[0xBA+4*j+1]=p[0xBA+4*j+2]=p[0xBA+4*j+3]=255;break;}
  }
+ if(costume==3&&(source==110||source==53||source==249||source==172)){ /* round 209: Gogeta (U.18): the steps of Goku and Vegeta (U.18), up to Full Control */
+  static const struct {short s;short t[4];unsigned char c[4],d[4],k[4],first;} g[4]={{110,{53,249,172,805},{1,1,1,1},{0,0,0,0},{1,2,3,2},0},{53,{249,172,805,110},{1,1,1,0},{0,0,0,1},{1,2,2,1},0},
+   {249,{172,805,53,110},{1,1,0,0},{0,0,1,1},{2,2,1,1},0},{172,{805,-1,249,110},{1,0,0,0},{0,0,1,1},{2,0,1,1},0}};
+  int i;for(i=0;i<4;i++)if(g[i].s==source){for(j=0;j<4;j++){p[0x98+j]=(unsigned char)(g[i].t[j]==805?r26_token(source,805):g[i].t[j]);p[0x9c+j]=g[i].c[j];p[0xa0+j]=g[i].d[j];p[0xa4+j]=g[i].k[j];p[0xa8+j]=255;}p[0xac]=g[i].first;}
+ }
  mt_patch_forms(source,costume,p);
  sx_patch_param(source,costume,p);
  if(r142_is_vgt_copy(source,costume)){ /* round 142: base > SSJ > SSJ2 > SSJ3 > SSJ4, every step back, no golden Great Ape */
@@ -2959,6 +2966,7 @@ int Port_Beta8FormAllowed(int base,int costume,int target){
  if(b25_is_vegeta_dbs(base)&&costume!=6&&target==425)return 0;
  if(((base>=435&&base<=439)||base==350)&&costume!=1&&target==404)return 0;
  if((base==110||base==53||base==249||base==172)&&costume==3&&target==54)return 0;
+ if(target==805)return costume==3&&(base==110||base==53||base==249||base==172); /* round 209: only the fusion of the two of Universe 18 */
  if((base==122||base==240||base==236||base==38)&&costume==2&&target==38)return 0;
  if((base==359||base==360)&&(costume==0||costume==2)&&target==417)return 0;
 if(base==359&&costume>=2&&(target==360||target==417))return 0;
@@ -3166,7 +3174,7 @@ if(c==390)return slot>=0&&slot<7;
 if(c==359)return slot>=0&&slot<4;
 if(c==426||c==355||c==357)return slot>=0&&slot<6;
 if(r88_costume_count(c)>0)return slot>=0&&slot<r88_costume_count(c); /* Round 93: before the Super Expansion table (Dyspo) */
-{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<5)return 1;if(c==170&&slot>=0&&slot<2)return 1;if(c>=620&&c<=623&&slot>=0&&slot<2)return 1;if((c==17||c==18||c==19)&&slot>=4&&slot<=6)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
+{const MultiverseCharInfo *mt=mt_find(c);if(mt!=NULL)return slot>=0&&slot<mt->costumes;}{const SuperExpCharInfo *sx=sx_find(c);if(c==805)return slot==3;if(sx!=NULL)return slot>=0&&slot<sx->costumes;}if((c==445||c==446)&&slot>=0&&slot<7)return 1;if(c==444&&slot>=0&&slot<5)return 1;if(c==170&&slot>=0&&slot<2)return 1;if(c>=620&&c<=623&&slot>=0&&slot<2)return 1;if((c==17||c==18||c==19)&&slot>=4&&slot<=6)return 1;if(c==112&&slot>=0&&slot<4)return 1;if(c>=440&&c<=443&&slot>=0&&slot<3)return 1;if((c==66||c==67)&&slot>=0&&slot<4)return 1;
 if(c==71&&slot>=0&&slot<5)return 1;
 if(c==128&&slot>=0&&slot<3)return 1;
 if((c==122||c==240||c==236||c==38)&&slot>=0&&slot<3)return 1;if((c==81||c==243)&&slot>=0&&slot<4)return 1;if((c==74||c==193)&&slot>=0&&slot<3)return 1;if((c==110||c==53||c==249||c==172)&&slot>=0&&slot<4)return 1;if(((c>=435&&c<=439)||c==350||c==404)&&slot>=0&&slot<2)return 1;if((c==191||c==351||c==352||c==367||c==368||c==369||c==370||c==400||c==371||c==372)&&slot>=0&&slot<2)return 1;if(b25_is_goku_dbs(c)&&slot>=0&&slot<8)return 1;if(b25_is_vegeta_dbs(c)&&slot>=0&&slot<7)return 1;if((c==1||c==73||c==314||c==315||c==199||c==329)&&slot>=0&&slot<5)return 1;
@@ -3209,6 +3217,7 @@ const char *Port_Beta8CostumeLabel(int chara,int costume,int es){
    else snprintf(b,sizeof b,es?"Estado Kaioken hasta x%d":"Kaioken State up to x%d",kk);return b;}
  } /* round 30f */
  if(gogeta)return "Fusion: Gogeta";
+ if(costume==3&&(chara==110||chara==53||chara==249||chara==172||chara==805))return es?"Goku y Vegeta del Universo 18 - Hasta Control Total":"Goku and Vegeta of Universe 18 - Up to Full Control"; /* round 209 */
  if(chara==34&&costume==4)return es?"Vegeta After - SSJ con Kaioken x20, Principe de la Destruccion":"Vegeta After - SSJ with Kaioken x20, Prince of Destruction";
  if(chara==524&&costume==2)return "Ginyu"; /* round 27: Tagoma Traje 3 */
  if(chara==524&&costume==3)return "Ginyu 90.000";

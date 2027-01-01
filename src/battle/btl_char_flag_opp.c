@@ -375,8 +375,9 @@ extern s32 BattleSide_GetPad(s32 side); /* battle_load.c */
 static s32 Port_WatchOk(s32 p, s32 k) {
     return k != p && (u32)k < (u32)BtlChar_GetCount() && !BtlChar_IsDead(BtlChar_Get(k));
 }
-/* The next one to watch after `cur` (-1: from the start): p's team in roster order, then everyone else. */
-static s32 Port_WatchNext(s32 p, s32 cur) {
+/* The next one to watch after `cur` (-1: from the start), or the one before (dir -1): p's team in roster order, then
+   everyone else. */
+static s32 Port_WatchStep(s32 p, s32 cur, s32 dir) {
     s32 count = BtlChar_GetCount(), order[PORT_FIGHTERS], n = 0, k, at = -1;
 
     for (k = 0; k < count && n < PORT_FIGHTERS; k++) {
@@ -395,13 +396,14 @@ static s32 Port_WatchNext(s32 p, s32 cur) {
         }
     }
     for (k = 1; k <= n; k++) {
-        s32 c = order[(at + k + n) % n];
+        s32 c = order[((at < 0 && dir < 0 ? 0 : at) + dir * k + 2 * n) % n];
         if (Port_WatchOk(p, c)) {
             return c;
         }
     }
     return -1;
 }
+static s32 Port_WatchNext(s32 p, s32 cur) { return Port_WatchStep(p, cur, 1); }
 extern void Port_SpectateLog(int p, int fighter, int why); /* port/src/plat_stub.c: BT3_SPECTATE_LOG */
 extern int Port_NetActive(void),BattleReplay_IsActive(void),BtlSeq_GetState(void),Port_Setting(const char*,int);
 extern Pad *Port_Pad(s32);
@@ -421,7 +423,8 @@ int Port_TakeoverHud(int who){int p;if(Port_NetActive()||BattleReplay_IsActive()
 }
 /* COM vs COM (nobody in the fight is a player's): L3 on any pad goes round the views: the spectator camera, the first
    team (the favourite, in a free-for-all), everybody in one wide shot, and one fighter; L1 and R1 go to the fighter
-   before or after (round 210). A watched fighter that goes down passes the view on after a second and a half.
+   before or after, and R3 after, whatever his team and from any view (round 209; the first team is no view of its own
+   when it is one fighter: the Royal Rumble and the free-for-all). A watched fighter that goes down passes the view on after a second and a half.
    Not online or in a replay.
    Round 133: with the spectator camera on, the tour starts from it and comes back to it after the last fighter;
    while a fighter is chosen (Port_ComViewChosen) the spectator camera stands aside. */
@@ -434,7 +437,7 @@ static void Port_UpdateComView(void) {
     extern u32 Port_PadPressed(s32 pad);
     extern void Port_UiNotice(const char *);
     extern const char *Port_CharaName(int);
-    s32 count = BtlChar_GetCount(), k, pad, pressed = 0, step = 0, tour, from, was = sComMode;
+    s32 count = BtlChar_GetCount(), k, pad, pressed = 0, step = 0, tour, from, was = sComMode, mates = 0;
 
     for (k = 0; k < count && k < PORT_FIGHTERS; k++) {
         if (Port_TargetHuman(k)) {
@@ -454,17 +457,23 @@ static void Port_UpdateComView(void) {
         if (Port_PadPressed(pad) & 0x0C00) { /* (L1 0x0400, R1 0x0800) */
             step = Port_PadPressed(pad) & 0x0800 ? 1 : -1;
         }
+        if (Port_PadPressed(pad) & 0x0004) step = 1; /* (R3) */
     }
     {   /* (the tests: spectator_view_test, ticks between one press and the next) */
         static s32 tick;
         s32 every = Port_Setting("spectator_view_test", 0);
         if (every > 0 && ++tick % every == 0) pressed = 1;
+        every = Port_Setting("spectator_step_test", 0); /* (the same with R1, or L1 when it is under 0) */
+        if (every != 0 && ++tick % (every < 0 ? -every : every) == 0) step = every < 0 ? -1 : 1;
     }
     tour = Port_Setting("spectator_camera", 1) != 0;
     from = sComView;
+    for (k = 0; k < count; k++) if (Port_Team(k) == Port_Team(0)) mates++;
     if (pressed) {
         sComWait = 0;
+        step = 0;
         sComMode = tour ? (sComMode + 1) % 4 : sComMode == 1 ? 3 : 1;
+        if (sComMode == 1 && mates < 2) sComMode = tour ? 2 : 3;
         if (sComMode == 0 || sComMode == 2) {
             sComView = -1;
         } else if (sComMode == 1) {
@@ -475,7 +484,7 @@ static void Port_UpdateComView(void) {
             step = 1;
         }
     } else if (step) {
-        if (sComMode != 1) sComMode = 3;
+        sComMode = 3;
     } else if (sComView >= 0 && BtlChar_IsDead(BtlChar_Get(sComView))) {
         if (++sComWait < 45) return;
         step = 1;
@@ -549,7 +558,10 @@ static void Port_UpdateSpectate(void) {
              {extern void BtlInput_Init(void*),BtlAct_ClearQueue(void*);BtlInput_Init(BtlChar_Get(t));BtlAct_ClearQueue(BtlChar_Get(t));}
              Port_SpectateLog(p,t,3);continue;
             }
-            if ((u32)pad < 4 && (Port_PadPressed(pad) & 0x0004)) { /* (R3 in the pad's own button bits: sys/pad.h, gs_input.c B_R3) */
+            if ((u32)pad < 4 && (Port_PadPressed(pad) & 0x0C00)) { /* (round 209: R1 the next, L1 the one before) */
+                sPortWatch[p] = Port_WatchStep(p, sPortWatch[p], Port_PadPressed(pad) & 0x0800 ? 1 : -1);
+                Port_SpectateLog(p, sPortWatch[p], 2);
+            } else if ((u32)pad < 4 && (Port_PadPressed(pad) & 0x0004)) { /* (R3 in the pad's own button bits: sys/pad.h, gs_input.c B_R3) */
                 sPortWatch[p] = Port_WatchNext(p, sPortWatch[p]);
                 Port_SpectateLog(p, sPortWatch[p], 2);
             }
