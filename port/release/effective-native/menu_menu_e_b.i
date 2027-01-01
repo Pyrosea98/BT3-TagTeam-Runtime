@@ -6551,7 +6551,14 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      int count=1,c=sg_costume(&v,v.roster[v.cursor],pressed&0x00000200?1:-1);
      if(count>0&&Port_ModSelectCostumeOk(v.roster[v.cursor],c))v.costume=c;
     }
-    if(pressed&0x00001000){if(v.slot>0){v.slot--;v.pick[v.slot].chara=-1;}else {if(v.mode==4||Port_ScenarioActive()){quitting=1;goto ms_end_frame;}v.phase=0;v.cursor=0;}}
+    if(pressed&0x00001000){if(v.slot>0){
+      v.slot--;v.pick[v.slot].chara=-1;
+      /* Back from the saga picker already undid a choice. Resume the
+         existing grid directly, without confirming the saga again. */
+      if(v.sagaMenu && v.mode!=4 && !Port_ScenarioActive() && !Port_CoopActive()){
+       v.sagaMenu=0;v.sagaFocus=v.saga;v.error=0;
+      }
+     }else {if(v.mode==4||Port_ScenarioActive()){quitting=1;goto ms_end_frame;}v.phase=0;v.cursor=0;}}
     else if(v.mode==4&&v.slot>=1&&(pressed&0x00000008)){v.total=v.slot;v.a=v.slot;ms_review(&v);}
     else if(pressed&0x00008000){if(ms_fill(&v))ms_review(&v);else v.error=1;}
     else if(pressed&0x00004000){

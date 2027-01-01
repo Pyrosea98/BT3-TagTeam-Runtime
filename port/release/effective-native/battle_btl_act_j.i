@@ -9560,7 +9560,10 @@ void Port_FormExhaustionTick(void) {
             if (!noReturn && step > 0) {
                 sDrainFrame[i]++;
                 if ((sDrainFrame[i] % period) == 0) {
-                    if (ki > 0) {
+                    /* Full Power Roshi outfit 2: keep a full gauge usable for
+                       the full-cost ultimate during Sparking. Never refill. */
+                    if (ki > 0 && !(cid==191 && m->costume==1 && ki==ct_read(g,16) &&
+                        BtlChar_TestFlag(chr,6) && BtlSuper_GetKiCost(chr,4)==ki)) {
                         ki -= step;
                         if (ki < 0) ki = 0;
                         *(int*)((unsigned char*)g + 12) = ki;
@@ -11142,6 +11145,7 @@ static void prepare17(int i,BtlActJChr*c,int role){
  float phase=sweep17[i]+(sweep?.34f:-.2f);
  sweep17[i]=phase<0?0:phase>1?1:phase;
 }
+static unsigned char signPaid[12];
 void UiTick17(int i){
  BtlActJChr*c=BtlChar_Get(i);
  if(!c){uiModel17[i]=0;UiClear17(i);return;}
@@ -11151,7 +11155,7 @@ void UiTick17(int i){
  if(!BtlChar_FrameMod(0x7fffffff)||uiForm[i]!=id){
   pass52[i].dir=0;wave56[i].owner=0;
   retreat33[i]=0;clip31[i]=age31[i]=0;longSweep17[i]=0;air21[i]=(Air21){0};reset18(i);reachLeg17[i]=0;cue17[i]=hold17[i]=0;waist17[i]=high17[i]=brace17[i]=sweep17[i]=0;lane17[i]=(Lane17){0};lift17[i]=0;meleeTick17[i]=~0u;travel17[i].n=0;style17[i]=0;__builtin_memset(cycle17[i],0,sizeof cycle17[i]);neck17[i]=back17[i]=duck17[i]=0;
-  calm17[i]=bend17[i]=hips17[i]=lag17[i]=0;uiAge[i]=0;uiPause[i]=0;uiForm[i]=id;uiState[i]=(UiState){0};uiPending[i]=uiDir[i]=0;
+  calm17[i]=bend17[i]=hips17[i]=lag17[i]=0;uiAge[i]=0;uiPause[i]=0;signPaid[i]=0;uiForm[i]=id;uiState[i]=(UiState){0};uiPending[i]=uiDir[i]=0;
   __builtin_memset(uiTrack[i],0,sizeof uiTrack[i]);
   if(BtlChar_FrameMod(0x7fffffff))uiLog17(i,-1,-1,0,0,0);
  }
@@ -11171,7 +11175,24 @@ void UiTick17(int i){
  BtlActJGauge*g=BtlMember_GetActiveGauge(c);
  if(!g||g->health<=0)return;
  if(BtlAct_GetCurrent(c)>=0xEC&&BtlAct_GetCurrent(c)<=0xF2)return;
- if(!BtlChar_TestFlag(c,0xBE)&&ct_read(g,12)<=0&&BtlSeq_GetState()==3)uiPending[i]=1;
+ /* A full-cost Sign special can leave zero Ki until manual charging.
+    Track that payment per actor until Ki returns. No refund or dodge
+    at zero, and never cancel an exhaustion event from a real dodge. */
+ if(id!=422 || ct_read(g,12)!=0 || uiPending[i] || BtlChar_TestFlag(c,0xBE) || BtlSeq_GetState()!=3)
+  signPaid[i]=0;
+ if(!BtlChar_TestFlag(c,0xBE)&&ct_read(g,12)<=0&&BtlSeq_GetState()==3){
+  if(id==422 && !uiPending[i] && !signPaid[i] && ct_read(g,12)==0){
+   int action=BtlAct_GetCurrent(c);
+   for(int slot=2;slot<=4;slot++){
+    if(action==BtlAct_GetTechniqueAction(c,slot) &&
+       BtlSuper_GetKiCost(c,slot)==ct_read(g,16)){
+     signPaid[i]=1;
+     break;
+    }
+   }
+  }
+  if(!signPaid[i])uiPending[i]=1;
+ }
  if(!uiPending[i]||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i))return;
  extern int Port_FormPresentationOwner(void);
  if(Port_FormPresentationOwner()>=0)return;

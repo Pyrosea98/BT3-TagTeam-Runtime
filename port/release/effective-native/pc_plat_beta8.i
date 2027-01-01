@@ -6150,6 +6150,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  }
 
  unsigned char*p=(unsigned char*)param;int j;if(!p)return;Port_Beta8PatchFormParam(source,param);
+ if(source==66&&costume==1)for(j=0;j<4;j++)if(p[0x98+j]==67)p[0x98+j]=191;
  if(source==285||source==255){
   for(j=0;j<4;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;p[0xa8+j]=255;}
   p[0xac]=255;
@@ -6854,6 +6855,12 @@ int *Port_Beta8MultiverseGaugeRows(int *rows,int count){
 }
 
 int Port_Beta8CostumeSelectable(int c,int slot){
+ /* These secondary model slots are different fighters. Keep both
+    original with/without-Ozaru options for the illusion Saiyans. */
+ if(!Port_IsBeta25()){
+  if(c==323||c==324)return slot==0||slot==1;
+  if(c==525||c==526||c==600||c==601)return slot==0;
+ }
  if(c==194)return slot==0||(slot==1&&afReady(194));
  if(afNew(c))return afReady(c)&&(slot==0||(c==657&&slot==1&&afReady(194)));
 

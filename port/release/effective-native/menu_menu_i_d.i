@@ -2766,7 +2766,6 @@ s32 Tour_Main(void) {
                     s32 k,t;
                     for(k=0;k<((TourProgress * __ptr32 __uptr )gProgress)->t.entryNum;k++){
                         TourEntrant * __ptr32 __uptr e=&((TourProgress * __ptr32 __uptr )gProgress)->t.entrant[k];
-                        if(k==0 && Grand_Count()==5){e->chara=224;e->costume=0;}
                         if(!Port_TagTourDraftMember(k,e->chara,e->costume,(e->flags&0x20)?e->item:0))break;
                     }
                     if(k!=((TourProgress * __ptr32 __uptr )gProgress)->t.entryNum||!Port_TagTourCommit()){Port_ModMenuReturnFromTournament();Port_TagTourCancel();gProgress->mode=4;result=0;done=1;break;}

@@ -3078,6 +3078,22 @@ s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {return D
 
 s32 BtlSuper_GetKiCost(BtlTechBChr *chr, s32 slot) {
     s32 ki = STC_super(chr)->ki[slot - 2];
+    /* DBS Broly second outfit: passive drain can take two ki before input
+       is checked. Spend the remaining gauge only for a full-cost Blast 2. */
+    if (ki == 100000 && (slot == 2 || slot == 3) && !BtlMember_HasAbility(chr, 0x2B)) {
+        BtlTechBMember *m = BtlMember_GetActive(chr);
+        if (m && m->costume == 1 && (m->chara == 381 || m->chara == 382)) {
+            BtlTechBGauge *g = BtlMember_GetActiveGauge(chr);
+            if (g) {
+                s32 current, maximum;
+                memcpy(&current, (unsigned char *)g + 0x0C, sizeof(current));
+                memcpy(&maximum, (unsigned char *)g + 0x10, sizeof(maximum));
+                if (maximum == ki && current >= maximum - 2 && current < maximum)
+                    return current;
+            }
+        }
+    }
+
 
     if (BtlMember_HasAbility(chr, 0x2B)) {
         ki /= 2;
