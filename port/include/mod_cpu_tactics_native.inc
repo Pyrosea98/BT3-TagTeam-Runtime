@@ -32,6 +32,7 @@ typedef struct CpuTacticsState {int age,nextEval,nextTransform,lastHp,chara;int 
 static CpuTacticsState sCpuTactics[CT_N];
 static unsigned sCpuPolicyLogged;
 static int sCpuLastFuseRes[CT_N],sCpuLastFuseAge[CT_N]; /* last fusion result + 1 (0: none), and when */
+static int sFar211[CT_N],sFuse211[CT_N]; /* round 211: a rival ten times stronger; when it may be helped to fuse again */
 static int sCpuFusionEval[CT_N],sCpuFusionChoice[CT_N];
 static int sCpuFuryTicks[CT_N],sCpuPrideTicks[CT_N],sCpuLastHp[CT_N];
 static int sBt4FatigueTicks[CT_N],sBt4BlastCooldown[CT_N],sBt4EvadeSince[CT_N],sBt4EvadeHp[CT_N];
@@ -109,7 +110,7 @@ static int ct_is_bonded(int fa, int fb) {
 static int ct_is_proud(int f) { return (f==2||f==3||f==6||f==7||f==15||f==201||f==241||f==245||f==254||f==256||f==259); }
 int Port_CpuPrideActive(int who) { return who>=0 && who<CT_N && sCpuPrideTicks[who]>0; }
 static int ct_read(const void *p,int o){return *(const int*)((const unsigned char*)p+o);}
-static void ct_tac_reset_one(int i){sCpuGrabCooldown[i]=sCpuLastFuseRes[i]=sCpuLastFuseAge[i]=0;sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuTactics[i].failDest=sCpuTactics[i].failFrom=-1;sCpuTactics[i].failCount=0;sCpuTactics[i].staminaHold=0;sCpuTactics[i].stepDowns=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}
+static void ct_tac_reset_one(int i){sFar211[i]=sFuse211[i]=0;sCpuGrabCooldown[i]=sCpuLastFuseRes[i]=sCpuLastFuseAge[i]=0;sCpuTactics[i].age=sCpuTactics[i].nextEval=sCpuTactics[i].nextTransform=sCpuTactics[i].lastHp=0;sCpuTactics[i].chara=-1;sCpuTactics[i].target=-1;sCpuTactics[i].formAge=0;sCpuTactics[i].formChara=-1;sCpuTactics[i].lastBaseSlot=0;sCpuTactics[i].reverts=0;sCpuTactics[i].triedSlot=0;sCpuTactics[i].failDest=sCpuTactics[i].failFrom=-1;sCpuTactics[i].failCount=0;sCpuTactics[i].staminaHold=0;sCpuTactics[i].stepDowns=0;sCpuFusionEval[i]=sCpuFusionChoice[i]=sCpuChain[i]=0;sCpuFuryTicks[i]=sCpuPrideTicks[i]=sCpuLastHp[i]=sBt4FatigueTicks[i]=sBt4BlastCooldown[i]=sBt4EvadeSince[i]=sBt4EvadeHp[i]=sCpuRetreatCooldown[i]=sCpuComboRescueCooldown[i]=sCpuAssistCooldown[i]=sCpuPatternNoteAction[i]=sCpuPatternNoteHp[i]=sCpuPatternNoteTime[i]=sCpuAntiPatternCount[i]=sCpuAntiPatternTicks[i]=sEnemyLastAction[i]=sEnemyActionRepeat[i]=sCpuAnticipateCooldown[i]=sCpuDominanceCooldown[i]=sCpuDesperationStockCd[i]=sCpuStallTicks[i]=sCpuHpWindow[i]=sCpuHpWindowAge[i]=sCpuClashCooldown[i]=sCpuSkillMechCd[i]=0;sCpuStaminaCd[i]=sCpuStaminaChargeNext[i]=sCpuGrabFails[i]=sCpuGrabPending[i]=sCpuGrabPendHp[i]=sCpuGrabBackoff[i]=sCpuHitTsCd[i]=sCpuHitFollow[i]=sCpuHitLastEAct[i]=sCpuRegenChara[i]=0;}
 void Port_CpuTacticsReset(void){int i;sCpuPolicyLogged=0;for(i=0;i<CT_N;i++)ct_tac_reset_one(i);ct_brain_reset();}
 /* Off online, in replays, outside the fight state, in training. Story battles (mode 1): on by default since round 47
    (the difficulty chosen applies there too), but never while a story event or scene is running. */
@@ -2113,7 +2114,7 @@ static int ct_r171_partner(int i,BtlActJChr *c){int n,cnt=ct_read(c,0x998);BtlAc
 static int ct_can_reach_power(BtlActJChr *c,long long threat){
  int k;BtlActJMember *m=BtlMember_GetActive(c);
  if(!m||threat<=0)return 0;
- for(k=0;k<4;k++){int dest=Port_Beta8FormSlotTargetForCostume(m->chara,m->costume,k,BtlParam_GetSlotId(c,k));
+ for(k=0;k<5;k++){int dest=Port_Beta8FormSlotTargetForCostume(m->chara,m->costume,k,BtlParam_GetSlotId(c,k));
   if(dest<0||dest>=2048||dest==255||dest==m->chara)continue;
   if(!Port_IsFormAllowed(m->chara,m->costume,dest)||ct_form_locked(c,dest)||!BtlAct_CanTransform(c,k,0,1))continue; /* stock cost aside */
   if(Port_CharaPowerValue(dest,m->costume)>=threat)return 1;
@@ -2155,12 +2156,16 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  int under167=stun167||(sCtB[who].sensed&&sCtB[who].d<=14.0f&&(ct_melee_act(sCtB[who].eAct)||BtlAct_IsTechniqueId(sCtB[who].eAct)));
  /* Round 167: a rival three times stronger never stops, so nobody waits for the perfect moment more than 2.5 s */
  if(leap167&&!cap167&&PU_AtLeastPercent(ct_battle_power(target,em->chara,em->costume),ct_battle_power(who,m->chara,m->costume),300))cap167=75;
+ /* Round 211 (logged: Goku (U.18), base, 7 % health against a rival 4,000 times stronger): his own rule took the place of the one
+    above. It counts for him too, and from ten times up one second of waiting is enough, whoever it is. */
+ int far211=Port_Setting("cpu_forms_r211",1)&&PU_AtLeastPercent(ct_battle_power(target,em->chara,em->costume),ct_battle_power(who,m->chara,m->costume),1000);
+ if(leap167&&far211)cap167=30;
  if(ct_r170_on(who)&&sR170Lose[who]&&(!cap167||cap167>60))cap167=60; /* Round 170: nor when it is losing: the one who is winning does not let go (logged: waiting from 49 % to 6 %) */
  if(Port_Setting("cpu_safe_transform",1)&&ct_read(g,4)>0&&(long long)g->health*100>(long long)ct_read(g,4)*20&&under167
     /* Round 127: Goku (U.18) in base waits 5 s of it at most (34 s logged with a rival who never stops), hitstun aside */
     &&!(cap167&&!stun167&&(sR127Wait[who]+=6)>cap167)){
   static int said;s->nextEval=s->age+6;if(said<20){said++;fprintf(stderr,"bt3: cpu transform waits: actor%d under the rival's attack (d=%d)\n",who,(int)sCtB[who].d);}return -1;}
- if(current!=451&&(!under167||!leap167)&&!(ct_r170_on(who)&&sR170Lose[who]))sR127Wait[who]=0;
+ if(current!=451&&!far211&&(!under167||!leap167)&&!(ct_r170_on(who)&&sR170Lose[who]))sR127Wait[who]=0;
  ct_tier(current,&family,&tier);
  preset=Port_Setting("cpu_tactics_preset",1);if(preset<0||preset>2)preset=1;
  ownPow=ct_battle_power(who,m->chara,m->costume);
@@ -2451,7 +2456,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(ct_form_locked(c,dest))continue;
     if(df!=family||dt!=0)continue;                          /* solo la base de esta familia */
     if(!BtlAct_CanTransform(c,k,0,1))continue;              /* volver no cuesta ki */
-    s->triedSlot|=1u<<(s->lastBaseSlot&3);s->reverts++;s->formAge=0;sCpuChain[who]=0;
+    s->triedSlot|=1u<<(s->lastBaseSlot&7);s->reverts++;s->formAge=0;sCpuChain[who]=0;
     fprintf(stderr,"bt3: cpu transform: actor%d vuelve a base (salida%d no alcanzo, %lld vs %lld), slot%d base%d\n",who,s->lastBaseSlot,ownPow,enemyPow,k,dest);
     return k;
    }
@@ -2464,7 +2469,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
  AiR167Cand best167={0,0,0};int bar167=100000,step170=r170&&band167<=1;
  if(r167&&(band167!=1||sR167From[who]==current+1))sR167From[who]=0;
  if(r167&&band167==1&&!losing167&&sR167From[who]&&!swarmed)return -1;
- for(k=0;k<4;k++){
+ /* Round 211: the fifth choice too (the one of R3: Goku (U.18)'s Full Control, and others): the CPU never looked at it */
+ for(k=0;k<(Port_Setting("cpu_forms_r211",1)?5:4);k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
   dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
@@ -2496,7 +2502,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
      continue;
     }
    }
-   if(!wasExhausted&&tier==0&&(s->triedSlot&(1u<<(k&3))))continue;
+   if(!wasExhausted&&tier==0&&(s->triedSlot&(1u<<(k&7))))continue;
    {extern int Port_ModelBroken(int,int);extern int Port_Beta8TransformCostume(int,int,int); /* round 64: a form whose model was refused */
     if(Port_ModelBroken(dest,Port_Beta8TransformCostume(current,BtlMember_GetActive(c)->costume,dest)))continue;}
    pw=Port_CharaPowerValue(dest,BtlMember_GetActive(c)->costume);
@@ -2505,7 +2511,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(r167&&pw>0){int rate=Port_R167FormRate(dest,m->costume);AiR167Cand x;bar167=Port_R170ClimbBar(who,dest);
     if(band167==0&&!swarmed&&ownHpPct>40&&!(r170&&losing167)&&(rate>0||(rate<0&&inFamily)))continue;   /* already the stronger one: the bar is not spent */
     if(!ai_r167_reclimb_ok(bar167,rate,fin167,hopeless)){static int said;if(said<60){said++;fprintf(stderr,"bt3: cpu form rests: actor%d %d->%d would climb with %d%% of its bar\n",who,current,dest,bar167/1000);}continue;}
-    if(jump&&!wasExhausted&&!(hopeless&&pw>=threatPow/3)&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue;
+    if(jump&&!wasExhausted&&!(hopeless&&(far211||pw>=threatPow/3))&&dt>=3&&dt>tier+1&&ct_read(g,12)<20000&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1))continue; /* round 211: with little ki too, when the rival is far above */
     if((band167==1&&!losing167)||step170){if(haveFamily&&!inFamily)continue;if(inFamily&&!haveFamily){haveFamily=1;best=-1;}}
     x.pow=pw;x.secs=ai_r167_useful(bar167,rate,fin167);x.fragile=ct_form_fragile(dest);
     if(best<0||ai_r167_better(step170?1:band167,step170?0:losing167,eHpPct,threatPow,ownPow,x,best167)){best167=x;best=k;bestPow=pw;bestCost=cost;bestTier=dt;bestDest=dest;bestFr=x.fragile;}
@@ -4246,7 +4252,7 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  {extern s32 Port_ChangeSceneBusy(s32) __attribute__((weak));if(Port_ChangeSceneBusy&&Port_ChangeSceneBusy(who))return 0;}
  if(!Port_CpuTransformOverride(c)||Port_FormPresentationOwner()>=0||Port_ClashActorBusy(who))return 0;
  cid=BtlMember_GetActive(c)->chara;
- if(sCpuTactics[who].age<sCpuFusionEval[who])return 0;sCpuFusionEval[who]=sCpuTactics[who].age+10;
+ if(sCpuTactics[who].age<sCpuFusionEval[who])return 0;sCpuFusionEval[who]=sCpuTactics[who].age+(sFar211[who]?2:10); /* round 211: it asked every ten ticks for a fighter standing free */
  action=BtlAct_GetCurrent(c);if(!BtlChar_IsFree(c)||(action!=0&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=15)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c))return 0;
  for(k=0;k<5;k++){static const int queue[]={0x94c,0x954,0x958,0x95c,0x960};if(ct_read(c,queue[k])!=-1)return 0;}
  target=Port_CamTarget(who);if(target<0||target>=BtlChar_GetCount()||Port_Team(target)==Port_Team(who))return 0;
@@ -4270,12 +4276,15 @@ static int Port_CpuTryFusion(BtlActJChr*c){
   int below75=(maxHp>0 && (long long)g->health*4 <= (long long)maxHp*3);
   int outmatched=(PU_AtLeastPercent(enP,ownP,130) && (below75 || sCpuTactics[who].age>=180));
   severeOutmatch=(ownP>0&&enP>=ownP*3);
+  /* Round 211: a rival ten times stronger: nobody waits to lose a quarter of the health, nor for the perfect moment */
+  sFar211[who]=ownP>0&&enP/10>=ownP&&Port_Setting("cpu_forms_r211",1);
+  if(sFar211[who]&&sCpuTactics[who].age>=60)outmatched=1;
   if(!isEmergency && score<1 && !outmatched && (long long)ct_read(eg,4)*2<=(long long)ct_read(g,4)*3)return 0;
  }
  /* Round 18: a transformation of its own that reaches the foe comes first; a fusion is the answer when no form is
     enough (or in an emergency). */
  if(!isEmergency&&fuThreat>0&&ct_can_reach_power(c,fuThreat))return 0;
- if(!isEmergency&&Port_Setting("cpu_transform_windows",1)&&!ct_safe_window(who,target)){if(++sCtB[who].fuWait<15)return 0;}
+ if(!isEmergency&&Port_Setting("cpu_transform_windows",1)&&!ct_safe_window(who,target)){if(++sCtB[who].fuWait<(sFar211[who]?8:15))return 0;}
  sCtB[who].fuWait=0;
  /* (Round 87: see below, the weighted pick among the matching results) */
  /* Round 18: every recipe is weighed instead of rotating through the slots (which made the first listed fusion,
@@ -4285,10 +4294,10 @@ static int Port_CpuTryFusion(BtlActJChr*c){
  start=(who+sCpuFusionChoice[who]++)%3;
  for(k=0;k<3;k++){slot=severeOutmatch?(2-k):((start+k)%3);
   if(!BtlAct_CanFuse(c,slot,1,0,&member)){
-   if(severeOutmatch&&sCpuTactics[who].age>=90&&sCpuTactics[who].age>=sCpuDesperationStockCd[who]&&BtlAct_CanFuse(c,slot,0,0,&member)){
-    int curBlast=ct_read(g,20),maxBlast=ct_read(g,24),add=curBlast+300000;
+   if(severeOutmatch&&sCpuTactics[who].age>=(sFar211[who]?45:90)&&(sFar211[who]?sCpuTactics[who].age>=sFuse211[who]:sCpuTactics[who].age>=sCpuDesperationStockCd[who])&&BtlAct_CanFuse(c,slot,0,0,&member)){
+    int curBlast=ct_read(g,20),maxBlast=ct_read(g,24),add=curBlast+(sFar211[who]?500000:300000); /* round 211: a fusion may cost four stocks: three now and the rest eight seconds later came too late */
     if(add>maxBlast)add=maxBlast;
-    if(ct_cheats()&&add>curBlast){*(int*)((unsigned char*)g+20)=add;sCpuDesperationStockCd[who]=sCpuTactics[who].age+240;}
+    if(ct_cheats()&&add>curBlast){*(int*)((unsigned char*)g+20)=add;if(!sFar211[who])sCpuDesperationStockCd[who]=sCpuTactics[who].age+240; /* (round 211: apart, or the fusion cannot pay its first form) */ sFuse211[who]=sCpuTactics[who].age+240;}
    }
    if(!BtlAct_CanFuse(c,slot,1,0,&member))continue;
   }

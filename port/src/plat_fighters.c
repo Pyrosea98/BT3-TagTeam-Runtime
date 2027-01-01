@@ -1126,6 +1126,7 @@ int Port_CostumeHealthMax(int chara, int costume, int baseHp) {
         if (chara == 53)  return 920000;
         if (chara == 249) return 960000;
         if (chara == 172) return 1050000;
+        if (chara == 805) return 1200000; /* round 211: Full Control had no health of its own and came out under his Super Saiyan 3 */
         if (chara == 314) return 245000;
         if (chara == 315) return 320000;
         if (chara == 112) return 310000;

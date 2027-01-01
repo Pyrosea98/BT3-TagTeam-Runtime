@@ -3087,6 +3087,18 @@ if((base==426||base==355||base==357)&&costume>=4&&(target==360||target==417))ret
  }
  return 0;
 }
+/* Round 211: the kind 3 of a transformation asks for a stage with the Moon, and it is the great apes' (the game's own data has it
+   on nobody else). The added forms used it as if it were "the third step": a Super Saiyan 3, or the Full Control of R3, could only be
+   taken under the Moon. BT3_MOON_LIST names them. */
+int Port_FormNeedsMoon(int target,int costume){
+ extern int Port_CharaKeepsHealth(int);static int listed;
+ if(!listed){extern char *getenv(const char *);listed=1;if(getenv("BT3_MOON_LIST")){int c,o,j,t;unsigned char p[256];
+  for(c=0;c<1200;c++)for(o=0;o<8;o++){if(!b8_outfit_param(c,o,p))continue;
+   for(j=0;j<5;j++){int raw=j<4?p[0x98+j]:Port_Beta8ExtraFormField(c,o,j,0),kind=j<4?p[0xa4+j]:Port_Beta8ExtraFormField(c,o,j,3);
+    if(raw<0||raw==255||kind!=3)continue;t=Port_Beta8CostumeFormTarget(c,o,raw);
+    fprintf(stderr,"bt3: moon list: %d:%d slot%d -> %d %s\n",c,o,j,t,Port_CharaKeepsHealth(t)||Port_Beta8SizeClass(t,o)==4?"ape":"FREE");}}}}
+ return Port_CharaKeepsHealth(target)||Port_Beta8SizeClass(target,costume)==4;
+}
 int Port_Beta8SelectFormOwner(int id){if(id==317)return 62;if(id==119)return 118;if(id==592||id==593)return 195;if(id==594||id==595)return 197;if(id==603||id==604)return 602;if(id==606)return 605;if(id==608)return 607;if(id==609)return 444;if(id==611)return 610;if(id==613)return 17;if(id==614)return 170;if(id==615)return 7;if(id==617)return 616;if(id==619)return 618;if(id==67)return 66;if(id==329)return 73;if(id==255)return 285;if(id==285)return -1;if(id==326)return 323;if(id==327)return 324;if(id==328)return 190;if(id==318)return 29;if(id==139)return 317;if(id==266)return 319;if(id==311)return 29;if(id==316)return 12;if(id==312||id==313)return 39;if(id==314||id==315)return 73;if(id>=309&&id<=310)return 29;if(id>=302&&id<=305)return 161;if(id>=306&&id<=308)return 170;if(id>=621&&id<=623)return 620;if(id==295)return 91;if(id>=296&&id<=299)return 97;
 if(mt_find(id)!=NULL)return mt_find(id)->owner;
 if(sx_find(id)!=NULL)return sx_find(id)->owner;

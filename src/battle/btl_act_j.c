@@ -27,6 +27,7 @@ extern s32 BtlInput_GetFramesSincePress(BtlActJChr *chr, s32 n);
 extern s32 BtlInput_GetNotHeldFrames(BtlActJChr *chr, s32 n);
 extern int Port_FusionCostume(int source, int partner, int result);   /* [beta8-fusion] port/src/plat_sys.c */
 extern int Port_Beta8FormSlotTargetForCostume(int,int,int,int);
+extern int Port_FormNeedsMoon(int,int);
 extern int Port_Beta8TransformCostume(int,int,int);
 extern int Port_Beta8FormTarget(int source, int target);               /* port/src/plat_beta8.c: split form entries */
 extern int Port_Beta8FormSlotTarget(int source, int slot, int target);
@@ -367,6 +368,7 @@ if(Port_IrreversibleFormDrop(chr,chara))return 0;
 #endif
     if (kind == 3 && !BtlStage_HasMoon()
 #ifdef PORT
+        && Port_FormNeedsMoon(chara, BtlMember_GetActive(chr)->costume) /* round 211 */
         && !Port_StoryFormGranted(chr->player,chara)
 #endif
     ) {

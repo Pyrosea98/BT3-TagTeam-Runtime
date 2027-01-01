@@ -11,7 +11,7 @@ def sub(a, b):
     H = H.replace(a, b)
 D = 'static int kPct, kStam = 100000, kDrain = 1, kCan = 1, kLock[1024], kFam;\n'
 sub('s32 BtlAct_CanTransform(BtlActJChr *c, s32 k, s32 a, s32 b) { (void)c; (void)k; (void)a; (void)b; return 0; }',
-    D + 'static int kSlot(int ch, int k) { static const int b[4] = {455,452,453,454}, f[4] = {452,453,454,451}, s[4] = {453,454,456,451}; return ch == 451 ? b[k] : ch == 455 ? f[k] : ch == 452 ? s[k] : 255; }\n'
+    D + 'static int kSlot(int ch, int k) { if (k > 3) return ch == 451 && k == 4 ? 456 : 255; /* round 211: the one of R3 */ static const int b[4] = {455,452,453,454}, f[4] = {452,453,454,451}, s[4] = {453,454,456,451}; return ch == 451 ? b[k] : ch == 455 ? f[k] : ch == 452 ? s[k] : 255; }\n'
     's32 BtlAct_CanTransform(BtlActJChr *c, s32 k, s32 a, s32 b) { (void)b; return kCan && kSlot(members[c->player].chara, k) != 255 && (!a || gauges[c->player].blast >= 100000); }')
 sub('s32 BtlParam_GetSlotId(BtlActJChr *c, s32 k) { (void)c; (void)k; return 255; }', 's32 BtlParam_GetSlotId(BtlActJChr *c, s32 k) { return kSlot(members[c->player].chara, k); }')
 sub('s32 BtlParam_GetSlotCost(BtlActJChr *c, s32 k) { (void)c; (void)k; return 0; }', 's32 BtlParam_GetSlotCost(BtlActJChr *c, s32 k) { int d = kSlot(members[c->player].chara, k); return d == 451 ? 0 : 100000; }')
@@ -29,7 +29,7 @@ int main(void) {
     kPct = 50; assert(ct_battle_power(0, 451, 0) == 150000000LL); setup(2); members[0].chara = 455;
     assert(ct_battle_power(0, 455, 0) == 7500000000LL); kPct = 100; assert(ct_battle_power(0, 455, 0) == 15000000000LL); kPct = 50;
     /* at 6B the rival is 80 % of the Kaioken's x50 ... and at 7B he is a match: on to SSJ or above */
-    kRiv = 7000000000LL; r = ask(455, 90000, 20); assert(r >= 0 && r <= 2); printf("PASS 127g: from the Kaioken at x50 he goes on (slot %d) against his equal\n", r);
+    kRiv = 7000000000LL; r = ask(455, 90000, 20); assert(r >= 0 && r <= 2); { kRiv = 1000000000000LL; r = ask(451, 90000, 20); assert(r == 4); kRiv = 7000000000LL; r = ask(455, 90000, 20); } printf("PASS 127g: from the Kaioken at x50 he goes on (slot %d) against his equal\n", r);
     /* tired, the SSJ before the collapse, whatever the rival */
     kRiv = 1000000000LL; r = ask(455, 50000, 3); assert(r == 0); r = ask(455, 90000, 3); assert(r != 0);
     kLock[452] = 1; r = ask(455, 50000, 1); assert(r != 0); kLock[452] = 0; printf("PASS 127h: at 50%% stamina he takes the SSJ\n");
@@ -39,7 +39,7 @@ int main(void) {
     /* a rival who never stops hitting up close: in base he does not wait for ever; the others keep waiting */
     { int t, k, got[2]; kRiv = 7000000000LL; for (k = 0; k < 2; k++) { setup(2); state = 3; frame += 1000; members[0].chara = k ? 452 : 451; members[1].chara = 9; kStam = 100000; pos[1][0] = 5; gauges[0].health = 80000; got[k] = -1;
         for (t = 0; t < 600 && got[k] < 0; t++) { frame++; sCpuTactics[0].age++; sCtB[0].sensed = 1; sCtB[0].d = 5; sCtB[0].eAct = 0x106; if (Port_CpuTransformSlot(&actors[0]) >= 0) got[k] = t; } }
-      assert(got[0] > 100 && got[0] < 400 && got[1] < 0); printf("PASS 127i: under pressure he transforms after %d ticks; SSJ keeps the old rule\n", got[0]); }
+      assert(got[0] > 15 && got[0] < 100 && got[1] < 0); /* round 211: a second, not five, against one 46 times stronger */ printf("PASS 127i: under pressure he transforms after %d ticks; SSJ keeps the old rule\n", got[0]); }
     return 0;
 }
 """
