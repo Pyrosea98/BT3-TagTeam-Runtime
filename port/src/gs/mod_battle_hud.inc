@@ -428,7 +428,8 @@ static void mh_moves(ImDrawList *d,const FpState &st,int q,ImVec2 lo,ImVec2 hi,f
   y+=rowH;}
 }
 #include "mod_battle_hud_modern.inc" /* round 169 */
-static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;for(int q=0;q<FP_VIEWS;q++)if(sMhMoves[q]>0||(st.gauges&&(Port_Setting("hud_moves",1)==2||(st.view[q].chargeHeld&&Port_Setting("hud_moves",1)))))return true;if(bulmaHudOn.load()||mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
+extern "C" int Port_RumbleRow(int place,int *chara,int *costume,int *kos,int *pad);
+static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;{int a,b,c,e;if(Port_RumbleRow(0,&a,&b,&c,&e))return true;}for(int q=0;q<FP_VIEWS;q++)if(sMhMoves[q]>0||(st.gauges&&(Port_Setting("hud_moves",1)==2||(st.view[q].chargeHeld&&Port_Setting("hud_moves",1)))))return true;if(bulmaHudOn.load()||mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
 /* Round 194: the mode of the main menu this fight belongs to (tower, waves, Royal Rumble), under the clock. */
 extern "C" int Port_ModeBadge(char *out,int n);
 static void mh_mode_badge(ImDrawList *d){char line[96];if(!Port_ModeBadge(line,sizeof(line)))return;
@@ -436,10 +437,23 @@ static void mh_mode_badge(ImDrawList *d){char line[96];if(!Port_ModeBadge(line,s
  float w=font->CalcTextSizeA(size,10000,0,line).x*.5f+9*sy;
  d->AddRectFilled(ImVec2(x-w,y-2*sy),ImVec2(x+w,y+size+3*sy),IM_COL32(8,14,30,165),4*sy);d->AddRect(ImVec2(x-w,y-2*sy),ImVec2(x+w,y+size+3*sy),IM_COL32(255,196,64,190),4*sy,0,fmaxf(1.f,sy));
  mh_text(d,ImVec2(x,y),size,IM_COL32(255,232,170,255),line,true);}
+/* Round 211: the standings of a Royal Rumble, when it is over: the first eight, and the players wherever they came. */
+extern "C" int Port_RumbleRow(int place,int *chara,int *costume,int *kos,int *pad);
+static void mh_rumble_table(ImDrawList *d){int c,o,kos,pad,all=Port_RumbleRow(0,&c,&o,&kos,&pad);if(!all)return;
+ const bool es=Port_Setting("mod_language",1)==1;const float sy=gUiPresentH/448.f,rowH=17*sy,w=205*sy,x=gUiPresentX+gUiPresentW-w-10*sy;int rows[13],n=0;
+ for(int i=0;i<all&&n<12;i++){if(!Port_RumbleRow(i,&c,&o,&kos,&pad))break;if(i<8||pad)rows[n++]=i;}
+ float y=gUiPresentY+70*sy,h=(24*sy+n*rowH+6*sy);char line[120];
+ d->AddRectFilled(ImVec2(x,y),ImVec2(x+w,y+h),IM_COL32(8,14,30,205),5*sy);d->AddRect(ImVec2(x,y),ImVec2(x+w,y+h),IM_COL32(255,196,64,200),5*sy,0,fmaxf(1.f,sy));
+ mh_text(d,ImVec2(x+w*.5f,y+5*sy),13*sy,IM_COL32(255,214,92,255),es?"CLASIFICACI\303\223N":"STANDINGS",true);
+ for(int j=0;j<n;j++){if(!Port_RumbleRow(rows[j],&c,&o,&kos,&pad))break;const float ry=y+24*sy+j*rowH;const ImU32 col=pad?IM_COL32(120,214,255,255):rows[j]==0?IM_COL32(255,224,110,255):IM_COL32(240,240,246,255);
+  const char *name=Port_CharaName(c);char who[16]="";if(pad)snprintf(who,sizeof(who),"P%d ",pad);
+  snprintf(line,sizeof(line),"%d. %s%s",rows[j]+1,who,name&&*name?name:"?");mh_text(d,ImVec2(x+8*sy,ry),11*sy,col,line,false,w-58*sy);
+  snprintf(line,sizeof(line),"%d KO",kos);mh_text(d,ImVec2(x+w-42*sy,ry),11*sy,col,line,false,38*sy);}}
 static void mod_battle_hud_draw(){
  MhTiming timing;
  static FpState st;static float phase;int mode=Port_Setting("mod_hud_style",1);if(!PortPanels_Read(&st)||!st.battle||gUiPresentW<=0||gUiPresentH<=0)return;
  if(mh_defuse_any(st))mh_defuse_lights(ImGui::GetBackgroundDrawList(),st,gUiPresentW/512.f,gUiPresentH/448.f);
+ mh_rumble_table(ImGui::GetBackgroundDrawList());
  if(!st.gauges){memset(sMhTrail,0,sizeof(sMhTrail));return;}
  for(int i=0;i<FP_ACTORS;i++){if(i>=st.actorCount||!st.actor[i].present){sMhTrail[i].ready=0;continue;}const FpActor&a=st.actor[i];HT_Update(sMhTrail+i,a.chara,a.costume,a.hp,a.hpMax,st.paused?0:ImGui::GetIO().DeltaTime);}
  sMhConfig={mh_clamp(Port_Setting("mod_hud_background_percent",100)/100.f),Port_Setting("show_hud_portraits",1)!=0,Port_Setting("show_fusion_control_owner",1)!=0,Port_Setting("show_fusion_control_countdown",1)!=0,Port_Setting("show_fusion_timer",1)!=0,Port_Setting("mod_language",1)==1,Port_Setting("coop_fusion_controls",0)};

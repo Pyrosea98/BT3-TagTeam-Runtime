@@ -2597,9 +2597,11 @@ static void mod_battle_rules_settings() {
   ImGui::SetItemTooltip("%s",mod_l10n("Transform without stopping the fight: no camera close-up and nobody frozen, a moment with the form's aura and light. Automatic: dropping a form, the Kaioken, muscle power-ups, the veterans' Super Saiyajin and any form already shown in the fight (the first time keeps its animation). Always: every one except giants, Great Apes, fusions and absorptions. Never online or in replays."));}
     /* Round 180: the tower and the waves (port/include/mod_tower.inc) */
  {ImGui::SeparatorText(es?"Torre, oleadas y Royal Rumble":"Tower, waves and Royal Rumble");
-  ImGui::TextWrapped("%s",es?"Se eligen en el menú principal.":"They are in the main menu.");
-  {int rn=Port_Setting("rumble_entrants",20);if(ImGui::SliderInt(es?"Participantes del Royal Rumble":"Entrants of the Royal Rumble",&rn,8,30))Port_SettingSave("rumble_entrants",rn);if(ImGui::IsItemDeactivatedAfterEdit())Port_SettingsWrite();}
-  ImGui::Text(es?"Récords: torre, piso %d; oleadas, %d":"Best: tower, floor %d; waves, %d",Port_Setting("tower_best",0),Port_Setting("waves_best",0));}
+  ImGui::TextWrapped("%s",es?"Se eligen en Jugar. Ahí mismo se ajusta quién juega, cuántos son, la vida entre pisos y la saga de los rivales.":"They are in Play. Who plays, how many, the health between floors and the rivals' saga are set there.");
+  ImGui::Text(es?"Récords: torre, piso %d; oleadas, %d":"Best: tower, floor %d; waves, %d",Port_Setting("tower_best",0),Port_Setting("waves_best",0));
+  ImGui::Text(es?"La CPU sola: torre, piso %d; oleadas, %d":"The CPU by itself: tower, floor %d; waves, %d",Port_Setting("tower_best_cpu",0),Port_Setting("waves_best_cpu",0));
+  {bool on=Port_Setting("cpu_shelter",1)!=0;if(ImGui::Checkbox(es?"La CPU se resguarda con la forma bloqueada":"The CPU looks after itself while its form is locked",&on)){Port_SettingSave("cpu_shelter",on);Port_SettingsWrite();}
+   ImGui::SetItemTooltip("%s",es?"En Normal o más: si su forma se agota y el rival es mucho más fuerte, se aleja, carga ki, se cubre y vuelve cuando la recupera.":"Normal and up: when its form gives way and the rival is much stronger, it keeps away, gets ki, guards and comes back with the form.");}}
     /* Round 184: BT2's story (src/battle/bt2_story.c); its scenes come from the player's own disc */
  {const short*first=mmBt2First;const char*const*sagaEs=kBt2SagaEs,*const*sagaEn=kBt2SagaEn;
   static int have=-1;if(have<0)have=Port_Bt2HasFile(34);

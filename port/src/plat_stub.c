@@ -308,7 +308,7 @@ void Port_VBlank(void) {
             int tf = Port_Setting("auto_battles_turbo", 0);
             if (tf > 64) tf = 64;
             int bs = BtlSeq_GetState(); /* Round 99: the stage fly-over, the talk, the finish and the winner scene too */
-            if (tf >= 2 && Port_AutoBattleRunning() && Port_BtlSeqLive() && bs >= 0 && bs <= 5) {
+            if (tf >= 2 && (Port_AutoBattleRunning() || getenv("BT3_TOWER_CPU") != NULL) && Port_BtlSeqLive() && bs >= 0 && bs <= 5) {
                 gPortResim = (++sTurboN % (unsigned)tf) != 0;
                 if (!sTurboOn) fprintf(stderr, "bt3: turbo: the fight runs %dx, showing 1 picture in %d\n", tf, tf);
                 sTurboOn = 1;

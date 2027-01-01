@@ -41,6 +41,7 @@ typedef struct MsView {
  int find_open, find_list, find_count, find_pick, key_x, key_y, find_code[MS_FOUND], find_chara[MS_FOUND], find_costume[MS_FOUND]; char find_text[MS_TEXT]; /* round 169 */
  int team_open, team_side, team_filled, team_saved, team_cursor, team_naming, team_sure; MsTeam teams[MS_TEAMS];
  int saga,sagaMenu,sagaFocus,sagaCount[SG_COUNT]; /* round 199 */
+ int autofill[MS_MAX],focus,balance,fillLevel,countdown,tower,canFill; /* round 209: who was drawn, the one to draw again (-1 all), 1 even 2 nearly 3 not, the setting, ticks to go by itself, 1 tower 2 waves 3 rumble */
  int dummy[MS_MAX]; /* round 199: stands there and takes it */
  int fus_open, fus_chara, fus_top, fus_count; MsFusion fus[MS_FUSIONS]; /* round 135 */
 } MsView;

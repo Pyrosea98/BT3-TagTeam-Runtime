@@ -2732,8 +2732,8 @@ modern_restart:
         /* Scripted scenarios bypass the player selector. */
         if(scenarioLocked){gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);}
         else Port_ModernStageSnapshot(1);
-        {extern int Port_AutoBattleRunning(void);
-         if(!scenarioLocked&&Port_AutoBattleRunning()){
+        {extern int Port_AutoBattleRunning(void),Port_ModeAutoStage(void);
+         if(!scenarioLocked&&(Port_AutoBattleRunning()||Port_ModeAutoStage())){ /* (round 210: nor between the floors the CPU climbs) */
           /* Round 33: auto battles: a random stage and song, chosen at once */
           gTeamSel->stage->stage=TS_STAGE_RANDOM;
           {extern int Port_AutoBattlePairStage(void);int ps=Port_AutoBattlePairStage(),j; /* Round 132: the repeat, on the same one */

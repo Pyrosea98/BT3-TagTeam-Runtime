@@ -992,6 +992,13 @@ void BtlChars_UpdateFreeze(void) {
                 fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,
                         frozenTicks[i] / 30, (int)BtlAct_GetCurrent((BtlMgrChr *)chr), Port_FormPresentationOwner(),
                         frozenTicks[i] == 540 ? ": let go" : "");
+                if (frozenTicks[i] == 300) { /* round 208: and what the others are at */
+                    s32 j;
+                    for (j = 0; j < BtlChar_GetCount() && j < 16; j++) {
+                        BtlMgrChr *o = BtlChar_Get(j);
+                        if (BtlMember_GetHealthRatio(o) > 0.0f) fprintf(stderr, "bt3: freeze watchdog:   actor%d action 0x%X freeze %d next %d\n", (int)j, (int)BtlAct_GetCurrent(o), (int)o->freeze, (int)o->freezeNext);
+                    }
+                }
             }
             if (frozenTicks[i] >= 540) { chr->freeze = chr->freezeNext = chr->freezeDelay = 0; frozenTicks[i] = 0; }
         }

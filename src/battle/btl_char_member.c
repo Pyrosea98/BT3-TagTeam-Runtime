@@ -558,6 +558,8 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         extern void Port_StagePhaseHit(int flags); /* round 181 */
         Port_StagePhaseHit(flags);
     }
+    { extern void Port_DamageLog(int actor, int owner, int asked, int before, int after, int flags);
+      if (amount > 0) Port_DamageLog(chr->side, owner, amount, before, health, flags); }
     if (before > 0 && health == 0) {
         s32 other = BtlOpp_GetPlayer(chr);
 
@@ -594,7 +596,12 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
             extern void BtlMember_Init(void *m, s32 chara, s32 costume, s32 variant, s32 cpuLevel, f32 health, void *items);
             int c, k;
             u32 in[0x64 / 4];
-            if (Port_RumbleNext(chr->side, &c, &k)) {
+            extern void Port_RumbleFall(int actor, int by);
+            extern int Port_LastHitter(int victim);
+            extern int Port_RumbleFirst(int actor, int before);
+            int first = Port_RumbleFirst(chr->side, before); /* round 208: one entrant per fall, not one per blow */
+            if (first) Port_RumbleFall(chr->side, owner >= 0 ? owner : Port_LastHitter(chr->side)); /* round 211 */
+            if (first && Port_RumbleNext(chr->side, &c, &k)) {
                 memset(in, 0, sizeof(in));
                 BtlMember_Init(in, c, k, 0, BtlMember_Get(chr, chr->active)->cpuLevel, 100.0f, NULL);
                 BtlMember_Replace(chr, (BtlMemberSetup *)in);

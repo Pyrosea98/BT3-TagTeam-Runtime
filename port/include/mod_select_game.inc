@@ -202,7 +202,7 @@ static int ms_random(MsView *v){
 }
 static void ms_disabled(MsView *v){int i;for(i=0;i<v->roster_count;i++)v->disabled[i]=ms_taken(v,v->roster[i]);for(i=0;i<v->form_count;i++)v->formDisabled[i]=ms_taken(v,v->forms[i]);}
 static void ms_accept(MsView *v,int chara,int costume){
- if(ms_taken(v,chara)){v->error=2;return;}v->error=0;if(v->slot>=0)v->dummy[v->slot]=0;
+ if(ms_taken(v,chara)){v->error=2;return;}v->error=0;if(v->slot>=0)v->dummy[v->slot]=v->autofill[v->slot]=0;
  v->pick[v->slot].chara=chara;v->pick[v->slot].costume=costume;ms_items(v,chara,v->pick[v->slot].items);
  v->preset=0;v->slot=ms_first_empty(v);
 }
@@ -236,7 +236,7 @@ static int ms_slot_for_pad(MsView *v,int p){
 }
 static void ms_layout(MsView *v,int a,int b){
  int i;v->team_count=2;v->a=MS_Size(a);b=MS_Size(b);if(v->a+b>MS_UI_MAX)b=MS_UI_MAX-v->a;v->total=v->a+b;v->slot=0;v->error=0;
- for(i=0;i<MS_MAX;i++){v->pick[i].chara=-1;v->pick[i].costume=0;memset(v->pick[i].items,0,sizeof(v->pick[i].items));}
+ for(i=0;i<MS_MAX;i++){v->autofill[i]=0;v->pick[i].chara=-1;v->pick[i].costume=0;memset(v->pick[i].items,0,sizeof(v->pick[i].items));}
  if(!ms_owners(v))v->error=1;
 }
 static int ms_fill(MsView *v){int i,saved=v->slot;if(v->roster_count<1)return 0;for(i=0;i<v->total;i++)if(v->pick[i].chara<0){int c;v->slot=i;c=ms_random(v);if(c<0){v->slot=saved;return 0;}v->dummy[i]=0;v->pick[i].chara=c;v->pick[i].costume=0;memset(v->pick[i].items,0,sizeof(v->pick[i].items));}v->slot=saved;return v->mode==4?MS_TournamentValid(v):MS_Valid(v);}
@@ -397,7 +397,7 @@ static int ms_auto_pick(MsView *v,int slot){
   if(!Port_ModSelectCostumeOk(c,cost))continue;
   {extern int Port_ModelBroken(int,int);if(Port_ModelBroken(c,cost))continue;} /* round 64: a refused model is not drawn again */
   if(Rand_Range(3)==0){ms_refresh_forms(v,c,cost,c);if(v->form_count>1){int f=v->forms[Rand_Range(v->form_count)],tc;if(f!=c){tc=Port_Beta8TransformCostume(c,cost,f);ChrTbl_WrapCostume(f,&tc);if(Port_ModSelectCostumeOk(f,tc)&&!Port_ModelBroken(f,tc)){c=f;cost=tc;}}}v->form_count=0;}
-  {int j,dup=0;for(j=0;j<slot;j++)if(v->pick[j].chara==c)dup=1;if(dup)continue;} /* round 40: no fighter twice in one fight */
+  {int j,dup=0;for(j=0;j<v->total||j<slot;j++)if(j!=slot&&v->pick[j].chara==c)dup=1;if(dup)continue;} /* round 40: no fighter twice in one fight */
   if(tries<30&&v->roster_count>MS_AB_RECENT*2&&ms_ab_recent(c))continue; /* round 56: not one of the last 60 */
   v->slot=slot;v->preset=0;v->pick[slot].chara=c;v->pick[slot].costume=cost;ms_items(v,c,v->pick[slot].items);return 1;
  }
@@ -424,11 +424,20 @@ static int ms_auto_pick_near(MsView *v,int slot,long long ref){
 #include "ai_r128.h"
 static int ms_strength_one(int c,int cost){extern int Port_R128Health(int,int),Port_R128MechTier(int,int);extern long long Port_CharaPowerValue(int,int);
  long long p=Port_CharaPowerValue(c,cost);return ai_r128_fighter_strength(Port_R128Health(c,cost),p,p,Port_R128MechTier(c,cost));}
-static int ms_strength(MsView*v,int c,int cost){
- int all[MS_FORMS],n=Port_Beta8FormList(v->roster[v->cursor],all,MS_FORMS),i,now=ms_strength_one(c,cost),best=now;
+/* Round 208: worked out once per fighter and outfit while the screen is open: a rumble of fifty asked for the same ones
+   thousands of times, and the screen stood still for a quarter of a minute. */
+static int sMsStrength[24576],sMsStrengthN;static unsigned long long sMsStrengthNs;
+static int ms_strength_calc(int root,int c,int cost);
+static int ms_strength_root(int root,int c,int cost){int k=c*16+cost;
+ if(c<0||cost<0||cost>15||k>=24576)return ms_strength_calc(root,c,cost);
+ if(!sMsStrength[k]){extern unsigned long long Port_NowNs(void);unsigned long long t0=Port_NowNs();sMsStrength[k]=ms_strength_calc(root,c,cost)+0x40000000;sMsStrengthNs+=Port_NowNs()-t0;sMsStrengthN++;}
+ return sMsStrength[k]-0x40000000;}
+static int ms_strength_calc(int root,int c,int cost){
+ int all[MS_FORMS],n=Port_Beta8FormList(root,all,MS_FORMS),i,now=ms_strength_one(c,cost),best=now;
  for(i=0;i<n;i++)if(all[i]!=c&&all[i]>=0&&Port_Beta8FormAllowed(c,cost,all[i])){int s=ms_strength_one(all[i],Port_Beta8TransformCostume(c,cost,all[i]));if(s>best)best=s;}
  return ai_r128_blend_strength(now,best);
 }
+static int ms_strength(MsView*v,int c,int cost){return ms_strength_root(v->roster[v->cursor],c,cost);}
 /* The first of up to 200 draws within `tol` of the target, or the nearest. Its strength in *got. */
 static int ms_auto_pick_even(MsView *v,int slot,int target,int tol,int *got){
  int k,s,d,best=-1,bc=-1,bk=0,bs=0,bi[8];
@@ -504,6 +513,61 @@ static int ms_auto_draft(MsView *v){
  return 1;
 }
 #include "mod_tower.inc" /* round 180 */
+/* Round 209: the empty places, drawn by strength (health, power, the best form, the mechanic: ai_r128.h) instead of from
+   the whole grid: 0 anybody, 1 even, 2 nearly even. Even by default when nobody plays, as the automatic fights; with a
+   player it stays as it was until he changes it in the review (L2 / R2). */
+static const char *ms_fill_key(void){return tw_cpu()?"fill_level_cpu":"fill_level";}
+static int ms_fill_level(void){int n=Port_Setting(ms_fill_key(),tw_cpu()?1:0);return n<0||n>2?0:n;}
+static int ms_team_adj(const MsView *v,int t){int n=MS_Teams(v);return v->mode==2||t==0?0:ms_size_q8(MS_Count(v,0),MS_Count(v,t),n);}
+static int ms_can_fill(const MsView *v){return !sMsTourOutput&&v->mode>=1&&v->mode<=3&&!Port_ScenarioActive()&&!Port_StoryActive();}
+/* how even the teams are: 1 even, 2 nearly, 3 not at all */
+static void ms_balance(MsView *v){int i,t,lo=0,hi=0,n=MS_Teams(v),c=v->cursor;
+ v->balance=0;if(!ms_can_fill(v))return;
+ for(t=0;t<n;t++){int s=0,k=0;for(i=0;i<v->total;i++)if(MS_Side(v,i)==t&&v->pick[i].chara>=0){s+=ms_slot_strength(v,i);k++;}
+  if(!k){v->cursor=c;return;}s=s/k-ms_team_adj(v,t);if(!t||s<lo)lo=s;if(!t||s>hi)hi=s;}
+ v->cursor=c;v->balance=hi-lo<=AI_R128_FAIR_DIFF_Q8?1:hi-lo<=AI_R128_FAIR_DIFF_Q8*5/2?2:3;}
+static int ms_fill_even(MsView *v,int level){extern void Port_TowerSeed(void);int i,t,n=MS_Teams(v),k=0,base=0,off[MS_MAX]={0},c=v->cursor,cost=v->costume,anchor=-1;
+ Port_TowerSeed();
+ for(i=0;i<v->total;i++)if(v->pick[i].chara>=0){int s=ms_slot_strength(v,i);t=MS_Side(v,i);base+=s-ms_team_adj(v,t);k++;}
+ if(!k){int pad;for(i=0;i<v->total&&v->pick[i].chara>=0;i++);pad=v->pick[i].pad;t=v->pick[i].team;if(!ms_auto_pick(v,i))return 0;v->pick[i].pad=pad;v->pick[i].team=t;v->dummy[i]=0;v->autofill[i]=1;anchor=i;base=ms_slot_strength(v,i)-ms_team_adj(v,MS_Side(v,i));k=1;}
+ base/=k;
+ for(t=0;t<n;t++)if(level==2&&t)off[t]=(Rand_Range(2)?1:-1)*(AI_R128_FAIR_DIFF_Q8+Rand_Range(AI_R128_FAIR_DIFF_Q8));
+ for(t=0;t<n;t++)for(i=0;i<v->total;i++)if(MS_Side(v,i)==t&&i!=anchor&&v->pick[i].chara<0){
+  /* what this team still lacks, among those it has to find */
+  int j,sum=0,open=0,all=0,got,pad=v->pick[i].pad,team=v->pick[i].team,want=base+ms_team_adj(v,t)+off[t];
+  for(j=0;j<v->total;j++)if(MS_Side(v,j)==t){all++;if(v->pick[j].chara<0)open++;else sum+=ms_slot_strength(v,j);}
+  want=(want*all-sum)/open;{int mid=base+ms_team_adj(v,t)+off[t];if(want>mid+512)want=mid+512;if(want<mid-512)want=mid-512;}
+  if(!ms_auto_pick_even(v,i,want,level==2?AI_R128_FAIR_DIFF_Q8:AI_R128_FAIR_DIFF_Q8/2,&got)){v->cursor=c;return 0;}
+  v->pick[i].pad=pad;v->pick[i].team=team;v->dummy[i]=0;v->autofill[i]=1;}
+ v->cursor=c<v->roster_count?c:0;v->costume=cost;v->form_count=0;v->slot=-1;
+ return MS_Valid(v);}
+static int sMsFillSaga; /* Square with a saga open fills from that saga, and so does drawing again */
+static int ms_complete(MsView *v){int level,i,before[MS_MAX];
+ if(v->mode==4)return ms_fill(v);
+ level=ms_fill_level();for(i=0;i<v->total;i++)before[i]=v->pick[i].chara;
+ if(level&&v->roster_count>1&&ms_can_fill(v)&&ms_fill_even(v,level))return 1;
+ if(!ms_fill(v))return 0;
+ for(i=0;i<v->total;i++)if(before[i]<0)v->autofill[i]=1;
+ return 1;}
+/* The review opens: how even it is, and nobody in particular to draw again. */
+static void ms_review_even(MsView *v){int i,n=0;ms_review(v);v->focus=-1;v->tower=tw_allowed(v)?tw_mode():0;v->fillLevel=ms_fill_level();
+ for(i=0;i<v->total;i++)n+=v->autofill[i];v->canFill=ms_can_fill(v)&&(v->tower||n>0);ms_balance(v);}
+/* The review's own buttons: Square draws again (everybody who was drawn, or the one under the cursor), up and down choose
+   him, L2 and R2 how even. In the tower, the waves and the rumble it draws the rivals again. 1: taken. */
+static int ms_review_input(MsView *v,unsigned pressed,unsigned repeat){int i,k,step;
+ if(!v->canFill)return 0;
+ if(v->tower){if(!(pressed&PAD_SQUARE))return 0;
+  if(v->tower==3){for(i=0;i<v->total;i++)if(!rr_mine(v,i))v->pick[i].chara=-1;if(!rr_fill(v)){v->error=1;return 1;}}
+  else if(!sTw.on||!tw_fill(v)){v->error=1;return 1;}
+  ms_review_even(v);return 1;}
+ step=(repeat&(PAD_UP|PAD_LSTICK_UP))?-1:(repeat&(PAD_DOWN|PAD_LSTICK_DOWN))?1:0;
+ if(step){for(k=v->focus,i=0;i<=v->total;i++){k+=step;if(k<-1)k=v->total-1;if(k>=v->total)k=-1;if(k<0||v->autofill[k])break;}v->focus=k;Snd_PlaySe(1,0);return 1;}
+ if(pressed&(PAD_L2|PAD_R2)){Port_SettingSave(ms_fill_key(),(v->fillLevel+(pressed&PAD_R2?1:2))%3);Port_SettingsWrite();v->focus=-1;pressed|=PAD_SQUARE;}
+ if(pressed&PAD_SQUARE){int who=v->focus;
+  for(i=0;i<v->total;i++)if(v->autofill[i]&&(who<0||who==i)){v->pick[i].chara=-1;v->pick[i].costume=0;}
+  {int ok,saga=sMsFillSaga;if(saga)sg_open(v,saga,NULL,NULL);ok=ms_complete(v);sg_all(v,NULL,NULL);sMsFillSaga=saga;if(!ok){v->error=1;return 1;}}
+  ms_review_even(v);v->focus=who;return 1;}
+ return 0;}
 /* Round 135: START on a fighter: who he can fuse with (mod_fusion_book.inc). It owns the input while it is open. */
 #define MS_FUS_PAGE 7
 extern int Port_FusionBook(const int *roster,int count,int root,MsFusion *out,int max);
@@ -550,7 +614,18 @@ static int ms_probe_list(int *shown){
   if(++step>5){step=0;if(++view>6){view=-1;at++;wait=0;}}}
  return 1;
 }
-static int ms_run(MsPick *tourOutput,int tourSize){
+/* Round 209: "fill" in the tower, the waves and the rumble: only who has to be chosen; the rest is the mode's own. */
+static int ms_tower_fill(MsView *v,int *cursors,int *costumes){int i,done;MsPick rest[MS_MAX];memcpy(rest,v->pick,sizeof(rest));
+ for(i=0;i<v->total;i++){int mine=v->tower==3?rr_mine(v,i):v->pick[i].team==0;if(!mine)continue;
+  if(v->pick[i].chara<0){int pad=v->pick[i].pad,team=v->pick[i].team,got,j,ref=-1;for(j=0;j<i;j++)if(v->pick[j].chara>=0&&(v->tower==3||v->pick[j].team==0)){ref=j;break;}
+   if(!(ref>=0&&ms_fill_level()?ms_auto_pick_even(v,i,ms_slot_strength(v,ref),AI_R128_FAIR_DIFF_Q8/2,&got):ms_auto_pick(v,i)))return 0;
+   v->pick[i].pad=pad;v->pick[i].team=team;}}
+ sg_all(v,cursors,costumes);{extern unsigned long long Port_NowNs(void);unsigned long long t0=Port_NowNs();done=v->tower==3?rr_fill(v):tw_start(v);fprintf(stderr,"bt3: tower: rivals drawn in %d ms\n",(int)((Port_NowNs()-t0)/1000000ull));if(getenv("BT3_TOWER_CPU"))fprintf(stderr,"bt3: tower: of them %d ms for %d strengths\n",(int)(sMsStrengthNs/1000000ull),sMsStrengthN);}if(!done){memcpy(v->pick,rest,sizeof(rest));v->slot=ms_first_empty(v);v->error=1;return 0;}
+ ms_review_even(v);return 1;}
+static int ms_run_open(MsPick *tourOutput,int tourSize);
+static int ms_run(MsPick *tourOutput,int tourSize){extern void Port_ModSelectLookKeep(int);int r;Port_ModSelectLookKeep(1);r=ms_run_open(tourOutput,tourSize);Port_ModSelectLookKeep(0);return r;}
+static int ms_run_open(MsPick *tourOutput,int tourSize){
+ memset(sMsStrength,0,sizeof(sMsStrength)); /* (a setting may have changed) */
  sMsTourOutput=tourOutput;sMsTourSize=tourSize;
  MsView v;int i,ret=0,viewer=0,last=-1,lastCost=-1,settle=0,old=-1,oldCost=-1,quitting=0;
  int frameCursor,framePhase,frameCost,frameSlot;
@@ -588,11 +663,15 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  if(sMsTourOutput){if(!ms_tour_init(&v))return 0;if(Port_TagTourConfig(2)==4&&(!ms_yamcha_catalog(&v)||!ms_yamcha_draw(&v)))return 0;Port_ModSelectPublish(&v);}
  else{
  ms_layout(&v,v.mode==2?5:v.a,v.mode==2?5:Port_Setting("mod_team_b",5));Port_ModSelectPublish(&v);
- if(v.mode!=2&&!Port_ScenarioActive()){int n=Port_Setting("mod_team_count",2),sizes[10],p;char key[40];if(n>=2&&n<=10){for(p=0;p<n;p++){snprintf(key,sizeof(key),"mod_team_size_%d",p);sizes[p]=Port_Setting(key,p==0?v.a:p==1?v.total-v.a:1);}if(MS_Layout(&v,sizes,n)){for(p=0;p<4;p++){snprintf(key,sizeof(key),"mod_human_team_%d",p);int t=Port_Setting(key,v.human_team[p]);v.human_team[p]=t>=0&&t<n?t:0;}if(!ms_owners(&v))v.error=1;}}}
+ v.tower=tw_allowed(&v)||(tw_mode()&&!Port_ScenarioActive()&&!Port_StoryActive())?tw_mode():0;
+ if(v.tower==3){int n=tw_opt(3,MO_STAGE);ms_layout(&v,n/2,n/2);} /* round 209: how many at once */
+ else if(v.tower){int z[2];z[0]=Port_Setting("tower_team",Port_Setting("mod_team_a",3));z[0]=z[0]<1?1:z[0]>5?5:z[0];z[1]=1;MS_Layout(&v,z,2);{int p;for(p=0;p<4;p++)v.human_team[p]=0;}if(!ms_owners(&v))v.error=1;} /* his team; the rivals are the tower's business */
+ else if(v.mode!=2&&!Port_ScenarioActive()){int n=Port_Setting("mod_team_count",2),sizes[10],p;char key[40];if(n>=2&&n<=10){for(p=0;p<n;p++){snprintf(key,sizeof(key),"mod_team_size_%d",p);sizes[p]=Port_Setting(key,p==0?v.a:p==1?v.total-v.a:1);}if(MS_Layout(&v,sizes,n)){for(p=0;p<4;p++){snprintf(key,sizeof(key),"mod_human_team_%d",p);int t=Port_Setting(key,v.human_team[p]);v.human_team[p]=t>=0&&t<n?t:0;}if(!ms_owners(&v))v.error=1;}}}
 
  if(Port_ScenarioActive()){int fixed=Port_ScenarioDraft(&v);if(fixed==2)ms_review(&v);Port_ModSelectPublish(&v);}
  }
- if(sTw.on){if(tw_allowed(&v)&&tw_fill(&v)){ms_review(&v);Port_ModSelectPublish(&v);}else sTw.on=0;} /* round 180: the next floor */
+ if(sTw.on){if(tw_allowed(&v)&&tw_fill(&v)){ms_review_even(&v);if(tw_cpu())v.countdown=120;Port_ModSelectPublish(&v);}else sTw.on=0;} /* round 180: the next floor */
+ if(!sTw.on&&v.tower&&getenv("BT3_TOWER_CPU")){v.phase=1;if(ms_tower_fill(&v,NULL,NULL))v.countdown=90;} /* (the tests) */
  /* Private acceptance probe: locate an existing catalog slot and use the real
     form filter. Never add a missing fighter or override portraits/power here. */
  {const char *probe=getenv("BT3_SELECT_PROBE");if(probe){
@@ -653,17 +732,22 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      if(repeat&(PAD_LEFT|PAD_LSTICK_LEFT|PAD_RIGHT|PAD_LSTICK_RIGHT)){
       int delta=repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT)?1:-1,n=MS_Teams(&v);
       if(v.cursor>n){int p=v.cursor-n-1;v.human_team[p]=MS_Move(v.human_team[p],delta,n);}
+      else if(v.tower){int z[2];z[0]=MS_Count(&v,0)+delta;z[1]=1;if(v.cursor!=1||z[0]<1||z[0]>5)Snd_PlaySe(1,7);else MS_Layout(&v,z,2);}
       else MS_Edit(&v,v.cursor,delta);
       if(!ms_owners(&v))v.error=1;else v.error=0;
      }
     }
-    if(pressed&PAD_CROSS){if(ms_owners(&v)){int at;for(at=0;at<v.total;at++){v.pick[at].chara=-1;v.pick[at].costume=0;memset(v.pick[at].items,0,sizeof(v.pick[at].items));}v.slot=0;v.phase=1;v.cursor=0;v.error=0;Port_SettingSave("mod_team_a",v.a);Port_SettingSave("mod_team_b",MS_Count(&v,1));{int t;char key[40];Port_SettingSave("mod_team_count",MS_Teams(&v));for(t=0;t<MS_Teams(&v);t++){snprintf(key,sizeof(key),"mod_team_size_%d",t);Port_SettingSave(key,MS_Count(&v,t));}for(t=0;t<4;t++){snprintf(key,sizeof(key),"mod_human_team_%d",t);Port_SettingSave(key,v.human_team[t]);}}Port_SettingsWrite();}else v.error=1;}
+    if(pressed&PAD_CROSS){if(ms_owners(&v)){int at;for(at=0;at<v.total;at++){v.pick[at].chara=-1;v.pick[at].costume=0;memset(v.pick[at].items,0,sizeof(v.pick[at].items));}v.slot=0;v.phase=1;v.cursor=0;v.error=0;memset(v.autofill,0,sizeof(v.autofill));if(v.tower){if(v.tower!=3)Port_SettingSave("tower_team",v.a);}else{Port_SettingSave("mod_team_a",v.a);Port_SettingSave("mod_team_b",MS_Count(&v,1));{int t;char key[40];Port_SettingSave("mod_team_count",MS_Teams(&v));for(t=0;t<MS_Teams(&v);t++){snprintf(key,sizeof(key),"mod_team_size_%d",t);Port_SettingSave(key,MS_Count(&v,t));}for(t=0;t<4;t++){snprintf(key,sizeof(key),"mod_human_team_%d",t);Port_SettingSave(key,v.human_team[t]);}}}Port_SettingsWrite();}else v.error=1;}
     if(pressed&PAD_TRIANGLE){quitting=1;goto ms_end_frame;}
   }else if(v.phase==3){
    int click=Port_ModSelectTakeMouse();
    if(v.mode==4&&Port_TagTourConfig(2)==4){if(pressed&PAD_SQUARE){if(!ms_yamcha_draw(&v))v.error=1;goto ms_publish;}if((pressed&PAD_TRIANGLE)||click==-2){quitting=1;goto ms_end_frame;}}
+   if(v.countdown>0&&pressed)v.countdown=(pressed&(PAD_CROSS|PAD_TRIANGLE))?v.countdown:0; /* (any other button: he wants to look) */
+   if(v.countdown>0&&--v.countdown==0)pressed|=PAD_CROSS; /* round 210: nobody plays: on by itself */
+   if(ms_review_input(&v,pressed,repeat))goto ms_publish;
    if((pressed&PAD_TRIANGLE)||click==-2){
     if(sTw.on){quitting=1;goto ms_end_frame;}
+    if(v.tower==3){int t;for(t=0;t<v.total;t++)v.pick[t].chara=-1;v.slot=0;v.phase=1;v.cursor=0;v.costume=0;goto ms_publish;}
     if(Port_ScenarioActive()){quitting=1;goto ms_end_frame;}
     if(v.mode==4&&v.total<sMsTourSize){v.slot=v.total;v.total=v.a=sMsTourSize;}
     else{v.slot=v.total-1;v.pick[v.slot].chara=-1;}
@@ -683,7 +767,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    else if(pressed&PAD_CROSS){
     if(ms_taken(&v,v.forms[v.form_cursor])){v.error=2;goto ms_publish;}
     ms_accept(&v,v.forms[v.form_cursor],v.costume);
-    if(v.slot<0)ms_review(&v);
+    if(v.slot<0)ms_review_even(&v);
     else v.phase=1;
    }
   }else{
@@ -707,7 +791,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      if(id<0)id=ms_random(&v);
      if(id<0){v.error=2;goto ms_publish;}
      ms_accept(&v,id,v.roster[v.cursor]<0?0:v.costume);if(!v.error)v.dummy[slot]=1;
-     if(v.slot<0)ms_review(&v);
+     if(v.slot<0)ms_review_even(&v);
      goto ms_publish;
     }
     if(mouse==-4||((pad->held&PAD_L3)&&(pressed&(PAD_L1|PAD_R1)))){
@@ -725,10 +809,10 @@ static int ms_run(MsPick *tourOutput,int tourSize){
     }
     if(pressed&PAD_TRIANGLE){if(v.slot>0){v.slot--;v.pick[v.slot].chara=-1;}else {if(v.mode==4||Port_ScenarioActive()){quitting=1;goto ms_end_frame;}v.phase=0;v.cursor=0;}}
     else if(v.mode==4&&v.slot>=1&&(pressed&PAD_START)){v.total=v.slot;v.a=v.slot;ms_review(&v);}
-    else if(pressed&PAD_SQUARE){if(ms_fill(&v))ms_review(&v);else v.error=1;}
+    else if(pressed&PAD_SQUARE){if(v.tower)ms_tower_fill(&v,cursors,costumes);else if(sMsFillSaga=v.saga,ms_complete(&v)){sg_all(&v,cursors,costumes);ms_review_even(&v);}else v.error=1;}
     else if(pressed&PAD_CROSS){
      if(ms_taken(&v,v.roster[v.cursor])){v.error=2;goto ms_publish;}
-     if(v.roster[v.cursor]<0){int random=ms_random(&v);if(random<0){v.error=2;goto ms_publish;}ms_accept(&v,random,0);if(v.slot<0)ms_review(&v);goto ms_publish;}
+     if(v.roster[v.cursor]<0){int random=ms_random(&v);if(random<0){v.error=2;goto ms_publish;}ms_accept(&v,random,0);if(v.slot<0)ms_review_even(&v);goto ms_publish;}
      /* Never offer a form whose model is missing. Same filter as the costume refresh (incl. 291 reel). */
      ms_refresh_forms(&v,v.roster[v.cursor],v.costume,v.roster[v.cursor]);
      if(v.form_count>0){
@@ -738,7 +822,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
      }
      else{
       ms_accept(&v,v.roster[v.cursor],v.costume);
-      if(v.slot<0)ms_review(&v);
+      if(v.slot<0)ms_review_even(&v);
      }
     }
    }
@@ -746,10 +830,10 @@ static int ms_run(MsPick *tourOutput,int tourSize){
  ms_publish:
   if(v.phase==1&&v.slot>=0&&!sTw.on&&v.mode==1&&tw_allowed(&v)&&v.pick[v.slot].team!=0){ /* round 180: his team is complete: the rivals are drawn */
    int t,open=0;for(t=0;t<v.total;t++)if(v.pick[t].team==0&&v.pick[t].chara<0)open=1;
-   if(!open){sg_all(&v,cursors,costumes);if(tw_mode()!=3&&tw_start(&v))ms_review(&v);else v.error=1;}
+   if(!open){sg_all(&v,cursors,costumes);if(tw_mode()!=3&&tw_start(&v))ms_review_even(&v);else v.error=1;}
   }
-  if(v.phase==1&&v.slot>=0&&tw_allowed(&v)&&v.mode==2){int t,open=0;for(t=0;t<v.total;t++)if(v.pick[t].pad>=0&&v.pick[t].chara<0)open=1; /* round 183 */
-   if(!open){sg_all(&v,cursors,costumes);if(rr_fill(&v))ms_review(&v);else v.error=1;}}
+  if(v.phase==1&&v.slot>=0&&tw_allowed(&v)&&v.mode==2){int t,open=0;for(t=0;t<v.total;t++)if(rr_mine(&v,t)&&v.pick[t].chara<0)open=1; /* round 183 */
+   if(!open){sg_all(&v,cursors,costumes);if(rr_fill(&v))ms_review_even(&v);else v.error=1;}}
   if(v.phase==1&&framePhase==0&&Port_Setting("saga_menu",1)){v.sagaMenu=1;v.sagaFocus=v.saga;} /* round 199 */
   if(v.phase==1&&(frameSlot!=v.slot||framePhase==0||framePhase==3)){
    ms_focus_last(&v);

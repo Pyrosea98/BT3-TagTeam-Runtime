@@ -419,16 +419,22 @@ int Port_TakeoverHud(int who){int p;if(Port_NetActive()||BattleReplay_IsActive()
  for(p=0;p<BtlChar_GetCount()&&p<PORT_FIGHTERS;p++)if(sPortWatch[p]==who&&Port_TakeoverCandidate(p)==who)return 1;
  return 0;
 }
-/* COM vs COM (nobody in the fight is a player's): L3 on any pad watches the next standing fighter, either team;
-   a watched fighter that goes down passes the view on. Not online or in a replay.
+/* COM vs COM (nobody in the fight is a player's): L3 on any pad goes round the views: the spectator camera, the first
+   team (the favourite, in a free-for-all), everybody in one wide shot, and one fighter; L1 and R1 go to the fighter
+   before or after (round 210). A watched fighter that goes down passes the view on after a second and a half.
+   Not online or in a replay.
    Round 133: with the spectator camera on, the tour starts from it and comes back to it after the last fighter;
    while a fighter is chosen (Port_ComViewChosen) the spectator camera stands aside. */
+static s32 sComMode, sComWait; /* round 210: 0 the spectator camera, 1 the first team, 2 wide, 3 one fighter */
+s32 Port_ComViewWide(void) { return sComMode == 2 && sComView < 0; }
 s32 Port_ComViewChosen(void) {
     return sComView >= 0 && sComView < BtlChar_GetCount() ? sComView : -1;
 }
 static void Port_UpdateComView(void) {
     extern u32 Port_PadPressed(s32 pad);
-    s32 count = BtlChar_GetCount(), k, pad, pressed = 0, tour, from;
+    extern void Port_UiNotice(const char *);
+    extern const char *Port_CharaName(int);
+    s32 count = BtlChar_GetCount(), k, pad, pressed = 0, step = 0, tour, from, was = sComMode;
 
     for (k = 0; k < count && k < PORT_FIGHTERS; k++) {
         if (Port_TargetHuman(k)) {
@@ -438,29 +444,70 @@ static void Port_UpdateComView(void) {
     if (k < count || count < 2 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3 ||
         !Port_Setting("com_view_cycle", 1)) {
         sComView = -1;
+        sComMode = 0;
         return;
     }
     for (pad = 0; pad < 4; pad++) {
         if (Port_PadPressed(pad) & 0x0002) { /* (L3 in the pad's own button bits: gs_input.c B_L3) */
             pressed = 1;
         }
+        if (Port_PadPressed(pad) & 0x0C00) { /* (L1 0x0400, R1 0x0800) */
+            step = Port_PadPressed(pad) & 0x0800 ? 1 : -1;
+        }
     }
-    if (!pressed && (sComView < 0 || !BtlChar_IsDead(BtlChar_Get(sComView)))) {
-        return;
+    {   /* (the tests: spectator_view_test, ticks between one press and the next) */
+        static s32 tick;
+        s32 every = Port_Setting("spectator_view_test", 0);
+        if (every > 0 && ++tick % every == 0) pressed = 1;
     }
     tour = Port_Setting("spectator_camera", 1) != 0;
-    from = sComView >= 0 ? sComView : (tour ? -1 : 0);
-    for (k = 1; k <= count; k++) {
-        s32 c = (from + k) % count;
-        if (tour && pressed && from + k >= count) { /* past the last one: the spectator camera again */
+    from = sComView;
+    if (pressed) {
+        sComWait = 0;
+        sComMode = tour ? (sComMode + 1) % 4 : sComMode == 1 ? 3 : 1;
+        if (sComMode == 0 || sComMode == 2) {
             sComView = -1;
-            return;
+        } else if (sComMode == 1) {
+            sComView = -1;
+            from = -1;
+            step = 1;
+        } else {
+            step = 1;
         }
-        if (!BtlChar_IsDead(BtlChar_Get(c))) {
+    } else if (step) {
+        if (sComMode != 1) sComMode = 3;
+    } else if (sComView >= 0 && BtlChar_IsDead(BtlChar_Get(sComView))) {
+        if (++sComWait < 45) return;
+        step = 1;
+    } else {
+        sComWait = 0;
+        return;
+    }
+    sComWait = 0;
+    if (step) {
+        for (k = 1; k <= count; k++) {
+            s32 c = (from < 0 ? (step > 0 ? k - 1 : count - k) : (from + step * k + count * 2) % count);
+            if (BtlChar_IsDead(BtlChar_Get(c)) || (sComMode == 1 && Port_Team(c) != Port_Team(0))) continue;
+            if (c != sComView) Port_SpectateLog(0, c, 2);
             sComView = c;
-            Port_SpectateLog(0, c, 2);
-            return;
+            break;
         }
+        if (k > count) { /* nobody of that team stands */
+            sComMode = tour ? 0 : 3;
+            sComView = -1;
+        }
+    }
+    if ((was != sComMode || sComView != from) && Port_Setting("spectator_view_notice", 1)) {
+        static const char *const n[2][4] = {{"Camera: director", "Camera: first team", "Camera: wide", "Camera: one fighter"},
+                                            {"C\303\241mara: director", "C\303\241mara: primer equipo", "C\303\241mara: plano amplio", "C\303\241mara: un luchador"}};
+        s32 es = Port_Setting("mod_language", 1) == 1;
+        char line[128];
+        extern void BtlNotice_Join(char *, s32, const char *, const char *);
+        extern int Port_RumbleWho(int, int *);
+        int dress = 0, who = sComView >= 0 ? Port_RumbleWho(sComView, &dress) : -1;
+        if (who >= 0) BtlNotice_Join(line, sizeof(line), n[es][sComMode], Port_CharaName(who));
+        else BtlNotice_Join(line, sizeof(line), n[es][sComMode], NULL);
+        Port_UiNotice(line);
     }
 }
 static void Port_UpdateSpectate(void) {

@@ -2627,6 +2627,45 @@ int Port_R111LastHitBy(int victim, int now) {
     if (victim < 0 || victim >= EXH_N || sR111HitBy[victim] < 0) return -2;
     return (now - sR111HitAt[victim] >= 0 && now - sR111HitAt[victim] <= 2) ? sR111HitBy[victim] : -2;
 }
+/* (the tests, BT3_DMG_LOG=1): every blow, who takes it and what both are at */
+void Port_DamageLog(int actor, int owner, int asked, int before, int after, int flags) {
+    static int on = -1; extern char *getenv(const char *); BtlActJChr *c;
+    if (on < 0) on = getenv("BT3_DMG_LOG") != NULL;
+    if (!on) return;
+    c = owner >= 0 ? BtlChar_Get(owner) : NULL;
+    fprintf(stderr, "bt3: damage: actor%d %d -> %d (asked %d, flags 0x%X) by %d in 0x%X\n", actor, before, after, asked, flags, owner, c ? (int)BtlAct_GetCurrent(c) : -1);
+}
+/* Round 208: the stick that walks towards (x, z) on the ground with the camera turned by `yaw`. */
+void Port_StickTowards(float x, float z, float yaw, float *sx, float *sy) {
+    extern float atan2f(float, float), sinf(float), cosf(float);
+    float a = atan2f(x, z) - yaw;
+    *sx = sinf(a); *sy = -cosf(a);
+}
+/* Round 211: whoever hit this one last, however long ago */
+int Port_LastHitter(int victim) { return victim < 0 || victim >= EXH_N ? -1 : sR111HitBy[victim]; }
+int Port_RumbleWho(int actor, int *costume) { /* who stands there now, as he came in */
+    BtlActJChr *c = BtlChar_Get(actor); BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
+    if (!m) return -1;
+    *costume = m->costume; return m->chara;
+}
+/* Round 209: the tower's survival: the health a fighter brings from the floor below, in thousandths (-1: all of it). */
+static int sCarryIn[EXH_N], sCarryNow[EXH_N], sCarryOn;
+void Port_CarrySet(int actor, int thousandths) { if (actor >= 0 && actor < EXH_N) { sCarryIn[actor] = thousandths; sCarryNow[actor] = -1; sCarryOn = 1; } }
+int Port_CarryGet(int actor) { return actor >= 0 && actor < EXH_N ? sCarryNow[actor] : -1; }
+static void carry_tick(void) {
+    extern int Port_TowerFloor(void) __attribute__((weak)), Port_FusionConsumedActor(int);
+    int i, n = BtlChar_GetCount();
+    if (!sCarryOn) return;
+    if (!Port_TowerFloor || !Port_TowerFloor()) { sCarryOn = 0; return; }
+    for (i = 0; i < n && i < EXH_N; i++) {
+        BtlActJChr *c = BtlChar_Get(i); BtlActJGauge *g = c ? BtlMember_GetActiveGauge(c) : NULL; int mx;
+        if (!g || (mx = *(int *)((unsigned char *)g + 4)) <= 0) continue;
+        if (sCarryIn[i] >= 0) { int was = g->health; g->health = (int)((long long)mx * sCarryIn[i] / 1000); if (g->health < 1) g->health = 1;
+            fprintf(stderr, "bt3: tower: actor%d goes up with %d of %d (%d thousandths, was %d)\n", i, g->health, mx, sCarryIn[i], was); sCarryIn[i] = -1; }
+        if (Port_FusionConsumedActor(i)) continue; /* inside a fusion: as he went in */
+        sCarryNow[i] = g->health <= 0 ? 0 : (int)((long long)g->health * 1000 / mx);
+    }
+}
 void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
     BtlActJChr *atk = (BtlActJChr *)atkPtr;
     BtlActJChr *def = (BtlActJChr *)defPtr;
@@ -2872,6 +2911,7 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
 void Port_FormExhaustionTick(void) {
     if (Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3) return;
     sBattleLogFrame++;
+    carry_tick(); /* round 209 */
     { extern void Port_LycheeGhostTick(void); Port_LycheeGhostTick(); } /* round 27: Raichi summons his ghosts */
     if (sBattleLogFrame == 1) {
         int a, cnt = BtlChar_GetCount();
@@ -3235,7 +3275,20 @@ void Port_FormExhaustionTick(void) {
         {   /* Round 177 (the tests, BT3_ULT_EVERY=<frames>): fighter 0 uses its ultimate that often, for the beams' times */
             static int every = -1; extern char *getenv(const char *); extern int atoi(const char *);
             if (every < 0) every = getenv("BT3_ULT_EVERY") ? atoi(getenv("BT3_ULT_EVERY")) : 0;
-            if (every > 0 && i == ult_who() && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) BtlAct_Request(chr, 0x108);
+            if (every > 0 && i == ult_who() && sBattleLogFrame > 60 && sBattleLogFrame % every == 0 && !BtlChar_IsFrozen(chr)) { extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32); int a = BtlAct_GetTechniqueAction(chr, 4), k, n = BtlChar_GetCount();
+                for (k = 0; k < n; k++) fprintf(stderr, "bt3: ult every: actor%d chara %d health %d action 0x%X\n", k, BtlMember_GetActive(BtlChar_Get(k))->chara, BtlMember_GetActiveGauge(BtlChar_Get(k))->health, a);
+                BtlAct_Request(chr, a > 0 ? a : 0x108); }
+            { /* (the same test) a rush, every sixth frame: where both are, how fast, and what flags it got */
+                static int last; extern char *getenv(const char *); extern f32 BtlOpp_GetGapXZ(BtlActJChr *), BtlSuper_GetRushSpeed(BtlActJChr *, s32), BtlSuper_GetShotTime(BtlActJChr *, s32); extern s32 BtlAnim_GetId(BtlActJChr *); extern f32 BtlCharApi_GetRadius(s32), BtlCharApi_GetHeight(s32), BtlOpp_GetRadius(BtlActJChr *), BtlOpp_GetHeight(BtlActJChr *);
+                int cur = (int)BtlAct_GetCurrent(chr);
+                if (every > 0 && i == ult_who() && getenv("BT3_DMG_LOG") && ((cur == 0x120 && sBattleLogFrame % 2 == 0) || (cur != last && last == 0x120))) {
+                    BtlActJChr *o = BtlChar_Get(1 - i); float *p = (float *)BtlChar_GetPos(chr), *q = (float *)BtlChar_GetPos(o);
+                    fprintf(stderr, "bt3: rush: act 0x%X anim 0x%X rival act 0x%X gap %d dy %d speed %d time100 %d f5 %d f49 %d f63 %d f64 %d f72 %d f3F %d fAE %d f1A %d f5E %d f5F %d radius %d/%d height %d/%d\n", cur, (int)BtlAnim_GetId(chr), (int)BtlAct_GetCurrent(o),
+                        (int)BtlOpp_GetGapXZ(chr), (int)(q[1] - p[1]), (int)BtlSuper_GetRushSpeed(chr, 4), (int)(BtlSuper_GetShotTime(chr, 4) * 100.0f), !!BtlChar_TestFlag(chr, 5), !!BtlChar_TestFlag(chr, 0x49), !!BtlChar_TestFlag(chr, 0x63), !!BtlChar_TestFlag(chr, 0x64), !!BtlChar_TestFlag(chr, 0x72), !!BtlChar_TestFlag(chr, 0x3F), !!BtlChar_TestFlag(chr, 0xAE), !!BtlChar_TestFlag(chr, 0x1A), !!BtlChar_TestFlag(chr, 0x5E), !!BtlChar_TestFlag(chr, 0x5F),
+                        (int)(BtlCharApi_GetRadius(chr->objId) * 10), (int)(BtlOpp_GetRadius(chr) * 10), (int)(BtlCharApi_GetHeight(chr->objId) * 10), (int)(BtlOpp_GetHeight(chr) * 10));
+                }
+                if (i == ult_who()) last = cur;
+            }
         }
         {   /* Round 193 (the tests, BT3_RUSH_BY=<fighter>,<frames>): he uses his rush technique that often */
             static int by = -2, gap = 300; extern char *getenv(const char *); extern int atoi(const char *); extern s32 BtlAct_GetTechniqueAction(BtlActJChr *, s32);

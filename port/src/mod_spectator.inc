@@ -47,6 +47,21 @@ static void sc_direct(void){CamR132Fighter f[CAM_R132_MAX_FIGHTERS];CamR132Cfg c
   if(++sSc.secHold<15)o.secondary=sSc.secondary;}
  else sSc.secHold=0;
  sSc.ticks++;sSc.primary=o.primary;sSc.secondary=o.secondary;}
+extern int Port_ComViewWide(void); /* round 210: everybody in the picture */
+static int sc_wide(float*eye,float*rot){float lo[3],hi[3],mid[3],fw[3],rt[3],need=90.f,*p,pitch=-.30f;int i,k,n=tc_count(),m=0;
+ for(i=0;i<n;i++){if(!tc_present(i)||tc_hp(i)<=0||!(p=tc_pos(i)))continue;for(k=0;k<3;k++){if(!m||p[k]<lo[k])lo[k]=p[k];if(!m||p[k]>hi[k])hi[k]=p[k];}m++;}
+ if(!m)return 0;
+ for(k=0;k<3;k++)mid[k]=(lo[k]+hi[k])*.5f;mid[1]-=SC_BODY;
+ if(!sSc.live){memcpy(sSc.focus,mid,sizeof(mid));sSc.dist=0.f;}else for(k=0;k<3;k++)sSc.focus[k]+=(mid[k]-sSc.focus[k])*.08f;
+ sSc.yaw=sc_wrap(sSc.yaw+.0025f);
+ fw[0]=sinf(sSc.yaw)*cosf(pitch);fw[1]=-sinf(pitch);fw[2]=cosf(sSc.yaw)*cosf(pitch);rt[0]=cosf(sSc.yaw);rt[1]=0.f;rt[2]=-sinf(sSc.yaw);
+ for(i=0;i<n;i++){float x,y,z,r;if(!tc_present(i)||tc_hp(i)<=0||!(p=tc_pos(i)))continue;x=p[0]-sSc.focus[0];y=p[1]-SC_BODY-sSc.focus[1];z=p[2]-sSc.focus[2];
+  r=sc_need(x*rt[0]+z*rt[2],y,x*fw[0]+y*fw[1]+z*fw[2]);if(r>need)need=r;}
+ if(need>700.f)need=700.f;
+ sSc.dist+=(need-sSc.dist)*(sSc.live?need>sSc.dist?.15f:.03f:1.f);
+ for(k=0;k<3;k++)sSc.eye[k]=sSc.focus[k]-fw[k]*sSc.dist;
+ sSc.eye[3]=1.f;sSc.rot[0]=pitch;sSc.rot[1]=sSc.yaw;sSc.rot[2]=0.f;sSc.rot[3]=1.f;sSc.live=1;
+ memcpy(eye,sSc.eye,16);memcpy(rot,sSc.rot,16);return 1;}
 /* One tick. 0: the game's camera; 1: eye and rot are ours; 2: the game's camera of fighter *who. */
 int Port_SpectatorCamera(int side,float*eye,float*rot,int*who){float *a,*b,mid[3],fw[3],rt[3],dx,dz,flat,axis,want,need,d,frac=1.f,goal[4],from[4],out[4],pitch;int k;
  if(!sc_on()){sSc.live=0;sSc.native=0;return 0;}
@@ -54,6 +69,7 @@ int Port_SpectatorCamera(int side,float*eye,float*rot,int*who){float *a,*b,mid[3
  else {if(sSc.primary<0||(!sSc.live&&!sSc.native))return 0;*who=sSc.primary;if(sSc.native)return 2;memcpy(eye,sSc.eye,16);memcpy(rot,sSc.rot,16);return 1;}
  if(sSc.primary<0||!tc_present(sSc.primary))return 0;
  *who=sSc.primary;
+ if(Port_ComViewWide()&&!sc_scene(sSc.primary)){sSc.native=0;return sc_wide(eye,rot);}
  if(sc_scene(sSc.primary)||sc_clash(sSc.primary)){sSc.native=8;sSc.live=0;return 2;}
  if(sSc.native>0){sSc.native--;if(sSc.native)return 2;}
  a=tc_pos(sSc.primary);b=sSc.secondary>=0&&tc_present(sSc.secondary)?tc_pos(sSc.secondary):a;if(!a||!b)return 0;

@@ -241,3 +241,8 @@ void Port_ModesFightLog(void) {
 }
 
 #include "mod_roster_presets.inc"
+
+/* Round 210: "view: fighter" (src/battle has no stdio.h). */
+void BtlNotice_Join(char *out, int size, const char *a, const char *b) {
+    snprintf(out, (size_t)size, b && *b ? "%s: %s" : "%s", a, b ? b : "");
+}

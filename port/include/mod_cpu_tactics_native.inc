@@ -924,19 +924,21 @@ static int ct_r127_save_stock(int i,int chara,int costume,int stock);static int 
 extern unsigned long long Port_NowNs(void) __attribute__((weak));extern void Port_ProfAdd(int,unsigned long long) __attribute__((weak));
 void Port_CpuInputOverlay(int objId,unsigned *buttons,float *sx,float *sy){
  unsigned long long t0=Port_NowNs?Port_NowNs():0;ct_overlay_body(objId,buttons,sx,sy);if(Port_NowNs&&Port_ProfAdd)Port_ProfAdd(2,Port_NowNs()-t0);}
+static int ct_r208_live(int),ct_r208_steer(int,BtlActJChr*,unsigned*,float*,float*); /* Round 208 */
 static void ct_overlay_body(int objId,unsigned *buttons,float *sx,float *sy){
  int i,n,who=-1,now,act;CtBrain *s;BtlActJChr *c;BtlActJGauge *g;
  if(!buttons)return;
  n=BtlChar_GetCount();
  for(i=0;i<n&&i<CT_N;i++){BtlActJChr *o=BtlChar_Get(i);if(o&&ct_read(o,0xC)==objId){who=i;break;}}
  if(who<0)return;
- s=&sCtB[who];if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN&&ct_now()>=s->flankUntil&&!((*buttons&CT_BTN_RUSH)&&ct_combo_native(who,s))&&!ct_x_want(who,*buttons))return;
+ s=&sCtB[who];if(!ct_r208_live(who)&&!s->holdButtons&&!s->press&&s->cbStep>=s->cbN&&ct_now()>=s->flankUntil&&!((*buttons&CT_BTN_RUSH)&&ct_combo_native(who,s))&&!ct_x_want(who,*buttons))return;
  if(!Port_Setting("cpu_input_hold",1)||!ct_gate()||Port_TargetHuman(who)){ct_hold_cancel(who);return;}
  c=BtlChar_Get(who);g=c?BtlMember_GetActiveGauge(c):0;
  if(!c||!g||g->health<=0||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(who)){ct_hold_cancel(who);return;}
  now=ct_now();act=BtlAct_GetCurrent(c);
  if(act>=0xE1&&act<=0xE5){ct_hold_cancel(who);return;}
- if(ct_x_on(who)){if(ct_x_string(who,s,c,buttons,sx,sy,now,act))return;ct_x_reel(who,s,c,g,buttons,sx,sy,now,act);ct_x_patience(who,s,c,buttons,now,act);} /* Round 169 */
+ if(ct_r208_live(who)&&!ct_in_hitstun(act)&&ct_r208_steer(who,c,buttons,sx,sy))return;
+ if(!ct_r208_live(who)&&ct_x_on(who)){if(ct_x_string(who,s,c,buttons,sx,sy,now,act))return;ct_x_reel(who,s,c,g,buttons,sx,sy,now,act);ct_x_patience(who,s,c,buttons,now,act);} /* Round 169 */
  if(ct_in_hitstun(act)){
   /* A guard keeps its hold through blocked hits; anything else (or a real hit through the guard) ends. */
   int maxHp=ct_read(g,4);
@@ -964,7 +966,7 @@ static void ct_overlay_body(int objId,unsigned *buttons,float *sx,float *sy){
  /* Round 27ap: flanking. Sideways on the stick circles the locked target (heading = atan2(x,-y) + camera yaw);
     nothing is pressed meanwhile, so the fighter walks round instead of attacking into the target's front. */
  if(now<s->flankUntil&&!s->holdButtons&&!s->press&&s->cbStep>=s->cbN){*buttons&=~CT_BTN_FACE;if(sx)*sx=s->flankDir?0.8f:-0.8f;if(sy)*sy=s->d>11.0f?-0.6f:0.0f;} /* 27aq: a spiral in (sideways alone only circled) */
- else if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN)ct_x_overlay(who,s,c,g,buttons,sx,sy,now,act); /* Round 169 */
+ else if(!s->holdButtons&&!s->press&&s->cbStep>=s->cbN&&!ct_r208_live(who))ct_x_overlay(who,s,c,g,buttons,sx,sy,now,act); /* Round 169 */
 }
 /* Ki charge as a held CHARGE button (the charge handler ends the moment CHARGE is released, so a queued 0x37
    dies at once). With cpu_input_hold 0 the old one-shot queue is kept when `fallback` is set. */
@@ -2091,6 +2093,9 @@ static int ct_r172_press(int i){CtBrain *s=&sCtB[i];int t=s->tgt;long long mp,ep
  if(sR172Rest[i]!=t+1){sR172Rest[i]=t+1;sR172Go[i]=ct_chance(i,0x172A1u,ai_r172_press_pct(ct_band(i)-2));
   if(sR172Go[i]&&++sR170Why[i][5]<=4)fprintf(stderr,"bt3: cpu forms: actor%d presses actor%d, who rests his form\n",i,t);}
  mp=Port_ActorEffectivePower(i);ep=Port_ActorEffectivePower(t);
+ if(Port_Setting("cpu_shelter",1)){int k; /* Round 208: every one for himself: one after him is enough, and not out of ki */
+  BtlActJGauge *pg=BtlMember_GetActiveGauge(BtlChar_Get(i));if(pg&&ct_read(pg,12)<25000)return 0;
+  for(k=0;k<i;k++)if(k!=t&&Port_IsEnemy(i,k)&&sR172Rest[k]==t+1&&sR172Go[k]&&sCtB[k].tgt==t&&sCtB[k].sensed)return 0;}
  return sR172Go[i]&&ai_r172_press_ok(s->hpPct,ai_r167_ratio(ep,mp),ct_outnumbered(i));}
 /* Round 171: a mate holds this rival (he is on the mate or reeling from him) and I am out of it */
 static int ct_r171_cover(int i,int t){int j,n=BtlChar_GetCount();BtlActJChr *e;
@@ -3328,6 +3333,7 @@ static void ct_group(int i,BtlActJChr *c,BtlActJGauge *g){
   if(ct_chance(i,0xB34u,flankPct[band])){s->flankDir=ct_rand(i,0xB35u,2);s->flankUntil=now+45+(int)(s->d*3.0f); /* 27aq: time to get round, by distance */
    if(s->grpLog++<40)fprintf(stderr,"bt3: cpu group: actor%d flanks actor%d (ally actor%d holds its front)\n",i,s->tgt,ally);}}
 }
+static int sR208Scene[CT_N];
 /* Round 27an: did that Blast 2 land? The target losing 2% of its health within 2.5 s counts as a hit. */
 static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge *eg;int now=ct_now(),max,hit;
  if(!s->supAt)return;
@@ -3337,6 +3343,11 @@ static void ct_super_eval(int i){CtBrain *s=&sCtB[i];BtlActJChr *en;BtlActJGauge
  max=ct_read(eg,4);
  /* Round 80b: require real attributed super damage (avoids false positives from ki blasts or allies). */
  hit=(supDelta>0)&&sR143On[i];
+ {int act=(int)BtlAct_GetCurrent(BtlChar_Get(i)),age=now-s->supAt;
+  /* Round 208: a rush that caught its man (0x12D..0x12F) is not over yet: the blow comes at the end of the scene */
+  if(!hit&&sR143On[i]&&act>=0x12D&&act<=0x12F&&age<900){sR208Scene[i]=now;return;}
+  if(!hit&&sR143On[i]&&sR208Scene[i]&&now>=sR208Scene[i]&&now-sR208Scene[i]<20&&age<900)return; /* (the damage is counted a moment after) */
+  sR208Scene[i]=0;}
  {int v=ai_r143_verdict(sR143On[i],now-s->supAt,hit);if(!v)return;
   if(v==3){sR143Not++;if(sR143Not<=40)fprintf(stderr,"bt3: cpu super: actor%d's technique 0x%X never began (in 0x%X): not counted\n",i,sR80SupAct[i],BtlAct_GetCurrent(BtlChar_Get(i)));
    if(s->supK==0){if(i<16)sCtUltAt[i]=0;s->mpUsed=0;}s->supAt=0;return;}}
@@ -4107,7 +4118,8 @@ static void ct_r143_end(void){extern int Port_AutoBattleRunning(void);
  if(sR143End<10){ct_r143_step(sR143End++);return;}
  ct_r28_report();}
 /* End-of-fight report (28j): what each CPU did, from the counters kept all fight. */
-static void ct_r28_report(void){int i,any=0;ct_x_report();ct_tm_report();{extern void Port_MovesLog(void) __attribute__((weak));extern char *getenv(const char *);if(Port_MovesLog&&getenv("BT3_MOVES_LOG"))Port_MovesLog();}extern void Port_HitchFightReport(void) __attribute__((weak));
+static void ct_r208_report(void);
+static void ct_r28_report(void){int i,any=0;ct_r208_report();ct_x_report();ct_tm_report();{extern void Port_MovesLog(void) __attribute__((weak));extern char *getenv(const char *);if(Port_MovesLog&&getenv("BT3_MOVES_LOG"))Port_MovesLog();}extern void Port_HitchFightReport(void) __attribute__((weak));
  if(sR28Reported)return;sR28Reported=1;if(Port_HitchFightReport)Port_HitchFightReport(); /* Round 29b */
  if(sR143End<4)sR143End=4; /* left half way: as before, only what was learnt */
  ct_r143_flush();ct_r168_report();
@@ -4138,6 +4150,7 @@ static void ct_r28_report(void){int i,any=0;ct_x_report();ct_tm_report();{extern
     b1>=0?sR80cNear[b1].act:0,b1>=0?sR80cNear[b1].cnt:0,
     b2>=0?sR80cNear[b2].act:0,b2>=0?sR80cNear[b2].cnt:0,
     b3>=0?sR80cNear[b3].act:0,b3>=0?sR80cNear[b3].cnt:0);}}}
+#include "mod_r208_shelter.inc" /* Round 208 */
 static void ct_brain_tick(void){
  int i,n=BtlChar_GetCount();
  /* Round 28c (G): a marker at the start, and the report once one team alone stands for 3 s */
@@ -4176,6 +4189,7 @@ static void ct_brain_tick(void){
   if(s->reactKind==2&&ct_r168_def(i))ct_r168_act(i,c,g,m);else /* Round 168 */
   ct_react_detect(i,c,m);
   if(s->reactKind&&!(s->reactKind==2&&ct_r168_def(i))&&ct_due(s->reactDue)){int k=s->reactKind;s->reactKind=0;if(ct_now()-s->reactDue<=30)ct_react_exec(i,c,g,m,k);}
+  if(ct_shelter(i,c,g,m))continue; /* Round 208 */
   if(ct_r133_tick(i,c,g,m))continue; /* Round 133: a trick under way, or something just begun */
   ct_char_ai(i,c,g,m);if(sBodyAct[i]==ct_now()+1)continue; /* Round 201 */
   ct_spacing(i,c,g,m);

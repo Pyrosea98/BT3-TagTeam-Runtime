@@ -1196,6 +1196,14 @@ s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 /* Ki the technique costs; halved with ability 0x2B. */
 s32 BtlSuper_GetKiCost(BtlTechBChr *chr, s32 slot) {
     s32 ki = STC_super(chr)->ki[slot - 2];
+#ifdef PORT
+    /* Round 208: the disc gives the ultimates of Pilaf's robot and of General Blue a price no gauge can pay (1048575,
+       "never"), though both have theirs, whole. They cost what Pilaf's fused robot pays. Zeno's stays as it was. */
+    if (slot == 4 && ki == 1048575 && BtlMember_GetActive(chr)) {
+        s32 chara = BtlMember_GetActive(chr)->chara;
+        if (chara == 152 || chara == 150) ki = 80000;
+    }
+#endif
 
     if (BtlMember_HasAbility(chr, 0x2B)) {
         ki /= 2;

@@ -81,12 +81,12 @@ int main(void){
  Port_ScenarioClear();
  /* menu: Play has 8 entries, the last opens the chapter page; Cross launches (41); back returns to Play */
  {struct ModMenuState s={0};int players=0,sound;
-  s.page=MM_PLAY;s.cursor=7;assert(mm_step(&s,0x200,0,&players,&sound)==0&&s.page==MM_STORY_SAGAS);
+  s.page=MM_PLAY;s.cursor=mm_play_at(7);assert(mm_step(&s,0x200,0,&players,&sound)==0&&s.page==MM_STORY_SAGAS);
   assert(mm_step(&s,0x200,0,&players,&sound)==0&&s.page==MM_STORY);
   assert(mm_step(&s,0x200,0,&players,&sound)==41&&players==1);
   assert(mm_step(&s,0x400,0,&players,&sound)==0&&s.page==MM_STORY_SAGAS&&s.cursor==0);
-  s.page=MM_PLAY;s.cursor=6;assert(mm_step(&s,0,2,&players,&sound)==0&&s.cursor==7);
-  mm_resume(&s,7);assert(s.page==MM_STORY);mm_resume(&s,5);assert(s.page==MM_PLAY&&s.cursor==5);
+  s.page=MM_PLAY;s.cursor=mm_play_at(4);assert(mm_step(&s,0,2,&players,&sound)==0&&s.cursor==mm_play_at(7));
+  mm_resume(&s,7);assert(s.page==MM_STORY);mm_resume(&s,5);assert(s.page==MM_PLAY&&s.cursor==mm_play_at(5));
   s.page=MM_STORY;assert(mm_step(&s,0x2000,0,&players,&sound)==10&&s.page==0);}
  {struct ModMenuState s={0};int players=0,sound;s.page=MM_STORY_RESULT;
   assert(mm_step(&s,0x200,0,&players,&sound)==42&&s.page==MM_STORY&&players==0);

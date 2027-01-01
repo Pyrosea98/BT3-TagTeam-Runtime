@@ -346,15 +346,23 @@ static void mod_select_draw(){
   float bx=edge,by=115*k,bw=left-edge*2;
   text(es?"CONFIRMA TU EQUIPO":"CONFIRM YOUR TEAMS",bx,by,24,gold,bw);
   text(yamcha?(es?"El sorteo decide personajes, formas y trajes.":"The draw chooses fighters, forms and costumes."):(es?"Revisa tus luchadores antes de continuar.":"Review your fighters before continuing."),bx,by+36*k,15,white,bw);
+  if(v.balance){ /* round 209: how even the teams are, by health, power, best form and mechanic */
+   static const char *const how[2][3]={{"Even","Nearly even","Uneven"},{"Igualado","Algo desigual","Desigual"}};const ImU32 tone=v.balance==1?IM_COL32(120,226,140,255):v.balance==2?gold:pink;
+   snprintf(line,sizeof(line),es?"Combate: %s":"Fight: %s",how[es][SDL_clamp(v.balance,1,3)-1]);text(line,bx,by+55*k,15,tone,bw*.45f);}
+  if(v.countdown>0){snprintf(line,sizeof(line),es?"Empieza en %d · X ya · Triángulo salir":"Starts in %d · X now · Triangle leave",v.countdown/30+1);text(line,bx+bw*.45f,by+55*k,15,gold,bw*.55f);}
+  else if(v.canFill&&!v.tower){static const char *const level[2][3]={{"Anybody","Even","Nearly even"},{"Cualquiera","Poder parecido","Algo desigual"}};
+   snprintf(line,sizeof(line),es?"L2/R2 sorteo: %s":"L2/R2 draw: %s",level[es][SDL_clamp(v.fillLevel,0,2)]);text(line,bx+bw*.45f,by+55*k,15,white,bw*.55f);}
   float rowH=SDL_min(32*k,(sz.y-271*k-(by+76*k))/SDL_max(1,v.total));
   for(int i=0;i<v.total;i++){
    float y=by+76*k+i*rowH;char label[200];
    snprintf(label,sizeof(label),es?"Equipo %d · %s · Traje %d":"Team %d · %s · Costume %d",
             (v.mode==4?v.stage:MS_Side(&v,i))+1,Port_CharaName(v.pick[i].chara),
             B8CostumeDisplayNumber(v.pick[i].chara,v.pick[i].costume));
-   dl->AddRectFilled(ImVec2(bx,y),ImVec2(bx+bw,y+rowH-2*k),IM_COL32(71,35,66,130),3*k);
+   dl->AddRectFilled(ImVec2(bx,y),ImVec2(bx+bw,y+rowH-2*k),i==v.focus&&v.canFill?IM_COL32(126,64,57,190):IM_COL32(71,35,66,130),3*k);
+   if(i==v.focus&&v.canFill)dl->AddRect(ImVec2(bx,y),ImVec2(bx+bw,y+rowH-2*k),gold,3*k,0,1.5f*k);
+   if(v.autofill[i]&&!v.tower)ms_random_icon(dl,ImVec2(bx+bw-13*k,y+rowH*.5f),SDL_min(8*k,rowH*.34f)); /* (drawn, not chosen) */
    if(auto*t=ms_art(Port_Beta8CostumeIdentity(v.pick[i].chara,v.pick[i].costume)))dl->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),ImVec2(bx+2*k,y),ImVec2(bx+rowH,y+rowH));
-   text(label,bx+rowH+5*k,y+5*k,14,white,bw-rowH-8*k);
+   text(label,bx+rowH+5*k,y+5*k,14,white,bw-rowH-(v.autofill[i]&&!v.tower?30:8)*k);
   }
   ImVec2 a(bx,sz.y-251*k),b(left-edge,sz.y-199*k);
   bool hover=ImGui::IsMouseHoveringRect(a,b);dl->AddRectFilled(a,b,hover?IM_COL32(160,82,38,245):IM_COL32(112,57,42,230),7*k);dl->AddRect(a,b,gold,7*k,0,2*k);
@@ -363,13 +371,14 @@ static void mod_select_draw(){
   if(hover&&ImGui::IsMouseClicked(0))sMsMouse.store(-1,std::memory_order_release);
  }else if(!v.phase){
   text(es?"TAMAÑO DE LOS EQUIPOS":"TEAM SIZE",edge,117*k,21,white,left-edge*2);
-  if(v.mode==2){text("10 x 1",edge,173*k,40,gold,left-edge*2);}
+  if(v.mode==2){if(v.tower==3){snprintf(line,sizeof(line),es?"%d en el escenario":"%d on the stage",v.total);text(line,edge,163*k,26,gold,left-edge*2);snprintf(line,sizeof(line),es?"%d participantes: a quien cae lo releva otro":"%d entrants: whoever falls is relieved",MO_Fix(3,MO_LENGTH,Port_Setting("rumble_entrants",20)));text(line,edge,200*k,16,white,left-edge*2);}else text("10 x 1",edge,173*k,40,gold,left-edge*2);}
   else{
    int teams=MS_Teams(&v),players=v.player_count>=0?v.player_count:1,rows=1+teams+players;
    float step=SDL_min(31*k,(sz.y-420*k)/rows);
    for(int row=0;row<rows;row++){
     int amount=row==0?teams:row<=teams?MS_Count(&v,row-1):v.human_team[row-teams-1]+1;
     if(row==0)snprintf(line,sizeof(line),es?"Bandos":"Teams");
+    else if(v.tower&&row==2)snprintf(line,sizeof(line),"%s",es?"Rivales: los pone el modo":"Rivals: drawn by the mode");
     else if(row<=teams)snprintf(line,sizeof(line),es?"Equipo %d":"Team %d",row);
     else snprintf(line,sizeof(line),es?"P%d · Equipo":"P%d · Team",row-teams);
     float y=151*k+row*step,h=step*.96f,px=left-edge-75*k;
@@ -495,6 +504,7 @@ static void mod_select_draw(){
  if(v.error==2)text(es?"Este personaje ya está en tu equipo.":"This fighter is already on your team.",edge,sz.y-44*k,15,pink,sz.x-edge*2);
  else if(v.error)text(es?"La distribucion no tiene espacio para todos los jugadores.":"This split has no space for all assigned players.",edge,sz.y-44*k,15,pink,sz.x-edge*2);
  else if(v.phase==3&&yamcha){const ModPadHint h[]={{MP_CROSS,es?"Confirmar":"Confirm"},{MP_SQUARE,es?"Sortear de nuevo":"Reroll"},{MP_CIRCLE,es?"Salir":"Cancel"}};mod_pad_hints(dl,ImVec2(edge,sz.y-39*k),sz.x-edge*2,k,h,3,15);}
+ else if(v.phase==3&&v.canFill){const ModPadHint h[]={{MP_CROSS,es?"Confirmar":"Confirm"},{MP_SQUARE,v.tower?(es?"Otros rivales":"Other rivals"):v.focus>=0?(es?"Otro en su lugar":"Another instead"):(es?"Sortear de nuevo":"Draw again")},{MP_TRIANGLE,es?"Volver":"Back"},{MP_UD,es?"Elegir uno":"Choose one"},{MP_L2R2,es?"Equilibrio":"Evenness"}};mod_pad_hints(dl,ImVec2(edge,sz.y-39*k),sz.x-edge*2,k,h,v.tower?3:5,14);}
  else if(v.phase==3){const ModPadHint h[]={{MP_CROSS,es?"Confirmar":"Confirm"},{MP_TRIANGLE,es?"Volver / editar":"Back / edit"},{MP_CIRCLE,es?"Salir":"Cancel"}};mod_pad_hints(dl,ImVec2(edge,sz.y-39*k),sz.x-edge*2,k,h,3,15);}
  else {
   {const ModPadHint h[]={{MP_L1R1,es?"Página":"Page"},{MP_L2R2,es?"Traje":"Costume"},{MP_R3,es?"Potaras":"Potaras"},{MP_SELECT,es?"Reglas":"Rules"},{MP_START,es?"Fusiones":"Fusions"}};mod_pad_hints(dl,ImVec2(edge,sz.y-46*k),sz.x-edge*2,k,h,v.mode<=3?5:4,13);}

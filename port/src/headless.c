@@ -302,6 +302,7 @@ static void ab_finish(void) {
     }
 }
 
+extern int Port_TowerFloor(void);
 int __wrap_Progress_Main(int arg) {
     const char *path;
     PortStages_Init();
@@ -334,6 +335,24 @@ int __wrap_Progress_Main(int arg) {
                 gProgress->flags &= ~0x40; /* MPROG_FIRST_RUN */
                 Port_SettingSave("auto_battles", 0);
                 gProgress->mode = 79; /* MPROG_MODE_BT2 */
+            }
+        }
+        {   /* BT3_TOWER_CPU=1..3 (testing): straight to the tower, the waves or the rumble with nobody playing, once */
+            static int gone;
+            const char *e = getenv("BT3_TOWER_CPU");
+            if (e != NULL && !gone && Port_TowerFloor() == 0 && gProgress != NULL && gSaveData != NULL) {
+                extern int Port_ModesChoosePlayers(int, int);
+                extern void Port_TowerPick(int);
+                gone = 1;
+                gProgress->flags &= ~0x40; /* MPROG_FIRST_RUN */
+                if (atoi(e) == 9) { /* (9: the main menu) */
+                    gProgress->mode = 4;
+                } else {
+                    Port_TowerPick(atoi(e));
+                    gProgress->mode = Port_ModesChoosePlayers(atoi(e) == 3 ? 1 : 0, 0);
+                }
+                *(int *)((char *)gProgress + 0x620) = 0;
+                *(int *)((char *)gProgress + 0x624) = 1;
             }
         }
         if (Port_AutoBattleOn() && gProgress != NULL && gSaveData != NULL) {

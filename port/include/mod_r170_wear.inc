@@ -94,5 +94,20 @@ static int r170_rest_state(int actor, int *val) {
     *val = bar / 100; return s->fast ? 4 : 1;
 }
 int Port_RestHud(int actor, int *val) { *val = 0; return Port_Setting("hud_form_rest", 1) ? r170_rest_state(actor, val) : 0; }
+/* Round 208: seconds until he can have a stronger form back; 0 when none is locked, or one is there to take */
+int Port_R208Lock(int actor) {
+    BtlActJChr *c; BtlActJMember *m; int k, n, t = 0; R170Mem *s;
+    if (actor < 0 || actor >= EXH_N || !r170_on() || !(c = BtlChar_Get(actor)) || !(m = BtlMember_GetActive(c))) return 0;
+    s = &sR170[actor]; if (s->wearing) return 0;
+    n = r170_member(c, m);
+    for (k = 0; k < R170_N; k++) {
+        const int ch = s->r[k].chara - 1; int l;
+        if (ch < 0 || s->r[k].member != n || ch == m->chara || !r170_up(m->chara, ch, m->costume)) continue;
+        l = r170_lock(actor)[ch];
+        if (l <= 0) { if (s->r[k].bar30 / 30 >= r170_min()) return 0; continue; }
+        if (!t || l < t) t = l;
+    }
+    t = (t + 29) / 30; return t > 60 ? 0 : t; /* (over a minute: gone for the fight) */
+}
 /* round 172: he came down and his stronger form cannot be taken yet: the moment to press him */
 int Port_R172Resting(int actor) { int v, k = r170_rest_state(actor, &v); return k == 1 || k == 2 || k == 4; }
