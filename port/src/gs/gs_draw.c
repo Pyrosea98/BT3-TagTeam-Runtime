@@ -145,6 +145,7 @@ static Tex sTex[MAX_TEX];
    triangles again (vu0.vert layer 6), light along the silhouette. Energy: what adds light drawn livelier. Vivid, ambient,
    energy light: one pass before the HUD (native effect 6, marker 0x70 of hud_0.c; shaders/grade.frag, gs_gpu.c). */
 #include "../../include/stage_light.h"
+extern int Port_InMenus(void); /* headless.c: the menus, their 3D scenes too */
 int gPortStageNow = -1; /* the stage being fought on (mod_stage_phases.inc) */
 extern const char *PortStages_File(int stage);
 /* Round 186: the light of the place, worked out again only when the place or the setting changes. */
@@ -152,7 +153,7 @@ static void look_place(PortLook *look, int strength) {
     static StageLight now;
     static int stage = -2, was = -1, on;
     static unsigned colour;
-    int k, at = gPortMenuMode ? -1 : gPortStageNow;
+    int k, at = Port_InMenus() ? -1 : gPortStageNow;
     if (at != stage || strength != was || look->rim_color != colour) {
         int rim[3] = {(int)(look->rim_color >> 24 & 0xFF), (int)(look->rim_color >> 16 & 0xFF), (int)(look->rim_color >> 8 & 0xFF)};
         const char *file = at >= 0 ? PortStages_File(at) : "";
@@ -175,7 +176,8 @@ static void look_place(PortLook *look, int strength) {
 int Port_LookOneLight(void) {
     static int test = -2;
     if (test == -2) { const char *e = getenv("BT3_ONE_LIGHT"); test = e != NULL ? atoi(e) : -1; }
-    return Port_Setting("look_modern", 0) <= 0 ? 0 : test >= 0 ? test : Port_Setting("look_one_light", 75);
+    /* (Round 204: in the menus there is no stage, and the light left there comes from the front: no shadow was left) */
+    return Port_Setting("look_modern", 0) <= 0 || Port_InMenus() ? 0 : test >= 0 ? test : Port_Setting("look_one_light", 75);
 }
 const PortLook *Port_Look(void) {
     static PortLook look;
@@ -188,8 +190,11 @@ const PortLook *Port_Look(void) {
         if (on > 0) {
             look.shading = Port_Setting("look_shading", 100) * pc / 100;
             look.anime = Port_Setting("look_anime", 100) * pc / 100;
+            /* Round 204: the fighters of the menus (the select's viewer above all) keep the game's own shading. The modern
+               one is made for a stage's light: here they came out burnt, clothes yellow and black hair grey. */
+            if (Port_InMenus()) { look.shading = look.anime = 0; }
             { static int alt = -1; if (alt < 0) alt = getenv("BT3_ANIME_ALT") != NULL; if (alt && (gGsFrame & 1)) look.anime = 0; } /* (a test: with and without it, picture by picture) */
-            look.rim = Port_Setting("look_rim", 100) * pc / 100;
+            look.rim = Port_InMenus() ? 0 : Port_Setting("look_rim", 100) * pc / 100;
             look.vivid = Port_Setting("look_vivid", 100) * pc / 100;
             look.ambient = Port_Setting("look_ambient", 100) * pc / 100;
             look.energy = Port_Setting("look_energy", 60) * pc / 100;

@@ -49,6 +49,10 @@ void Port_MenuScene3D(int on) {
         gPortMenuMode = !on;
     }
 }
+/* Round 204: the menus are running, one of their 3D scenes included (the select's viewer, which clears the mode above). */
+int Port_InMenus(void) {
+    return gPortMenuMode || sMenuScene3D;
+}
 
 volatile int gPortUnlockAll, gPortUnlockDone;
 extern struct SaveData GAME_PTR gSaveData;
@@ -403,6 +407,7 @@ int __wrap_Progress_Main(int arg) {
             gPortMenuMode = 1; /* the renderer treats all 2D as one centred 4:3 page while the menus run */
             r = __real_Progress_Main(arg);
             gPortMenuMode = 0;
+            sMenuScene3D = 0; /* (a fight follows: its own light again) */
             sFromMenu = 1; /* a battle set up by the real menus follows: the traces apply to it too */
             return r;
         }
