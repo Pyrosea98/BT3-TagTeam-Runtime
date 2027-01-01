@@ -7,9 +7,9 @@ static const char *sg_name(int g,bool es){
 }
 static void sg_cover(ImDrawList *d,int g,ImVec2 a,float side){
  static const int chapter[SG_COUNT]={-1,6,0,1,2,3,4,5,-1,-1,-1,7,-1,-1,-1,-1},face[SG_COUNT]={0,11,29,85,105,117,129,7,377,161,178,215,863,1166,825,683};
- static SDL_GPUTexture *art[11]={};static bool tried[11]={};const ImVec2 b(a.x+side,a.y+side);
- const int ch=g==SG_HOPE?8:g==SG_KAKUMEI?9:g==SG_MV?10:chapter[g]; /* 8 on: the covers of the fan comics, only if the player has put them there */
- if(ch>=0){if(!tried[ch]){char p[48];tried[ch]=true;if(ch<8)snprintf(p,sizeof(p),"history-v2/saga-%d",ch);else snprintf(p,sizeof(p),"history-v2/saga-%s",ch==8?"hope":ch==9?"kakumei":"multiverse");art[ch]=mod_menu_art(p);}
+ static SDL_GPUTexture *art[12]={};static bool tried[12]={};const ImVec2 b(a.x+side,a.y+side);
+ const int ch=g==SG_HOPE?8:g==SG_KAKUMEI?9:g==SG_MV?10:g==SG_SUPER?11:chapter[g]; /* 8 on: the covers of the comics, only if the player has put them there */
+ if(ch>=0){if(!tried[ch]){char p[48];tried[ch]=true;if(ch<8)snprintf(p,sizeof(p),"history-v2/saga-%d",ch);else snprintf(p,sizeof(p),"history-v2/saga-%s",ch==8?"hope":ch==9?"kakumei":ch==10?"multiverse":"super");art[ch]=mod_menu_art(p);}
   if(art[ch]){d->AddImage(ImTextureRef((ImTextureID)(intptr_t)art[ch]),a,b);return;}}
  d->AddRectFilledMultiColor(a,b,IM_COL32(120,62,70,235),IM_COL32(74,36,84,235),IM_COL32(38,18,52,235),IM_COL32(64,30,58,235));
  if(SDL_GPUTexture *t=ms_art(face[g],false))d->AddImage(ImTextureRef((ImTextureID)(intptr_t)t),a,b);

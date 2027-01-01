@@ -8,7 +8,9 @@
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size);
 extern int Port_Beta8ResolveFile(int chara, int costume, int damaged, int kind, int stock_id);
 extern void *Port_LowAlloc(size_t size);
+extern int Port_Setting(const char *name, int def);
 #define GINYU 86
+static unsigned sShot; /* his camera, once read */
 
 /* Entry `entry` of Ginyu's file of a kind (0 body, 2 effects) into low memory; NULL when it is not there. */
 static void *part(int kind, int entry, int least, int most) {
@@ -42,6 +44,40 @@ int Port_GinyuParts(unsigned *table, unsigned *effects) {
     *table = (unsigned)(uintptr_t)t;
     *effects = (unsigned)(uintptr_t)e;
     return state == 1;
+}
+
+/* Round 202: the camera of a technique is not in its effects but in the body's own pack (entry 6 of the effects file, 8 in
+   it, one shot per super), so the borrowed ultimate played the shot of the body's old one (Cold's looked at the sky).
+   `effects`: what the body plays as its ultimate. Returns Ginyu's shot when it is his, or 0. */
+unsigned Port_GinyuCamera(unsigned effects) {
+    static int state;
+    unsigned table, his;
+
+    if (effects == 0 || !Port_GinyuParts(&table, &his) || effects != his) return 0;
+    if (state == 0) {
+        char *p = part(2, 6, 64, 1 << 21);
+        unsigned *head = (unsigned *)p, *cams = p != NULL ? (unsigned *)(p + head[8]) : NULL;
+        if (cams != NULL && head[8] != 0 && head[8] < (1u << 21) && cams[4] > cams[3] && cams[4] < (1u << 21)) sShot = (unsigned)(uintptr_t)cams + cams[3];
+        state = 1;
+        fprintf(stderr, "bt3: body change ultimate: Ginyu's camera %s\n", sShot ? "ready" : "not found");
+    }
+    return sShot;
+}
+
+/* The shot was made for his size: in the same motion Tagoma's chest rises as much as his (76), Cold's 94 (the
+   cape), 114 or 102 by his body and, as the giant he is at last, 810. `height` is the one of the model, which tells them
+   apart (16..20; 25.49, 25.89, 27.39; 224). `pos` is the camera in the body's space: 1 when it was changed.
+   The giant rises past the sky of the stage: no shot for him (Port_ObjUltimateCamera), the fight's own view stays. */
+int Port_GinyuShotFix(unsigned anim, float *pos, const float *base, const float *root, const float *chest, float height, float tall) {
+    static int n;
+    int his = anim != 0 && anim == sShot, s = Port_Setting("bc_cam_scale", height > 26.5f ? 135 : height > 25.7f ? 150 : height > 24.0f ? 124 : 100);
+
+    if (Port_Setting("bc_trace", 0) && n++ % 24 == 0)
+        fprintf(stderr, "bt3: shot trace: borrowed %d cam %.2f %.2f %.2f base %.2f %.2f %.2f root %.2f %.2f %.2f chest %.2f %.2f %.2f height %.2f tall %.2f\n", his,
+                pos[0], pos[1], pos[2], base[0], base[1], base[2], root[0], root[1], root[2], chest[0], chest[1], chest[2], height, tall);
+    if (!his) return 0;
+    pos[0] *= s * 0.01f; pos[1] *= s * 0.01f; pos[2] *= s * 0.01f;
+    return 1;
 }
 
 /* mod_finish.inc (round 200): the battle sources cannot include stdio.h. */

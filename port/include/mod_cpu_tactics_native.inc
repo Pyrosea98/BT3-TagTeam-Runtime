@@ -2,6 +2,7 @@
 #include "ai_pure_r64.h" /* rounds 64-69: pure helpers */
 #ifdef PORT
 #include "mod_cpu_form_tiers.inc"
+#include "wear_r133.h" /* wear_undoes */
 #include "mod_power_ratio.h"
 #include "mod_quick_transform.inc" /* round 31 */
 extern int Port_TargetHuman(int),Port_Team(int),Port_CamTarget(int),Battle_GetMode(void),Port_ModesFight(void);
@@ -206,6 +207,7 @@ static float ct_sqrtf(float x){float r;int k;if(x<=0.0f)return 0.0f;r=x>1.0f?x*0
 static unsigned ct_mix(unsigned s){s^=s<<13;s^=s>>17;s^=s<<5;return s;}
 static unsigned ct_rng(int who,unsigned salt){unsigned s=(unsigned)ct_now()*0x9E3779B1u^(unsigned)(who+1)*0x45d9f3bu^salt*0x27d4eb2du^0xA511E9B3u;if(!s)s=0x6b43a9b5u;s=ct_mix(s);s=ct_mix(s);return ct_mix(s);}
 static int ct_rand(int who,unsigned salt,int n){return n>0?(int)(ct_rng(who,salt)%(unsigned)n):0;}
+static int sBodyWant[CT_N]; /* (below: until when he is after a body) */
 static int ct_chance(int who,unsigned salt,int pct){if(pct>=100)return 1;if(pct<=0)return 0;return ct_rand(who,salt,100)<pct;}
 /* +-25% cooldown jitter (humanizer); exact cooldowns with cpu_reaction_humanize 0. */
 static int ct_jit(int who,unsigned salt,int cd){if(Port_Setting("cpu_reaction_humanize",1)<=0)return cd;return cd*(75+ct_rand(who,salt^0x51u,51))/100;}
@@ -873,6 +875,7 @@ static void ct_combo_step(int who,CtBrain *s,BtlActJChr *c,BtlActJGauge *g,int n
     static int said[CT_N];if(who>=0&&who<CT_N&&said[who]++<6)fprintf(stderr,"bt3: cpu combo: actor%d r91 closes in again after the drop (d=%d)\n",who,(int)s->d);}
    /* Round 73 (competitive play): adapt when step 1 hits a frontal guard (grab 0xB5, low Ground Slash, or side-step). */
    if(s->sensed&&ct_is_guard_act((uint16_t)s->eAct)){int mx=ai_blocked_step1_mix(ct_band(who),(int)s->d,s->backSeen,(unsigned)ct_rand(who,0x73A1u,100));
+    if(sBodyWant[who]>ct_now()&&sBodyWant[who]<=ct_now()+60&&Port_Setting("bc_grab",60)>0)mx=1; /* round 202: the grab that opens the Body Change */
     if(mx==1){BtlAct_SetQueue(c,0,0xB5);ct_note(who,0xB5);
      if(s->r44GrabSaid<10){s->r44GrabSaid++;fprintf(stderr,"bt3: cpu combo: actor%d throws the guard that stopped its combo (d=%d)\n",who,(int)s->d);}}
     else if(mx==2){s->sideStep^=1;ct_queue(c,who,s->sideStep?0x1D:0x1C);}
@@ -1144,20 +1147,26 @@ static int ct_r128_mp(BtlActJChr *c,int i){CtBrain *s;BtlActJGauge *g;AiR128MpIn
  return p==AI_R128_MP_USE_ULT?2:1;}
 #include "mod_r169_team.inc" /* Round 169 */
 /* Round 196: until when his ki is kept for the Body Change (0: nothing to keep it for). */
-static int sBodyWant[CT_N];
+static int sBodyWant[CT_N],sBodyNext[CT_N];
 /* Round 201: the order to go for a body was lost: ten other habits run after it in the same tick, and the next ticks'
    reactions too. sBodyAct: he did something for it in this tick, nothing else decides; sBodyGo: until when the leap just
    ordered is insisted on. */
-static int sBodyAct[CT_N],sBodyGo[CT_N];
+static int sBodyAct[CT_N],sBodyGo[CT_N],sBodyGrab[CT_N]; /* sBodyGrab: round 202, what is insisted on is the grab that opens the way */
 /* Flying, charging or in the middle of his own blows is no reason to wait (measured: four fifths of the time he was "busy"). */
 static int ct_body_free(int i,BtlActJChr *c,int reeling){
  int a=BtlAct_GetCurrent(c);
  if(ct_free(c,i))return 1;
  return (a==0xF||a==0x10||a==0x37||ct_idle_act(a)||(reeling&&a==0x44))&&BtlChar_IsFree(c)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!Port_ClashActorBusy(i);}
+extern u32 BtlParam_GetFlags2() __attribute__((weak)); /* (the tests link without it) */
+static int ct_fast_grab(BtlActJChr *c){return BtlParam_GetFlags2!=NULL&&(BtlParam_GetFlags2(c)&0x80000)!=0;}
 static int ct_body_hold(int i,BtlActJChr *c){
  int now=ct_now(),act;
  if(sBodyGo[i]<=now||sBodyGo[i]>now+30)return 0;
  act=BtlAct_GetCurrent(c);
+ if(sBodyGrab[i]>now&&sBodyGrab[i]<=now+30){
+  if((act>=0xB4&&act<=0xBB)||ct_in_hitstun(act)||ct_is_down(act)){sBodyGo[i]=0;return 0;}
+  if(ct_body_free(i,c,0))BtlAct_SetQueue(c,0,ct_fast_grab(c)?0xB6:0xB5);
+  return 1;}
  if(act==0x11D||ct_in_hitstun(act)||ct_is_down(act)||!BtlAct_CanUseTechnique(c,4)){sBodyGo[i]=0;return 0;}
  if(ct_body_free(i,c,0))BtlAct_SetQueue(c,0,0x11D);
  return 1;}
@@ -2063,6 +2072,7 @@ static int ct_form_allowed(BtlActJChr *c,int cur,int cos,int dst){int who=c?c->p
  /* Round 30g: the CPU never drops Trunks (U.12) back to base on its own (the 30f logs: "vuelve a base" and a stamina
     step-down 813 -> 510), and climbs base -> SSJ first; the style rule does the rest. */
  if(((cur==511||cur==813)&&dst==510)||(cur==510&&dst==813))return 0;
+ if(wear_undoes(cur,cos,dst))return 0; /* round 202: a body that evolves does not go back */
  if(kak_ego_instinct(cur,cos)&&!kak_ego_instinct(dst,cos))return 0; /* round 145: Ego and Instinct: he does not step down on his own */
  return Port_IsFormAllowed(cur,cos,dst);}
 #define Port_IsFormAllowed(a,b,d) ct_form_allowed(c,a,b,d)
@@ -2425,7 +2435,8 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   /* Upstream: return to base only while this family still has a stronger branch to try. */
   int spent=72;
   if(enemyHp-ownHp>=ownHpMax/3)spent=24;
-  if(s->formAge>=spent&&s->reverts<1&&ct_has_stronger_branch(current,m->costume,ownPow)){
+  /* Round 202 (the player's word): nobody drops to his base to try another branch. cpu_base_detour 1 brings it back. */
+  if(Port_Setting("cpu_base_detour",0)&&s->formAge>=spent&&s->reverts<1&&ct_has_stronger_branch(current,m->costume,ownPow)){
    for(k=0;k<4;k++){
     int dest=BtlParam_GetSlotId(c,k),df,dt;
     dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
@@ -2998,6 +3009,12 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
      (bcCd), not the one the other habits share. */
   static int said[CT_N],bcCd[CT_N];int best=Port_BodyChangeBest(i),mpw=BtlChar_TestFlag(c,6)!=0,can=best>=0&&(mpw||ct_read(g,20)>=100000);
   if(now<bcCd[i]-400)bcCd[i]=0; /* (a new fight) */
+  /* Round 202: the grab opens the way to it. One that lands puts the rival on the floor: time to charge to MAX, or to leap
+     at him as he gets up. bc_grab: how often he tries it from close in, in percent (0: never). */
+  static int gCd[CT_N],gAt[CT_N];int ca=BtlAct_GetCurrent(c),after;
+  if(now<gCd[i]-400)gCd[i]=0;if(now<gAt[i])gAt[i]=0;
+  if((ca==0xB7||ca==0xB9||ca==0xBB)&&can&&s->tgt==best){if(!gAt[i]||now-gAt[i]>60)fprintf(stderr,"bt3: cpu brain: actor%d has grabbed the body he wants: now the body change\n",i);gAt[i]=now;bcCd[i]=0;}
+  after=gAt[i]&&now-gAt[i]<150;sBodyNext[i]=can&&after?now+10:0;
   sBodyWant[i]=can?now+40:0;
   {static int tr[CT_N];if(now<tr[i])tr[i]=0;if(now>=tr[i]+150&&Port_Setting("bc_trace",0)){tr[i]=now;
    fprintf(stderr,"bt3: bc trace: actor%d best %d tgt %d can %d max %d ki %d stock %d d %d act 0x%X rival 0x%X on %d free %d cd %d\n",i,best,s->tgt,can,mpw,ct_read(g,12),ct_read(g,20),(int)s->d,BtlAct_GetCurrent(c),s->eAct,best>=0?gPortTarget[best]:-9,ct_free(c,i),bcCd[i]-now);}}
@@ -3005,21 +3022,30 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    if(s->tgt!=best){gPortTarget[i]=best;bcCd[i]=now+10;if(said[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d wants actor%d's body (hp %d%%)\n",i,best,s->hpPct);return;}
    if(!mpw&&BtlAct_GetCurrent(c)==0x37&&s->sensed&&!ct_threat(i)){sBodyAct[i]=now+1;if(!ct_hold_active(i))ct_charge(c,i,60,120,CT_HOLD_CANCEL_ON_HIT,0);return;} /* round 201: on with it until MAX */
    if(s->sensed&&ct_body_free(i,c,ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)&&s->d<=24.0f)){
+    /* The plain grab (0xB5) only against a guard, right in front of him: of 35 on purpose at anything else none landed. The
+       fast one (0xB6, twice the speed: only some bodies have it, Tagoma's among them) is what does land. Those of his own
+       routes lead to the body change all the same. */
+    int fast=ct_fast_grab(c);
+    int held=ct_is_guard_act((uint16_t)s->eAct);
+    if(!after&&now>=gCd[i]&&s->d<=(float)(Port_Setting("bc_grab_reach",11)+(fast?3:0))&&(held||(fast&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_in_hitstun(s->eAct)&&!ct_is_down(s->eAct)))&&!(mpw&&(s->backSeen||s->eAct==0x37))){
+     if(Port_Setting("bc_grab",60)>0&&ct_chance(i,0xBD2u,Port_Setting("bc_grab",60))){sBodyGrab[i]=sBodyGo[i]=now+14; /* a guard is what a grab is for */gCd[i]=now+120;bcCd[i]=now+20;ct_hold_cancel(i);BtlAct_SetQueue(c,0,fast?0xB6:0xB5);ct_note(i,0xB5);sBodyAct[i]=now+1;
+      fprintf(stderr,"bt3: cpu brain: actor%d grabs to open the body change (hp %d%%, rival 0x%X, max %d)\n",i,s->hpPct,s->eAct,mpw);return;}
+     gCd[i]=now+40;}
     if(BtlAct_CanUseTechnique(c,4)){
      /* He leaps at the rival: the surest moment is a rival charging, reeling or with his back turned; the others wait
         while there is MAX POWER left. */
      BtlActJGauge*bg=BtlMember_GetActiveGauge(BtlChar_Get(best));int tired=bg&&ct_read(bg,12)<CT_KI_RESERVE; /* (no ki to vanish with) */
      int away=gPortTarget[best]>=0&&gPortTarget[best]!=i&&!ct_free(BtlChar_Get(best),best), /* round 201: in a team fight, busy with somebody else */
-      open=away||tired||s->eAct==0x37||s->backSeen||(ct_in_hitstun(s->eAct)&&s->d<=24.0f),left=ct_read(g,28)/(BtlParam_GetMaxPowerDrain?(BtlParam_GetMaxPowerDrain(c)>0?BtlParam_GetMaxPowerDrain(c):100):100);
+      open=away||tired||after||s->eAct==0x37||s->backSeen||(ct_in_hitstun(s->eAct)&&s->d<=24.0f),left=ct_read(g,28)/(BtlParam_GetMaxPowerDrain?(BtlParam_GetMaxPowerDrain(c)>0?BtlParam_GetMaxPowerDrain(c):100):100);
      {int k,near=0; /* another rival on top of him cuts the leap short: he waits a little for a gap (bc_calm) */
       for(k=0;k<BtlChar_GetCount()&&k<CT_N;k++)if(k!=best&&ct_alive_enemy(i,k)&&gPortTarget[k]==i&&ct_dist_ab(i,k)<=(float)Port_Setting("bc_calm",22)&&!ct_in_hitstun(BtlAct_GetCurrent(BtlChar_Get(k)))&&!ct_is_down(BtlAct_GetCurrent(BtlChar_Get(k))))near=1;
       if(near&&left>90){bcCd[i]=now+4;return;}}
-     if(s->d<=(float)(open?46:40)&&(open||left<Port_Setting("bc_wait",250))&&!ct_is_down(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!Port_TechBanned(i,BtlAct_GetTechniqueAction(c,4))){
-      BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);bcCd[i]=now+75;ct_hold_cancel(i);sBodyAct[i]=now+1;sBodyGo[i]=now+14;
+     if(s->d<=(float)(open?46:40)&&(open||left<Port_Setting("bc_wait",250))&&(!ct_is_down(s->eAct)||(after&&s->eAct>=0xE1&&s->eAct<=0xE5))&&!BtlAct_IsTechniqueId(s->eAct)&&!Port_TechBanned(i,BtlAct_GetTechniqueAction(c,4))){
+      BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);bcCd[i]=now+75;ct_hold_cancel(i);sBodyAct[i]=now+1;sBodyGo[i]=now+14;sBodyGrab[i]=0;
       fprintf(stderr,"bt3: cpu brain: actor%d goes for the body change (hp %d%%, d=%d, rival 0x%X%s, %d left)\n",i,s->hpPct,(int)s->d,s->eAct,open?" open":"",left);return;}
      if(s->d>(open?40.0f:12.0f)&&BtlAct_GetCurrent(c)!=0x34){ct_hold_cancel(i);BtlAct_SetQueue(c,0,0x34);bcCd[i]=now+12;sBodyAct[i]=now+1;return;} /* dash in */
-     bcCd[i]=now+6;
-    }else if(!mpw&&(ct_charge_safe(i)||((s->d>16.0f||(gPortTarget[best]>=0&&gPortTarget[best]!=i))&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_threat(i)))&&
+     bcCd[i]=now+(after?2:6);
+    }else if(!mpw&&(ct_charge_safe(i)||(after&&ct_is_down(s->eAct))||((s->d>16.0f||(gPortTarget[best]>=0&&gPortTarget[best]!=i))&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_threat(i)))&&
       ct_charge(c,i,BtlMember_IsKiFull(c)?60:100,BtlMember_IsKiFull(c)?120:200,CT_HOLD_CANCEL_ON_HIT,0)){bcCd[i]=now+12;sBodyAct[i]=now+1;
      if(said[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d charges for the body change (hp %d%%)\n",i,s->hpPct);return;}
     else if(!mpw&&s->d<=16.0f&&ct_read(g,12)>=CT_KI_RESERVE&&!ct_melee_act(s->eAct)&&ct_queue(c,i,0x20)){bcCd[i]=now+14;sBodyAct[i]=now+1;return;} /* room first */
@@ -4324,6 +4350,8 @@ void Port_CpuGrudge(int by,int who){int now=ct_now();if(who<0||who>=CT_N||by<0||
 static int ct_r131_grudge(int who,int by){return ct_now()<sR131Now||!Port_Setting("cpu_grudge",1)?0:ai_r131_grudge(&sR131G[who][by],ct_now());}
 /* Round 201: whoever is after a body keeps his eyes on that one, and on whom he leaps at until the leap is over: the choice
    of targets took him back to the closest rival one tick later, and in team fights the body change caught nobody. -1: free. */
+/* Round 202: he has just thrown the one whose body he wants: what comes next is that, not running after him (mod_follow.inc). */
+int Port_CpuBodyNext(int who){return who>=0&&who<CT_N&&sBodyNext[who]>ct_now()&&sBodyNext[who]<=ct_now()+30&&Port_Setting("bc_grab",60)>0;}
 static int ct_body_target(int who,int cur){extern int Port_BodyChangeBest(int),Port_BodyChangeUltimate(void*) __attribute__((weak));BtlActJChr*c=BtlChar_Get(who);int t;
  if(!c||!Port_BodyChangeUltimate||!Port_BodyChangeUltimate(c))return -1;
  if(BtlAct_GetCurrent(c)==0x11D||sBodyGo[who]>ct_now())return cur>=0&&cur<CT_N&&ct_alive_enemy(who,cur)?cur:-1;

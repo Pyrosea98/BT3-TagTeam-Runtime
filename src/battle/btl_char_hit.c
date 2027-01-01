@@ -421,7 +421,9 @@ int Port_PowerArmorStopsDamage(int by, int at) {
 /* Shared by body, grab, blast and technique contact paths. Actor indices, not team/view indices. */
 static int pa_tier_base(int by,int at);
 /* Round 29: a CPU awakened under a siege (mod_cpu_tactics_native.inc) has super armour (tier 2) for half a second */
-int Port_PowerArmorTier(int by,int at){extern int Port_CpuSiegeArmor(int);int t=pa_tier_base(by,at);
+int Port_PowerArmorTier(int by,int at){extern int Port_CpuSiegeArmor(int),Port_BodyChangeLeaps(int) __attribute__((weak));int t;
+ if(Port_BodyChangeLeaps&&by!=at&&Port_BodyChangeLeaps(by))return 0; /* round 202: no armour against the Body Change: it takes the body, it does not hurt it */
+ t=pa_tier_base(by,at);
  if(t<2&&by!=at&&by>=0&&at>=0&&at<BtlChar_GetCount()&&Port_CpuSiegeArmor(at))t=2;return t;}
 /* Round 29 (K): the stronger fighter sends the weaker one flying further: x2 when the attacker has armour against the
    defender (tiers 1-2), x4 with super armour (3-4). Body hits only; never online, in replays or in scripted fights.

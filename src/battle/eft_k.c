@@ -670,6 +670,9 @@ void EftShotTechMgr_Init(EftKTask *task, EftKSrc *src) {
                 mgr->packs[i] = BtlScene_GetPackEntry(pack, i + 1);
             }
         }
+#ifdef PORT
+        {extern s32 Port_ObjUltimateCamera(s32,void**);void *cam;if(Port_ObjUltimateCamera(src->chr,&cam))mgr->packs[2]=cam;}
+#endif
         if (src->def != NULL && (src->def->flags & 0x20000) && src->pack != NULL) {
             mgr->modelPack = BtlScene_GetPackEntry(src->pack, 1);
         }
@@ -2623,6 +2626,9 @@ void EftRushShotMgr_Init(EftTask *task, EftTechArg *arg) {
                 next->sub[i] = BtlScene_GetPackEntry(pack, i + 1);
             }
         }
+#ifdef PORT
+        {extern s32 Port_ObjUltimateCamera(s32,void**);void *cam;if(Port_ObjUltimateCamera(arg->side,&cam))next->sub[2]=cam;}
+#endif
     }
 }
 

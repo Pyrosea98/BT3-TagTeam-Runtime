@@ -6,6 +6,9 @@
 /* Scripted (demo) camera, 0x23D1E8-0x23E040. See battle/btl_demo_cam.h. */
 
 extern void *memset(void *dst, s32 c, u32 n);
+#ifdef PORT
+extern void *memcpy(void *dst, const void *src, u32 n);
+#endif
 
 extern void Vec4_Set(Vec4 *dst, f32 x, f32 y, f32 z, f32 w);
 extern void Vec4_Copy(Vec4 *dst, Vec4 *src);
@@ -70,6 +73,42 @@ static s32 DemoCam_AnimGood(DemoCamAnim *anim) {
         }
     }
     return 1;
+}
+#endif
+
+#ifdef PORT
+/* Round 202: the shot plays from a copy. The Body Change frees the file its camera lies in halfway through (so does any form
+   change inside a shot), and the rest of it was seen from afar, dark and still. The original when it does not fit. */
+static u32 sShotAnim; /* the original of the running one (plat_ginyu.c, Port_GinyuShotFix) */
+static DemoCamAnim *DemoCam_Keep(DemoCamAnim *anim) {
+    static u32 room[0x20000 / 4];
+    u32 base = (u32)anim, end = sizeof(DemoCamAnim), e;
+    s32 i;
+    DemoCamAnim *k = (DemoCamAnim *)room;
+
+    if (anim == NULL || anim == k || !DemoCam_AnimGood(anim)) {
+        return anim;
+    }
+    e = (u32)anim->defaults - base + sizeof(DemoCamPose);
+    if (e > end) { end = e; }
+    e = (u32)anim->channels - base + anim->channelCount * sizeof(DemoCamChannel);
+    if (e > end) { end = e; }
+    for (i = 0; i < anim->channelCount; i++) {
+        if (anim->channels[i].keyCount <= 0) { continue; }
+        e = (u32)anim->channels[i].keys - base + anim->channels[i].keyCount * sizeof(DemoCamKey);
+        if (e > end) { end = e; }
+    }
+    if (end > sizeof(room)) {
+        return anim;
+    }
+    memcpy(room, anim, end);
+    k->defaults = (DemoCamPose *)((u8 *)k + ((u32)anim->defaults - base));
+    k->channels = (DemoCamChannel *)((u8 *)k + ((u32)anim->channels - base));
+    for (i = 0; i < k->channelCount; i++) {
+        k->channels[i].keys = (DemoCamKey *)((u8 *)k + ((u32)anim->channels[i].keys - base));
+    }
+    k->unk1C = NULL; /* (nobody reads it) */
+    return k;
 }
 #endif
 
@@ -152,7 +191,13 @@ void DemoCam_SetAnim(DemoCamAnim *anim) {
     {extern int Port_StoryFixedCameraOwned(void);if(gDemoCam->fixed&&Port_StoryFixedCameraOwned())return;}
 #endif
     gDemoCam->anim = anim;
+#ifdef PORT
+    sShotAnim = (u32)anim;
+#endif
     DemoCam_FixupAnim(gDemoCam->anim);
+#ifdef PORT
+    gDemoCam->anim = DemoCam_Keep(gDemoCam->anim);
+#endif
     gDemoCam->unk2F8 = 0;
     gDemoCam->unk2FC = 0;
     gDemoCam->obj = NULL;
@@ -349,6 +394,16 @@ s32 DemoCam_Update(void) {
             gDemoCam->view.world2view2.m[3][1] = pose->f.pos[1] + shakePos.y;
             gDemoCam->view.world2view2.m[3][2] = pose->f.pos[2] + shakePos.z;
         }
+#ifdef PORT
+        if (gDemoCam->chr != NULL) {
+            extern s32 Port_GinyuShotFix(u32, f32 *, const f32 *, const f32 *, const f32 *, f32, f32) __attribute__((weak));
+            u8 *o = gDemoCam->chr;
+            if (Port_GinyuShotFix != NULL) {
+                Port_GinyuShotFix(sShotAnim, gDemoCam->view.world2view2.m[3], gDemoCam->base.m[3], (f32 *)(BtlObj_GetNode(o, 0) + 0x10) + 12,
+                                  (f32 *)(BtlObj_GetNode(o, 3) + 0x10) + 12, *(f32 *)(o + 0xFF4), (*(f32 **)(o + 0x91C))[1]);
+            }
+        }
+#endif
         Mtx_Mul(&gDemoCam->view.world2view2, &gDemoCam->base, &gDemoCam->view.world2view2);
         Mtx_InverseRT(&gDemoCam->view.world2view2, &gDemoCam->view.world2view2);
         Vu0View_LoadMtx(&gDemoCam->view.world2view2);

@@ -2914,6 +2914,27 @@ void Port_ObjBorrowUltimate(void *object, void *pack) {
 }
 #endif
 
+#ifdef PORT
+/* Round 202: the camera that goes with a borrowed ultimate (1: it has one; NULL in `cam`: the fight's own view). */
+s32 Port_ObjUltimateCamera(s32 side, void **cam) {
+    extern int Port_Setting(const char *, int);
+    extern unsigned Port_GinyuCamera(unsigned);
+    extern void *BtlChar_Get(s32), *BtlChar_GetObj(void *);
+    void *chr = BtlChar_Get(side);
+    BObj *obj = chr != NULL ? BtlChar_GetObj(chr) : NULL;
+
+    *cam = obj != NULL ? (void *)Port_GinyuCamera((unsigned)obj->mdl.unk84[4]) : NULL;
+    if (*cam == NULL) {
+        return 0;
+    }
+    if (((f32 *)((u8 *)obj + 0xFF4))[0] > 100.0f) { /* the giant */
+        *cam = NULL;
+        return Port_Setting("bc_cam_giant", 0) == 0;
+    }
+    return 1;
+}
+#endif
+
 /* Sets the object's initial flags from its type and model header, then the colour preset. */
 void BtlObj_InitFlags(BObj *obj) {
     BObjState *state = &obj->state;

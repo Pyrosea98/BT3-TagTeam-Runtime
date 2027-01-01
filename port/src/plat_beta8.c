@@ -2252,6 +2252,7 @@ int Port_Beta8CostumeFormTarget(int source,int costume,int target){
  if(source==284&&target==46)return 13;
  if(source==107&&costume==3&&target==108)return 255;
  if((source>=3&&source<=6)&&costume!=4&&target==200)return 255;
+ if(costume==5&&((source>=3&&source<=6)||source==560)&&(target==5||target==6||target==200))return 255; /* Round 202: this Goku (Fin) ends at Super Saiyan */
  return Port_Beta8FormTarget(source,target);
 }
 int Port_Beta8FormSlotTargetForCostume(int source,int costume,int slot,int target){
@@ -2760,6 +2761,7 @@ void Port_Beta8PatchCostumeFormParam(int source,int costume,void *param){
  /* What If v2 form slots for existing fighters */
  if(source==3&&costume==5){p[0x98]=4;p[0x9c]=0;p[0xa0]=0;p[0xa4]=2;p[0x99]=255;p[0x9d]=0;p[0xa1]=0;p[0xa5]=0;p[0x9a]=255;p[0x9e]=0;p[0xa2]=0;p[0xa6]=0;p[0x9b]=SX_R(560);p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;p[0xac]=0;}
  if(source==4&&costume==5){for(j=0;j<3;j++){p[0x98+j]=255;p[0x9c+j]=0;p[0xa0+j]=0;p[0xa4+j]=0;}p[0x9b]=3;p[0x9f]=0;p[0xa3]=1;p[0xa7]=1;p[0xac]=3;}
+ if(source==560&&costume==5){p[0x99]=p[0x9a]=255;p[0x9d]=p[0x9e]=p[0xa1]=p[0xa2]=p[0xa5]=p[0xa6]=0;} /* round 202: nor through the Kaioken x20 */
  if((source>=3&&source<=6)&&costume==4){p[0x9b]=200;p[0x9f]=1;p[0xa3]=0;p[0xa7]=2;}
  if(source==159&&costume>=4){p[0x9b]=SX_R(561);p[0x9f]=2;p[0xa3]=0;p[0xa7]=2;}
  if(source==281&&costume>=4){p[0x98]=SX_R(561);p[0x9c]=2;p[0xa0]=0;p[0xa4]=2;p[0xac]=0;}

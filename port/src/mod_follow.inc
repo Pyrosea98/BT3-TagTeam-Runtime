@@ -54,6 +54,7 @@ static void fw_run(int i,const FollowR132Cfg*cfg){
  if(Port_TargetHuman(i))in.btns_now=(sFwPress[i]&TC_KEY_DASH?FOLLOW_R132_BTN_CHASE:0)|(sFwPress[i]&TC_KEY_BLAST?FOLLOW_R132_BTN_VANISH:0);
  else if(s->phase==FOLLOW_R132_ST_WINDOW&&f->cpuAt>0&&--f->cpuAt==0&&Port_Setting("combo_follow_cpu",1)){
   int mx=as_read(m,0x44),vm=as_read(tc_gauge(v),0x44),k=(int)follow_r132_cpu_decide(s,cfg,Port_CpuBand(i)+1,in.ki,as_read(m,0x50)*3/10,mx>0?(int)((long long)tc_hp(i)*100/mx):100,vm>0?(int)((long long)tc_hp(v)*100/vm):100,0,in.dist_q8,tc_rand(100));
+  {extern int Port_CpuBodyNext(int) __attribute__((weak));if(Port_CpuBodyNext&&Port_CpuBodyNext(i))k=0;} /* round 202 */
   in.btns_now=k==1?FOLLOW_R132_BTN_CHASE:k==2?FOLLOW_R132_BTN_VANISH:0;}
  if(a==0xB8)in.interrupted=1;
  out=follow_r132_step(s,cfg,&in);

@@ -39,6 +39,10 @@ int Port_BodyChangeBody(int chara,int costume){BtlMember m;memset(&m,0,sizeof m)
 /* Round 196: this body's ultimate is the Body Change itself (plat_ginyu.c gives it to the others): its grabs swap nothing. */
 extern s32 BtlAct_GetTechniqueAction(void*,s32);
 int Port_BodyChangeUltimate(void*chr){BtlMember*m=chr?member(chr):NULL;return bc_owner(m)&&BtlAct_GetTechniqueAction(chr,4)==0x11D;}
+/* Round 202: he is leaping with it now (any body whose ultimate it is, Ginyu's own too). */
+extern s32 BtlAct_GetCurrent(void*);
+int Port_BodyChangeLeaps(int actor){void*p;if(actor<0||actor>=BC_MAX||actor>=BtlChar_GetCount()||(p=BtlChar_Get(actor))==NULL)return 0;
+ return BtlAct_GetCurrent(p)==0x11D&&Port_BodyChangeUltimate(p);}
 /* Round 27: the other Ginyu bodies (Cold = Ginyu, Tagoma Traje 3) have no Ginyu animations, so no native Body Change
    cinematic. Their ultimate that connects arms the swap; once the attacker is free the same native model jobs run
    (attacker first, then the victim), with the same gauge publication as the native one. */
@@ -169,10 +173,13 @@ int Port_BodyChangeForm(void *actor){
 static void probe(void){
  static int frames,started;void*c,*target;BtlMember*m;
  extern void BtlChar_ClearFlag(void*,int);extern int BtlSeq_GetState(void),BtlCtrl_UseTechnique(int,int);extern void BtlAct_SetQueue(void*,unsigned,int);extern int BtlAct_GetTechniqueAction(void*,int);
- if(!getenv("BT3_BODY_CHANGE_PROBE")||started||BtlSeq_GetState()!=3)return;
- c=BtlChar_Get(0);target=BtlChar_Get(1);m=c?member(c):NULL;if(!m||!bc_owner(m)||!target||rd(c,0x948)>0x37||rd(target,0x948)>0x37)return;
+ if(!getenv("BT3_BODY_CHANGE_PROBE")||started==2||BtlSeq_GetState()!=3)return;
+ c=BtlChar_Get(0);if(c&&rd(c,0x948)>=301&&rd(c,0x948)<=303){extern unsigned gGsFrame;started=2;fprintf(stderr,"bt3: body change probe: caught at picture %u\n",gGsFrame);return;}
+ if(started&&frames>240)started=0,frames=0;
+ if(started){int ta;frames++;target=BtlChar_Get(1);ta=target?rd(target,0x948):0; /* the rival stands still for the picture */
+  if(target&&ta>0x37&&ta<0x139&&!(ta>=193&&ta<=235))BtlAct_Request(target,0xB);return;}target=BtlChar_Get(1);m=c?member(c):NULL;if(!m||!bc_owner(m)||!target||rd(c,0x948)>0x37||rd(target,0x948)>0x37)return;
  if(++frames<60)return;
- if(BtlCtrl_UseTechnique(0,4)){int f,action=BtlAct_GetTechniqueAction(c,4);BtlChar_ClearFlag(c,0x11e);for(f=0x120;f<=0x124;f++)BtlChar_ClearFlag(c,f);BtlAct_SetQueue(c,0,0x105);BtlAct_SetQueue(c,1,action);BtlAct_Request(c,0x105);started=1;fprintf(stderr,"bt3: owned body change probe requested native ultimate action %x\n",action);}
+ if(BtlCtrl_UseTechnique(0,4)){int f,action=BtlAct_GetTechniqueAction(c,4);BtlChar_ClearFlag(c,0x11e);for(f=0x120;f<=0x124;f++)BtlChar_ClearFlag(c,f);BtlAct_SetQueue(c,0,0x105);BtlAct_SetQueue(c,1,action);BtlAct_Request(c,0x105);started=1;frames=0;fprintf(stderr,"bt3: owned body change probe requested native ultimate action %x\n",action);}
 }
 void Port_BodyChangeQueue(int owner,int state){
  void *victim;probe();sBcFrame++;bc_watch();bc_custom_tick(owner);if(!bc.active)return;
@@ -213,6 +220,7 @@ void Port_BodyChangeLoaded(void *actor){
   if(Port_BodyChangeFixTables(bc.source,side,bc.hashS,bc.hashT))
    fprintf(stderr,"bt3: body change tables: actor%d <-> actor%d exchanged (supers, forms, stats, skills follow the body)\n",bc.source,side);
   BtlChange_SetDone(side);
+  {extern void DemoCam_Stop(void);extern int DemoCam_IsActive(void);if(!bc.custom&&DemoCam_IsActive())DemoCam_Stop();} /* round 202: the shot ends with it, not a second later on nobody */
   BtlAct_Request(BtlChar_Get(bc.source),0xB);BtlAct_Request(actor,0xB);
   BtlChar_SetFlag(BtlChar_Get(bc.source),0x55);BtlChar_SetFlag(actor,0x55);
   fprintf(stderr,"bt3: body change committed actual pair %d/%d; controllers/teams retained, body gauges preserved\n",bc.source,bc.target);

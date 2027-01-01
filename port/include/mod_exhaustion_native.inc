@@ -3424,6 +3424,7 @@ void Port_FormExhaustionTick(void) {
             for (ws4 = 0; ws4 < 4; ws4++) {
                 wd[ws4] = Port_Beta8FormSlotTargetForCostume(cid, m->costume, ws4, BtlParam_GetSlotId(chr, ws4));
                 wf[ws4] = 0; wt[ws4] = -1;
+                if (wd[ws4] >= 0 && wd[ws4] != 255 && wear_undoes(cid, m->costume, wd[ws4])) wd[ws4] = 255; /* round 202 */
                 if (wd[ws4] >= 0 && wd[ws4] != 255) ct_tier(wd[ws4], &wf[ws4], &wt[ws4]);
             }
             if (sFormDrainActive[i] && (sWearNoWay[i] == cid + 1 || !wear_r133_way_down(cid, fam, tier, wd, wf, wt, 4))) {
@@ -4066,6 +4067,19 @@ void Port_FormExhaustionTick(void) {
                             foundSlot = def;
                             targetDest = dest;
                         }
+                    }
+                }
+
+                /* Round 202: the fall chosen above stands, unless it would undo a body that evolved (Cell to Imperfect): then the
+                   nearest form below within that body, or none. */
+                if (foundSlot >= 0 && wear_undoes(cid, m->costume, Port_Beta8FormSlotTargetForCostume(cid, m->costume, foundSlot, BtlParam_GetSlotId(chr, foundSlot)))) {
+                    int best = -1;
+                    foundSlot = -1;
+                    for (s = 0; s < 4; s++) {
+                        int dest = Port_Beta8FormSlotTargetForCostume(cid, m->costume, s, BtlParam_GetSlotId(chr, s)), df, dt;
+                        if (dest < 0 || dest == 255 || dest == cid || wear_undoes(cid, m->costume, dest)) continue;
+                        ct_tier(dest, &df, &dt);
+                        if (df == curFam && dt >= 0 && dt < curTier && dt > best) { best = dt; foundSlot = s; targetDest = dest; }
                     }
                 }
 
