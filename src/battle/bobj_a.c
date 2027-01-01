@@ -878,10 +878,47 @@ static int Port_AnimBodyY(BobjAnim *a, f32 *y) {
 }
 
 static u32 Port_ObjAnimFile(BobjObj *obj);
+/* Round 212: whether a motion in data has the mark that fires a technique. */
+static int Port_AnimFires(const void *packed) {
+    static u32 tmp[BOBJ_WORK_LAYER_SIZE / 4];
+    BobjAnim *a = (BobjAnim *)tmp;
+    s32 size, i;
+
+    if (packed == NULL || *(const u32 *)packed < 0x94 || *(const u32 *)packed > BOBJ_WORK_LAYER_SIZE) return 0;
+    Bpe_Decode((void *)packed, tmp, &size);
+    if (!Port_AnimValidateChannels(a, (u32)size)) return 0;
+    for (i = 0; i < a->eventCount; i++) if (a->event[i].attrLo & 0x400) return 1;
+    return 0;
+}
+/* Round 212 (Trunks (U.16/18) Super Saiyajin, Trajes 6 and 7, and some sixty fighters more): the outfit came with a beam or a
+   volley of its own and with the motions of the other outfits, made for a rush: they never fire. 1: this motion is one of
+   those, so the ones of a fighter who has the technique are wanted. */
+static int Port_AnimWrongKind(BobjObj *obj, s32 anim) {
+    extern int Port_Setting(const char *, int), Port_StoryGameplayBankForObject(void *, int);
+    u8 *super = *(u8 **)((u8 *)obj + 0x92C);
+    int slot, base, k;
+
+    if (anim < 0x105 || anim >= 0x16B || obj->type != 0 || super == NULL) return 0;
+    slot = (anim - 0x105) / 0x22;
+    base = 0x105 + slot * 0x22;
+    if (super[0x138 + slot] > 1 || !Port_Setting("tech_fire_mark", 1) || Port_StoryGameplayBankForObject(obj, anim)) return 0;
+    for (k = 0; k < 4; k++) if (Port_AnimFires(obj->mdl.anims[base + k])) return 0;
+    return 1;
+}
+/* Round 212: the effects that go with them (EftShot_GetCharPack). NULL: his own. */
+void *Port_TechFxPack(int actor, void *object, int slot) {
+    extern const void *Port_MotionFireFx(int, int, int, int);
+    BobjObj *obj = object;
+    u8 *super;
+
+    if (slot < 2 || slot > 4 || obj == NULL || !Port_AnimWrongKind(obj, 0x105 + (slot - 2) * 0x22)) return NULL;
+    super = *(u8 **)((u8 *)obj + 0x92C);
+    return (void *)Port_MotionFireFx(actor, ((s16 *)(super + 0x18))[slot - 2], super[0x138 + slot - 2], slot);
+}
 /* Round 133f: the motion of another fighter with the same technique (plat_motion_donor.c), brought to this one's height. */
-static BobjAnim *Port_AnimBorrow(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from, u32 *file) {
+static BobjAnim *Port_AnimBorrow(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from, u32 *file, int fires) {
     extern const void *Port_MotionFromFile(u32, int);
-    extern int Port_MotionDonor(u32, int, int, int, u32 *, int *);
+    extern int Port_MotionDonor(u32, int, int, int, u32 *, int *), Port_MotionFireDonor(int, int, int, int, u32 *, int *);
     u8 *super = *(u8 **)((u8 *)from + 0x92C); /* BtlSuperData: the technique ids of slots 2..4 at +0x18 */
     BobjBone *bone;
     f32 mine, his, scale = 1.0f;
@@ -891,9 +928,15 @@ static BobjAnim *Port_AnimBorrow(BobjObj *obj, void *buf, s32 anim, s32 *size, B
         if (super == NULL) return NULL;
         tech = ((s16 *)(super + 0x18))[(anim - 0x105) / 0x22];
     }
-    for (k = 0; k < 4 && Port_MotionDonor(Port_ObjAnimFile(from), tech, anim, k, file, &there); k++) {
+    for (k = 0; k < 4 && (fires ? Port_MotionFireDonor(tech, super[0x138 + (anim - 0x105) / 0x22], anim, k, file, &there)
+                                : Port_MotionDonor(Port_ObjAnimFile(from), tech, anim, k, file, &there)); k++) {
         const void *src;
 
+        if (fires) { /* round 212: only from who does fire with it */
+            int base = there - (anim - 0x105) % 0x22, m, ok = 0;
+            for (m = 0; m < 4 && !ok; m++) ok = Port_AnimFires(Port_MotionFromFile(*file, base + m));
+            if (!ok) continue;
+        }
         scale = 1.0f;
         known = Port_AnimBodyY(BtlObjAnim_Load(obj, buf, 0, size), &mine);
         if (known) {
@@ -945,7 +988,7 @@ static BobjAnim *Port_AnimStandIn(BobjObj *obj, void *buf, s32 anim, s32 *size, 
     u32 file = 0;
 
     if (Port_StoryGameplayBankForObject(from, anim)) return NULL;
-    d = Port_AnimBorrow(obj, buf, anim, size, from, &file);
+    d = Port_AnimBorrow(obj, buf, anim, size, from, &file, 0);
     if (d != NULL) {
         extern int gPortShotLeft, Port_ShotBorrow(void);
         used = (int)(file & 0xFFFFFF); borrowed = 1; gPortShotLeft = Port_ShotBorrow();
@@ -986,6 +1029,13 @@ void BtlObjAnim_Play(BobjObj *obj, s32 layer, s32 anim, s32 reset) {
     work = obj->work;
     if (layer == 0) {
         l = &ap->layer[0];
+#ifdef PORT
+        {
+            u32 file = 0;
+            l->data = Port_AnimWrongKind(obj, anim) ? Port_AnimBorrow(obj, work->layer[0], anim, &size, obj, &file, 1) : NULL;
+        }
+        if (l->data == NULL)
+#endif
         l->data = BtlObjAnim_Load(obj, work->layer[0], anim, &size);
 #ifdef PORT
         if (l->data == NULL && obj->type == 0 && anim >= 0 && anim < BOBJ_ANIM_MAX) l->data = Port_AnimStandIn(obj, work->layer[0], anim, &size, obj);

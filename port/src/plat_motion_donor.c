@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 #include "motion_donors.h"
+#include "motion_fire_donors.h"
+#define FIRE_FX_MAX 0x48000
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size);
 extern int Port_Beta8ResolveFile(int chara, int costume, int damaged, int kind, int stock_id);
 
@@ -28,6 +30,40 @@ const void *Port_MotionFromFile(uint32_t file, int motion) {
     }
     fclose(f);
     return ok ? buf : NULL;
+}
+
+/* Round 212: the k-th fighter who throws technique `tech` of that type with motions that do fire it. 0 = no more. */
+int Port_MotionFireDonor(int tech, int type, int motion, int k, uint32_t *file, int *there) {
+    int i, hit = 0, slot = (motion - 0x105) / 0x22 + 2;
+
+    for (i = 0; i < (int)(sizeof(kMotionFire) / sizeof(kMotionFire[0])); i++)
+        if (kMotionFire[i].tech == tech && kMotionFire[i].type == type && kMotionFire[i].slot == slot && hit++ == k) {
+            *file = kMotionFire[i].file;
+            *there = 0x105 + (kMotionFire[i].theirs - 2) * 0x22 + (motion - 0x105) % 0x22;
+            return 1;
+        }
+    return 0;
+}
+
+/* The effects of that fighter's technique (entry 2..4 of his effect file), read for `actor`. NULL: none. */
+const void *Port_MotionFireFx(int actor, int tech, int type, int slot) {
+    static uint32_t buf[8][3][FIRE_FX_MAX / 4] __attribute__((aligned(128)));
+    char path[768];
+    uint32_t h[2];
+    FILE *f;
+    int i, ok = 0;
+
+    if (actor < 0 || actor >= 8 || slot < 2 || slot > 4) return NULL;
+    for (i = 0; i < (int)(sizeof(kMotionFire) / sizeof(kMotionFire[0])); i++)
+        if (kMotionFire[i].tech == tech && kMotionFire[i].type == type && kMotionFire[i].slot == slot) break;
+    if (i == (int)(sizeof(kMotionFire) / sizeof(kMotionFire[0])) ||
+        !Port_FilePath((int)((kMotionFire[i].fx >> 24) & 63), (int)(kMotionFire[i].fx & 0xFFFFFF), NULL, path, sizeof(path))) return NULL;
+    f = fopen(path, "rb");
+    if (f == NULL) return NULL;
+    if (fseek(f, (kMotionFire[i].theirs + 1) * 4, SEEK_SET) == 0 && fread(h, 4, 2, f) == 2 && h[1] > h[0] && h[1] - h[0] >= 4096 &&
+        h[1] - h[0] <= FIRE_FX_MAX && fseek(f, (long)h[0], SEEK_SET) == 0 && fread(buf[actor][slot - 2], 1, h[1] - h[0], f) == h[1] - h[0]) ok = 1;
+    fclose(f);
+    return ok ? buf[actor][slot - 2] : NULL;
 }
 
 /* mine: the animation file that lacks it. The k-th file to try for motion `motion` of technique `tech` (-1: a motion that belongs to no technique), and the

@@ -893,6 +893,12 @@ void EftTechEvtTask_UpdateNormal(EftKTask *task) {
     EftTechEvtEntry *e = &gEftTechEvt->entries[src->objId];
     u64 ev = EftTechEvtTask_CollectEvents(w);
 
+#ifdef PORT
+    {   /* Round 212: a throw whose animation has no "fire" mark (mod_exhaustion_native.inc) */
+        extern int Port_TechMissingEvent(int, int, int, int);
+        if (src->def->kind != 0 && !w->useFrames) ev |= (u64)Port_TechMissingEvent(src->objId, w->frame, (int)(ev & 0xFFFFFF), src->def->kind);
+    }
+#endif
     w->frame++;
     if (ev & 0x200) {
         e->events |= EFT_TECH_EVT_START;

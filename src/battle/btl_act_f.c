@@ -3574,3 +3574,24 @@ void BtlActThrow_TurnByRootYaw(ActGChr *chr) {
         BtlMove_SetHeading(chr, BtlUtil_WrapAngle(BtlChar_GetPos(chr)->yaw - yaw), 0.0f);
     }
 }
+
+#ifdef PORT
+/* Round 212: where a beam technique is. 0 elsewhere; 1 winding up; 2 throwing, its animation fires by itself; 3 throwing
+   with an animation that never does; 4 past the throw. *frame: of the animation. *cls: 2..4. */
+int Port_TechThrowPhase(int player, int *frame, int *cls) {
+    ActGChr *chr = BtlChar_Get(player);
+    int id, k;
+    if (chr == NULL) return 0;
+    id = BtlAnim_GetId(chr);
+    *frame = (int)BtlAnim_GetFrame(chr);
+    for (k = 2; k <= 4; k++) {
+        int b = SUPER_ANIM(k, 0);
+        if (id < b || id > b + 6) continue;
+        *cls = k;
+        if (id < b + 2) return 1;
+        if (id == b + 2) return BtlObjAnim_QueryEvent(BtlChar_GetObj(chr), 0x400, 0, 3) > 0 ? 2 : 3;
+        return 4;
+    }
+    return 0;
+}
+#endif

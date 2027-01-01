@@ -314,6 +314,13 @@ s32 BtlCharApi_GetPlayerObjUnk9C(s32 player, u32 n) {
             if (n >= 5) {
                 return 0;
             }
+#ifdef PORT
+            {   /* Round 212: a technique whose motions and effects are another's (bobj_a.c) */
+                extern void *Port_TechFxPack(int, void *, int);
+                void *fx = Port_TechFxPack(player, obj, (int)n);
+                if (fx != NULL) return (s32)fx;
+            }
+#endif
             return obj->unk9C[n];
         }
         return 0;

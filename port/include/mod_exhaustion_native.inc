@@ -191,7 +191,8 @@ static int exh_ki_cap(const void *g, int v) {
 /* Round 90: TECH-DUD. A Blast 2 / Ultimate whose shot starts (SHOT-START, beam or volley type) and in 90 frames makes
    no beam, no bomb, no beam hit and no damage, with its caster untouched (Vikal (U.2) 634's 0x28E against Gohan SSJ):
    ki given back; 2 clean ones and the CPU leaves it for the fight; 3 in a row (any fights) and it goes to
-   bt3_tech_fix.txt, whose slots are swapped for a working technique of the same kind when the fighter loads. */
+   bt3_tech_fix212.txt (round 212: begun anew, as most of what it held now works), whose slots are swapped for a working
+   technique of the same kind when the fighter loads. */
 static int sDudAt[8], sDudSlot[8], sDudId[8], sDudSeen[8], sDudHp0[8], sDudRiv[8], sDudRivHp0[8], sDudInFight[8];
 static int sDudChara[32], sDudSlotK[32], sDudIdK[32], sDudN[32], sDudCount;
 static int sTfChara[96], sTfSlot[96], sTfId[96], sTfCount, sTfLoaded;
@@ -204,7 +205,7 @@ static void tech_fix_load(void) {
     sTfChara[0] = 634; sTfSlot[0] = 2; sTfId[0] = 0x28E;
     sTfChara[1] = 373; sTfSlot[1] = 4; sTfId[1] = 0x298;
     sTfCount = 2;
-    f = fopen("bt3_tech_fix.txt", "r");
+    f = fopen("bt3_tech_fix212.txt", "r");
     if (!f) return;
     while (sTfCount < 96 && fscanf(f, "%d %d %x", &ch, &sl, &id) == 3) {
         int k, dup = 0;
@@ -219,7 +220,7 @@ static void tech_fix_add(int chara, int slot, int id) {
     for (k = 0; k < sTfCount; k++) if (sTfChara[k] == chara && sTfSlot[k] == slot && (sTfId[k] == id || sTfId[k] < 0)) return;
     if (sTfCount >= 96) return;
     sTfChara[sTfCount] = chara; sTfSlot[sTfCount] = slot; sTfId[sTfCount] = id; sTfCount++;
-    f = fopen("bt3_tech_fix.txt", "a");
+    f = fopen("bt3_tech_fix212.txt", "a");
     if (f) { fprintf(f, "%d %d %X\n", chara, slot, id < 0 ? 0xFFFF : id); fclose(f); }
     fprintf(stderr, "bt3: technique fix: chara %d slot %d id 0x%X is broken: swapped for a working one from the next load\n", chara, slot, id);
 }
@@ -233,17 +234,43 @@ int Port_TechFixWanted(int chara, int slot, int id) {
         if (sTfChara[k] == chara && sTfSlot[k] == slot && (sTfId[k] == id || sTfId[k] == 0xFFFF || sTfId[k] < 0)) return 1;
     return 0;
 }
+/* Round 212 (log: Trunks (U.16/18) Super Saiyajin, Trajes 6 and 7: his ultimate wound up, thrown and no beam; 2 out of 3
+   times). The animation of the throw tells the beam when to leave. Some bodies were given a beam over the animation of a
+   technique of another kind, which has no such mark: the beam is then told here, at the frame where the others have it.
+   A volley (type 1: his other Blast 2, 0x180) is told only when its animation has no mark at all; a rush never. Setting tech_fire_mark (1). */
+static int sTmAt[8], sTmSeen[8], sTmType[8], sTmCls[8], sTmGave[8];
+int Port_TechMissingEvent(int actor, int frame, int ev, int kind) {
+    extern int Port_TechThrowPhase(int, int *, int *);
+    int f = 0, cls = 0, ph, add = 0;
+    static int trace = -1;
+    if (actor < 0 || actor >= 8) return 0;
+    if (trace < 0) { extern char *getenv(const char *); trace = getenv("BT3_TECH_MARKS") != 0; }
+    if (frame == 0) { sTmSeen[actor] = 0; sTmGave[actor] = 0; }
+    ph = Port_TechThrowPhase(actor, &f, &cls);
+    if (!(sTmSeen[actor] & 0x400) && !(ev & 0x400) && (sTmType[actor] == 0 || (sTmType[actor] == 1 && !((sTmSeen[actor] | ev) & ~0x200 & 0xFFFE00))) && (ph == 3 || ph == 4)) {
+        if (!((sTmSeen[actor] | ev) & 0x200)) add = 0x200; /* the charge, first */
+        else if (ph == 4 || f >= 10) add = sTmType[actor] == 1 ? 0x400 | 0x1000 | 0x4000 : 0x400; /* (a volley's shots have one of their own) */
+        if (!Port_Setting("tech_fire_mark", 1) || Port_NetActive() || BattleReplay_IsActive()) { if (trace && add) sTmGave[actor] |= add; add = 0; }
+        else if (add) { sTmGave[actor] |= add; battle_log("TECH-MARK actor=%d mark=0x%X cls=%d phase=%d frame=%d", actor, add, cls, ph, f); }
+    }
+    if (trace && ((ev | add) & ~sTmSeen[actor])) {
+        BtlActJMember *m = BtlChar_Get(actor) ? BtlMember_GetActive(BtlChar_Get(actor)) : NULL;
+        battle_log("TECH-EV actor=%d chara=%d costume=%d type=%d cls=%d phase=%d frame=%d ev=0x%X given=0x%X", actor, m ? (int)m->chara : -1, m ? (int)m->costume : -1, sTmType[actor], cls, ph, f, ev, add);
+    }
+    sTmSeen[actor] |= ev | add;
+    return add;
+}
 /* Round 41: a beam technique that starts and never fires (Jaco's Blast 2 0x107: BEAM-INIT, then BEAM-END in state 0
    248 / 322 frames later, the fighter frozen in its pose all that time). Followed per actor: begun, inited, fired. */
 static int sStallAt[8], sStallAct[8], sStallInit[8], sStallFired[8], sStallBan[8][4], sStallBanN[8];
 /* Round 65: a technique the watchdog had to cancel in two different fights (caster free: no clash, scene or freeze)
-   is broken for that character: remembered in bt3_tech_broken.txt ("<chara> <action> <fights>"). */
+   is broken for that character: remembered in bt3_tech_broken212.txt ("<chara> <action> <fights>"). */
 static int sTbChara[64], sTbAct[64], sTbN[64], sTbFrame[64], sTbCount, sTbLoaded;
 static void tech_broken_load(void) {
     FILE *f; int ch, ac, n;
     if (sTbLoaded) return;
     sTbLoaded = 1;
-    f = fopen("bt3_tech_broken.txt", "r");
+    f = fopen("bt3_tech_broken212.txt", "r");
     if (!f) return;
     while (sTbCount < 64 && fscanf(f, "%d %x %d", &ch, &ac, &n) == 3) {
         extern int Port_R135Moves(int, int);
@@ -252,7 +279,7 @@ static void tech_broken_load(void) {
     fclose(f);
 }
 static void tech_broken_save(void) {
-    FILE *f = fopen("bt3_tech_broken.txt", "w"); int k;
+    FILE *f = fopen("bt3_tech_broken212.txt", "w"); int k;
     if (!f) return;
     for (k = 0; k < sTbCount; k++) fprintf(f, "%d %X %d\n", sTbChara[k], sTbAct[k], sTbN[k]);
     fclose(f);
@@ -402,6 +429,7 @@ void Port_BattleAttackLog(int kind, int actor, int a, int b, int c) { /* Round 1
     } else if (kind == 5) {
         battle_log("BOMB-LAUNCH actor=%d speedx100=%d radiusx100=%d life=%d", actor, a, b, c);
     } else if (kind == 6) {
+        if (actor >= 0 && actor < 8) { sTmType[actor] = b; sTmCls[actor] = a; }
         battle_log("SHOT-START actor=%d slot=%d type=%d id=0x%X", actor, a, b, c);
     } else if (kind == 7) {
         battle_log("CLASH-START state=%d p0=%d p1=%d count=%d", actor, a, b, c);
