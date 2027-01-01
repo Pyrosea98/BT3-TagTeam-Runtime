@@ -49,21 +49,23 @@ void draft(const TTConfig& config){
 LBracket bracket(int left,int right,int flags0,int flags1){LBracket b={};b.entrant[0].unk2=0x5400+left;b.entrant[1].unk2=0x5400+right;b.entrant[0].flags=flags0;b.entrant[1].flags=flags1;b.match_[0].ent[1]=1;return b;}
 """
 tests=r"""
+extern "C" void Port_TourBattleInput(int);
 int main(){
  TTConfig c={4,3,0,1,{0,0,1,1}};draft(c);auto b=bracket(0,1,1,1);Bracket_SetupBattle(&b);
  assert(split==1&&sides[0].count==3&&sides[1].count==3&&Port_TagTourViews()==4);
  assert(sides[0].chara[2]==32&&sides[1].chara[2]==37&&sides[1].costume[2]==2&&sides[1].items[2][7]==8);
- assert(Port_TagTourPadRoute(0)==0&&Port_TagTourPadRoute(1)==2&&Port_TagTourPadRoute(2)==1&&Port_TagTourPadRoute(3)==3);
+ assert(Port_TagTourPadRoute(0)==0&&Port_TagTourPadRoute(1)==-1); // round 199: player 1 keeps the bracket until the fight
+ Port_TourBattleInput(1);assert(Port_TagTourPadRoute(0)==0&&Port_TagTourPadRoute(1)==2&&Port_TagTourPadRoute(2)==1&&Port_TagTourPadRoute(3)==3);
  assert(Port_TagTourResult(1)==1&&Port_TagTourResult(1)==-1); // once, stable team id
  c={2,2,0,1,{0,0,2,3}};draft(c);b=bracket(0,2,1,0);Bracket_SetupBattle(&b);
  assert(split==1&&sides[0].control==0&&sides[1].control==2&&Port_TagTourViews()==2);
- assert(Port_TagTourMemberPad(0,1)==1&&Port_TagTourPadRoute(1)==1);
+ Port_TourBattleInput(1);assert(Port_TagTourMemberPad(0,1)==1&&Port_TagTourPadRoute(1)==1);
  c={2,3,0,1,{0,1,2,3}};draft(c);b=bracket(2,1,0,1);Bracket_SetupBattle(&b);
- assert(sides[0].chara[0]==35&&Port_TagTourPadRoute(0)==1&&split==0);
+ Port_TourBattleInput(1);assert(sides[0].chara[0]==35&&Port_TagTourPadRoute(0)==1&&split==0);
  assert(Port_TagTourResult(0)==1); // P2 right entrant becomes actual battle side 0
  c={0,5,0,1,{0,1,2,3}};draft(c);b=bracket(0,2,1,0);Bracket_SetupBattle(&b);
  assert(sides[0].count==5&&sides[1].count==5&&sides[0].control==2&&sides[1].control==2&&split==0);
- assert(Port_TagTourViews()==0&&Port_TagTourPadRoute(0)==0); // spectator can pause
+ Port_TourBattleInput(1);assert(Port_TagTourViews()==0&&Port_TagTourPadRoute(0)==0); // spectator can pause
  c={0,3,0,1,{0,1,2,3}};draft(c);b=bracket(0,2,1,0);assert(Port_TagTourCpuMatch(&b));Port_TagTourSkip(&b);
  TTTeam losing;assert(skipAnimations==1&&b.winSide==0&&(b.match_[0].flags&LTOUR_MATCH_DONE));assert(Port_TagTourTeam(2,&losing)&&losing.eliminated);
  c={1,3,0,1,{0,1,2,3}};draft(c);b=bracket(0,2,1,0);assert(!Port_TagTourCpuMatch(&b));Port_TagTourSkip(&b);assert(skipAnimations==1);

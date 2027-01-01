@@ -709,6 +709,13 @@ extern s32 BtlParam_GetFlags(FxChr *chr);
 extern void BtlParam_GetUnk0(FxChr *chr);
 #ifdef PORT
 extern void ChrCam_AddShake(FxChr*,f32,f32);
+#include "mod_power_fx.inc" /* round 198 */
+/* tier: what the form or the Kaioken asks for (0, 1, 2) */
+static int FxShakeBand(int obj,int tier){int b=FxActive(obj,BtlCharApi_GetChara(obj)),floor=tier>=2?5:tier==1?2:0;return b>floor?b:floor;}
+static float FxShake(int b,int burst){
+ static const float sustained[6]={1.5f,1.5f,2.f,2.5f,3.f,3.5f},instant[6]={0.f,1.f,1.5f,2.f,2.5f,3.f};
+ return burst?instant[b]:sustained[b];
+}
 extern int Port_NetActive(void),BattleReplay_IsActive(void);
 #endif
 extern s32 BtlKiBlast_GetType(FxChr *chr);
@@ -842,7 +849,7 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
      float amount=Port_Beta8ChargeUpdate(chr->player,chr->objId,c,held);
      if(amount>0&&!BtlChar_TestFxBit(chr,0x14)){
       float charging=.5f+.5f*amount;if(level<charging)level=charging;
-      if(held)ChrCam_AddShake(chr,(tier==2?3.5f:tier==1?2.0f:1.5f)*amount,.20f);
+      if(held)ChrCam_AddShake(chr,FxShake(FxShakeBand(chr->objId,tier),0)*amount,.20f);
      }}
     {extern int Port_SpeedAuraOn(int);if(!BtlChar_TestFxBit(chr,0x14)&&Port_SpeedAuraOn(chr->player)&&level<.85f)level=.85f;} /* round 113: Hit's time / Dyspo's light speed keep the (purple) aura lit */
 #endif
@@ -858,7 +865,7 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
            A sustained charge never restarts an already-running burst. */
         if(BtlChar_TestFxBit(chr,7)&&!BtlChar_TestFxBit(chr,8)&&!BtlChar_TestFxBit(chr,0x14)&&!Port_NetActive()&&!BattleReplay_IsActive()){
             int c=BtlCharApi_GetChara(chr->objId);
-            {extern int Port_KaiokenLit(int);if(Port_Beta8EffectTier(c)||c==224||c==234||Port_KaiokenLit(chr->player)){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}}
+            {extern int Port_KaiokenLit(int);if(Port_Beta8EffectTier(c)||c==224||c==234||Port_KaiokenLit(chr->player)||FxShakeBand(chr->objId,0)){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}}
         }
 #endif
         if (BtlChar_IsFxBitNew(chr, 7)) {
@@ -866,7 +873,8 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
 #ifdef PORT
             { int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));
               {extern int Port_KaiokenLit(int);int kl=Port_KaiokenLit(chr->player);if(kl>tier)tier=kl;}
-              if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?3.0f:1.5f,0.20f); }
+              tier=FxShakeBand(chr->objId,tier);
+              if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,FxShake(tier,1),0.20f); }
 #endif
             BtlParam_GetUnk0(chr);
         }
@@ -896,7 +904,7 @@ void BtlFx_UpdateChargeFx(FxChr *chr) {
     if (BtlChar_TestFxBit(chr, 8)) {
         EftCharge_Burst(chr->objId);
 #ifdef PORT
-        if(BtlChar_IsFxBitNew(chr,8)){int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?3.f:1.5f,.20f);}
+        if(BtlChar_IsFxBitNew(chr,8)){int tier=FxShakeBand(chr->objId,Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId)));if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,FxShake(tier,1),.20f);}
 #endif
     }
 }

@@ -94,12 +94,28 @@ void BtlAnim_HideModelNode10(void *handle, s32 model) {
 }
 
 /* Starts an animation on the main layer now, raising flag 0x2B; blend > 0 blends into it over that many seconds. */
+#ifdef PORT
+/* Round 200: the winner of a dramatic finish stays in the last frame of his technique. */
+static int Port_AnimHeld(BtlStatChr *chr, s32 anim) {
+    extern int Port_FinishKeep(int, int, int, int) __attribute__((weak));
+    extern s32 BtlAnim_GetId(BtlStatChr *);
+    extern f32 BtlAnim_GetFrame(BtlStatChr *);
+    extern void BtlAnim_SetObjRate(BtlStatChr *, f32);
+    BtlAnimObj *o;
+    if (!Port_FinishKeep || !Port_FinishKeep(*(s32 *)chr, BtlAnim_GetId(chr), anim, (int)BtlAnim_GetFrame(chr))) return 0;
+    o = &BtlChar_GetObj(chr)->anim;
+    if (o->frame < 1.0f && o->length > 1.0f) o->frame = o->length - 1.0f;
+    BtlAnim_SetObjRate(chr, 0.0f);
+    return 1;
+}
+#endif
 void BtlAnim_Play(BtlStatChr *chr, s32 anim, f32 blend) {
     BtlAnimIds *ids = &chr->anim;
     BtlStatObj *obj = BtlChar_GetObj(chr);
     s32 n;
 
 #ifdef PORT
+    if (Port_AnimHeld(chr, anim)) return;
     {extern int Port_StoryMotionDonor(int);int donor=Port_StoryMotionDonor(*(s32*)chr);
      if(donor>=0&&anim>=0x149&&anim<0x16B){
       BtlObjAnim_PlayFrom(obj,BtlChar_GetObj(BtlChar_Get(donor)),anim,0);
@@ -163,6 +179,9 @@ void BtlAnim_PlayKeep(BtlStatChr *chr, s32 anim, f32 blend) {
     BtlStatObj *obj = BtlChar_GetObj(chr);
     BtlAnimIds *ids = &chr->anim;
 
+#ifdef PORT
+    if (Port_AnimHeld(chr, anim)) return;
+#endif
     BtlObjAnim_Play(obj, 0, anim, 0);
     BtlAnim_ApplyTableFlags(obj->anim.handle, anim);
     BtlAnim_HideModelNodes(obj->anim.handle, obj->model);

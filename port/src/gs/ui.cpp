@@ -2027,6 +2027,7 @@ static void sticks_panel(int player) {
     }
 }
 
+extern "C" int PortInput_PadIds(SDL_JoystickID *,int);
 static void controls_tab(void) {
     static int player;
     char label[96];
@@ -2048,11 +2049,13 @@ static void controls_tab(void) {
     ImGui::SameLine();
     ImGui::RadioButton(mod_l10n("Player 4"), &player, 3);
     int *slot = PortInput_PadSlot(player), *keys = PortInput_Keys(player), *pads = PortInput_PadButtons(player);
-    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    SDL_JoystickID ids[8]={}; /* round 199 (Pyrosea98): in the order the game keeps them */
+    count=PortInput_PadIds(ids,8);
+    auto padName=[&](int q){return q>=0 && q<count && ids[q]?SDL_GetGamepadNameForID(ids[q]):nullptr;};
     if (*slot < 0) {
         snprintf(label, sizeof(label), mod_l10n("None"));
-    } else if (*slot < count) {
-        snprintf(label, sizeof(label), "%d: %s", *slot + 1, SDL_GetGamepadNameForID(ids[*slot]));
+    } else if (const char *device=padName(*slot)) {
+        snprintf(label, sizeof(label), "%d: %s", *slot + 1, device);
     } else {
         snprintf(label, sizeof(label), mod_l10n("Controller %d (not connected)"), *slot + 1);
     }
@@ -2060,8 +2063,8 @@ static void controls_tab(void) {
     if (ImGui::BeginCombo(mod_l10n("Controller"), label)) {
         if (ImGui::Selectable(mod_l10n("None"), *slot < 0)) { *slot = -1; PortInput_Save(); }
         for (int i = 0; i < (count > 4 ? count : 4); i++) {
-            if (i < count) {
-                snprintf(label, sizeof(label), "%d: %s", i + 1, SDL_GetGamepadNameForID(ids[i]));
+            if (const char *device=padName(i)) {
+                snprintf(label, sizeof(label), "%d: %s", i + 1, device);
             } else {
                 snprintf(label, sizeof(label), mod_l10n("Controller %d (not connected)"), i + 1);
             }
@@ -2069,7 +2072,7 @@ static void controls_tab(void) {
         }
         ImGui::EndCombo();
     }
-    SDL_free(ids);
+    
     ImGui::SameLine();
     if (ImGui::Button(mod_l10n("Reset to defaults"))) {
         PortInput_ResetDefaults(player);
@@ -2440,7 +2443,11 @@ static void mod_struggle_settings(){
     if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",es?"Goku y Gohan, Vegeta y Trunks, 17 y 18... Si uno ayuda en el definitivo del otro, la técnica tiene nombre propio, pega más, el compañero lanza su técnica a la vez y le cuesta la mitad. Con una técnica Blast 2 también se unen: cada uno paga su ki. Pulsa R3 cerca de tu compañero mientras prepara su ataque.":"Goku and Gohan, Vegeta and Trunks, 17 and 18... When one helps in the other's ultimate it has a name of its own, hits harder, the partner fires a technique of their own with it and it costs them half. They join each other's Blast 2 too, each paying their own ki. Press R3 near your partner while they prepare the attack.");
     if(on){bool two=Port_Setting("combined_blasts",1)!=0;if(ImGui::Checkbox(es?"También con el Blast 2":"With the Blast 2 too",&two)){Port_SettingSave("combined_blasts",two);Port_SettingsWrite();}}
     if(on){static const struct{const char*key,*es,*en;}extra[]={{"combined_moves","Ataques especiales de parejas, tríos y grupos","Special attacks of pairs, trios and squads"},{"combined_relay","Remate en cadena tras un lanzamiento","Chain finish after a launch"}};
-     for(const auto&x:extra){bool v=Port_Setting(x.key,1)!=0;if(ImGui::Checkbox(es?x.es:x.en,&v)){Port_SettingSave(x.key,v);Port_SettingsWrite();}}}}
+     for(const auto&x:extra){bool v=Port_Setting(x.key,1)!=0;if(ImGui::Checkbox(es?x.es:x.en,&v)){Port_SettingSave(x.key,v);Port_SettingsWrite();}}}
+    {bool v=Port_Setting("ui_dodge_poses",1)!=0;if(ImGui::Checkbox(es?"Esquivas con el cuerpo (Ultra Instinto y ángeles)":"Dodging with the body (Ultra Instinct and angels)",&v)){Port_SettingSave("ui_dodge_poses",v);Port_SettingsWrite();}
+     if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",es?"Uno de cada cinco golpes (uno de cada cuatro los ángeles), como siempre: ahora se apartan, se agachan o giran en vez de desaparecer.":"One blow in five (one in four for the angels), as always: now they lean, duck or turn away instead of vanishing.");}
+    {bool v=Port_Setting("time_stop",1)!=0;if(ImGui::Checkbox(es?"Parar el tiempo (Hit y Guldo, L3)":"Stop time (Hit and Guldo, L3)",&v)){Port_SettingSave("time_stop",v);Port_SettingsWrite();}
+     if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",es?"Hit: L3 detiene el tiempo un segundo por 30.000 de ki, o gratis tras seis golpes limpios. Guldo: mientras mantengas L3 y le quede ki. La CPU también lo usa. No funciona en línea ni en las historias.":"Hit: L3 stops time for a second for 30,000 ki, or free after six clean hits. Guldo: for as long as you hold L3 and he has ki. The computer uses it too. Not online or in the stories.");}}
    if(i==2&&mode==0){int boost=Port_Setting("ultimate_boost_percent",50),cap=Port_Setting("ultimate_boost_total_cap",300);
     if(ImGui::SliderInt(mod_l10n("Ultimate bonus per helper"),&boost,0,500,"%d%%")){Port_SettingSave("ultimate_boost_percent",boost);Port_SettingsWrite();}
     if(ImGui::SliderInt(mod_l10n("Maximum ultimate multiplier"),&cap,100,1000,"%d%%")){Port_SettingSave("ultimate_boost_total_cap",cap);Port_SettingsWrite();}}
@@ -2553,6 +2560,8 @@ static void mod_battle_match_settings(bool es) {
  ImGui::SetItemTooltip(es?"Se aplica a los tres escenarios de torneo en combates locales.":"Applies to the three tournament arenas in local battles.");
  native_combo("match_stage_destruction",5,es?"Destrucción del escenario":"Stage destruction",onoff,2);
  ImGui::TextWrapped("%s", es?"Incluye los cráteres en combates locales.":"Includes craters in local battles.");
+ {static const struct{const char*key,*es,*en;}look[]={{"match_craters","Cráteres de impacto","Impact craters"},{"power_aura_fx","Auras y temblor según el poder","Auras and shake by power"},{"camera_clear_walls","La cámara no atraviesa paredes","Keep walls out of the camera"},{"saga_menu","Elegir saga al entrar en la parrilla","Choose a saga before the grid"},{"dramatic_finish","Remate cinematográfico al ganar con una técnica","Dramatic finish when a technique wins"}};
+  for(const auto&x:look){bool v=Port_Setting(x.key,1)!=0;if(ImGui::Checkbox(es?x.es:x.en,&v)){Port_SettingSave(x.key,v);Port_SettingsWrite();}}}
  if (Port_MapProfilesAvailable()) {
      const char *sizes[] = {es?"Base instalada":"Installed base", "1×", "2×", "4×"};
      int size = SDL_clamp(Port_Setting("map_scale_profile", 0), 0, 3);

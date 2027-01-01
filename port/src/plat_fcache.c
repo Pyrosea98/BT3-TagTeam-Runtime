@@ -9,6 +9,7 @@
  * is closed when another is needed.
  * (Its variables must NOT be part of the saved state: port/tools/make_state.py leaves this file out.)
  */
+#include <errno.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -129,6 +130,28 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
     return fp;
 }
 
+/* Round 195 (Pyrosea98's nightly of 31-12-2026). With sLock held: only this cache owns these streams, the game keeps the
+   name and the position, and a file closed here is opened again at its next read. */
+static int discard_idle_files(unsigned long recent) {
+    int i, closed = 0;
+    for (i = 0; i < SLOTS; i++) {
+        if (sSlot[i].fp == NULL || sClock - sSlot[i].used < recent) { continue; }
+        fclose(sSlot[i].fp);
+        sSlot[i].fp = NULL;
+        closed++;
+    }
+    return closed;
+}
+/* A battle is over: all but the 32 reads of last. */
+void Port_FileCacheBattleEnd(void) {
+    int closed;
+    while (__sync_lock_test_and_set(&sLock, 1)) {
+    }
+    closed = discard_idle_files(32);
+    __sync_lock_release(&sLock);
+    if (getenv("BT3_HEAPCHK") != NULL) { fprintf(stderr, "bt3: file cache: %d closed after the battle\n", closed); }
+}
+
 static int slot_of(const char *rel) {
     char path[512];
     int i, old = 0;
@@ -141,6 +164,9 @@ static int slot_of(const char *rel) {
         }
     }
     fp = Port_FileOpenHost(rel, path, sizeof(path));
+    if (fp == NULL && errno == EMFILE && discard_idle_files(0)) { /* too many open at once */
+        fp = Port_FileOpenHost(rel, path, sizeof(path));
+    }
     if (fp == NULL) {
         fprintf(stderr, "bt3: file not found: %s\n", path);
         return -1;

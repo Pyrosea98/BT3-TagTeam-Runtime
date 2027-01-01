@@ -321,6 +321,17 @@ int __wrap_Progress_Main(int arg) {
             }
         }
         ab_finish();
+        {   /* BT2_MENU=<n> (testing): the n-th time the menus open, straight to the chapter set in the settings, as the
+               main menu does it */
+            static int visits;
+            const char *e = getenv("BT2_MENU");
+            if (e != NULL && ++visits == atoi(e) && gProgress != NULL && gSaveData != NULL) {
+                extern void Port_ModSelectClear(void);
+                gProgress->flags &= ~0x40; /* MPROG_FIRST_RUN */
+                Port_SettingSave("auto_battles", 0);
+                gProgress->mode = 79; /* MPROG_MODE_BT2 */
+            }
+        }
         if (Port_AutoBattleOn() && gProgress != NULL && gSaveData != NULL) {
             extern int Port_ModesChoosePlayers(int, int);
             gProgress->mode = Port_ModesChoosePlayers(0, 1);

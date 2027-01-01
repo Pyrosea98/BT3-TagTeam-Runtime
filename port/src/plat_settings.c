@@ -72,9 +72,19 @@ int Port_Setting(const char *name, int def) {
 
     pthread_once(&sOnce, load);
     pthread_mutex_lock(&sLock);
-    for (i = 0; i < sCount; i++) {
-        if (strcmp(sSet[i].name, name) == 0) {
-            v = sSet[i].value;
+    {   /* Round 195: by hash, not by walking the whole table on every question (Pyrosea98's nightly of 31-12-2026).
+           Names are only ever added, and the last of two equal ones wins, as it did. Under the lock. */
+        static int indexed, head[512], next[MAX_SETTINGS];
+        const unsigned char *p;
+        unsigned h;
+        for (; indexed < sCount; indexed++) {
+            for (h = 0, p = (const unsigned char *)sSet[indexed].name; *p; p++) { h = h * 31u + *p; }
+            next[indexed] = head[h & 511];
+            head[h & 511] = indexed + 1;
+        }
+        for (h = 0, p = (const unsigned char *)name; *p; p++) { h = h * 31u + *p; }
+        for (i = head[h & 511] - 1; i >= 0; i = next[i] - 1) {
+            if (strcmp(sSet[i].name, name) == 0) { v = sSet[i].value; break; }
         }
     }
     pthread_mutex_unlock(&sLock);

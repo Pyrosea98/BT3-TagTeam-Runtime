@@ -1591,6 +1591,7 @@ void BtlObjHit_BuildVolumes(BobjObj *obj) {
         /* Shared full-capacity contact table: port_body_contacts.h. */
         s32 id = *(s32 *)((u8 *)obj + 0x10); /* (the object's index in gBtlObjTbl: BtlObj.id, inside unk04 here) */
         if (Port_BodyObjectValid(id)) {
+            {extern void UiExpire17(int);UiExpire17(id);}
             gPortBodyTouch[id] = 0;
         }
     }
@@ -1781,6 +1782,9 @@ static void st_restore_still_body_pose(BobjObj*obj){
 }
 #endif
 
+#ifdef PORT
+#include "mod_ui_body.inc" /* round 197 */
+#endif
 void BtlObjPose_CalcMatrices(BobjObj *obj) {
     Mtx44 local;
     BobjXf *xf = &obj->xf;
@@ -1791,6 +1795,10 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
     if (bone == NULL) return; /* round 64: refused model */
     st_restore_body_pose(obj);
     st_restore_still_body_pose(obj);
+    extern int UiActor17(void *), UiRobe17(int); /* round 197: an angel leans from the waist, robe and all */
+    extern float UiLean17(int);
+    int actor17 = UiActor17(obj);
+    float robe17 = UiRobe17(actor17) ? UiLean17(actor17) : 0;
 #endif
 
     Vu0Cur_ResetStack();
@@ -1799,6 +1807,15 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
         part = BtlObj_GetNode(obj, bone->id);
         Vu0Cur_Push();
         Vu0Cur_StoreMtx(&part->parent);
+#ifdef PORT
+        if (robe17 != 0 && (bone->id == 17 || bone->id == 46)) {
+            Quat rest = part->rot, roll;
+            Quat_FromAxisAngle(&roll, 0, 0, 1, robe17 * (bone->id == 17 ? .33f : -.14f));
+            Quat_Mul(&part->rot, &rest, &roll);
+            BtlObjPose_GetNodeMtx(obj, &local, part);
+            part->rot = rest;
+        } else
+#endif
         BtlObjPose_GetNodeMtx(obj, &local, part);
 #ifdef PORT
         { /* Story: a cut tail collapses with its whole chain (children inherit this node's scale). */
@@ -1836,6 +1853,9 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
         bone = (BobjBone *)((u8 *)bone + bone->next);
         }
     }
+#ifdef PORT
+    if (actor17 >= 0) uiBody17(obj); /* round 197 */
+#endif
 end:
     Vec4_Copy(&xf->rootPos, (Vec4 *)BtlObj_GetNode(obj, 0)->mtx.m[3]);
 #ifdef PORT
@@ -2880,6 +2900,20 @@ void BtlObj_BindTables(BObj *obj) {
     mdl->chain = BObjFile_GetEntry(&slot->file[0], 0x17);
 }
 
+#ifdef PORT
+/* Round 196: slot 4 (the ultimate) plays another fighter's technique: its effects are `pack` and its motions are left out
+   of the table, so Port_AnimStandIn asks for them by the technique's number. */
+void Port_ObjBorrowUltimate(void *object, void *pack) {
+    BObj *obj = object;
+    s32 i;
+
+    obj->mdl.unk84[4] = pack;
+    for (i = 0x149; i < 0x16B; i++) {
+        ((BObjBindView *)obj)->res.mdl.anims[i] = NULL;
+    }
+}
+#endif
+
 /* Sets the object's initial flags from its type and model header, then the colour preset. */
 void BtlObj_InitFlags(BObj *obj) {
     BObjState *state = &obj->state;
@@ -3828,4 +3862,21 @@ void Bt2Cast_Mouth(s32 id, s32 open) {
 #endif
 #ifdef PORT
 #include "mod_ragdoll.inc" /* physical hit reactions, drawing only */
+#endif
+
+#ifdef PORT
+/* Round 200: where a fighter's face looks (from the matrix of the head; Pyrosea98). 0 when it cannot be told. */
+int Port_ObjFace(int id, Vec4 *out) {
+    extern void *BtlObj_Get(int);
+    BobjObj *o = BtlObj_Get(id);
+    BobjPart *p = o != NULL ? BtlObj_GetNode_a(o, 46) : NULL;
+    f32 n;
+
+    if (p == NULL) return 0;
+    out->x = -p->mtx.m[2][0];
+    out->y = -p->mtx.m[2][1];
+    out->z = -p->mtx.m[2][2];
+    n = out->x * out->x + out->z * out->z;
+    return n > 0.01f && n < 100.0f;
+}
 #endif

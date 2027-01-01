@@ -2,6 +2,7 @@
    only touched triangles are baked. View matrices, texture handles and draw state are never cached. */
 #ifndef MOD_TERRAIN_CACHE_H
 #define MOD_TERRAIN_CACHE_H
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -11,22 +12,22 @@
 #define TC_BUDGET (6u*1024u*1024u)
 #define TC_SIDE_BUDGET (3u*1024u*1024u)
 #else
-#define TC_SLOTS 2048
+#define TC_SLOTS 8192
 #define TC_BUDGET (128u*1024u*1024u)
 #define TC_SIDE_BUDGET (6u*1024u*1024u)
 #endif
-#define TC_WAYS 4
+#define TC_WAYS 8 /* round 195 (Pyrosea98): more room, a hash of 8 bytes at a time, and clearing only what is in use */
 typedef struct {float*v;size_t n,cap;int failed;} TcTris;
 typedef struct {uint64_t hash,used;unsigned count;float*input;unsigned char*changed;TcTris base,soil;size_t bytes;} TcEntry;
-typedef struct {TdState state;float rgb[3];int valid;TcEntry e[TC_SLOTS];size_t bytes;uint64_t tick,hits,builds,failures;} TdCache;
+typedef struct {TdState state;float rgb[3];int valid;TcEntry e[TC_SLOTS];unsigned char listed[TC_SLOTS];unsigned short active[TC_SLOTS];unsigned nactive;size_t bytes;uint64_t tick,hits,builds,failures;} TdCache;
 static void tc_free(TcEntry*e){free(e->input);free(e->changed);free(e->base.v);free(e->soil.v);memset(e,0,sizeof(*e));}
-static void TC_Clear(TdCache*c){int i;for(i=0;i<TC_SLOTS;i++)tc_free(c->e+i);c->bytes=0;c->valid=0;}
+static void TC_Clear(TdCache*c){int i;while(c->nactive){i=c->active[--c->nactive];tc_free(c->e+i);c->listed[i]=0;}c->bytes=0;c->valid=0;}
 static void tc_emit(const float*v,void*u){TcTris*a=u;if(a->failed)return;if(a->n==a->cap){size_t cap=a->cap?a->cap*2:32;float*p;if(cap>TC_SIDE_BUDGET/144u){a->failed=1;return;}p=realloc(a->v,cap*144);if(!p){a->failed=1;return;}a->v=p;a->cap=cap;}memcpy(a->v+a->n++*36,v,144);}
-static uint64_t tc_hash(const void*p,size_t n){const unsigned char*b=p;uint64_t h=1469598103934665603ULL;while(n--)h=(h^*b++)*1099511628211ULL;return h;}
+static uint64_t tc_hash(const void*p,size_t n){const unsigned char*b=p;uint64_t h=1469598103934665603ULL;while(n>=8){uint64_t word;memcpy(&word,b,8);b+=8;n-=8;h=(h^word)*1099511628211ULL;}while(n--)h=(h^*b++)*1099511628211ULL;h^=h>>33;h*=0xff51afd7ed558ccdULL;h^=h>>33;return h;}
 static TcEntry* TC_Get(TdCache*c,const TdState*t,const float*v,unsigned count,const float*rgb){
  TcEntry tmp;uint64_t hash;size_t input;int i,slot=-1;
  if(count<3||count>4096)return NULL;input=(size_t)count*48;
- if(!c->valid||memcmp(&c->state,t,sizeof(*t))||memcmp(c->rgb,rgb,12)){TC_Clear(c);c->state=*t;memcpy(c->rgb,rgb,12);c->valid=1;}
+ if(!c->valid||memcmp(&c->state,t,offsetof(TdState,scars)+sizeof(t->scars[0])*t->count)||memcmp(c->rgb,rgb,12)){TC_Clear(c);c->state=*t;memcpy(c->rgb,rgb,12);c->valid=1;}
  hash=tc_hash(v,input);c->tick++;
  unsigned bucket=(unsigned)(hash^(hash>>32))&(TC_SLOTS/TC_WAYS-1);bucket*=TC_WAYS;
  for(i=(int)bucket;i<(int)bucket+TC_WAYS;i++)if(c->e[i].input&&c->e[i].hash==hash&&c->e[i].count==count&&!memcmp(c->e[i].input,v,input)){c->e[i].used=c->tick;c->hits++;return c->e+i;}
@@ -46,7 +47,7 @@ static TcEntry* TC_Get(TdCache*c,const TdState*t,const float*v,unsigned count,co
   for(i=0;i<TC_SLOTS;i++)if(c->e[i].input&&c->e[i].used<oldest){oldest=c->e[i].used;evict=i;}
   if(evict<0)goto failed;c->bytes-=c->e[evict].bytes;tc_free(c->e+evict);
  }
- c->e[slot]=tmp;c->bytes+=tmp.bytes;c->builds++;return c->e+slot;
+ if(!c->listed[slot]){c->active[c->nactive++]=(unsigned short)slot;c->listed[slot]=1;}c->e[slot]=tmp;c->bytes+=tmp.bytes;c->builds++;return c->e+slot;
 failed:tc_free(&tmp);c->failures++;return NULL;
 }
 #endif

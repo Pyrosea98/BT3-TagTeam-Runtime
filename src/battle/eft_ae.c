@@ -1651,8 +1651,26 @@ BtlTask *BtlTask_AddBefore(BtlTask *task, BtlTaskCls *cls, void *arg) {
     return add;
 }
 
+#ifdef PORT
+/* Round 196 (Pyrosea98): the effects born while time stands still, which go on for a few ticks. */
+extern void *gEftImpactList;
+extern void EftImpactMgr_Update(void*);
+extern int TimeWorld(void);
+
+static BtlTask * visibleFx[192];
+static int fxReady,fxCount,fxStage,fxAge[192];
+void TimeFxReset(void){fxReady=fxCount=fxStage=0;}
+static void forgetFx(BtlTask*t){
+ for(int j=0;j<fxCount;j++)if(visibleFx[j]==t)visibleFx[j]=0;
+}
+#endif
 /* Clears a task's state, binds its class and runs the class's init callback with the creation argument. */
 void BtlTask_Init(BtlTask *task, BtlTaskCls *cls, void *arg) {
+#ifdef PORT
+    if(fxCount<192&&(fxStage||(task->list==gEftImpactList&&TimeWorld()))){
+     visibleFx[fxCount]=task;fxAge[fxCount++]=fxStage?fxStage:5;
+    }
+#endif
     task->bits = ~3;
     task->pos.w = 1.0f;
     task->chr = 0;
@@ -1693,6 +1711,9 @@ void BtlTask_KillCur(void) {
 /* Removes a task now: term callback, child list destroyed, unlinked, returned to the list's free tasks. */
 void BtlTask_Kill(BtlTask *task) {
     BtlTaskList *list = task->list;
+#ifdef PORT
+    if(fxCount)forgetFx(task);
+#endif
 
     if (task->cls->term != NULL) {
         task->cls->term(task);
@@ -1804,8 +1825,24 @@ static s32 Port_VramRoom(s32 image, s32 clut, s32 *clutAt) {
 }
 #endif
 
+#ifdef PORT
+static EftAeVram savedFX;
+static int savedTop,validFX;
+void TimeKeep(int freeze){
+ if(!gEftVram)return;
+ if(!freeze){
+  validFX=gEftVram->count<=512;
+  if(validFX){savedFX=*gEftVram;savedTop=sPortClutTop;}
+ }else if(validFX && !gEftVram->count){
+  *gEftVram=savedFX;sPortClutTop=savedTop;
+ }
+}
+#endif
 /* Allocates the effect VRAM list (from BtlScene_Init). */
 void EftVram_Init(void) {
+#ifdef PORT
+    validFX = 0;
+#endif
     gEftVram = Heap_Alloc(sizeof(EftAeVram), 0x20, 0, 2);
     memset(gEftVram, 0, sizeof(EftAeVram));
     gEftVram->imageNext = 0x2B00;
@@ -1815,6 +1852,7 @@ void EftVram_Init(void) {
 /* Frees it. */
 void EftVram_Term(void) {
 #ifdef PORT
+    validFX = 0;
     Port_Dbg3("effect textures of a frame, the most: textures / blocks of palettes / images end at block / -", sPortVramPeak[0],
               sPortVramPeak[1], sPortVramPeak[2], 0);
     memset(sPortVramPeak, 0, sizeof(sPortVramPeak));
@@ -2067,3 +2105,30 @@ void EftTexSet_Load4(EftAeTexSet4 *set, void *pack) {
         set->tex[i].tex0 = hdr->images[i].tex0;
     }
 }
+
+#ifdef PORT
+void TimeFxDrawStep(void){
+ if(!fxCount)return;
+ BtlTask * saved=gBtlTaskCur;
+ int j,began=0;
+ for(j=0;j<fxCount;j++){
+  BtlTask * task=visibleFx[j];
+  if(!task||fxAge[j]<=0||BTL_TASK_BITS(task)->dead)continue;
+  if(!began){TimeKeep(1);if(!fxReady){EftImpactMgr_Update(0);fxReady=1;}began=1;}
+  fxStage=fxAge[j];gBtlTaskCur=task;
+  if(task->cls->update){task->cls->update(task);
+   if(visibleFx[j]&&task->cls->draw)BTL_TASK_BITS(task)->updated=1;
+  }
+  fxStage=0;
+ }
+
+ for(j=0;j<fxCount;j++){
+  BtlTask * task=visibleFx[j];
+  if(!task||fxAge[j]<=0||BTL_TASK_BITS(task)->dead)continue;
+  if(task->cls->postUpdate){task->cls->postUpdate(task);}
+  fxAge[j]--;
+ }
+ if(began)TimeKeep(0);gBtlTaskCur=saved;
+
+}
+#endif

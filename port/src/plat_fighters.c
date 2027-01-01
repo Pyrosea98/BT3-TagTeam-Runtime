@@ -1982,7 +1982,10 @@ if (chara == 29 && costume == 4) {
         for(i=0;i<entryCount;i++)if(!eFusion[i]&&ePage[i]==tp){injectTrans=eStart[i];break;}
     }
     cap = len + 4096;
-    out = (uint16_t *)Port_GameBigAlloc(cap * 2);
+    {   /* round 195: freed with the battle (it stayed for ever, one more with every transformation) */
+        extern unsigned Port_BattleTextAlloc(int size);
+        out = (uint16_t *)(uintptr_t)Port_BattleTextAlloc(cap * 2);
+    }
     if (out == NULL) {
         return;
     }
@@ -3272,4 +3275,29 @@ int Port_FlameCount(float len, float step) {
 }
 void Port_LoadStepLog(int side, int chara, int costume, int file) {
     fprintf(stderr, "bt3: load step: side %d chara %d costume %d file %d\n", side, chara, costume, file);
+}
+
+/* Round 196: the name of the ultimate (the fifth entry of the first page, "!F*1..name") in a fighter's list of techniques. */
+void Port_RenameUltimate(void *textSlot, const char *es, const char *en) {
+    extern unsigned Port_BattleTextAlloc(int size);
+    unsigned *slot = (unsigned *)textSlot;
+    const uint16_t *src = (const uint16_t *)(uintptr_t)*slot;
+    const char *name = Port_Setting("mod_language", 1) == 1 ? es : en;
+    uint16_t *out;
+    int len = 0, i, k, at = -1, end, n = (int)strlen(name);
+
+    if (src == NULL) return;
+    while (len < 32768 && src[len] != 0) len++;
+    for (i = k = 0; i + 6 < len && at < 0; i++) {
+        if ((i == 0 || src[i - 1] == '\n') && src[i] == '!' && src[i + 1] == 'F' && src[i + 2] == '*' && ++k == 5) at = i + 6;
+    }
+    if (at < 0) return;
+    for (end = at; end < len && src[end] != '\n'; end++) {}
+    out = (uint16_t *)(uintptr_t)Port_BattleTextAlloc((len + n + 8) * 2);
+    if (out == NULL) return;
+    memcpy(out, src, (size_t)at * 2);
+    for (i = 0; i < n; i++) out[at + i] = (unsigned char)name[i];
+    memcpy(out + at + n, src + end, (size_t)(len - end) * 2);
+    out[len - (end - at) + n] = 0;
+    *slot = (unsigned)(uintptr_t)out;
 }

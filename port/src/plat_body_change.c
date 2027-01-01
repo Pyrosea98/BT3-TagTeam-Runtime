@@ -35,6 +35,10 @@ static void whole(void*p,const BtlMember*m){int *f=(int*)((u8*)p+0x12cc);form(p,
 static void ask(int side,void*p,const BtlMember*m){whole(p,m);BtlChange_RequestChara(side,m->chara,m->costume,m->gauge.variant,m->chara,m->chara,m->chara);}
 /* Round 27: Ginyu bodies. The swap still needs the native Body Change technique (0x280) in the moveset. */
 static int bc_owner(const BtlMember*m){return m&&(m->chara==86||m->chara==806||(m->chara>=799&&m->chara<=802)||(m->chara==524&&m->costume>=2));} /* Tagoma Trajes 3..7 */
+int Port_BodyChangeBody(int chara,int costume){BtlMember m;memset(&m,0,sizeof m);m.chara=chara;m.costume=costume;return bc_owner(&m);}
+/* Round 196: this body's ultimate is the Body Change itself (plat_ginyu.c gives it to the others): its grabs swap nothing. */
+extern s32 BtlAct_GetTechniqueAction(void*,s32);
+int Port_BodyChangeUltimate(void*chr){BtlMember*m=chr?member(chr):NULL;return bc_owner(m)&&BtlAct_GetTechniqueAction(chr,4)==0x11D;}
 /* Round 27: the other Ginyu bodies (Cold = Ginyu, Tagoma Traje 3) have no Ginyu animations, so no native Body Change
    cinematic. Their ultimate that connects arms the swap; once the attacker is free the same native model jobs run
    (attacker first, then the victim), with the same gauge publication as the native one. */
@@ -59,7 +63,7 @@ static int bc_contact(void*chr,int cls){int act;if(cls<2||cls>4)return 0;if(BtlS
 /* The Ginyu body's contact technique, ultimate first; -1 when it has none. */
 int Port_BodyChangeContactSlot(void*chr){static const int a[3]={4,3,2};int k;for(k=0;k<3;k++)if(bc_contact(chr,a[k]))return a[k];return -1;}
 /* Does this connecting technique arm the swap? A contact technique; a beam-only moveset falls back to its ultimate. */
-int Port_BodyChangeHitArms(void*chr,int cls){BtlMember*a=chr?member(chr):NULL;int slot;if(!a||a->chara==86||!Port_BodyChangeSoul(rd(chr,0)))return 0;
+int Port_BodyChangeHitArms(void*chr,int cls){BtlMember*a=chr?member(chr):NULL;int slot;if(!a||a->chara==86||!Port_BodyChangeSoul(rd(chr,0))||Port_BodyChangeUltimate(chr))return 0;
  slot=Port_BodyChangeContactSlot(chr);return cls==(slot>=0?slot:4); /* one Body Change technique per body, not every grab */}
 extern s32 BtlChar_IsFree(void*);
 /* Like Ginyu in the series: only when it is losing (<=50% health or outpowered x1.2) and the other body is worth it
@@ -84,16 +88,28 @@ static int bc_score(int src,int tgt,int hurtOnly){void*p=BtlChar_Get(src),*v=Btl
  if(foe*100>=own*115)return (int)(pw+hp*(hurt?2:1)/2); /* a stronger body */
  if(hurt&&!hurtOnly&&hp>=130&&foe*10>=own*7)return (int)(pw/2+hp*2); /* a healthier one, not much weaker */
  return -1;}
-/* Is he in trouble? Hurt (<=50%), or some rival outpowers him x1.2. */
+/* Round 196: the health he has lost in the last three seconds, in percent of his bar. */
+static int sBcHp[BC_MAX][4],sBcHpBody[BC_MAX];
+static void bc_watch(void){int i,k,n=BtlChar_GetCount();
+ if(sBcFrame%30)return;
+ for(i=0;i<n&&i<BC_MAX;i++){void*p=BtlChar_Get(i);BtlMember*m=p?member(p):NULL;int body=m?m->chara+1:0;if(!m)continue;
+  if(sBcHpBody[i]!=body){sBcHpBody[i]=body;for(k=0;k<4;k++)sBcHp[i][k]=m->gauge.health;}
+  for(k=3;k>0;k--)sBcHp[i][k]=sBcHp[i][k-1];sBcHp[i][0]=m->gauge.health;}}
+static int bc_burst(int src,const BtlMember*a){int k,top=a->gauge.health;if(sBcHpBody[src]!=a->chara+1)return 0;
+ for(k=0;k<4;k++)if(sBcHp[src][k]>top)top=sBcHp[src][k];
+ return (int)((long long)(top-a->gauge.health)*100/a->gauge.healthMax);}
+/* Is he in trouble? Hurt (<=50%), or some rival outpowers him x1.2; round 196: or outnumbered, or a fifth of his bar gone
+   in three seconds. */
 static int bc_trouble(int src){void*p=BtlChar_Get(src);BtlMember*a=p?member(p):NULL;int i,n=BtlChar_GetCount();long long own;
- if(!a||a->gauge.healthMax<=0)return 0;if(a->gauge.health*2<=a->gauge.healthMax)return 1;
+ if(!a||a->gauge.healthMax<=0)return 0;if(a->gauge.health*2<=a->gauge.healthMax||bc_burst(src,a)>=20)return 1;
+ {int own=0,foes=0;for(i=0;i<n&&i<BC_MAX;i++){void*v=BtlChar_Get(i);BtlMember*b=v?member(v):NULL;if(!b||!b->present||b->gauge.health<=0)continue;if(Port_IsEnemy(src,i))foes++;else own++;}if(foes>own)return 1;}
  own=Port_ActorEffectivePower(src);
  for(i=0;i<n&&i<BC_MAX;i++){void*v=BtlChar_Get(i);BtlMember*b=v?member(v):NULL;
   if(i!=src&&b&&b->present&&b->gauge.health>0&&Port_IsEnemy(src,i)&&own>0&&Port_ActorEffectivePower(i)*10>=own*12)return 1;}
  return 0;}
 /* The body Ginyu wants now: -1 when none is worth it, or he is not ready (cooldown, no soul, not in trouble). */
 int Port_BodyChangeBest(int src){int i,n=BtlChar_GetCount(),best=-1,bs=-1,s;
- if(src<0||src>=BC_MAX||!Port_BodyChangeSoul(src)||sBcFrame<sBcNextOk[src]||!bc_trouble(src))return -1;
+ if(src<0||src>=BC_MAX||!Port_BodyChangeSoul(src)||sBcFrame<sBcNextOk[src]||sBcSwaps[src]>=2||!bc_trouble(src))return -1;
  for(i=0;i<n&&i<BC_MAX;i++){s=bc_score(src,i,0);if(s>bs){bs=s;best=i;}}
  return best;}
 /* CPU: only the chosen body. */
@@ -104,7 +120,7 @@ static int bc_worth_grab(int src,int tgt){
 void Port_BodyChangeArm(int src,int tgt){
  void*p;BtlMember*a;
  if(Port_NetActive()||BattleReplay_IsActive()||bc.active||sArmSrc>=0||src<0||tgt<0||src>=BC_MAX||tgt>=BC_MAX||!Port_IsEnemy(src,tgt))return;
- p=BtlChar_Get(src);a=p?member(p):NULL;if(!a||a->chara==86||!Port_BodyChangeSoul(src))return;
+ p=BtlChar_Get(src);a=p?member(p):NULL;if(!a||a->chara==86||!Port_BodyChangeSoul(src)||Port_BodyChangeUltimate(p))return;
  if(!bc_worth_grab(src,tgt))return; /* a plain grab */
  sArmSrc=src;sArmTgt=tgt;sArmAge=0;fprintf(stderr,"bt3: body change armed: actor%d grabbed actor%d\n",src,tgt);
 }
@@ -142,6 +158,7 @@ int Port_BodyChangeForm(void *actor){
  bc.active=1;bc.custom=0;bc.source=s;bc.target=t;bc.sourceSlot=rd(actor,0x994);bc.targetSlot=rd(victim,0x994);bc.body[0]=*a;bc.body[1]=*b;bc.loaded=bc.queued=0;
  bc.hashS=Port_FighterTablesHash(s);bc.hashT=Port_FighterTablesHash(t);
  deniedValid[s]=0;whole(actor,b);
+ sBcSwaps[s]++;sBcNextOk[s]=sBcFrame+1800;sBcGave[s]=t+1;sBcGaveAt[s]=sBcFrame; /* round 196: the cinematic counts like the grab, for the CPU */
  fprintf(stderr,"bt3: body change captured actual pair %d/%d bodies %d:%d <-> %d:%d\n",s,t,a->chara,a->costume,b->chara,b->costume);
  return 1;
 }
@@ -150,12 +167,12 @@ static void probe(void){
  static int frames,started;void*c,*target;BtlMember*m;
  extern void BtlChar_ClearFlag(void*,int);extern int BtlSeq_GetState(void),BtlCtrl_UseTechnique(int,int);extern void BtlAct_SetQueue(void*,unsigned,int);extern int BtlAct_GetTechniqueAction(void*,int);
  if(!getenv("BT3_BODY_CHANGE_PROBE")||started||BtlSeq_GetState()!=3)return;
- c=BtlChar_Get(0);target=BtlChar_Get(1);m=c?member(c):NULL;if(!m||m->chara!=86||!target||rd(c,0x948)>0x37||rd(target,0x948)>0x37)return;
+ c=BtlChar_Get(0);target=BtlChar_Get(1);m=c?member(c):NULL;if(!m||!bc_owner(m)||!target||rd(c,0x948)>0x37||rd(target,0x948)>0x37)return;
  if(++frames<60)return;
  if(BtlCtrl_UseTechnique(0,4)){int f,action=BtlAct_GetTechniqueAction(c,4);BtlChar_ClearFlag(c,0x11e);for(f=0x120;f<=0x124;f++)BtlChar_ClearFlag(c,f);BtlAct_SetQueue(c,0,0x105);BtlAct_SetQueue(c,1,action);BtlAct_Request(c,0x105);started=1;fprintf(stderr,"bt3: owned body change probe requested native ultimate action %x\n",action);}
 }
 void Port_BodyChangeQueue(int owner,int state){
- void *victim;probe();sBcFrame++;bc_custom_tick(owner);if(!bc.active)return;
+ void *victim;probe();sBcFrame++;bc_watch();bc_custom_tick(owner);if(!bc.active)return;
  if(bc.custom&&!(bc.loaded&1)&&owner==bc.source&&state==3)BtlChange_SetReady(bc.source);
  if(!bc.queued&&(bc.loaded&1)&&owner==bc.source&&state==5){
   victim=BtlChar_Get(bc.target);if(!victim||rd(victim,0x994)!=bc.targetSlot)return;

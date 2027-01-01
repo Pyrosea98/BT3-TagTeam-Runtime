@@ -105,7 +105,8 @@ void Port_ScenarioSetFinalHp(const int*hp,int count){int i;sScFinalHpN=0;if(!hp|
 int Port_ScenarioWeak(int actor){return sScLive&&actor>=0&&actor<sScN&&!!(sScWeak&(1u<<actor));}
 void Port_ScenarioObserve(int actor,int chara){if(!sScLive||actor<0||actor>=sScN)return;if(sScIds[actor]<0)sScIds[actor]=chara;sScForms[actor]=chara;if(sScTeams[actor]==1&&chara==294)sScFullPower=1;}
 extern int Bt2Story_Active(void),Bt2Story_Knows(int); /* round 185: BT2's story knows the fighters of the disc only, no form of the mod */
-int Port_ScenarioFormAllowed(int actor,int target){if(target!=0xFF&&Bt2Story_Active()&&!Bt2Story_Knows(target))return 0;
+extern int Bt2Story_FormInTime(int);
+int Port_ScenarioFormAllowed(int actor,int target){if(target!=0xFF&&Bt2Story_Active()&&(!Bt2Story_Knows(target)||!Bt2Story_FormInTime(target)))return 0; /* round 194: and only what its chapter has reached */
  int id;if(!sScLive||actor<0||actor>=sScN)return 1;id=sScIds[actor];
  if(Port_StoryActive())return ST_FormAllowed(Port_StoryChapter(),sScForms[actor],target)||(sStFormGrant[actor]>=0&&sStFormGrant[actor]==target);
  /* Native Super Buu has a direct Buuhan slot. In this family only
@@ -128,7 +129,7 @@ int Port_ScenarioFormAllowed(int actor,int target){if(target!=0xFF&&Bt2Story_Act
  if(sScTeams[actor]==1){if(sScForms[actor]==272)return 0;if(scRoutes[sScRoute].family==3){if(sScRoute!=11&&sScForms[actor]>=140&&sScForms[actor]<=143)return 0;if(id==72||id==81||id==74)return 0;}}
  return 1;
 }
-int Port_ScenarioFusionAllowed(int actor,int result){if(result!=0xFF&&Bt2Story_Active()&&!Bt2Story_Knows(result))return 0;
+int Port_ScenarioFusionAllowed(int actor,int result){if(result!=0xFF&&Bt2Story_Active()&&(!Bt2Story_Knows(result)||!Bt2Story_FormInTime(result)))return 0;
  if(!sScLive||actor<0||actor>=sScN)return 1;if(Port_StoryActive()||(sScWeak&(1u<<actor)))return 0;
  if(sScTeams[actor]==0)return sScRoute==16&&sScFullPower&&result==215;return 0;
 }

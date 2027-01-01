@@ -16,6 +16,10 @@ extern void BtlAct_SetQueue(BtlActJChr *c, u32 slot, s32 id);
 #define CT_N PORT_FIGHTER_MAX
 extern int Port_AutoBattlePairPhase(void);
 static int ct_pair_phase(void){return Port_Setting("cpu_r143_side",0)==3||Port_Setting("cpu_r167_side",0)==3||Port_Setting("cpu_r168_side",0)==3||Port_Setting("cpu_r169_side",0)==3?0:Port_AutoBattlePairPhase();} /* round 143: with side 3 (each fight again with the sides swapped) only round 143 is measured */
+/* Round 199: a dummy has nobody at the controls; the brain leaves him alone as it leaves a player. */
+extern int Port_TargetHuman(int);extern int Port_DummyActor(int) __attribute__((weak));
+static int ct_hands_off(int i){return Port_TargetHuman(i)||(Port_DummyActor&&Port_DummyActor(i));}
+#define Port_TargetHuman(i) ct_hands_off(i)
 static void ct_brain_tick(void);static void ct_brain_reset(void);static float ct_r28_nearest(int);static int sR28Reported,sR28Started,sR28EndTicks,sR28Pct[64],sR28Quit;extern long long Port_CharaPowerValue(int,int);static int ct_window_open(int);static int sR143End;static void ct_r143_end(void);
 static int ct_l129_on(int);static void ct_l129_assign(int);static void ct_l129_finish(int);static void ct_l129_track(void);static void ct_l129_forgive(BtlActJChr*,BtlActJGauge*);static int ct_l129_alone(int);static int ct_l129_close(BtlActJChr*,int,int);static int ct_l129_mid(BtlActJChr*,int,int);static void ct_l129_mask(int,int*);static int ct_l129_route(int,int);static void ct_l129_watch(int,BtlActJChr*);static void ct_l129_human(int,BtlActJChr*,int,int);static void ct_l129_reset(void);static void ct_l129_report(FILE*);static int sL129Opt[CT_N],sL129ReelCd[CT_N]; /* Round 129 */
 static int ct_r28_may_melee(int);static void ct_r28_mood(int,int*,int*);static void ct_r28_report(void); /* Round 28 */
@@ -1139,6 +1143,8 @@ static int ct_r128_mp(BtlActJChr *c,int i){CtBrain *s;BtlActJGauge *g;AiR128MpIn
  if(sR128Hold[i]!=s->mpAt+1){sR128Hold[i]=s->mpAt+1;sR128Holds++;fprintf(stderr,"bt3: cpu brain: actor%d keeps its ki for the ultimate (d=%d, %d ticks of MAX POWER left)\n",i,(int)s->d,in.mp_ticks_left);}
  return p==AI_R128_MP_USE_ULT?2:1;}
 #include "mod_r169_team.inc" /* Round 169 */
+/* Round 196: until when his ki is kept for the Body Change (0: nothing to keep it for). */
+static int sBodyWant[CT_N];
 static int ct_super(BtlActJChr *c,int who,int ult){
  static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart,only=0;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
  smart=s&&Port_Setting("cpu_expert_supers",1);
@@ -1150,6 +1156,8 @@ static int ct_super(BtlActJChr *c,int who,int ult){
   if(rush&&s&&s->sensed){int ea2=s->eAct; /* Round 102 E: where the rival will be, not where he is */
    if(ct_r101_ok(who,4)){if(!ai_r102_rush_connects((int32_t)(s->d*256.0f),(int32_t)(s->closing*256.0f),12,18*256,(ea2>=0x1B&&ea2<=0x1D)||(ea2>=0x20&&ea2<=0x24),ct_in_hitstun(ea2)||ct_is_down(ea2)))continue;}
    else if(s->d>18.0f)continue;}
+  {extern int Port_BodyChangeUltimate(void*) __attribute__((weak)),Port_BodyChangeBest(int);if(k==0&&Port_BodyChangeUltimate&&Port_BodyChangeUltimate(c)&&(!s||Port_BodyChangeBest(who)!=s->tgt))continue;} /* Round 196: no swap for a worse body */
+  if(k>0&&s&&sBodyWant[who]&&ct_now()<sBodyWant[who]&&ct_now()>sBodyWant[who]-200)continue; /* and no Blast 2 while he gathers ki for it */
   if(Port_TechBanned(who,act))continue; /* Round 41: a technique that froze this fight */
   if(k==0&&ct_other_ult_busy(who))continue; /* Round 52: one ultimate at a time */
   if(!smart){best=k;bestAct=act;break;}
@@ -2961,23 +2969,36 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
    if(s->d<=20.0f){BtlAct_SetQueue(c,0,0xB5);s->charCd=now+ct_jit(i,0x3E7u,150);fprintf(stderr,"bt3: cpu brain: actor%d grabs at Gomah's Third Eye\n",i);return;}
    if(s->d<=60.0f&&ct_rand(i,0x3E8u,100)<35){BtlAct_SetQueue(c,0,0x34);s->charCd=now+40;return;}
   }}
- /* Round 27: Ginyu bodies. The native Ginyu (86) uses his ultimate (the Body Change cinematic) when <=35% health,
-    outpowered x1.5 or after a 20% burst in 3 s. Cold = Ginyu and Tagoma Traje 3 swap with a grab (the Moro 73 way):
-    no plain grabs (a queued grab is dropped) unless the swap would fire; when it would, they close in and grab. */
- if(cid==86&&i<CT_N){
-  static int sBcHp[CT_N][4],sBcAt[CT_N];int hpNow=g->health,hpMax=ct_read(g,4),burst=0,k2;
-  if(now-sBcAt[i]>=30||now<sBcAt[i]){for(k2=3;k2>0;k2--)sBcHp[i][k2]=sBcHp[i][k2-1];sBcHp[i][0]=hpNow;sBcAt[i]=now;}
-  if(hpMax>0&&sBcHp[i][3]>hpNow)burst=(sBcHp[i][3]-hpNow)*100/hpMax;
-  if(ct_due(s->charCd)&&ct_free(c,i)){
-   long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;
-   if(s->hpPct<=35||(mp>0&&ep*2>=mp*3)||burst>=20){
-    if(BtlAct_CanUseTechnique(c,4)){BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);s->charCd=now+300;
-     fprintf(stderr,"bt3: cpu brain: actor%d goes for the body change (hp %d%%, burst %d%%)\n",i,s->hpPct,burst);return;}
-    if(ct_charge(c,i,45,90,CT_HOLD_CANCEL_ON_HIT,0)){s->charCd=now+30;return;}
+ /* Round 196: Ginyu (86), Tagoma with his soul and Cold = Ginyu: the ultimate IS the Body Change. In trouble (hurt, beaten
+    down, outnumbered or outpowered: plat_body_change.c) and with a body worth it, he goes for that one: charges until the
+    ultimate is ready, closes in and throws it, and again if it misses. Never on a body that is not worth it (ct_super). */
+ {extern int Port_BodyChangeUltimate(void*) __attribute__((weak)),Port_BodyChangeBest(int),Port_BodyChangeSoul(int);extern int gPortTarget[];
+ if(i<CT_N&&Port_BodyChangeUltimate&&Port_BodyChangeUltimate(c)&&Port_BodyChangeSoul(i)){
+  /* MAX POWER is what the ultimate asks for, and it takes one stock: with none he fights on as always. His own clock
+     (bcCd), not the one the other habits share. */
+  static int said[CT_N],bcCd[CT_N];int best=Port_BodyChangeBest(i),mpw=BtlChar_TestFlag(c,6)!=0,can=best>=0&&(mpw||ct_read(g,20)>=100000);
+  if(now<bcCd[i]-400)bcCd[i]=0; /* (a new fight) */
+  sBodyWant[i]=can?now+40:0;
+  if(can&&now>=bcCd[i]){
+   if(s->tgt!=best){gPortTarget[i]=best;bcCd[i]=now+10;if(said[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d wants actor%d's body (hp %d%%)\n",i,best,s->hpPct);return;}
+   if(ct_free(c,i)&&s->sensed){
+    if(BtlAct_CanUseTechnique(c,4)){
+     /* He leaps at the rival: the surest moment is a rival charging, reeling or with his back turned; the others wait
+        while there is MAX POWER left. */
+     int open=s->eAct==0x37||s->backSeen||(ct_in_hitstun(s->eAct)&&s->d<=14.0f),left=ct_read(g,28)/(BtlParam_GetMaxPowerDrain?(BtlParam_GetMaxPowerDrain(c)>0?BtlParam_GetMaxPowerDrain(c):100):100);
+     if(s->d<=(float)(open?60:40)&&(open||left<Port_Setting("bc_wait",420))&&!ct_is_down(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!Port_TechBanned(i,BtlAct_GetTechniqueAction(c,4))){
+      BtlAct_SetQueue(c,0,BtlAct_GetTechniqueAction(c,4));ct_note(i,0x106);bcCd[i]=now+75;
+      fprintf(stderr,"bt3: cpu brain: actor%d goes for the body change (hp %d%%, d=%d, rival 0x%X%s, %d left)\n",i,s->hpPct,(int)s->d,s->eAct,open?" open":"",left);return;}
+     if(s->d>(open?40.0f:12.0f)&&BtlAct_GetCurrent(c)!=0x34){BtlAct_SetQueue(c,0,0x34);bcCd[i]=now+12;return;} /* dash in */
+     bcCd[i]=now+6;
+    }else if(!mpw&&(ct_charge_safe(i)||(s->d>16.0f&&!ct_melee_act(s->eAct)&&!BtlAct_IsTechniqueId(s->eAct)&&!ct_threat(i)))&&
+      ct_charge(c,i,BtlMember_IsKiFull(c)?60:100,BtlMember_IsKiFull(c)?120:200,CT_HOLD_CANCEL_ON_HIT,0)){bcCd[i]=now+12;
+     if(said[i]++<12)fprintf(stderr,"bt3: cpu brain: actor%d charges for the body change (hp %d%%)\n",i,s->hpPct);return;}
+    else if(!mpw&&s->d<=16.0f&&ct_read(g,12)>=CT_KI_RESERVE&&!ct_melee_act(s->eAct)&&ct_queue(c,i,0x20)){bcCd[i]=now+14;return;} /* room first */
    }
   }
- }
- {extern int Port_BodyChangeSoul(int);if(cid!=86&&i<CT_N&&Port_BodyChangeSoul(i)){ /* Round 27: Ginyu's soul, in any body */
+ }}
+ {extern int Port_BodyChangeSoul(int),Port_BodyChangeUltimate(void*) __attribute__((weak));if(i<CT_N&&Port_BodyChangeUltimate&&!Port_BodyChangeUltimate(c)&&Port_BodyChangeSoul(i)){ /* (round 196: in a stolen body, the grab is his way out) */ /* Round 27: Ginyu's soul, in any body */
   extern int Port_BodyChangeReady(int,int),Port_BodyChangeBest(int);extern int gPortTarget[];
   int best=Port_BodyChangeBest(i),ready=best>=0&&s->tgt==best;
   if(best>=0&&s->tgt>=0&&s->tgt!=best&&ct_due(s->charCd)){gPortTarget[i]=best;s->charCd=now+20; /* goes for the chosen body */

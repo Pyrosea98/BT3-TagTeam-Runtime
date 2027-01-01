@@ -513,6 +513,14 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
             amount = lethalLimit;
     }
     g->health = health - amount;
+#ifdef PORT
+    if (health > 0 && g->health <= 0) { /* round 200 */
+        extern void Port_FinishBlow(int, int, int) __attribute__((weak));
+        extern int BtlChar_GetCount(void);
+        int who = owner;
+        if (Port_FinishBlow) Port_FinishBlow(who, chr->side, who >= 0 && who < BtlChar_GetCount() ? BtlAct_GetCurrent(BtlChar_Get(who)) : -1);
+    }
+#endif
     if (amount > 0 || (flags & BTL_DMG_FORCE)) {
         if (flags & BTL_DMG_NO_HIT) {
             if (!(flags & BTL_DMG_NO_TOTAL)) {

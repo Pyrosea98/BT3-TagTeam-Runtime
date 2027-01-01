@@ -359,6 +359,8 @@ static void Port_PatchFighterSkillData(BtlMgrChr *chr){
         extern int Port_R135Moves(int,int);const int moves=Port_R135Moves(m->chara,m->costume); /* Round 135 */
         SB_Apply(moves,*(void**)((u8*)obj+0x91c),*(void**)((u8*)obj+0x920),*(void**)((u8*)obj+0x924),*(void**)((u8*)obj+0x92c));
         {extern void Port_PatchFighterSuperData(s32,void*);Port_PatchFighterSuperData(moves,*(void**)((u8*)obj+0x92c));}
+        {extern int Port_GiveBodyChange(void*,int,int);extern void Port_RenameUltimate(void*,const char*,const char*); /* Round 196 */
+         if(Port_GiveBodyChange(obj,m->chara,m->costume))Port_RenameUltimate((u8*)obj+0xbc,"Cambio de cuerpo","Body Change");}
         /* Recipes are patched after model setup; discard pre-patch normalized copies. */
         {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
     }
@@ -2289,6 +2291,9 @@ void BtlChars_UpdateInput(void) {
 #endif
     BtlChars_CheckRoundReset();
     BtlChars_UpdateFreeze();
+#ifdef PORT
+    {extern void TimeStep(int);TimeStep(BtlChars_IsTimeStopped());} /* round 196 */
+#endif
     BtlCharSnd_ClearRequests();
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_BeginFrame(BtlChar_Get(i));
@@ -2401,6 +2406,9 @@ void BtlChars_UpdateMain(void) {
         return;
     }
     for (i = 0; i < BtlChar_GetCount(); i++) {
+#ifdef PORT
+        {extern int Port_FinishHold(int);if(Port_FinishHold(i))continue;} /* round 200 */
+#endif
         BtlChar_UpdateMotion(BtlChar_Get(i));
     }
     for (i = 0; i < BtlChar_GetCount(); i++) {
@@ -2429,7 +2437,11 @@ void BtlChars_UpdateMain(void) {
     BtlReplay_UpdateViewer();
     BtlFx_UpdateRoster();
     BtlMembers_UpdateQueuedDamage();
+#ifdef PORT
+    {extern int TimeContact(void);if(!TimeContact())BtlChars_UpdateCollision();} /* round 196 */
+#else
     BtlChars_UpdateCollision();
+#endif
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_UpdateStage10(BtlChar_Get(i));
     }

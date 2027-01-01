@@ -795,7 +795,7 @@ void BtlCam_ApplyView(s32 scissor) {
     /* Impact insert is a draw-only view: native movie camera keeps advancing
        and resumes automatically; no fixed-camera stop or animation mutation. */
     {extern int Port_StoryPiercingCamera(void*,void*);static View impact;Vec4 eye,rot;
-     if(gDemoCam&&Port_StoryPiercingCamera(&eye,&rot)){impact=gDemoCam->view;View_SetTransform(&impact.world2view,&impact.world2view2,&eye,&rot);View_UpdateMatrices(&impact,&eye);gDemoCam->view=impact;View_Apply(&gDemoCam->view,scissor);gBtlCamView=&gDemoCam->view;return;}}
+     extern int Port_FinishView(Vec4*,Vec4*);if(gDemoCam&&(Port_FinishView(&eye,&rot)||Port_StoryPiercingCamera(&eye,&rot))){impact=gDemoCam->view;View_SetTransform(&impact.world2view,&impact.world2view2,&eye,&rot);View_UpdateMatrices(&impact,&eye);gDemoCam->view=impact;View_Apply(&gDemoCam->view,scissor);gBtlCamView=&gDemoCam->view;return;}}
 #endif
 #ifdef PORT
     /* Battle_Draw reapplies each player view after UpdateOverride. The Story
@@ -1078,5 +1078,69 @@ s32 Port_ModHudProjectFine(s32 q,Vec4 *pos,s32 *x,s32 *y){
   Mtx_ProjectPoint(scr,&gBtlCam->views[idx].view.world2screen,pos);if(scr[3]<=0)return 0;*x=scr[0];*y=scr[1];
  }
  *x-=0x7000;*y-=0x7200;return 1;
+}
+#endif
+
+#ifdef PORT
+/* Round 198 (Pyrosea98, nightly of 31-12-2026): a wall between the fighter and the camera never hides him. */
+/* Correct only the rendered position. Preserve the native chase eye for the next tick. */
+void CameraClearWall(Vec4 *eye,Vec4 *target,Vec4 *rot,int actor){
+    extern int Port_NetActive(void),BtlSeq_GetState(void);
+    extern float CameraWallFraction(Vec4*,Vec4*);
+    extern char *getenv(const char*);
+    extern void Port_Dbg3(const char*,int,int,int,int);
+    extern int Port_Setting(const char*,int);
+    extern float Port_sqrtf(float),Port_atan2f(float,float),Port_sinf(float),Port_cosf(float);
+    int phase=BtlSeq_GetState();
+    if(!Port_Setting("camera_clear_walls",1))return;
+    if((Battle_GetWork()->flags&0x2000)||(phase!=3 && phase!=4)||Port_NetActive()||BattleReplay_IsActive())return;
+    extern float CameraRimLift(Vec4*,Vec4*);
+    float lift=CameraRimLift(eye,target);
+    if(lift>.01f){
+        Vec4 trial=*eye,clear;
+        trial.y-=lift;
+        BtlCam_TraceStage(&clear,&trial,target,0,0);
+        float dx=target->x-clear.x,dz=target->z-clear.z;
+        float span=Port_sqrtf(dx*dx+dz*dz);
+        if(clear.y<eye->y && span>1.f && CameraWallFraction(target,&clear)>=1.f){
+            *eye=clear;
+            rot->x=Port_atan2f(eye->y-target->y,span);
+            rot->y=Port_atan2f(dx,dz);
+            if(getenv("BT3_HEAPCHK"))Port_Dbg3("rim camera actor lift100",actor,(int)(100*lift),0,0);
+            return;
+        }
+    }
+    if(phase!=3)return; /* KO hold: only lift out of dynamic terrain. */
+    float f=CameraWallFraction(target,eye);
+    if(!(f<1.f))return;
+    float x=eye->x-target->x,y=eye->y-target->y,z=eye->z-target->z;
+    float len=Port_sqrtf(x*x+y*y+z*z);
+    if(!(len>1.f))return;
+    float k=f-2.f/len;
+    if(k<0.f)k=0.f;
+    Vec4 best=*target;
+    best.x+=k*x;best.y+=k*y;best.z+=k*z;
+    float distance=k*len;
+    int choice=0;
+    /* Tight corners need room for the fighter. Prefer a small turn, test both
+       shoulders and keep the normal swept sphere test for floor and props. */
+    for(int i=1;i<=4 && distance<len*.62f;i++){
+        float angle=(i<=2?.94f:1.75f)*(i&1?1.f:-1.f);
+        float sn=Port_sinf(angle),cs=Port_cosf(angle);
+        Vec4 trial=*eye,hit;
+        trial.x=target->x+x*cs-z*sn;trial.z=target->z+z*cs+x*sn;
+        BtlCam_TraceStage(&hit,&trial,target,0,0);
+        float dx=hit.x-target->x,dy=hit.y-target->y,dz=hit.z-target->z;
+        float room=Port_sqrtf(dx*dx+dy*dy+dz*dz);
+        if(room>distance+1.f && room<=len+.1f && CameraWallFraction(target,&hit)>=1.f){
+            best=hit;distance=room;choice=i;
+        }
+    }
+    if(distance<.1f)return;
+    *eye=best;
+    x=target->x-eye->x;z=target->z-eye->z;
+    rot->y=Port_atan2f(x,z);
+    rot->x=Port_atan2f(eye->y-target->y,Port_sqrtf(x*x+z*z));
+    if(getenv("BT3_HEAPCHK"))Port_Dbg3("wall camera actor fraction1000 angle distance",actor,(int)(1000*f),choice,(int)distance);
 }
 #endif

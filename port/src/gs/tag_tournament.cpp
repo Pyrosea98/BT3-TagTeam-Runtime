@@ -196,7 +196,16 @@ extern "C" void Port_TourPair(int left,int right){
 extern "C" int Port_TagTourTeam(int team,TTTeam *out){if(!state.active||team<0||team>=TT_TEAMS||!out)return 0;*out=state.team[team];return 1;}
 extern "C" int Port_TagTourMatch(int left,int right,int swap){Port_TourPair(left,right);int ok=TT_PrepareMatch(&state,left,right,swap);if(ok){if(state.watch_pending)TT_AnswerWatch(&state,1);int n=0;for(int p=0;p<4;p++)if(state.pad_route[p]>=0)n++;views.store(n,std::memory_order_release);}return ok;}
 extern "C" int Port_TagTourMemberPad(int side,int member){return state.active&&state.match_armed&&side>=0&&side<2&&member>=0&&member<TT_MEMBERS?state.member_pad[side][member]:-1;}
-extern "C" int Port_TagTourPadRoute(int socket){if(!state.active||socket<0||socket>=4)return socket;if(draftOwner>=0)return socket==0?draftOwner:-1;if(state.match_armed){if(Port_TagTourViews()==0)return socket==0?0:-1;return state.pad_route[socket];}return socket;}
+// Round 199 (Pyrosea98): pairing a match does not hand the bracket to its fighters: player 1 keeps it until the fight itself.
+static bool tourBattleInput=false;
+extern "C" int Port_TagTourPadRoute(int socket){
+ if(!state.active||socket<0||socket>=4)return socket;
+ if(draftOwner>=0)return socket==0?draftOwner:-1;
+ if(!state.ready)return socket;
+ if(tourBattleInput&&state.match_armed&&Port_TagTourViews()>0)return state.pad_route[socket];
+ return socket==0?0:-1;
+}
+extern "C" void Port_TourBattleInput(int on){tourBattleInput=on&&state.active&&state.match_armed;}
 extern "C" int Port_TagTourResult(int side){int winner=TT_RecordResult(&state,side);if(winner>=0)views.store(0,std::memory_order_release);if(winner>=0)fprintf(stderr,"bt3: tag tournament result: side=%d team=%d\n",side,winner);return winner;}
 
 extern "C" int Port_TagTourViews(void){return views.load(std::memory_order_acquire);}

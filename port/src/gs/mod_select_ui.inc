@@ -302,6 +302,7 @@ static bool ms_is_favorite(int cid){
 #include "mod_roster_library.inc"
 #include "mod_fusion_page.inc"
 #include "mod_select_finder_ui.inc"
+#include "mod_saga_ui.inc"
 static void mod_select_draw(){
  MsView v;if(sOpen||!ms_snapshot(v))return;
  if(!v.active)return;
@@ -416,7 +417,7 @@ static void mod_select_draw(){
     text(labels[i],a.x+8*k,a.y+7*k,14,white,w-16*k);
     if((i||cid>=0)&&hovered&&ImGui::IsMouseClicked(0))sMsMouse.store(i<2?-3-i:-8-i,std::memory_order_release);
    }
-   text(es?"L3 con: X marca · L1/R1 salta · □ busca · △ equipos":"L3 with: X marks · L1/R1 jumps · □ finds · △ teams",x,527*k,12,gold,left-2*edge);
+   text(es?"L3 con: X marca · L1/R1 salta · □ busca · Triángulo equipos · L2 muñeco    Stick dcho.: sagas":"L3 with: X marks · L1/R1 jumps · □ finds · Triangle teams · L2 dummy    Right stick: sagas",x,527*k,12,gold,left-2*edge);
   }
   int cid=v.find_open&&v.find_count>0?v.find_chara[v.find_pick]:v.phase==2?v.forms[v.form_cursor]:v.roster[v.cursor];const char *name=cid<0?(es?"Aleatorio":"Random"):Port_CharaName(cid);
   if(!name||!*name){snprintf(line,sizeof(line),es?"Personaje %d":"Fighter %d",cid);name=line;}
@@ -454,6 +455,7 @@ static void mod_select_draw(){
     snprintf(line,sizeof(line),"%s",es?"L2 + R2  Tope de vida: sin tope":"L2 + R2  Life cap: none");
    text(line,x,239*k,14,white,width);
   }
+  if(v.phase==1&&!v.find_open&&!v.team_open&&!v.fus_open)sg_draw(v,dl,font,sz,k,es); /* round 199 */
   // Ownership lives next to the team roster, away from the model.
   int activeTeam=v.mode==4?v.stage:(v.slot>=0&&v.slot<v.total)?MS_Side(&v,v.slot):0;
   snprintf(line,sizeof(line),es?"Equipo %d / P%d elige":"Team %d / P%d choosing",activeTeam+1,v.pad+1);
@@ -521,7 +523,7 @@ static void mod_select_draw(){
   const float thumb=start+(end-start)*(v.potara_draft-1)/99.f;
   dl->AddLine(ImVec2(start,track),ImVec2(end,track),white,2*k);
   dl->AddCircleFilled(ImVec2(thumb,track),6*k,gold);
-  text(es?"Izq. / der. Ajustar   X Aplicar   △ Cancelar":"Left / right Adjust   X Apply   △ Cancel",
+  text(es?"Izq. / der. Ajustar   X Aplicar   Triángulo Cancelar":"Left / right Adjust   X Apply   Triangle Cancel",
        start,y+105*k,13,white,end-start);
  }
  if(v.mode==4&&Port_WorldSceneEnabled())world_selection_caption();

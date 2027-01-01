@@ -93,6 +93,18 @@ s32 BtlPause_CheckStart(void) {
     return 0;
 }
 
+#ifdef PORT
+/* Round 194: START held on a pad that may pause (BT2's story: a scene is skipped by holding it). */
+s32 BtlPause_StartHeld(void) {
+    BtlPause *work = BtlPause_GetWork();
+    s32 i;
+    for (i = 0; i < work->padCount; i++) {
+        if (gPad[i].gameHeld & BTL_PAUSE_START) { return 1; }
+    }
+    return 0;
+}
+#endif
+
 /* Returns the number of pads that may pause. */
 s32 BtlPause_GetPadCount(void) {
     return BtlPause_GetWork()->padCount;

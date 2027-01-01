@@ -1528,6 +1528,9 @@ void BtlHit_ApplyHit(HitChr *atk) {
     def = BtlChar_Get(atk->status.target);
     dobj = BtlChar_GetObj(def);
     kind = BtlAtk_GetId(atk);
+#ifdef PORT
+    {extern int Ui17(int,int,int,int);if(def&&Ui17(def->player,atk->player,0,kind))return;} /* round 197: his body is no longer there */
+#endif
     af = BtlAtk_GetFlags(atk);
     state = BtlAnim_GetId(def);
     st = BtlAnim_GetFlags(state);
@@ -1856,6 +1859,9 @@ void BtlColl_Update(void) {
     HitChr *chr;
 
     for (i = 0; i < BtlChar_GetCount(); i++) {
+#ifdef PORT
+        {extern void UiTick17(int);if(i<12)UiTick17(i);} /* round 197 */
+#endif
         BtlHit_BeginFrame(BtlChar_Get(i));
     }
     if (BtlHit_CheckClash()) {

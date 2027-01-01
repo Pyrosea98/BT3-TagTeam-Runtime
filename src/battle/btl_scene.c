@@ -266,6 +266,9 @@ void BtlScene_Reset(s32 mode) {
 void BtlScene_Draw(s32 first) {
     gBtlScene->notFirstView = first != 1;
     if (first) {
+#ifdef PORT
+        {extern int TimeWorld(void);extern void TimeKeep(int);TimeKeep(TimeWorld());} /* round 196 */
+#endif
         EftSurf_BuildPalettes();
         if (BtlStage_IsReady()) {
 #ifdef PORT
@@ -562,6 +565,13 @@ void BtlScene_CreateChar(s32 chr) {
 s32 BtlScene_IsEffectStopped(s32 objId, s32 kind) {
     s32 result = 0;
 
+#ifdef PORT
+    {   /* round 196: a technique thrown with time stopped moves; what the others had thrown does not */
+        extern int TimeCastOwner(void);
+        int source = TimeCastOwner();
+        if (source >= 0 && (unsigned)objId < 16 && objId != source) { return 1; }
+    }
+#endif
     switch (kind) {
     case 0:
         if (BtlScene_IsAnyCharStopped()) {
@@ -1005,3 +1015,41 @@ void BtlScene_UpdateRecords(void) {
         }
     }
 }
+
+#ifdef PORT
+/* Round 196 (Pyrosea98): is a blast of `owner` about to reach this point? The records of the tick before: position at 0x20, the one before it at 0x30. */
+int TimeIncoming(int owner,float x,float y,float z){
+ BtlBlastList *list=EftHit_GetList();
+ if(!list||list->count<1||list->count>64)return 0;
+ for(int k=0;k<list->count;k++){
+  BtlBlastRec *r=&list->rec[k];
+  if(r->objId!=owner||r->active!=0||(r->flags&0x40))continue;
+  float p[8];__builtin_memcpy(p,((unsigned char*)r)+32,sizeof p);
+  float u=p[0]-p[4],v=p[1]-p[5],w=p[2]-p[6];
+  float a=x-p[0],b=y-p[1],c=z-p[2],speed=u*u+v*v+w*w;
+  if(!(speed>1.f&&speed<250000.f))continue;
+  float t=(u*a+v*b+w*c)/speed;
+  if(!(t>0.f&&t<=9.f))continue;
+  a-=t*u;b-=t*v;c-=t*w;
+  if(a*a+b*b+c*c<144.f)return 1;
+ }
+ return 0;
+}
+
+void TimeCastTest(int before){
+ extern int TimeCastOwner(void);
+ extern void TimeCastTesting(int),TimeSpecialEnd(int);
+ int owner=TimeCastOwner();
+ BtlBlastList *list;
+ int j;
+ TimeCastTesting(before&&owner>=0);
+ if(before||owner<0)return;
+ list=EftHit_GetList();
+ if(!list||list->count<1||list->count>64)return;
+ for(j=0;j<list->count;j++){
+  if(list->rec[j].objId==owner&&(EftHit_GetTaskFlags(j)&0x80ef)){
+   TimeSpecialEnd(-1);return;
+  }
+ }
+}
+#endif

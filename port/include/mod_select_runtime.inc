@@ -34,6 +34,9 @@ int Port_ModSelectCommit(const MsView *v){
 int Port_ModSelectPlanCount(void){return sMsReady&&Port_ModSelectEnabled()?sMsPlan.total:0;}
 int Port_ModSelectItems(int actor,unsigned short *out){MsPick p;int i;if(!out||!Port_ModSelectPlan(&p,actor))return 0;for(i=0;i<8;i++)out[i]=(unsigned short)p.items[i];return 1;}
 int Port_ModSelectPlan(MsPick *out,int actor){int slot;if(!out||!Port_ModSelectPlanCount())return 0;slot=MS_RootSlot(&sMsPlan,actor);if(slot<0)return 0;*out=sMsPlan.pick[slot];return 1;}
+/* Round 199: a dummy does nothing (the idea is Pyrosea98's): 1 in btl_input.c, mod_cpu_tactics_native.inc and the forms. */
+int Port_DummyActor(int actor){int slot;if(!sMsFight||actor<0||actor>=Port_ModSelectPlanCount())return 0;
+ slot=MS_RootSlot(&sMsPlan,actor);return slot>=0&&slot<MS_MAX&&sMsPlan.dummy[slot]&&sMsPlan.pick[slot].pad<0;}
 static void rr_fight(int onStage); /* mod_rumble.inc */
 static void lg_setup(void); /* mod_lychee_ghosts.inc: Raichi's ghosts fill his team's free slots */
 static int ms_fight_setup(int mode,int replay,int script){

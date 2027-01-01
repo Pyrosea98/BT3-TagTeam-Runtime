@@ -428,6 +428,13 @@ static void mh_moves(ImDrawList *d,const FpState &st,int q,ImVec2 lo,ImVec2 hi,f
 }
 #include "mod_battle_hud_modern.inc" /* round 169 */
 static bool mod_battle_hud_visible(){static FpState st;if(!PortPanels_Read(&st)||!st.battle)return false;for(int q=0;q<FP_VIEWS;q++)if(sMhMoves[q]>0||(st.gauges&&(Port_Setting("hud_moves",1)==2||(st.view[q].chargeHeld&&Port_Setting("hud_moves",1)))))return true;if(bulmaHudOn.load()||mh_defuse_any(st))return true;if(!st.gauges)return false;if(Port_Setting("mod_hud_style",1))return true;for(int q=0;q<st.viewCount;q++)if(st.view[q].takeover)return true;for(int i=0;i<st.actorCount;i++)if(st.reviveRing[i].active)return true;for(int i=0;i<st.actorCount;i++)if(st.actor[i].present&&(st.actor[i].fusionAccept||st.actor[i].fusionSeconds>0||st.actor[i].assistState||st.actor[i].assistHelpers||st.actor[i].reviveProgress||st.actor[i].reviveInsufficient||st.actor[i].reviveRecovering))return true;return false;}
+/* Round 194: the mode of the main menu this fight belongs to (tower, waves, Royal Rumble), under the clock. */
+extern "C" int Port_ModeBadge(char *out,int n);
+static void mh_mode_badge(ImDrawList *d){char line[96];if(!Port_ModeBadge(line,sizeof(line)))return;
+ float sy=gUiPresentH/448.f,size=11*sy,x=gUiPresentX+gUiPresentW*.5f,y=gUiPresentY+62*sy;ImFont *font=Ui_FontBold();if(!font)font=ImGui::GetFont();
+ float w=font->CalcTextSizeA(size,10000,0,line).x*.5f+9*sy;
+ d->AddRectFilled(ImVec2(x-w,y-2*sy),ImVec2(x+w,y+size+3*sy),IM_COL32(8,14,30,165),4*sy);d->AddRect(ImVec2(x-w,y-2*sy),ImVec2(x+w,y+size+3*sy),IM_COL32(255,196,64,190),4*sy,0,fmaxf(1.f,sy));
+ mh_text(d,ImVec2(x,y),size,IM_COL32(255,232,170,255),line,true);}
 static void mod_battle_hud_draw(){
  MhTiming timing;
  static FpState st;static float phase;int mode=Port_Setting("mod_hud_style",1);if(!PortPanels_Read(&st)||!st.battle||gUiPresentW<=0||gUiPresentH<=0)return;
@@ -438,7 +445,7 @@ static void mod_battle_hud_draw(){
  float opacity=mh_clamp(Port_Setting("mod_hud_opacity_percent",100)/100.f);if(mode!=0&&opacity<=0)return;
  float sx=gUiPresentW/512.f,sy=gUiPresentH/448.f;bool layered=Port_Setting("hud_layered_gauges",1)!=0,fx=Port_Setting("show_hud_sparking_effects",1)!=0,names=Port_Setting("mod_hud_names",1)!=0;
  if(!st.paused)phase=(float)ImGui::GetTime();float scale=mh_clamp(Port_Setting("mod_hud_scale_percent",100)/100.f,.5f,2.2f);bool hex=mode==2||mode==5,over=mode==1||mode==2||mode==4||mode==5,panels=mode>=3&&mode<=5;
- ImDrawList *d=ImGui::GetBackgroundDrawList();++sMhStamp;
+ ImDrawList *d=ImGui::GetBackgroundDrawList();++sMhStamp;if(st.viewCount==1)mh_mode_badge(d);
  for(int q=0;q<st.viewCount;q++){
   const FpView &v=st.view[q];ImVec2 lo(gUiPresentX+v.x*sx,gUiPresentY+v.y*sy),hi(lo.x+v.w*sx,lo.y+v.h*sy);d->PushClipRect(lo,hi,true);int vertexStart=d->VtxBuffer.Size;
   if(bulmaHudOn.load()){

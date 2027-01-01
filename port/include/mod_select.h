@@ -3,6 +3,7 @@
 #define MOD_SELECT_H
 #define MS_MAX 16 /* story drafts; the selector UI limits itself to MS_UI_MAX */
 #define MS_UI_MAX 10
+#include "mod_sagas.h"
 #define MS_ROSTER 768 /* round 153: 512 was full and left seven Multiverse fighters out; under 1000, the browser's cell commands go from 2000 to 2999 */
 #define MS_CHARACTERS 2048
 #define MS_PAGE 35
@@ -39,6 +40,8 @@ typedef struct MsView {
  int potara_available, potara_red, potara_bars, potara_draft;
  int find_open, find_list, find_count, find_pick, key_x, key_y, find_code[MS_FOUND], find_chara[MS_FOUND], find_costume[MS_FOUND]; char find_text[MS_TEXT]; /* round 169 */
  int team_open, team_side, team_filled, team_saved, team_cursor, team_naming, team_sure; MsTeam teams[MS_TEAMS];
+ int saga,sagaMenu,sagaFocus,sagaCount[SG_COUNT]; /* round 199 */
+ int dummy[MS_MAX]; /* round 199: stands there and takes it */
  int fus_open, fus_chara, fus_top, fus_count; MsFusion fus[MS_FUSIONS]; /* round 135 */
 } MsView;
 typedef struct MsStageView {int active,music,cursor,count,bgmCursor,bgmCount,preview;int stages[192],songs[160],confirmedSong,playingSong;} MsStageView;

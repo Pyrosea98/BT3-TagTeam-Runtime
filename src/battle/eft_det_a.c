@@ -681,6 +681,16 @@ void EftVolleyAim_Update(s32 objId, EftVolleyAimShot *shot, EftDetVec *offset, s
     EftVolleyAim_Steer(shot, objId, offset, frontOnly);
 }
 
+#ifdef PORT
+/* Round 197: where the blow touched (Pyrosea98), so the dodge bends the part that was going to be hit. */
+static float touch17[32][32][3],center17[3];
+static int valid17[32][32];
+int UiVolume17(int a,int d,float *out){
+ if((unsigned)a>=32||(unsigned)d>=32||!valid17[a][d])return 0;
+ valid17[a][d]=0;__builtin_memcpy(out,touch17[a][d],12);return 1;
+}
+void UiExpire17(int id){if((unsigned)id<32)__builtin_memset(valid17[id],0,sizeof valid17[id]);}
+#endif
 /* Returns 1 when one of the active attack volumes in `work` touches one of the body parts of `body`. */
 s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
     EftDetVec out0;
@@ -693,6 +703,9 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
         part = *body;
         do {
             if (ColSphere_ContactObb(&work->atkSphere[i], part->vol, &out0, &out1, &t)) {
+#ifdef PORT
+                __builtin_memcpy(center17, &work->atkSphere[i].pos, 12);
+#endif
                 return 1;
             }
         } while (!((part++)->flags & 1));
@@ -701,6 +714,9 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
         part = *body;
         do {
             if (ColObb_Overlaps(work->atkVol[i], part->vol)) {
+#ifdef PORT
+                __builtin_memcpy(center17, work->atkVol[i], 12);
+#endif
                 return 1;
             }
         } while (!((part++)->flags & 1));
@@ -740,6 +756,9 @@ s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
     if (body == NULL) {
         return 0;
     }
+#ifdef PORT
+    if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) valid17[atk->id][def->id] = 0;
+#endif
     if (!ColBox_Overlaps(&work->atkBounds, &def->box)) {
         return 0;
     }
@@ -747,6 +766,10 @@ s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
         return 0;
     }
 #ifdef PORT
+    if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) {
+        valid17[atk->id][def->id] = 1;
+        __builtin_memcpy(touch17[atk->id][def->id], center17, 12);
+    }
     if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) {
         gPortBodyTouch[atk->id] |= Port_BodyObjectBit(def->id);
     }

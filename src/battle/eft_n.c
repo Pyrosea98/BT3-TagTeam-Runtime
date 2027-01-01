@@ -566,6 +566,14 @@ void EftAura_SetType(EftAuraWork *aura, s32 objId, s32 type, s32 paramFlags) {
     EftAura_LoadColors(aura, alt, multi);
 }
 
+#ifdef PORT
+#include "mod_power_fx.inc" /* round 198 */
+static float FxAura(int obj,int c){
+ static const float scale[6]={1.f,1.10f,1.20f,1.35f,1.45f,1.50f};
+ float special=Port_Beta8AuraMultiplier(c),general=scale[FxActive(obj,c)];
+ return special>general?special:general;
+}
+#endif
 /* Reads the fighter's aura type and height: called at creation and again every frame. */
 void EftAura_Setup(EftAuraWork *aura, s32 objId) {
     s32 flags = BtlCharApi_ObjGetParamFlags0(objId);
@@ -576,7 +584,7 @@ void EftAura_Setup(EftAuraWork *aura, s32 objId) {
         aura->scale = 0.7f;
     }
 #ifdef PORT
-    aura->scale *= Port_Beta8AuraMultiplier(BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
+    aura->scale *= FxAura(objId,BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
     {extern int Port_StoryExecutionAura(int);if(Port_StoryExecutionAura(objId))aura->scale*=.40f;}
     {extern int Port_StoryRescueAura(int);if(Port_StoryRescueAura(objId))aura->scale*=.55f;}
     /* Round 93/94: Hit and Dyspo burn purple. The type's own colours keep their strength, in purple. */

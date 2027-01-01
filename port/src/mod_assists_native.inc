@@ -261,7 +261,9 @@ static int as_cost(int i,int k){void*m=BtlMember_GetActive(BtlChar_Get(i));int m
 static int as_canpay(int i,int k){void*m=BtlMember_GetActive(BtlChar_Get(i));return as_read(m,k==3?0x54:0x4c)>=as_cost(i,k);}
 static int as_count(int target,int kind,int pending){int j,n=0;for(j=0;j<16;j++)if(sAssist[j].target==target+1&&sAssist[j].kind==kind&&sAssist[j].state>=(pending?1:2))n++;return n;}
 extern int Port_StoryAssistBlocked(void);
-static int as_find(int who){int j,n=BtlChar_GetCount();if(!as_local()||as_paused()||Port_StoryAssistBlocked()||who<0||who>=n||who>=16||!as_free(who))return -1;
+static int as_find(int who){int j,n=BtlChar_GetCount();extern int Port_BodyChangeUltimate(void*) __attribute__((weak)),Port_BodyChangeBest(int) __attribute__((weak));
+ if(Port_BodyChangeUltimate&&Port_BodyChangeBest&&who>=0&&who<n&&!Port_TargetHuman(who)&&Port_BodyChangeUltimate(BtlChar_Get(who))&&Port_BodyChangeBest(who)>=0)return -1; /* round 196: he has a body to steal first */
+ if(!as_local()||as_paused()||Port_StoryAssistBlocked()||who<0||who>=n||who>=16||!as_free(who))return -1;
  for(j=0;j<n&&j<16;j++)if(j!=who&&Port_Team(j)==Port_Team(who)&&as_alive(j)){
   int k=as_kind(j);if(k&&Port_Setting(as_enabled(k),1)&&as_count(j,k,1)<as_max(k)&&!(sAssistPaidMask[j][k]&(1u<<who))&&as_near(who,j,as_range(k))&&(sAsAsk=j,as_canpay(who,k)))return j;
  }return -1;
@@ -332,7 +334,7 @@ void Port_AssistTick(void){int i,n=BtlChar_GetCount();if(!as_local()||Port_Story
  for(i=0;i<n;i++)if(!as_kind(i)){sAssistPair[i]=0;memset(sAssistPaidCount[i],0,sizeof(sAssistPaidCount[i]));memset(sAssistPaidMask[i],0,sizeof(sAssistPaidMask[i]));}
  for(i=0;i<n;i++){
   NativeAssist*s=&sAssist[i];void*c=BtlChar_Get(i),*m;int t,k,a,want;
-  if(!s->state){if(!Port_TargetHuman(i)){t=as_find(i);if(t>=0&&Port_Setting(as_cpu(as_kind(t)),1))as_begin(i,t);}continue;}
+  if(!s->state){extern int Port_DummyActor(int) __attribute__((weak));if(!Port_TargetHuman(i)&&!(Port_DummyActor&&Port_DummyActor(i))){t=as_find(i);if(t>=0&&Port_Setting(as_cpu(as_kind(t)),1))as_begin(i,t);}continue;}
   t=s->target-1;k=s->kind;a=BtlAct_GetCurrent(c);m=BtlMember_GetActive(c);
   /* All joined helpers hold action 7; visual-only clash loops supply the
      punches/kicks without travel, offensive events or another clash actor. */
@@ -498,3 +500,9 @@ int Port_AssistQteLeader(int objectId){int i,n=BtlChar_GetCount();
   a=BtlAct_GetCurrent(BtlChar_Get(t));if(a==0xFB||a==0xFC)return t;
  }return -1;
 }
+/* Round 200: the duels with a framing of their own in a dramatic finish, whatever the form. */
+int Port_FinishRivals(int a,int b){static const char*const r[][2]={{"goku","vegeta"},{"goku","freezer"},{"goku","frieza"},{"gohan","cell"},{"vegeta","cell"},{"bardock","freezer"},{"bardock","frieza"},{"vegeta","freezer"},{"vegeta","frieza"},
+ {"trunks","freezer"},{"trunks","frieza"},{"goku","broly"},{"gogeta","broly"},{"goku","jiren"},{"goku","hit"},{"goku","black"},{"trunks","black"},{"vegetto","zamas"},{"vegeta","baby"},{"goku","baby"}};
+ char x[96];const char*y;{void*m=(void*)BtlMember_GetActive(BtlChar_Get(a)),*o=(void*)BtlMember_GetActive(BtlChar_Get(b));if(!m||!o)return 0;a=as_read(m,0);b=as_read(o,0);}y=Port_CharaName(a);unsigned i;if(!y)return 0;for(i=0;i<95&&y[i];i++)x[i]=y[i];x[i]=0;y=Port_CharaName(b);if(!y)return 0;
+ for(i=0;i<sizeof(r)/sizeof(r[0]);i++)if((as_is(x,r[i][0])&&as_is(y,r[i][1]))||(as_is(x,r[i][1])&&as_is(y,r[i][0])))return 1;
+ return 0;}

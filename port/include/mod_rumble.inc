@@ -18,3 +18,10 @@ int Port_RumbleNext(int actor,int *chara,int *costume){extern const char *Port_C
  Port_UiNotice(line);
  fprintf(stderr,"bt3: rumble: actor %d falls, %d (outfit %d) comes in, %d left\n",actor,*chara,*costume+1,sRr.count-sRr.next);return 1;}
 int Port_RumblePending(int actor){extern void *BtlChar_Get(int);void *c;if(!Port_RumbleOn())return 0;c=BtlChar_Get(actor);return c&&Port_TagBenchAlive(c)>0;}
+/* Round 194: what the fight's panel says of the mode it belongs to (mod_battle_hud.inc). 0: an ordinary fight. */
+int Port_ModeBadge(char *out,int n){extern int Port_TowerMode(void),Port_TowerFloor(void),Port_StoryActive(void);int mode=Port_TowerMode(),at=Port_TowerFloor(),es=Port_Setting("mod_language",1)==1,left;
+ if(Port_ScenarioActive()||Port_StoryActive())return 0;
+ if(mode>0&&sMsFight){const char *boss=at%5==0?(es?"  JEFE":"  BOSS"):"";
+  if(mode==1)snprintf(out,n,es?"TORRE  piso %d de 10%s":"TOWER  floor %d of 10%s",at,boss);else snprintf(out,n,es?"OLEADA %d%s":"WAVE %d%s",at,boss);return 1;}
+ if(Port_RumbleOn()){left=Port_RumbleLeft();if(left>0)snprintf(out,n,es?"ROYAL RUMBLE  quedan %d":"ROYAL RUMBLE  %d to come",left);else snprintf(out,n,es?"ROYAL RUMBLE  los últimos":"ROYAL RUMBLE  the last ones");return 1;}
+ return 0;}

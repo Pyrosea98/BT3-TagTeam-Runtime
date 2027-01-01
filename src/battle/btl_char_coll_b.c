@@ -1286,6 +1286,10 @@ s32 BtlColl_TryDodge(s32 objId, BtlCollHit *hit) {
        genuine engine freezes retain their native admission rules. */
     {extern int Port_StoryAuthoredVictim(int,int,int);
      if(hit->owner&&Port_StoryAuthoredVictim(hit->owner->side,chr->side,hit->owner->slot))return 0;}
+    {extern int UiVector17(int,int,int,int,float,float);extern void Shot21(int,float,float); /* round 197: ki blasts */
+     if(!hit->owner||hit->owner->slot<2)Shot21(chr->side,hit->pos.y,hit->vel.y);
+     if(hit->owner&&UiVector17(chr->side,hit->owner->side,2,hit->owner->slot,hit->vel.x,hit->vel.z))return 1;
+     if(!hit->owner&&hit->atk&&UiVector17(chr->side,hit->atk->side,2,-1,hit->vel.x,hit->vel.z))return 1;}
 #endif
     if (BtlChar_TestFlag(chr, 0xAA)) {
         return 1;

@@ -2417,6 +2417,8 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         int uc = r135_twin(dm->chara); /* round 143: the new fighters too, by their twin (none of their Ultra Instincts ever dodged) */
         int un = Port_IsBeta25() ? dm->chara : ((uc >= 330 && uc <= 417) ? uc - 165 : -1);
         int every = (un == 212 || un == 236) ? 5 : (un == 178 || un == 248 || un == 249) ? 4 : kak_dodge_every(dm->chara); /* round 146: Beerus, Ego and Instinct */
+        extern int Port_UiPoseCounts(int);
+        if (every && Port_UiPoseCounts(defSide) && hitIdx >= 0 && hitIdx < EXH_N && BtlChar_Get(hitIdx) && BtlAct_GetCurrentClass(BtlChar_Get(hitIdx)) < 2) every = 0; /* round 197: dodged with the body, at the contact (mod_ui_evade.inc) */
         if (every) {
             static int sUiHits[EXH_N];
             if (++sUiHits[defSide] % every == 0) {

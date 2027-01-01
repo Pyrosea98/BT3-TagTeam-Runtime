@@ -31,6 +31,13 @@ void Port_Bt2Log(const char *what, int a, int b) {
     }
 }
 
+/* Round 194: what the player's log must always tell (a scene that ended early, and why). */
+void Port_Bt2Say(const char *what, int a, int b) { fprintf(stderr, "bt3: bt2 story: %s %d, %d\n", what, a, b); }
+void Port_Bt2SkipHint(void) {
+    extern void Port_UiNotice(const char *text);
+    Port_UiNotice(Port_Setting("mod_language", 1) == 1 ? "Mantén START para saltar la escena" : "Hold START to skip the scene");
+}
+
 /* BT2_ATTACK1 / BT2_ATTACK2=fighter,slot,size,seconds,speed,node,target,hold (testing): another attack for an event's first or
    second one (bt2_story.c kAttack). Returns how many numbers there are. */
 unsigned long long Port_Bt2Skip(int which, unsigned long long skip) {

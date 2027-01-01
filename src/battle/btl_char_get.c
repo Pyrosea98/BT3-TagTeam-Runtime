@@ -240,6 +240,7 @@ Pad *BtlChar_GetPad(BtlCharGetChr *chr) {
 /* 1 while the fighter's freeze counter is running. */
 s32 BtlChar_IsFrozen(BtlCharGetChr *chr) {
 #ifdef PORT
+    {extern int TimeHeldActor(int);if(TimeHeldActor(chr->player))return 1;} /* round 196 */
     {extern int Port_FusionConsumedActor(int);if(Port_FusionConsumedActor(chr->player))return 1;}
     /* Story grips use motion/position holds, not IsFrozen: beams must hit them. */
 #endif

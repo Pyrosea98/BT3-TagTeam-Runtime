@@ -903,6 +903,9 @@ void BtlSeq_ResetClocks(void) {
 /* Ticks both clocks and updates the time left; 1 when the time limit is reached. */
 s32 BtlSeq_TickClocks(void) {
     BtlClock *clock;
+#ifdef PORT
+    {extern int TimeWorld(void);if(TimeWorld())return 0;} /* round 196 */
+#endif
 
     BtlSeq_GetClock();
     BtlClock_Tick(BtlSeq_GetSubClock());
@@ -1033,7 +1036,9 @@ static struct {
 /* The draw pass owns the model visibility bit and applies this only during
    the group shot. KO and other simulation flags retain their combat values. */
 s32 Port_TeamShotVisibility(s32 actor) {
-    s32 i;
+    extern int Port_FinishAlone(int);
+    s32 i = Port_FinishAlone(actor); /* round 200: the winner of a dramatic finish, alone */
+    if (i >= 0) return i;
     if (!sPortTeamShotCount) return -1;
     for (i = 0; i < sPortTeamShotCount; i++) {
         if (sPortTeamShot[i].actor == actor) return 1;
@@ -2181,6 +2186,7 @@ s32 BtlSeqEnd_Enter(BtlSeqWaitCtx *ctx) {
 #ifdef PORT
     extern int Port_StoryActive(void);
     extern int Port_AutoBattleRunning(void);
+    extern int Port_TowerFloor(void);
 #endif
     Battle_GetWork()->flags |= BATTLE_FLAG_DEMO;
 #ifdef PORT
@@ -2197,6 +2203,7 @@ s32 BtlSeqEnd_Enter(BtlSeqWaitCtx *ctx) {
     } else if (BtlSeq_IsModeZero()
 #ifdef PORT
                && !Port_StoryActive() && !Port_AutoBattleRunning() /* Round 33: no result menu in auto battles */
+               && Port_TowerFloor() == 0 /* Round 194: nor in the tower and the waves: whatever was chosen there ended the climb */
 #endif
     ) {
         ctx->step = 0;
@@ -2253,6 +2260,9 @@ s32 BtlSeqEnd_Exit(BtlSeqWaitCtx *ctx) {
 }
 
 /* State 4 enter: holds the fighters, starts the 3.5 s wait and shows the announcement for the finish reason. */
+#ifdef PORT
+#include "mod_finish.inc"
+#endif
 s32 BtlSeqFinish_Enter(BtlSeqWaitCtx *ctx) {
 #ifdef PORT
     {extern void BulmaHide(void);BulmaHide();}
@@ -2265,6 +2275,9 @@ s32 BtlSeqFinish_Enter(BtlSeqWaitCtx *ctx) {
     Battle_GetWork()->flags |= BATTLE_FLAG_DEMO;
     timer = &ctx->timer;
     Ramp_Start(timer, 3.5f, 0.0f, 1.0f);
+#ifdef PORT
+    fn_enter(); /* round 200 */
+#endif
     if (BattleResult_IsKo()) {
         if (BattleResult_IsWinnerEvent59Clear()) {
             HudNotice_Show(3);
@@ -2283,6 +2296,9 @@ s32 BtlSeqFinish_Enter(BtlSeqWaitCtx *ctx) {
 
 /* State 4 preUpdate: nothing. */
 s32 BtlSeqFinish_PreUpdate(BtlSeqWaitCtx *ctx) {
+#ifdef PORT
+    if (fnClock >= 0) fnClock++;
+#endif
     return 4;
 }
 
@@ -2304,5 +2320,8 @@ s32 BtlSeqFinish_Update(BtlSeqWaitCtx *ctx) {
 
 /* State 4 exit: nothing. */
 s32 BtlSeqFinish_Exit(BtlSeqWaitCtx *ctx) {
+#ifdef PORT
+    fn_exit();
+#endif
     return 1;
 }

@@ -87,6 +87,7 @@ void *Bpe_Decode(void *src, void *dst, s32 *rawSize) {
                 }
             }
         }
+        while (out < outEnd) { *out++ = 0; } /* round 195: a damaged entry leaves zeros, not what the memory held before */
     }
     return buf;
 #endif

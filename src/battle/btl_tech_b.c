@@ -1999,4 +1999,16 @@ void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
         Port_BattleAttackLog(10, chara, 4, oldId, s->id[2]);
     }
 }
+/* Round 196: the bodies with Ginyu's soul get his ultimate, whole (plat_ginyu.c). 1: done. */
+int Port_GiveBodyChange(void *object, int chara, int costume) {
+    extern int Port_BodyChangeBody(int, int), Port_GinyuParts(unsigned *, unsigned *);
+    extern void Port_ObjBorrowUltimate(void *, void *);
+    BtlTechBObj *o = object;
+    unsigned table, effects;
+
+    if (o == NULL || o->super == NULL || chara == 86 || !Port_BodyChangeBody(chara, costume) || !Port_GinyuParts(&table, &effects)) { return 0; }
+    port_copy_super_slot(o->super, 2, (BtlSuperData *)table, 2);
+    Port_ObjBorrowUltimate(o, (void *)effects);
+    return 1;
+}
 #endif

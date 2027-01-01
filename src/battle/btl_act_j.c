@@ -397,6 +397,27 @@ if(Port_IrreversibleFormDrop(chr,chara))return 0;
     return 1;
 }
 
+#ifdef PORT
+/* Round 194 (BT2_STORY_LOG): the forms each fighter of a chapter can take. */
+void Port_Bt2FormsLog(void) {
+    extern void Port_Bt2Log(const char *what, int a, int b);
+    extern int BtlChar_GetCount(void);
+    extern int BattleSide_IsCharaUsable(int, int);
+    s32 i, k;
+    for (i = 0; i < BtlChar_GetCount() && i < 2; i++) {
+        BtlActJChr *c = BtlChar_Get(i);
+        if (c == NULL) { continue; }
+        Port_Bt2Log("forms of: who, character", i, BtlMember_GetActive(c)->chara);
+        for (k = 0; k < 4; k++) {
+            s32 to = BtlParam_GetSlotId(c, k);
+            if (to == 0xFF) { continue; }
+            Port_Bt2Log("  form, cost", to, BtlParam_GetSlotCost(c, k));
+            Port_Bt2Log("  usable, could now", BattleSide_IsCharaUsable(i, to), BtlAct_CanTransform(c, k, 0, 0));
+        }
+    }
+}
+#endif
+
 /*
  * Transformation inputs: 99 (R3 tapped, no direction) = the character's default index, 100..103 (R3 tapped with
  * left / up / right / down) = index 0..3. A character with a single transformation always uses its default.
@@ -486,6 +507,7 @@ s32 BtlAct_QueueTransform(BtlActJChr *chr, s32 index) {
     {extern int Port_FormPresentationOwner(void);int owner=Port_FormPresentationOwner();if(owner>=0&&owner!=chr->player)return 0;}
     {extern s32 Port_ChangeSceneBusy(s32);if(Port_ChangeSceneBusy(chr->player))return 0;} /* round 193 */
     {extern int Port_QuickTransformRunning(int);if(Port_QuickTransformRunning(chr->player))return 0;} /* round 31c */
+    {extern int Port_DummyActor(int);if(Port_DummyActor(chr->player))return 0;} /* round 199 */
 #endif
     s32 chara = BtlParam_GetSlotId(chr, index);
     s32 cost = BtlParam_GetSlotCost(chr, index);
@@ -1922,6 +1944,8 @@ s32 BtlAct_GetAction11or15(BtlActJChr *chr) {
 #include "mod_cpu_tactics_native.inc"
 
 #include "mod_exhaustion_native.inc"
+#include "mod_time_stop.inc" /* round 196 */
+#include "mod_ui_evade.inc" /* round 197 */
 #ifdef PORT
 static int Port_ExhaustionCollapseQueued(BtlActJChr *chr, s32 index) {
     int i = chr ? chr->player : -1;

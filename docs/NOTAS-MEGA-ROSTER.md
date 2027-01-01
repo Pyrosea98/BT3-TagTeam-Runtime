@@ -687,10 +687,18 @@ Sale de los registros de 225 peleas automaticas con la ronda 129. El aprendizaje
 - **Sombra del pelo:** 13 modelos de la ronda 137 lo tenían siempre a oscuras; ahora pasa de luz a sombra como el resto.
 - **Formas añadidas después:** su número va al final de la lista y nadie cambia de número; se conservan el aprendizaje de la CPU, las miniaturas y los equipos guardados.
 
-### Rondas 178 a 193: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
+### Rondas 178 a 200: historia de Budokai Tenkaichi 2, torre, ataques combinados, aspecto anime y luz ambiental
 
 Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 
+- **200, remate cinematográfico:** si una técnica derriba al último rival, el ganador se queda solo en pantalla en la pose del golpe y la cámara se le acerca a la cara; después sigue la escena de victoria de siempre. Vale para el jugador y para la CPU, en combates locales. Cuatro encuadres, uno propio para los duelos famosos (`dramatic_finish`). Idea y encuadre de Pyrosea98; sus cinco duelos con guion propio no están.
+- **199, parrilla por sagas:** al entrar se elige saga (16, más New Hope) y solo salen sus personajes (`saga_menu`). L3 y L2 convierten a un rival en muñeco de práctica. Super Buu (Multiverse) pasa al final de los de su saga. Los mandos se asignan por su nombre, también en los torneos. De Pyrosea98.
+- **198, vista del combate:** auras y temblor según el poder (`power_aura_fx`), cámara que no atraviesa paredes (`camera_clear_walls`) y cráteres que se pueden quitar (`match_craters`). De Pyrosea98.
+- **197, esquivar con el cuerpo:** los que tienen Ultra Instinto y los ángeles esquivan con poses propias, sin perder el sitio (`ui_dodge_poses`). Solo cambia el dibujo, no cuántos golpes esquivan. Poses de Pyrosea98.
+- **196, parar el tiempo:** Hit lo detiene un segundo (L3, 30.000 de ki) y Guldo mientras aguante su ki (L3 mantenido); la CPU también lo usa (`time_stop`). Base de Pyrosea98, ampliada a diez luchadores.
+- **196, cambio de cuerpo:** es el definitivo de Tagoma (Ginyu) (Trajes 3 a 7) y de Cold poseído por Ginyu, como en el Capitán Ginyu, y da todo lo del cuerpo nuevo. Si va perdiendo, la CPU junta ki, llega a MAX y lo lanza cuando el rival está a tiro. Dos cambios por combate como mucho.
+- **195, rendimiento:** menos trabajo al leer ajustes, texturas, archivos y terreno, y varios fallos de memoria corregidos. De Pyrosea98.
+- **194, Torre, Oleadas e historia de BT2:** al ganar se pasa al piso siguiente (salía el menú de volver a luchar), se ve en qué modo y piso estás y, en la historia, cada luchador tiene solo las formas de su capítulo.
 - **178, arreglos:** varios cierres al quedarse sin huecos de carga o de efectos, sonidos que se cortaban y texturas más nítidas de lejos (`look_aniso`).
 - **179, sombreado anime:** los luchadores con luz y sombra de dibujo animado sobre el modo moderno (`look_anime`, de 0 a 100).
 - **180, torre y oleadas:** rivales de un poder parecido al tuyo que suben piso a piso, sin repetir los últimos doce. Manteniendo L1 se suelta o se fija al rival (`manual_lock`).

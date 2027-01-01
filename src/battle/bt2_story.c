@@ -37,6 +37,9 @@ extern void BtlFacade_PlayCharMotion(s32 side, s32 type, s32 mode, f32 value);
 extern BtlScriptCmdWindow *Font_GetStyle(void);
 extern void *File_Request(s32 id, void *buf);
 extern void Heap_Free(void *p);
+extern void Port_Bt2Say(const char *what, s32 a, s32 b);
+extern void Port_Bt2SkipHint(void);
+extern s32 BtlPause_StartHeld(void); /* hud_e_d.c */
 extern s32 Port_Bt2Button(void); /* port/src/plat_story.c: cross pressed on pad 1 */
 extern s32 Port_Bt2English(s32 game); /* the voices: 1 = English */
 extern s32 Port_Bt2ShotFrom(void);
@@ -469,8 +472,10 @@ static s32 Cmd_Fight(s32 phase, void *w) {
     }
     Battle_ClearWork();
     BattleSetup_SetRule(0, 1, sPart.bgm, time, 3, stage, 0);
-    BattleSetup_SetSide(0, 0, 0, mates, 0, 0, 0, 0);
-    BattleSetup_SetSide(1, 2, 0, n, 0, 0, 0, 0);
+    /* Round 194: the fifth number lets a side transform, fuse and change fighter. With 0 the player could do none of
+       it, while the computer went by its own rule (Port_CpuTransformOverride) and did. Bt2Story_FormInTime says which. */
+    BattleSetup_SetSide(0, 0, 0, mates, 1, 0, 0, 0);
+    BattleSetup_SetSide(1, 2, 0, n, 1, 0, 0, 0);
     for (i = 0; i < mates; i++) { set_member(0, i, mine[i], 0); }
     for (i = 0; i < n; i++) { set_member(1, i, file[i], level[i]); }
     sStory.mine = mine[0];
@@ -2867,7 +2872,7 @@ static s32 Cmd_Say(s32 phase, void *w) {
         return 0;
     }
     if (phase == GSC_PHASE_UPDATE) {
-        if (++work[2] > 5 && Port_Bt2Button()) { return 1; }
+        if (++work[2] > 15 && Port_Bt2Button()) { Port_Bt2Say("line cut short by cross: line, frame", work[0], work[2]); return 1; }
         if (Port_Bt2Fast() && work[2] > 40 && !gBtlScript.cam.active) { Voice_Stop(0); return 1; }
         move_mouth(work[0], lip_step());
         if (sStory.event && work[0] < sStory.count && sStory.lines[work[0]].voice >= 0) { /* the text goes by the voice, also when pictures come late */
@@ -3371,10 +3376,17 @@ s32 Bt2Story_TimeWins(void) { return Bt2Story_Fighting() && sPart.rule == RULE_T
 s32 Bt2Story_NoSwitch(void) { return Bt2Story_Fighting() && sPart.rule == RULE_ALONE; }
 /* A scene without a fight is over: the battle ends. */
 s32 Bt2Story_SceneOver(void) { return sStory.active && !sStory.fight && sStory.started; }
-/* START during a scene: its commands are ended one after the other (their abort phases). */
+/* START during a scene: its commands are ended one after the other (their abort phases). Round 194: one tap took the
+   whole scene away without a word; now a tap says how, and START held for two thirds of a second does it. */
+static s32 sSkipHeld;
+static void skip_scene(void) {
+    sSkipHeld = 0;
+    Port_Bt2Say("scene skipped (START held): line, frame", sStory.line, sStory.begun);
+    Gsc_AbortTask(Battle_GetEventWork()->unk4);
+}
 s32 Bt2Story_Skip(void) {
     if (!sStory.active || sStory.started) { return 0; }
-    Gsc_AbortTask(Battle_GetEventWork()->unk4);
+    if (sSkipHeld == 0) { sSkipHeld = 1; Port_Bt2SkipHint(); }
     return 1;
 }
 
@@ -3509,9 +3521,10 @@ static void show_fighters(s32 on) {
 /* Every unpaused frame: once the scene's main action is over, the fight starts. */
 s32 Bt2Story_SceneShown(void) { return sStory.active && sStory.fight && !sStory.event && sPart.state == PART_FIGHT && sPart.elsewhere == 2; }
 void Bt2Story_Update(s32 task) {
+    extern int Port_TowerFloor(void);
     static s32 frames;
     s32 side, member;
-    if ((Bt2Story_Fighting() || sTower) && (side = 2 - Port_Bt2Test()) < 2 && ++frames >= 300) {
+    if ((Bt2Story_Fighting() || sTower || Port_TowerFloor() > 0) && (side = 2 - Port_Bt2Test()) < 2 && ++frames >= 300) {
         frames = 0;
         member = BtlCtrl_GetActiveMember(side); /* only who is fighting: the next one has to come in by itself */
         BtlCtrl_LowerHp(side, member, 0.0f);
@@ -3522,7 +3535,10 @@ void Bt2Story_Update(s32 task) {
     struggle_sounds(Bt2Story_InScene());
     if (Bt2Story_InScene()) { show_fighters(0); move_sounds(); poses_ahead(); attack_time(); body_lightning(); event_marks(); }
     if (sStory.active && !sStory.begun && !sStory.started) { sStory.begun = 1; begin_scene(); }
-    if (sStory.active && !sStory.started && sStory.begun++ == Port_Bt2SkipAt()) { Port_Bt2Log("skipped at line", sStory.line, 0); Bt2Story_Skip(); }
+    if (sStory.active && !sStory.started && sStory.begun++ == Port_Bt2SkipAt()) { Port_Bt2Log("skipped at line", sStory.line, 0); skip_scene(); }
+    if (sSkipHeld > 0) {
+        if (!sStory.active || sStory.started || !BtlPause_StartHeld()) { sSkipHeld = 0; } else if (++sSkipHeld > 20) { skip_scene(); }
+    }
     if (!sStory.active || sStory.started || Gsc_IsTaskAlive(task)) { return; }
     sStory.started = 1;
     BtlFacade_ShakeCamera(0.0f);
@@ -3535,7 +3551,8 @@ void Bt2Story_Update(s32 task) {
     Port_Bt2Cut();
     BtlFacade_ClearFixedCamera();
     Bgm_Play(PORT_BGM_FILE(sPart.bgm));
-    Port_Bt2Log("scene over, the fight starts", sStory.line, 0);
+    Port_Bt2Say("scene over, the fight starts: lines, frames", sStory.line, sStory.begun);
+    { extern void Port_Bt2FormsLog(void); Port_Bt2FormsLog(); }
 }
 #endif
 
@@ -3569,10 +3586,38 @@ static void start_part(s32 part) {
     Bt2Story_SetLevel(level < 0 ? 0 : level > 2 ? 2 : level);
     Bt2Story_StartPart(34 + 3 * part);
 }
+/* Round 194: a form belongs to the story from some chapter on, for the player and for the computer alike. A chapter is
+   counted from 0 in its own order; the what-ifs at the end go back in time and have their own lines. */
+s32 Bt2Story_FormInTime(s32 form) {
+    static const struct { s16 form, from; } kFrom[] = {
+        {30, 11}, {124, 21}, {92, 38}, {93, 40}, {94, 41}, {95, 43}, {127, 53}, {106, 75}, {33, 77}, {42, 77}, {43, 80},
+        {107, 79}, {108, 86}, {130, 91}, {132, 93}, {133, 94}, {136, 109}, {48, 123}, {49, 123}, {50, 124}, {6, 121},
+        {113, 118}, {114, 122}, {115, 126}, {116, 127}, {117, 130}, {51, 127}, {52, 127}, {149, 127}, {53, 147}, {138, 144},
+        {9, 156}, {141, 156}, {142, 157}, {143, 159}, {10, 158}, {38, 170},
+    };
+    s32 part = sPlayingPart, now = part;
+    u32 i;
+    if (part < 0) { return 1; }
+    if (part >= 17 && part <= 25) { now = part == 22 ? 44 : 21; }       /* Turles, Slug, Bardock: before Namek */
+    else if (part >= 49 && part <= 52) { now = 48; }                    /* Cooler: Goku changes in the last one */
+    else if (part >= 173 && part <= 181) { now = 16; }                  /* what if: Goku and Raditz */
+    else if (part >= 182 && part <= 190) { now = part >= 188 ? 43 : 36; } /* what if: Zarbon */
+    else if (part >= 191 && part <= 197) { now = part == 197 ? 87 : part >= 195 ? 85 : 78; } /* what if: Yamcha */
+    else if (part >= 198) { now = 130; }                                /* what if: Goku and Vegeta, Buu's days */
+    for (i = 0; i < sizeof(kFrom) / sizeof(kFrom[0]); i++) { if (kFrom[i].form == form) { return now >= kFrom[i].from; } }
+    switch (form) {
+    case 2: case 4: case 15: case 18: case 32: case 35: case 40: case 45: case 47: /* Super Saiyan */
+        return now >= 44 && now != 48;
+    case 5: case 16: case 19: case 36: /* Super Saiyan 2 */
+        return (now >= 85 && now <= 87) || now == 109 || now == 110 || now >= 111;
+    }
+    return 1;
+}
 /* Progress_Main's mode 71: 1 = its first battle is set up. */
 s32 Bt2Story_Launch(void) {
     s32 part = Port_Setting("bt2_part", 0);
     if (part < 0 || part >= BT2_PARTS || !Port_Bt2HasFile(34 + 3 * part)) { return 0; }
+    { extern int Port_ModesLeave(void); Port_ModesLeave(); } /* round 194: nothing of a tower or a team match picked before */
     start_part(part);
     return 1;
 }
