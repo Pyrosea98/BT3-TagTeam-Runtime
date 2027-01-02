@@ -1,6 +1,6 @@
 {
-  "base": "6bb6e4a76e28897ff818b32fad9d41d500a2371a",
-  "revision": "nightly-20270101-hf3-16f2c1ad",
+  "base": "579855d87bb38d4ae7cfeec40a9f357559e3ee5b",
+  "revision": "nightly-20270102-hf4-356c1def",
   "objects": {
     "battle_battle.o": "d3caeec4f8d2704c7c8b4c9e29cf2df6bdf590a690290f823d64d37930c3f3c9",
     "battle_battle_load.o": "485513c5f4a4aa69ecc6ca455781eb0a9cb560d597133f0bfc8c06eb39a67c14",
@@ -55,7 +55,7 @@
     "battle_btl_script_cmd.o": "59f2f997ddc44c41269ead60a176f61e2ec42c5fe46d625f86fc7e6c219c975d",
     "battle_btl_seq.o": "4b64696cb7a1243c19438bffa01cdace122df8de15777c4faf66f8563291fdf3",
     "battle_btl_tech_a.o": "fe4ba3c91579bbd3dfab5ac7d2fac8275a481869624c2b4b2e9e7d254dc35c8f",
-    "battle_btl_tech_b.o": "ecc2175f1246ed10abe5be9db3ff3ad4e639071c7af1e39deab7c4c693f1642e",
+    "battle_btl_tech_b.o": "bac7ae9a3491db27009c1c729dcd0f03d401f1c297539c404a9e913680e0430d",
     "battle_col_a.o": "d825e345310c979185120888f9ca0f2a657026bd8a177f0786278a021c5547ed",
     "battle_col_b.o": "6069365eb8dd9ca20af5d72f321a13eba15638b79b7aa7eb1c1056dfd4232827",
     "battle_col_c.o": "ffb6b8e58cfd42859a4e5ca19fbe57a5ea7be6e27a166a0ce5a9664f118a7db1",
@@ -156,7 +156,7 @@
     "cxx_imgui_tables.o": "5907cadb193dba98499c57c35e2f48ca574d576a4e0b344139a4db151d4bd206",
     "cxx_imgui_widgets.o": "058da45d677fceaa1ac08bb2dc0dfb3e1624ee0606a873bf3f4199121c7a21ab",
     "cxx_tag_tournament.o": "410a23fac29a959c9642dd8fd0928938ac817157f3a040d366efaa58db71245c",
-    "cxx_ui.o": "a946c1e9fc17c34a232d6ed42ea05da9e9249e0e817b3f3863e9079e1d1c5a36",
+    "cxx_ui.o": "8dbf92ffcb2efd6f97c2dc56a1ab44f096439fee2286edaf7249e9dd12bcfebc",
     "gs_a11y.o": "426b007c17fdcf4541fbcf42d7d246b75e4e10fefed01411ddf51bfcbfc5d269",
     "gs_gs_core.o": "181c21203f0f1fc61cda0ab269705fd822712c3abfe6e25dbaaa564a9cb166f4",
     "gs_gs_draw.o": "eb597ce95b320842b7e2b512d99a1a5bae984c67298aeddd0cc4c141fefeccc3",
@@ -288,7 +288,7 @@
     "pc_plat_extras.o": "e5e8ceb4a55f021adc87526c52dae7f635b547f1aa3cb99e111d4f81d245869a",
     "pc_plat_fastvec.o": "d2261c3ebed704ada01c8f6aefa53366c3a5dad916f11ecafd4cbb149e6c3131",
     "pc_plat_fcache.o": "40eef40cd79927508e90cb030da8fea8eb3be49f8feb6a4439832581d24d3231",
-    "pc_plat_fighters.o": "5ea85f988dcde1e7602788a9e5229eaaf255d0b84ee4d1ff0e74594796910f68",
+    "pc_plat_fighters.o": "e1e798185d782e765adc1271c169bb5934230baa3a7e70ea92e90835b0ba46f0",
     "pc_plat_file.o": "fb7fbf2ea69f532f322dca6a6a8bedd0a006815b9a4a787cf781dfa7c9d87603",
     "pc_plat_fprint.o": "50d024bf1107eeadc76f514a2833b086b898fdbbc4b080d3a0922e3ae668948f",
     "pc_plat_fx.o": "a649f71759182002c86f647da612e1e80bc218f2ea77c803aaaa815ca4043f73",
@@ -375,9 +375,9 @@
     "nova.o": "a10586bd1247db4fe1c286033515bfc4560130e8836548a063eb612ceefaf926"
   },
   "runtime": {
-    "Tenkaichi3Decomp.dat": "475717f5b408abbc787a451199e0baad0574a9f2d871051bc440b0cda794be83",
-    "Tenkaichi3Decomp.exe.mem": "ffeee789f36cbfa49cdf84edddef54c9556bf4abb80a24ec404cbc9ee3e63ecc",
-    "Tenkaichi3Decomp.exe": "16f2c1ade7ba1c993bea0f9d47776d0ba3cc2d59e39c6223218ebfb00b754ddd"
+    "Tenkaichi3Decomp.dat": "75a1989c5cd525e3deb25ba54bf7128d78d377c5da906b8b4557e47fe08c64e4",
+    "Tenkaichi3Decomp.exe.mem": "d3e59fbe71ef55023bb2156cf5b5b13703209889ceb2cc8d9d2a4ac1f3361794",
+    "Tenkaichi3Decomp.exe": "356c1defe72031522cec9d56675b94683bb4133df0588b50c95b286e0f4d167c"
   },
   "link": "opcion.o -Wl,--wrap=Port_TerrainConfigure,--wrap=BtlStage_UpdateObjs,--wrap=Port_TerrainImpact,--wrap=Port_TerrainCharge,--wrap=Port_TerrainHasScar,--wrap=_ZN5ImGui11TextWrappedEPKcz,--wrap=_ZN5ImGui12BeginTabItemEPKcPbi nova.o -Wl,--wrap=Port_ModHudProject,--wrap=Snd_PlaySeEx,--wrap=DragonLight,--wrap=StgFx_DrawPost,--wrap=MapBgm_SetVolume,--wrap=DFPlanetFrame,--wrap=_ZN5ImGui19RegisterUserTextureEP13ImTextureData",
   "locations": {
@@ -497,7 +497,7 @@
     "port/release/effective-native/battle_btl_scene.i": "baf5acc0c19744b2b150fd87d2cf36ce97935ea56b7355afc723806a0809e4b1",
     "port/release/effective-native/battle_btl_seq.i": "cb11745bd4aee207e26a727f26081e442cc938becd352a527bc1e94b1d5f5d42",
     "port/release/effective-native/battle_btl_tech_a.i": "1f6199e20e881de531e378f0ef10ee7ef785f110f342b693716f9f485e6baebe",
-    "port/release/effective-native/battle_btl_tech_b.i": "45fe07ed307ae5a82dbe5782dfffa12095ac5bc67e40c5f5d3c0e48cdfcee7c6",
+    "port/release/effective-native/battle_btl_tech_b.i": "e2e174350bf71c54714f98074e06fc52b6d7e6daa8984e58c00267c707d23a36",
     "port/release/effective-native/battle_eft_a.i": "fecadcd1a3484dffff533e74fd06bf99ad5dc1c111b1df032597117a9b464e00",
     "port/release/effective-native/battle_eft_aa.i": "112e6087aa1539a91977e8af4a0a7ed2bc2e5d09e2513f7c5b61d3f32a205437",
     "port/release/effective-native/battle_eft_ae.i": "9ef98c41a82e4498ed2e8604b450a903fc7aa8011b6abfa9225ac13e614f6c6a",
@@ -536,7 +536,7 @@
     "port/release/effective-native/pc_plat_body_change.i": "61588277871049cde1b3a2a5fc62a804fe1bb8f0a87965392e8096fb6a5fb46a",
     "port/release/effective-native/pc_plat_eggs.i": "9ca2df6ceb401ad42cdf375d440f4b75ca2d9adc18af62702cfe17ca057e0e48",
     "port/release/effective-native/pc_plat_fcache.i": "72262c444ef27c8a1a875397d8ca59c5e7ceb995c2db0b653c7a9f339508d87b",
-    "port/release/effective-native/pc_plat_fighters.i": "e37650525c0fbf206d2c7fc59a3fef7eabe454248d43162c01eb0a1a957bfa7c",
+    "port/release/effective-native/pc_plat_fighters.i": "c0bbb1cea793cf920c204a2b7ee903db50daaaff2bab39256dabd51434148cfc",
     "port/release/effective-native/pc_plat_file.i": "130172bdc8bee5b7ef84cfea3820827ada693ee509459d4aed2a8eb430a8467e",
     "port/src/plat_libm.c": "4793c75f2b71c631c8af13ab7c605a47ee88089b168e7a1282bcc4d4e6f54b10",
     "port/release/effective-native/pc_plat_mem.i": "d2f10a90d852606243847a64c8414699d52996767be147750f99d0ab3ea87903",
@@ -617,6 +617,7 @@
     "port/build/gen/gs/shaders.h": "406f84f0d22659f5314dfb1296dfb13f847a8f41e001b50a0dffe22ec9f70711",
     "port/release/effective-native/menu_menu_i_d.i": "9150677d4f082d32927c2b000d402e51bea982705b3372d779d7ecb7e69abac8",
     "port/release/effective-native/sys_gfxm_e_b.i": "081c63d1f03e8d6d4f2b3a10b8473a685c23ad92d32a4c37cb4eb6dc421f28db",
-    "port/release/effective-native/battle_btl_act_c.i": "272f8348715362de241714e780eddf8a849712fe324d7d502d3c6c1b93e1c8f6"
+    "port/release/effective-native/battle_btl_act_c.i": "272f8348715362de241714e780eddf8a849712fe324d7d502d3c6c1b93e1c8f6",
+    "port/src/gs/mod_esencia_pause_ui.inc": "35223b6635222dee618c56f64c6829c1d6a0d45960792e6fe08b635bc88e9f71"
   }
 }

@@ -5828,6 +5828,51 @@ static int skill_emit_entry(uint16_t *out, int cap, int icon, int cost, const ch
     return n;
 }
 
+/* General Blue only. Keep the original script immutable. The local ES page
+   lacks the rocket entry present in its other locales. Five bars = 100000. */
+static void skill_blue_ultimate(void *textSlot) {
+    uint32_t addr = 0;
+    const uint16_t *src;
+    uint16_t *out, row[160];
+    int i, len, insert = -1, fourth = -1, fifth = -1, entries = 0, extra = 0;
+    if (!textSlot) return;
+    memcpy(&addr, textSlot, sizeof(addr));
+    if (!addr) return;
+    src = (const uint16_t *)(uintptr_t)addr;
+    for (len = 0; len < 0x8000 && src[len]; len++) {}
+    if (len < 12 || len == 0x8000) return;
+    for (i = 0; i + 6 < len; i++) {
+        if (i && src[i-1] != '\n' && src[i-1] != 0xfeff) continue;
+        if (src[i] != '!' || src[i+1] != 'F') continue;
+        if (src[i+2] == '$' && src[i+3] != '0') {
+            if (src[i+3] == '1') insert = i;
+            break;
+        }
+        if (src[i+2] != '*') continue;
+        entries++;
+        if (entries == 4) fourth = i;
+        if (entries == 5 && src[i+3] == '1' && src[i+4] == '4' && src[i+5] == '0')
+            fifth = i;
+    }
+    if (insert < 0) return;
+    if (entries == 4 && fourth >= 0 &&
+        skill_has(src, fourth, "Ataque Especial") &&
+        skill_has(src + fourth, insert - fourth, "Skewer!")) {
+        extra = skill_name_units(row, 160,
+            "!F*150Â¡Chispa de motor cohete!\n!1#<PAD=ï¼¬ï¼’ï¼‹â†“ï¼‹â–³>\n!2#<PAD=â€ ä¸‹ï¼‹â…¡å¿…ï¼‘>\n"
+            "!8#<PAD=ï¼²ï¼‘ï¼‹â†“ï¼‹â–³>\n!4#<PAD=ï¼¬ï¼‘ï¼‹â†“ï¼‹â–³>\n");
+        if (extra <= 0 || extra >= 160) return;
+    } else if (entries != 5 || fifth < 0) return;
+    out = (uint16_t *)(uintptr_t)Port_BattleTextAlloc((len + extra + 1) * 2);
+    if (!out) return;
+    memcpy(out, src, insert * 2);
+    if (extra) memcpy(out + insert, row, extra * 2);
+    else out[fifth+4] = '5';
+    memcpy(out + insert + extra, src + insert, (len + 1 - insert) * 2);
+    addr = (uint32_t)(uintptr_t)out;
+    memcpy(textSlot, &addr, sizeof(addr));
+}
+
 void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
     unsigned char *p = (unsigned char *)param;
     uint16_t *src;
@@ -6025,6 +6070,7 @@ if (chara == 29 && costume == 4) {
             recipeSlots[liveFusion++] = i;
         }
     }
+    if (chara == 150) skill_blue_ultimate(textSlot);
     if (!rewriteForms && liveTrans == 0 && liveFusion == 0) {
         return;
     }

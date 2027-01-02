@@ -1,4 +1,4 @@
-# Esencia · Nightly PC · Hotfix 2
+# Esencia · Nightly PC · Hotfix 4
 
 Gracias a Jose Luis (Nightmare, @Nigh061tmare) por trabajar en paralelo en la ampliación del port, su propuesta de Mega Roster, ajustes de IA y dificultad, personajes y niveles de poder, protecciones y referencias para formaciones. Esta versión integra una selección adaptada por el equipo de Esencia. La numeración, el catálogo, la escala y las reglas locales pertenecen al acumulado de este proyecto.
 
