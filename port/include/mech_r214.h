@@ -8,6 +8,7 @@
 #define MECH_R214_HZ 30
 #define MECH_R214_SEEN 6000   /* 0.001 %, 50B */
 #define MECH_R214_WHOLE 11000 /* 100 %, 5T */
+#define MECH_R214_LEAST -5000 /* 500: the saga of the Saiyans (round 215) */
 #define MECH_R214_GAP 1000    /* ten times: a blow can startle him */
 #define MECH_R214_WIN 90      /* three seconds */
 #define MECH_R214_WIN_PM 120  /* at most 12 % of his life in them while he is startled */
@@ -20,6 +21,7 @@ static const int kMechR214Man[21] = {1000, 1122, 1259, 1413, 1585, 1778, 1995, 2
 static inline long long mech_r214_power(int pos) {
     long long p = 50000; /* 50M / 1000 */
     int d, r, i;
+    if (pos < 0) return mech_r214_power((pos < MECH_R214_LEAST ? MECH_R214_LEAST : pos) + 5000) / 100000;
     pos = mech_r214_clamp(pos, 0, MECH_R214_WHOLE);
     for (d = pos / 1000; d > 0; d--) p *= 10;
     r = pos % 1000; i = r / 50;
@@ -27,10 +29,11 @@ static inline long long mech_r214_power(int pos) {
 }
 /* the last step whose power is not over p */
 static inline int mech_r214_pos(long long p) {
-    int lo = 0, hi = MECH_R214_WHOLE, m;
-    if (p <= mech_r214_power(0)) return 0;
-    while (lo < hi) { m = (lo + hi + 1) / 2; if (mech_r214_power(m) <= p) lo = m; else hi = m - 1; }
-    return lo;
+    int lo = 0, hi = MECH_R214_WHOLE - MECH_R214_LEAST, m;
+    if (p <= mech_r214_power(MECH_R214_LEAST)) return MECH_R214_LEAST;
+    if (p < mech_r214_power(0)) hi = -MECH_R214_LEAST - 1;
+    while (lo < hi) { m = (lo + hi + 1) / 2; if (mech_r214_power(m + MECH_R214_LEAST) <= p) lo = m; else hi = m - 1; }
+    return lo + MECH_R214_LEAST;
 }
 
 /* Traje 1 .. 8: where he starts and how far he goes */
@@ -48,11 +51,14 @@ static inline MechR214Suit mech_r214_suit(int costume) {
     };
     return s[costume >= 0 && costume < 8 ? costume : 0];
 }
-/* Against a rival under 50B, Trajes 1 and 2 start at seven tenths of the rival's. */
+static inline int mech_r214_elite(long long rival);
+/* Every Traje comes down to a weaker rival, a little under what he will want: its own floor is for the strong ones (round 215). */
 static inline int mech_r214_start(int costume, long long rival) {
     int f = mech_r214_suit(costume).floor, p;
-    if (costume > 1 || rival <= 0 || rival >= mech_r214_power(MECH_R214_SEEN)) return f;
-    p = mech_r214_pos(rival / 10 * 7 + rival % 10 * 7 / 10);
+    if (rival <= 0) return f;
+    if (rival >= mech_r214_power(10000)) return f;
+    p = 70 * (100 + mech_r214_elite(rival)) / 100;
+    p = mech_r214_pos(rival / 100 * p + rival % 100 * p / 100);
     return p < f ? p : f;
 }
 /* 0 dreaming, 1 one finger, 2 half asleep, 3 bored, 4 playing, 5 interested, 6 entertained, 7 the Destroyer */
@@ -62,6 +68,7 @@ static inline int mech_r214_stage(int pos) { return pos < 3000 ? 0 : pos < 5000 
 static inline int mech_r214_health(int pos) {
     static const int h[12] = {130000, 185000, 260000, 360000, 450000, 520000, 600000, 800000, 1100000, 1650000, 5200000, 14006645};
     int i, r;
+    if (pos < 0) return 130000 + 18 * (pos < MECH_R214_LEAST ? MECH_R214_LEAST : pos);
     pos = mech_r214_clamp(pos, 0, MECH_R214_WHOLE);
     i = pos / 1000; r = pos % 1000;
     return i >= 11 ? h[11] : h[i] + (h[i + 1] - h[i]) / 1000 * r + (h[i + 1] - h[i]) % 1000 * r / 1000;
@@ -69,12 +76,15 @@ static inline int mech_r214_health(int pos) {
 
 /* What he wants: 80 % of the strongest rival, level with him when hurt, 120 % at the end; more with each other rival. */
 static inline int mech_r214_mult(int hp, int extra) {
-    return (hp > 65 ? 80 : hp > 35 ? 100 : 120) * (100 + mech_r214_clamp(extra, 0, 280)) / 100;
+    return (hp > 65 ? 80 : hp > 35 ? 100 : 120) * (100 + mech_r214_clamp(extra, -50, 280)) / 100;
 }
 static inline int mech_r214_extra(long long top, long long other) { return other <= 0 ? 0 : other >= top / 2 ? 20 : other >= top / 10 ? 10 : 2; }
 /* Measured: Ultra Instinct slips so much that he lost every fight at twice its power (a fixed Beerus at 3.3 times wins
    about half), so over 500B he takes them more seriously: three times as much at the top. */
-static inline int mech_r214_elite(long long rival) { return mech_r214_clamp((mech_r214_pos(rival) - 7000) / 14, 0, 200); }
+static inline int mech_r214_elite(long long rival) {
+    int p = mech_r214_pos(rival); /* and the other way: his blows are so good that at 80 % he won 21 of 21 under 50B, so there he wants half */
+    return p <= 6000 ? -50 : p < 7500 ? (p - 6000) * 85 / 1500 - 50 : mech_r214_clamp((p - 7000) / 14, 0, 200);
+}
 static inline long long mech_r214_mul_pct(long long p, int pct) { return p / 100 * pct + p % 100 * pct / 100; }
 
 typedef struct {

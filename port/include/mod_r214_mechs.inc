@@ -41,7 +41,7 @@ long long Port_R214Pow(const void *member) {
 /* bt_combat_table: another number, another table. 0 for everybody else. */
 int Port_R214Key(const void *member) {
     int c = ((const int *)member)[0], k = ((const int *)member)[1]; R214Mem *r;
-    if (r214_beerus(c)) return r214_on() && (r = r214_any(member)) && r->s.on ? 1 + r->s.pos / 25 : 0;
+    if (r214_beerus(c)) return r214_on() && (r = r214_any(member)) && r->s.on ? 1 + (r->s.pos - MECH_R214_LEAST) / 25 : 0;
     return k == 0 && r214_saga(c) && (r = r214_any(member)) && r->echo ? 1 : 0;
 }
 int Port_R214Echo(int chara, int costume) { return costume == 0 && r214_saga(chara) == 1 && r135_card(chara)->tier == 4 && r214_echo_on(); }

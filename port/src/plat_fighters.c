@@ -745,6 +745,7 @@ const char *Port_CharaName(int chara) {
     if(!Port_IsBeta25())switch(chara){ /* round 38: the Kaioken forms hold the dangerous steps now (the state has the low ones) */
     case 231:return "Goku Kaioken al Límite[4]";
     case 232:return "Goku Kaioken x20 al Límite[7]";
+    case 60:if(Port_Setting("beerus_percent",1))return "Bills (Poder Contenido)";break; /* round 215: the one of the percentages (mech_r214.h) */
     case 397:return "Goku Kaioken x20[7]"; /* round 49: per costume in Port_CharaNameCostume */
     case 455:return "Goku (U.18) Máximo Kaioken";
     case 557:return "Mestre Kuririn (U.9) Kaioken Trascendental";
@@ -1195,8 +1196,8 @@ long long Port_CharaPowerValue(int chara, int costume) {
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
     if (chara == 60 && !Port_IsBeta25() && costume >= 0 && costume < 8 && Port_Setting("beerus_percent", 1)) { /* round 214: from where to where */
-        static const char *const t[8] = {"0,001 - 100 % de 5T", "1B - 50B", "70B - 500B", "200B - 2.500B", "400B - 10.000B", "1.000B - 100.000B", "5.000B - 500.000B", "1 - 25 % de 5T"};
-        snprintf(out, cap, "%s", t[costume]);
+        static const char *const t[8] = {"5T", "50B", "500B", "2.500B", "10.000B", "100.000B", "500.000B", "1,25T"};
+        snprintf(out, cap, Port_Setting("mod_language", 1) == 1 ? "se adapta al rival, hasta %s" : "follows the rival, up to %s", t[costume]);
         return 1;
     }
     const int asked = costume; /* Round 134 */
