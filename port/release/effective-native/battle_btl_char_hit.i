@@ -688,9 +688,16 @@ void BtlHit_ApplyGuard(HitChr *atk, HitChr *def, u32 result) {
     case 5:
         BtlChar_SetFxBit(def, 0x20);
         BtlChar_SetFlag(def, 0x6D);
-        ({ __auto_type __r2l1 = (BtlAtk_GetGuardKiCost(atk)); __auto_type __r2l2 = (def); BtlMember_SpendKi(__r2l2, __r2l1, 0); });
+        {
+            extern void GuardPaid17(void*,int,int,int);
+            unsigned char *g17=(unsigned char*)BtlMember_GetActiveGauge(def);
+            int old17=g17?*(int*)(g17+12):-1;
+            int held17=BtlChar_TestFlag(def,0xBE);
+            int debit17=BtlAtk_GetGuardKiCost(atk), spark17=BtlChar_TestFlag(def,6); BtlMember_SpendKi(def,debit17,0);
         if (BtlMember_IsKiEmpty(def)) {
             BtlChar_SetHeldFlag(def, 0xBE);
+            if(debit17>0&&!spark17)GuardPaid17(def,old17,g17?*(int*)(g17+12):-1,held17);
+            }
         }
         scale = 0x800000p-24f;
         break;
@@ -1754,9 +1761,16 @@ int Port_NativeTip(int obj,Vec4 *tip,Vec4 *start,int fire){return 0;}
             BtlChar_SetFlag(b, 0x94);
             b->react.turnYaw = BtlUtil_WrapAngle(BtlChar_GetPos(a)->yaw + 0xc90fdap-22f);
             b->react.turnPitch = 0;
-            BtlMember_SpendKi(b, 20000, 0);
+            {
+            extern void GuardPaid17(void*,int,int,int);
+            unsigned char *g17=(unsigned char*)BtlMember_GetActiveGauge(b);
+            int old17=g17?*(int*)(g17+12):-1;
+            int held17=BtlChar_TestFlag(b,0xBE);
+            int debit17=20000, spark17=BtlChar_TestFlag(b,6); BtlMember_SpendKi(b,debit17,0);
             if (BtlMember_IsKiEmpty(b)) {
                 BtlChar_SetHeldFlag(b, 0xBE);
+            if(debit17>0&&!spark17)GuardPaid17(b,old17,g17?*(int*)(g17+12):-1,held17);
+            }
             }
             continue;
         }

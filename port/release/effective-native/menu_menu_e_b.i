@@ -6495,7 +6495,7 @@ static int ms_run(MsPick *tourOutput,int tourSize){
    else if(repeat&(0x00000020|0x00020000))delta=1;
    else if(repeat&(0x00000010|0x00080000))delta=-3;
    else if(repeat&(0x00000040|0x00040000))delta=3;
-   if(delta){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+   if(delta){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);if(!(v.forms[v.form_cursor]==425&&c==6&&v.costume==6&&(prev==423||Port_Beta8SelectFormOwner(prev)==423)&&Port_Beta8CostumeSelectable(425,0))){ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);}v.costume=c;}
    if(!(v.saga==SG_AF&&v.roster[v.cursor]==17)&&(pressed&(0x00000100|0x00000200))){
     int root=v.forms[v.form_cursor],c=ms_next_costume(root,v.costume,pressed&0x00000200?1:-1);if(c>=0&&Port_ModSelectCostumeOk(root,c)){v.costume=c;ms_refresh_forms(&v,root,c,root);}
    }
@@ -6832,10 +6832,10 @@ int Port_RosterBrowse(int kind,MsPick*out,int count,int dp){
    if(!n){status=2;Snd_PlaySe(1,7);goto rb_draw;}
    v.cursor=pool[Rand_Range(n)];v.costume=sg_outfit(&v,v.roster[v.cursor]);goto rb_accept;
   }
-  if(delta){if(v.phase==2){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count); c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}else{v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;}Snd_PlaySe(1,0);}
+  if(delta){if(v.phase==2){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count); c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);if(!(v.forms[v.form_cursor]==425&&c==6&&v.costume==6&&(prev==423||Port_Beta8SelectFormOwner(prev)==423)&&Port_Beta8CostumeSelectable(425,0))){ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);}v.costume=c;}else{v.cursor=MS_Move(v.cursor,delta,v.roster_count);v.costume=0;}Snd_PlaySe(1,0);}
   if(v.phase==1&&(pressed&(0x00000400|0x00000800))){v.cursor=MS_Move(v.cursor,pressed&0x00000800?35:-35,v.roster_count);Snd_PlaySe(1,0);}
   if(v.phase==1&&cmd>=2000&&cmd<2000+v.roster_count){v.cursor=cmd-2000;v.costume=0;}
-  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count&&cmd-3000!=v.form_cursor){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=cmd-3000; c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+  if(v.phase==2&&cmd>=3000&&cmd<3000+v.form_count&&cmd-3000!=v.form_cursor){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=cmd-3000; c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);if(!(v.forms[v.form_cursor]==425&&c==6&&v.costume==6&&(prev==423||Port_Beta8SelectFormOwner(prev)==423)&&Port_Beta8CostumeSelectable(425,0))){ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);}v.costume=c;}
   cid=ms_view_chara(&v);if(v.phase==1&&v.saga==SG_AF&&cid==17)v.costume=4;
   if(!(v.saga==SG_AF&&v.roster[v.cursor]==17)&&(pressed&(0x00000100|0x00000200))){v.costume=sg_costume(&v,cid,pressed&0x00000200?1:-1);cid=ms_view_chara(&v);Snd_PlaySe(1,0);if(v.phase==2)ms_refresh_forms(&v,cid,v.costume,cid);}
   if(pressed&0x00001000){Snd_PlaySe(1,2);if(v.phase==2){v.phase=1;v.form_count=0;}else if(v.slot>0){v.slot--;v.total=count;}else done=1;}

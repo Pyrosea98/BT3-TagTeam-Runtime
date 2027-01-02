@@ -449,6 +449,16 @@ void BtlMember_LoadParams(BtlMemberChr *chr, s32 member, s32 init, f32 healthPct
         g->healthMax = gBtlChars->paramTbl[m->chara].healthMax;
 
         {extern int Port_BattleScaleHealth(int,int,int);g->healthMax=Port_BattleScaleHealth(m->chara,m->costume,g->healthMax);}
+        /* Local Real battles only. Read Mega's existing base HP before ability modifiers. */
+        if (m->chara == 60 && (m->costume == 1 || m->costume == 2) &&
+            Battle_GetMode() == 0 && Port_BattleScaleMode() == 3) {
+            extern int Port_CostumeHealthMax(int,int,int), Port_IsBeta25(void);
+            extern int Port_StoryActive(void), Port_ScenarioActive(void);
+            extern int Port_NetActive(void), BattleReplay_IsActive(void);
+            if (!Port_IsBeta25() && !Port_StoryActive() && !Port_ScenarioActive() &&
+                !Port_NetActive() && !BattleReplay_IsActive())
+                g->healthMax = Port_CostumeHealthMax(m->chara,m->costume,g->healthMax);
+        }
 
 
         if (BtlMember_HasAbilityOf(chr, member, 100)) {

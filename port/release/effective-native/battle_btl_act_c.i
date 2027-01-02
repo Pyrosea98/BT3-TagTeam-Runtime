@@ -635,6 +635,10 @@ static int Port_GuardBreakRevert(Chr *chr) {
     s32 target = BtlParam_GetSlotId(chr, 3);
     s32 current = *(s32 * __ptr32 __uptr )BtlMember_GetActive(chr);
     s32 family, tier, df, dt;
+    extern int UiGuardChoice17(int,int);
+    int guardSlot=3, choice=UiGuardChoice17(chr->player,current);
+    if(choice==-1)return 0;
+    if(choice>=0){guardSlot=choice/1024;target=choice%1024;}
 
     if (target < 0 || target == 0xFF) {
         return 0;
@@ -644,14 +648,43 @@ static int Port_GuardBreakRevert(Chr *chr) {
     if (family == 0 || df != family || tier < 0 || dt < 0 || dt >= tier) {
         return 0;
     }
-    if (!BtlAct_QueueTransform(chr, 3)) {
+    if (!BtlAct_QueueTransform(chr, guardSlot)) {
         return 0;
     }
     ({ __auto_type __r2l18 = (BtlAct_GetQueued(chr)); __auto_type __r2l19 = (chr); BtlAct_Request(__r2l19, __r2l18); });
     return 1;
 }
 
+/* A guard debit, EA entry and its recovery must belong to the same active member. */
+typedef struct {void *member; int form,stage; unsigned frame;} Guard17;
+static Guard17 broken17[12];
+void GuardPaid17(void *actor,int before,int after,int held){
+ Chr *c=actor;int i=c->player;
+ if((unsigned)i>=12 || held)return;
+ void *m=c?BtlMember_GetActive(c):0;
+ Guard17 *r=broken17+i;
+ r->stage=0;
+ if(!m||before<0||after!=0||!BtlChar_TestFlag(c,0xBE))return;
+ r->member=m;r->form=*(int*)m;r->stage=1;r->frame=BtlChar_FrameMod(0x7fffffff);
+}
+void GuardExpire17(int i){
+ if((unsigned)i<12&&broken17[i].stage==1)broken17[i].stage=0;
+}
+static int GuardRecover17(Chr *c,int phase){
+ if((unsigned)c->player>=12)return 0;
+ Guard17 *r=broken17+c->player;
+ if(!r->stage)return 0;
+ void *m=BtlMember_GetActive(c);
+ unsigned now=BtlChar_FrameMod(0x7fffffff);
+ int held=BtlChar_TestFlag(c,0xBE);
+ if(!m||r->member!=m||*(int*)m!=r->form||now<r->frame||phase==3){r->stage=0;return 0;}
+ if(phase==0)r->stage=(r->stage==1&&held)?2:0;
+ else if(phase==1&&r->stage==2)r->stage=3;
+ else if(phase==2&&!held){int ok=r->stage==3;r->stage=0;return ok;}
+ return 0;
+}
 s32 BtlAct_ActionEA(Chr *chr, s32 phase) {
+    int recovered17=GuardRecover17(chr,phase);
     if (phase == 0) {
         BtlAnim_Play(chr, 0xD4, 0x999999p-26f);
     }
@@ -664,7 +697,7 @@ s32 BtlAct_ActionEA(Chr *chr, s32 phase) {
     if (phase == 2) {
         if (!BtlChar_TestFlag(chr, 0xBE)) {
 
-            if (Port_GuardBreakRevert(chr)) {
+            if (recovered17 && Port_GuardBreakRevert(chr)) {
                 return 0;
             }
 

@@ -10,3 +10,5 @@ Se conservan las atribuciones anteriores y los avisos de terceros de la distribu
 
 
 La corrección del destino de transformación del Maestro Roshi en su segundo traje adapta R203 de Jose Luis (@Nigh061tmare), propuesta 2, cambio 44a063b6. Se mantienen las atribuciones de origen.
+
+Gracias a VeniJunior por la propuesta de guardia y a Jose Luis (@Nigh061tmare) por la referencia R202 para la CPU y los valores de vida de Bills.

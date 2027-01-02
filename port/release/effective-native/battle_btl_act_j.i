@@ -1185,6 +1185,9 @@ void __cdecl __mingw_str_free(void *ptr);
 # 1582 "/usr/x86_64-w64-mingw32/include/stdio.h" 2 3
 # 19 "/tmp/bt3-af-1213-gt/src/battle/btl_act_j.c" 2
 extern int Port_IsBeta25(void);
+/* UI branch only. 401/236 retains its own move set, no added evasion. */
+
+
 
 
 
@@ -5897,16 +5900,6 @@ static int ct_deficit(int ownMax,int preset){
 }
 
 
-static int ct_has_stronger_branch(int current,int costume,long long power){
- int id,family,tier,f,t;ct_tier(current,&family,&tier);
- if(family<=0)return 0;
- for(id=0;id<1024;id++){
-  ct_tier(id,&f,&t);
-  if(id!=current&&f==family&&t>0&&Port_CharaPowerValue(id,costume)>power)return 1;
- }
- return 0;
-}
-
 static int ct_can_reach_power(BtlActJChr *c,long long threat){
  int k;BtlActJMember *m=BtlMember_GetActive(c);
  if(!m||threat<=0)return 0;
@@ -6000,52 +5993,6 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
 
 
 
- if(!wasExhausted&&s->age>=s->nextTransform&&Port_Setting("cpu_stamina_care",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)){
-  int st=Port_FormStaminaOf(who),lim=(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))?10000:25000;
-  if(lim==25000)lim=(sCtB[who].plan==3||sCtB[who].eHpPct<=25)?15000:35000;
-  action=BtlAct_GetCurrent(c);
-  if(st>=0&&st<lim&&(action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)){
-   for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
-   if(k==5){extern int Port_IsFormExhausted(int);int pick=-1,pickDest=-1;long long pickPow=-1,curPow=Port_CharaPowerValue(current,m->costume);
-    for(k=0;k<4;k++){
-     int dest=BtlParam_GetSlotId(c,k),df,dt;long long pw;
-     dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
-     if(dest<0||dest>=1024||dest==255||dest==current)continue;
-     if(!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest))continue;
-     if(!BtlAct_CanTransform(c,k,0,1))continue;
-     ct_tier(dest,&df,&dt);
-     if(family>0&&tier>=1&&df==family&&dt==tier-1){pick=k;pickDest=dest;break;}
-     pw=Port_CharaPowerValue(dest,m->costume);
-     if(pw>0&&curPow>0&&pw<curPow&&pw>pickPow){pickPow=pw;pick=k;pickDest=dest;}
-    }
-    if(pick>=0){
-     sCpuChain[who]=-1;
-     fprintf((__acrt_iob_func(2)),"bt3: cpu stamina: actor%d requests lower tier (stamina %d) slot%d %d->%d\n",who,st,pick,current,pickDest);
-     return pick;
-    }
-   }
-  }
- }
-
- if(!wasExhausted&&family>0&&tier>=1&&s->age>=s->nextTransform&&Port_Setting("cpu_transform_windows",1)&&Port_Setting("form_exhaustion_enabled",1)&&Port_FormDrainActive(who)
-    &&!(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1))&&threatPow>0&&threatPow<=ownPow/5&&!swarmed&&!battered){
-  action=BtlAct_GetCurrent(c);
-  if((action==0||action==7||action==10||action==11||action==12||action==13||action==15)&&!BtlChar_IsFrozen(c)&&!ChrCam_IsCutActive(c)&&!ct_read(c,0xd98)&&!ct_read(c,0xdac)&&!ct_read(c,0xdb8)){
-   for(k=0;k<5;k++)if(ct_read(c,queues[k])!=-1)break;
-   if(k==5)for(k=0;k<4;k++){int dest=BtlParam_GetSlotId(c,k),df,dt;
-    dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,dest);
-    if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
-    if(df!=family||dt!=tier-1||!Port_IsFormAllowed(current,m->costume,dest)||Port_IsFormExhausted(dest)||!BtlAct_CanTransform(c,k,0,1))continue;
-
-    if(Port_CharaPowerValue(dest,m->costume)<ctAddPower(threatPow,threatPow/2))continue;
-    sCpuChain[who]=-2;
-    fprintf((__acrt_iob_func(2)),"bt3: cpu power save: actor%d requests lower tier (%lld vs %lld) slot%d %d->%d\n",who,ownPow,threatPow,k,current,dest);
-    return k;
-   }
-  }
- }
-
-
  if(!PU_AtLeastPercent(threatPow,ownPow,85)&&!swarmed&&!battered&&!wasExhausted)return -1;
 
  jump=PU_AtLeastPercent(maxEnemyPow,ownPow,150)||(swarmed&&ownHpPct<=50)||(hpDropPct5s>=30)||(outnumbered&&PU_AtLeastPercent(sumEnemyPow,ownPow,200)&&ownHpPct<=70);
@@ -6099,25 +6046,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
 
  if(s->target!=target){s->target=target;s->triedSlot=0;s->lastBaseSlot=0;s->reverts=0;s->formAge=0;s->formChara=current;}
  if(s->formChara!=current){s->formChara=current;s->formAge=0;}else if(s->formAge<1000000)s->formAge++;
- if(family>0&&tier==1&&!wasExhausted){
-
-  int spent=72;
-  if(enemyHp-ownHp>=ownHpMax/3)spent=24;
-  if(s->formAge>=spent&&s->reverts<1&&ct_has_stronger_branch(current,m->costume,ownPow)){
-   for(k=0;k<4;k++){
-    int dest=BtlParam_GetSlotId(c,k),df,dt;
-    dest=Port_Beta8FormSlotTargetForCostume(current,BtlMember_GetActive(c)->costume,k,dest);
-    if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
-    if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
-  if(Port_IsFormExhausted(dest))continue;
-    if(df!=family||dt!=0)continue;
-    if(!BtlAct_CanTransform(c,k,0,1))continue;
-    s->triedSlot|=1u<<(s->lastBaseSlot&3);s->reverts++;s->formAge=0;sCpuChain[who]=0;
-    fprintf((__acrt_iob_func(2)),"bt3: cpu transform: actor%d vuelve a base (salida%d no alcanzo, %lld vs %lld), slot%d base%d\n",who,s->lastBaseSlot,ownPow,enemyPow,k,dest);
-    return k;
-   }
-  }
- }
+ /* Nigh061tmare R202: a stronger relative alone is not a reason to revert. */
  for(k=0;k<4;k++){
   int dest=BtlParam_GetSlotId(c,k),cost=BtlParam_GetSlotCost(c,k),df,dt,inFamily;
   long long pw;
@@ -6125,12 +6054,6 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   if(dest<0||dest>=1024||dest==255||dest==current)continue;ct_tier(dest,&df,&dt);
   if(!Port_IsFormAllowed(current,BtlMember_GetActive(c)->costume,dest))continue;
   if(Port_IsFormExhausted(dest))continue;
-  if(!Port_Setting("form_exhaustion_enabled",1) && Port_Setting("cpu_bt4_tactics",1) && sBt4FatigueTicks[who]>=1200 && tier>=2 &&
-     family && family==df && dt==tier-1 && !(ct_broly_kind(current)==2&&Port_Setting("cpu_skill_smart",1)) && BtlAct_CanTransform(c,k,1,1)){
-   sBt4FatigueTicks[who]=0;
-   fprintf((__acrt_iob_func(2)), "bt3: cpu bt4: actor%d tired, one form down\n", who);
-   return k;
-  }
   if(BtlParam_GetSlotA0(c,k)==1)continue;
   if(family&&family==df&&dt<=tier)continue;
   inFamily=(family&&family==df&&dt>tier);
@@ -6432,7 +6355,6 @@ static void ct_char_ai(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
   long long mp=Port_ActorEffectivePower(i),ep=(s->tgt>=0&&s->tgt<12)?Port_ActorEffectivePower(s->tgt):0;
   if(s->hpPct<45||(mp>0&&ep/3>=mp)){s->charCd=now+(ct_transform_to(c,i,496)?300:60);return;}
  }
- if(cid==496&&ct_due(s->charCd)&&ct_free(c,i)&&(s->hpPct<15||ki<15000)){s->charCd=now+(ct_transform_to(c,i,495)?300:60);return;}
  if(cid==605&&ct_due(s->charCd)&&ct_free(c,i)&&(s->hpPct<50||(ct_md(i)&&(s->hpPct<85||sCpuTactics[i].age>=300)))){s->charCd=now+(ct_transform_to(c,i,606)?300:60);return;}
 }
 
@@ -9649,7 +9571,7 @@ void Port_FormExhaustionTick(void) {
         int kiThreshold = (is_experienced_ssj1 || is_experienced_ssj2 || is_full_control) ? 1000 : 1500;
         int catastrophic = (bigHit >= bigHitThreshold || sRecentShock[i] >= 60);
         if (sExhaustionRollCooldown[i] > 0) sExhaustionRollCooldown[i]--;
-        int unstable = (!is_biological_form && (ki < kiThreshold || sFormStamina[i] < staminaThreshold || catastrophic));
+        int unstable = 0; /* Drain and technique costs remain. Only guard recovery can request a downgrade. */
         if (unstable && sExhaustionRollCooldown[i] == 0 && !sExhaustionCollapsedInThisKnockdown[i] && sExhaustionPendingSlot[i] == 0 && !BtlChar_IsFrozen(chr) && !ChrCam_IsCutActive(chr) && !Port_ClashActorBusy(i)) {
             if (is_full_control && hpPct >= 55 && sFormStamina[i] > 15000 && bigHit < 45) {
                 sBigHitTrigger[i] = 0;
@@ -10568,6 +10490,25 @@ int UiActor17(void*obj){int a=hitEchoActor(obj);if(a>=0)return a;
  return -1;
 }
 int UiPose17(void *obj){return UiEcho17(UiActor17(obj));}
+/* Guard break validates the same resolved slot that QueueTransform uses. */
+/* -2 native, -1 no permitted exit, otherwise slot*1024+resolved id. */
+int UiGuardChoice17(int i,int current){
+
+ if((unsigned)i>=12)return -1;
+ BtlActJChr*c=BtlChar_Get(i);
+ BtlActJMember*m=c?BtlMember_GetActive(c):0;
+ if(!m||m->chara!=current)return -1;
+ int family,tier;
+ Port_CpuFormTier(current,&family,&tier);
+ for(int k=3;k>=0;--k){
+  int dest=Port_Beta8FormSlotTargetForCostume(current,m->costume,k,BtlParam_GetSlotId(c,k)),df,dt;
+  if(dest<0||dest>=1024||dest==255||dest==current)continue;
+  if(!Port_IsFormAllowed(current,m->costume,dest)||BtlParam_GetSlotCost(c,k)!=0)continue;
+  Port_CpuFormTier(dest,&df,&dt);
+  if(family&&df==family&&dt>=0&&dt<tier)return k*1024+dest;
+ }
+ return -1;
+}
 static int uiSlot17(int id){
  if(Port_IsBeta25())return id==83||id==212||id==178?id:-1;
  return id==422?83:id==377?212:(id==343||id==601)?178:-1;
@@ -11145,7 +11086,7 @@ static void prepare17(int i,BtlActJChr*c,int role){
  float phase=sweep17[i]+(sweep?.34f:-.2f);
  sweep17[i]=phase<0?0:phase>1?1:phase;
 }
-static unsigned char signPaid[12];
+
 void UiTick17(int i){
  BtlActJChr*c=BtlChar_Get(i);
  if(!c){uiModel17[i]=0;UiClear17(i);return;}
@@ -11155,7 +11096,7 @@ void UiTick17(int i){
  if(!BtlChar_FrameMod(0x7fffffff)||uiForm[i]!=id){
   pass52[i].dir=0;wave56[i].owner=0;
   retreat33[i]=0;clip31[i]=age31[i]=0;longSweep17[i]=0;air21[i]=(Air21){0};reset18(i);reachLeg17[i]=0;cue17[i]=hold17[i]=0;waist17[i]=high17[i]=brace17[i]=sweep17[i]=0;lane17[i]=(Lane17){0};lift17[i]=0;meleeTick17[i]=~0u;travel17[i].n=0;style17[i]=0;__builtin_memset(cycle17[i],0,sizeof cycle17[i]);neck17[i]=back17[i]=duck17[i]=0;
-  calm17[i]=bend17[i]=hips17[i]=lag17[i]=0;uiAge[i]=0;uiPause[i]=0;signPaid[i]=0;uiForm[i]=id;uiState[i]=(UiState){0};uiPending[i]=uiDir[i]=0;
+  calm17[i]=bend17[i]=hips17[i]=lag17[i]=0;uiAge[i]=0;uiPause[i]=0;uiForm[i]=id;uiState[i]=(UiState){0};uiPending[i]=uiDir[i]=0;
   __builtin_memset(uiTrack[i],0,sizeof uiTrack[i]);
   if(BtlChar_FrameMod(0x7fffffff))uiLog17(i,-1,-1,0,0,0);
  }
@@ -11170,45 +11111,8 @@ void UiTick17(int i){
   uiModel17[i]=BtlChar_GetObj(c);advance17(i);move52(i);prepare17(i,c,role);
   uiFlow17(i);
  }else{pass52[i].dir=0;wave56[i].owner=0;calm17[i]=bend17[i]=hips17[i]=lag17[i]=0;}
- if(role!=83&&role!=212)return;
- if(Port_NetActive()||BattleReplay_IsActive())return;
- BtlActJGauge*g=BtlMember_GetActiveGauge(c);
- if(!g||g->health<=0)return;
- if(BtlAct_GetCurrent(c)>=0xEC&&BtlAct_GetCurrent(c)<=0xF2)return;
- /* A full-cost Sign special can leave zero Ki until manual charging.
-    Track that payment per actor until Ki returns. No refund or dodge
-    at zero, and never cancel an exhaustion event from a real dodge. */
- if(id!=422 || ct_read(g,12)!=0 || uiPending[i] || BtlChar_TestFlag(c,0xBE) || BtlSeq_GetState()!=3)
-  signPaid[i]=0;
- if(!BtlChar_TestFlag(c,0xBE)&&ct_read(g,12)<=0&&BtlSeq_GetState()==3){
-  if(id==422 && !uiPending[i] && !signPaid[i] && ct_read(g,12)==0){
-   int action=BtlAct_GetCurrent(c);
-   for(int slot=2;slot<=4;slot++){
-    if(action==BtlAct_GetTechniqueAction(c,slot) &&
-       BtlSuper_GetKiCost(c,slot)==ct_read(g,16)){
-     signPaid[i]=1;
-     break;
-    }
-   }
-  }
-  if(!signPaid[i])uiPending[i]=1;
- }
- if(!uiPending[i]||!BtlChar_IsFree(c)||BtlChar_IsFrozen(c)||ChrCam_IsCutActive(c)||Port_ClashActorBusy(i))return;
- extern int Port_FormPresentationOwner(void);
- if(Port_FormPresentationOwner()>=0)return;
- uiPending[i]=0;
- for(int j=0;j<4;j++){
-  int dest=Port_Beta8FormSlotTargetForCostume(id,m->costume,j,BtlParam_GetSlotId(c,j));
-  uiLog17(i,-1,4,j,dest,0);
-  if(dest==(Port_IsBeta25()?3:418)){
-   sExhaustionPendingSlot[i]=j+1;
-   sExhaustionPendingChara[i]=id;
-   if(tryCollapse17(c,i,id,j,1))return;
-   sExhaustionPendingSlot[i]=0;sExhaustionPendingChara[i]=-1;
-   sExhaustionPendingRefusals[i]=0;
-  }
- }
- BtlChar_SetHeldFlag(c,0xBE);BtlAct_Request(c,0xEA);
+ if(!BtlChar_TestFlag(c,0xBE)){extern void GuardExpire17(int);GuardExpire17(i);}
+ /* Only the native guard break action EA may request automatic reversion. */
 }
 int UiVector17(int i,int a,int type,int key,float vx,float vz){
  if(tsCast&&a==tsOwner&&i!=a&&(unsigned)i<4&&type>0&&type<=2&&key>=2&&key<=4&&Port_IsEnemy(a,i))TimeSpecialEnd(i);
@@ -11220,6 +11124,8 @@ int UiVector17(int i,int a,int type,int key,float vx,float vz){
  int slot=uiSlot17(id);
  BtlActJGauge*g=BtlMember_GetActiveGauge(c);
  if(!g||g->health<=0)return 0;
+ /* Check before COVERED can reuse the previous dodge. */
+ if((slot==83||slot==212)&&(ct_read(g,12)<=0||BtlChar_TestFlag(c,0xBE)))return 0;
  unsigned frame=BtlChar_FrameMod(0x7fffffff);
  int burst=type==0&&a<BtlChar_GetCount()&&burst17(BtlChar_Get(a),key);
  if(burst&&key!=46)key=126;
@@ -11268,7 +11174,7 @@ int UiVector17(int i,int a,int type,int key,float vx,float vz){
   if(type!=0||burst||key==85||key==86||key==181)air21[i].avoidKind=0;
   *ki-=r.cost;
   if(r.cost)uiPause[i]=frame+60;
-  if(r.fatigue)uiPending[i]=1;
+  /* An exhausted dodge still pays the remaining Ki. */
   uiDir[i]^=1;side17[i]=0;
   strikeX17[i]=strikeZ17[i]=0;
   if(a<BtlChar_GetCount()){
@@ -11348,7 +11254,9 @@ int UiVector17(int i,int a,int type,int key,float vx,float vz){
 int Ui17(int i,int a,int type,int key){return UiVector17(i,a,type,key,0,0);}
 int UiReady17(int i){
  return (unsigned)i<12&&uiModel17[i]&&(!travel17[i].n||meleeTick17[i]==BtlChar_FrameMod(0x7fffffff))&&uiSlot17(uiForm[i])>=0&&
- !uiPending[i]&&BtlMember_GetActive(BtlChar_Get(i))->chara==uiForm[i];
+ !uiPending[i]&&BtlMember_GetActive(BtlChar_Get(i))->chara==uiForm[i]&&
+ (uiSlot17(uiForm[i])==178||(BtlMember_GetActiveGauge(BtlChar_Get(i))&&
+ ct_read(BtlMember_GetActiveGauge(BtlChar_Get(i)),12)>0&&!BtlChar_TestFlag(BtlChar_Get(i),0xBE)));
 }
 
 
