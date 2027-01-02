@@ -706,7 +706,11 @@ Guía para quien lo integre: `docs/port/rounds_178_184.md`.
 - **213, correcciones del autor:** de las nightly del 1 de enero (correcciones 1 a 3, de Pyrosea98): los dos especiales de Broly de Super, Traje 2, salen aunque el desgaste se haya comido uno o dos puntos de la barra llena, y el Ultra Ego de Vegeta (Super) conserva su Traje 7 al elegirlo desde la selección. No se ha tomado su cambio de bajada de forma por fatiga: el desgaste de esta versión se queda como estaba.
 - **214, Bills por porcentajes:** el Bills clásico (60) pelea con una parte de su poder que sigue al rival más fuerte: 80 % de él, lo iguala al bajar del
   65 % de vida y lo pasa un 20 % al bajar del 35 %; contra los de más de 500B aprieta más, hasta el triple con los Ultra Instinto. Traje 1 de 0,001 % (50B) a 100 % (5T); los ocho trajes bajan hasta donde haga falta (mínimo 500 unidades) y ante los
-  de menos de 50B se contienen más (40, 50 y 60 % del rival), para que la pelea sea pareja. Se llama «Bills (Poder Contenido)» (ronda 215). Todos notan solo el poder que usa en ese momento. Trajes 2 (1B) y 8 (1T) en los dos Bills; el de Super (429) es fijo.
+  de menos de 50B se contienen más (40, 50 y 60 % del rival), para que la pelea sea pareja. Se llama «Bills (Poder Contenido)» (ronda 215).
+  Ronda 216: **estados de ánimo**. Contento («¡ESTO SE PONE INTERESANTE!»): una buena racha de golpes o una forma más
+  fuerte del rival; diez segundos subiendo la mitad más rápido, sin pasar de su meta. Aburrido («QUÉ ABURRIMIENTO...»):
+  quince segundos sin un golpe; pierde media placa como mucho, y el primer golpe lo espabila. El ojo y el collar tienen
+  una animación propia en cada uno de los ocho niveles; el de 0,001-0,01 % pasa a llamarse «Desganado». Todos notan solo el poder que usa en ese momento. Trajes 2 (1B) y 8 (1T) en los dos Bills; el de Super (429) es fijo.
   Barra propia: collar de cinco placas y ojo de gato. Ajuste `beerus_percent`.
 - **214, eco del Dios:** Goku y Vegeta (Sagas Super), Traje 1: tras 15 s (Goku) o 10 s (Vegeta) en Super Saiyajin Dios, o al agotarse esa forma, el cuerpo
   se queda con su poder: base 110MM, SSJ 5,5B, SSJ2 11B y SSJ3 de Goku 44B. Ajuste `god_echo`. Ideas de las dos mecánicas: el usuario y Neon.

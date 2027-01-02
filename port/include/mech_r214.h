@@ -93,6 +93,9 @@ typedef struct {
     int neck;                           /* ticks he stays at a door (a new ten times) */
     int win, winPm;                     /* the startle: ticks left and life lost in them */
     int scares, peak;
+    int joy, joyRest, joyT, joyPm, joyN; /* round 216: a good fight: ticks left, until the next one, the blows of these three seconds */
+    int idle, bored, boredAt;            /* nobody hits him: ticks, and where he was when he got bored */
+    long long seen;                      /* the strongest rival's power a moment ago */
 } MechR214;
 
 static inline void mech_r214_reset(MechR214 *s) { MechR214 z = {0}; *s = z; }
@@ -113,6 +116,14 @@ static inline int mech_r214_up(MechR214 *s, int steps) { /* 1: he went through a
     s->pos = next; if (next > s->peak) s->peak = next;
     return 0;
 }
+#define MECH_R214_JOY 300       /* ten seconds climbing half again as fast, never over what he wants */
+#define MECH_R214_BORED 450     /* fifteen seconds without a blow */
+#define MECH_R214_BORED_DROP 500 /* half a plate */
+static inline void mech_r214_enjoy(MechR214 *s) {
+    s->idle = 0; s->bored = 0;
+    if (s->joyRest > 0) return;
+    s->joy = MECH_R214_JOY; s->joyRest = MECH_R214_JOY + 600; s->joyPm = 0; s->joyN = 0; s->joyT = 0;
+}
 /* a tick; rival <= 0: nobody in front. 1: through a door */
 static inline int mech_r214_tick(MechR214 *s, long long rival, int hp, int extra) {
     int gap, rate, k;
@@ -120,6 +131,17 @@ static inline int mech_r214_tick(MechR214 *s, long long rival, int hp, int extra
     if (s->win > 0 && --s->win == 0) s->winPm = 0;
     if (++s->poolT >= MECH_R214_HZ) s->poolT = 0;
     if (rival > 0) s->want = mech_r214_goal(s, rival, hp, extra);
+    if (s->joy > 0) s->joy--;
+    if (s->joyRest > 0) s->joyRest--;
+    if (s->joyT > 0 && --s->joyT == 0) { s->joyPm = 0; s->joyN = 0; }
+    if (rival > 0) { if (s->seen > 0 && rival / 3 * 2 >= s->seen) mech_r214_enjoy(s); s->seen = rival; } /* a stronger form */
+    if (rival > 0 && ++s->idle >= MECH_R214_BORED && !s->bored) { s->bored = 1; s->boredAt = s->pos; s->joy = 0; s->sub = 0; }
+    if (s->bored) { /* he lets go, a little */
+        int stop = mech_r214_clamp(s->boredAt - MECH_R214_BORED_DROP, MECH_R214_LEAST, MECH_R214_WHOLE);
+        s->pool = 0; s->sub += 60; k = s->sub / MECH_R214_HZ; s->sub %= MECH_R214_HZ;
+        s->pos -= k; if (s->pos < stop) s->pos = stop;
+        return 0;
+    }
     gap = s->want - s->pos;
     if (gap < 0) {
         int stop = s->peak - 1000;
@@ -131,6 +153,7 @@ static inline int mech_r214_tick(MechR214 *s, long long rival, int hp, int extra
     if (!gap) { s->pool = 0; s->sub = 0; return 0; }
     if (s->neck > 0) { s->neck--; return 0; }
     rate = gap >= 3000 ? 500 : gap >= 1300 ? 350 : gap >= 500 ? 180 : 80;
+    if (s->joy > 0) rate += rate / 2;
     if (s->pool > 0) { k = s->pool < 9 ? s->pool : 9; s->pool -= k; rate += k * MECH_R214_HZ; }
     s->sub += rate; k = s->sub / MECH_R214_HZ; s->sub %= MECH_R214_HZ;
     return mech_r214_up(s, k);
@@ -140,7 +163,9 @@ static inline int mech_r214_hit(MechR214 *s, int pm, int *door) {
     int gap = s->want - s->pos;
     *door = 0;
     if (!s->on || pm <= 0) return pm;
-    s->pool = mech_r214_clamp(s->pool + 80, 0, 250);
+    s->pool = mech_r214_clamp(s->pool + 80, 0, 250); s->idle = 0; s->bored = 0;
+    s->joyT = MECH_R214_WIN; s->joyPm += pm; s->joyN++;
+    if (s->joyN >= 4 && s->joyPm >= 90) mech_r214_enjoy(s); /* a good string of blows */
     if (gap < MECH_R214_GAP) { s->win = 0; s->winPm = 0; return pm; }
     if (s->win <= 0) { s->win = MECH_R214_WIN; s->winPm = 0; }
     if (s->winPm + pm > MECH_R214_WIN_PM) {

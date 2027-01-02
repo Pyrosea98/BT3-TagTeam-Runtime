@@ -9,6 +9,7 @@ static int bad;
 static int climb(int cos, long long riv, int hp, int gap, int pm, int max, int *lost, MechR214 *s) {
     int t, door; *lost = 0; mech_r214_begin(s, cos, riv);
     for (t = 1; t <= max * 30; t++) {
+        if (!gap) s->idle = 0; /* (round 216: a fight that goes on) */
         mech_r214_tick(s, riv, hp, 0);
         if (gap && t % gap == 0) *lost += mech_r214_hit(s, pm, &door);
         if (s->pos >= s->want) return t / 30;
@@ -29,18 +30,31 @@ int main(void) {
     /* even fights below: never over 120 % of the rival */
     for (i = 0; i < 6; i++) { static const long long r[6] = {150000000LL, 5000000000LL, 100000000000LL, 5500000000000LL, 44000000000000LL, 100000000000000LL};
         t = climb(0, r[i], 100, 0, 0, 90, &l, &s); p = mech_r214_power(s.pos); CK(t >= 0 && p <= r[i] / 100 * 81 && p >= r[i] / 100 * 38, "rival %d: %lld after %d s", i, p, t);
-        mech_r214_begin(&s, 0, r[i]); for (d = 0; d < 9000; d++) mech_r214_tick(&s, r[i], 20, 0); p = mech_r214_power(s.pos); CK(p <= r[i] / 100 * 121 && p >= r[i] / 100 * 58, "last third, rival %d: %lld", i, p); }
+        mech_r214_begin(&s, 0, r[i]); for (d = 0; d < 9000; d++) { s.idle = 0; mech_r214_tick(&s, r[i], 20, 0); } p = mech_r214_power(s.pos); CK(p <= r[i] / 100 * 121 && p >= r[i] / 100 * 58, "last third, rival %d: %lld", i, p); }
     /* against the strongest: he gets there, and it costs */
     t = climb(0, 300000 * MB, 100, 20, 60, 90, &l, &s); CK(t >= 4 && t <= 20 && l >= 120 && l <= 700, "Ultra Instinct under fire: %d s, %d thousandths", t, l); printf("ui %d s %d pm pos %d\n", t, l, s.pos);
-    t = climb(0, 300000 * MB, 100, 0, 0, 90, &l2, &s); CK(t >= 10 && t <= 40, "left alone: %d s", t); printf("alone %d s\n", t);
+    t = climb(0, 300000 * MB, 100, 300, 1, 90, &l2, &s); CK(t >= 10 && t <= 40, "hardly touched: %d s", t); printf("hardly touched %d s\n", t);
     /* the startle */
     mech_r214_begin(&s, 0, 300000 * MB); mech_r214_tick(&s, 300000 * MB, 100, 0); i = s.pos; l = mech_r214_hit(&s, 400, &d); CK(l == 120 && s.pos > i + 900, "startled: %d, %d", l, s.pos);
     CK(mech_r214_hit(&s, 400, &d) <= 40, "once");
     mech_r214_begin(&s, 0, 100 * MB); mech_r214_tick(&s, 100 * MB, 100, 0); CK(mech_r214_hit(&s, 400, &d) == 400, "no help against an equal");
     /* the rival falls: he comes down with him, one step of ten at most */
-    climb(0, 300000 * MB, 100, 0, 0, 90, &l, &s); i = s.pos; for (t = 0; t < 1800; t++) mech_r214_tick(&s, 100 * MB, 100, 0); CK(s.pos == i - 1000, "comes down one step of ten: %d -> %d", i, s.pos);
+    climb(0, 300000 * MB, 100, 0, 0, 90, &l, &s); i = s.pos; for (t = 0; t < 1800; t++) { s.idle = 0; mech_r214_tick(&s, 100 * MB, 100, 0); }
+    CK(s.pos == i - 1000, "comes down one step of ten: %d -> %d", i, s.pos);
     CK(mech_r214_extra(1000, 600) == 20 && mech_r214_extra(1000, 100) == 10 && mech_r214_extra(1000, 1) == 2 && mech_r214_extra(1000, 0) == 0 && mech_r214_mult(10, 500) == 456 && mech_r214_elite(100 * MB) == -33 && mech_r214_elite(1500LL) == -50 && mech_r214_elite(300000 * MB) == 198, "more rivals");
-    mech_r214_begin(&s, 0, 9000000000000000000LL); for (t = 0; t < 9000; t++) mech_r214_tick(&s, 9000000000000000000LL, 10, 80); CK(s.pos == 11000, "a rival over him: 100 %% (%d)", s.pos);
+    mech_r214_begin(&s, 0, 9000000000000000000LL); for (t = 0; t < 9000; t++) { s.idle = 0; mech_r214_tick(&s, 9000000000000000000LL, 10, 80); }
+    CK(s.pos == 11000, "a rival over him: 100 %% (%d)", s.pos);
+    /* round 216: his moods */
+    mech_r214_begin(&s, 0, 300000 * MB); mech_r214_tick(&s, 300000 * MB, 100, 0); CK(!s.joy && !s.bored, "the usual one");
+    for (i = 0; i < 4; i++) { mech_r214_hit(&s, 30, &d); mech_r214_tick(&s, 300000 * MB, 100, 0); } CK(s.joy > 0, "a good string of blows");
+    for (t = 0; t < 400; t++) { if (t % 60 == 0) mech_r214_hit(&s, 1, &d); mech_r214_tick(&s, 300000 * MB, 100, 0); } CK(!s.joy && s.joyRest > 0, "it passes");
+    climb(0, 5 * MB, 100, 0, 0, 90, &l, &s); s.idle = 0; s.bored = 0; s.joy = s.joyRest = 0; mech_r214_tick(&s, 11 * MB, 100, 0); CK(s.joy > 0, "a stronger form in front of him");
+    climb(0, 100 * MB, 100, 0, 0, 90, &l, &s); i = s.pos; s.idle = 0; s.bored = 0; for (t = 0; t < 449; t++) mech_r214_tick(&s, 100 * MB, 100, 0);
+    CK(!s.bored && s.pos == i, "fourteen seconds");
+    for (t = 0; t < 900; t++) mech_r214_tick(&s, 100 * MB, 100, 0);
+    CK(s.bored && s.pos == i - 500, "bored, half a plate: %d -> %d", i, s.pos);
+    mech_r214_hit(&s, 10, &d); for (t = 0; t < 300; t++) mech_r214_tick(&s, 100 * MB, 100, 0);
+    CK(!s.bored && s.pos == s.want, "a blow wakes him up");
     CK(mech_r214_echo_power(0, 3) == 44 * MB && mech_r214_echo_power(1, 3) == 0 && mech_r214_echo_power(1, 2) == 11 * MB && mech_r214_echo_power(0, 4) == 0 && mech_r214_echo_ticks(1) == 300, "the echo");
     printf(bad ? "%d FAIL\n" : "r214 ok\n", bad); return bad != 0;
 }
