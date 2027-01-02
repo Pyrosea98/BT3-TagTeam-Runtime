@@ -714,6 +714,8 @@ Guía para quien lo integre: `docs/port/rounds_178_184.md`.
   Barra propia: collar de cinco placas y ojo de gato. Ajuste `beerus_percent`.
 - **214, eco del Dios:** Goku y Vegeta (Sagas Super), Traje 1: tras 15 s (Goku) o 10 s (Vegeta) en Super Saiyajin Dios, o al agotarse esa forma, el cuerpo
   se queda con su poder: base 110MM, SSJ 5,5B, SSJ2 11B y SSJ3 de Goku 44B. Ajuste `god_echo`. Ideas de las dos mecánicas: el usuario y Neon.
+- **217, Bills en la parrilla:** el Bills clásico era un premio de Deseos y no salía hasta ganarlo. Ahora «Bills (Poder Contenido)»
+  está abierto desde el principio, justo antes del de Super, y su deseo sale como ya cumplido.
 - **200, remate cinematográfico:** si una técnica derriba al último rival, el ganador se queda solo en pantalla en la pose del golpe y la cámara se le acerca a la cara; después sigue la escena de victoria de siempre. Vale para el jugador y para la CPU, en combates locales. Cuatro encuadres, uno propio para los duelos famosos (`dramatic_finish`). Idea y encuadre de Pyrosea98; sus cinco duelos con guion propio no están.
 - **199, parrilla por sagas:** al entrar se elige saga (16, más New Hope) y solo salen sus personajes (`saga_menu`). L3 y L2 convierten a un rival en muñeco de práctica. Super Buu (Multiverse) pasa al final de los de su saga. Los mandos se asignan por su nombre, también en los torneos. De Pyrosea98.
 - **198, vista del combate:** auras y temblor según el poder (`power_aura_fx`), cámara que no atraviesa paredes (`camera_clear_walls`) y cráteres que se pueden quitar (`match_craters`). De Pyrosea98.

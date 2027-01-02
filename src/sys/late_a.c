@@ -240,6 +240,7 @@ static int Wish_CharBit(int id){
 }
 int Port_WishCharaOpen(int id){
     int bit=Wish_CharBit(id);
+    if(id==60)return 1; /* round 217: Beerus (Restrained Power) is on the grid from the start, beside the one of Super */
     return bit<0 || !gSaveData || !getenv("BT3_ESENCIA_INTERFACE") || (SAVE_CHARA_WORD(gSaveData,bit)&SAVE_CHARA_MASK(bit))!=0;
 }
 int Port_WishStageOpen(int id){
@@ -279,6 +280,7 @@ int Port_WishCodeMask(void){
 static int Wish_Owned(const WishEntry *w){
     if(w->kind==0)return Port_Setting("content_unlock_all",0)||Port_AchievementAsked((int)(w-wishes))!=0;
     if(!gSaveData)return 0;
+    if(w->kind==1&&w->value==60)return 1; /* round 217: nobody spends the Dragon Balls on him */
     if(w->kind==1){int bit=Wish_CharBit(w->value);return bit>=0 && (SAVE_CHARA_WORD(gSaveData,bit)&SAVE_CHARA_MASK(bit))!=0;}
     if(w->kind==3)return w->value>=0 && w->value<4 && (gSaveData->stageBits&(1ULL<<(56+w->value)))!=0;
     return 0;

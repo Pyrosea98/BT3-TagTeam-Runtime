@@ -820,6 +820,7 @@ void StgGrid_MoveUp(s32 *ids, s32 *col, s32 *row, s32 rows) {
 #ifdef PORT
 static s32 Port_GridCharaUnlocked(s32 id){
  if(id==54||id==59)return 1; /* the split SSJ4 entries are transformations of their base fighters */
+ {extern int Port_IsBeta25(void);if(id==60&&!Port_IsBeta25())return 1;} /* round 217: Beerus (Restrained Power) needs no unlocking, on any grid */
  if(id>=CHRGRID_ID_RANDOM&&id<=CHRGRID_ID_EMPTY)return 1; /* keep authored marker cells */
  if(id>=165)return Port_Beta8HasEntry(id);
  if(id<0||id>160)return 0;
