@@ -988,11 +988,13 @@ void BtlChars_UpdateFreeze(void) {
             chr = BtlChar_Get(i);
             if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i) || BtlMember_GetHealthRatio(chr) <= 0.0f) { frozenTicks[i] = 0; continue; } /* Round 28: not a knocked-out fighter */
             frozenTicks[i]++;
-            if (frozenTicks[i] == 300 || frozenTicks[i] == 540) { /* Round 52: let go after 18 s (was 25) */
+            s32 owner219 = Port_FormPresentationOwner(), act219 = owner219 >= 0 && owner219 < BtlChar_GetCount() ? BtlAct_GetCurrent((BtlMgrChr *)BtlChar_Get(owner219)) : 0;
+            s32 tell219 = act219 >= 0xEC && act219 <= 0xF2 ? 450 : 300; /* Round 219: a fusion takes 13 s by itself: nothing is stuck before 15 */
+            if (frozenTicks[i] == tell219 || frozenTicks[i] == 540) { /* Round 52: let go after 18 s (was 25) */
                 fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,
                         frozenTicks[i] / 30, (int)BtlAct_GetCurrent((BtlMgrChr *)chr), Port_FormPresentationOwner(),
                         frozenTicks[i] == 540 ? ": let go" : "");
-                if (frozenTicks[i] == 300) { /* round 208: and what the others are at */
+                if (frozenTicks[i] == tell219) { /* round 208: and what the others are at */
                     s32 j;
                     for (j = 0; j < BtlChar_GetCount() && j < 16; j++) {
                         BtlMgrChr *o = BtlChar_Get(j);

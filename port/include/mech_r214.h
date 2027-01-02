@@ -159,6 +159,7 @@ static inline void mech_r214_enter(MechR214 *s, int game, int foes) {
     s->owed = s->lost < most ? s->lost : most; if (s->owed > can) s->owed = can;
     s->lost = 0; s->hurt = 0; s->healSub = 0; for (i = 0; i < 12; i++) s->slot[i] = 0;
 }
+#define MECH_R219_WORN 60
 /* A tick of his patience. level: the rivals' power over his, %; last: the life of the only rival left (100 with more);
    ready: nothing that must not be cut is going on. 1 or 2: it begins now; 3: he loses interest. */
 static inline int mech_r214_patience(MechR214 *s, int hp, int foes, int level, int last, int ready) {
@@ -179,6 +180,7 @@ static inline int mech_r214_patience(MechR214 *s, int hp, int foes, int level, i
     if (s->age >= 240 && !(foes == 1 && last <= 12)) {
         six = mech_r214_six(s);
         if (hp <= 30 && level >= 20) want = 2;
+        else if (!s->times && foes >= 3 && hp <= MECH_R219_WORN && level >= 20 && six > 0) want = 1; /* round 219: three or more wear him down little by little */
         else if (!s->game && s->rest <= 0 && (six >= (hp > 80 ? 250 : 180) || (s->corner >= 60 && hp <= 85 && six >= 60))) want = s->times >= 2 ? 2 : 1;
         if (want > s->armed) { s->armed = want; s->armedT = 180; }
     }

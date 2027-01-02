@@ -195,7 +195,7 @@ typedef struct CtBrain{
  int r41NoReach,r41KiStuck,r41IdleAt,r41IdleSaid,r41IdleN,r41Dash;float r41Pos[3]; /* Round 41: ultimate out of reach, idle watch */
  int r53TradeSaid; /* Round 53: routes held back from a trade (log cap) */
  int r56ClashSaid; /* Round 56: unanswered beams (log cap) */
- int stBand,stTaken,stDealt,stB1,stVol,stReads,stLowKi,stCorner,stForms,stRetarget,stTok,stLastHp,stLastEHp,stLastTgt,stLastChara;
+ int stBand,stTaken,stDealt,stB1,stVol,stReads,stLowKi,stCorner,stForms,stRetarget,stTok,stLastHp,stLastEHp,stLastTgt,stLastChara,stLastMax;
 
  int sgSince,sgLast,sgOn,sgAwakeCd,sgArmorUntil,sgVanish,sgSaid,sgHitAt[CT_N],stSiege,stAwake,stExit,stTank,stGapEv,stEvClean,stLearnSkip,stRespect,
      evWinAt,evWinN,evRun,evLastAt,evPendAt,evPendHp,lrBucket; /* Round 29: siege, tank mode, power-gap evasion, combo learning */
@@ -3603,6 +3603,11 @@ static void ct_r28_watch(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m){
  if(!s->r28At){s->r28At=now?now:1;s->stLastHp=g->health;s->stLastChara=m->chara;s->tfMark=g->health;s->tfMarkAt=now;ct_r97_assign(i);ct_r101_assign(i);ct_r126_assign(i);ct_l129_assign(i);ct_r133_assign(i);}
  s->stBand=ct_band(i);
  /* Round 34: a form change rescales the health: not damage taken (the report said 1453%) */
+ /* Round 219: and so does a power that moves by itself (Beerus: "taken 9724%", and a false "lost 15%"): the marks follow the bar */
+ if(m->chara==s->stLastChara&&max>0&&s->stLastMax>0&&max!=s->stLastMax){
+  s->stLastHp=(int)((long long)s->stLastHp*max/s->stLastMax);s->tfMark=(int)((long long)s->tfMark*max/s->stLastMax);s->cornerHp=(int)((long long)s->cornerHp*max/s->stLastMax);
+  if(s->stLastHp>g->health&&s->stLastHp-g->health<=max/1000+2)s->stLastHp=g->health;} /* (what the division leaves is no blow) */
+ s->stLastMax=max;
  if(m->chara!=s->stLastChara){s->stForms++;s->stLastChara=m->chara;}
  else if(s->stLastHp>g->health&&max>0)s->stTaken+=(int)((long long)(s->stLastHp-g->health)*1000/max);
  s->stLastHp=g->health;if(i<64&&ct_read(g,4)>0)sR28Pct[i]=(int)((long long)(g->health>0?g->health:0)*100/ct_read(g,4)); /* round 37: for a fight left half way */

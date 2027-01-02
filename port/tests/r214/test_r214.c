@@ -82,6 +82,10 @@ int main(void) {
         mech_r214_begin(&s, 1, 200 * MB); s.game = 1; for (t = 0; t < 900; t++) mech_r214_tick(&s, 200 * MB, 20, 25); CK(s.pos == 6000, "the top of his Traje holds: %d", s.pos);
         mech_r214_begin(&s, 0, 200 * MB); s.age = 100; CK(mech_r214_armour(&s, 1) == 100, "the first"); mech_r214_note(&s, 1, 10); CK(mech_r214_armour(&s, 2) == 65 && mech_r214_armour(&s, 1) == 100, "the second at once");
         mech_r214_begin(&s, 0, 200 * MB); for (t = 0; t < 400; t++) { if (t % 20 == 0) mech_r214_note(&s, t / 20 % 2, 8); if (mech_r214_patience(&s, 80, 2, 200, 100, 1)) break; } CK(t >= 239 && t < 400, "surrounded: %d", t);
+        for (k = 2; k <= 3; k++) { /* round 219: worn down slowly, 1 % of his life a second by one blow at a time */
+            mech_r214_begin(&s, 0, 200 * MB); for (h = t = 0; t < 1500 && !h; t++) { if (t % 90 == 0) mech_r214_note(&s, 1, 30); h = mech_r214_patience(&s, 100 - t / 30, k, 80, 100, 1); }
+            CK(k == 2 ? !h : h == 1 && t > 1170 && t < 1260, "worn down by %d: %d at %d", k, h, t); }
+        mech_r214_begin(&s, 0, 200 * MB); for (t = 0; t < 900; t++) { if (t % 90 == 0) mech_r214_note(&s, 1, 30); CK(!mech_r214_patience(&s, 50, 4, 10, 100, 1), "weak ones do not worry him"); }
     }
     CK(mech_r214_echo_power(0, 3) == 44 * MB && mech_r214_echo_power(1, 3) == 0 && mech_r214_echo_power(1, 2) == 11 * MB && mech_r214_echo_power(0, 4) == 0 && mech_r214_echo_ticks(1) == 300, "the echo");
     printf(bad ? "%d FAIL\n" : "r214 ok\n", bad); return bad != 0;
