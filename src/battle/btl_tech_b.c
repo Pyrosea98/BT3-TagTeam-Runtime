@@ -1208,6 +1208,18 @@ s32 BtlSuper_GetKiCost(BtlTechBChr *chr, s32 slot) {
     if (BtlMember_HasAbility(chr, 0x2B)) {
         ki /= 2;
     }
+#ifdef PORT
+    /* Round 213, after Pyrosea98's hotfix 1: the wear of the form can eat one or two points of a full gauge just before the
+       button is read, and a Blast 2 that costs the whole of it did not come out (Broly of Super, Traje 2). */
+    else if (ki == 100000 && (slot == 2 || slot == 3) && BtlMember_GetActive(chr)) {
+        BtlTechBMember *m = BtlMember_GetActive(chr);
+        u8 *g = (u8 *)BtlMember_GetActiveGauge(chr);
+        if (g != NULL && m->costume == 1 && (m->chara == 381 || m->chara == 382) && *(s32 *)(g + 0x10) == ki && *(s32 *)(g + 0xC) >= ki - 2 &&
+            *(s32 *)(g + 0xC) < ki) {
+            return *(s32 *)(g + 0xC);
+        }
+    }
+#endif
     return ki;
 }
 

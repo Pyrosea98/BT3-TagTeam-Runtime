@@ -31,6 +31,12 @@ extern int Port_Beta8IsAnyTransform(int);
 extern int Port_HasBeta25DLC(void),Port_IsBeta25(void);
 extern int Port_RosterPotaraRead(int),Port_RosterPotaraWrite(int,int);
 static int ms_next_costume(int c,int current,int delta){int n=ChrTbl_WrapCostume(c,NULL),next=current,k;if(n<1||n>8)return current;for(k=0;k<n;k++){next=(next+(delta<0?-1:1)+n)%n;if(Port_Beta8CostumeSelectable(c,next)&&Port_ModSelectCostumeOk(c,next))return next;}return current;}
+/* The outfit that goes with another form of the same fighter. Round 213, after Pyrosea98's hotfix 3: Ultra Ego (425) reached from
+   Vegeta (Super) Traje 7 keeps its place 6, the one its changes ask for; counted as its own outfits it came back as 0. */
+static int ms_form_costume(int prev,int c,int to){extern int Port_Beta8SelectFormOwner(int);
+ const int ego=to==425&&c==6&&(prev==423||Port_Beta8SelectFormOwner(prev)==423);
+ c=Port_Beta8TransformCostume(prev,c,to);if(ego&&c==6&&Port_Beta8CostumeSelectable(425,0))return c;
+ ChrTbl_WrapCostume(to,&c);return Port_Beta8CostumeSelectable(to,c)?c:ms_next_costume(to,c,1);}
 static int ms_first_empty(MsView *v){int i;for(i=0;i<v->total;i++)if(v->pick[i].chara<0)return i;return -1;}
 /* The roster root outfit that yields `form` wearing `formOutfit` (-1: none). The form reel is gated by the
    root and its outfit (Port_Beta8FormAllowed rules are keyed on the base), never by the hovered form. */
@@ -767,7 +773,7 @@ static int ms_run_open(MsPick *tourOutput,int tourSize){
    else if(repeat&(PAD_RIGHT|PAD_LSTICK_RIGHT))delta=1;
    else if(repeat&(PAD_UP|PAD_LSTICK_UP))delta=-MS_FORM_COLS(v.form_count);
    else if(repeat&(PAD_DOWN|PAD_LSTICK_DOWN))delta=MS_FORM_COLS(v.form_count);
-   if(delta){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);c=Port_Beta8TransformCostume(prev,c,v.forms[v.form_cursor]);ChrTbl_WrapCostume(v.forms[v.form_cursor],&c);if(!Port_Beta8CostumeSelectable(v.forms[v.form_cursor],c))c=ms_next_costume(v.forms[v.form_cursor],c,1);v.costume=c;}
+   if(delta){int prev=v.forms[v.form_cursor],c=v.costume;v.form_cursor=MS_Move(v.form_cursor,delta,v.form_count);c=ms_form_costume(prev,c,v.forms[v.form_cursor]);v.costume=c;}
    if(pressed&(PAD_L2|PAD_R2)){
     int root=v.forms[v.form_cursor],c=ms_next_costume(root,v.costume,pressed&PAD_R2?1:-1);if(c>=0&&Port_ModSelectCostumeOk(root,c)){v.costume=c;ms_refresh_forms(&v,root,c,root);}
    }
