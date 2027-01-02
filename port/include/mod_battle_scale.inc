@@ -81,15 +81,16 @@ static void bt_scale_table(StCombatData*s,float strength,float hpScale,int nativ
 }
 #include "world_final_combat.inc"
 static int bt_reference_power(int c){return c==301?970:c==323||c==324?800:c==326||c==327?8000:0;}
+extern long long Port_R214Pow(const void*);extern int Port_R214Key(const void*); /* round 214: a power that moves in the fight */
 static void *bt_combat_table(void*fighter,int kind,void*original){
  BtlTechBChr*c=fighter;BtlTechBMember*m;BtlTechBObj*o;StCombatData*s;int a,mode,rank,cacheKey;float strength;
  if(!c||Port_StoryActive()||Port_NetActive()||BattleReplay_IsActive())return original;
- mode=Port_BattleScaleMode();m=BtlMember_GetActive(c);rank=Port_WorldFinalRank(*(int*)fighter);cacheKey=mode+4*rank;if(!m||(mode==3&&!rank&&!bt_reference_power(m->chara)))return original;
+ mode=Port_BattleScaleMode();m=BtlMember_GetActive(c);rank=Port_WorldFinalRank(*(int*)fighter);cacheKey=mode+4*rank;if(m&&(mode==1||mode==2))cacheKey+=65536*Port_R214Key(m);if(!m||(mode==3&&!rank&&!bt_reference_power(m->chara)))return original;
  a=*(int*)fighter;if(a<0||a>=16)return original;o=BtlChar_GetObj(c);if(!o||!o->param||!o->atk||!o->kiBlast||!o->super||!o->skill)return original;
  s=&sBtCombat[a];if(!s->valid||sBtObjects[a]!=o||s->chara!=m->chara||sBtCostume[a]!=m->costume||sBtMode[a]!=cacheKey){
  memcpy(&s->param,o->param,sizeof(s->param));memcpy(s->atk,o->atk,sizeof(s->atk));memcpy(s->ki,o->kiBlast,sizeof(s->ki));memcpy(&s->super,o->super,sizeof(s->super));memcpy(&s->skill,o->skill,sizeof(s->skill));
  if(mode!=3||bt_reference_power(m->chara)){
- strength=mode==-1?bt_dragon_form_factor(a,m->chara,m->costume):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_WorldFinalPower(rank,Port_CharaPowerValue(m->chara,m->costume)),mode);
+ strength=mode==-1?bt_dragon_form_factor(a,m->chara,m->costume):mode==3?sqrtf((float)bt_reference_power(m->chara)/1200.f):PS_Strength(Port_WorldFinalPower(rank,Port_R214Pow(m)),mode);
  if(mode==2)strength=bt_story_strength(strength);
  {
   float hpScale=1.f;
@@ -106,7 +107,7 @@ static void *bt_combat_table(void*fighter,int kind,void*original){
   }
  }
  }
- if(rank)world_final_strength(s,world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),mode));
+ if(rank)world_final_strength(s,world_final_factor(rank,Port_R214Pow(m),mode));
  s->valid=1;sBtObjects[a]=o;s->chara=m->chara;sBtCostume[a]=m->costume;sBtMode[a]=cacheKey;
  }
  switch(kind){case 0:return &s->param;case 1:return s->atk;case 2:return s->ki;case 3:return &s->super;case 4:return &s->skill;default:return original;}

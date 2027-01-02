@@ -360,7 +360,8 @@ extern int Port_PercentArmorActive(void), Port_PercentArmorTier(long long, long 
 extern int Port_WorldFinalRank(int);
 extern long long Port_WorldFinalPower(int,long long),Port_CharaPowerValue(int,int);
 static long long tournament_actor_power(int actor,int character,int costume){
- long long p=Port_WorldFinalPower(Port_WorldFinalRank(actor),Port_CharaPowerValue(character,costume));
+ extern long long Port_R214Pow(const void*);HitChr*pc=actor>=0&&actor<BtlChar_GetCount()?BtlChar_Get(actor):NULL;HitMember*pm=pc?BtlMember_GetActive(pc):NULL;
+ long long p=Port_WorldFinalPower(Port_WorldFinalRank(actor),pm&&pm->chara==character&&pm->costume==costume?Port_R214Pow(pm):Port_CharaPowerValue(character,costume)); /* round 214 */
  /* Round 27: the live power of the fighter's own body (Gomah's adaptation, Moro's absorptions, Broly's fury, copied
     power...) counts for the percent armour too, as it already did for the classic power tiers. */
  {extern long long Port_ActorEffectivePower(int);HitChr*c=(actor>=0&&actor<BtlChar_GetCount())?BtlChar_Get(actor):NULL;HitMember*m=c?BtlMember_GetActive(c):NULL;
@@ -439,7 +440,7 @@ static void pa_knock_note(int by,int at,int react){extern int Port_Setting(const
 float Port_KnockbackTake(int at){float m;if(at<0||at>=16)return 1.0f;m=sKbMul[at];sKbMul[at]=0.0f;return m>=1.0f?m:1.0f;}
 static int pa_tier_base(int by,int at){
  extern int Port_NetActive(void),BattleReplay_IsActive(void),Port_StoryHeld(int),Port_SequencePartner(int);
- extern long long Port_CharaPowerValue(int,int),Port_ActorEffectivePower(int);extern int Port_StoryActorPower(int,int);
+ extern long long Port_R214Pow(const void*),Port_ActorEffectivePower(int);extern int Port_StoryActorPower(int,int);
  HitChr *atk,*def;HitMember *a,*d;long long ap,dp,eap,edp;int eraA,eraD;
  if(by<0||at<0||by==at||by>=BtlChar_GetCount()||at>=BtlChar_GetCount()||Port_NetActive()||BattleReplay_IsActive())return 0;
  if(Port_StoryHeld(by)||Port_StoryHeld(at)||Port_SequencePartner(by)>=0||Port_SequencePartner(at)>=0)return 0;
@@ -453,7 +454,7 @@ static int pa_tier_base(int by,int at){
  }
  atk=BtlChar_Get(by);def=BtlChar_Get(at);if(!atk||!def)return 0;
  a=BtlMember_GetActive(atk);d=BtlMember_GetActive(def);if(!a||!d)return 0;
- ap=Port_CharaPowerValue(a->chara,a->costume);dp=Port_CharaPowerValue(d->chara,d->costume);
+ ap=Port_R214Pow(a);dp=Port_R214Pow(d);
  ap=Port_WorldFinalPower(Port_WorldFinalRank(by),ap);dp=Port_WorldFinalPower(Port_WorldFinalRank(at),dp);
  eap=Port_ActorEffectivePower(by);edp=Port_ActorEffectivePower(at);
  if(eap>ap)ap=eap;if(edp>dp)dp=edp;

@@ -35,6 +35,8 @@ static int BtlAct_GetTechniqueAction(BtlActJChr *c, int s) { (void)c; return 0x1
 static int Port_CamTarget(int i) { return cam[i]; }
 static int Port_IsEnemy(int a, int b) { return a != b && team[a] != team[b]; }
 long long Port_CharaPowerValue(int c, int k) { (void)k; return base[c]; }
+long long Port_R214Pow(const void *m) { return m ? Port_CharaPowerValue(((const int *)m)[0], ((const int *)m)[1]) : 0; }
+
 static long long r120_power(int actor, int chara, long long p);
 static long long Port_ActorEffectivePower(int i) { return i >= 0 && i < cnt ? r120_power(i, M[i].chara, base[M[i].chara]) : 0; }
 static long long kk_rival_power(int a) { (void)a; return 0; }
@@ -82,6 +84,10 @@ static int r149_give(int i, int o, BtlActJMember *m, BtlActJChr *dc, BtlActJMemb
 static int r149_take(int i, int o, BtlActJChr *c, BtlActJMember *m, int a, int k) { (void)i; (void)o; (void)c; (void)m; (void)k; return a; }
 static void r149_hud(int i, int c, int *o) { (void)i; (void)c; (void)o; }
 static int r176_is(int c) { (void)c; return 0; }
+static void r214_reset(int i) { (void)i; }
+static void r214_tick(int i, BtlActJChr *c, BtlActJMember *m) { (void)i; (void)c; (void)m; }
+static int r214_take(int i, BtlActJChr *c, BtlActJMember *m, int a) { (void)i; (void)c; (void)m; return a; }
+static void r214_hud(int i, BtlActJMember *m, int *o) { (void)i; (void)m; (void)o; }
 static void r176_reset(int i) { (void)i; }
 static long long r176_power(int i, int c, long long p) { (void)i; (void)c; return p; }
 static void r176_tick(int i, BtlActJChr *c, BtlActJMember *m) { (void)i; (void)c; (void)m; }

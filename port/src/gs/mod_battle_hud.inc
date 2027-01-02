@@ -151,6 +151,7 @@ static HudR129 mh_frame(const FpActor &a);
 static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t);
 #include "mod_battle_hud_frames.inc" /* round 160 */
 #include "mod_battle_hud_wheel.inc" /* round 124 */
+#include "mod_battle_hud_beerus.inc" /* round 214 */
 /* Round 119: a mechanic's bar (Port_MechHud): the wear bar's frame, the character's / form's colours and effect, its
    name, value and the power it gives; a top (Moro 450, Ego 200) fills once, the rest count laps of 100 (each lap a
    brighter ring of marks). */
@@ -166,7 +167,7 @@ static void mh_wear_line(ImDrawList *d,const FpActor &a,float cx,float y,float k
 }
 static HudR129 mh_frame(const FpActor &a){return hud_r129(Port_Setting("hud_one_frame",1),a.mechKind,a.kaioken,a.kaiokenLock>0,a.kaiokenTension,a.wearBar,a.wearWarn);}
 static const char *mh_wear_text(int which,bool es){return which==HUD_R129_WEAR_CRIT?(es?"¡FORMA AL LÍMITE!":"FORM GIVING WAY!"):(es?"FORMA AL LÍMITE":"FORM AT ITS LIMIT");}
-static const MhMechLook kMhMech[13][3]={
+static const MhMechLook kMhMech[15][3]={
  {{0,0,0,0,0,0,0},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},
  {{70,25,120,170,255,120,2},{20,110,105,150,255,210,2},{95,150,20,235,255,140,4}},      /* Moro: old (purple->green), young, full power */
  {{120,10,20,255,190,60,2},{150,20,40,255,120,90,5},{110,0,60,255,90,200,2}},            /* Gomah: base, demon, Eye */
@@ -180,12 +181,15 @@ static const MhMechLook kMhMech[13][3]={
  {{20,110,60,225,255,235,2},{150,40,20,255,190,90,5},{0,0,0,0,0,0,0}},                   /* round 148: Kebia (green -> white), its core running out */
  {{120,95,40,255,225,130,3},{200,150,40,255,250,210,5},{0,0,0,0,0,0,0}},                 /* round 149: the wheel (bronze -> gold), alight */
  {{200,140,30,255,236,150,3},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                          /* round 176: the sun (its own panel) */
+ {{246,196,74,255,244,196,0},{0,0,0,0,0,0,0},{0,0,0,0,0,0,0}},                          /* round 214: Beerus (his collar) */
+ {{150,16,44,255,150,96,5},{120,16,70,255,120,130,5},{0,0,0,0,0,0,0}},                   /* round 214: the echo of the God */
 };
 static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k,float t,bool effects,int actor,bool es){
- static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=12?a.mechKind:0;if(!kd)return 0;
+ static float tr[FP_ACTORS];int ai=actor>=0&&actor<FP_ACTORS?actor:0;int kd=a.mechKind>=1&&a.mechKind<=14?a.mechKind:0;if(!kd)return 0;
  if(kd==5)return mh_limiter_panel(d,a,cx,y,k,t,effects,ai,es); /* round 159 */
  if(kd==11)return mh_adapt_panel(d,a,cx,y,k,t,effects,ai,es); /* round 149: a panel of his own */
  if(kd==12)return mh_sun_panel(d,a,cx,y,k,t,effects,ai,es); /* round 176 */
+ if(kd==13)return mh_beerus_panel(d,a,cx,y,k,t,effects,ai,es); /* round 214 */
  int st=a.mechStyle<0?-1:a.mechStyle>2?0:a.mechStyle;MhMechLook L=st<0?MhMechLook{235,150,0,255,215,90,0}:kMhMech[kd][st];if(kd==8&&st>=0)L=kMhGohan[a.mechStyle<6?a.mechStyle:0];if(!L.r1&&!L.g1)L=kMhMech[kd][0];
  HudR129 fr=mh_frame(a);const float under=fr.host==1?4.4f*k:0;int gPhase=kd==8?a.mechAux&15:0,gLeft=kd==8?a.mechAux>>4:0; /* round 129 */
  int laps=0;float f;
@@ -195,9 +199,9 @@ static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k
  bool full=(f>=.999f&&a.mechMax>0)||gPhase==1;float pulse=.75f+.25f*sinf(t*(full?10:5));
  ImU32 c0=IM_COL32(L.r0,L.g0,L.b0,240),c1=IM_COL32(L.r1,L.g1,L.b1,245);
  if(laps>0){int g=laps>4?4:laps;c0=IM_COL32(L.r0+(255-L.r0)*g/10,L.g0+(255-L.g0)*g/10,L.b0+(255-L.b0)*g/10,245);}
- {static const signed char sh[12]={0,MH_CONCAVE,MH_EYE,MH_JAGGED,MH_SPIKED,0,MH_PLAIN,MH_ARMOUR,MH_ARROW,MH_SCYTHE,MH_CAPSULE,0},ic[12]={-1,MI_VORTEX,MI_EYE,MI_CLAWS,MI_HAKAI,-1,-1,MI_SHIELD,MI_STAR,MI_SCYTHE,MI_CORE,-1}; /* round 160: a silhouette and an icon each */
+ {static const signed char sh[15]={0,MH_CONCAVE,MH_EYE,MH_JAGGED,MH_SPIKED,0,MH_PLAIN,MH_ARMOUR,MH_ARROW,MH_SCYTHE,MH_CAPSULE,0,0,0,MH_CAPSULE},ic[15]={-1,MI_VORTEX,MI_EYE,MI_CLAWS,MI_HAKAI,-1,-1,MI_SHIELD,MI_STAR,MI_SCYTHE,MI_CORE,-1,-1,-1,MI_STAR}; /* round 160: a silhouette and an icon each */
   MhBarLook B;B.shape=sh[kd];B.icon=ic[kd];B.edge=IM_COL32((L.r1+230)/2,(L.g1+216)/2,(L.b1+190)/2,245);B.actor=ai;B.effects=effects;B.slot=0;
-  B.key=kd==1?a.mechVal/150:kd==2||kd==3?a.mechVal/100:kd==4?a.mechVal/50:kd==6?a.mechVal:kd==7?(a.mechStyle==1?0:1):kd==8?(gPhase==1?2:gPhase==2?0:1):kd==9?a.mechVal/50:a.mechPct/25;
+  B.key=kd==14?a.mechAux:kd==1?a.mechVal/150:kd==2||kd==3?a.mechVal/100:kd==4?a.mechVal/50:kd==6?a.mechVal:kd==7?(a.mechStyle==1?0:1):kd==8?(gPhase==1?2:gPhase==2?0:1):kd==9?a.mechVal/50:a.mechPct/25;
   mh_state_bar(d,cx,y+10*k,k,f,c0,full?IM_COL32(255,255,255,255):c1,&tr[ai],kd==10&&a.mechStyle==1,t,1.f,B);
   if(kd==2){const ImVec2 e(cx,y+8.f*k);d->AddEllipseFilled(e,ImVec2(3.7f*k,1.9f*k),a.mechAux?IM_COL32(255,240,170,255):IM_COL32(120,96,120,255),0,18);d->AddCircleFilled(e,(a.mechAux?1.4f:.8f)*k,IM_COL32(40,8,30,255),10);} /* the eye on the frame: open once it is his */
   if(kd==7&&a.mechStyle==1)for(int j=0;j<3;j++){const float x=cx+(j-1)*17*k;d->AddLine(ImVec2(x-2*k,y+9*k),ImVec2(x+.6f*k,y+12*k),IM_COL32(20,14,28,255),1.2f*k);d->AddLine(ImVec2(x+.6f*k,y+12*k),ImVec2(x-1*k,y+15.4f*k),IM_COL32(20,14,28,255),1.2f*k);}}
@@ -216,6 +220,7 @@ static float mh_mech_bar(ImDrawList *d,const FpActor &a,float cx,float y,float k
    if(gPhase==1)snprintf(s,sizeof(s),"%s  +%d%%",n1[g][es],a.mechPct);else if(gPhase==2)snprintf(s,sizeof(s),es?"%s · RECUPERANDO":"%s · RECOVERING",n0[g][es]);
    else if(a.mechPct>0)snprintf(s,sizeof(s),"%s %d%%  +%d%%",n0[g][es],a.mechVal/10,a.mechPct);else snprintf(s,sizeof(s),"%s %d%%",n0[g][es],a.mechVal/10);break;} /* round 129: Gohan */
   case 9:if(a.mechMax>0)snprintf(s,sizeof(s),"ZENKAI %d/%d  +%d%%",a.mechVal,a.mechMax,a.mechPct);else snprintf(s,sizeof(s),"ZENKAI %d  +%d%%",a.mechVal,a.mechPct);break; /* round 129: Goku Black */
+  case 14:if(a.mechAux==2)snprintf(s,sizeof(s),"%s",es?"¡KI DIVINO ASIMILADO!":"DIVINE KI TAKEN IN!");else if(a.mechAux)snprintf(s,sizeof(s),"%s",es?"ECO DEL DIOS":"ECHO OF THE GOD");else snprintf(s,sizeof(s),es?"ASIMILANDO KI DIVINO  %d%%":"TAKING IN DIVINE KI  %d%%",a.mechVal/10);break; /* round 214 */
   case 10:snprintf(s,sizeof(s),es?"KEBIA EVOLUCIONA  +%d%%  ·  NÚCLEO %ds":"KEBIA EVOLVES  +%d%%  ·  CORE %ds",a.mechPct,a.mechAux);break; /* round 148 */
   default:{static const char *const ph[5]={"1%","3%","10%","50%","100%"};int p=a.mechVal>=0&&a.mechVal<5?a.mechVal:0;snprintf(s,sizeof(s),es?"SHAGGY AL %s  ·  %d%% DEL RIVAL":"SHAGGY AT %s  ·  %d%% OF RIVAL",ph[p],a.mechPct);}
  }

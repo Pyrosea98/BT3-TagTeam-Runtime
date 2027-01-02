@@ -29,6 +29,7 @@ static int fall(int cid,int costume,int hpPct){struct M*m=&gm;int i=0,out=-1,gua
  out=foundSlot;}
  return out<0?-1:Port_Beta8FormSlotTargetForCostume(cid,costume,out,gS[out]);}
 static void slots(int a,int b,int c,int d,int def){gS[0]=a;gS[1]=b;gS[2]=c;gS[3]=d;gS[4]=def;}
+int Port_R214Echo(int c,int k){return c==924&&k==0;}
 int main(int n,char**v){int c,t,h,k=0,falls=0;static const int hp[]={10,30,45,70};
 if(!v[1])freopen("/dev/null","w",stderr);
 for(c=R135_FIRST_ID;c<=R135_LAST_ID;c++)for(t=0;t<r135_card(c)->costumes;t++){const R135Outfit*o=r135_outfit(c,t);if(!o)continue;slots(o->to[0],o->to[1],o->to[2],o->to[3],255);

@@ -130,6 +130,8 @@ int Port_ScenarioCpuScope(int w) { (void)w; return -1; }
 int Port_ScenarioCpuFormGoal(int a, int b, int c) { (void)a; (void)b; (void)c; return 0; }
 int Port_StoryActorPower(int a, int b) { (void)a; (void)b; return 0; }
 long long Port_CharaPowerValue(int c, int k) { (void)k; return 1000 + c; }
+long long Port_R214Pow(const void *m) { return m ? Port_CharaPowerValue(((const int *)m)[0], ((const int *)m)[1]) : 0; }
+int Port_R214Cpu(int a, int h, int r) { (void)a; (void)h; (void)r; return 1; }
 /* World Tournament finals (tag_tournament.cpp/world_final.inc): no finalist rank outside a tournament. */
 int Port_WorldFinalRank(int a) { (void)a; return 0; }
 long long Port_WorldFinalPower(int r, long long p) { (void)r; return p; }

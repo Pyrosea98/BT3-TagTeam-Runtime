@@ -1194,6 +1194,11 @@ long long Port_CharaPowerValue(int chara, int costume) {
 }
 
 static int chara_power_format(int chara, int costume, char *out, size_t cap) {
+    if (chara == 60 && !Port_IsBeta25() && costume >= 0 && costume < 8 && Port_Setting("beerus_percent", 1)) { /* round 214: from where to where */
+        static const char *const t[8] = {"0,001 - 100 % de 5T", "1B - 50B", "70B - 500B", "200B - 2.500B", "400B - 10.000B", "1.000B - 100.000B", "5.000B - 500.000B", "1 - 25 % de 5T"};
+        snprintf(out, cap, "%s", t[costume]);
+        return 1;
+    }
     const int asked = costume; /* Round 134 */
     costume = r88_stat_costume(chara, costume); /* Round 88 */
     {

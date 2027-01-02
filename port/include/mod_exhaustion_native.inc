@@ -64,6 +64,7 @@ static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form 
 static int sZeroStamina[EXH_N];     /* Round 48: frames spent in a draining form with no stamina left */
 /* Moro stack cap: moro_def_pct() saturates at 40% at 450 stacks; nothing grows usefully past that. */
 #define MORO_STACK_CAP 450
+long long Port_R214Pow(const void *member); /* round 214: mod_r214_mechs.inc */
 static long long r120_power(int actor, int chara, long long p); /* round 120: mod_r120_saitama_shaggy.inc (end of file) */
 static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp);
 static void r120_tick(int actor);
@@ -617,7 +618,7 @@ static long long kk_rival_power(int actor) {
         BtlActJChr *e = BtlChar_Get(t);
         BtlActJMember *em = e ? BtlMember_GetActive(e) : NULL;
         BtlActJGauge *eg = e ? BtlMember_GetActiveGauge(e) : NULL;
-        if (em && eg && eg->health > 0) best = Port_CharaPowerValue(em->chara, em->costume);
+        if (em && eg && eg->health > 0) best = Port_R214Pow(em);
     }
     if (best <= 0) {
         for (k = 0; k < cnt && k < EXH_N; k++) {
@@ -630,7 +631,7 @@ static long long kk_rival_power(int actor) {
             em = e ? BtlMember_GetActive(e) : NULL;
             eg = e ? BtlMember_GetActiveGauge(e) : NULL;
             if (!em || !eg || eg->health <= 0) continue;
-            p = Port_CharaPowerValue(em->chara, em->costume);
+            p = Port_R214Pow(em);
             if (p > best) best = p;
         }
     }
@@ -983,7 +984,7 @@ float Port_StatRowMul(int actor, int row) {
     if (!m) return 1.0f;
     { int pct = Port_KaiokenFormPct(actor); /* round 32: the step inside a Kaioken form, both ways */
       if (pct > 0 && pct != 100 && (row == 4 || row == 6 || row == 7 || row == 9 || row == 10 || row == 8)) {
-        long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
+        long long own = Port_R214Pow(m), eff = Port_ActorEffectivePower(actor);
         float f = eff >= own ? ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f) : 1.0f / ps_off_ratio(own, eff, row == 7 ? 2.0f : 4.0f);
         { float ub = uub_passive(m->chara, row);
         if (row == 7) return ub / f;
@@ -991,7 +992,7 @@ float Port_StatRowMul(int actor, int row) {
         return f * ub; }
       } }
     if (Port_KaiokenCap(m->chara, m->costume) > 0) { /* round 30f: the Estado Kaioken reaches his blows and his guard */
-        long long own = Port_CharaPowerValue(m->chara, m->costume), eff = Port_ActorEffectivePower(actor);
+        long long own = Port_R214Pow(m), eff = Port_ActorEffectivePower(actor);
         float f = ps_off_ratio(eff, own, row == 7 ? 2.0f : 4.0f); /* x4 damage, half the damage taken at most */
         float tien = (m->chara == 491 && (row == 6 || row == 9 || row == 10)) ? 1.3f : 1.0f;
         if (row == 4 || row == 6 || row == 9 || row == 10) return f * tien;
@@ -1035,7 +1036,7 @@ long long Port_ActorEffectivePower(int actor) {
     BtlActJMember *m = c ? BtlMember_GetActive(c) : NULL;
     if (!m) return 0;
     extern long long Port_CharaPowerValue(int, int);
-    long long p = Port_CharaPowerValue(m->chara, m->costume);
+    long long p = Port_R214Pow(m);
     if (p <= 0) p = 1;
     if (copy_grab_chara(m->chara)) {
         if (sCopiedPower[actor] > p) {
@@ -1617,13 +1618,13 @@ int Port_ActorNeedsGrabCopy(int actor) {
     if (!m) return 0;
     extern long long Port_CharaPowerValue(int, int);
     if (copy_grab_chara(m->chara)) {
-        long long myP = Port_CharaPowerValue(m->chara, m->costume);
+        long long myP = Port_R214Pow(m);
         if (sCopiedPower[actor] > myP) myP = sCopiedPower[actor];
         int tgt = Port_CamTarget(actor);
         BtlActJChr *en = (tgt >= 0 && tgt < EXH_N && tgt != actor) ? BtlChar_Get(tgt) : NULL;
         BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
         if (em) {
-            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            long long enP = Port_R214Pow(em);
             int notCopiedYet = (tgt >= 0 && tgt < EXH_N) ? !(sCopiedMask[actor] & (1u << tgt)) : 0;
             if (sCopiedPower[actor] == 0 || enP > myP || notCopiedYet) return 1;
         }
@@ -1635,7 +1636,7 @@ int Port_ActorNeedsGrabCopy(int actor) {
                 BtlActJMember *em2 = ec ? BtlMember_GetActive(ec) : NULL;
                 BtlActJGauge *eg2 = ec ? BtlMember_GetActiveGauge(ec) : NULL;
                 if (em2 && eg2 && eg2->health > 0) {
-                    long long enP2 = Port_CharaPowerValue(em2->chara, em2->costume);
+                    long long enP2 = Port_R214Pow(em2);
                     if (sCopiedPower[actor] == 0 || enP2 > myP || !(sCopiedMask[actor] & (1u << k))) return 1;
                 }
             }
@@ -1652,7 +1653,7 @@ int Port_ActorNeedsGrabCopy(int actor) {
         BtlActJChr *en = (tgt >= 0 && tgt < EXH_N && tgt != actor) ? BtlChar_Get(tgt) : NULL;
         BtlActJMember *em = en ? BtlMember_GetActive(en) : NULL;
         if (em && !moro_target_immune(em->chara)) {
-            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            long long enP = Port_R214Pow(em);
             int notAbsorbedYet = (tgt >= 0 && tgt < EXH_N) ? !(sMoroAbsorbedMask[actor] & (1u << tgt)) : 0;
             if (notAbsorbedYet || enP > effP || sMoroAbsorbed[actor] < 200 || lowHp) return 1;
         }
@@ -1664,7 +1665,7 @@ int Port_ActorNeedsGrabCopy(int actor) {
                 BtlActJMember *em2 = ec ? BtlMember_GetActive(ec) : NULL;
                 BtlActJGauge *eg2 = ec ? BtlMember_GetActiveGauge(ec) : NULL;
                 if (em2 && eg2 && eg2->health > 0 && !moro_target_immune(em2->chara)) {
-                    long long enP2 = Port_CharaPowerValue(em2->chara, em2->costume);
+                    long long enP2 = Port_R214Pow(em2);
                     if (!(sMoroAbsorbedMask[actor] & (1u << k)) || enP2 > effP) return 1;
                 }
             }
@@ -1683,7 +1684,7 @@ int Port_GrabCopierTarget(int actor) {
     int best = -1;
     long long bestP = -1;
     if (copy_grab_chara(m->chara)) {
-        long long myP = Port_CharaPowerValue(m->chara, m->costume);
+        long long myP = Port_R214Pow(m);
         if (sCopiedPower[actor] > myP) myP = sCopiedPower[actor];
         int k;
         for (k = 0; k < cnt && k < EXH_N; k++) {
@@ -1692,7 +1693,7 @@ int Port_GrabCopierTarget(int actor) {
             BtlActJMember *em = ec ? BtlMember_GetActive(ec) : NULL;
             BtlActJGauge *eg = ec ? BtlMember_GetActiveGauge(ec) : NULL;
             if (!em || !eg || eg->health <= 0 || BtlChar_IsDead(ec)) continue;
-            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            long long enP = Port_R214Pow(em);
             int notCopiedYet = !(sCopiedMask[actor] & (1u << k));
             if ((sCopiedPower[actor] == 0 || enP > myP || notCopiedYet) && enP > bestP) {
                 bestP = enP;
@@ -1711,7 +1712,7 @@ int Port_GrabCopierTarget(int actor) {
             BtlActJGauge *eg = ec ? BtlMember_GetActiveGauge(ec) : NULL;
             if (!em || !eg || eg->health <= 0 || BtlChar_IsDead(ec)) continue;
             if (moro_target_immune(em->chara)) continue;
-            long long enP = Port_CharaPowerValue(em->chara, em->costume);
+            long long enP = Port_R214Pow(em);
             int notAbsorbedYet = !(sMoroAbsorbedMask[actor] & (1u << k));
             if ((notAbsorbedYet || enP > effP) && enP > bestP) {
                 bestP = enP;
@@ -1766,8 +1767,8 @@ void Port_MoroOnBeamAbsorb(void *defChrPtr, void *atkChrPtr, int kiAmount, int i
     if (atk && dp >= 0 && dp < EXH_N && dp != ap && am) {
         {
             extern long long Port_CharaPowerValue(int, int);
-            long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
-            long long atkP = Port_CharaPowerValue(am->chara, am->costume);
+            long long ownP = Port_R214Pow(dm);
+            long long atkP = Port_R214Pow(am);
             int isNewVictim = !(sMoroAbsorbedMask[ap] & (1u << dp));
             sMoroAbsorbedMask[ap] |= (1u << dp);
             if (atkP > ownP) {
@@ -2218,14 +2219,14 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
         if (am) {
             if (copy_grab_chara(am->chara) && (sCopiedPower[hitIdx] > 0 || sCopiedBonus[hitIdx] > 0)) {
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 64.0f);
                 if (mult < 1.35f) mult = 1.35f;
                 amount = (int)((float)amount * mult);
             } else if (moro_is_chara(am->chara) && (sMoroAbsorbed[hitIdx] > 0 || sMoroAbsorbedPower[hitIdx] > 0)) {
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 64.0f);
                 if (mult > 1.0f) {
@@ -2234,7 +2235,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
             if (broly_tier(am->chara) > 0 && sBrolyFury[hitIdx] > 0) {
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 8.0f);
                 if (mult > 1.0f) {
@@ -2254,7 +2255,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
             if (ue_is_chara(am->chara) && sUeEgo[hitIdx] > 0) {
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 8.0f);
                 if (mult > 1.0f) amount = (int)((float)amount * mult);
@@ -2267,7 +2268,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (am->chara == 606 && sGanosGrowth10[hitIdx] > 0) {
                 /* Ganos Forma Verdadera: grows stronger the longer the fight lasts */
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 16.0f);
                 if (mult > 1.0f) amount = r6_clamp_damage((long long)((double)amount * (double)mult));
@@ -2275,7 +2276,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             if (r6_is_bergamo(am->chara) && sBergamoStacks[hitIdx] > 0) {
                 /* Bergamo: every absorbed hit is returned with interest. Like Ego (425) but steeper and uncapped. */
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 64.0f);
                 long long v = amount;
@@ -2286,7 +2287,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
             }
             if (black_is_chara(am->chara) && sBlackZenkai[hitIdx] > 0) {
                 extern long long Port_CharaPowerValue(int, int);
-                long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+                long long ownP = Port_R214Pow(am);
                 long long effP = Port_ActorEffectivePower(hitIdx);
                 float mult = ps_off_ratio(effP, ownP, 8.0f);
                 if (mult > 1.0f) amount = (int)((float)amount * mult);
@@ -2355,14 +2356,14 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (dm && r129_guard_pct(defSide, dm->chara) > 0) amount = (int)((long long)amount * (100 - r129_guard_pct(defSide, dm->chara)) / 100); /* round 129 */
     if (dm && copy_grab_chara(dm->chara) && (sCopiedPower[defSide] > 0 || sCopiedBonus[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
-        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        long long ownP = Port_R214Pow(dm);
         long long effP = Port_ActorEffectivePower(defSide);
         float mult = ps_def_ratio(effP, ownP, 64.0f);
         if (mult < 1.35f) mult = 1.35f;
         amount = (int)((float)amount / mult);
     } else if (dm && moro_is_chara(dm->chara) && (sMoroAbsorbed[defSide] > 0 || sMoroAbsorbedPower[defSide] > 0)) {
         extern long long Port_CharaPowerValue(int, int);
-        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        long long ownP = Port_R214Pow(dm);
         long long effP = Port_ActorEffectivePower(defSide);
         float mult = ps_def_ratio(effP, ownP, 64.0f);
         if (mult > 1.0f) {
@@ -2371,7 +2372,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     }
     if (dm && broly_tier(dm->chara) > 0 && sBrolyFury[defSide] > 0) {
         extern long long Port_CharaPowerValue(int, int);
-        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        long long ownP = Port_R214Pow(dm);
         long long effP = Port_ActorEffectivePower(defSide);
         int brolyPre = amount; /* round 90: the floor below */
         float mult = ps_def_ratio(effP, ownP, 8.0f);
@@ -2394,7 +2395,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     }
     if (dm && ((dm->chara == 606 && sGanosGrowth10[defSide] > 0) || (r6_is_bergamo(dm->chara) && sBergamoStacks[defSide] > 0))) {
         extern long long Port_CharaPowerValue(int, int);
-        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume);
+        long long ownP = Port_R214Pow(dm);
         long long effP = Port_ActorEffectivePower(defSide);
         float mult = ps_def_ratio(effP, ownP, r6_is_bergamo(dm->chara) ? 16.0f : 8.0f);
         if (mult > 1.0f) amount = (int)((float)amount / mult);
@@ -2429,7 +2430,7 @@ int Port_SpecialAdjustDamage(int defSide, int amount, int maxHp) {
     if (dm && gomah_is_chara(dm->chara) && gomah_on() && defSide >= 0 && defSide < EXH_N && amount > 0 && (!r128_on() || r128_eye(defSide, dm->chara))) {
         extern long long Port_CharaPowerValue(int, int);
         int fixed = gomah_eye_fixed(dm->chara, dm->costume);
-        long long ownP = Port_CharaPowerValue(dm->chara, dm->costume), effP = Port_ActorEffectivePower(defSide);
+        long long ownP = Port_R214Pow(dm), effP = Port_ActorEffectivePower(defSide);
         float mult = sGomahChase[defSide] > 0 ? ps_def_ratio(effP, ownP, fixed ? 8.0f : 3.0f) : 1.0f;
         if (mult > 1.0f) amount = (int)((float)amount / mult);
         if (fixed && hitIdx >= 0 && hitIdx < EXH_N && hitIdx != defSide) { /* the habit: the same technique again */
@@ -2595,8 +2596,8 @@ void Port_SpecialCopyOnAttack(void *atkPtr, void *defPtr) {
     int dp = def->player;
     if (ap < 0 || ap >= EXH_N) return;
     extern long long Port_CharaPowerValue(int, int);
-    long long ownP = Port_CharaPowerValue(am->chara, am->costume);
-    long long defP = Port_CharaPowerValue(dm->chara, dm->costume);
+    long long ownP = Port_R214Pow(am);
+    long long defP = Port_R214Pow(dm);
     int isNewTarget = (dp >= 0 && dp < EXH_N) ? !(sCopiedMask[ap] & (1u << dp)) : 0;
     int isStronger = (defP > ownP && defP > sCopiedPower[ap]);
     if (isStronger || isNewTarget) {
@@ -2827,8 +2828,8 @@ void Port_SpecialCombatOnHit(void *atkPtr, void *defPtr, int kind) {
         extern void BtlChar_SetFxBit(void *, int);
         extern long long Port_CharaPowerValue(int, int);
         BtlActJMember *dmMoro = BtlMember_GetActive(def);
-        long long defP = dmMoro ? Port_CharaPowerValue(dmMoro->chara, dmMoro->costume) : 0;
-        long long ownP = Port_CharaPowerValue(am->chara, am->costume);
+        long long defP = dmMoro ? Port_R214Pow(dmMoro) : 0;
+        long long ownP = Port_R214Pow(am);
         int isNewVictim = !(sMoroAbsorbedMask[ap] & (1u << dp));
         sMoroAbsorbedMask[ap] |= (1u << dp);
         if (defP > ownP) {
@@ -2917,7 +2918,7 @@ void Port_ExhaustionOnDamage(int actor, int amount, int maxHp) {
             if (bm && bg) {
                 battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
                            a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
-                           Port_CharaPowerValue(bm->chara, bm->costume));
+                           Port_R214Pow(bm));
             }
         }
     }
@@ -2972,7 +2973,7 @@ void Port_FormExhaustionTick(void) {
             if (bm && bg) {
                 battle_log("START actor=%d chara=%d costume=%d hpMax=%d power=%lld",
                            a, (int)bm->chara, (int)bm->costume, ct_read(bg, 4),
-                           Port_CharaPowerValue(bm->chara, bm->costume));
+                           Port_R214Pow(bm));
             }
         }
     }
@@ -4084,7 +4085,7 @@ void Port_FormExhaustionTick(void) {
                 else if (cid == 617) targetDest = 616;
                 else if (cid == 619) targetDest = 618;
             }
-            if (r135_card(cid)) targetDest = r135_down(cid, m->costume, hpPct); /* round 135 */
+            if (r135_card(cid)) { extern int Port_R214Echo(int, int); targetDest = r135_down(cid, m->costume, hpPct); if (targetDest == cid - 1 && Port_R214Echo(cid, m->costume)) targetDest = r135_at(r135_card(cid)->owner, 1); } /* round 135; round 214: out of the God, a stronger Super Saiyajin */
             /* Forms with no category branch above (extreme / Dai San Dankai only): explicit targets. */
             if (targetDest < 0) {
                 if (cid == 613) targetDest = (hpPct >= 40) ? 564 : 17;          /* Gohan AF SSJ4 -> SSJ3 o Base */
@@ -4227,6 +4228,8 @@ void Port_FormExhaustionTick(void) {
 #include "mod_r124_wheel.inc"
 #include "mod_r149_mechs.inc"
 #include "mod_r176_cape.inc" /* round 176 */
+#include "mech_r214.h"
+#include "mod_r214_mechs.inc" /* round 214 */
 /* Round 128: what the mechanic of a fighter is worth when drawing even fights (ai_r128.h). */
 int Port_R128MechTier(int c, int costume) {
     if (Port_IsBeta25()) return 0;

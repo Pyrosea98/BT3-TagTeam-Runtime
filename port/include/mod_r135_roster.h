@@ -526,7 +526,7 @@ static const R135Outfit kR135Outfits[] = {
     { "200MM", 485000, 30175, 421, 0, -1, {230,231,232,228}, {0,0,0,1}, 0, 0 }, /* 923 Traje 6: Goku (Sagas Super) Super Saiyajin 3 */
     { 0, 0, 0, 0, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 },
     { 0, 0, 0, 0, 0, -1, {255,255,255,255}, {0,0,0,0}, 0, 0 },
-    { "100B", 1010000, 30176, 57, 0, 3, {255,255,229,226}, {0,0,1,1}, 0, 0 }, /* 924 Traje 1: Goku (Sagas Super) Super Saiyajin Dios */
+    { "100B", 1010000, 30176, 57, 0, 3, {227,255,229,226}, {0,0,1,1}, 0, 0 }, /* 924 Traje 1: Goku (Sagas Super) Super Saiyajin Dios */
     { "110B", 1010000, 30177, 57, 0, -1, {231,255,227,226}, {0,0,1,1}, 0, 0 }, /* 924 Traje 2: Goku (Sagas Super) Super Saiyajin Dios */
     { "110B", 1010000, 30177, 57, 0, -1, {231,232,227,226}, {0,0,1,1}, 0, 0 }, /* 924 Traje 3: Goku (Sagas Super) Super Saiyajin Dios */
     { "110B", 1010000, 30177, 57, 0, -1, {231,255,227,226}, {0,0,1,1}, 0, 0 }, /* 924 Traje 4: Goku (Sagas Super) Super Saiyajin Dios */

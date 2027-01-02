@@ -1,0 +1,44 @@
+/* Round 214: Beerus by percentages, the echo of the God (mech_r214.h). */
+#include <stdio.h>
+#include <string.h>
+#include "mech_r214.h"
+static int bad;
+#define CK(c, ...) do { if (!(c)) { bad++; printf("FAIL " __VA_ARGS__); printf("\n"); } } while (0)
+#define MB 1000000000000LL
+/* seconds to reach goal pm of what he wants, a blow of pm every gap ticks; life lost in *lost */
+static int climb(int cos, long long riv, int hp, int gap, int pm, int max, int *lost, MechR214 *s) {
+    int t, door; *lost = 0; mech_r214_begin(s, cos, riv);
+    for (t = 1; t <= max * 30; t++) {
+        mech_r214_tick(s, riv, hp, 0);
+        if (gap && t % gap == 0) *lost += mech_r214_hit(s, pm, &door);
+        if (s->pos >= s->want) return t / 30;
+    }
+    return -1;
+}
+int main(void) {
+    MechR214 s; int i, t, l, l2, d; long long p, q;
+    CK(mech_r214_power(0) == 50000000LL && mech_r214_power(6000) == 50 * MB && mech_r214_power(11000) == 5000000 * MB, "ends");
+    for (i = 1, p = mech_r214_power(0); i <= 11000; i++, p = q) { q = mech_r214_power(i); if (q <= p) { CK(0, "power falls at %d", i); break; } if (mech_r214_pos(q) != i) { CK(0, "pos %d -> %d", i, mech_r214_pos(q)); break; } }
+    for (i = 1; i <= 11000; i++) if (mech_r214_health(i) < mech_r214_health(i - 1)) { CK(0, "life falls at %d", i); break; }
+    CK(mech_r214_health(11000) == 14006645 && mech_r214_health(6000) == 600000, "life");
+    for (i = 0; i < 8; i++) { MechR214Suit u = mech_r214_suit(i); CK(u.floor < u.top && u.top <= 11000, "suit %d", i); }
+    CK(mech_r214_power(mech_r214_suit(7).top) > 1000000 * MB, "Traje 8 ends over the other one's 1T");
+    CK(mech_r214_start(0, 100 * MB) == 6000 && mech_r214_start(0, 150000000LL) < 500 && mech_r214_start(7, 150000000LL) == 9000, "starts");
+    /* even fights below: never over 120 % of the rival */
+    for (i = 0; i < 6; i++) { static const long long r[6] = {150000000LL, 5000000000LL, 100000000000LL, 5500000000000LL, 44000000000000LL, 100000000000000LL};
+        t = climb(0, r[i], 100, 0, 0, 90, &l, &s); p = mech_r214_power(s.pos); CK(t >= 0 && p <= r[i] / 100 * 81 + r[i] / 2 * (i == 4) , "rival %d: %lld after %d s", i, p, t);
+        mech_r214_begin(&s, 0, r[i]); for (d = 0; d < 9000; d++) mech_r214_tick(&s, r[i], 20, 0); p = mech_r214_power(s.pos); CK(p <= r[i] / 100 * 121 && p >= r[i] / 100 * 115, "last third, rival %d: %lld", i, p); }
+    /* against the strongest: he gets there, and it costs */
+    t = climb(0, 300000 * MB, 100, 20, 60, 90, &l, &s); CK(t >= 4 && t <= 20 && l >= 120 && l <= 700, "Ultra Instinct under fire: %d s, %d thousandths", t, l); printf("ui %d s %d pm pos %d\n", t, l, s.pos);
+    t = climb(0, 300000 * MB, 100, 0, 0, 90, &l2, &s); CK(t >= 10 && t <= 40, "left alone: %d s", t); printf("alone %d s\n", t);
+    /* the startle */
+    mech_r214_begin(&s, 0, 300000 * MB); mech_r214_tick(&s, 300000 * MB, 100, 0); i = s.pos; l = mech_r214_hit(&s, 400, &d); CK(l == 120 && s.pos > i + 900, "startled: %d, %d", l, s.pos);
+    CK(mech_r214_hit(&s, 400, &d) <= 40, "once");
+    mech_r214_begin(&s, 0, 100 * MB); mech_r214_tick(&s, 100 * MB, 100, 0); CK(mech_r214_hit(&s, 400, &d) == 400, "no help against an equal");
+    /* the rival falls: he comes down with him, one step of ten at most */
+    climb(0, 300000 * MB, 100, 0, 0, 90, &l, &s); i = s.pos; for (t = 0; t < 1800; t++) mech_r214_tick(&s, 100 * MB, 100, 0); CK(s.pos == i - 1000, "comes down one step of ten: %d -> %d", i, s.pos);
+    CK(mech_r214_extra(1000, 600) == 20 && mech_r214_extra(1000, 100) == 10 && mech_r214_extra(1000, 1) == 2 && mech_r214_extra(1000, 0) == 0 && mech_r214_mult(10, 500) == 456 && mech_r214_elite(100 * MB) == 0 && mech_r214_elite(300000 * MB) == 198, "more rivals");
+    mech_r214_begin(&s, 0, 9000000000000000000LL); for (t = 0; t < 9000; t++) mech_r214_tick(&s, 9000000000000000000LL, 10, 80); CK(s.pos == 11000, "a rival over him: 100 %% (%d)", s.pos);
+    CK(mech_r214_echo_power(0, 3) == 44 * MB && mech_r214_echo_power(1, 3) == 0 && mech_r214_echo_power(1, 2) == 11 * MB && mech_r214_echo_power(0, 4) == 0 && mech_r214_echo_ticks(1) == 300, "the echo");
+    printf(bad ? "%d FAIL\n" : "r214 ok\n", bad); return bad != 0;
+}

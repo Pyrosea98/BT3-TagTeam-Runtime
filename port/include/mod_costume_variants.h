@@ -13,6 +13,10 @@ static const CostumeVariantEntry kCostumeVariants[] = {
     /* Round 26: Saganbo costume 2 = start of the Moro saga (same model, files 9277/9281) */
     { 546, 1, -1, "5MM", 260000 },
     /* round 27: costume copies with their own power (model premapped in plat_beta8.c) */
+    { 60, 1, -1, "1B", 470000 }, /* round 214 */
+    { 60, 7, -1, "1T", 8000000 },
+    { 429, 1, -1, "1B", 470000 },
+    { 429, 7, -1, "1T", 8000000 },
     { 60, 2, -1, "70B", 660000 },
     { 60, 3, -1, "200B", 750000 },
     { 60, 4, -1, "400B", 820000 }, /* round 137 */

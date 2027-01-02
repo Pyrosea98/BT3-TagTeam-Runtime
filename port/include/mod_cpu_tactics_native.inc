@@ -54,6 +54,7 @@ static int sCpuChain[CT_N];
 /* Round-4 CPU refinements; each is gated by its own Port_Setting toggle (cpu_stamina_care, cpu_moro73_smart,
    cpu_ego_zenkai_press, cpu_skill_smart). The getters live in mod_exhaustion_native.inc (included later). */
 extern long long Port_ActorEffectivePower(int);
+extern long long Port_R214Pow(const void*);extern int Port_R214Cpu(int,int,int); /* round 214 */
 extern int Port_HitTimeSkipStart(int,int);static int sR93CpuSaid[CT_N];
 extern int Port_FormStaminaOf(int),Port_FormDrainActive(int),Port_ActorEgo(int),Port_ActorZenkai(int),Port_ActorBrolyFury(int),Port_ActorMoroStacks(int),Port_HitTimeSkipReady(int);
 extern int Port_CpuSkillRegenWant(int),Port_CpuGohanRageWant(int),Port_ActorNeedsGrabCopy(int);
@@ -1178,6 +1179,7 @@ static int ct_super(BtlActJChr *c,int who,int ult){
  static const int a[3]={4,3,2};int k,best=-1,bestSc=-100000,bestAct=0,smart,only=0;CtBrain *s=(who>=0&&who<CT_N)?&sCtB[who]:0;
  smart=s&&Port_Setting("cpu_expert_supers",1);
  if(ct_tm_veto(who))return 0; /* Round 169: a loose rival near */
+ if(ult&&s&&!Port_R214Cpu(who,s->hpPct,s->eHpPct))return 0; /* round 214: Beerus playing */
  {int mp=ct_r128_mp(c,who);if(mp==1&&!ult)return 0;if(mp){ult=1;only=1;}} /* round 128 */
  for(k=ult?0:1;k<(only?1:3);k++)if(BtlAct_CanUseTechnique(c,a[k])){int act=BtlAct_GetTechniqueAction(c,a[k]),rush=act>=0x11B&&act<=0x120,sc;
   /* Round 18: rush / dash techniques (actions 0x11B..0x120) only connect up close; from range they whiff (logged:
@@ -1819,7 +1821,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   BtlActJChr *en=BtlChar_Get(tgt);if(!en||BtlChar_IsDead(en))continue;
   BtlActJMember *mm=BtlMember_GetActive(c),*em=BtlMember_GetActive(en);if(!mm||!em)continue;
   extern long long Port_CharaPowerValue(int,int);
-  long long myP=Port_CharaPowerValue(mm->chara,mm->costume),enP=Port_CharaPowerValue(em->chara,em->costume);
+  long long myP=Port_R214Pow(mm),enP=Port_R214Pow(em);
   {int pn=2,pd=1;
    if(Port_Setting("cpu_ego_zenkai_press",1)){
     if(r135_mech(mm->chara)==425&&Port_ActorEgo(i)>=50){pn=1;pd=1;}
@@ -1971,7 +1973,7 @@ static void ct_tick_body(void){int i;if(!ct_gate())return;for(i=0;i<BtlChar_GetC
   if(!BtlAct_IsTechniqueId(BtlAct_GetCurrent(en)))continue;
   BtlActJMember *mm=BtlMember_GetActive(c),*em=BtlMember_GetActive(en);if(!mm||!em)continue;
   extern long long Port_CharaPowerValue(int,int);
-  long long myP=Port_CharaPowerValue(mm->chara,mm->costume),enP=Port_CharaPowerValue(em->chara,em->costume);
+  long long myP=Port_R214Pow(mm),enP=Port_R214Pow(em);
   if(egoPress){long long ep=Port_ActorEffectivePower(i),xp=Port_ActorEffectivePower(tgt);if(ep>0)myP=ep;if(xp>0)enP=xp;if(myP<=0||enP<=0||myP<enP/3)continue;}
   else if(myP<=0||enP<=0||myP<enP/2||enP<myP/2)continue;
   int slot=ct_skill_ok(c,i,1)?1:(BtlAct_CanUseSkill(c,0)?0:-1);
@@ -2043,7 +2045,8 @@ static int ct_r127_save_stock(int i,int chara,int costume,int stock){int t;BtlAc
  return PU_AtLeastPercent(ct_battle_power(t,em->chara,em->costume),ct_battle_power(i,chara,costume),85);}
 static long long ct_battle_power(int actor,int character,int costume){
  extern long long Port_R123PressurePower(int);
- long long p=ct_r127_goku(actor,character,Port_CharaPowerValue(character,costume)),pp=Port_R123PressurePower(actor); /* round 123b: Saitama / Shaggy as they fight */
+ BtlActJChr*pc=actor>=0&&actor<BtlChar_GetCount()?BtlChar_Get(actor):0;BtlActJMember*pm=pc?BtlMember_GetActive(pc):0;
+ long long p=ct_r127_goku(actor,character,pm&&pm->chara==character&&pm->costume==costume?Port_R214Pow(pm):Port_CharaPowerValue(character,costume)),pp=Port_R123PressurePower(actor); /* round 214: his own number now */ /* round 123b: Saitama / Shaggy as they fight */
  if(pp>p)p=pp;
  return Port_WorldFinalPower(Port_WorldFinalRank(actor),p);
 }
@@ -2200,7 +2203,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
    if(Port_Team(j)==Port_Team(who)){alliesAlive++;continue;}
    enemiesAlive++;
    BtlActJMember *om=BtlMember_GetActive(other);
-   long long ep=om?ct_r127_goku(j,om->chara,Port_CharaPowerValue(om->chara,om->costume)):0;
+   long long ep=om?ct_r127_goku(j,om->chara,Port_R214Pow(om)):0;
    {extern long long Port_R123PressurePower(int);long long pp=Port_R123PressurePower(j);if(pp>ep)ep=pp;} /* round 123b */
    {extern int Port_StoryActorPower(int,int);int sp=om?Port_StoryActorPower(j,om->chara):0;if(sp>0)ep=sp;}
    if(ep<=0)ep=ct_read(og,4);
@@ -2244,7 +2247,7 @@ static int Port_CpuTransformSlot(BtlActJChr *c){
   fin167=eHpPct<=25;band167=sR167Band[who]=ai_r167_band(ai_r167_ratio(threatPow,ownPow),sR167Band[who]);}
  int r170=r167&&ct_r170_on(who),r171=r170&&ct_r171_on(who),lv170=ct_band(who)-2,ratio170=ai_r167_ratio(threatPow,ownPow),cover171=r171&&ct_r171_cover(who,target);
  if(r170){int en=target*4096+em->chara+1;
-  if(sR170En[who]&&sR170En[who]!=en&&(sR170En[who]-1)/4096==target&&Port_CharaPowerValue(em->chara,em->costume)>Port_CharaPowerValue((sR170En[who]-1)%4096,em->costume))sR170EnAt[who]=s->age+1;
+  if(sR170En[who]&&sR170En[who]!=en&&(sR170En[who]-1)/4096==target&&Port_R214Pow(em)>Port_CharaPowerValue((sR170En[who]-1)%4096,em->costume))sR170EnAt[who]=s->age+1;
   sR170En[who]=en;if(!losing167)sR170Lose[who]=0;else if(!sR170Lose[who])sR170Lose[who]=s->age+1; /* (since when it is losing) */
   if(sR170At[who]&&s->age+1-sR170At[who]<60&&ownHpPct>sR170Hp[who])sR170Hp[who]=ownHpPct;} /* (the health it gets on going up comes a moment later) */
  /* Round 127: Goku (U.18) leaves the Kaioken for SSJ before it gives way (logged: 8 falls to base, 3 climbs to SSJ;
@@ -2886,7 +2889,7 @@ static void ct_react_exec(int i,BtlActJChr *c,BtlActJGauge *g,BtlActJMember *m,i
   if(s->d>40.0f){s->beamSide^=1;if(!(ki>=CT_KI_RESERVE&&ct_queue(c,i,s->beamSide?0x21:0x22)))ct_queue(c,i,s->beamSide?0x1C:0x1D);}
   else if(s->d>25.0f){s->beamSide^=1;if(!ct_queue(c,i,s->beamSide?0x1C:0x1D))ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END);}
   else{
-   BtlActJMember *em=BtlMember_GetActive(en);long long myP=Port_CharaPowerValue(cid,m->costume),enP=em?Port_CharaPowerValue(em->chara,em->costume):0;
+   BtlActJMember *em=BtlMember_GetActive(en);long long myP=Port_CharaPowerValue(cid,m->costume),enP=em?Port_R214Pow(em):0;
    int comparable=myP>0&&enP>0&&myP*2>=enP&&enP*2>=myP;
    (void)comparable;ct_guard(c,i,120,120,CT_HOLD_UNTIL_ENEMY_TECH_END); /* Round 19: the clash answer is above; otherwise guard */
   }
@@ -3480,11 +3483,11 @@ static void ct_smart_tag(int i,BtlActJChr *c,BtlActJMember *m){
  if(!Port_Setting("cpu_smart_tag",1)||ct_band(i)<1||!ct_due(s->tagCd)||sCpuPrideTicks[i]>0||!ct_free(c,i))return;
  if(!BtlAct_CanSwitch(c,1,!BtlChar_TestFlag(c,0x10F))){s->tagCd=now+30;return;}
  int want171=ct_r171_on(i)&&sR171Want[i]&&sCpuTactics[i].age>=sR171Want[i]&&sCpuTactics[i].age-sR171Want[i]<90;
- cnt=ct_read(c,0x998);myPow=Port_CharaPowerValue(am->chara,am->costume);
- if(s->tgt>=0){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJMember *em=en?BtlMember_GetActive(en):0;if(em)enPow=Port_CharaPowerValue(em->chara,em->costume);}
+ cnt=ct_read(c,0x998);myPow=Port_R214Pow(am);
+ if(s->tgt>=0){BtlActJChr *en=BtlChar_Get(s->tgt);BtlActJMember *em=en?BtlMember_GetActive(en):0;if(em)enPow=Port_R214Pow(em);}
  for(n=0;n<cnt&&n<5;n++){BtlActJMember *tm=BtlMember_Get(c,n);BtlActJGauge *tg=BtlMember_GetGauge(c,n);int tMax,pct;long long p;
   if(!tm||!tg||tm==am||tm->chara<0||tg->health<=0)continue;tMax=ct_read(tg,4);if(tMax<=0)continue;
-  pct=(int)((long long)tg->health*100/tMax);p=Port_CharaPowerValue(tm->chara,tm->costume);
+  pct=(int)((long long)tg->health*100/tMax);p=Port_R214Pow(tm);
   if(want171&&pct>=50&&(!Port_R171MemberBar||Port_R171MemberBar(i,n,tm->chara)>=20000)){if(pct>bestPct){bestPct=pct;want=n;}continue;} /* Round 171 */
   if(s->hpPct<35){if(pct>60&&pct>bestPct){bestPct=pct;want=n;}}
   /* Round 27ao (team play guides: rotate at orange, not red): Hard and up tag a fresh partner in below 45% health,
@@ -3637,7 +3640,7 @@ static float ct_r28_nearest(int i){int k,n=BtlChar_GetCount();float best=1e9f,d;
 /* far stronger than its target (twice the power or more) */
 static int ct_r28_dominant(int i,BtlActJChr *c){BtlActJMember *mm=BtlMember_GetActive(c),*em;BtlActJChr *e;long long a,b;
  if(!mm||sCtB[i].tgt<0||sCtB[i].tgt>=BtlChar_GetCount())return 0;e=BtlChar_Get(sCtB[i].tgt);em=e?BtlMember_GetActive(e):0;if(!em)return 0;
- a=Port_CharaPowerValue(mm->chara,mm->costume);b=Port_CharaPowerValue(em->chara,em->costume);return a>0&&b>0&&a>=b*2;}
+ a=Port_R214Pow(mm);b=Port_R214Pow(em);return a>0&&b>0&&a>=b*2;}
 /* ---- Round 29 (logs of 16-12: a tier-3 Freezer swarmed by four, reading hits that could not flinch him; 29 form
    changes in one fight; 10 of 29 "reeling" Blast 2 landed; combos into a rival rush 29%, into ki blasts 0%) ---- */
 extern int Port_PowerArmorTier(int,int);

@@ -52,6 +52,10 @@ static void r176_tick(int i, BtlActJChr *c, BtlActJMember *m);
 static int r176_give(int i, BtlActJMember *m, BtlActJChr *dc, int amount, int tkind);
 static int r176_take(int i, BtlActJChr *c, BtlActJMember *m, int amount);
 static void r176_hud(int i, int chara, int *o);
+static void r214_reset(int i); /* round 214: mod_r214_mechs.inc */
+static void r214_tick(int i, BtlActJChr *c, BtlActJMember *m);
+static int r214_take(int i, BtlActJChr *c, BtlActJMember *m, int amount);
+static void r214_hud(int i, BtlActJMember *m, int *o);
 #include "mod_r159_mechs.inc" /* round 159: the limiter, healing on transforming */
 static int r120_is_saitama(int c) { return !Port_IsBeta25() && (c == 825 || c == 826); }
 static int r120_is_shaggy(int c) { return !Port_IsBeta25() && c == 827; }
@@ -65,6 +69,7 @@ static void r120_reset(int i) {
     r148_reset(i);
     r149_reset(i);
     r176_reset(i);
+    r214_reset(i);
     r159_reset(i);
     sR127Sha[i] = 0; sR127ShaUp[i] = 0;
     mech_r118_saitama_reset(&sR120Sai[i]);
@@ -102,7 +107,7 @@ static long long r120_rival_power(int actor) {
     if (sR123Depth > 0) {
         BtlActJChr *e = BtlChar_Get(t);
         BtlActJMember *em = e ? BtlMember_GetActive(e) : NULL;
-        return em ? Port_CharaPowerValue(em->chara, em->costume) : 0;
+        return em ? Port_R214Pow(em) : 0;
     }
     sR123Depth++;
     p = Port_ActorEffectivePower(t);
@@ -117,7 +122,7 @@ static long long r127_live(int k) {
     BtlActJGauge *eg = e ? BtlMember_GetActiveGauge(e) : NULL;
     long long p;
     if (!em || !eg || eg->health <= 0) return 0;
-    if (sR123Depth > 0) return Port_CharaPowerValue(em->chara, em->costume);
+    if (sR123Depth > 0) return Port_R214Pow(em);
     sR123Depth++;
     p = Port_ActorEffectivePower(k);
     sR123Depth--;
@@ -231,6 +236,7 @@ static void r120_tick(int actor) {
     r148_tick(actor, c, m);
     r149_tick(actor, c, m);
     r176_tick(actor, c, m);
+    r214_tick(actor, c, m); /* round 214 */
     r159_tick(actor, c, m);
     if (((r120_is_saitama(m->chara) && !r127_on()) || r120_is_shaggy(m->chara)) && r123_rival_escalated(actor)) {
         if (r120_is_saitama(m->chara)) {
@@ -334,6 +340,7 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
     if (am) amount = r176_give(hitIdx, am, dc, amount, tkind);
     if (dm) amount = r149_take(defSide, hitIdx, dc, dm, amount, r149_kind(ac, tkind, hkind));
     if (dm) amount = r176_take(defSide, dc, dm, amount);
+    if (dm) amount = r214_take(defSide, dc, dm, amount); /* round 214 */
     if (amount <= 0) return 0; /* round 176: getting up */
     /* the defender */
     if (dm && r120_is_saitama(dm->chara)) {
@@ -410,6 +417,7 @@ void Port_R120MechHud(int actor, int chara, int *o) {
     r148_hud(actor, chara, o);
     r149_hud(actor, chara, o);
     r176_hud(actor, chara, o);
+    { BtlActJChr *hc = BtlChar_Get(actor); BtlActJMember *hm = hc ? BtlMember_GetActive(hc) : NULL; if (hm) r214_hud(actor, hm, o); }
     if (r120_is_saitama(chara)) {
         long long eff = Port_ActorEffectivePower(actor), riv = r120_rival_power(actor);
         o[0] = 5; o[2] = 0; o[4] = sR123Sai[actor].serious ? 1 : 0;
