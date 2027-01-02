@@ -1024,6 +1024,7 @@ void BtlObjMdl_InitAlphaSlots(void *res, ObjMdl *mdl, s32 row) {
             s32 alpha = e->unk28[5];
             s32 slot = e->unk28[4];
 
+            if (i != skip && !e->clut) continue;
             if (alpha > 0x80) {
                 alpha = 0x7F;
             }
