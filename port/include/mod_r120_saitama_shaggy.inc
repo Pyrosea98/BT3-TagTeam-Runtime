@@ -54,7 +54,8 @@ static int r176_take(int i, BtlActJChr *c, BtlActJMember *m, int amount);
 static void r176_hud(int i, int chara, int *o);
 static void r214_reset(int i); /* round 214: mod_r214_mechs.inc */
 static void r214_tick(int i, BtlActJChr *c, BtlActJMember *m);
-static int r214_take(int i, BtlActJChr *c, BtlActJMember *m, int amount);
+static int r214_give(int i, BtlActJMember *m, int amount);
+static int r214_take(int i, int by, BtlActJChr *c, BtlActJMember *m, int amount);
 static void r214_hud(int i, BtlActJMember *m, int *o);
 #include "mod_r159_mechs.inc" /* round 159: the limiter, healing on transforming */
 static int r120_is_saitama(int c) { return !Port_IsBeta25() && (c == 825 || c == 826); }
@@ -338,9 +339,10 @@ static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp) {
     if (dm) amount = r148_hit(defSide, hitIdx, dm, amount, heavy, 0);
     if (am) amount = r149_give(hitIdx, defSide, am, dc, dm, amount, tkind, r149_kind(ac, tkind, hkind));
     if (am) amount = r176_give(hitIdx, am, dc, amount, tkind);
+    if (am) amount = r214_give(hitIdx, am, amount); /* round 218 */
     if (dm) amount = r149_take(defSide, hitIdx, dc, dm, amount, r149_kind(ac, tkind, hkind));
     if (dm) amount = r176_take(defSide, dc, dm, amount);
-    if (dm) amount = r214_take(defSide, dc, dm, amount); /* round 214 */
+    if (dm) amount = r214_take(defSide, ac ? hitIdx : -1, dc, dm, amount); /* round 214 */
     if (amount <= 0) return 0; /* round 176: getting up */
     /* the defender */
     if (dm && r120_is_saitama(dm->chara)) {

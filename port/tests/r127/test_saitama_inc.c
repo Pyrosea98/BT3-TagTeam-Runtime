@@ -86,7 +86,8 @@ static void r149_hud(int i, int c, int *o) { (void)i; (void)c; (void)o; }
 static int r176_is(int c) { (void)c; return 0; }
 static void r214_reset(int i) { (void)i; }
 static void r214_tick(int i, BtlActJChr *c, BtlActJMember *m) { (void)i; (void)c; (void)m; }
-static int r214_take(int i, BtlActJChr *c, BtlActJMember *m, int a) { (void)i; (void)c; (void)m; return a; }
+static int r214_give(int i, BtlActJMember *m, int a) { (void)i; (void)m; return a; }
+static int r214_take(int i, int by, BtlActJChr *c, BtlActJMember *m, int a) { (void)i; (void)by; (void)c; (void)m; return a; }
 static void r214_hud(int i, BtlActJMember *m, int *o) { (void)i; (void)m; (void)o; }
 static void r176_reset(int i) { (void)i; }
 static long long r176_power(int i, int c, long long p) { (void)i; (void)c; return p; }

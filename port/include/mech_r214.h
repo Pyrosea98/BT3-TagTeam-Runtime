@@ -74,16 +74,21 @@ static inline int mech_r214_health(int pos) {
     return i >= 11 ? h[11] : h[i] + (h[i + 1] - h[i]) / 1000 * r + (h[i + 1] - h[i]) % 1000 * r / 1000;
 }
 
-/* What he wants: 80 % of the strongest rival, level with him when hurt, 120 % at the end; more with each other rival. */
+/* What he wants: 80 % of all the rivals together (round 218; it was the strongest and a little more), 100 % hurt, 120 % at
+   the end. extra: what they have not shown yet, at most a quarter. */
 static inline int mech_r214_mult(int hp, int extra) {
     return (hp > 65 ? 80 : hp > 35 ? 100 : 120) * (100 + mech_r214_clamp(extra, -50, 280)) / 100;
 }
-static inline int mech_r214_extra(long long top, long long other) { return other <= 0 ? 0 : other >= top / 2 ? 20 : other >= top / 10 ? 10 : 2; }
+static inline long long mech_r214_sum(long long a, long long b) { const long long m = 1900000000000000000LL; return a <= 0 ? b > 0 ? b : 0 : b <= 0 ? a : a > m - b ? m : a + b; }
+/* With mates he answers for his part only, never for less than the strongest. */
+static inline long long mech_r214_share(long long sum, long long top, int mates) { long long p = sum / (1 + (mates > 0 ? mates : 0)); return p > top ? p : top; }
+/* ten times more in reserve: 10 %; 25 % at most */
+static inline int mech_r214_reach(long long live, long long best) { return live <= 0 || best <= live ? 0 : mech_r214_clamp((mech_r214_pos(best) - mech_r214_pos(live)) / 100, 0, 25); }
 /* Measured: Ultra Instinct slips so much that he lost every fight at twice its power (a fixed Beerus at 3.3 times wins
    about half), so over 500B he takes them more seriously: three times as much at the top. */
 static inline int mech_r214_elite(long long rival) {
     int p = mech_r214_pos(rival); /* and the other way: his blows are so good that at 80 % he won 21 of 21 under 50B, so there he wants half */
-    return p <= 6000 ? -50 : p < 7500 ? (p - 6000) * 85 / 1500 - 50 : mech_r214_clamp((p - 7000) / 14, 0, 200);
+    return p <= 6000 ? -50 : p < 7500 ? (p - 6000) * 85 / 1500 - 50 : mech_r214_clamp((p - 7000) / 12, 0, 230);
 }
 static inline long long mech_r214_mul_pct(long long p, int pct) { return p / 100 * pct + p % 100 * pct / 100; }
 
@@ -96,6 +101,10 @@ typedef struct {
     int joy, joyRest, joyT, joyPm, joyN; /* round 216: a good fight: ticks left, until the next one, the blows of these three seconds */
     int idle, bored, boredAt;            /* nobody hits him: ticks, and where he was when he got bored */
     long long seen;                      /* the strongest rival's power a moment ago */
+    /* round 218: the game is over (1, for a while, again and again) and the Destroyer (2, until the end) */
+    int game, left, len, rest, times, tired, guard, armed, armedT;
+    int age, slot[12], slotT, at, hitAt[16], first, corner; /* the last six seconds, and who hit him when */
+    int foes, lost, calm, owed, healed, healSub, hurt, fx;        /* the life of this beating, and what of it comes back */
 } MechR214;
 
 static inline void mech_r214_reset(MechR214 *s) { MechR214 z = {0}; *s = z; }
@@ -103,25 +112,93 @@ static inline void mech_r214_begin(MechR214 *s, int costume, long long rival) {
     mech_r214_reset(s); s->on = 1; s->cap = mech_r214_suit(costume).top;
     s->pos = s->low = s->want = s->peak = mech_r214_start(costume, rival);
 }
+#define MECH_R214_OVER_PCT 145 /* of all of them together, for a while */
+#define MECH_R214_LAST_PCT 130 /* less, and for good */
+#define MECH_R214_OVER_REST 900
+#define MECH_R214_TIRED 105    /* three seconds and a half without interest: the gap to answer him */
+#define MECH_R214_HEAL_MAX 200 /* thousandths of his life in a whole fight */
 static inline int mech_r214_goal(const MechR214 *s, long long rival, int hp, int extra) {
+    int k;
     if (rival <= 0) return s->pos;
-    extra = mech_r214_clamp(extra, 0, 80) + mech_r214_elite(rival);
-    return mech_r214_clamp(mech_r214_pos(mech_r214_mul_pct(rival > 1900000000000000000LL ? 1900000000000000000LL : rival, mech_r214_mult(hp, extra))), s->low, s->cap);
+    k = mech_r214_elite(rival); if (s->foes >= 2 && k < -20) k = -20; /* measured: two of the Z at half measures beat him */
+    extra = mech_r214_clamp(extra, 0, 25) + k;
+    hp = s->game ? (s->game == 1 ? MECH_R214_OVER_PCT : MECH_R214_LAST_PCT) * mech_r214_mult(100, extra) / 80 : mech_r214_mult(hp, extra) * (s->tired > 0 ? 85 : 100) / 100;
+    return mech_r214_clamp(mech_r214_pos(mech_r214_mul_pct(rival > 1900000000000000000LL ? 1900000000000000000LL : rival, hp)), s->low, s->cap);
 }
 static inline int mech_r214_up(MechR214 *s, int steps) { /* 1: he went through a door */
     int was = s->pos, next = was + steps;
     if (next > s->want) next = s->want;
     if (next <= was) return 0;
-    if (was / 1000 != next / 1000 && next >= MECH_R214_SEEN) { s->pos = next / 1000 * 1000; s->neck = 18; s->sub = 0; if (s->pos > s->peak) s->peak = s->pos; return 1; }
+    if (was / 1000 != next / 1000 && next >= MECH_R214_SEEN) { s->pos = next / 1000 * 1000; s->neck = s->game ? 4 : 18; s->sub = 0; if (s->pos > s->peak) s->peak = s->pos; return 1; }
     s->pos = next; if (next > s->peak) s->peak = next;
     return 0;
+}
+static inline int mech_r214_six(const MechR214 *s) { int i, n = 0; for (i = 0; i < 12; i++) n += s->slot[i]; return n; }
+/* who: 0..15, -1 nobody knows. The share of a blow that reaches him: two at once do not add up as two. */
+static inline int mech_r214_armour(MechR214 *s, int who) {
+    static const int many[5] = {100, 100, 54, 52, 50}; /* measured: with more power than two together he still lost to them */
+    int p = s->game ? 85 : s->tired > 0 ? 120 : 100;
+    if (s->guard > 0) return 0;
+    p = p * many[mech_r214_clamp(s->foes, 0, 4)] / 100;
+    if (who < 0 || who > 15) return p;
+    if (s->first > 0 && s->first != who + 1 && s->hitAt[s->first - 1] && s->age + 1 - s->hitAt[s->first - 1] <= 30) p = p * 65 / 100;
+    else s->first = who + 1;
+    return p;
+}
+/* and his own blows against several: he does not play with them one by one */
+static inline int mech_r214_reply(const MechR214 *s) { return s->foes >= 2 && s->tired <= 0 ? 125 : 100; }
+static inline void mech_r214_note(MechR214 *s, int who, int pm) { /* what he lost in the end */
+    if (pm <= 0) return;
+    s->slot[s->at] += pm; s->lost += pm; s->calm = 0; s->hurt = 45;
+    if (who >= 0 && who <= 15) s->hitAt[who] = s->age + 1;
+}
+static inline void mech_r214_enter(MechR214 *s, int game, int foes) {
+    int i, can = MECH_R214_HEAL_MAX - s->healed, most = game == 1 ? 50 : 120;
+    s->game = game; s->len = s->left = game == 1 ? foes <= 1 ? 360 : foes == 2 ? 450 : 540 : 0;
+    s->times++; s->tired = 0; s->guard = 12; s->armed = 0; s->corner = 0; s->bored = 0; s->idle = 0; s->joy = 0; s->win = 0; s->winPm = 0;
+    s->owed = s->lost < most ? s->lost : most; if (s->owed > can) s->owed = can;
+    s->lost = 0; s->hurt = 0; s->healSub = 0; for (i = 0; i < 12; i++) s->slot[i] = 0;
+}
+/* A tick of his patience. level: the rivals' power over his, %; last: the life of the only rival left (100 with more);
+   ready: nothing that must not be cut is going on. 1 or 2: it begins now; 3: he loses interest. */
+static inline int mech_r214_patience(MechR214 *s, int hp, int foes, int level, int last, int ready) {
+    int i, n = 0, want = 0, six;
+    if (!s->on) return 0;
+    s->age++; s->foes = foes;
+    if (++s->slotT >= 15) { s->slotT = 0; s->at = (s->at + 1) % 12; s->slot[s->at] = 0; }
+    if (s->guard > 0) s->guard--;
+    if (s->hurt > 0) s->hurt--;
+    if (s->tired > 0) s->tired--;
+    if (s->rest > 0) s->rest--;
+    if (++s->calm >= 300) s->lost = 0;
+    for (i = 0; i < 16; i++) if (s->hitAt[i] && s->age + 1 - s->hitAt[i] <= 60) n++;
+    s->corner = mech_r214_clamp(s->corner + (n >= 2 ? 1 : -1), 0, 90);
+    if (s->game == 1 && --s->left <= 0) { s->game = 0; s->rest = MECH_R214_OVER_REST; s->tired = MECH_R214_TIRED; s->owed = 0; return 3; }
+    if (s->game == 2 || foes <= 0) return 0;
+    if (s->armed && --s->armedT <= 0) s->armed = 0;
+    if (s->age >= 240 && !(foes == 1 && last <= 12)) {
+        six = mech_r214_six(s);
+        if (hp <= 30 && level >= 20) want = 2;
+        else if (!s->game && s->rest <= 0 && (six >= (hp > 80 ? 250 : 180) || (s->corner >= 60 && hp <= 85 && six >= 60))) want = s->times >= 2 ? 2 : 1;
+        if (want > s->armed) { s->armed = want; s->armedT = 180; }
+    }
+    if (!s->armed || !ready) return 0;
+    want = s->armed; mech_r214_enter(s, want, foes); return want;
+}
+/* thousandths of his life that come back in this tick */
+static inline int mech_r214_heal(MechR214 *s) {
+    int k;
+    if (!s->game || s->owed <= 0 || (s->game == 1 && s->hurt > 0)) return 0;
+    s->healSub += s->game == 1 ? 6 : 40; k = s->healSub / 30; s->healSub %= 30; /* 5 % in about eight seconds, 12 % in three */
+    if (k > s->owed) k = s->owed;
+    s->owed -= k; s->healed += k; return k;
 }
 #define MECH_R214_JOY 300       /* ten seconds climbing half again as fast, never over what he wants */
 #define MECH_R214_BORED 450     /* fifteen seconds without a blow */
 #define MECH_R214_BORED_DROP 500 /* half a plate */
 static inline void mech_r214_enjoy(MechR214 *s) {
     s->idle = 0; s->bored = 0;
-    if (s->joyRest > 0) return;
+    if (s->joyRest > 0 || s->game) return;
     s->joy = MECH_R214_JOY; s->joyRest = MECH_R214_JOY + 600; s->joyPm = 0; s->joyN = 0; s->joyT = 0;
 }
 /* a tick; rival <= 0: nobody in front. 1: through a door */
@@ -134,6 +211,7 @@ static inline int mech_r214_tick(MechR214 *s, long long rival, int hp, int extra
     if (s->joy > 0) s->joy--;
     if (s->joyRest > 0) s->joyRest--;
     if (s->joyT > 0 && --s->joyT == 0) { s->joyPm = 0; s->joyN = 0; }
+    if (s->game) s->idle = 0;
     if (rival > 0) { if (s->seen > 0 && rival / 3 * 2 >= s->seen) mech_r214_enjoy(s); s->seen = rival; } /* a stronger form */
     if (rival > 0 && ++s->idle >= MECH_R214_BORED && !s->bored) { s->bored = 1; s->boredAt = s->pos; s->joy = 0; s->sub = 0; }
     if (s->bored) { /* he lets go, a little */
@@ -154,6 +232,7 @@ static inline int mech_r214_tick(MechR214 *s, long long rival, int hp, int extra
     if (s->neck > 0) { s->neck--; return 0; }
     rate = gap >= 3000 ? 500 : gap >= 1300 ? 350 : gap >= 500 ? 180 : 80;
     if (s->joy > 0) rate += rate / 2;
+    if (s->game) rate = gap > 600 ? gap : 600; /* three seconds, however far */
     if (s->pool > 0) { k = s->pool < 9 ? s->pool : 9; s->pool -= k; rate += k * MECH_R214_HZ; }
     s->sub += rate; k = s->sub / MECH_R214_HZ; s->sub %= MECH_R214_HZ;
     return mech_r214_up(s, k);
@@ -166,7 +245,7 @@ static inline int mech_r214_hit(MechR214 *s, int pm, int *door) {
     s->pool = mech_r214_clamp(s->pool + 80, 0, 250); s->idle = 0; s->bored = 0;
     s->joyT = MECH_R214_WIN; s->joyPm += pm; s->joyN++;
     if (s->joyN >= 4 && s->joyPm >= 90) mech_r214_enjoy(s); /* a good string of blows */
-    if (gap < MECH_R214_GAP) { s->win = 0; s->winPm = 0; return pm; }
+    if (gap < MECH_R214_GAP || s->game) { s->win = 0; s->winPm = 0; return pm; }
     if (s->win <= 0) { s->win = MECH_R214_WIN; s->winPm = 0; }
     if (s->winPm + pm > MECH_R214_WIN_PM) {
         if (s->winPm >= 1000) return (pm + 9) / 10; /* what is left of it: a tenth */

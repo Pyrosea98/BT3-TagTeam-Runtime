@@ -491,7 +491,7 @@ static int ms_auto_draft(MsView *v){
  else if(kind<75){teams=2;do{sizes[0]=1+Rand_Range(3);sizes[1]=1+Rand_Range(3);}while(sizes[0]+sizes[1]<3);}
  else{teams=3+Rand_Range(2);for(t=0;t<teams;t++)sizes[t]=1;}
  {extern char *getenv(const char *);if(getenv("BT3_AB_PAIR")!=NULL){teams=2;sizes[0]=2;sizes[1]=1;}} /* round 135 (the tests): the two of the list in one team, for the fusions */
- {extern char *getenv(const char *);const char *e=getenv("BT3_AB_DUEL");if(e&&*e>='1'&&*e<='5'){teams=2;sizes[0]=sizes[1]=sMsAbDuel=*e-'0';}} /* round 169 (the tests): always one against one, two against two... */
+ {extern char *getenv(const char *);const char *e=getenv("BT3_AB_DUEL");if(e&&*e>='1'&&*e<='5'){teams=2;sizes[0]=sizes[1]=sMsAbDuel=*e-'0';if(e[1]=='v'&&e[2]>='1'&&e[2]<='5'){sizes[1]=e[2]-'0';if(sizes[1]>sMsAbDuel)sMsAbDuel=sizes[1];}}} /* round 169 (the tests): always one against one, two against two... */
  for(t=0;t<teams;t++)total+=sizes[t];
  v->mode=1;v->team_count=teams>2?teams:2;v->a=sizes[0];v->total=total;v->slot=0;v->error=0;v->phase=3;
  for(i=0,t=0,k=0;i<total;i++){

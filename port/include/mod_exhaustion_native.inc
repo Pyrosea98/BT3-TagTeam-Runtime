@@ -64,6 +64,7 @@ static int sFormDrainRate[EXH_N];   /* Round 29b: form stamina the current form 
 static int sZeroStamina[EXH_N];     /* Round 48: frames spent in a draining form with no stamina left */
 /* Moro stack cap: moro_def_pct() saturates at 40% at 450 stacks; nothing grows usefully past that. */
 #define MORO_STACK_CAP 450
+static int r214_lit(int i); /* round 218 */
 long long Port_R214Pow(const void *member); /* round 214: mod_r214_mechs.inc */
 static long long r120_power(int actor, int chara, long long p); /* round 120: mod_r120_saitama_shaggy.inc (end of file) */
 static int r120_adjust_damage(int defSide, int hitIdx, int amount, int maxHp);
@@ -1370,6 +1371,7 @@ void Port_SpeedHud(int actor, int *o) {
 /* Round 113: the aura stays lit while Hit's time or Dyspo's light speed is on (btl_char_fx.c), as the Kaioken's does. */
 int Port_SpeedAuraOn(int actor) {
     if (actor < 0 || actor >= EXH_N || Port_NetActive() || BattleReplay_IsActive()) return 0;
+    { if (actor < BtlChar_GetCount() && r214_lit(actor)) return 1; } /* round 218 */
     return (sHtLv[actor] > 0 || sDyTier[actor] > 0) ? 1 : 0;
 }
 /* Round 113: the form wear bar (0..1000, -1 none) and its warning (1 at 25 %, 2 at 10 %). */
