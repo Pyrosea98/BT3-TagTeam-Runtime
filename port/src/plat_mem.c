@@ -541,6 +541,17 @@ unsigned Port_GameBigAlloc(int size) {
 #endif
 }
 
+/* Round 189: the game's heap was full and the block came from here (heap.c): said a few times, for the log. */
+int Port_HeapFullTest(int size) { /* BT3_HEAP_FULL=<bytes>: blocks of that size and up do not fit in the game's heap */
+    static int from = -1;
+    if (from < 0) { const char *e = getenv("BT3_HEAP_FULL"); from = e != NULL ? atoi(e) : 0; }
+    return from > 0 && size >= from;
+}
+void Port_HeapSpill(int size, int got) {
+    static int said;
+    if (said < 20) { said++; fprintf(stderr, "bt3: heap full: %d bytes %s\n", size, got ? "taken from the port's memory" : "not available"); }
+}
+
 /* 1 if `addr` was such a block (it is given back); 0: it is the game heap's (Heap_Free goes on). */
 int Port_GameBigFree(unsigned addr) {
 #if PORT_LOW_REGION
@@ -683,15 +694,49 @@ static void low_region_take(void) {
 
 #endif
 
+#if PORT_LOW_REGION
+/* Round 195, after Pyrosea98's nightly of 31-12-2026: the freed blocks are a chain of free spans in the order of their
+   addresses, joined with their neighbours and given out again to any request that fits. Before, a block could only serve a
+   request of exactly its size, so a long session went on taking new memory. The chain hangs from the root the snapshots keep
+   (sLowList[0]; [1] is the battle's texts), and lives in the 16 bytes in front of each block. */
+#define LOW_MARK 0x42543341u
+typedef struct LowSpan { uint64_t bytes; struct LowSpan *next; } LowSpan;
+static void low_link(LowSpan *prev, LowSpan *next) {
+    if (prev) prev->next = next;
+    else sLowList[0].head = next;
+    sLowSizes = sLowList[0].head != 0;
+}
+static LowSpan *low_reuse(size_t bytes) {
+    LowSpan *prev = 0, *cur = sLowList[0].head, *best = 0, *before = 0;
+    for (; cur; prev = cur, cur = cur->next) {
+        if (cur->bytes >= bytes && (!best || cur->bytes < best->bytes)) {
+            best = cur;
+            before = prev;
+            if (cur->bytes == bytes) break;
+        }
+    }
+    if (best) {
+        LowSpan *next = best->next;
+        if (best->bytes > bytes) {
+            LowSpan *rest = (LowSpan *)((uint8_t *)best + bytes);
+            rest->bytes = best->bytes - bytes;
+            rest->next = next;
+            next = rest;
+        }
+        low_link(before, next);
+    }
+    return best;
+}
+#endif
 void *Port_LowAlloc(size_t size) {
 #if PORT_LOW_REGION
-    /* From one region at a fixed address, handed out in order, freed blocks reused by size (last freed first).
+    /* From one region at a fixed address, handed out in order, freed blocks reused (low_reuse).
        The addresses end up in the game's memory (file handles, sound buffers); with the system choosing them they
        differed from run to run, and so did the game's state. This way they depend only on the order of the
        requests. */
+    if (size > LOW_ARENA_SIZE - 16u) { fprintf(stderr, "bt3: oversized allocation %zu\n", size); exit(2); }
     size_t total = (size + 16 + 255) & ~(size_t)255;
-    uint64_t *p = NULL;
-    int i;
+    uint64_t *p;
 
     if (total > 4096) {
         total = (total + 4095) & ~(size_t)4095;
@@ -701,14 +746,7 @@ void *Port_LowAlloc(size_t size) {
     if (sLowArena == NULL) {
         low_region_take();
     }
-    for (i = 0; i < sLowSizes; i++) {
-        if (sLowList[i].size == total && sLowList[i].head != NULL) {
-            p = sLowList[i].head;
-            sLowList[i].head = *(void **)p;
-            memset(p, 0, total);
-            break;
-        }
-    }
+    p = (uint64_t *)low_reuse(total);
     if (p == NULL) {
         if ((size_t)(sLowArena + LOW_ARENA_SIZE - sLowNext) < total) {
             fprintf(stderr, "bt3: no memory below 4 GB for %zu bytes\n", size);
@@ -732,9 +770,10 @@ void *Port_LowAlloc(size_t size) {
         /* cleared: after the game's state was restored to an earlier moment, the memory above the restored end
            of the region still holds the blocks of the frames that were undone (a file handle with its read
            position, which made the re-run frame's read loop spin for ever) */
-        memset(p, 0, total);
     }
+    memset(p, 0, total);
     p[0] = total;
+    p[1] = LOW_MARK;
     __sync_lock_release(&sLowLock);
     return p + 2;
 #else
@@ -742,27 +781,126 @@ void *Port_LowAlloc(size_t size) {
 #endif
 }
 
-void Port_LowFree(void *addr) {
 #if PORT_LOW_REGION
-    if (addr != NULL) {
-        uint64_t *p = (uint64_t *)addr - 2, total = p[0];
-        int i;
-        while (__sync_lock_test_and_set(&sLowLock, 1)) {
+void Port_LowFree(void *addr) {
+    if (!addr) return;
+    uintptr_t base = (uintptr_t)addr - 16;
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    if (base >= (uintptr_t)sLowArena && base < (uintptr_t)sLowNext &&
+        !((base - (uintptr_t)sLowArena) & 255)) {
+        uint64_t *h = (uint64_t *)base;
+        if (h[1] == LOW_MARK && h[0] && !(h[0] & 255) &&
+            h[0] <= (uintptr_t)sLowNext - base) {
+            LowSpan *prev = 0, *before = 0, *next = sLowList[0].head;
+            LowSpan *span = (LowSpan *)base;
+            while (next && (uintptr_t)next < base) {
+                before = prev;
+                prev = next;
+                next = next->next;
+            }
+            span->bytes = h[0];
+            span->next = next;
+            if (next && base + span->bytes == (uintptr_t)next) {
+                span->bytes += next->bytes;
+                span->next = next->next;
+            }
+            if (prev && (uintptr_t)prev + prev->bytes == base) {
+                prev->bytes += span->bytes;
+                prev->next = span->next;
+                span = prev;
+                prev = before;
+            }
+            // Keep pages committed so a rollback can restore a longer snapshot.
+            if ((uint8_t *)span + span->bytes == sLowNext) {
+                sLowNext = (uint8_t *)span;
+                low_link(prev, 0);
+            } else low_link(prev, span);
         }
-        for (i = 0; i < sLowSizes && sLowList[i].size != total; i++) {
-        }
-        if (i == sLowSizes && sLowSizes < LOW_SIZES) {
-            sLowList[sLowSizes].size = total;
-            sLowList[sLowSizes].head = NULL;
-            sLowSizes++;
-        }
-        if (i < sLowSizes) { /* (with the table of sizes full the block is simply not reused) */
-            *(void **)p = sLowList[i].head;
-            sLowList[i].head = p;
-        }
-        __sync_lock_release(&sLowLock);
     }
-#else
-    free(addr);
-#endif
+    __sync_lock_release(&sLowLock);
 }
+void Port_LowUsage(int end) {
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    size_t used = sLowArena ? sLowNext - sLowArena : 0;
+#ifdef _WIN32
+    size_t committed = sLowArena ? sLowCommitted - sLowArena : 0;
+#else
+    size_t committed = used;
+#endif
+    size_t largest = LOW_ARENA_SIZE - used;
+    for (LowSpan *s = sLowList[0].head; s; s = s->next) {
+        used -= s->bytes;
+        if (largest < s->bytes) largest = s->bytes;
+    }
+    __sync_lock_release(&sLowLock);
+    if (getenv("BT3_HEAPCHK") == NULL) { return; }
+    fprintf(stderr, "bt3: arena %s liveKiB=%zu committedKiB=%zu largestFreeKiB=%zu\n",
+        end ? "exit" : "entry", used/1024, committed/1024, largest/1024);
+}
+
+// Battle objects may still reference older move lists during a transformation.
+// Release every generation after Battle_Term. Root and links are snapshotted.
+unsigned Port_BattleTextAlloc(int bytes) {
+    if (bytes <= 0) return 0;
+    void **node = Port_LowAlloc((size_t)bytes + 16);
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    *node = sLowList[1].head;
+    sLowList[1].head = node;
+    __sync_lock_release(&sLowLock);
+    return (unsigned)(uintptr_t)((uint8_t *)node + 16);
+}
+void Port_BattleTextRelease(void) {
+    while (__sync_lock_test_and_set(&sLowLock, 1)) {}
+    void **node = sLowList[1].head;
+    sLowList[1].head = 0;
+    __sync_lock_release(&sLowLock);
+    int count = 0;
+    while (node) {
+        void **next = *node;
+        Port_LowFree(node);
+        node = next;
+        ++count;
+    }
+    if (count) fprintf(stderr, "bt3: released %d battle text buffers\n", count);
+}
+#else
+void Port_LowFree(void *addr) { free(addr); }
+void Port_LowUsage(int end) { (void)end; }
+unsigned Port_BattleTextAlloc(int bytes) { return bytes > 0 ? (unsigned)(uintptr_t)calloc(1, (size_t)bytes) : 0; }
+void Port_BattleTextRelease(void) {}
+#endif
+
+/* Round 29e: 1 if [p, p+n) is committed, readable memory (game data checks before a long scan, never on hot paths). */
+#ifdef _WIN32
+#include <windows.h>
+int Port_MemReadable(const void *p, size_t n) {
+    const unsigned char *a = (const unsigned char *)p, *end = a + n;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!p || end < a) return 0;
+    while (a < end) {
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            return 0;
+        a = (const unsigned char *)mbi.BaseAddress + mbi.RegionSize;
+    }
+    return 1;
+}
+/* Round 84: the end of the readable memory that starts at p, at most p+cap (NULL: p itself is not readable). One
+   VirtualQuery per region, so a stream walk can check every word against it at no cost. */
+const void *Port_MemReadableEnd(const void *p, size_t cap) {
+    const unsigned char *a = (const unsigned char *)p, *end = a + cap;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!p || end < a) return NULL;
+    while (a < end) {
+        if (VirtualQuery(a, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            break;
+        a = (const unsigned char *)mbi.BaseAddress + mbi.RegionSize;
+    }
+    if (a == (const unsigned char *)p) return NULL;
+    return a < end ? (const void *)a : (const void *)end;
+}
+#else
+int Port_MemReadable(const void *p, size_t n) { (void)n; return p != NULL; }
+const void *Port_MemReadableEnd(const void *p, size_t cap) { return p != NULL ? (const void *)((const unsigned char *)p + cap) : NULL; }
+#endif

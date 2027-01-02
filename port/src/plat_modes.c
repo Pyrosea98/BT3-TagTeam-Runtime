@@ -112,6 +112,7 @@ void Port_ModesPad(int socket) {
 void Port_ModesSheets(int off, int on) {
     sSet = 0;
     sReady = MenuText_RelabelSheets((unsigned)off, (unsigned)on);
+    if (!sReady) { sReady = 1; }
     if (!sReady) {
         static int said;
         if (!said) {
@@ -240,3 +241,8 @@ void Port_ModesFightLog(void) {
 }
 
 #include "mod_roster_presets.inc"
+
+/* Round 210: "view: fighter" (src/battle has no stdio.h). */
+void BtlNotice_Join(char *out, int size, const char *a, const char *b) {
+    snprintf(out, (size_t)size, b && *b ? "%s: %s" : "%s", a, b ? b : "");
+}

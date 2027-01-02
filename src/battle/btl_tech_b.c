@@ -81,7 +81,8 @@ s32 BtlSkill_GetHitsC(BtlTechBChr *chr, s32 slot);
 
 /* Story data readers: damaged clothes must not change combat power. */
 extern void *Port_StoryCombatTable(void*,int,void*);
-static BtlTechBParam *STC_param(BtlTechBChr *chr){return (BtlTechBParam*)Port_StoryCombatTable(chr,0,BtlChar_GetObj(chr)->param);}
+static long long sNoParam[64]; /* all zeros, larger than the block */
+static BtlTechBParam *STC_param(BtlTechBChr *chr){void *none=sNoParam,*p=Port_StoryCombatTable(chr,0,BtlChar_GetObj(chr)->param);if(!p)p=none;return (BtlTechBParam*)p;} /* Round 129: see btl_tech_a.c */
 static BtlKiBlastData *STC_kiBlast(BtlTechBChr *chr){return (BtlKiBlastData*)Port_StoryCombatTable(chr,2,BtlChar_GetObj(chr)->kiBlast);}
 static BtlSuperData *STC_super(BtlTechBChr *chr){return (BtlSuperData*)Port_StoryCombatTable(chr,3,BtlChar_GetObj(chr)->super);}
 static BtlSkillData *STC_skill(BtlTechBChr *chr){return (BtlSkillData*)Port_StoryCombatTable(chr,4,BtlChar_GetObj(chr)->skill);}
@@ -131,8 +132,11 @@ f32 BtlParam_GetChargeRateA(BtlTechBChr *chr) {
 /* Logical identity owns combat scaling; shared model tables stay immutable. */
 extern int Port_NetActive(void),BattleReplay_IsActive(void);
 static int Port_CombatLocal(void){return !Port_NetActive()&&!BattleReplay_IsActive();}
+static int Port_NormalizeKiBlast(BtlTechBChr *chr,int value){BtlKiBlastData*ki;int i,old=0;if(value<=0||!chr||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;ki=STC_kiBlast(chr);for(i=0;i<BTL_KIBLAST_COUNT;i++)if(ki[i].damage>old)old=ki[i].damage;if(old>1500){int n=MD_MulDiv(value,1200,old);return n<1?1:n;}return value;}
+static int Port_NormalizeSuper(BtlTechBChr *chr,int slot,int value){BtlSuperData*s;int raw,cap,top;if(value<=0||!chr||slot<2||slot>4||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;s=STC_super(chr);raw=s->damage[slot-2];cap=slot==2?12000:slot==3?14000:18000;top=slot==2?6500:slot==3?8500:12000;if(raw>cap){int n=MD_MulDiv(value,top,raw);return n<1?1:n;}return value;}
+static int Port_NormalizeSkill(BtlTechBChr *chr,int value){BtlSkillData*s;int old;if(value<=0||!chr||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;s=STC_skill(chr);old=s->damage[0]>s->damage[1]?s->damage[0]:s->damage[1];if(old>7500){int n=MD_MulDiv(value,5000,old);return n<1?1:n;}return value;}
 int Port_CombatScaleDamage(void *fighter,int value){BtlTechBChr*c=(BtlTechBChr*)fighter;BtlTechBMember*m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return value;m=BtlMember_GetActive(c);return m?MD_Offense(m->chara,m->costume,value):value;}
-static float Port_CombatDefence(BtlTechBChr*c,float original){BtlTechBMember*m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return original;m=BtlMember_GetActive(c);return m?MD_Defence(m->chara,m->costume,original):original;}
+static float Port_CombatDefence(BtlTechBChr*c,float original){BtlTechBMember*m;if(!c||!Port_CombatLocal()||Port_StoryActive()||Port_BattleScaleMode()!=3)return original;m=BtlMember_GetActive(c);if(m&&MD_ProfileIndex(m->chara,m->costume)>=0){int rank=Port_WorldFinalRank(*(int*)c);float scale=MD_Defence(m->chara,m->costume,original);if(rank)scale*=world_final_inverse(world_final_factor(rank,Port_CharaPowerValue(m->chara,m->costume),3));return scale;}return m?MD_Defence(m->chara,m->costume,original):original;}
 
 /* Parameter +0x78: attack charge rate at a full gauge. */
 f32 BtlParam_GetChargeRateB(BtlTechBChr *chr) {
@@ -507,7 +511,7 @@ s32 BtlKiBlast_GetDamage(BtlTechBChr *chr) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits >= 2) {
         damage /= hits;
     }
@@ -522,7 +526,7 @@ s32 BtlKiBlast_GetDamageOfHit(BtlTechBHit *hit) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits >= 2) {
         damage /= hits;
     }
@@ -535,7 +539,7 @@ s32 BtlKiBlast_GetDamageOf(BtlTechBChr *chr, u32 kind) {
     s32 damage = rec->damage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits >= 2) {
         damage /= hits;
     }
@@ -549,7 +553,7 @@ s32 BtlKiBlast_GetGuardDamage(BtlTechBChr *chr) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits > 0) {
         damage /= hits;
     }
@@ -564,7 +568,7 @@ s32 BtlKiBlast_GetGuardDamageOfHit(BtlTechBHit *hit) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits > 0) {
         damage /= hits;
     }
@@ -577,7 +581,7 @@ s32 BtlKiBlast_GetGuardDamageOf(BtlTechBChr *chr, u32 kind) {
     s32 damage = rec->guardDamage;
     s32 hits = rec->hits;
 
-    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,damage),BtlStat_GetKiBlastDamageScale(chr)), kind);
+    damage = BtlKiBlast_ScaleDamageByAbility(chr, MD_FloatScale(Port_CombatScaleDamage(chr,Port_NormalizeKiBlast(chr,damage)),BtlStat_GetKiBlastDamageScale(chr)), kind);
     if (hits > 0) {
         damage /= hits;
     }
@@ -1153,7 +1157,7 @@ f32 BtlSuper_GetGuardPush(BtlTechBChr *chr, s32 slot) {
 s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_super(chr)->damage[slot - 2];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSuper(chr,slot,damage));
     switch (slot) {
     case 2:
     case 3:
@@ -1173,7 +1177,7 @@ s32 BtlSuper_GetBaseDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_super(chr)->guardDamage[slot - 2];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSuper(chr,slot,damage));
     switch (slot) {
     case 2:
     case 3:
@@ -1192,10 +1196,30 @@ s32 BtlSuper_GetBaseGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 /* Ki the technique costs; halved with ability 0x2B. */
 s32 BtlSuper_GetKiCost(BtlTechBChr *chr, s32 slot) {
     s32 ki = STC_super(chr)->ki[slot - 2];
+#ifdef PORT
+    /* Round 208: the disc gives the ultimates of Pilaf's robot and of General Blue a price no gauge can pay (1048575,
+       "never"), though both have theirs, whole. They cost what Pilaf's fused robot pays. Zeno's stays as it was. */
+    if (slot == 4 && ki == 1048575 && BtlMember_GetActive(chr)) {
+        s32 chara = BtlMember_GetActive(chr)->chara;
+        if (chara == 152 || chara == 150) ki = 80000;
+    }
+#endif
 
     if (BtlMember_HasAbility(chr, 0x2B)) {
         ki /= 2;
     }
+#ifdef PORT
+    /* Round 213, after Pyrosea98's hotfix 1: the wear of the form can eat one or two points of a full gauge just before the
+       button is read, and a Blast 2 that costs the whole of it did not come out (Broly of Super, Traje 2). */
+    else if (ki == 100000 && (slot == 2 || slot == 3) && BtlMember_GetActive(chr)) {
+        BtlTechBMember *m = BtlMember_GetActive(chr);
+        u8 *g = (u8 *)BtlMember_GetActiveGauge(chr);
+        if (g != NULL && m->costume == 1 && (m->chara == 381 || m->chara == 382) && *(s32 *)(g + 0x10) == ki && *(s32 *)(g + 0xC) >= ki - 2 &&
+            *(s32 *)(g + 0xC) < ki) {
+            return *(s32 *)(g + 0xC);
+        }
+    }
+#endif
     return ki;
 }
 
@@ -1309,12 +1333,36 @@ s32 BtlSuper_GetUnk226(BtlTechBChr *chr, s32 slot) {
 
 /* Table +0x229: row of the roster's prompt table. */
 s32 BtlSuper_GetPromptRowIndex(BtlTechBChr *chr, s32 slot) {
-    return STC_super(chr)->promptRow[slot - 2];
+    BtlTechBObj *obj;
+    if (chr == NULL || slot < 2 || slot > 4) {
+        return 0;
+    }
+    obj = BtlChar_GetObj(chr);
+    if (obj == NULL || obj->super == NULL) {
+        return 0;
+    }
+    return obj->super->promptRow[slot - 2];
 }
 
 /* That row (roster +0x34, 0x14 bytes each). */
 BtlTechBPromptRow *BtlSuper_GetPromptRow(BtlTechBChr *chr, s32 slot) {
-    return &gBtlChars->promptRows[BtlSuper_GetPromptRowIndex(chr, slot)];
+    static const BtlTechBPromptRow sDummyPromptRow = {{0, 0}, 0, {0}};
+    extern void *BtlChar_GetTable(s32 idx);
+    BtlTechBPromptRow *rows;
+    s32 row;
+
+    if (chr == NULL) {
+        return (BtlTechBPromptRow *)&sDummyPromptRow;
+    }
+    rows = (BtlTechBPromptRow *)BtlChar_GetTable(5);
+    if (rows == NULL) {
+        return (BtlTechBPromptRow *)&sDummyPromptRow;
+    }
+    row = BtlSuper_GetPromptRowIndex(chr, slot);
+    if (row < 0 || row >= 19) {
+        return (BtlTechBPromptRow *)&sDummyPromptRow;
+    }
+    return &rows[row];
 }
 
 /* Table +0x165 (s8). */
@@ -1448,18 +1496,47 @@ int Port_SatanBuuRushCap(int costume){
 }
 #endif
 
+#ifdef PORT
+#include "place_r133.h"
+static void Port_PlaceBad(int slot, int stage, int n, int why) {
+    extern void Port_Dbg3(const char *, int, int, int, int);
+    static int said;
+
+    if (said++ < 40) Port_Dbg3("a technique's scene has no place of its own here: slot / stage / step / 0 past its table, 1 not a place", slot, stage, n, why);
+}
+#endif
 /* Position and yaw of the technique's cutscene on the current stage, entry n of 5. */
 void BtlSuper_GetStagePlacement(BtlTechBChr *chr, s32 slot, s32 n, Vec4 *pos, Vec4 *rot) {
     s32 stage = Battle_GetStage();
     extern int Port_IsAddedStage(int);
     /* Added maps do not add rows to the character's native technique files.
        Their own stage placement is applied by BtlChar_PlaceRelative. */
-    if(Port_IsAddedStage(stage))stage=0;
+    if(Port_IsAddedStage(stage)||stage>=0x340)stage=0; /* (from 0x340 on: the places of BT2's scenes) */
     Vec4_Set(pos,0.f,0.f,0.f,1.f);
     Vec4_Set(rot,0.f,0.f,0.f,0.f);
     if((u32)n>=5)return;
     BtlTechPlaceTbl *tbl;
 
+#ifdef PORT
+    /* Round 126 (crash in the auto battles): the table carries no count and some techniques' files hold fewer stages:
+       reading past the end of the file crashed. Without a place of its own the scene is staged at the origin. */
+    if ((u32)(slot - 2) < 3 && chr->place[slot - 2] != NULL) {
+        extern int Port_MemReadable(const void *, size_t);
+        const BtlTechPlace *e;
+        const u32 *head = *(const u32 **)((u8 *)BtlChar_GetObj(chr) + 0xA4 + (slot - 2) * 4);
+        if (stage < 0 || stage > 255) return;
+        /* round 133f: also its angle, and the end of the table: a bad angle left both fighters without a place at all */
+        if (head != NULL && (u8 *)head + head[3] == (u8 *)chr->place[slot - 2] && !place_rec_inside(head, stage * 5 + n)) {
+            Port_PlaceBad(slot, stage, n, 0);
+            return;
+        }
+        e = &chr->place[slot - 2]->rec[0] + (stage * 5 + n);
+        if (!Port_MemReadable(e, sizeof(*e)) || !place_rec_ok(&e->x)) {
+            Port_PlaceBad(slot, stage, n, 1);
+            return;
+        }
+    }
+#endif
     if ((u32)(slot - 2) < 3 && (tbl = chr->place[slot - 2]) != NULL) {
         pos->x = tbl->rec[stage * 5 + n].x;
         pos->y = tbl->rec[stage * 5 + n].y;
@@ -1625,7 +1702,7 @@ f32 BtlSkill_GetGuardPush(BtlTechBChr *chr, s32 slot) {
 s32 BtlSkill_GetDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_skill(chr)->damage[slot];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSkill(chr,damage));
     if (!total) {
         damage /= BtlSkill_GetHitCount(chr, slot);
     }
@@ -1636,7 +1713,7 @@ s32 BtlSkill_GetDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 s32 BtlSkill_GetGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
     s32 damage = STC_skill(chr)->guardDamage[slot];
 
-    damage=Port_CombatScaleDamage(chr,damage);
+    damage=Port_CombatScaleDamage(chr,Port_NormalizeSkill(chr,damage));
     if (!total) {
         damage /= BtlSkill_GetHitCount(chr, slot);
     }
@@ -1646,6 +1723,9 @@ s32 BtlSkill_GetGuardDamage(BtlTechBChr *chr, s32 slot, s32 total) {
 /* Blast gauge the skill costs: stocks (one less with ability 0x15, at least 1) * 100000. */
 s32 BtlSkill_GetBlastCost(BtlTechBChr *chr, s32 slot) {
     s32 n = STC_skill(chr)->stocks[slot];
+#ifdef PORT
+    {extern int Port_SkillCostOverride(void*,int,int);n=Port_SkillCostOverride(chr,slot,n);}
+#endif
 
     if (BtlMember_HasAbility(chr, 0x15)) {
         n--;
@@ -1753,3 +1833,202 @@ void BtlGame_PreUpdate(void) {
 s32 BtlGame_Update(void) {
     return BtlSeq_Update();
 }
+
+#ifdef PORT
+static const u8 sU20UltimateMasenko[0x244] = {
+    0x09, 0x00, 0x00, 0x04, 0x0B, 0x21, 0x00, 0x04, 0x08, 0x07, 0x00, 0x03, 0x04, 0x00, 0x04, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0xD2, 0x01, 0xB3, 0x01, 0x7A, 0x02, 0x76, 0x02,
+    0xC6, 0x02, 0xC8, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0xCD, 0xCC, 0xCC, 0x3E,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3F,
+    0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x80, 0x3F, 0xCD, 0xCC, 0x4C, 0x3D, 0xCD, 0xCC, 0x4C, 0x3D,
+    0xCD, 0xCC, 0x4C, 0x3D, 0x00, 0x00, 0xC8, 0x43, 0x00, 0x00, 0x2F, 0x44, 0xCD, 0xCC, 0xAC, 0x41,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3F,
+    0x00, 0x00, 0x60, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x80, 0x3F,
+    0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x80, 0x3F,
+    0x00, 0x02, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x05, 0x05, 0x00, 0x04,
+    0x0A, 0x00, 0x04, 0x00, 0xFF, 0x03, 0x00, 0xFF, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03,
+    0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0xFF, 0xFF, 0x02, 0xFF, 0xFF, 0x02,
+    0xFF, 0xFF, 0x02, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x70, 0x42, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x02, 0x00, 0x09, 0x05, 0x02, 0x00,
+    0x06, 0x03, 0x04, 0x03, 0x0F, 0x0F, 0x0F, 0x0E, 0x0E, 0x0E, 0x00, 0x00, 0x00, 0x02, 0x02, 0x04,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x03, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x03, 0x04, 0x01, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0xA0, 0x42,
+    0x00, 0x00, 0xA0, 0x42, 0x00, 0x00, 0xA0, 0x42, 0x00, 0x00, 0xA0, 0x42, 0x00, 0x00, 0xA0, 0x42,
+    0x00, 0x00, 0xA0, 0x42, 0x4A, 0x1A, 0x00, 0x00, 0xC0, 0x21, 0x00, 0x00, 0xF2, 0x3A, 0x00, 0x00,
+    0xC3, 0x08, 0x00, 0x00, 0x1E, 0x0A, 0x00, 0x00, 0x86, 0x10, 0x00, 0x00, 0x60, 0xEA, 0x00, 0x00,
+    0x80, 0x38, 0x01, 0x00, 0xA0, 0x86, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40,
+    0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0xC0, 0x3F, 0x00, 0x00, 0xC0, 0x3F,
+    0x00, 0x00, 0xC0, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xA0, 0xC2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x48, 0x43,
+    0x00, 0x00, 0x96, 0x43, 0x00, 0x00, 0x48, 0x43, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xCD, 0xCC, 0xAC, 0x41, 0xCD, 0xCC, 0xAC, 0x41,
+    0xFE, 0xFE, 0xFE, 0xFF, 0xFF, 0xFF, 0x01, 0x01, 0x01, 0x05, 0x01, 0x07, 0x9A, 0x99, 0x99, 0x3E,
+    0x9A, 0x99, 0x99, 0x3E, 0x00, 0x00, 0x80, 0xBF, 0xCD, 0xCC, 0xCC, 0x3F, 0xCD, 0xCC, 0xCC, 0x3F,
+    0x00, 0x00, 0x80, 0xBF,
+};
+
+static void port_copy_super_slot(BtlSuperData *dst, int di, const BtlSuperData *src, int si) {
+    u8 *du = (u8 *)dst;
+    const u8 *su = (const u8 *)src;
+    int k;
+    dst->flagsA[di] = src->flagsA[si];
+    dst->flags[di] = src->flags[si];
+    dst->id[di] = src->id[si];
+    dst->unk1E[di] = src->unk1E[si];
+    dst->shotTime[di] = src->shotTime[si];
+    /* 0x030..0x053: 3 f32[3] arrays */
+    for (k = 0x30; k < 0x54; k += 12) *(f32 *)(du + k + di * 4) = *(const f32 *)(su + k + si * 4);
+    dst->shotSpeed[di] = src->shotSpeed[si];
+    dst->shotTurn[di] = src->shotTurn[si];
+    dst->shotUnk6C[di] = src->shotUnk6C[si];
+    /* 0x078..0x08F: 2 f32[3] arrays */
+    for (k = 0x78; k < 0x90; k += 12) *(f32 *)(du + k + di * 4) = *(const f32 *)(su + k + si * 4);
+    dst->unk90[di] = src->unk90[si];
+    dst->shots[di] = src->shots[si];
+    dst->hitsB[di] = src->hitsB[si];
+    dst->unk99[di] = src->unk99[si];
+    dst->hitsC[di] = src->hitsC[si];
+    /* 0x09F..0x0D1: u8[3] rows of stride 3 */
+    for (k = 0x9F; k < 0xD2; k += 3) du[k + di] = su[k + si];
+    /* 0x0D4..0x133: f32[8][3] */
+    for (k = 0xD4; k < 0x134; k += 12) *(f32 *)(du + k + di * 4) = *(const f32 *)(su + k + si * 4);
+    /* 0x134 (u8[3]) and 0x138 (EftSuperSrc.type[3]) */
+    du[0x134 + di] = su[0x134 + si];
+    du[0x138 + di] = su[0x138 + si];
+    dst->hitDirKind[di] = src->hitDirKind[si];
+    dst->type[di] = src->type[si];
+    dst->react[di] = src->react[si];
+    dst->reactAlt[di] = src->reactAlt[si];
+    dst->reactS800[di] = src->reactS800[si];
+    dst->reactAltS800[di] = src->reactAltS800[si];
+    dst->unk14D[di] = src->unk14D[si];
+    dst->guardKind[di] = src->guardKind[si];
+    dst->hitSound[0][di] = src->hitSound[0][si];
+    dst->hitSound[1][di] = src->hitSound[1][si];
+    dst->steps[di] = src->steps[si];
+    /* 0x15C..0x164: u8[3] rows */
+    for (k = 0x15C; k < 0x165; k += 3) du[k + di] = su[k + si];
+    dst->unk165[di] = src->unk165[si];
+    dst->lastStep[di] = src->lastStep[si];
+    dst->push[di] = src->push[si];
+    dst->guardPush[di] = src->guardPush[si];
+    dst->damage[di] = src->damage[si];
+    dst->guardDamage[di] = src->guardDamage[si];
+    dst->ki[di] = src->ki[si];
+    dst->recoil[di] = src->recoil[si];
+    dst->drain[di] = src->drain[si];
+    dst->cooldown[di] = src->cooldown[si];
+    dst->chargeLimit[di] = src->chargeLimit[si];
+    dst->chargeScale[di] = src->chargeScale[si];
+    dst->throwAngleA[di] = src->throwAngleA[si];
+    dst->throwAngleB[di] = src->throwAngleB[si];
+    dst->rushSpeed[di] = src->rushSpeed[si];
+    dst->throwChara[di] = src->throwChara[si];
+    dst->throwCharaAlt[di] = src->throwCharaAlt[si];
+    /* 0x214..0x21F: f32[3] */
+    *(f32 *)(du + 0x214 + di * 4) = *(const f32 *)(su + 0x214 + si * 4);
+    dst->unk220[di] = src->unk220[si];
+    dst->unk223[di] = src->unk223[si];
+    dst->unk226[di] = src->unk226[si];
+    dst->promptRow[di] = src->promptRow[si];
+    dst->time22C[di] = src->time22C[si];
+    dst->time238[di] = src->time238[si];
+}
+
+/* Replace broken non-hitting type=1 shots (e.g. Bala Explosiva 0x187 on Gohan Definitivo Super 443,
+   all costumes) with Goten U18 (563)'s Super Kamehameha (id=0x138, BtlSuperData.type=0, EftSuperSrc.type=0). */
+void Port_PatchFighterSuperData(s32 chara, void *super_ptr) {
+    extern void Port_BattleAttackLog(int kind, int actor, int a, int b, int c);
+    BtlSuperData *s = (BtlSuperData *)super_ptr;
+    const BtlSuperData *u20 = (const BtlSuperData *)sU20UltimateMasenko;
+    extern int Port_Setting(const char *, int);
+    u8 *su = (u8 *)s;
+    int i;
+    /* Round 114: Goku Super's family (418..421, God 332, Blue 344, Blue Kaioken 363/364) only. Its techniques go to
+       the battle log when they load (SUPER-DATA / SUPER-KI), so a slot that never fires can be told from a slot that
+       cannot start. Round 177: Blue (344)'s ultimate 0x2C6 was taken here for one that never fires and replaced; it only
+       wound up for 166 frames, nine more than the watchdog waits, and what replaced it (U.20's, a technique of another
+       kind, whenever Goku's own form was not in the fight) went through the motions with no beam at all. With the
+       wind-up shortened (mod_r177_beam.h) it has its own back: 63 frames, 23 hits. */
+    if (s && (chara == 418 || chara == 419 || chara == 420 || chara == 421 || chara == 332 || chara == 344 || chara == 363 || chara == 364)) {
+        Port_BattleAttackLog(13, chara, s->id[0], s->id[1], s->id[2]);
+        Port_BattleAttackLog(14, chara, s->ki[0], s->ki[1], s->ki[2]);
+        Port_BattleAttackLog(15, chara, s->type[0], s->type[1], s->type[2]);
+        /* a ki cost no gauge can pay (over a full gauge or negative) blocks the technique for good: the family's slot cost */
+        for (i = 0; i < 3; i++) if (s->ki[i] < 0 || s->ki[i] > 100000) { /* round 115: a full gauge is 100000 (round 114 used 70000 and cut God's 80000 ultimate) */ int old = s->ki[i]; s->ki[i] = i == 2 ? 50000 : 25000; Port_BattleAttackLog(16, chara, i + 2, old, s->ki[i]); }
+    }
+    /* Round 41: Jaco (526): his Blast 2 0x187 (the non-hitting type 1 shot above) and 0x1B7 (begun, never fired: 2 of 2,
+       frozen 8..11 s) become the two that work in the logs (0x1D2, 0x1B3). */
+    if (s && chara == 526) {
+        for (i = 0; i < 2; i++) {
+            if (s->id[i] == 0x187 || s->id[i] == 0x1B7 || s->type[i] == 1) {
+                int oldId = s->id[i];
+                port_copy_super_slot(s, i, u20, s->id[i] == 0x1B7 ? 1 : 0);
+                Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+            }
+        }
+        return;
+    }
+    /* Round 90: slots found broken (TECH-DUD 3 in a row, the watchdog in 2 fights, seeds: Vikal 634 0x28E, Toppo 373
+       0x298) take the same kind of working technique (a beam Blast 2: U.20's Super Kamehameha slot, an ultimate:
+       U.20's ultimate), keeping their own ki cost and damage. */
+    if (s) {
+        extern int Port_TechFixWanted(int, int, int);
+        for (i = 0; i < 3; i++) {
+            if (Port_TechFixWanted(chara, i + 2, s->id[i])) {
+                int oldId = s->id[i], ki = s->ki[i], dmg = s->damage[i], gdmg = s->guardDamage[i];
+                port_copy_super_slot(s, i, u20, i == 2 ? 2 : 0);
+                if (ki > 0) s->ki[i] = ki;
+                if (dmg > 0) { s->damage[i] = dmg; s->guardDamage[i] = gdmg; }
+                Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+            }
+        }
+    }
+    if (!s || chara < 440 || chara > 443) {
+        return;
+    }
+    /* Round 40/41: Gohan (DBS) Definitivo (443) gets Gohan (U.20) Definitivo's whole set: his own second Blast 2
+       (0x1CF, a rush that started and never connected in the logs) mixed with the patched slots. */
+    if (chara == 443) {
+        for (i = 0; i < 3; i++) {
+            int oldId = s->id[i];
+            if (oldId == ((const BtlSuperData *)u20)->id[i]) continue;
+            port_copy_super_slot(s, i, u20, i);
+            Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+        }
+        return;
+    }
+    for (i = 0; i < 2; i++) {
+        if (s->type[i] == 1 || su[0x138 + i] == 1 || s->id[i] == 0x187 || (chara == 443 && i == 0 && s->id[i] == 0x138)) {
+            int oldId = s->id[i];
+            port_copy_super_slot(s, i, u20, 0);
+            Port_BattleAttackLog(10, chara, i + 2, oldId, s->id[i]);
+        }
+    }
+    if (chara == 443 && s->id[2] == 0x2C5) {
+        int oldId = s->id[2];
+        port_copy_super_slot(s, 2, u20, 2);
+        Port_BattleAttackLog(10, chara, 4, oldId, s->id[2]);
+    }
+}
+/* Round 196: the bodies with Ginyu's soul get his ultimate, whole (plat_ginyu.c). 1: done. */
+int Port_GiveBodyChange(void *object, int chara, int costume) {
+    extern int Port_BodyChangeBody(int, int), Port_GinyuParts(unsigned *, unsigned *);
+    extern void Port_ObjBorrowUltimate(void *, void *);
+    BtlTechBObj *o = object;
+    unsigned table, effects;
+
+    if (o == NULL || o->super == NULL || chara == 86 || !Port_BodyChangeBody(chara, costume) || !Port_GinyuParts(&table, &effects)) { return 0; }
+    port_copy_super_slot(o->super, 2, (BtlSuperData *)table, 2);
+    Port_ObjBorrowUltimate(o, (void *)effects);
+    return 1;
+}
+#endif

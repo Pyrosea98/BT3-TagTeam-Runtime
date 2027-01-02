@@ -210,6 +210,9 @@ void BtlAiMgr_SetType(s32 side, s32 aiType) {
 
 /* Returns a side's CPU level. */
 s32 BtlAiMgr_GetLevel(s32 side) {
+#ifdef PORT
+    if (gBtlAi == NULL) { return -1; } /* round 189: asked between two fights (mod_cpu_tactics_native.inc) */
+#endif
     return gBtlAi->work[side].level;
 }
 

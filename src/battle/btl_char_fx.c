@@ -22,6 +22,16 @@ int Port_BloodSurfaceActor(int type,int object) {
     for(i=0;i<16;i++)if((blood_surface_valid&(1u<<i))&&(blood_surface_objects[i]==object||blood_surface_native[i]==object))return i;
     return -1;
 }
+/* For the hit reactions (port/include/mod_ragdoll.inc): fighter i's object ids and its health. */
+int Port_RagdollFighter(int i,int *objA,int *objB,int *health,int *healthMax) {
+    extern int Port_StoryVisualObjectId(int,int);
+    BtlMemberChr *c;BtlMemberGauge *g;
+    if(i<0||i>=BtlChar_GetCount()||!(c=BtlChar_Get(i)))return 0;
+    if(!BtlMember_GetActive(c)||!(g=BtlMember_GetActiveGauge(c))||g->healthMax<=0)return 0;
+    *objA=c->objId;*objB=Port_StoryVisualObjectId(i,c->objId);*health=g->health;*healthMax=g->healthMax;
+    {extern s32 BtlAct_GetCurrent(void*);int act=BtlAct_GetCurrent((void*)c);if(act>=0x30&&act<=0xB0)return 2;}
+    return 1;
+}
 void Port_BloodProgressClear(void) {
     blood_surface_valid=0;
     int i;for(i=0;i<16;i++){blood_logged_level[i]=-1;blood_surface_objects[i]=blood_surface_native[i]=-1;}
@@ -699,6 +709,13 @@ extern s32 BtlParam_GetFlags(FxChr *chr);
 extern void BtlParam_GetUnk0(FxChr *chr);
 #ifdef PORT
 extern void ChrCam_AddShake(FxChr*,f32,f32);
+#include "mod_power_fx.inc" /* round 198 */
+/* tier: what the form or the Kaioken asks for (0, 1, 2) */
+static int FxShakeBand(int obj,int tier){int b=FxActive(obj,BtlCharApi_GetChara(obj)),floor=tier>=2?5:tier==1?2:0;return b>floor?b:floor;}
+static float FxShake(int b,int burst){
+ static const float sustained[6]={1.5f,1.5f,2.f,2.5f,3.f,3.5f},instant[6]={0.f,1.f,1.5f,2.f,2.5f,3.f};
+ return burst?instant[b]:sustained[b];
+}
 extern int Port_NetActive(void),BattleReplay_IsActive(void);
 #endif
 extern s32 BtlKiBlast_GetType(FxChr *chr);
@@ -827,12 +844,14 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
     }
 #ifdef PORT
     {int c=BtlCharApi_GetChara(chr->objId),tier=Port_Beta8EffectTier(c);
+     {extern int Port_KaiokenLit(int);int kl=Port_NetActive()||BattleReplay_IsActive()?0:Port_KaiokenLit(chr->player);if(kl>tier)tier=kl;} /* round 39: a lit Kaioken charges with the big aura */
      int held=BtlChar_TestFxBit(chr,7)&&!BtlChar_TestFxBit(chr,0x14);
      float amount=Port_Beta8ChargeUpdate(chr->player,chr->objId,c,held);
      if(amount>0&&!BtlChar_TestFxBit(chr,0x14)){
       float charging=.5f+.5f*amount;if(level<charging)level=charging;
-      if(held)ChrCam_AddShake(chr,(tier==2?3.5f:tier==1?2.0f:1.5f)*amount,.20f);
+      if(held)ChrCam_AddShake(chr,FxShake(FxShakeBand(chr->objId,tier),0)*amount,.20f);
      }}
+    {extern int Port_SpeedAuraOn(int);if(!BtlChar_TestFxBit(chr,0x14)&&Port_SpeedAuraOn(chr->player)&&level<.85f)level=.85f;} /* round 113: Hit's time / Dyspo's light speed keep the (purple) aura lit */
 #endif
     if (level > 0.0f) {
         EftAura_Command(chr->objId, 0);
@@ -846,14 +865,16 @@ s32 BtlFx_UpdateAura(FxChr *chr) {
            A sustained charge never restarts an already-running burst. */
         if(BtlChar_TestFxBit(chr,7)&&!BtlChar_TestFxBit(chr,8)&&!BtlChar_TestFxBit(chr,0x14)&&!Port_NetActive()&&!BattleReplay_IsActive()){
             int c=BtlCharApi_GetChara(chr->objId);
-            if(Port_Beta8EffectTier(c)||c==224||c==234){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}
+            {extern int Port_KaiokenLit(int);if(Port_Beta8EffectTier(c)||c==224||c==234||Port_KaiokenLit(chr->player)||FxShakeBand(chr->objId,0)){extern void Port_EftAuraHoldCharge(int);Port_EftAuraHoldCharge(chr->objId);}}
         }
 #endif
         if (BtlChar_IsFxBitNew(chr, 7)) {
             EftAura_Command(chr->objId, 2);
 #ifdef PORT
             { int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));
-              if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?3.0f:1.5f,0.20f); }
+              {extern int Port_KaiokenLit(int);int kl=Port_KaiokenLit(chr->player);if(kl>tier)tier=kl;}
+              tier=FxShakeBand(chr->objId,tier);
+              if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,FxShake(tier,1),0.20f); }
 #endif
             BtlParam_GetUnk0(chr);
         }
@@ -883,7 +904,7 @@ void BtlFx_UpdateChargeFx(FxChr *chr) {
     if (BtlChar_TestFxBit(chr, 8)) {
         EftCharge_Burst(chr->objId);
 #ifdef PORT
-        if(BtlChar_IsFxBitNew(chr,8)){int tier=Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId));if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,tier==2?3.f:1.5f,.20f);}
+        if(BtlChar_IsFxBitNew(chr,8)){int tier=FxShakeBand(chr->objId,Port_Beta8EffectTier(BtlCharApi_GetChara(chr->objId)));if(tier&&!Port_NetActive()&&!BattleReplay_IsActive())ChrCam_AddShake(chr,FxShake(tier,1),.20f);}
 #endif
     }
 }
@@ -1773,5 +1794,65 @@ void Port_StoryGuardImpact(int actor,const Vec4*point){
  extern BtlMemberChr*BtlChar_Get(s32);BtlMemberChr*c;FxPosArg req;
  if(actor<0||actor>=16||!point||(c=BtlChar_Get(actor))==NULL)return;
  memset(&req,0,sizeof(req));req.objId=c->objId;req.kind=9;req.pos=*point;req.pos2.z=1.f;EftImpact_SpawnHitScaled(&req,.28f);
+}
+#endif
+#ifdef PORT
+/* Round 30b: the passive Kaioken of Krillin / Videl (U.9) (mod_exhaustion_native.inc). Object colour mode 2 is the
+   native Kaioken look (skill 0x18): red body tint, and BtlFx_UpdateAura keeps the aura up at full level (type 3, red).
+   `burst`: the switch-on / step-up moment, the aura burst (command 2), the powered-up sound (0x17) and a short shake. */
+void Port_KaiokenLook(s32 actor, s32 on, s32 burst) {
+    extern BtlMemberChr *BtlChar_Get(s32);
+    FxChr *chr = (FxChr *)BtlChar_Get(actor);
+    FxObj *obj;
+    if (chr == NULL || (obj = BtlChar_GetObj(chr)) == NULL) return;
+    { extern int Port_KaiokenNoTint(int); extern void Port_SpeedStateLook(s32, s32, s32); int nt = on ? Port_KaiokenNoTint(actor) : 0;
+      if (nt == 2 && burst) { extern int Port_KaiokenStepNow(int); int st = Port_KaiokenStepNow(actor); Port_SpeedStateLook(actor, 1, st >= 20 ? 3 : st >= 10 ? 2 : 1); } /* round 148: Impulso Kebia: his own aura, no red */
+      if (nt) on = 0; } /* round 61: Android Yamcha's Potencia Maxima: no red */
+    if (on) {
+        if (!(obj->flags & 0x40000)) BtlObj_SetColorMode(obj, 2, 1);
+    } else if (obj->flags & 0x40000) {
+        BtlObj_SetColorMode(obj, 2, 0);
+    }
+    if (on && burst) { /* round 39: the higher the step, the harder it hits: a white flash on the body, the aura
+                          burst, the powered-up sound, and at x10 and up the charge roar and a heavier shake */
+        extern int Port_KaiokenLit(int);
+
+        extern int Port_KaiokenStepNow(int);
+        extern void Port_KaiokenWave(int, int);
+        int lit = Port_KaiokenLit(actor), st = Port_KaiokenStepNow(actor); /* round 49: the step decides the weight */
+        EftAura_Command(chr->objId, 2);
+        BtlChar_SetFxBit(chr, 0x15);
+        BtlCharSnd_PlayCommon(chr, 0x17);
+        if (lit >= 2) BtlCharSnd_PlayCommon(chr, 0x14);
+        ChrCam_AddShake(chr, st >= 100 ? 6.5f : st >= 40 ? 5.0f : lit >= 2 ? 4.0f : 2.0f, st >= 100 ? 0.65f : st >= 40 ? 0.50f : lit >= 2 ? 0.40f : 0.25f);
+        Port_KaiokenWave(actor, st);
+    }
+}
+/* Round 93/94: Hit's time and Dyspo's light speed, Kaioken-like but with no red: the (purple) aura bursts, the
+   powered-up sound, a shake and the wave at each start or step up; a small flare while it lasts. */
+void Port_SpeedStateLook(s32 actor, s32 burst, s32 level) {
+    extern BtlMemberChr *BtlChar_Get(s32);
+    extern void Port_KaiokenWave(int, int);
+    FxChr *chr = (FxChr *)BtlChar_Get(actor);
+    if (chr == NULL || BtlChar_GetObj(chr) == NULL) return;
+    EftAura_Command(chr->objId, 2);
+    if (burst) {
+        BtlChar_SetFxBit(chr, 0x15);
+        BtlCharSnd_PlayCommon(chr, 0x17);
+        if (level >= 2) BtlCharSnd_PlayCommon(chr, 0x14);
+        ChrCam_AddShake(chr, level >= 4 ? 4.5f : level >= 3 ? 3.5f : level >= 2 ? 2.8f : 2.0f, level >= 3 ? 0.40f : 0.25f);
+        Port_KaiokenWave(actor, level >= 4 ? 40 : level >= 3 ? 20 : 10);
+    } else {
+        ChrCam_AddShake(chr, 1.0f, 0.12f);
+    }
+}
+/* Round 39: x10 and up, every 6 s: the red aura flares and the body strains (a smaller burst, no sound). */
+void Port_KaiokenPulse(s32 actor) {
+    extern BtlMemberChr *BtlChar_Get(s32);
+    FxChr *chr = (FxChr *)BtlChar_Get(actor);
+    if (chr == NULL || BtlChar_GetObj(chr) == NULL) return;
+    EftAura_Command(chr->objId, 2);
+    { extern int Port_KaiokenStepNow(int); int st = Port_KaiokenStepNow(actor); /* round 49: x40 and up shake harder */
+      ChrCam_AddShake(chr, st >= 100 ? 3.0f : st >= 40 ? 2.2f : 1.5f, 0.20f); }
 }
 #endif

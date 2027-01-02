@@ -195,10 +195,17 @@ void EftDisc_SpawnParts(EftPTask *task, s32 mode) {
     s32 g;
 
     memset(nodes, 0, sizeof(nodes));
+#ifdef PORT
+    if (arg->set == NULL || arg->set->mask == NULL) return; /* Round 126 */
+#endif
     for (g = 0; g < 19; g++) {
         if (*arg->set->mask & (1 << g)) {
             u8 *info = arg->set->grp[g].info;
             s32 j;
+
+#ifdef PORT
+            if (info == NULL) continue; /* Round 126 (crash in the auto battles): the group is marked but has no data; the others go on */
+#endif
 
             for (j = 0; j < info[1]; j++) {
                 s32 part = arg->set->grp[g].base + j;

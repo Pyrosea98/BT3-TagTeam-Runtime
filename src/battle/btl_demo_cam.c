@@ -6,6 +6,9 @@
 /* Scripted (demo) camera, 0x23D1E8-0x23E040. See battle/btl_demo_cam.h. */
 
 extern void *memset(void *dst, s32 c, u32 n);
+#ifdef PORT
+extern void *memcpy(void *dst, const void *src, u32 n);
+#endif
 
 extern void Vec4_Set(Vec4 *dst, f32 x, f32 y, f32 z, f32 w);
 extern void Vec4_Copy(Vec4 *dst, Vec4 *src);
@@ -49,6 +52,65 @@ void DemoCam_FixupAnim(DemoCamAnim *anim) {
         anim->needsFixup = 0;
     }
 }
+
+#ifdef PORT
+/* Round 133: the animation lies in a fighter's file; when he changes form in the middle of the shot its memory is used
+   again. What it points to lies right behind it in the same file, so anything else is no longer an animation. */
+static s32 DemoCam_AnimGood(DemoCamAnim *anim) {
+    u32 lim = 0x200000;
+    s32 i;
+
+    if (anim->needsFixup != 0 || (u32)anim->channelCount > 256 || (u32)anim->defaults - (u32)anim >= lim ||
+        (u32)anim->channels - (u32)anim >= lim) {
+        return 0;
+    }
+    for (i = 0; i < anim->channelCount; i++) {
+        DemoCamChannel *ch = &anim->channels[i];
+
+        if ((u32)ch->index >= 64 || (u32)ch->keyCount > 0x10000 ||
+            (ch->keyCount > 0 && (u32)ch->keys - (u32)anim >= lim)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+#endif
+
+#ifdef PORT
+/* Round 202: the shot plays from a copy. The Body Change frees the file its camera lies in halfway through (so does any form
+   change inside a shot), and the rest of it was seen from afar, dark and still. The original when it does not fit. */
+static u32 sShotAnim; /* the original of the running one (plat_ginyu.c, Port_GinyuShotFix) */
+static DemoCamAnim *DemoCam_Keep(DemoCamAnim *anim) {
+    static u32 room[0x20000 / 4];
+    u32 base = (u32)anim, end = sizeof(DemoCamAnim), e;
+    s32 i;
+    DemoCamAnim *k = (DemoCamAnim *)room;
+
+    if (anim == NULL || anim == k || !DemoCam_AnimGood(anim)) {
+        return anim;
+    }
+    e = (u32)anim->defaults - base + sizeof(DemoCamPose);
+    if (e > end) { end = e; }
+    e = (u32)anim->channels - base + anim->channelCount * sizeof(DemoCamChannel);
+    if (e > end) { end = e; }
+    for (i = 0; i < anim->channelCount; i++) {
+        if (anim->channels[i].keyCount <= 0) { continue; }
+        e = (u32)anim->channels[i].keys - base + anim->channels[i].keyCount * sizeof(DemoCamKey);
+        if (e > end) { end = e; }
+    }
+    if (end > sizeof(room)) {
+        return anim;
+    }
+    memcpy(room, anim, end);
+    k->defaults = (DemoCamPose *)((u8 *)k + ((u32)anim->defaults - base));
+    k->channels = (DemoCamChannel *)((u8 *)k + ((u32)anim->channels - base));
+    for (i = 0; i < k->channelCount; i++) {
+        k->channels[i].keys = (DemoCamKey *)((u8 *)k + ((u32)anim->channels[i].keys - base));
+    }
+    k->unk1C = NULL; /* (nobody reads it) */
+    return k;
+}
+#endif
 
 /* Evaluates the current animation at `time`: defaults, then each channel's keys (linear or step). */
 void DemoCam_EvalAnim(DemoCamPose *out, f32 time) {
@@ -129,7 +191,13 @@ void DemoCam_SetAnim(DemoCamAnim *anim) {
     {extern int Port_StoryFixedCameraOwned(void);if(gDemoCam->fixed&&Port_StoryFixedCameraOwned())return;}
 #endif
     gDemoCam->anim = anim;
+#ifdef PORT
+    sShotAnim = (u32)anim;
+#endif
     DemoCam_FixupAnim(gDemoCam->anim);
+#ifdef PORT
+    gDemoCam->anim = DemoCam_Keep(gDemoCam->anim);
+#endif
     gDemoCam->unk2F8 = 0;
     gDemoCam->unk2FC = 0;
     gDemoCam->obj = NULL;
@@ -235,6 +303,16 @@ s32 DemoCam_Update(void) {
         if (gDemoCam->anim == NULL) {
             return 1;
         }
+#ifdef PORT
+        if (!DemoCam_AnimGood(gDemoCam->anim)) {
+            extern void Port_DemoCamLost(void *anim);
+
+            Port_DemoCamLost(gDemoCam->anim);
+            DemoCam_Stop();
+            gDemoCam->anim = NULL;
+            return 1;
+        }
+#endif
         if (gDemoCam->flags & DEMO_CAM_AUTO) {
             if (!(Battle_GetWork()->flags & BATTLE_FLAG_PAUSE)) {
                 t = DemoCam_GetTime() + 2.0f;
@@ -255,6 +333,10 @@ s32 DemoCam_Update(void) {
         }
         pose = &gDemoCam->pose;
         DemoCam_EvalAnim(pose, gDemoCam->time);
+#ifdef PORT
+        { extern void Bt2Story_Camera(f32 *v); /* bt2_story.c */
+          Bt2Story_Camera(pose->v); }
+#endif
         memset(&shakePos, 0, sizeof(Vec4));
         shakePos.w = 1.0f;
         Vec4_Set(&rot, pose->f.rot[0], pose->f.rot[1], pose->f.rot[2], 0.0f);
@@ -262,6 +344,12 @@ s32 DemoCam_Update(void) {
         rot.x += shakeRot.x;
         rot.y += shakeRot.y;
         rot.z += shakeRot.z;
+#ifdef PORT
+        { extern f32 Bt2Story_Shake(void); /* bt2_story.c */
+          f32 tremble = Bt2Story_Shake();
+          rot.x += tremble;
+          rot.z += tremble * 0.6f; }
+#endif
         CamShake_Tick(&gDemoCam->shake);
         for (i = 0; i < 3; i++) {
             f32 *a = &((f32 *)&rot)[i];
@@ -306,6 +394,16 @@ s32 DemoCam_Update(void) {
             gDemoCam->view.world2view2.m[3][1] = pose->f.pos[1] + shakePos.y;
             gDemoCam->view.world2view2.m[3][2] = pose->f.pos[2] + shakePos.z;
         }
+#ifdef PORT
+        if (gDemoCam->chr != NULL) {
+            extern s32 Port_GinyuShotFix(u32, f32 *, const f32 *, const f32 *, const f32 *, f32, f32) __attribute__((weak));
+            u8 *o = gDemoCam->chr;
+            if (Port_GinyuShotFix != NULL) {
+                Port_GinyuShotFix(sShotAnim, gDemoCam->view.world2view2.m[3], gDemoCam->base.m[3], (f32 *)(BtlObj_GetNode(o, 0) + 0x10) + 12,
+                                  (f32 *)(BtlObj_GetNode(o, 3) + 0x10) + 12, *(f32 *)(o + 0xFF4), (*(f32 **)(o + 0x91C))[1]);
+            }
+        }
+#endif
         Mtx_Mul(&gDemoCam->view.world2view2, &gDemoCam->base, &gDemoCam->view.world2view2);
         Mtx_InverseRT(&gDemoCam->view.world2view2, &gDemoCam->view.world2view2);
         Vu0View_LoadMtx(&gDemoCam->view.world2view2);
@@ -340,6 +438,15 @@ s32 DemoCam_Update(void) {
 INCLUDE_ASM("asm/nonmatchings/battle/btl_demo_cam", DemoCam_Update);
 #endif
 
+#ifdef PORT
+/* The same picture again with a time set since: a scene's script runs after the camera, whose cuts would come a picture later than the characters'. */
+void DemoCam_UpdateNow(void) {
+    CamShake shake = gDemoCam->shake;
+    DemoCam_Update();
+    gDemoCam->shake = shake;
+}
+#endif
+
 /* Sets the matrix the animation is relative to (ignored while no animation is selected). */
 void DemoCam_SetBase(Mtx44 *base) {
     if (gDemoCam->anim != NULL) {
@@ -349,6 +456,9 @@ void DemoCam_SetBase(Mtx44 *base) {
 
 /* Length of the selected animation (0 without one). */
 f32 DemoCam_GetLength(void) {
+#ifdef PORT
+    if (gDemoCam == NULL) { return 0.0f; } /* asked while the fighters are made (bt2_story.c) */
+#endif
     DemoCamAnim *anim = gDemoCam->anim;
     f32 ret = 0.0f;
 

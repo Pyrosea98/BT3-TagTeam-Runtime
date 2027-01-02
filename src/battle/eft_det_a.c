@@ -120,6 +120,20 @@ extern s32 BtlColl_TryReflect(s32 objId, EftDetRec *hit);
 extern s32 BtlColl_TryAbsorb(s32 objId, EftDetRec *hit);
 extern s32 BtlColl_TryGuard(s32 objId, EftDetRec *hit);
 extern s32 BtlColl_Hit(s32 objId, EftDetRec *hit);
+#ifdef PORT /* round 168: how each contact ended, for the CPU's log of energy attacks (mod_r168_energy.inc) */
+extern void Port_R168Contact(int victim, int owner, int type, int how);
+static s32 Port_R168How(s32 ret, s32 victim, EftDetRec *rec, int how) {
+    if (ret && (rec->type != 1 || (rec->src && *(s32 *)&rec->src->unk0[4] >= 2) /* slots 0, 1: blows */)) Port_R168Contact(victim, rec->objId, rec->type, how);
+    return ret;
+}
+void *Port_R168List(void) { return EftHit_GetList(); }
+#define BtlColl_TryDodge(t, r)   Port_R168How(BtlColl_TryDodge(t, r), t, r, 0)
+#define BtlColl_TryDeflect(t, r) Port_R168How(BtlColl_TryDeflect(t, r), t, r, 1)
+#define BtlColl_TryReflect(t, r) Port_R168How(BtlColl_TryReflect(t, r), t, r, 2)
+#define BtlColl_TryAbsorb(t, r)  Port_R168How(BtlColl_TryAbsorb(t, r), t, r, 3)
+#define BtlColl_TryGuard(t, r)   Port_R168How(BtlColl_TryGuard(t, r), t, r, 4)
+#define BtlColl_Hit(t, r)        Port_R168How(BtlColl_Hit(t, r), t, r, 5)
+#endif
 extern void BtlColl_PlayContactSound(EftDetRec *hit);
 
 /* Beam struggle effect (ki blast file, 0x174A70..). */
@@ -667,6 +681,16 @@ void EftVolleyAim_Update(s32 objId, EftVolleyAimShot *shot, EftDetVec *offset, s
     EftVolleyAim_Steer(shot, objId, offset, frontOnly);
 }
 
+#ifdef PORT
+/* Round 197: where the blow touched (Pyrosea98), so the dodge bends the part that was going to be hit. */
+static float touch17[32][32][3],center17[3];
+static int valid17[32][32];
+int UiVolume17(int a,int d,float *out){
+ if((unsigned)a>=32||(unsigned)d>=32||!valid17[a][d])return 0;
+ valid17[a][d]=0;__builtin_memcpy(out,touch17[a][d],12);return 1;
+}
+void UiExpire17(int id){if((unsigned)id<32)__builtin_memset(valid17[id],0,sizeof valid17[id]);}
+#endif
 /* Returns 1 when one of the active attack volumes in `work` touches one of the body parts of `body`. */
 s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
     EftDetVec out0;
@@ -679,6 +703,9 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
         part = *body;
         do {
             if (ColSphere_ContactObb(&work->atkSphere[i], part->vol, &out0, &out1, &t)) {
+#ifdef PORT
+                __builtin_memcpy(center17, &work->atkSphere[i].pos, 12);
+#endif
                 return 1;
             }
         } while (!((part++)->flags & 1));
@@ -687,6 +714,9 @@ s32 BtlBodyHit_TestVolumes(EftDetObjWork *work, EftDetPart **body) {
         part = *body;
         do {
             if (ColObb_Overlaps(work->atkVol[i], part->vol)) {
+#ifdef PORT
+                __builtin_memcpy(center17, work->atkVol[i], 12);
+#endif
                 return 1;
             }
         } while (!((part++)->flags & 1));
@@ -726,6 +756,9 @@ s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
     if (body == NULL) {
         return 0;
     }
+#ifdef PORT
+    if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) valid17[atk->id][def->id] = 0;
+#endif
     if (!ColBox_Overlaps(&work->atkBounds, &def->box)) {
         return 0;
     }
@@ -733,6 +766,10 @@ s32 BtlBodyHit_Test(EftDetObj *atk, EftDetObj *def) {
         return 0;
     }
 #ifdef PORT
+    if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) {
+        valid17[atk->id][def->id] = 1;
+        __builtin_memcpy(touch17[atk->id][def->id], center17, 12);
+    }
     if (Port_BodyObjectValid(atk->id) && Port_BodyObjectValid(def->id)) {
         gPortBodyTouch[atk->id] |= Port_BodyObjectBit(def->id);
     }
@@ -1158,6 +1195,9 @@ void EftDet_FighterPass(void) {
                 }
                 if (ok) {
                     list->rec[i].shape.hitFlags |= EFT_DET_HIT_FIGHTER;
+#ifdef PORT
+                    if (list->rec[i].type == 1) { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(4, list->rec[i].objId, target, list->rec[i].shape.hitFlags, list->rec[i].type); }
+#endif
                     EftHit_MarkLastHit(rec);
 #ifdef PORT
                     {

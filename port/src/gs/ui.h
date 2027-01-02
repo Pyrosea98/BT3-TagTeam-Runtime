@@ -87,6 +87,7 @@ int Port_Setting(const char *name, int def); /* plat_settings.c */
 void Ui_Toggle(void);
 int Ui_QuitAsk(void); /* Esc outside the window: asks before the game closes. 0 = there is no window to ask in */
 void Ui_Draw(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target);      /* builds and draws this frame's window */
+int Ui_Build(void); /* round 177: this frame's window made, to be drawn by Ui_DrawAgain (1: there is something) */
 void Ui_DrawAgain(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target); /* the same picture onto another texture */
 
 /* Stage-name overlay: the names of stages added from outside the disc are drawn by the port (its font has no

@@ -1,3 +1,7 @@
+#ifdef PORT
+#include <stdio.h>
+#include <stdint.h>
+#endif
 #include "common.h"
 #include "battle/battle.h"
 #include "sys/dma.h"
@@ -152,11 +156,15 @@ void BtlObjMdl_InitAlphaSlots(void *res, ObjMdl *mdl, s32 row) {
             } else {
                 u8 *p = (u8 *)e->clut;
 
-                for (j = 15; j >= 0; j--) {
-                    p[0x60 + j * 4 + 3] = slot + row;
+                if (p != NULL && e->clutSize >= 0xA0) {
+                    for (j = 15; j >= 0; j--) {
+                        p[0x60 + j * 4 + 3] = slot + row;
+                    }
                 }
             }
-            mdl->model->alpha[slot] = alpha;
+            if (slot >= 0 && slot < 16) {
+                mdl->model->alpha[slot] = alpha;
+            }
         }
     }
 }
@@ -168,6 +176,9 @@ void BtlObjMdl_BindFiles(ObjMdlObj *obj) {
     void *res = obj->res;
     s32 i;
 
+    if (mdl->file == NULL || mdl->texFile == NULL) {
+        return;
+    }
     mdl->model = mdl->file;
     mdl->meshes = (ObjMdlMesh *)((u8 *)mdl->file + mdl->file->meshOfs);
     if (!mdl->file->bound) {
@@ -209,9 +220,20 @@ void BtlObjMdl_AllocParts(ObjMdlObj *obj) {
     ObjMdlMesh *mesh = obj->mdl.meshes;
     ObjMdlPart *part;
     ObjMdlPart **slot;
+#ifdef PORT
+    s32 guard = 0;
+    if (mesh == NULL) {
+        return;
+    }
+#endif
 
     for (;;) {
         part = BtlObjPoolE0_Alloc();
+#ifdef PORT
+        if (part == NULL) {
+            break;
+        }
+#endif
         part->node = mesh->node;
         part->unk04 = 0;
         part->active = 0;
@@ -227,6 +249,11 @@ void BtlObjMdl_AllocParts(ObjMdlObj *obj) {
         if (mesh->last != 0) {
             break;
         }
+#ifdef PORT
+        if (mesh->next <= 0 || ++guard >= 4096) {
+            break;
+        }
+#endif
         mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);
     }
 }
@@ -241,7 +268,11 @@ void *Port_ModelNodeEnsure(void *owner,int id){
  while(mesh&&n++<4096){
   if(mesh->node==id){part=BtlObjPoolE0_Alloc();if(!part)return NULL;memset(part,0,0xE0);part->node=id;SList_PushBack(&obj->parts.list,&part->link);if(id<162)obj->parts.first[id]=part;else Port_ModelNodeSet(obj,id,part);return part;}
   if(mesh->last||mesh->next<=0)break;mesh=(ObjMdlMesh*)((u8*)mesh+mesh->next);
- }return NULL;
+ }
+ /* Round 133: a body without its root (Trunks (U.16/18) Super Saiyajin Traje 6 torn, the only one with it of 7014):
+    every fighter needs it, its shadow read it at NULL (two crashes in the exam). */
+ if(id==0&&n>0){part=BtlObjPoolE0_Alloc();if(!part)return NULL;memset(part,0,0xE0);SList_PushBack(&obj->parts.list,&part->link);obj->parts.first[0]=part;return part;}
+ return NULL;
 }
 #endif
 
@@ -253,9 +284,80 @@ s32 BtlObjMdl_FreeParts(ObjMdlObj *obj) {
     return BtlObjPoolE0_FreeList(&obj->parts.list);
 }
 
+#ifdef PORT
+/* Round 29e: a model whose mesh records or VIF streams run off the end of readable memory (logged: a rush-shot
+   effect of Freezer right after a form change, 0xC0000005 in MdlTex_RebaseChain) is refused before it is bound:
+   the object is not built and its creator gets -1, which every effect creator already handles. */
+static int mdl_valid(ObjMdl *mdl) {
+    extern int Port_MemReadable(const void *, size_t);
+    ObjMdlMesh *mesh;
+    u32 *p;
+    int n = 0, words;
+    if (mdl->file == NULL || mdl->texFile == NULL || mdl->file->bound) return 1;
+    if (!Port_MemReadable(mdl->file, 0x80) || mdl->file->meshOfs <= 0 || mdl->file->meshOfs > 0x1000000) return 0;
+    mesh = (ObjMdlMesh *)((u8 *)mdl->file + mdl->file->meshOfs);
+    for (;;) {
+        if (!Port_MemReadable(mesh, 0x10)) return 0;
+        if (!mesh->enabled) goto next; /* Round 165: an empty node has no stream (nobody reads it): searching its end ran into whatever came after the file */
+        if (!Port_MemReadable(mesh, 0x64)) return 0;
+        p = mesh->vif;
+        for (words = 0;; words++, p++) {
+            if (((uintptr_t)p & 0xFFF) == 0 || words == 0) { if (!Port_MemReadable(p, 4)) return 0; }
+            if (*p == 0x70000000u) break;
+            if (words > 0x100000) return 0;
+        }
+    next:
+        if (mesh->last != 0 || mesh->next == 0) return 1;
+        if (mesh->next < 0 || ++n >= 4096) return 0;
+        mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);
+    }
+}
+#endif
+
+#ifdef PORT
+/* Round 191: the textures of an effect's model are what they should be: a short table inside its file, with offsets
+   (in words) inside it too. The second blast of an imported fighter brings something else there: the alpha pass wrote
+   wherever it pointed, and the game closed one time in many. */
+static int tex_valid(const TexFile *t) {
+    extern int Port_MemReadable(const void *, size_t);
+    const TexEntry *e;
+    u32 i;
+    if (!Port_MemReadable(t, 0x20) || t->count > 0x400 || t->entOfs > 0x100000) return 0;
+    e = (const TexEntry *)((const u8 *)t + t->entOfs * 4);
+    for (i = 0; i < t->count; i++, e++) {
+        if (!Port_MemReadable(e, sizeof(TexEntry)) || e->pixOfs > 0x400000 || e->clutOfs > 0x400000) return 0;
+        if (e->clutOfs != 0 && !Port_MemReadable((const u8 *)t + e->clutOfs * 4, 4)) return 0;
+        if (e->clutOfs == 0 && e->clut != 0) return 0;
+    }
+    return 1;
+}
+#endif
+
 /* Builds everything of an object whose type and resource slot are set. */
 void BtlObjMdl_Init(ObjMdlObj *obj) {
     BtlObj_BindTables(obj);
+#ifdef PORT
+    /* Round 40: a model whose file or textures were left out (an entry past the end of a damaged file, e.g. Future
+       Yajirobe's healing in two auto battles) binds no header; building it read model->flags at NULL (BtlObj_InitFlags). */
+    if (obj->mdl.file == NULL || obj->mdl.texFile == NULL) {
+        static int saidNull;
+        if (saidNull < 20) { saidNull++; fprintf(stderr, "bt3: model refused: no file or no textures (type %d, file %p, textures %p)\n", (int)obj->type, (void *)obj->mdl.file, (void *)obj->mdl.texFile); }
+        obj->mdl.file = NULL;
+        return;
+    }
+    if (obj->type != 0 && !mdl_valid(&obj->mdl)) {
+        static int said;
+        if (said < 20) { said++; fprintf(stderr, "bt3: effect model refused: its mesh data runs off readable memory (type %d, file %p)\n", (int)obj->type, (void *)obj->mdl.file); }
+        obj->mdl.file = NULL;
+        return; /* ready stays 0: BtlObj_Create gives the id back */
+    }
+    if (obj->type != 0 && !tex_valid(obj->mdl.texFile)) {
+        static int saidTex;
+        if (saidTex < 20) { saidTex++; fprintf(stderr, "bt3: effect model refused: its textures are not a texture file (type %d, file %p, textures %p)\n", (int)obj->type, (void *)obj->mdl.file, (void *)obj->mdl.texFile); }
+        obj->mdl.file = NULL;
+        return;
+    }
+#endif
     BtlObjMdl_BindFiles(obj);
     BtlObjMdl_AllocParts(obj);
     BtlObj_InitFlags(obj);
@@ -689,6 +791,9 @@ void ObjShadow_LoadProg(ObjMdlObj *obj, ObjShadowWork *work) {
     Mtx44 *screen;
     ObjShadowView *view;
 
+#ifdef PORT
+    if (BtlObj_GetNode(obj, 0) == NULL) return; /* round 133 */
+#endif
     Mtx_InverseRT(&inv, &BtlObj_GetNode(obj, 0)->mtx);
     screen = &prog->screen;
     Mtx_Mul(screen, &inv, proj);

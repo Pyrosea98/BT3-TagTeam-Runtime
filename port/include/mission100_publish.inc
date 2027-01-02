@@ -16,7 +16,7 @@ static void mission100_publish(void){
     const UoMissionRec *record=&UO_SAVE->mission[index];
     mission100_line(view.team,sizeof(view.team),gMisSel->text,0x148+mission->kind);
     if(mission->dpRule)mission100_line(view.rule,sizeof(view.rule),gMisSel->text,0x156+mission->dpRule);
-    for(i=0;i<5&&(unsigned)mission->opp[i]<1024;i++){
+    for(i=0;i<5&&(unsigned)mission->opp[i]<2048;i++){
         int cid=gMisSel->opps[mission->opp[i]].chara;
         if(cid==MISSEL_NONE)break;
         view.costumes[view.count]=gMisSel->opps[mission->opp[i]].costume;

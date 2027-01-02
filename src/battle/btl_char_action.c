@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/time_stop.h"
 #ifdef PORT
 #include "mod_grab_interrupt.h"
 #endif
@@ -42,6 +43,9 @@ extern void *BtlChar_GetObj(BtlActChr *chr);
 extern BtlActPose *BtlChar_GetPos(BtlActChr *chr);
 extern s32 BtlChar_IsFree(BtlActChr *chr);
 extern s32 BtlChar_IsDead(BtlActChr *chr);
+#ifdef PORT
+extern s32 Bt2Story_Fighting(void); /* bt2_story.c */
+#endif
 extern s32 BtlChar_TestMemberUnk70(BtlActChr *chr);
 extern s32 BtlChar_FrameMod(s32 n);
 extern s32 BtlChar_IsStage4Or27(void);
@@ -825,7 +829,7 @@ void BtlAct_UpdateGauges(BtlActChr *chr) {
     BtlActVitals *v;
     s32 cap;
 
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         return;
     }
     if (!BtlChar_TestFlag(chr, 3)) {
@@ -988,7 +992,15 @@ void BtlAct_UpdateTimers(BtlActChr *chr) {
     if (BtlChar_TestFlag(chr, 0x8B)) {
         Vec4_Add(&BtlChar_GetPos(chr)->pos, &BtlChar_GetPos(chr)->pos, &chr->unkF30);
     }
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
+#ifdef PORT
+        /* Round 193: he waits his turn behind another's change; an action that asks on its first frame would ask again on
+           every one of them */
+        extern s32 Port_ChangeWaits(s32);
+        if (Port_ChangeWaits(chr->player)) {
+            chr->actionFrame++;
+        }
+#endif
         return;
     }
     if (!BtlChar_TestFlag(chr, 0x82)) {
@@ -1094,7 +1106,11 @@ void BtlAct_UpdateTimers(BtlActChr *chr) {
         BtlChar_ClearFlag(chr, 0x1E);
     }
     /* Member switch on the right stick (input bits 25 / 26) with three or more members. */
+#ifdef PORT
+    if (BattleSide_GetUnk200(chr->player) && (Battle_GetMode() != 1 || Bt2Story_Fighting()) && !BtlChar_TestFlag(chr, 0x134) &&
+#else
     if (BattleSide_GetUnk200(chr->player) && Battle_GetMode() != 1 && !BtlChar_TestFlag(chr, 0x134) &&
+#endif
         BtlMember_CountAlive(chr) >= 3) {
         if (BtlInput_IsPressed(chr, 0x2000000)) {
             BtlMember_PrevSwitchTarget(chr);

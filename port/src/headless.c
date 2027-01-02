@@ -49,6 +49,10 @@ void Port_MenuScene3D(int on) {
         gPortMenuMode = !on;
     }
 }
+/* Round 204: the menus are running, one of their 3D scenes included (the select's viewer, which clears the mode above). */
+int Port_InMenus(void) {
+    return gPortMenuMode || sMenuScene3D;
+}
 
 volatile int gPortUnlockAll, gPortUnlockDone;
 extern struct SaveData GAME_PTR gSaveData;
@@ -111,6 +115,194 @@ static void port_stage_replace_init(void) {
 
 extern void Port_NetRules(int *type, int *dp, int *time); /* gs/net.c */
 
+/* Round 33: auto battles (Settings > Battle rules: auto_battles on/off, auto_battles_count: 0 endless). The game sets
+   up random CPU against CPU fights one after another through the real menus: the Team Battle select draws the
+   layout (1 vs 1, teams, every one for himself), the fighters, their forms and costumes (mod_select_game.inc:
+   ms_auto_draft), a random stage and song (menu_e_b.c), the battle skips the result menu (btl_seq.c) and each
+   result is written to bt3_autobattle.log in the game's folder. Never online. A fight that has not ended after
+   15 minutes is stopped and written as stuck. */
+#include <time.h>
+extern int Port_Setting(const char *name, int def);
+extern void Port_SettingSave(const char *name, int value);
+extern void Port_SettingsWrite(void);
+extern int Port_NetSession(void), Port_NetActive(void);
+static int sAbPending, sAbNum, sAbFrames, sAbStuck;
+static char sAbLine[480];
+static time_t sAbStart;
+int Port_AutoBattleOn(void) {
+    return Port_Setting("auto_battles", 0) != 0 && !Port_NetSession() && !Port_NetActive();
+}
+int Port_AutoBattleRunning(void) { return sAbPending; }
+/* Round 51: the auto battle watchdog (Peleas automaticas sin fin.bat) relaunches the game after a crash or a close
+   with BT3_AUTOBATTLE_RESUME=1: the logos, the port credits and the opening movie are left out (the settings stay as
+   they are), and Progress_Main goes straight to the next random fight as usual. */
+int Port_AutoBattleResume(void) {
+    const char *v = getenv("BT3_AUTOBATTLE_RESUME");
+    return v != NULL && v[0] == '1' && Port_AutoBattleOn();
+}
+int Port_AutoBattleDone(void) { return sAbNum; }
+/* Round 115: armed once an auto battle has begun with "auto_battles_relaunch" on, unless the .bat watchdog (which
+   relaunches the game itself) started this copy. Read from the crash handler and the hang watch (plat_crash.c). */
+static int sAbRelaunch;
+int Port_AutoBattleRelaunchArmed(void) {
+    char w[4];
+    if (!sAbRelaunch || sAbNum <= 0 || Port_NetActive()) return 0;
+    (void)w; return getenv("BT3_AB_WATCHDOG") == NULL;
+}
+/* Round 103: paired fights (mod_select_game.inc repeats a draw once): 0 alone, 1 the first, 2 its repeat. */
+static int sAbPair;
+void Port_AutoBattlePairSet(int phase) { sAbPair = phase; }
+int Port_AutoBattlePairPhase(void) { return sAbPending ? sAbPair : 0; }
+/* Round 132: the repeat is fought on the same stage (it was drawn again: noise in what the pair measures). */
+static int sAbStage = -1;
+int Port_AutoBattlePairStage(void) { return sAbPending && sAbPair == 2 ? sAbStage : -1; }
+/* Who trains against whom: apart from the game's own generators, different in each copy. */
+int Port_TrainRand(int n) {
+    static unsigned x;
+    if (x == 0) x = (unsigned)time(NULL) * 2654435761u ^ (unsigned)Port_Setting("auto_battles_runs", 1) * 2246822519u ^ 0x132u;
+    if (x == 0) x = 0x132C0DE1u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return n > 0 ? (int)((x >> 1) % (unsigned)n) : 0;
+}
+static void ab_pending_flush(void); static void ab_pending_write(const char *line); /* round 40 */
+void Port_AutoBattleBegin(const char *lineup) {
+    sAbRelaunch = Port_Setting("auto_battles_relaunch", 1) != 0 && Port_AutoBattleOn(); /* round 115 */
+    sAbPending = 1;
+    sAbNum++;
+    sAbFrames = 0;
+    sAbStuck = 0;
+    sAbStart = time(NULL);
+    snprintf(sAbLine, sizeof(sAbLine), "%s", lineup);
+    fprintf(stderr, "bt3: auto battle %d: %s\n", sAbNum, lineup);
+    {time_t now = time(NULL); char when[32], line[520];
+     if (sAbNum == 1) ab_pending_flush();
+     strftime(when, sizeof(when), "%Y-%m-%d %H:%M", localtime(&now));
+     snprintf(line, sizeof(line), "%s | %s", when, lineup);
+     ab_pending_write(line);}
+}
+int Port_AutoBattleTick(void) { /* (once a frame of the fight) 1: stop it */
+    if (!sAbPending || sAbStuck) return 0;
+    { /* Round 99: stalled or frozen (mod_cpu_tactics_native.inc) */
+        extern int Port_AutoBattleStalled(int frame);
+        if (Port_AutoBattleStalled(sAbFrames + 1)) {
+            sAbStuck = 2;
+            return 1;
+        }
+    }
+    if (++sAbFrames >= 60 * 60 * 15) {
+        sAbStuck = 1;
+        fprintf(stderr, "bt3: auto battle %d: no end after 15 minutes: stopped\n", sAbNum);
+        return 1;
+    }
+    return 0;
+}
+/* Round 34: a model file whose table points past its end (src/battle/bobj_a.c leaves the entry out) */
+void Port_TexTableBad(void *file, void *ent, unsigned count, unsigned entOfs, int fixed) {
+    static int said;
+    if (said++ < 20) {
+        fprintf(stderr, "bt3: texture table %p: entries at %p, count %u, offset 0x%X: %s\n", file, ent, count, entOfs,
+                fixed ? "made again" : "not drawn");
+    }
+}
+void Port_DemoCamLost(void *anim) { /* src/battle/btl_demo_cam.c */
+    static int said;
+    if (said++ < 20) fprintf(stderr, "bt3: scripted camera: its animation %p is gone (a form change in the shot?): the shot ends\n", anim);
+}
+void Port_ModelEntryBad(int id, int entry, unsigned off, int size) {
+    fprintf(stderr, "bt3: model file %d: entry %d points past the file (0x%X of 0x%X bytes): left out\n", id, entry, off, size);
+}
+/* Round 40: every run of the game began the same series (Magenta vs Babidi, then Zoire vs XXI): the game seeds its
+   generators the same way at start-up (Rand_Init). Auto battles reseed them once per run from the clock, the run
+   counter (saved) and an address, so fighters, costumes, forms, stage and song are really random each time. */
+void Port_TowerSeed(void) { /* round 180: rivals that differ from one run of the game to the next */
+    extern void Rand_SeedByArray(unsigned *key, int keyLen);
+    unsigned key[2];
+    key[0] = (unsigned)time(NULL);
+    key[1] = (unsigned)clock() * 2654435761u;
+    Rand_SeedByArray(key, 2);
+}
+static void ab_seed_once(void) {
+    extern void Rand_SeedByArray(unsigned *key, int keyLen);
+    static int done;
+    unsigned key[4];
+    int runs;
+    if (done) return;
+    done = 1;
+    runs = Port_Setting("auto_battles_runs", 0) + 1;
+    Port_SettingSave("auto_battles_runs", runs);
+    key[0] = (unsigned)time(NULL);
+    key[1] = (unsigned)clock() * 2654435761u ^ (unsigned)runs * 40503u;
+    key[2] = (unsigned)(size_t)&key ^ (unsigned)((size_t)&key >> 32);
+    key[3] = (unsigned)runs * 2246822519u ^ 0x9E3779B9u;
+    Rand_SeedByArray(key, 4);
+    fprintf(stderr, "bt3: auto battles: random draw reseeded (run %d)\n", runs);
+}
+/* Round 40: a fight that never reached its result (the game crashed or was closed) is written on the next run,
+   from the marker left when it began. */
+static void ab_pending_write(const char *line) {
+    FILE *f = fopen("bt3_autobattle_pending.txt", "wb");
+    if (f != NULL) { fputs(line, f); fclose(f); }
+}
+static void ab_pending_flush(void) {
+    char line[520];
+    size_t n;
+    FILE *f = fopen("bt3_autobattle_pending.txt", "rb");
+    if (f == NULL) return;
+    n = fread(line, 1, sizeof(line) - 1, f);
+    fclose(f);
+    line[n] = 0;
+    remove("bt3_autobattle_pending.txt");
+    if (n == 0) return;
+    f = fopen("bt3_autobattle.log", "ab");
+    if (f != NULL) { fprintf(f, "#? %s | SIN RESULTADO: el juego se cerro o fallo durante esta pelea\n", line); fclose(f); }
+    fprintf(stderr, "bt3: auto battle: the last run ended during: %s\n", line);
+}
+static void ab_finish(void) {
+    extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
+    extern int BattleResult_IsAborted(void), BattleResult_HasWinner(void), BattleResult_GetWinnerSide(void);
+    extern int BattleResult_IsKo(void), BattleResult_IsTimeUp(void), Battle_GetStage(void);
+    char when[32], result[64];
+    int secs, winner, n;
+    time_t now;
+    FILE *f;
+
+    if (!sAbPending) return;
+    if (sAbPair == 1) sAbStage = Battle_GetStage();
+    sAbPending = 0;
+    remove("bt3_autobattle_pending.txt");
+    now = time(NULL);
+    secs = (int)(now - sAbStart);
+    strftime(when, sizeof(when), "%Y-%m-%d %H:%M", localtime(&now));
+    if (sAbStuck) winner = -3;
+    else if (BattleResult_IsAborted()) winner = -2;
+    else if (Port_ModSelectMulti()) winner = Port_ModSelectWinningTeam();
+    else winner = BattleResult_HasWinner() ? BattleResult_GetWinnerSide() : -1;
+    if (winner == -3) snprintf(result, sizeof(result), "%s", sAbStuck == 2 ? "PARADA (nadie hacia dano o estaban congelados)" : "ATASCADA (15 min sin acabar, parada)");
+    else if (winner == -2) snprintf(result, sizeof(result), "abandonada");
+    else if (winner < 0) snprintf(result, sizeof(result), secs < 45 ? "empate (saltada o sin resultado)" : "empate");
+    else snprintf(result, sizeof(result), "gana el equipo %d%s", winner + 1,
+                  BattleResult_IsKo() ? " por KO" : BattleResult_IsTimeUp() ? " por tiempo" : " por salida del ring"); /* round 43: neither KO nor time: the loser touched the ground out of the ring (stages 4 / 27) */
+    f = fopen("bt3_autobattle.log", "ab");
+    if (f != NULL) {
+        fprintf(f, "#%d %s | %s | escenario %d | %s | %d:%02d\n", sAbNum, when, sAbLine, Battle_GetStage(), result,
+                secs / 60, secs % 60);
+        fclose(f);
+    }
+    fprintf(stderr, "bt3: auto battle %d: %s (%d s)\n", sAbNum, result, secs);
+    n = Port_Setting("auto_battles_count", 0);
+    if (n > 0 && sAbNum >= n) {
+        Port_SettingSave("auto_battles", 0);
+        Port_SettingsWrite();
+        fprintf(stderr, "bt3: auto battles: %d fights done, switched off\n", sAbNum);
+        f = fopen("bt3_autobattle.log", "ab");
+        if (f != NULL) {
+            fprintf(f, "-- serie de %d peleas terminada --\n", sAbNum);
+            fclose(f);
+        }
+    }
+}
+
+extern int Port_TowerFloor(void);
 int __wrap_Progress_Main(int arg) {
     const char *path;
     PortStages_Init();
@@ -122,7 +314,54 @@ int __wrap_Progress_Main(int arg) {
     port_stage_replace_init();
     path = getenv("BT3_REPLAY");
 
-    if (path == NULL && getenv("BT3_DEMO") == NULL) {
+    if (path == NULL && getenv("BT3_DEMO") == NULL && getenv("BT2_STORY") == NULL) {
+        /* Round 33: auto battles: the last one's result, then straight to the Team Battle select again */
+        {   /* Round 180: the tower: the floor's result, read before the auto battle's own (the tests run both) */
+            extern int Port_TowerFloor(void), Port_TowerResult(int winner, int aborted);
+            extern int Port_ModSelectMulti(void), Port_ModSelectWinningTeam(void);
+            extern int BattleResult_IsAborted(void), BattleResult_HasWinner(void), BattleResult_GetWinnerSide(void);
+            if (Port_TowerFloor() > 0 && gProgress != NULL) {
+                int won = Port_ModSelectMulti() ? Port_ModSelectWinningTeam() : BattleResult_HasWinner() ? BattleResult_GetWinnerSide() : -1;
+                Port_TowerResult(won, BattleResult_IsAborted());
+            }
+        }
+        ab_finish();
+        {   /* BT2_MENU=<n> (testing): the n-th time the menus open, straight to the chapter set in the settings, as the
+               main menu does it */
+            static int visits;
+            const char *e = getenv("BT2_MENU");
+            if (e != NULL && ++visits == atoi(e) && gProgress != NULL && gSaveData != NULL) {
+                extern void Port_ModSelectClear(void);
+                gProgress->flags &= ~0x40; /* MPROG_FIRST_RUN */
+                Port_SettingSave("auto_battles", 0);
+                gProgress->mode = 79; /* MPROG_MODE_BT2 */
+            }
+        }
+        {   /* BT3_TOWER_CPU=1..3 (testing): straight to the tower, the waves or the rumble with nobody playing, once */
+            static int gone;
+            const char *e = getenv("BT3_TOWER_CPU");
+            if (e != NULL && !gone && Port_TowerFloor() == 0 && gProgress != NULL && gSaveData != NULL) {
+                extern int Port_ModesChoosePlayers(int, int);
+                extern void Port_TowerPick(int);
+                gone = 1;
+                gProgress->flags &= ~0x40; /* MPROG_FIRST_RUN */
+                if (atoi(e) == 9) { /* (9: the main menu) */
+                    gProgress->mode = 4;
+                } else {
+                    Port_TowerPick(atoi(e));
+                    gProgress->mode = Port_ModesChoosePlayers(atoi(e) == 3 ? 1 : 0, 0);
+                }
+                *(int *)((char *)gProgress + 0x620) = 0;
+                *(int *)((char *)gProgress + 0x624) = 1;
+            }
+        }
+        if (Port_AutoBattleOn() && gProgress != NULL && gSaveData != NULL) {
+            extern int Port_ModesChoosePlayers(int, int);
+            gProgress->mode = Port_ModesChoosePlayers(0, 1);
+            *(int *)((char *)gProgress + 0x620) = 0;
+            *(int *)((char *)gProgress + 0x624) = 1;
+            ab_seed_once();
+        }
         /* Private selector acceptance fixture, like the Story probe. The normal
          * launcher explicitly clears this variable. Keep real catalog/UI code. */
         {static int selected;
@@ -187,13 +426,29 @@ int __wrap_Progress_Main(int arg) {
             gPortMenuMode = 1; /* the renderer treats all 2D as one centred 4:3 page while the menus run */
             r = __real_Progress_Main(arg);
             gPortMenuMode = 0;
+            sMenuScene3D = 0; /* (a fight follows: its own light again) */
             sFromMenu = 1; /* a battle set up by the real menus follows: the traces apply to it too */
             return r;
+        }
+    }
+    if (sBattles > 0 && getenv("BT2_STORY") != NULL) {
+        extern int Bt2Story_Next(void);
+        int more;
+        gPortMenuMode = 1; /* (the result screen is a menu) */
+        more = Bt2Story_Next();
+        gPortMenuMode = 0;
+        if (more) {
+            return 0;
         }
     }
     if (sBattles++ > 0) {
         printf("bt3: battle finished\n");
         exit(0);
+    }
+    if (getenv("BT2_STORY") != NULL) {
+        /* the second archive (songs, voices, added files) is opened by the menus' first screen, which this skips */
+        extern int File_LoadPartitionNw(int pt);
+        File_LoadPartitionNw(2);
     }
     if (path != NULL) {
         static uint8_t buf[REPLAY_FILE_SIZE] __attribute__((aligned(16)));
@@ -210,6 +465,22 @@ int __wrap_Progress_Main(int arg) {
             exit(2);
         }
         printf("bt3: replay %s\n", path);
+    } else if (getenv("BT2_STORY") != NULL) {
+        /* BT2_STORY=<file> (testing): straight to a scene of BT2's story (src/battle/bt2_story.c) */
+        extern void Bt2Story_StartPart(int scene);
+        extern int Port_Bt2HasFile(int n);
+        if (!Port_Bt2HasFile(atoi(getenv("BT2_STORY")))) {
+            fprintf(stderr, "bt2 story: scene %s is not installed\n", getenv("BT2_STORY"));
+            exit(2);
+        }
+        {
+            extern void Bt2Story_SetLevel(int level); /* round 189: at the level set, as from the menu */
+            extern int Port_Setting(const char *key, int fallback);
+            int level = Port_Setting("bt2_level", 0);
+            Bt2Story_SetLevel(level < 0 ? 0 : level > 2 ? 2 : level);
+        }
+        Bt2Story_StartPart(atoi(getenv("BT2_STORY")));
+        printf("bt3: BT2 story scene %s\n", getenv("BT2_STORY"));
     } else {
         if(getenv("BT3_BIG_BEAM_FIXTURE")){
             extern void Port_BigBeamFixtureSetup(int,int,int);
@@ -242,6 +513,66 @@ int sceClose(int fd) { (void)fd; return 0; }
  * BT3_TRACE=<n>: every n vertical blanks, print the state of the fight (sequence state, battle clock words, health
  * and position of the two fighters). Read-only; called from the vertical blank (plat_stub.c).
  */
+/* Round 169, reading fights from their recorded input, without a window:
+     BT3_REPLAY_REC=<file>  the fight is played under a replay's rules and written as a replay save file at its end
+     BT3_FIGHT_LOG=<file>   one line per tick: both fighters' state and input, in a recorded or a replayed fight */
+extern int BattleReplay_IsPlaying(void);
+extern void BattleReplay_KeepSetup(void);
+extern void *BattleReplay_GetData(void), *BattleReplay_GetBuffer(int *size);
+extern int BtlSeq_GetState(void);
+int Port_ReplayPure(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("BT3_REPLAY_REC") != NULL;
+    return on;
+}
+int Port_FightLogOn(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("BT3_FIGHT_LOG") != NULL || Port_ReplayPure();
+    return on;
+}
+void Port_FightLogTick(const int *v, int n) {
+    static FILE *fp;
+    static int tick, saved, kept;
+    const uint8_t *d = (const uint8_t *)BattleReplay_GetData();
+    int s, k, state = BtlSeq_GetState();
+
+    if (!kept) {
+        kept = 1;
+        if (Port_ReplayPure() && !BattleReplay_IsPlaying()) BattleReplay_KeepSetup();
+    }
+    if (fp == NULL && getenv("BT3_FIGHT_LOG") != NULL) fp = fopen(getenv("BT3_FIGHT_LOG"), "w");
+    if (fp != NULL && state >= 2 && state <= 4) {
+        fprintf(fp, "%d %d", tick++, state);
+        for (k = 0; k < n; k++) fprintf(fp, " %d", v[k]);
+        for (s = 0; s < 2; s++) { /* the track: 9000 stick pairs, 9000 button words, count, position */
+            const uint8_t *t = d + 0xD2F8 * s;
+            int at = *(const int *)(t + (BattleReplay_IsPlaying() ? 0xD2F4 : 0xD2F0)) - 1;
+            if (at < 0) fprintf(fp, " -1 0 127 127");
+            else fprintf(fp, " %d %x %d %d", at, *(const unsigned *)(t + 0x4650 + 4 * at), t[2 * at], t[2 * at + 1]);
+        }
+        fputc('\n', fp);
+        if (state == 4) fflush(fp);
+    }
+    if (state >= 4 && !saved && Port_ReplayPure() && !BattleReplay_IsPlaying()) {
+        static const uint8_t head[REPLAY_HEADER];
+        int size = 0;
+        void *buf = BattleReplay_GetBuffer(&size);
+        FILE *out = fopen(getenv("BT3_REPLAY_REC"), "wb");
+        saved = 1;
+        if (out != NULL) {
+            static const uint8_t tail[REPLAY_FILE_SIZE - REPLAY_HEADER - REPLAY_BLOCK];
+            fwrite(head, 1, sizeof(head), out); fwrite(buf, 1, REPLAY_BLOCK, out); fwrite(tail, 1, sizeof(tail), out);
+            fclose(out);
+            fprintf(stderr, "bt3: replay written (%d bytes)\n", size);
+        }
+    }
+    if (state >= 5) { /* the fight is over: nothing else to read */
+        if (fp != NULL) fclose(fp);
+        fflush(NULL);
+        exit(0);
+    }
+}
+
 /* A pointer variable of the game: 4 bytes wide in the 64-bit build too (port/tools/ptr32.py does this for the game's
    own files; a declaration written in a port file has to say it itself). */
 extern struct { int state; } GAME_PTR gBtlSeq;
@@ -346,12 +677,11 @@ void Port_Trace(unsigned vblanks) {
     }
     if (gPortUnlockAll) {
         gPortUnlockAll = 0;
-        if (gSaveData != NULL) {
-            Save_UnlockAll(gSaveData);
+        {extern int Port_UnlockContentAll(void);if (Port_UnlockContentAll()) {
             gPortUnlockDone = 1;
-            printf("bt3: everything unlocked (Save_UnlockAll)\n");
+            printf("bt3: content unlocked; progress preserved\n");
             fflush(stdout);
-        }
+        }}
     }
     if (every < 0) {
         every = getenv("BT3_TRACE") != NULL ? atoi(getenv("BT3_TRACE")) : 0;

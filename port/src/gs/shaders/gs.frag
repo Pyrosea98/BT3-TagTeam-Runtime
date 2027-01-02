@@ -19,8 +19,29 @@ layout(set = 3, binding = 0) uniform Params {
     vec4 rect;   // textured from a frame buffer (mode.x == 2): the uv range that may be sampled
     vec4 orig;   // a texture pack's replacement: xy = the original texture's size (2D art, misc.w < 0);
                  // z = the original's largest alpha
-    vec4 extra;  // x: the depth buffer's largest value (0xFFFFFF for 24 bits)
+    vec4 extra;  // x: the depth buffer's largest value (0xFFFFFF for 24 bits); y: strength of the shadows made from the
+                 // model's own colours (then tex = the model's texture, dateTex = the ramp's mask, rect.rgb = its colour); negative: the light along the edges, with the
+                 // model's own colours too. With y positive the light of the place (stage_light.h) comes along: orig.xyz
+                 // on what is lit, (orig.w, extra.z, extra.w) on what is in shadow, 1 = as it is
 } p;
+// Round 179: the colour an anime painter would give the shadow of `c`: skin and warm colours go redder, white to a
+// bluish grey, blues and greens deeper and cooler, black hardly any darker; never a flat grey over everything.
+// `edge` is 1 on the line between light and shadow: skin is at its reddest there. `deep` is the second, darker tone.
+vec3 anime_shadow(vec3 c, float edge, float deep) {
+    float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), sat = hi > 0.0 ? (hi - lo) / hi : 0.0;
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    float warm = clamp((c.r - c.b) * 3.0, 0.0, 1.0) * (1.0 - 0.75 * smoothstep(-0.08, 0.04, c.b - c.g)); // (pink stays pink)
+    float pink = smoothstep(-0.08, 0.04, c.b - c.g) * smoothstep(0.05, 0.25, c.r - c.b);
+    vec3 cool = vec3(0.56, 0.60, 0.76), hot = vec3(0.86, 0.74, 0.68), pale = vec3(0.80, 0.80, 0.83);
+    vec3 k = mix(mix(cool, hot, warm), vec3(0.82, 0.62, 0.74), pink);
+    k = mix(pale, k, smoothstep(0.06, 0.30, sat));
+    k = mix(vec3(0.72, 0.72, 0.80), k, smoothstep(0.05, 0.22, l)); // (black clothes keep their folds)
+    k *= mix(vec3(1.0), vec3(1.04, 0.90, 0.86), edge * warm * smoothstep(0.25, 0.6, l));
+    k *= mix(vec3(1.0), mix(vec3(0.84, 0.86, 0.92), vec3(0.88, 0.82, 0.82), warm), deep);
+    vec3 s = c * k;
+    float sl = dot(s, vec3(0.299, 0.587, 0.114));
+    return clamp(mix(vec3(sl), s, 1.08), 0.0, 1.0);
+}
 // 1.0 where v is not negative
 vec2 step2(vec2 v) { return vec2(v.x >= 0.0 ? 1.0 : 0.0, v.y >= 0.0 ? 1.0 : 0.0); }
 
@@ -34,7 +55,36 @@ void main() {
     }
     vec3 rgb = vColor.rgb;
     float a = vColor.a * k;
-    if (p.mode.x != 0) {
+    if (p.extra.y > 0.0) {
+        // A fighter's shading layer: what comes out is taken away from the picture (0 - Cs) * As + Cd.
+        vec4 m = texture(dateTex, vec2(vStq.z, 0.5 / float(textureSize(dateTex, 0).y)));
+        vec3 plain = m.ggg * vColor.rgb * k;
+        vec3 c = clamp(texture(tex, vStq.xy).rgb * p.rect.rgb * k, 0.0, 1.0);
+        // the cut: one pixel wide from near, never so hard that the model's own facets show
+        float w = clamp(fwidth(m.r) * 0.9, 0.05, 0.22), e = smoothstep(0.47 - w, 0.47 + w, m.r);
+        // (in the light the ramp may take away already: black trousers are painted grey, and that makes them black)
+        vec3 lit = max(c - max(m.b - 1.0 / 255.0, 0.0) * vColor.rgb * k, 0.0);
+        // the place's colour goes on the clothes and the hair: the white of an eye stays white, skin takes less of it
+        float hi = max(lit.r, max(lit.g, lit.b)), sat = hi > 0.0 ? 1.0 - min(lit.r, min(lit.g, lit.b)) / hi : 0.0;
+        float white = (1.0 - smoothstep(0.10, 0.30, sat)) * smoothstep(0.35, 0.65, hi);
+        float skin = smoothstep(0.02, 0.10, lit.r - lit.g) * smoothstep(0.02, 0.10, lit.g - lit.b) * smoothstep(0.20, 0.30, sat) * (1.0 - smoothstep(0.62, 0.80, sat));
+        float own = max(0.65 * white, 0.5 * skin);
+        vec3 onLit = mix(p.orig.xyz, vec3(max(p.orig.x, max(p.orig.y, p.orig.z))), own);
+        vec3 onDim = vec3(p.orig.w, p.extra.zw);
+        onDim = mix(onDim, vec3(dot(onDim, vec3(1.0 / 3.0))), own);
+        vec3 dim = anime_shadow(lit, 4.0 * e * (1.0 - e), 0.55 * smoothstep(0.72, 1.0, m.r)) * onDim;
+        vec3 anime = max(c - mix(lit * onLit, min(dim, lit), e), 0.0); // (this layer only takes away)
+        if (p.mode.z != 0) a = m.a * k * (p.mode.y == 1 ? 1.0 : a);
+        rgb = mix(plain, anime, step(0.5 / 255.0, m.b) * min(p.extra.y, 1.0));
+    } else if (p.extra.y < 0.0) {
+        // The light along a fighter's edges: a clean line in his own colour made lighter, less of it the brighter he
+        // already is there (white on lit skin or golden hair burnt them).
+        vec3 c = clamp(texture(tex, vStq.xy).rgb * p.rect.rgb * k, 0.0, 1.0);
+        float hi = max(c.r, max(c.g, c.b)), l = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 own = mix(vColor.rgb, c / max(hi, 0.25), 0.55) * (1.0 - 0.85 * smoothstep(0.15, 0.85, l)) * 0.7;
+        rgb = mix(vColor.rgb, own, min(-p.extra.y, 1.0));
+        a = mix(a, smoothstep(0.22, 0.60, a), 0.7 * min(-p.extra.y, 1.0));
+    } else if (p.mode.x != 0) {
         vec2 uv = vStq.xy / vStq.z;
         if (p.misc.w != 0.0) {
             // A 2D sprite: take the texture coordinate where the GS takes it, at the whole GS pixel this fragment

@@ -576,7 +576,7 @@ void Num_DrawEx(Flash *flash, NumStyle *style, char *a, char *b, s32 value) {
    characters). */
 static s32 ChrGrid_IsAdded(s32 id) {
 #ifdef PORT
-    return id >= 0xA5 && id <= 0x122;
+    return (id >= 0xA5 && id <= 0x122) || (id >= 330 && id <= 417);
 #else
     (void)id;
     return 0;
@@ -820,6 +820,7 @@ void StgGrid_MoveUp(s32 *ids, s32 *col, s32 *row, s32 rows) {
 #ifdef PORT
 static s32 Port_GridCharaUnlocked(s32 id){
  if(id==54||id==59)return 1; /* the split SSJ4 entries are transformations of their base fighters */
+ {extern int Port_IsBeta25(void);if(id==60&&!Port_IsBeta25())return 1;} /* round 217: Beerus (Restrained Power) needs no unlocking, on any grid */
  if(id>=CHRGRID_ID_RANDOM&&id<=CHRGRID_ID_EMPTY)return 1; /* keep authored marker cells */
  if(id>=165)return Port_Beta8HasEntry(id);
  if(id<0||id>160)return 0;
@@ -914,9 +915,9 @@ static s32 ChrGrid_CuratedEntry(s32 id) {
    own and is promoted to a cell right after its base. The curated DLC entries are added after their character
    even when the table does not list them as forms. The random cell is always last. */
 static s32 ChrGrid_PromoteAdded(ChrGridCell *out, s32 outMax, ChrGridCell *in, s32 inCount) {
-    s32 seenAll[256];
+    s32 seenAll[320];
     s32 curatedDone[PORT_DLC_ENTRY_COUNT];
-    s32 cellIds[256];
+    s32 cellIds[320];
     s32 ncell = 0;
     s32 nseen = 0, o = 0, i, j, k;
     s32 randomIndex = -1;
@@ -1128,16 +1129,33 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
     }
 #ifdef PORT
     {
+        /* Every select screen's grid holds 165 cells (MCHR_CELL_MAX, TS_CELL_MAX...): never more, padding included. */
+        extern int Port_IsBeta25(void);
         static ChrGridCell sPromoted[165];
-        s32 n = ChrGrid_PromoteAdded(sPromoted, 165, in, *inCount);
+        /* Beta 8 only: the 2.5 disc's grid already places its added fighters (forms of their cells). */
+        s32 n = Port_IsBeta25() ? 0 : ChrGrid_PromoteAdded(sPromoted, 165, in, *inCount);
 
         if (n > 0) {
             in = sPromoted;
             *inCount = n;
         }
+        if (*inCount > 165) {
+            *inCount = 165;
+        }
     }
 #endif
 
+#ifdef PORT
+    {
+        extern int Port_IsBeta25(void);
+        extern void Port_Beta25NoteCell(int cell, const int *forms, int count) __attribute__((weak));
+        if (Port_IsBeta25 && Port_IsBeta25() && Port_Beta25NoteCell) {
+            for (i = 0; i < *inCount; i++) {
+                Port_Beta25NoteCell(i, (const int *)in[i].form, in[i].formCount);
+            }
+        }
+    }
+#endif
     for (i = 0; i < *inCount; i++) {
         if (in[i].formCount != 0) {
             out[*outCount].formCount = 0;

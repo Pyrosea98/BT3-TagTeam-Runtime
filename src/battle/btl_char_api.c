@@ -512,6 +512,9 @@ s32 BtlCharApi_ObjGetAttrValue(s32 objId, u64 mask) {
     return 0;
 }
 
+#ifdef PORT
+extern s32 Bt2Story_AttackNode(s32 objId, s32 mark, s32 node); /* bt2_story.c: a scene that begins an attack itself says where it is held */
+#endif
 /* The same value mapped to a kind code by BtlObjAnim_MaskToNode, 0 when there is none. */
 s32 BtlCharApi_ObjGetAttrKind(s32 objId, u64 mask) {
     BtlCharApiObj *obj = BtlObj_Get(objId);
@@ -524,6 +527,9 @@ s32 BtlCharApi_ObjGetAttrKind(s32 objId, u64 mask) {
         if (bits != 0) {
             kind = BtlObjAnim_MaskToNode(bits);
         }
+#ifdef PORT
+        kind = Bt2Story_AttackNode(objId, (s32)mask, kind);
+#endif
         return kind;
     }
     return 0;

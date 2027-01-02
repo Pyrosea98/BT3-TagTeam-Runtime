@@ -260,6 +260,13 @@ void EftLink_Place(EftLinkWork *w) {
             if (n == NULL) {
                 n = EftLink_NewNode(w, EFTV_VEC(&p), fi);
                 if (n == NULL) {
+#ifdef PORT
+                    /* Round 133: with the pool of 200 empty nothing more can be placed; a chain towards a fighter
+                       out of the world asked for millions, 200 tries each (15 s stopped in the exam). */
+                    if (count > 4096.0f) {
+                        break;
+                    }
+#endif
                     continue;
                 }
             }

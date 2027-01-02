@@ -101,6 +101,7 @@ static int Port_ModernStageFileId(const char *file) {
 extern int Port_WishStageOpen(int);
 static void Port_ModernStageAdd(int id, int *count) {
     if(id>=0&&!Port_WishStageOpen(id))return;
+    {extern int Port_StageHidden(int);if(Port_StageHidden(id))return;} /* round 181 */
     if (id < 0 || id == 39 || id == STGGRID_ID_LOCKED || id == STGGRID_ID_EMPTY || *count >= 192) return;
     for (int i = 0; i < *count; ++i) if (sModernStages[i] == id) return;
     sModernStages[(*count)++] = id;
@@ -994,6 +995,8 @@ void TeamSel_Init(s32 section) {
                 sAllIds[k] = k < n ? gTeamSel->stageIds[k] : STGGRID_ID_EMPTY;
             }
             for (k = 0; k < extra && n < 192; k++) {
+                extern int Port_StageHidden(int);
+                if (Port_StageHidden(gPortExtraStages[k])) { continue; }
                 sAllIds[n++] = (s32)gPortExtraStages[k];
             }
             for (r = 0; r < swaps; r++) {
@@ -2699,6 +2702,10 @@ modern_restart:
             gTeamSel->side[i]->member[0].color=root.costume;
             {int j;for(j=0;j<8;j++)gTeamSel->side[i]->member[0].items.id[j]=(u16)root.items[j];}
             gTeamSel->side[i]->chara=root.chara;gTeamSel->side[i]->state=TEAMSEL_ST_DONE;
+            {extern char *getenv(const char *);MsPick other; /* round 171 (the tests): BT3_AB_BENCH=1: each side has the other's first fighter on its bench, for the hand-overs */
+             if(getenv("BT3_AB_BENCH")!=NULL&&Port_ModSelectPlan(&other,i^1)){int j;gTeamSel->side[i]->memberCount=2;
+              memset(&gTeamSel->side[i]->member[1],0,sizeof(TsMember));gTeamSel->side[i]->member[1].chara=other.chara;gTeamSel->side[i]->member[1].color=other.costume;
+              for(j=0;j<8;j++)gTeamSel->side[i]->member[1].items.id[j]=(u16)other.items[j];}}
             TeamSel_RequestFace(i);
         }
         Flash_GotoLabel(&gTeamSel->flash[0],"fl_map",1);IconWin_Open();
@@ -2725,6 +2732,15 @@ modern_restart:
         /* Scripted scenarios bypass the player selector. */
         if(scenarioLocked){gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);}
         else Port_ModernStageSnapshot(1);
+        {extern int Port_AutoBattleRunning(void),Port_ModeAutoStage(void);
+         if(!scenarioLocked&&(Port_AutoBattleRunning()||Port_ModeAutoStage())){ /* (round 210: nor between the floors the CPU climbs) */
+          /* Round 33: auto battles: a random stage and song, chosen at once */
+          gTeamSel->stage->stage=TS_STAGE_RANDOM;
+          {extern int Port_AutoBattlePairStage(void);int ps=Port_AutoBattlePairStage(),j; /* Round 132: the repeat, on the same one */
+           for(j=0;ps>=0&&j<gTeamSel->stageCount;j++)if(gTeamSel->stageIds[j]==ps){gTeamSel->stage->stage=ps;break;}}
+          for(i=0;i<gTeamSel->bgmCount;i++)if(gTeamSel->bgmIds[i]==TS_BGM_RANDOM){gTeamSel->stage->bgm=gTeamSel->stage->bgmCursor=i;break;}
+          scenarioLocked=1;gTeamSel->flags|=TEAMSEL_LEAVING;gTeamSel->timer=0;Port_ModernStageSnapshot(0);
+         }}
     }
 #endif
     ColorFade_StartIn(0, 0, 0, 0x14);
@@ -2815,6 +2831,10 @@ modern_restart:
         s32 handicap[2] = { 1, 1 };
 
 #ifdef PORT
+        {   /* BT3_TEST_STAGE (testing): the fights the game sets up by itself go to that stage too */
+            extern int Port_TestStage(void);
+            if (Port_TestStage() >= 0) { gTeamSel->stage->stage = Port_TestStage(); }
+        }
         /* PC build: "random" also draws the added stages, as in the duel's select (menu_c_e.c has the note). */
         if (gTeamSel->stage->stage == TS_STAGE_RANDOM && sPortStagesAdded) {
             do {
@@ -2868,7 +2888,7 @@ modern_restart:
         BattleSetup_SetRule(Port_CoopActive() || gTeamSel->players == TEAMSEL_PLAYERS_TWO, Port_ModesFight()==3 ? 6 : 0, bgm, Port_ModesFight()==3 ? 0 : timeLimit, gSaveData->rule[2],
                             gTeamSel->stage->stage, gSaveData->rule[5] ^ 1);
         if (modern) {
-            MsPick root;for(i=0;i<2;i++){Port_ModSelectPlan(&root,i);BattleSetup_SetSide(i,root.pad>=0?0:2,root.pad>=0?root.pad:i,1,1,1,0,NULL);}
+            MsPick root;for(i=0;i<2;i++){Port_ModSelectPlan(&root,i);BattleSetup_SetSide(i,root.pad>=0?0:2,root.pad>=0?root.pad:i,gTeamSel->side[i]->memberCount,1,1,0,NULL);}
         } else if (Port_CoopActive()) {
             for (i = 0; i < 2; i++) {
                 s32 leader = Port_CoopLeader(i);

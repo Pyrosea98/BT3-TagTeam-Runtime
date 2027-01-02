@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/time_stop.h"
 #include "battle/btl_char_move.h"
 #ifdef PORT
 #include "mod_big_deflect.h"
@@ -1646,7 +1647,7 @@ void BtlMove_DeflectAtStageLimit(BtlMoveChr *chr, s32 back) {
 s32 BtlMove_ApplyImpulse(BtlMoveChr *chr) {
     BtlMovePose *pose = BtlChar_GetPos(chr);
 
-    if (!BtlChars_IsTimeStopped()) {
+    if (!TIME_STOPPED_FOR(chr)) {
         Vec4 *vel = &pose->unk70;
         f32 len;
 
@@ -1670,7 +1671,7 @@ void BtlMove_UpdateHoverOffset(BtlMoveChr *chr) {
     if (BtlChar_TestFlag(chr, 0x29)) {
         pose->unkA8 = 0.0f;
     }
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         return;
     }
     if (BtlChar_TestFlag(chr, 0xE) && BtlChar_TestFlag(chr, 0x1C)) {

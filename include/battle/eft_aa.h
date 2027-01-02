@@ -200,11 +200,11 @@ typedef struct EftCharSlots {
        a row, the third fighter's kind-0 slot was the first fighter's kind-1 slot, and so on down the table; the
        eighth fighter's kind-3 slot lay past the block (a crash in EftCharaFx_Stop). The block is allocated by
        its size. */
-    EftCharSlot kind0[12];
-    EftCharSlot kind1[12];
-    EftCharSlot kind2[12];
-    EftCharSlot kind3[12];
-    EftCharSlot absorb[12];
+    EftCharSlot kind0[32];
+    EftCharSlot kind1[32];
+    EftCharSlot kind2[32];
+    EftCharSlot kind3[32];
+    EftCharSlot absorb[32];
 #else
     /* 0x00 */ EftCharSlot kind0[2];
     /* 0x10 */ EftCharSlot kind1[2];

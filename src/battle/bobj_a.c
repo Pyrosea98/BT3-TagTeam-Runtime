@@ -1,4 +1,5 @@
 #ifdef PORT
+#include <stdio.h>
 #include "port_body_contacts.h"
 #endif
 /*
@@ -383,6 +384,36 @@ static int Port_AnimValidateChannels(BobjAnim *a, u32 size) {
     }
     return 1;
 }
+#include "anim_shrink.h"
+/* Round 143: twelve motions of the added characters (Gohan SSJ4's 0x177 among them) decode to more than a layer
+   holds and were replaced by the standing pose. They are decoded apart and given fewer keys in between. */
+static s32 Port_AnimFit(const void *src, void *buf) {
+    static u8 big[ANIM_SHRINK_MAX + 256];
+    static unsigned short map[ANIM_SHRINK_MAX / 4];
+    s32 size = 0;
+    if (((const u32 *)src)[1] < 16 || ((const u32 *)src)[1] > ANIM_SHRINK_MAX) return 0; /* its packed size: two files hold something else there */
+    Bpe_Decode((void *)src, big, &size);
+    return size == *(const s32 *)src ? (s32)anim_shrink(big, (unsigned)size, (u8 *)buf, BOBJ_WORK_LAYER_SIZE, map) : 0;
+}
+#endif
+
+#ifdef PORT
+/* Round 153: a new fighter's costume can have longer or shorter legs than the fighter whose motions it plays. The motions
+   only move the root and the hips (node 2), so the body sank into the ground or floated. Its file (entry 0x19, which is
+   blank in every fighter) says how much taller its hips are: 'RT53' and thousandths in the last 8 of its 256 bytes. */
+static void Port_AnimOwnHip(BobjObj *obj, BobjAnim *a) {
+    const u8 *e = (const u8 *)obj->mdl.refPose;
+    BobjTrack *t;
+    f32 k;
+    int i;
+
+    if (e == NULL || obj->type != 0 || *(const u32 *)(e + 248) != 0x33355452u) return;
+    k = (f32)*(const s32 *)(e + 252) / 1000.0f;
+    if (k < 0.5f || k > 2.0f || a->track[2] == 0) return;
+    t = TRACK_AT(a, a->track[2]);
+    if (BOBJ_TRACK_ROT_ONLY(t)) return;
+    for (i = 0; i < t->count; i++) t->u.key[i].y *= k;
+}
 #endif
 
 /* Returns motion `anim` of an object: ids below 0x19E are decompressed into buf, the others (the model's own
@@ -401,6 +432,10 @@ BobjAnim *BtlObjAnim_Load(BobjObj *obj, void *buf, s32 anim, s32 *size) {
 #ifdef PORT
         /* BPE's first word is the decoded size; reject before writing past
            either 48 KiB native animation layer. */
+        if (*(u32 *)motionData > BOBJ_WORK_LAYER_SIZE && *(u32 *)motionData <= ANIM_SHRINK_MAX) { /* Round 143 */
+            *size = Port_AnimFit(motionData, buf);
+            return *size && Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size) ? (BobjAnim *)buf : NULL;
+        }
         if (*(u32 *)motionData < 0x94 ||
             *(u32 *)motionData > BOBJ_WORK_LAYER_SIZE) {
             *size = 0;
@@ -410,6 +445,7 @@ BobjAnim *BtlObjAnim_Load(BobjObj *obj, void *buf, s32 anim, s32 *size) {
         Bpe_Decode(motionData, buf, size);
 #ifdef PORT
         if (!Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size)) return NULL;
+        Port_AnimOwnHip(obj, (BobjAnim *)buf);
 #endif
         ret = buf;
     } else {
@@ -553,6 +589,10 @@ void BtlObjAnim_ClearNodeRot(BobjAnim *anim, s32 node) {
 
 /* Fills every node's local translation and rotation for the current frame: layer 0, then layer 1 mixed in by
    anim.mix, then the blend from the pose stored by BtlObjAnim_StartBlend (not for node 0). */
+#ifdef PORT
+/* Round 64: a fighter whose model was refused (a damaged entry table, or no file) has no nodes. */
+int Port_ObjNoModel(void *o) { return o == NULL || ((BobjObj *)o)->mdl.nodes == NULL; }
+#endif
 void BtlObjAnim_SamplePose(BobjObj *obj) {
     BobjAnimLayer *layer[2];
     Vec4 pos;
@@ -569,8 +609,48 @@ void BtlObjAnim_SamplePose(BobjObj *obj) {
     ap = &obj->anim;
     layer[1] = &obj->anim.layer[1];
     layer[0] = &ap->layer[0];
+#ifdef PORT
+    if (obj->mdl.nodes == NULL) return; /* round 64: refused model (logs: two crashes reading 0xA here) */
+#endif
+#ifdef PORT
+    /* Round 133f: a fighter just bound to its files has no motion for a frame or two: it stands, not in the T pose. */
+    if (ap->layer[0].data == NULL && obj->type == 0 && obj->work != NULL && obj->mdl.anims[0] != NULL) {
+        s32 size = 0;
+        ap->layer[0].data = BtlObjAnim_Load(obj, obj->work->layer[0], 0, &size);
+        if (ap->layer[0].data != NULL) {
+            ap->layer[0].id = 0;
+            ap->layer[0].length = ap->layer[0].data->length;
+            ap->frame = ap->prevFrame = 0.0f;
+            memset(ap->layer[0].cursor, 0, sizeof(ap->layer[0].cursor));
+        }
+    }
+#endif
     if (ap->layer[0].data == NULL) {
 #ifdef PORT
+        /* Round 79/80c: dedup T-POSE-FALLBACK in a static 32-entry table keyed by (type, motion, nodes_lo)
+           so one broken fighter cannot silence later ones (e.g. Zangya 134 costume 2). */
+        {
+            /* Round 83: keyed by the owner's character / costume (Port_ObjOwner) instead of a pointer, 64 entries,
+               and the log names them, so a broken animation set points at its fighter. */
+            extern int Port_ObjOwner(void *, int *, int *);
+            static struct { int type; unsigned motion; int chara, costume; } sTp[64];
+            static int sTpN;
+            unsigned mot = (unsigned)ap->layer[0].id;
+            int ch = -1, co = -1;
+            int k, seen = 0;
+            Port_ObjOwner(obj, &ch, &co);
+            for (k = 0; k < sTpN; k++) {
+                if (sTp[k].type == obj->type && sTp[k].motion == mot && sTp[k].chara == ch && sTp[k].costume == co) { seen = 1; break; }
+            }
+            if (!seen && sTpN < 64) {
+                sTp[sTpN].type = obj->type;
+                sTp[sTpN].motion = mot;
+                sTp[sTpN].chara = ch;
+                sTp[sTpN].costume = co;
+                sTpN++;
+                fprintf(stderr, "bt3: T-POSE-FALLBACK chara=%d costume=%d motion=%u\n", ch, co, mot);
+            }
+        }
         /* A mod model can omit embedded menu motions. Zeroed joints collapse it into its head. */
         bone=obj->mdl.nodes;
         while(bone){part=BtlObj_GetNode(obj,bone->id);if(part){Vec4_Copy(&part->pos,&bone->rest);part->rot.x=part->rot.y=part->rot.z=0;part->rot.w=1;}if(bone->last||bone->next<=0)break;bone=(BobjBone *)((u8*)bone+bone->next);}
@@ -685,6 +765,9 @@ void BtlObjAnim_UpdateEvents(BobjObj *obj) {
     if (data == NULL) {
         return;
     }
+#ifdef PORT
+    if (obj->mdl.nodes == NULL) return; /* round 64: refused model */
+#endif
     events = data->event;
     cur = ap->frame + 1.0f / 60.0f;
     prev = ap->prevFrame + 1.0f / 60.0f;
@@ -779,6 +862,161 @@ void BtlObjAnim_SetStep(BobjObj *obj, f32 step) {
     obj->anim.step = step;
 }
 
+#ifdef PORT
+/* Round 133e: a fighter's file without this motion (or with one that does not decode) left it with no motion at all:
+   the T pose, and an action waiting for the id of a motion that never started. Its own standing motion plays under
+   the id that was asked for. A Story clip that is blank on purpose stays blank. */
+/* Round 133f: height of the body (node 2, the only node besides the root whose place the motions move) in a decoded motion */
+static int Port_AnimBodyY(BobjAnim *a, f32 *y) {
+    BobjTrack *t;
+
+    if (a == NULL || a->track[2] == 0) return 0;
+    t = TRACK_AT(a, a->track[2]);
+    if (BOBJ_TRACK_ROT_ONLY(t) || t->count == 0) return 0;
+    *y = t->u.key[0].y;
+    return *y < -0.5f && *y > -200.0f;
+}
+
+static u32 Port_ObjAnimFile(BobjObj *obj);
+/* Round 212: whether a motion in data has the mark that fires a technique. */
+static int Port_AnimFires(const void *packed) {
+    static u32 tmp[BOBJ_WORK_LAYER_SIZE / 4];
+    BobjAnim *a = (BobjAnim *)tmp;
+    s32 size, i;
+
+    if (packed == NULL || *(const u32 *)packed < 0x94 || *(const u32 *)packed > BOBJ_WORK_LAYER_SIZE) return 0;
+    Bpe_Decode((void *)packed, tmp, &size);
+    if (!Port_AnimValidateChannels(a, (u32)size)) return 0;
+    for (i = 0; i < a->eventCount; i++) if (a->event[i].attrLo & 0x400) return 1;
+    return 0;
+}
+/* Round 212 (Trunks (U.16/18) Super Saiyajin, Trajes 6 and 7, and some sixty fighters more): the outfit came with a beam or a
+   volley of its own and with the motions of the other outfits, made for a rush: they never fire. 1: this motion is one of
+   those, so the ones of a fighter who has the technique are wanted. */
+static int Port_AnimWrongKind(BobjObj *obj, s32 anim) {
+    extern int Port_Setting(const char *, int), Port_StoryGameplayBankForObject(void *, int);
+    u8 *super = *(u8 **)((u8 *)obj + 0x92C);
+    int slot, base, k;
+
+    if (anim < 0x105 || anim >= 0x16B || obj->type != 0 || super == NULL) return 0;
+    slot = (anim - 0x105) / 0x22;
+    base = 0x105 + slot * 0x22;
+    if (super[0x138 + slot] > 1 || !Port_Setting("tech_fire_mark", 1) || Port_StoryGameplayBankForObject(obj, anim)) return 0;
+    for (k = 0; k < 4; k++) if (Port_AnimFires(obj->mdl.anims[base + k])) return 0;
+    return 1;
+}
+/* Round 212: the effects that go with them (EftShot_GetCharPack). NULL: his own. */
+void *Port_TechFxPack(int actor, void *object, int slot) {
+    extern const void *Port_MotionFireFx(int, int, int, int);
+    BobjObj *obj = object;
+    u8 *super;
+
+    if (slot < 2 || slot > 4 || obj == NULL || !Port_AnimWrongKind(obj, 0x105 + (slot - 2) * 0x22)) return NULL;
+    super = *(u8 **)((u8 *)obj + 0x92C);
+    return (void *)Port_MotionFireFx(actor, ((s16 *)(super + 0x18))[slot - 2], super[0x138 + slot - 2], slot);
+}
+/* Round 133f: the motion of another fighter with the same technique (plat_motion_donor.c), brought to this one's height. */
+static BobjAnim *Port_AnimBorrow(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from, u32 *file, int fires) {
+    extern const void *Port_MotionFromFile(u32, int);
+    extern int Port_MotionDonor(u32, int, int, int, u32 *, int *), Port_MotionFireDonor(int, int, int, int, u32 *, int *);
+    u8 *super = *(u8 **)((u8 *)from + 0x92C); /* BtlSuperData: the technique ids of slots 2..4 at +0x18 */
+    BobjBone *bone;
+    f32 mine, his, scale = 1.0f;
+    int k, i, id, there, tech = -1, known;
+
+    if (anim >= 0x105 && anim < 0x16B) {
+        if (super == NULL) return NULL;
+        tech = ((s16 *)(super + 0x18))[(anim - 0x105) / 0x22];
+    }
+    for (k = 0; k < 4 && (fires ? Port_MotionFireDonor(tech, super[0x138 + (anim - 0x105) / 0x22], anim, k, file, &there)
+                                : Port_MotionDonor(Port_ObjAnimFile(from), tech, anim, k, file, &there)); k++) {
+        const void *src;
+
+        if (fires) { /* round 212: only from who does fire with it */
+            int base = there - (anim - 0x105) % 0x22, m, ok = 0;
+            for (m = 0; m < 4 && !ok; m++) ok = Port_AnimFires(Port_MotionFromFile(*file, base + m));
+            if (!ok) continue;
+        }
+        scale = 1.0f;
+        known = Port_AnimBodyY(BtlObjAnim_Load(obj, buf, 0, size), &mine);
+        if (known) {
+            src = Port_MotionFromFile(*file, 0);
+            known = 0;
+            if (src != NULL) {
+                Bpe_Decode((void *)src, buf, size);
+                known = Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size) && Port_AnimBodyY((BobjAnim *)buf, &his);
+            }
+        }
+        src = Port_MotionFromFile(*file, there);
+        if (src == NULL) continue;
+        Bpe_Decode((void *)src, buf, size);
+        if (!Port_AnimValidateChannels((BobjAnim *)buf, (u32)*size)) continue;
+        if (known) scale = mine / his;
+        if (scale < 0.25f) scale = 0.25f;
+        if (scale > 4.0f) scale = 4.0f;
+        for (bone = obj->mdl.nodes; bone != NULL;) {
+            id = bone->id;
+            if ((u32)id < BOBJ_NODE_MAX && ((BobjAnim *)buf)->track[id] != 0) {
+                BobjTrack *t = TRACK_AT(buf, ((BobjAnim *)buf)->track[id]);
+
+                if (!BOBJ_TRACK_ROT_ONLY(t)) for (i = 0; i < t->count; i++) {
+                    if (id == 0 || id == 2 || id == 52) {
+                        t->u.key[i].y *= scale;
+                    } else {
+                        t->u.key[i].x = bone->rest.x;
+                        t->u.key[i].y = bone->rest.y;
+                        t->u.key[i].z = bone->rest.z;
+                    }
+                }
+            }
+            if (bone->last || bone->next <= 0) break;
+            bone = (BobjBone *)((u8 *)bone + bone->next);
+        }
+        return (BobjAnim *)buf;
+    }
+    return NULL;
+}
+
+static BobjAnim *Port_AnimStandIn(BobjObj *obj, void *buf, s32 anim, s32 *size, BobjObj *from) { /* from: whose motion was asked for */
+    extern int Port_StoryGameplayBankForObject(void *, int);
+    extern int Port_ObjOwner(void *, int *, int *);
+    static struct { int chara, costume, anim; } said[128];
+    static int n;
+    static const short other[] = {0, 1, 7, 11}; /* standing, its other stance, moving */
+    BobjAnim *d = NULL;
+    int i, ch = -1, co = -1, used = -1, borrowed = 0;
+    u32 file = 0;
+
+    if (Port_StoryGameplayBankForObject(from, anim)) return NULL;
+    d = Port_AnimBorrow(obj, buf, anim, size, from, &file, 0);
+    if (d != NULL) {
+        extern int gPortShotLeft, Port_ShotBorrow(void);
+        used = (int)(file & 0xFFFFFF); borrowed = 1; gPortShotLeft = Port_ShotBorrow();
+    }
+    if (d == NULL && from == obj && anim >= 0x105 && anim < 0x16B) { /* its own motion of the same part in another slot */
+        int n = (anim - 0x105) % 0x22, s;
+
+        for (s = 0; s < 3 && d == NULL && n < 0x17; s++) {
+            used = 0x105 + s * 0x22 + n;
+            if (used != anim) d = BtlObjAnim_Load(obj, buf, used, size);
+        }
+    }
+    for (i = 0; i < 4 && d == NULL; i++) {
+        if (other[i] == anim && from == obj) continue;
+        d = BtlObjAnim_Load(obj, buf, other[i], size);
+        used = other[i];
+    }
+    Port_ObjOwner(from, &ch, &co);
+    for (i = 0; i < n; i++) if (said[i].chara == ch && said[i].costume == co && said[i].anim == anim) break;
+    if (i == n && n < 128) {
+        said[n].chara = ch; said[n].costume = co; said[n].anim = anim; n++;
+        fprintf(stderr, "bt3: motion missing: chara=%d costume=%d motion=0x%X (%s, %u bytes): %s %d\n", ch, co, (unsigned)anim,
+                from->mdl.anims[anim] == NULL ? "not in its file" : "does not decode", from->mdl.anims[anim] == NULL ? 0u : (unsigned)*(u32 *)from->mdl.anims[anim], borrowed ? "borrowed from file" : d != NULL ? "stand-in" : "no stand-in", d != NULL ? used : -1);
+    }
+    return d;
+}
+#endif
+
 /* Starts motion `anim` on a layer. Layer 0 with reset restarts at frame 0; without it the frame is kept
    (clamped to the new length). The owner steps the object from now on (anim.manual). */
 void BtlObjAnim_Play(BobjObj *obj, s32 layer, s32 anim, s32 reset) {
@@ -791,7 +1029,17 @@ void BtlObjAnim_Play(BobjObj *obj, s32 layer, s32 anim, s32 reset) {
     work = obj->work;
     if (layer == 0) {
         l = &ap->layer[0];
+#ifdef PORT
+        {
+            u32 file = 0;
+            l->data = Port_AnimWrongKind(obj, anim) ? Port_AnimBorrow(obj, work->layer[0], anim, &size, obj, &file, 1) : NULL;
+        }
+        if (l->data == NULL)
+#endif
         l->data = BtlObjAnim_Load(obj, work->layer[0], anim, &size);
+#ifdef PORT
+        if (l->data == NULL && obj->type == 0 && anim >= 0 && anim < BOBJ_ANIM_MAX) l->data = Port_AnimStandIn(obj, work->layer[0], anim, &size, obj);
+#endif
     } else {
         data = BtlObjAnim_Load(obj, work->layer[1], anim, &size);
         l = &obj->anim.layer[1];
@@ -832,6 +1080,12 @@ void BtlObjAnim_PlayFrom(BobjObj *obj, BobjObj *other, s32 anim, s32 useTable) {
     ap = &obj->anim;
     ap->layer[0].data = BtlObjAnim_Load(other, obj->work->layer[0], anim, &size);
     obj->hit.node = 3;
+#ifdef PORT
+    if (ap->layer[0].data == NULL && obj->type == 0 && anim >= 0 && anim < BOBJ_ANIM_MAX) {
+        ap->layer[0].data = Port_AnimStandIn(obj, obj->work->layer[0], anim, &size, other);
+        if (ap->layer[0].data != NULL) { useTable = 0; other = obj; } /* (its own motion: nothing to retarget) */
+    }
+#endif
     data = ap->layer[0].data;
     if (data != NULL) {
         ap->manual = 1;
@@ -840,6 +1094,9 @@ void BtlObjAnim_PlayFrom(BobjObj *obj, BobjObj *other, s32 anim, s32 useTable) {
         ap->frame = 0.0f;
         ap->prevFrame = 0.0f;
         memset(ap->layer[0].cursor, 0, sizeof(ap->layer[0].cursor));
+#ifdef PORT
+        if (other != obj)
+#endif
         BtlObjAnim_Retarget(ap->layer[0].data, obj, other, useTable, 0);
     }
 }
@@ -851,7 +1108,15 @@ typedef struct BobjLayerBuf {
 
 /* Layer 1 becomes layer 0: copies its decoded motion, id and length, and restarts at frame 0. */
 void BtlObjAnim_PromoteLayer(BobjObj *obj) {
-    BobjAnimPlayer *ap = &obj->anim;
+    BobjAnimPlayer *ap;
+
+    if (obj == NULL) {
+        return;
+    }
+    ap = &obj->anim;
+    if (ap->layer[0].data == NULL || ap->layer[1].data == NULL) {
+        return;
+    }
 
     *(BobjLayerBuf *)ap->layer[0].data = *(BobjLayerBuf *)ap->layer[1].data;
     ap->layer[0].id = ap->layer[1].id;
@@ -1204,6 +1469,14 @@ void BtlObjBody_UpdateParts(BobjBody *body) {
     StgAabb_SetEmpty(&body->box);
     StgAabb_SetEmpty(&body->centerBox);
     for (;;) {
+#ifdef PORT
+        if (part->part == NULL) { /* round 43: a node the model does not have (cut-short modded models) */
+            if (part->flags & 1) break;
+            part++;
+            continue;
+        }
+        if (part->bone == NULL) Vec4_Copy(&local, &part->offset); else
+#endif
         Vec3_Sub(&local, &part->offset, &part->bone->origin);
         Mtx_MulVec4(&center, &part->part->mtx, &local);
         Mtx_Copy(&m, &part->part->mtx);
@@ -1256,6 +1529,14 @@ void BtlObjBody_Init(BobjObj *obj) {
         for (;;) {
             bp->part = BtlObj_GetNode(obj, bp->node);
             bp->bone = BtlObj_FindBound(obj, bp->node);
+#ifdef PORT
+            if (bp->part == NULL || bp->bone == NULL) { /* round 43: cut-short model: the root stands in (crash in BtlObjBody_UpdateParts, Basil / Kogu / Rozie vs Kettle) */
+                static int said;
+                if (said < 20) { said++; fprintf(stderr, "bt3: model body part on node %d has no %s: the root node stands in\n", (int)bp->node, bp->part == NULL ? "node" : "bounds record"); }
+                if (bp->part == NULL) bp->part = BtlObj_GetNode(obj, 0);
+                if (bp->bone == NULL) bp->bone = BtlObj_FindBound(obj, 0);
+            }
+#endif
             if (bp->flags & 1) {
                 break;
             }
@@ -1360,6 +1641,7 @@ void BtlObjHit_BuildVolumes(BobjObj *obj) {
         /* Shared full-capacity contact table: port_body_contacts.h. */
         s32 id = *(s32 *)((u8 *)obj + 0x10); /* (the object's index in gBtlObjTbl: BtlObj.id, inside unk04 here) */
         if (Port_BodyObjectValid(id)) {
+            {extern void UiExpire17(int);UiExpire17(id);}
             gPortBodyTouch[id] = 0;
         }
     }
@@ -1371,6 +1653,10 @@ void BtlObjHit_BuildVolumes(BobjObj *obj) {
     for (i = 0; i < BOBJ_ATK_NODE_MAX; i++) {
         if ((1 << i) & hit->nodeMask) {
             part = BtlObj_GetNodeByCode(obj, i);
+#ifdef PORT
+            if (part == NULL) part = BtlObj_GetNode(obj, 0); /* round 43: an attack node the model lacks: from the root (crash in BtlObjHit_BuildVolumes, Vados / Rumsshi / Mule) */
+            if (part == NULL) continue;
+#endif
             if (hit->sphere == 1) {
                 offset.x = hit->x;
                 offset.y = hit->y;
@@ -1546,6 +1832,9 @@ static void st_restore_still_body_pose(BobjObj*obj){
 }
 #endif
 
+#ifdef PORT
+#include "mod_ui_body.inc" /* round 197 */
+#endif
 void BtlObjPose_CalcMatrices(BobjObj *obj) {
     Mtx44 local;
     BobjXf *xf = &obj->xf;
@@ -1553,8 +1842,13 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
     BobjPart *part;
     s32 done;
 #ifdef PORT
+    if (bone == NULL) return; /* round 64: refused model */
     st_restore_body_pose(obj);
     st_restore_still_body_pose(obj);
+    extern int UiActor17(void *), UiRobe17(int); /* round 197: an angel leans from the waist, robe and all */
+    extern float UiLean17(int);
+    int actor17 = UiActor17(obj);
+    float robe17 = UiRobe17(actor17) ? UiLean17(actor17) : 0;
 #endif
 
     Vu0Cur_ResetStack();
@@ -1563,6 +1857,15 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
         part = BtlObj_GetNode(obj, bone->id);
         Vu0Cur_Push();
         Vu0Cur_StoreMtx(&part->parent);
+#ifdef PORT
+        if (robe17 != 0 && (bone->id == 17 || bone->id == 46)) {
+            Quat rest = part->rot, roll;
+            Quat_FromAxisAngle(&roll, 0, 0, 1, robe17 * (bone->id == 17 ? .33f : -.14f));
+            Quat_Mul(&part->rot, &rest, &roll);
+            BtlObjPose_GetNodeMtx(obj, &local, part);
+            part->rot = rest;
+        } else
+#endif
         BtlObjPose_GetNodeMtx(obj, &local, part);
 #ifdef PORT
         { /* Story: a cut tail collapses with its whole chain (children inherit this node's scale). */
@@ -1574,6 +1877,21 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
         }
 #endif
         Vec3_Copy((Vec4 *)local.m[3], &part->pos);
+#ifdef PORT
+        if (bone->id == 0x33 && obj->type == 0) { /* round 149: the wheel over the guest's head, on its own bone, turns as he adapts */
+            extern int Port_WheelBone(int objId, float *deg);
+            static const f32 at[3] = {0.0f, -4.75f, 0.35f}; /* its centre, from the head's bone (train/g30.py) */
+            f32 deg, t[3];
+            s32 i_, j_;
+            if (Port_WheelBone(*(s32 *)((u8 *)obj + 0x10), &deg)) {
+                Quat w;
+                Quat_FromAxisAngle(&w, 0.0f, 0.9759f, -0.2182f, deg * 0.01745329f);
+                Quat_ToMtx(&local, &w);
+                for (i_ = 0; i_ < 3; i_++) for (t[i_] = at[i_], j_ = 0; j_ < 3; j_++) t[i_] -= at[j_] * local.m[j_][i_];
+                local.m[3][0] = bone->rest.x + t[0]; local.m[3][1] = bone->rest.y + t[1]; local.m[3][2] = bone->rest.z + t[2]; local.m[3][3] = 1.0f;
+            }
+        }
+#endif
         Mtx_Mul(&part->mtx, &part->parent, &local);
         Vu0Cur_LoadMtx(&part->mtx);
         if (bone->pop != 0) {
@@ -1585,6 +1903,9 @@ void BtlObjPose_CalcMatrices(BobjObj *obj) {
         bone = (BobjBone *)((u8 *)bone + bone->next);
         }
     }
+#ifdef PORT
+    if (actor17 >= 0) uiBody17(obj); /* round 197 */
+#endif
 end:
     Vec4_Copy(&xf->rootPos, (Vec4 *)BtlObj_GetNode(obj, 0)->mtx.m[3]);
 #ifdef PORT
@@ -2480,10 +2801,47 @@ s32 BtlObj_GetEyeFrame(BObj *obj) {
     return face->eyeForced;
 }
 
+#ifdef PORT
+/* The number of the animation file an object is bound to (0: none). */
+static u32 Port_ObjAnimFile(BobjObj *obj) {
+    BObjSlot *slot = ((BObj *)obj)->slot;
+
+    return slot != NULL && slot->file[1].buf != NULL ? (u32)slot->file[1].id : 0;
+}
+#endif
+
 /* Returns entry n of a file's offset table, NULL when the entry is empty. */
 void *BObjFile_GetEntry(BObjFile *file, s32 n) {
     u32 *buf = file->buf;
 
+#ifdef PORT
+    /* Round 34: a damaged mod model whose table points past its own file (the auto battles' crash in
+       Res_RelocateOffsets): the entry is left out and said once, instead of reading outside the file. */
+    /* Round 135: the models of the techniques (EftObj_Create) say 0x20 as their size: a constant of the game, not a size.
+       Taken as one, their body or their bones were left out (the Super Ghosts without a model) and the rest was built
+       over memory of others. Their size is not known; what is past their own table is not an entry. */
+    if (file->size == 0x20 && file->id == 0) {
+        if (buf[0] >= 4 && buf[0] < 0x400 && (buf[1] >> 2 << 2) >= 0x10 && (buf[1] >> 2 << 2) < 0x1100 && (u32)n * 4u >= (buf[1] >> 2 << 2)) {
+            static int saidEft;
+            if (saidEft++ < 3) fprintf(stderr, "bt3: technique model: entry %d is past its table (%u entries, the first at 0x%X)\n", (int)n, buf[0], buf[1]);
+            return NULL;
+        }
+    } else
+    if (file->size > 0 && (u32)(n + 2) * 4u <= (u32)file->size && buf[n + 1] != buf[n] && (buf[n] >> 2 << 2) >= (u32)file->size) {
+        extern void Port_ModelEntryBad(int id, int entry, unsigned off, int size); /* port/src/headless.c */
+        static int said[16], saidN;
+        int k, seen = 0;
+        for (k = 0; k < saidN; k++) seen |= said[k] == file->id;
+        if (!seen) {
+            if (saidN < 16) said[saidN++] = file->id;
+            Port_ModelEntryBad(file->id, n, buf[n], file->size);
+        }
+        return NULL;
+    }
+    /* Round 109: a file of unknown size whose entry points 32 MB or more away (a rush effect's chain table:
+       the crash in BObjChainA_Build): left out, like the pack entries of round 108. */
+    if (buf[n + 1] != buf[n] && (buf[n] >> 2 << 2) >= 0x2000000u) return NULL;
+#endif
     if (buf[n + 1] != buf[n]) {
         return (u8 *)buf + (buf[n] >> 2 << 2);
     }
@@ -2555,6 +2913,20 @@ void BtlObj_BindTables(BObj *obj) {
     }
     for (i = 0; i < 100; i++) {
         mdl->lip[i] = BObjFile_GetEntry(&slot->file[0], base + 0x35 + i);
+#ifdef PORT
+        /* Round 133: many mod models keep the table of the lip lines without the lines: what lies there is another
+           part of the file, its key count is garbage and the last key is read far outside. Such a line is left out
+           (the mouth stays shut while it is said). A good one has 93 keys at the most. */
+        if (mdl->lip[i] != NULL && slot->file[0].size > 0) {
+            u32 at = (u32)((u8 *)mdl->lip[i] - (u8 *)slot->file[0].buf);
+            u32 room = (u32)slot->file[0].size;
+
+            if (at + 0x14 > room || mdl->lip[i]->count == 0 || mdl->lip[i]->count > 512 ||
+                at + 0x10 + mdl->lip[i]->count * 4u > room) {
+                mdl->lip[i] = NULL;
+            }
+        }
+#endif
     }
     if (slot->file[2].buf != NULL) {
         for (i = 0; i < 5; i++) {
@@ -2577,6 +2949,41 @@ void BtlObj_BindTables(BObj *obj) {
     mdl->unk920 = BObjFile_GetEntry(&slot->file[0], 0x1C);
     mdl->chain = BObjFile_GetEntry(&slot->file[0], 0x17);
 }
+
+#ifdef PORT
+/* Round 196: slot 4 (the ultimate) plays another fighter's technique: its effects are `pack` and its motions are left out
+   of the table, so Port_AnimStandIn asks for them by the technique's number. */
+void Port_ObjBorrowUltimate(void *object, void *pack) {
+    BObj *obj = object;
+    s32 i;
+
+    obj->mdl.unk84[4] = pack;
+    for (i = 0x149; i < 0x16B; i++) {
+        ((BObjBindView *)obj)->res.mdl.anims[i] = NULL;
+    }
+}
+#endif
+
+#ifdef PORT
+/* Round 202: the camera that goes with a borrowed ultimate (1: it has one; NULL in `cam`: the fight's own view). */
+s32 Port_ObjUltimateCamera(s32 side, void **cam) {
+    extern int Port_Setting(const char *, int);
+    extern unsigned Port_GinyuCamera(unsigned);
+    extern void *BtlChar_Get(s32), *BtlChar_GetObj(void *);
+    void *chr = BtlChar_Get(side);
+    BObj *obj = chr != NULL ? BtlChar_GetObj(chr) : NULL;
+
+    *cam = obj != NULL ? (void *)Port_GinyuCamera((unsigned)obj->mdl.unk84[4]) : NULL;
+    if (*cam == NULL) {
+        return 0;
+    }
+    if (((f32 *)((u8 *)obj + 0xFF4))[0] > 100.0f) { /* the giant */
+        *cam = NULL;
+        return Port_Setting("bc_cam_giant", 0) == 0;
+    }
+    return 1;
+}
+#endif
 
 /* Sets the object's initial flags from its type and model header, then the colour preset. */
 void BtlObj_InitFlags(BObj *obj) {
@@ -2612,6 +3019,11 @@ void BtlObj_SetColorPreset(BObj *obj, s32 row, s32 set) {
     BObjMdl *mdl = &obj->mdl;
     s32 top;
 
+#ifdef PORT
+    if (set < 0 && mdl->model == NULL) { /* Round 133: a fighter whose model was refused (MODEL-FALLBACK) */
+        set = 0;
+    }
+#endif
     if (set < 0) {
         top = ((BObjModelBytes *)mdl->model)->flagsTop;
         set = top & 1;
@@ -3484,5 +3896,58 @@ void Port_StoryKneelUpper(void*raw,int capture){
  for(n=0;n<32;n++){BobjPart*p=(BobjPart*)BtlObj_GetNode((void*)o,16+n);if(!p)continue;
   if(capture){pose[n]=p->rot;valid|=1u<<n;}else if(valid&(1u<<n))p->rot=pose[n];}
  if(!capture)BtlObjPose_CalcMatrices(o);
+}
+#endif
+
+#ifdef PORT
+/* For BT2's scenes: the model's table of eye pictures, NULL = none. */
+u32 *Bt2Cast_Eyes(s32 id) {
+    extern void *BtlObj_Get(s32 id);
+    BObj *obj = BtlObj_Get(id);
+    return obj != NULL && obj->face != NULL ? (u32 *)obj->mdl.eyes : NULL;
+}
+
+/* For BT2's scenes: the joints where they will be in the picture that is being made, for the light of a new animation's first
+   one. Its time is put back, and the game's own update then works out the very same pose. */
+void Bt2Cast_PoseAhead(s32 id) {
+    extern void *BtlObj_Get(s32 id);
+    BobjObj *obj = BtlObj_Get(id);
+    BobjAnimPlayer keep;
+    if (obj == NULL || obj->anim.layer[0].data == NULL) { return; }
+    keep = obj->anim;
+    BtlObjAnim_Step(obj);
+    BtlObjAnim_SamplePose(obj);
+    BtlObjPose_CalcMatrices(obj);
+    obj->anim = keep;
+}
+
+/* For BT2's scenes (bt2_story.c). How far the mouth is open: 0 = closed, 1..3 = wider: the mouth pictures 2..4, or the
+   jaw of a model that has one. */
+void Bt2Cast_Mouth(s32 id, s32 open) {
+    extern void *BtlObj_Get(s32 id);
+    BObj *obj = BtlObj_Get(id);
+    if (obj == NULL || obj->face == NULL) { return; }
+    BtlObj_SetSubState(obj, open > 0 ? BOBJ_MOUTH_SHAPE_1 + open : BOBJ_MOUTH_REST, 0);
+    obj->face->jaw.x = open * 0.3665191f / 3.0f;
+}
+#endif
+#ifdef PORT
+#include "mod_ragdoll.inc" /* physical hit reactions, drawing only */
+#endif
+
+#ifdef PORT
+/* Round 200: where a fighter's face looks (from the matrix of the head; Pyrosea98). 0 when it cannot be told. */
+int Port_ObjFace(int id, Vec4 *out) {
+    extern void *BtlObj_Get(int);
+    BobjObj *o = BtlObj_Get(id);
+    BobjPart *p = o != NULL ? BtlObj_GetNode_a(o, 46) : NULL;
+    f32 n;
+
+    if (p == NULL) return 0;
+    out->x = -p->mtx.m[2][0];
+    out->y = -p->mtx.m[2][1];
+    out->z = -p->mtx.m[2][2];
+    n = out->x * out->x + out->z * out->z;
+    return n > 0.01f && n < 100.0f;
 }
 #endif

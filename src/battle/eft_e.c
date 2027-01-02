@@ -907,7 +907,7 @@ void EftWater_UpdateBlast(EftWaterBlast *rec) {
 #ifdef PORT
 /* The experiment of more than two fighters: a wake for every object id there can be (BTL_OBJ_MAX; gEftDust->wake is
    indexed by the fighter's object id, and the third fighter's was written past the two). */
-#define EFT_WAKE_CHRS 12
+#define EFT_WAKE_CHRS 32
 #define EFT_WAKE_BYTES (EFT_WAKE_CHRS * sizeof(EftWaterWake))
 #else
 #define EFT_WAKE_CHRS 2

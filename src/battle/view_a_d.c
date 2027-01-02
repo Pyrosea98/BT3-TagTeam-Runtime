@@ -111,6 +111,9 @@ ChrView *gChrView = NULL;
 /* File id of a character's model: costume n, or its damaged version. */
 s32 ChrView_GetModelFile(s32 chara, s32 costume, s32 damaged) {
 #ifdef PORT
+    extern int Port_Beta8ViewFile(int,int,int);
+    int own=Port_Beta8ViewFile(chara,costume,damaged!=0);
+    if(own>=0)return own;
     return Port_Beta8ResolveFile(chara,costume,damaged,0,chara*10+costume+CHRVIEW_FILE_FIRST+(damaged?4:0));
 #endif
     if (damaged != 0) {
@@ -254,6 +257,16 @@ s32 ChrView_StepLoad(ChrViewJob *job) {
         }
         job->slot->obj = BtlObj_Create(3, &job->slot->file, 1);
         job->obj = BtlObj_Get(job->slot->obj);
+#ifdef PORT
+        /* Round 30f: a model the loader refuses (mesh data running off readable memory) gives no object; the
+           2026-12-17 crash read it anyway (BtlObjAnim_PlayModel on NULL). Drop this preview and keep the old one. */
+        if (job->obj == NULL) {
+            ChrView_FreeSlot(job->slot);
+            job->slot = NULL;
+            ChrView_SetLoading(0);
+            return 1;
+        }
+#endif
 #ifdef PORT
         /* Earth is behind the opposite side of this stage: turn only this viewer instance. */
         if(sStagePreviewId==41){extern void BtlObjXf_Update(u8*);*(f32 *)(job->obj+0x964)=3.14159265f;BtlObjXf_Update(job->obj);}
@@ -409,6 +422,25 @@ static f32 ChrView_FootBottom(u8 *obj,u8 *part,s32 node,f32 bodyHeight){
  /* A model without a foot box still has its ankle joint. */
  bodyHeight*=0.025f;if(bodyHeight>1)bodyHeight=1;if(bodyHeight<0.1f)bodyHeight=0.1f;
  return *(f32 *)(part+0x44)+bodyHeight;
+}
+#endif
+
+#ifdef PORT
+/* Round 163 (the tests, BT3_SELECT_LIST): the fitted preview from one side. k 0..3: front, three quarters, side, back;
+   4..6: the head, front, side and back. 0 while the model is not on screen and fitted. */
+int Port_ProbeView(int k){
+    static const f32 yaw[7]={0,0.7f,1.5707963f,3.1415927f,0.25f,1.4f,3.1415927f};
+    extern u8 *ChrView_Node(u8*,s32) __asm__("BtlObj_GetNode");
+    u8 *obj,*head;f32 *box,h,d,a;
+    if(!gChrView->cur||!gChrView->visible||sChrViewFitPending)return 0;
+    obj=BtlObj_Get(gChrView->cur->obj);box=(f32*)(obj+0xAF4);head=ChrView_Node(obj,0x30);
+    a=3.1415927f+yaw[k];if(a>3.1415927f)a-=6.2831853f;
+    OrbitCam_SetAngles(0,a,0);
+    h=box[4]-box[1];if(h<1)h=1;if(h>60)h=60;
+    if(k<4||!head){d=h*1.55f;OrbitCam_SetTarget((box[0]+box[3])*0.5f,(box[1]+box[4])*0.5f,(box[2]+box[5])*0.5f);}
+    else{d=h*0.5f;if(d>14)d=14;OrbitCam_SetTarget(*(f32*)(head+0x40),*(f32*)(head+0x44)-h*0.05f,*(f32*)(head+0x48));}
+    OrbitCam_SetDistRange(d,d);OrbitCam_SetDist(d);
+    return 1;
 }
 #endif
 

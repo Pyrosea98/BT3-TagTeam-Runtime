@@ -325,6 +325,9 @@ void EftPrim_DrawBillboard(Vec4 *pos, Vec4 *color, s32 layer, s32 noDepth, u64 t
 #endif
     pos->w = 1.0f;
     Vu0Cur_ProjectPoint(&scr, pos);
+#ifdef PORT
+    { extern s32 Bt2Story_LightFrontAt(s32 x, s32 margin); noDepth |= Bt2Story_LightFrontAt(scr.x, -32); } /* bt2_story.c */
+#endif
     sw = w;
     sh = h;
     scale *= 4096.0f;
@@ -388,6 +391,9 @@ void EftPrim_DrawBillboard(Vec4 *pos, Vec4 *color, s32 layer, s32 noDepth, u64 t
     p->rgbaq.g = color->y;
     p->rgbaq.b = color->z;
     alpha = color->w;
+#ifdef PORT
+    { extern f32 Bt2Story_LightAt(s32 x, s32 y, s32 whole); alpha = color->w * Bt2Story_LightAt(scr.x, scr.y, 1); }
+#endif
     p->xyz0.x = x0;
     p->xyz0.y = y0;
     l = layer;
@@ -549,6 +555,9 @@ void EftPrim_DrawTriangle(EftBIVec *v0, EftBIVec *v1, EftBIVec *v2, Vec4 *c0, Ve
     p = (EftBTriPkt *)gOtCur;
     gOtCur = (u32 *)(p + 1);
     p->prim = ((u64)abe << 6) | ((u64)ctx << 9) | 0x1B;
+#ifdef PORT
+    if (tex0 == 0) { p->prim &= ~(u64)0x10; } /* plain colour (Bt2Clash_Draw, eft_n.c) */
+#endif
     p->dmaTag = 0x20000007;
     p->vif0 = 0x10000000;
     p->vif1 = 0x50000007;
@@ -574,6 +583,12 @@ void EftPrim_DrawTriangle(EftBIVec *v0, EftBIVec *v1, EftBIVec *v2, Vec4 *c0, Ve
     if (l >= 2) {
         l -= 2;
     }
+#ifdef PORT
+    { extern f32 Bt2Story_LightAt(s32 x, s32 y, s32 whole); /* bt2_story.c */
+      p->rgbaq0.a = c0->w * Bt2Story_LightAt(v0->x, v0->y, 0);
+      p->rgbaq1.a = c1->w * Bt2Story_LightAt(v1->x, v1->y, 0);
+      p->rgbaq2.a = c2->w * Bt2Story_LightAt(v2->x, v2->y, 0); }
+#endif
     p->rgbaq2.q = uv2->z;
     p->tex0 = tex0;
     p->st0.s = uv0->x;
@@ -594,6 +609,16 @@ void EftPrim_DrawTriangle(EftBIVec *v0, EftBIVec *v1, EftBIVec *v2, Vec4 *c0, Ve
     p->xyz2.y = v2->y;
     p->xyz2.z = v2->z;
     p->xyz2.f = 0xFF;
+#ifdef PORT
+    { extern s32 Bt2Story_LightFrontAt(s32 x, s32 margin); /* bt2_story.c */
+      s32 f0 = Bt2Story_LightFrontAt(v0->x, 200), f1 = Bt2Story_LightFrontAt(v1->x, 200), f2 = Bt2Story_LightFrontAt(v2->x, 200);
+      if (f0 || f1 || f2) {
+          p->xyz0.z = p->xyz1.z = p->xyz2.z = 0xFFFFFF;
+          if (!f0) { p->rgbaq0.a = 0; } /* what begins behind his palm fades towards him */
+          if (!f1) { p->rgbaq1.a = 0; }
+          if (!f2) { p->rgbaq2.a = 0; }
+      } }
+#endif
     if (z < 0) {
         e = &gOtZ[0].layer[l];
     } else if (z >= 0x1000) {
@@ -654,7 +679,7 @@ void EftBubble_OnBlastRecord(void *rec) {
 #ifdef PORT
 /* The experiment of more than two fighters: an entry for every object id there can be (BTL_OBJ_MAX). The third
    fighter's bubbles were written past the two. */
-#define EFT_BUBBLE_CHRS 12
+#define EFT_BUBBLE_CHRS 32
 #else
 #define EFT_BUBBLE_CHRS 2
 #endif

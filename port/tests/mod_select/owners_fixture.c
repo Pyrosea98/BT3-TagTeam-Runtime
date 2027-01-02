@@ -33,7 +33,7 @@ int main(void){MsView v;int n,a,b,mask,i,p,counts[2],found;
   for(i=0;i<10;i++){v.roster[i]=i;v.pick[i].chara=-1;}
   assert(ms_owners(&v));assert(ms_fill(&v));for(p=0;p<n;p++)assert(v.pick[p].pad==p);
  }
- memset(&v,0,sizeof(v));v.mode=1;v.a=2;v.total=4;for(i=0;i<4;i++)v.pick[i].chara=-1;v.pick[0].chara=159;v.slot=1;assert(ms_taken(&v,159)&&ms_taken(&v,160));v.slot=2;assert(!ms_taken(&v,159)&&!ms_taken(&v,160));
+ memset(&v,0,sizeof(v));v.mode=1;v.a=2;v.total=4;for(i=0;i<4;i++)v.pick[i].chara=-1;v.pick[0].chara=159;v.slot=1;assert(!ms_taken(&v,159)&&!ms_taken(&v,160)); /* duplicates are allowed again (Juan) */v.slot=2;assert(!ms_taken(&v,159)&&!ms_taken(&v,160));
  active=0;nplayers=0;for(n=1;n<=2;n++)for(a=1;a<=9;a++){
   memset(&v,0,sizeof(v));v.mode=n;v.a=a;v.total=10;v.roster_count=10;
   for(i=0;i<10;i++){v.roster[i]=i;v.pick[i].chara=-1;}

@@ -251,8 +251,8 @@ typedef struct EftGndDustWork {
     /* 0x62C0 */ EftGndDustArg tmpl;         /* the stage's debris dust */
 #ifdef PORT /* (the experiment of more than two fighters: object ids past 1, BTL_OBJ_MAX of them; the block is
                allocated by its size) */
-    /* 0x6330 */ EftZTask *slide[12];     /* per fighter object id */
-    /* 0x6338 */ EftZTask *dash[12];
+    /* 0x6330 */ EftZTask *slide[32];     /* per fighter object id */
+    /* 0x6338 */ EftZTask *dash[32];
 #else
     /* 0x6330 */ EftZTask *slide[2];      /* per fighter object id */
     /* 0x6338 */ EftZTask *dash[2];

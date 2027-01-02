@@ -201,7 +201,12 @@ void ItemSet_GetStats(u16 *ids, s32 *stats, s32 *ability, s32 chara) {
         if (chara < 0) {
             stats[4] = 0;
         } else {
+#ifdef PORT
+            extern int Port_AiDonorChara(int chara);
+            stats[4] = charas[Port_AiDonorChara(chara)].aiType;
+#else
             stats[4] = charas[chara].aiType;
+#endif
         }
     }
 }

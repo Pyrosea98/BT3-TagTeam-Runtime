@@ -550,16 +550,47 @@ void Port_GrabRecoil(int source, int target, int reaction, float push) {
 }
 #endif
 
-/* Keeps a held fighter (flag 0x97) attached to its holder (flag 0x8B): moves one so that the two hold nodes meet. */
-void BtlChars_UpdateHold(void) {
+/* Moves one of the two so that the holder's hold node and the held fighter's meet. */
+static void hold_pair(BtlCtlChr *holder, BtlCtlChr *held) {
     Vec4 holderPos;
     Vec4 heldPos;
     Vec4 delta;
+    BtlCtlObj *holderObj = BtlChar_GetObj(holder);
+    BtlCtlObj *heldObj = BtlChar_GetObj(held);
+    s32 node = heldObj->holdNode;
+
+    BtlCharApi_GetNodePos(holder->objId, 0x34, &holderPos);
+    BtlCharApi_GetNodePos(held->objId, node, &heldPos);
+    if (BtlChar_TestFlag(holder, 0x9B)) {
+        Vec4_Sub(&delta, &heldPos, &holderPos);
+        if (BtlChar_TestFlag(held, 0x34)) {
+            Vec4_Scale(&delta, &delta, 1.0f - heldObj->unkC84);
+        }
+        Vec4_Add(&BtlChar_GetPos(holder)->pos, &BtlChar_GetPos(holder)->pos, &delta);
+        BtlChar_PoseToObj(holder, 0);
+        BtlObjPose_CalcMatrices(holderObj);
+        BtlChar_ObjToPose(holder);
+    } else {
+        Vec4_Sub(&delta, &holderPos, &heldPos);
+        if (BtlChar_TestFlag(held, 0x34)) {
+            Vec4_Scale(&delta, &delta, 1.0f - heldObj->unkC84);
+        }
+        Vec4_Add(&BtlChar_GetPos(held)->pos, &BtlChar_GetPos(held)->pos, &delta);
+        BtlChar_PoseToObj(held, 0);
+        BtlObjPose_CalcMatrices(heldObj);
+        BtlChar_ObjToPose(held);
+        BtlChar_SetFlag(held, 0x23);
+    }
+}
+
+/* Keeps a held fighter (flag 0x97) attached to its holder (flag 0x8B). */
+void BtlChars_UpdateHold(void) {
     BtlCtlChr *held = NULL;
     BtlCtlChr *holder = NULL;
     s32 i;
-
 #ifdef PORT
+    s32 holders = 0, helds = 0;
+
     grab_snapshot();
 #endif
     for (i = 0; i < BtlChar_GetCount(); i++) {
@@ -568,39 +599,39 @@ void BtlChars_UpdateHold(void) {
         if (!BtlChar_IsFrozen(chr)) {
             if (BtlChar_TestFlag(chr, 0x8B)) {
                 holder = chr;
+#ifdef PORT
+                holders++;
+#endif
             }
             if (BtlChar_TestFlag(chr, 0x97)) {
                 held = chr;
+#ifdef PORT
+                helds++;
+#endif
             }
         }
     }
-    if (holder != NULL && held != NULL && holder != held) {
-        BtlCtlObj *holderObj = BtlChar_GetObj(holder);
-        BtlCtlObj *heldObj = BtlChar_GetObj(held);
-        s32 node = heldObj->holdNode;
+#ifdef PORT
+    /* Round 131: two grabs at once. The last holder and the last held of the roster were joined, across the two pairs:
+       one victim went to the wrong hand and the other pair was left apart. Each holder with its own opponent (the fix of
+       tehmufti's Tag Team Mod, commit 4d01ef5). */
+    if (holders > 1 || helds > 1) {
+        for (i = 0; i < BtlChar_GetCount(); i++) {
+            s32 other;
 
-        BtlCharApi_GetNodePos(holder->objId, 0x34, &holderPos);
-        BtlCharApi_GetNodePos(held->objId, node, &heldPos);
-        if (BtlChar_TestFlag(holder, 0x9B)) {
-            Vec4_Sub(&delta, &heldPos, &holderPos);
-            if (BtlChar_TestFlag(held, 0x34)) {
-                Vec4_Scale(&delta, &delta, 1.0f - heldObj->unkC84);
-            }
-            Vec4_Add(&BtlChar_GetPos(holder)->pos, &BtlChar_GetPos(holder)->pos, &delta);
-            BtlChar_PoseToObj(holder, 0);
-            BtlObjPose_CalcMatrices(holderObj);
-            BtlChar_ObjToPose(holder);
-        } else {
-            Vec4_Sub(&delta, &holderPos, &heldPos);
-            if (BtlChar_TestFlag(held, 0x34)) {
-                Vec4_Scale(&delta, &delta, 1.0f - heldObj->unkC84);
-            }
-            Vec4_Add(&BtlChar_GetPos(held)->pos, &BtlChar_GetPos(held)->pos, &delta);
-            BtlChar_PoseToObj(held, 0);
-            BtlObjPose_CalcMatrices(heldObj);
-            BtlChar_ObjToPose(held);
-            BtlChar_SetFlag(held, 0x23);
+            holder = BtlChar_Get(i);
+            if (BtlChar_IsFrozen(holder) || !BtlChar_TestFlag(holder, 0x8B)) continue;
+            other = BtlOpp_GetPlayer(holder);
+            if (other < 0 || other >= BtlChar_GetCount() || other == i) continue;
+            held = BtlChar_Get(other);
+            if (BtlChar_IsFrozen(held) || !BtlChar_TestFlag(held, 0x97)) continue;
+            hold_pair(holder, held);
         }
+        return;
+    }
+#endif
+    if (holder != NULL && held != NULL && holder != held) {
+        hold_pair(holder, held);
     }
 }
 

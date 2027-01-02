@@ -55,7 +55,7 @@ void Port_GroundChargeReset(void){GCA_Reset(&sChargeAtmosphere);Port_TerrainRese
 void Port_GroundChargeTick(void){int q=Port_Setting("ground_charge_fx",0),stopped=BtlScene_IsTimeStopped();int allowTerrain=!Port_NetActive()&&!BattleReplay_IsActive();
  int local=Battle_GetMode()==0||Battle_GetMode()==6;
  if(!allowTerrain)q=0;GC_Step(&sGroundCharge,q,stopped);GCA_Step(&sChargeAtmosphere,q,stopped);
- Port_TerrainConfigure(Battle_GetStage(),allowTerrain&&(local?Battle_GetRuleUnk10()!=0:q>0)&&Port_GroundStageMaterial(Battle_GetStage())>=0);
+ Port_TerrainConfigure(Battle_GetStage(),allowTerrain&&Port_Setting("match_craters",1)&&(local?Battle_GetRuleUnk10()!=0:q>0)&&Port_GroundStageMaterial(Battle_GetStage())>=0);
  Port_TerrainSetMaterial(Battle_GetStage(),Port_GroundStageMaterial(Battle_GetStage()));
  if(!stopped){int i;for(i=0;i<GC_ACTORS;i++){GcActor*a=sGroundCharge.actors+i;if(!a->live||a->fall){sTerrainCharged[i]=0;continue;}/* Small persistent pressure scar, then a gradual twelve-step excavation.
   * Keep Claude's surface/profile and the rising rocks; never a one-frame decal. */

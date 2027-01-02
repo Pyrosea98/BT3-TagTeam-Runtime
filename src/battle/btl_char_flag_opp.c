@@ -73,6 +73,7 @@ s32 Port_Team(s32 i) {
     return Port_StoryTeam(i, i < 2 ? i : Port_FightTeam(i - 2));
 }
 s32 Port_IsEnemy(s32 a, s32 b) {
+    extern int BulmaGuest(int),BulmaGuestOpponent(int,int); if(BulmaGuest(a)||BulmaGuest(b))return BulmaGuestOpponent(a,b);
     return a != b && Port_Team(a) != Port_Team(b);
 }
 /* While a fighter is busy with one of its enemies the target stays: a rush or a throw is a sequence between the
@@ -103,6 +104,7 @@ void Port_TargetHit(s32 attacker, s32 victim) {
        BtlAiSense_IsBehindOpponent, seen by the user.) */
     if ((u32)attacker < (u32)BtlChar_GetCount() && (u32)victim < (u32)BtlChar_GetCount() &&
         Port_IsEnemy(attacker, victim)) {
+        { extern void Port_CpuGrudge(s32, s32); Port_CpuGrudge(attacker, victim); } /* round 131 */
         /* (Two in a clash keep each other: a hit from outside the pair does not turn either away.) */
         if ((Port_ClashPartner(attacker) >= 0 && Port_ClashPartner(attacker) != victim) ||
             (Port_ClashPartner(victim) >= 0 && Port_ClashPartner(victim) != attacker)) {
@@ -180,6 +182,18 @@ s32 Port_TargetHuman(s32 i) {
         return !BattleSide_IsCpu(i) || (i == 0 && Port_TargetTestFlick(-1));
     }
     return i >= 2 && i < BtlChar_GetCount() && Port_FightPad(i - 2) >= 0; /* (players 3 and 4, and a teammate) */
+}
+/* Round 90: a fighter a person drives: the target-human rule, plus a fusion steered by two controllers. Never in
+   an auto battle (a controller plugged in does not turn a CPU fighter into a player). The automatic mechanics
+   (Estado Kaioken, Kaioken forms, Zamas' corruption, Hit / Dyspo states) go by hand for these. */
+s32 Port_ActorHumanDriven(s32 i) {
+    extern int Port_AutoBattleRunning(void), Port_FusionControlPads(int, int *, int *);
+    int mv = -1, at = -1;
+    if ((u32)i >= PORT_FIGHTERS || i >= BtlChar_GetCount()) return 0;
+    if (Port_AutoBattleRunning()) return 0;
+    if (Port_TargetHuman(i)) return 1;
+    if (Port_FusionControlPads(i, &mv, &at) && (mv >= 0 || at >= 0)) return 1;
+    return 0;
 }
 /* Input bridge: controller number is not necessarily a fighter's roster/object id. */
 s32 Port_ModClashActionForPad(s32 pad) {
@@ -328,8 +342,14 @@ s32 Port_TargetMark(s32 p, Vec4 *head, Vec4 *feet, s32 *locked) {
     return 1;
 }
 
+static s32 sComView = -1; /* COM vs COM: the fighter L3 chose to watch (-1: the game's own view) */
+
 void Port_TargetReset(void) {
     s32 i;
+
+    sComView = -1;
+    { extern void Port_TeamChaseReset(void), Port_CpuReviveReset(void); Port_TeamChaseReset(); Port_CpuReviveReset(); } /* round 131 */
+    { extern void Port_FollowReset(void), Port_SpectatorReset(void); Port_FollowReset(); Port_SpectatorReset(); } /* round 132 */
 
     for (i = 0; i < PORT_FIGHTERS; i++) {
         gPortTarget[i] = i == 0 ? 1 : 0;
@@ -355,8 +375,9 @@ extern s32 BattleSide_GetPad(s32 side); /* battle_load.c */
 static s32 Port_WatchOk(s32 p, s32 k) {
     return k != p && (u32)k < (u32)BtlChar_GetCount() && !BtlChar_IsDead(BtlChar_Get(k));
 }
-/* The next one to watch after `cur` (-1: from the start): p's team in roster order, then everyone else. */
-static s32 Port_WatchNext(s32 p, s32 cur) {
+/* The next one to watch after `cur` (-1: from the start), or the one before (dir -1): p's team in roster order, then
+   everyone else. */
+static s32 Port_WatchStep(s32 p, s32 cur, s32 dir) {
     s32 count = BtlChar_GetCount(), order[PORT_FIGHTERS], n = 0, k, at = -1;
 
     for (k = 0; k < count && n < PORT_FIGHTERS; k++) {
@@ -375,13 +396,14 @@ static s32 Port_WatchNext(s32 p, s32 cur) {
         }
     }
     for (k = 1; k <= n; k++) {
-        s32 c = order[(at + k + n) % n];
+        s32 c = order[((at < 0 && dir < 0 ? 0 : at) + dir * k + 2 * n) % n];
         if (Port_WatchOk(p, c)) {
             return c;
         }
     }
     return -1;
 }
+static s32 Port_WatchNext(s32 p, s32 cur) { return Port_WatchStep(p, cur, 1); }
 extern void Port_SpectateLog(int p, int fighter, int why); /* port/src/plat_stub.c: BT3_SPECTATE_LOG */
 extern int Port_NetActive(void),BattleReplay_IsActive(void),BtlSeq_GetState(void),Port_Setting(const char*,int);
 extern Pad *Port_Pad(s32);
@@ -399,15 +421,116 @@ int Port_TakeoverHud(int who){int p;if(Port_NetActive()||BattleReplay_IsActive()
  for(p=0;p<BtlChar_GetCount()&&p<PORT_FIGHTERS;p++)if(sPortWatch[p]==who&&Port_TakeoverCandidate(p)==who)return 1;
  return 0;
 }
+/* COM vs COM (nobody in the fight is a player's): L3 on any pad goes round the views: the spectator camera, the first
+   team (the favourite, in a free-for-all), everybody in one wide shot, and one fighter; L1 and R1 go to the fighter
+   before or after, and R3 after, whatever his team and from any view (round 209; the first team is no view of its own
+   when it is one fighter: the Royal Rumble and the free-for-all). A watched fighter that goes down passes the view on after a second and a half.
+   Not online or in a replay.
+   Round 133: with the spectator camera on, the tour starts from it and comes back to it after the last fighter;
+   while a fighter is chosen (Port_ComViewChosen) the spectator camera stands aside. */
+static s32 sComMode, sComWait; /* round 210: 0 the spectator camera, 1 the first team, 2 wide, 3 one fighter */
+s32 Port_ComViewWide(void) { return sComMode == 2 && sComView < 0; }
+s32 Port_ComViewChosen(void) {
+    return sComView >= 0 && sComView < BtlChar_GetCount() ? sComView : -1;
+}
+static void Port_UpdateComView(void) {
+    extern u32 Port_PadPressed(s32 pad);
+    extern void Port_UiNotice(const char *);
+    extern const char *Port_CharaName(int);
+    s32 count = BtlChar_GetCount(), k, pad, pressed = 0, step = 0, tour, from, was = sComMode, mates = 0;
+
+    for (k = 0; k < count && k < PORT_FIGHTERS; k++) {
+        if (Port_TargetHuman(k)) {
+            break;
+        }
+    }
+    if (k < count || count < 2 || Port_NetActive() || BattleReplay_IsActive() || BtlSeq_GetState() != 3 ||
+        !Port_Setting("com_view_cycle", 1)) {
+        sComView = -1;
+        sComMode = 0;
+        return;
+    }
+    for (pad = 0; pad < 4; pad++) {
+        if (Port_PadPressed(pad) & 0x0002) { /* (L3 in the pad's own button bits: gs_input.c B_L3) */
+            pressed = 1;
+        }
+        if (Port_PadPressed(pad) & 0x0C00) { /* (L1 0x0400, R1 0x0800) */
+            step = Port_PadPressed(pad) & 0x0800 ? 1 : -1;
+        }
+        if (Port_PadPressed(pad) & 0x0004) step = 1; /* (R3) */
+    }
+    {   /* (the tests: spectator_view_test, ticks between one press and the next) */
+        static s32 tick;
+        s32 every = Port_Setting("spectator_view_test", 0);
+        if (every > 0 && ++tick % every == 0) pressed = 1;
+        every = Port_Setting("spectator_step_test", 0); /* (the same with R1, or L1 when it is under 0) */
+        if (every != 0 && ++tick % (every < 0 ? -every : every) == 0) step = every < 0 ? -1 : 1;
+    }
+    tour = Port_Setting("spectator_camera", 1) != 0;
+    from = sComView;
+    for (k = 0; k < count; k++) if (Port_Team(k) == Port_Team(0)) mates++;
+    if (pressed) {
+        sComWait = 0;
+        step = 0;
+        sComMode = tour ? (sComMode + 1) % 4 : sComMode == 1 ? 3 : 1;
+        if (sComMode == 1 && mates < 2) sComMode = tour ? 2 : 3;
+        if (sComMode == 0 || sComMode == 2) {
+            sComView = -1;
+        } else if (sComMode == 1) {
+            sComView = -1;
+            from = -1;
+            step = 1;
+        } else {
+            step = 1;
+        }
+    } else if (step) {
+        sComMode = 3;
+    } else if (sComView >= 0 && BtlChar_IsDead(BtlChar_Get(sComView))) {
+        if (++sComWait < 45) return;
+        step = 1;
+    } else {
+        sComWait = 0;
+        return;
+    }
+    sComWait = 0;
+    if (step) {
+        for (k = 1; k <= count; k++) {
+            s32 c = (from < 0 ? (step > 0 ? k - 1 : count - k) : (from + step * k + count * 2) % count);
+            if (BtlChar_IsDead(BtlChar_Get(c)) || (sComMode == 1 && Port_Team(c) != Port_Team(0))) continue;
+            if (c != sComView) Port_SpectateLog(0, c, 2);
+            sComView = c;
+            break;
+        }
+        if (k > count) { /* nobody of that team stands */
+            sComMode = tour ? 0 : 3;
+            sComView = -1;
+        }
+    }
+    if ((was != sComMode || sComView != from) && Port_Setting("spectator_view_notice", 1)) {
+        static const char *const n[2][4] = {{"Camera: director", "Camera: first team", "Camera: wide", "Camera: one fighter"},
+                                            {"C\303\241mara: director", "C\303\241mara: primer equipo", "C\303\241mara: plano amplio", "C\303\241mara: un luchador"}};
+        s32 es = Port_Setting("mod_language", 1) == 1;
+        char line[128];
+        extern void BtlNotice_Join(char *, s32, const char *, const char *);
+        extern int Port_RumbleWho(int, int *);
+        int dress = 0, who = sComView >= 0 ? Port_RumbleWho(sComView, &dress) : -1;
+        if (who >= 0) BtlNotice_Join(line, sizeof(line), n[es][sComMode], Port_CharaName(who));
+        else BtlNotice_Join(line, sizeof(line), n[es][sComMode], NULL);
+        Port_UiNotice(line);
+    }
+}
 static void Port_UpdateSpectate(void) {
     extern u32 Port_PadPressed(s32 pad); /* sys/pad.c: the pad's own buttons pressed this frame, any of the four */
     s32 p;
+
+    Port_UpdateComView();
 
     for (p = 0; p < BtlChar_GetCount() && p < PORT_FIGHTERS; p++) {
         s32 was = sPortWatch[p];
         if(sControlNotice[p]>0)sControlNotice[p]--;
         if(!Port_Setting("spectate_fallen_fighters",1)){sPortWatch[p]=-1;sPortWatchWait[p]=0;continue;}
-        if (BtlChar_GetCount() < 3 || !Port_TargetHuman(p) || !BtlChar_IsDead(BtlChar_Get(p))) {
+        int com_spectate = Port_Setting("duel_team_battle", 0) && (p == 0 && !Port_TargetHuman(0) && !Port_TargetHuman(1));
+        if (BtlChar_GetCount() < 3 || (!Port_TargetHuman(p) && !com_spectate) || !BtlChar_IsDead(BtlChar_Get(p))) {
             sPortWatch[p] = -1;
             sPortWatchWait[p] = 0;
             continue;
@@ -423,16 +546,22 @@ static void Port_UpdateSpectate(void) {
             }
         } else {
             s32 pad = BtlChar_Get(p)->pad;
+            if (pad < 0 && com_spectate) pad = 0;
             int t=Port_TakeoverCandidate(p);
             {extern int Port_StoryActive(void);if(t>=0&&Port_StoryActive()){Port_StoryHandControl(t);continue;}}
             if(t>=0&&(u32)pad<4&&(Port_Pad(pad)->held&PAD_L2)&&(Port_PadPressed(pad)&PAD_SQUARE)){
              int seconds=Port_Setting("takeover_confirmation_seconds",3);if(seconds<1)seconds=1;if(seconds>10)seconds=10;
-             sControlOwner[p]=1;sControlOwner[t]=pad+2;sControlTarget[p]=t+1;sControlNotice[t]=seconds*30;
+             sControlOwner[p]=1;sControlOwner[t]=pad+2;
+             {int q;for(q=0;q<PORT_FIGHTERS;q++)if(sControlTarget[q]==p+1)sControlTarget[q]=t+1;}
+             sControlTarget[p]=t+1;sControlTarget[t]=0;sPortWatch[t]=-1;sPortWatchWait[t]=0;sControlNotice[p]=0;sControlNotice[t]=seconds*30;
              Port_TakeoverApply(BtlChar_Get(p));Port_TakeoverApply(BtlChar_Get(t));
              {extern void BtlInput_Init(void*),BtlAct_ClearQueue(void*);BtlInput_Init(BtlChar_Get(t));BtlAct_ClearQueue(BtlChar_Get(t));}
              Port_SpectateLog(p,t,3);continue;
             }
-            if ((u32)pad < 4 && (Port_PadPressed(pad) & 0x0004)) { /* (R3 in the pad's own button bits: sys/pad.h, gs_input.c B_R3) */
+            if ((u32)pad < 4 && (Port_PadPressed(pad) & 0x0C00)) { /* (round 209: R1 the next, L1 the one before) */
+                sPortWatch[p] = Port_WatchStep(p, sPortWatch[p], Port_PadPressed(pad) & 0x0800 ? 1 : -1);
+                Port_SpectateLog(p, sPortWatch[p], 2);
+            } else if ((u32)pad < 4 && (Port_PadPressed(pad) & 0x0004)) { /* (R3 in the pad's own button bits: sys/pad.h, gs_input.c B_R3) */
                 sPortWatch[p] = Port_WatchNext(p, sPortWatch[p]);
                 Port_SpectateLog(p, sPortWatch[p], 2);
             }
@@ -444,8 +573,11 @@ s32 Port_Spectated(s32 p) {
     {extern int Port_FusionViewOwner(int);p=Port_FusionViewOwner(p);}
 
     extern int Port_AssistView(int);s32 subject=p,assist;
-    if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
-    else if((u32)p<PORT_FIGHTERS&&sPortWatch[p]>=0&&sPortWatch[p]<BtlChar_GetCount())subject=sPortWatch[p];
+    if(p==0&&sComView>=0&&sComView<BtlChar_GetCount())subject=sComView;
+    else{
+        if((u32)p<PORT_FIGHTERS&&sControlTarget[p]>0&&sControlTarget[p]<=BtlChar_GetCount())subject=sControlTarget[p]-1;
+        if((u32)subject<PORT_FIGHTERS&&sPortWatch[subject]>=0&&sPortWatch[subject]<BtlChar_GetCount())subject=sPortWatch[subject];
+    }
     assist=Port_AssistView(subject);return assist>=0?assist:subject;
 }
 /* The fighter the gauge of HUD side `side` (0 left, 1 right) shows (hud_a.c, hud_b.c; asked for by the user: "the
@@ -585,6 +717,9 @@ void Port_UpdateTarget(void) {
             sPortTargetHold[i] = 120;
             continue;
         }
+        /* Round 131: the two of a team chase go for the enemy they launched, whatever the lock says. */
+        { extern int Port_TeamChaseTarget(int); s32 chased = Port_TeamChaseTarget(i) - 1;
+          if (chased >= 0 && Port_ClashPartner(i) < 0) { gPortTarget[i] = chased; sPortTargetHold[i] = 30; continue; } }
         /* A clash is between two: each is the other's target for as long as it lasts, and two seconds on (the
            loser's damage is "the opponent's count", asked after the sequence is over). */
         if (Port_ClashPartner(i) >= 0) {
@@ -609,12 +744,52 @@ void Port_UpdateTarget(void) {
             sPortLockNew[i] = 0;
             continue;
         }
+#ifdef PORT
+        /* Round 169: a CPU leaves its fight for whoever is beating an ally; asked before the hit hold, which would
+           never let it (there is always a blow less than two seconds old). */
+        if (!Port_TargetHuman(i)) {
+            extern int Port_CpuTeamRescue(int who, int cur);
+            s32 help = Port_CpuTeamRescue(i, cur);
+            if (help >= 0) {
+                gPortTarget[i] = help;
+                sPortTargetHold[i] = 0;
+                continue;
+            }
+        }
+#endif
         /* A free human aims at the same selected enemy as their camera. Hit hold
            remains useful for CPUs/unlocked fighters, but cannot override that choice. */
         if (cur >= 0 && sPortTargetHold[i] > 0) {
             sPortTargetHold[i]--;
             continue;
         }
+#ifdef PORT
+        if (!Port_TargetHuman(i)) {
+            extern int Port_GrabCopierTarget(int actor);
+            s32 grabTgt = Port_GrabCopierTarget(i);
+            if (grabTgt >= 0) {
+                gPortTarget[i] = grabTgt;
+                continue;
+            }
+        }
+        /* Round 28d: the CPU brain's own target choice in team fights (committed 4..6 s) */
+        if (!Port_TargetHuman(i)) {
+            extern int Port_CpuBrainTarget(int who, int cur);
+            s32 pick = Port_CpuBrainTarget(i, cur);
+            if (pick >= 0) {
+                gPortTarget[i] = pick;
+                continue;
+            }
+        }
+        if (!Port_TargetHuman(i) && Port_Setting("cpu_threat_bodyguard", 0)) {
+            extern int Port_CpuThreatTarget(int who, int cur);
+            s32 threat = Port_CpuThreatTarget(i, cur);
+            if (threat >= 0) {
+                gPortTarget[i] = threat;
+                continue;
+            }
+        }
+#endif
         for (k = 0; k < count; k++) {
             f32 dist;
 
@@ -1022,6 +1197,27 @@ void BtlOpp_MirrorFlags(BtlFlagChr *chr) {
 }
 
 #ifdef PORT
+/* Round 27ak: facing tests for the CPU brain, by roster index. Same convention as BtlHit_IsFromBehind (facing =
+   rot.y + unk64; pose->yaw is where a fighter is turned). */
+static f32 port_facing(BtlFlagPose *p){return BtlUtil_WrapAngle(p->rot.y+p->unk64);}
+/* 1 when `tgt` shows its back to `me`: it faces the same way as the line from `me` to it (within 90 degrees). */
+s32 Port_ActorBackTurnedTo(s32 tgt, s32 me){
+ BtlFlagChr *t,*m;BtlFlagPose *pt,*pm;f32 dx,dz;
+ if((u32)tgt>=(u32)BtlChar_GetCount()||(u32)me>=(u32)BtlChar_GetCount()||tgt==me)return 0;
+ t=BtlChar_Get(tgt);m=BtlChar_Get(me);if(!t||!m)return 0;
+ pt=BtlChar_GetPos(t);pm=BtlChar_GetPos(m);if(!pt||!pm)return 0;
+ dx=pt->pos.x-pm->pos.x;dz=pt->pos.z-pm->pos.z;
+ if(__builtin_fabsf(dx)<0.0001f&&__builtin_fabsf(dz)<0.0001f)return 0;
+ return __builtin_fabsf(BtlUtil_WrapAngle(port_facing(pt)-atan2f(dx,dz)))<1.5707963f;
+}
+/* 1 when an attack from `atk` would land from behind `def` (BtlHit_IsFromBehind on roster indices). */
+s32 Port_ActorHitFromBehind(s32 atk, s32 def){
+ BtlFlagChr *a,*d;BtlFlagPose *pa,*pd;
+ if((u32)atk>=(u32)BtlChar_GetCount()||(u32)def>=(u32)BtlChar_GetCount()||atk==def)return 0;
+ a=BtlChar_Get(atk);d=BtlChar_Get(def);if(!a||!d)return 0;
+ pa=BtlChar_GetPos(a);pd=BtlChar_GetPos(d);if(!pa||!pd)return 0;
+ return __builtin_fabsf(BtlUtil_WrapAngle(port_facing(pd)-pa->yaw))<1.5707963f;
+}
 void Port_ReviveSpectator(s32 who){
  if((u32)who<PORT_FIGHTERS){sPortWatch[who]=-1;sPortWatchWait[who]=0;sPortTargetHold[who]=0;}
 }

@@ -94,12 +94,28 @@ void BtlAnim_HideModelNode10(void *handle, s32 model) {
 }
 
 /* Starts an animation on the main layer now, raising flag 0x2B; blend > 0 blends into it over that many seconds. */
+#ifdef PORT
+/* Round 200: the winner of a dramatic finish stays in the last frame of his technique. */
+static int Port_AnimHeld(BtlStatChr *chr, s32 anim) {
+    extern int Port_FinishKeep(int, int, int, int) __attribute__((weak));
+    extern s32 BtlAnim_GetId(BtlStatChr *);
+    extern f32 BtlAnim_GetFrame(BtlStatChr *);
+    extern void BtlAnim_SetObjRate(BtlStatChr *, f32);
+    BtlAnimObj *o;
+    if (!Port_FinishKeep || !Port_FinishKeep(*(s32 *)chr, BtlAnim_GetId(chr), anim, (int)BtlAnim_GetFrame(chr))) return 0;
+    o = &BtlChar_GetObj(chr)->anim;
+    if (o->frame < 1.0f && o->length > 1.0f) o->frame = o->length - 1.0f;
+    BtlAnim_SetObjRate(chr, 0.0f);
+    return 1;
+}
+#endif
 void BtlAnim_Play(BtlStatChr *chr, s32 anim, f32 blend) {
     BtlAnimIds *ids = &chr->anim;
     BtlStatObj *obj = BtlChar_GetObj(chr);
     s32 n;
 
 #ifdef PORT
+    if (Port_AnimHeld(chr, anim)) return;
     {extern int Port_StoryMotionDonor(int);int donor=Port_StoryMotionDonor(*(s32*)chr);
      if(donor>=0&&anim>=0x149&&anim<0x16B){
       BtlObjAnim_PlayFrom(obj,BtlChar_GetObj(BtlChar_Get(donor)),anim,0);
@@ -163,6 +179,9 @@ void BtlAnim_PlayKeep(BtlStatChr *chr, s32 anim, f32 blend) {
     BtlStatObj *obj = BtlChar_GetObj(chr);
     BtlAnimIds *ids = &chr->anim;
 
+#ifdef PORT
+    if (Port_AnimHeld(chr, anim)) return;
+#endif
     BtlObjAnim_Play(obj, 0, anim, 0);
     BtlAnim_ApplyTableFlags(obj->anim.handle, anim);
     BtlAnim_HideModelNodes(obj->anim.handle, obj->model);
@@ -321,6 +340,11 @@ void BtlAnim_JumpToEnd(BtlStatChr *chr) {
 
 /* BtlObjAnim_ZeroRootAxes(main handle, 1, 1, 1): what table flag 0x40000000 does at an animation start. */
 void BtlAnim_EnableHandle(BtlStatChr *chr) {
+#ifdef PORT
+    /* Round 107 (crash 21-12 17:18, reading address 6 in BtlObjAnim_ZeroRootAxes from BtlAct_ClashLostHandler): a
+       fighter of the larger roster with no animation in that layer has no handle; BtlAnim_ApplyTableFlags checks it. */
+    if (BtlChar_GetObj(chr)->anim.handle == NULL) return;
+#endif
     BtlObjAnim_ZeroRootAxes(BtlChar_GetObj(chr)->anim.handle, 1, 1, 1);
 }
 
@@ -341,17 +365,14 @@ s32 BtlAnim_GetPrevId(BtlStatChr *chr) {
 
 /* Flag word of an animation id from the roster table; 0 when out of range. */
 u32 BtlAnim_GetFlags(u32 anim) {
-    BtlStatRoster *roster = gBtlChars;
+    extern void *BtlChar_GetTable(s32 idx);
     u32 *tbl;
 
-    if (roster == NULL) {
-        return 0;
-    }
-    tbl = roster->animFlags;
-    if (tbl == NULL) {
-        return 0;
-    }
     if (anim >= BTL_ANIM_COUNT) {
+        return 0;
+    }
+    tbl = (u32 *)BtlChar_GetTable(0);
+    if (tbl == NULL) {
         return 0;
     }
     return tbl[anim];

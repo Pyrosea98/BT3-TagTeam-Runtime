@@ -146,7 +146,11 @@ typedef struct ObjShadowTri {
 
 #define OBJ_SHADOW_TRI_MAX 0x80
 #define OBJ_SHADOW_PKT_TRIS 0x90
+#ifdef PORT
+#define OBJ_SHADOW_MAX 32 /* one for every battle object (BTL_OBJ_MAX) */
+#else
 #define OBJ_SHADOW_MAX 5
+#endif
 
 /* Element of the third pool of the battle object work block (BtlObjPool3Work.nodes). */
 typedef struct ObjShadow {

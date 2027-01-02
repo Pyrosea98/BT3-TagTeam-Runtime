@@ -36,3 +36,9 @@ port/build_release/
 /stages/
 /songs/
 /textures/
+
+# Local timestamped backups (keep them outside the repo)
+*.bak_*
+# Round 131: the prebuilt physics libraries (port/physics/README.md says where they come from)
+port/physics/windows/
+port/physics/linux/

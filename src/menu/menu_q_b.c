@@ -408,13 +408,13 @@ void SimDay_ShowChange(void) {
         break;
     }
     case SIM_STAT_HP:
+        gSimDay->chg.shown = gSimDay->chg.delta[SIM_STAT_HP]; /* SimDay_Cmd publishes shown (sChangeAmount) */
         SimDay_Cmd(0x1D);
-        gSimDay->chg.shown = gSimDay->chg.delta[SIM_STAT_HP];
         gSimDay->chg.mask &= ~4;
         break;
     case SIM_STAT_POINT:
-        SimDay_Cmd(0x1F);
         gSimDay->chg.shown = gSimDay->chg.delta[SIM_STAT_POINT];
+        SimDay_Cmd(0x1F);
         gSimDay->chg.mask &= ~8;
         break;
     }

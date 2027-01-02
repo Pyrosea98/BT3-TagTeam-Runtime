@@ -9,6 +9,8 @@
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h> /* round 115: atoi */
+#include <signal.h>
 extern const char *Port_DataSummary(void); /* plat_verify.c */
 
 extern const char *volatile gPortStage; /* plat_mem.c: how far the start got */
@@ -18,6 +20,39 @@ extern const char *volatile gPortStage; /* plat_mem.c: how far the start got */
    does not like (the game runs on its own stack below 4 GB) is still reported. The handler only reports; what
    happens to the exception afterwards is unchanged. */
 static HANDLE sCrashOut[2];
+/* Round 115: during the auto battles a crash or a hang starts the game again (straight to the next fight, as the
+   watchdog .bat does) and ends this copy at once (no system error window waiting all night). The report is kept in
+   bt3_crash_history.txt. Four times in a row within 90 s of starting and it stops relaunching (something is broken). */
+static DWORD sStartTick;
+extern int Port_AutoBattleRelaunchArmed(void);
+static void ab_keep_report(const char *why) {
+    HANDLE in = CreateFileA("bt3_crash.txt", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE out = CreateFileA("bt3_crash_history.txt", FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    char buf[4096], head[128]; DWORD n, w; SYSTEMTIME st;
+    if (out == INVALID_HANDLE_VALUE) { if (in != INVALID_HANDLE_VALUE) CloseHandle(in); return; }
+    GetLocalTime(&st);
+    n = (DWORD)snprintf(head, sizeof(head), "\r\n===== %04d-%02d-%02d %02d:%02d:%02d auto battles: %s =====\r\n", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, why);
+    WriteFile(out, head, n, &w, NULL);
+    if (in != INVALID_HANDLE_VALUE) { while (ReadFile(in, buf, sizeof(buf), &n, NULL) && n > 0) WriteFile(out, buf, n, &w, NULL); CloseHandle(in); }
+    CloseHandle(out);
+}
+static void ab_relaunch(const char *why) {
+    char quick[16], exe[MAX_PATH], dir[MAX_PATH]; int q = 0; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    if (!Port_AutoBattleRelaunchArmed()) return;
+    if (GetEnvironmentVariableA("BT3_AB_QUICK", quick, sizeof(quick)) > 0) q = atoi(quick);
+    q = ((DWORD)(GetTickCount() - sStartTick) < 90000u) ? q + 1 : 0;
+    ab_keep_report(why);
+    if (q >= 4) return; /* broken at start: leave it to the person */
+    snprintf(quick, sizeof(quick), "%d", q);
+    SetEnvironmentVariableA("BT3_AB_QUICK", quick);
+    SetEnvironmentVariableA("BT3_AUTOBATTLE_RESUME", "1");
+    if (!GetModuleFileNameA(NULL, exe, sizeof(exe)) || !GetCurrentDirectoryA(sizeof(dir), dir)) return;
+    ZeroMemory(&si, sizeof(si)); si.cb = sizeof(si); ZeroMemory(&pi, sizeof(pi));
+    if (CreateProcessA(exe, GetCommandLineA(), NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        TerminateProcess(GetCurrentProcess(), 3);
+    }
+}
 
 static void crash_put(const char *s) {
     DWORD n = 0, done, k;
@@ -63,8 +98,7 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     void *frames[32];
     USHORT n, i;
 
-    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_STACK_OVERFLOW &&
-        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_PRIV_INSTRUCTION && code != EXCEPTION_IN_PAGE_ERROR) {
+    if ((code & 0xC0000000u) != 0xC0000000u || code == 0xE06D7363u) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
     if (InterlockedExchange(&once, 1) != 0) {
@@ -125,21 +159,164 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) {
     if (sCrashOut[1] != INVALID_HANDLE_VALUE) {
         CloseHandle(sCrashOut[1]);
     }
+    ab_relaunch("crash"); /* round 115 */
     return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void on_sigabrt(int sig) {
+    void *frames[32];
+    USHORT n, i;
+    (void)sig;
+    sCrashOut[0] = GetStdHandle(STD_ERROR_HANDLE);
+    sCrashOut[1] = CreateFileA("bt3_crash.txt", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    crash_put("bt3: aborted (SIGABRT)\r\nlast step reached: ");
+    crash_put(gPortStage);
+    crash_put("\r\nbacktrace:\r\n");
+    n = RtlCaptureStackBackTrace(0, 32, frames, NULL);
+    for (i = 0; i < n; i++) {
+        crash_hex((unsigned long long)(uintptr_t)frames[i]);
+        crash_where(frames[i]);
+        crash_put("\r\n");
+    }
+    if (sCrashOut[1] != INVALID_HANDLE_VALUE) {
+        CloseHandle(sCrashOut[1]);
+    }
+}
+
+/* Round 43: the hang watch. A fight hung once with no report (Appule vs Spice Boys vs Rasin: the log just stops).
+   The game thread beats at every blank (Port_VBlank) and at every fight frame (Battle_Update); a thread of its
+   own looks once a second. If the blanks stop for 15 s while a fight was running (a fight frame in the 5 s before
+   they stopped), it suspends the game thread, writes where it stands (instruction pointer, the game's return
+   addresses on its stack) to the terminal and to bt3_crash.txt, saves bt3_hang.dmp (dbghelp, when there is one)
+   and lets the thread go on: one report a run, nothing closed. A pause or a menu keeps the blanks going. */
+static volatile LONG sHangBeat, sHangFight;
+static HANDLE sHangThread;
+static DWORD hang_stack_words(HANDLE th, CONTEXT *ctx) {
+    uint64_t words[512];
+    SIZE_T got = 0, q;
+    DWORD found = 0;
+    (void)th;
+#ifdef __x86_64__
+    if (ReadProcessMemory(GetCurrentProcess(), (void *)(uintptr_t)ctx->Rsp, words, sizeof(words), &got)) {
+        for (q = 0; q < got / 8 && found < 40; q++) {
+            if (words[q] >= 0x20001000ULL && words[q] < 0x21000000ULL) {
+                crash_hex(words[q]);
+                crash_where((void *)(uintptr_t)words[q]);
+                crash_put("\r\n");
+                found++;
+            }
+        }
+    }
+#endif
+    return found;
+}
+static void hang_report(void) {
+    CONTEXT ctx;
+    if (SuspendThread(sHangThread) == (DWORD)-1) return;
+    ZeroMemory(&ctx, sizeof(ctx));
+    ctx.ContextFlags = CONTEXT_FULL;
+    sCrashOut[0] = GetStdHandle(STD_ERROR_HANDLE);
+    sCrashOut[1] = CreateFileA("bt3_crash.txt", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    crash_put("bt3: hung: the game thread made no progress for 15 s during a fight\r\nlast step reached: ");
+    crash_put(gPortStage);
+    if (GetThreadContext(sHangThread, &ctx)) {
+#ifdef __x86_64__
+        crash_put("\r\nstopped at "); crash_hex(ctx.Rip); crash_where((void *)(uintptr_t)ctx.Rip);
+        crash_put("\r\nrsp "); crash_hex(ctx.Rsp);
+#endif
+        crash_put("\r\nreturn addresses on its stack (innermost first, look them up in the build's map file):\r\n");
+        hang_stack_words(sHangThread, &ctx);
+    }
+    {
+        typedef BOOL (WINAPI *MiniDumpFn)(HANDLE, DWORD, HANDLE, int, void *, void *, void *);
+        HMODULE dbg = LoadLibraryA("dbghelp.dll");
+        MiniDumpFn dump = dbg ? (MiniDumpFn)(void *)GetProcAddress(dbg, "MiniDumpWriteDump") : NULL;
+        HANDLE f = dump ? CreateFileA("bt3_hang.dmp", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+        if (f != INVALID_HANDLE_VALUE) {
+            crash_put(dump(GetCurrentProcess(), GetCurrentProcessId(), f, 0x0 /* MiniDumpNormal */, NULL, NULL, NULL) ? "memory dump: bt3_hang.dmp\r\n" : "memory dump: failed\r\n");
+            CloseHandle(f);
+        }
+    }
+    crash_put("bt3: the same report is in bt3_crash.txt (the game was left running)\r\n");
+    if (sCrashOut[1] != INVALID_HANDLE_VALUE) CloseHandle(sCrashOut[1]);
+    sCrashOut[1] = NULL;
+    ResumeThread(sHangThread);
+}
+static DWORD WINAPI hang_watch(LPVOID unused) {
+    LONG last = -1, lastFight = -1;
+    int still = 0, sinceFight = 1000, said = 0;
+    (void)unused;
+    for (;;) {
+        LONG b, f;
+        Sleep(1000);
+        b = sHangBeat; f = sHangFight;
+        if (f != lastFight) { lastFight = f; sinceFight = 0; } else if (sinceFight < 1000) sinceFight++;
+        if (b != last) { last = b; still = 0; continue; }
+        still++;
+        if (!said && still >= 15 && sinceFight <= still + 5) { said = 1; hang_report(); }
+        if (still >= 90) ab_relaunch("hang (90 s frozen)"); /* round 115 */
+    }
+    return 0;
+}
+void Port_HangBeat(int fight) {
+    if (fight) { InterlockedIncrement(&sHangFight); return; }
+    InterlockedIncrement(&sHangBeat);
+    if (sHangThread == NULL) {
+        char off[8];
+        if (GetEnvironmentVariableA("BT3_NO_HANG_WATCH", off, sizeof(off)) > 0) { sHangThread = INVALID_HANDLE_VALUE; return; }
+        if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sHangThread, 0, FALSE, DUPLICATE_SAME_ACCESS)) { sHangThread = INVALID_HANDLE_VALUE; return; }
+        { HANDLE t = CreateThread(NULL, 64 * 1024, hang_watch, NULL, 0, NULL); if (t) CloseHandle(t); }
+    }
+}
+
+/* Round 143: the launcher writes data/game.log for good (90 MB logged). At the start, over 64 MB, it is copied to
+   game.log.old and begun again: the launcher holds the file open, so it cannot be renamed. */
+static void trim_game_log(void) {
+    HANDLE e = GetStdHandle(STD_ERROR_HANDLE), h;
+    BY_HANDLE_FILE_INFORMATION a, b;
+    int same;
+    if (e == NULL || e == INVALID_HANDLE_VALUE || GetFileType(e) != FILE_TYPE_DISK || !GetFileInformationByHandle(e, &a)) return;
+    if (!a.nFileSizeHigh && a.nFileSizeLow <= 64u * 1024u * 1024u) return;
+    h = CreateFileA("data/game.log", 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    same = GetFileInformationByHandle(h, &b) && a.dwVolumeSerialNumber == b.dwVolumeSerialNumber && a.nFileIndexHigh == b.nFileIndexHigh && a.nFileIndexLow == b.nFileIndexLow;
+    CloseHandle(h);
+    if (!same || !CopyFileA("data/game.log", "data/game.log.old", FALSE)) return;
+    SetFilePointer(e, 0, NULL, FILE_BEGIN);
+    SetEndOfFile(e);
 }
 
 /* (priority 101: before the other start-up code of the port, which reads the game data and reserves memory) */
 __attribute__((constructor(101))) static void crash_init(void) {
+    ULONG sg = 16384;
+    SetThreadStackGuarantee(&sg);
     /* The program is a window program (no console window of its own). Started from a terminal, its messages go
        to that terminal; started by the setup with a pipe, the pipe is kept. */
     if (GetStdHandle(STD_OUTPUT_HANDLE) == NULL && AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
         freopen("CONOUT$", "w", stderr);
     }
+    /* Round 126: the copy started again by the auto battles inherits no output, so all it printed was lost. Its messages
+       go on in data/game.log (over 64 MB, the old one is kept as game.log.old). A launcher's own redirection stays. */
+    {char r[4]; HANDLE e = GetStdHandle(STD_ERROR_HANDLE);
+     if (GetEnvironmentVariableA("BT3_AUTOBATTLE_RESUME", r, sizeof(r)) > 0 && (e == NULL || e == INVALID_HANDLE_VALUE || GetFileType(e) == FILE_TYPE_UNKNOWN)) {
+        WIN32_FILE_ATTRIBUTE_DATA a; HANDLE h;
+        if (GetFileAttributesExA("data/game.log", GetFileExInfoStandard, &a) && (a.nFileSizeHigh || a.nFileSizeLow > 64u * 1024u * 1024u))
+            MoveFileExA("data/game.log", "data/game.log.old", MOVEFILE_REPLACE_EXISTING);
+        if (freopen("data/game.log", "a", stderr) != NULL) {
+            h = CreateFileA("data/game.log", FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h != INVALID_HANDLE_VALUE) SetStdHandle(STD_ERROR_HANDLE, h); /* the crash report writes here too */
+            fprintf(stderr, "bt3: auto battles: the game started again by itself\n");
+        }
+     }}
+    trim_game_log();
     /* nothing held back in a buffer: what was printed before a crash is in the log */
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
+    signal(SIGABRT, on_sigabrt);
     AddVectoredExceptionHandler(1, on_crash);
+    sStartTick = GetTickCount();
+    {char r[4];if(GetEnvironmentVariableA("BT3_AUTOBATTLE_RESUME",r,sizeof(r))>0)SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);} /* round 115: no error window between auto battles */
 }
 #else
 #include <execinfo.h>
@@ -233,6 +410,8 @@ static void on_crash_info(int sig, siginfo_t *si, void *ctx) {
     on_crash(sig);
 }
 #endif
+
+void Port_HangBeat(int fight) { (void)fight; } /* round 43: the hang watch is Windows only */
 
 __attribute__((constructor)) static void crash_init(void) {
     static const int sigs[] = {SIGSEGV, SIGFPE, SIGILL, SIGBUS, SIGABRT};

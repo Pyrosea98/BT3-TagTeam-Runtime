@@ -149,9 +149,59 @@ s32 BtlChar_IsFlagDropped(BtlFlagChr *chr, u32 n) {
     return (prev & ~cur & m) != 0;
 }
 
+#ifdef PORT
+/* Round 180: a player lets go of the rival, and takes hold again, by holding the lock-on button (L1). The idea and the
+   places it has to be asked in are ZENKAI Power's (github.com/ZenkaiPower/ZenkaiPower-Project, AGPL-3.0). */
+#define LOCK_HOLD 24
+extern s32 BtlInput_IsHeld(void *chr, u32 mask);
+extern s32 BtlInput_GetHeldFrames(void *chr, s32 bit);
+static u8 sFreeLook[16], sFreeLatch[16];
+s32 Port_LockFree(void *fighter) {
+    s32 who = ((BtlFlagChr *)fighter)->player;
+
+    return (u32)who < 16 && sFreeLook[who];
+}
+static s32 lock_free_tick(BtlFlagChr *chr) {
+    extern int Port_TargetHuman(int), Port_Setting(const char *key, int def), Port_NetActive(void);
+    extern void Port_UiNotice(const char *text);
+    s32 who = chr->player, held = BtlInput_IsHeld(chr, 0x4000);
+
+    if ((u32)who >= 16) {
+        return 0;
+    }
+    if (!Port_TargetHuman(who) || Port_NetActive() || BattleReplay_IsActive() || !Port_Setting("manual_lock", 1) || !BtlChar_TestFlag(chr, 3)) {
+        sFreeLook[who] = 0;
+        sFreeLatch[who] = held != 0;
+        return 0;
+    }
+    if (!held) {
+        sFreeLatch[who] = 0;
+    } else if (!sFreeLatch[who] && BtlInput_GetHeldFrames(chr, 14) >= LOCK_HOLD) {
+        s32 es = Port_Setting("mod_language", 1) == 1;
+        sFreeLatch[who] = 1;
+        if (sFreeLook[who]) {
+            sFreeLook[who] = 0;
+            Port_UiNotice(es ? "Rival fijado" : "Locked on");
+        } else if (BtlChar_TestFlag(chr, 5)) {
+            sFreeLook[who] = 1;
+            Port_UiNotice(es ? "Rival soltado: manten L1 para volver a fijarlo" : "Lock-on released: hold L1 to lock on again");
+        }
+    }
+    return sFreeLook[who];
+}
+#endif
+
 /* Lock-on: drops flag 5 on flags 0x93 / 0xB2, and raises 0x13 and 5 when the opponent is within range. */
 void BtlChar_UpdateLockOn(BtlFlagChr *chr) {
     f32 range;
+
+#ifdef PORT
+    if (lock_free_tick(chr)) {
+        BtlChar_ClearFlag(chr, 5);
+        BtlChar_ClearFlag(chr, 0x13);
+        return;
+    }
+#endif
 
     if (BtlChar_TestFlag(chr, 0x93)) {
         BtlChar_ClearFlag(chr, 5);

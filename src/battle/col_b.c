@@ -105,6 +105,7 @@ s32 ColLine2_Intersect(f32 *p, f32 *q, f32 *r, f32 *s, f32 *t) {
        against the face, a corner or an earlier edge).
    Edges are a (v[i]) .. b (v[i + 1], v[0] after v[2]). */
 s32 ColSweep_TestTri(CpSweep *sw, CpTri *tri, CpVec *pos, f32 *dist) {
+    if (sw == NULL || tri == NULL) return 0;
     CpVec off;
     CpVec dir;
     CpVec plane;
@@ -556,6 +557,10 @@ s32 ColSphere_TestRay(CpSphere *sph, CpRay *ray, f32 *t, CpVec *pos) {
 
 /* The line a + t (b - a) against a sphere: number of roots (1 or 2) and both parameters, larger root first. */
 s32 ColSphere_TestLine(CpSphere *sph, CpVec *a, CpVec *b, s32 *count, f32 *t0, f32 *t1) {
+    if (sph == NULL || a == NULL || b == NULL) {
+        if (count != NULL) *count = 0;
+        return 0;
+    }
     f32 qa;
     f32 qb;
     f32 qc;
@@ -597,6 +602,7 @@ s32 ColSphere_TestLine(CpSphere *sph, CpVec *a, CpVec *b, s32 *count, f32 *t0, f
 
 /* Two spheres overlap or touch. */
 s32 ColSphere_TestSphere(CpSphere *a, CpSphere *b) {
+    if (a == NULL || b == NULL) return 0;
     CpVec d;
     f32 r = a->radius + b->radius;
 
@@ -609,6 +615,7 @@ s32 ColSphere_TestSphere(CpSphere *a, CpSphere *b) {
 
 /* Two spheres overlap: unit normal from b to a, a contact point and the depth. */
 s32 ColSphere_ContactSphere(CpSphere *a, CpSphere *b, CpVec *nrm, CpVec *pos, f32 *depth) {
+    if (a == NULL || b == NULL || nrm == NULL || depth == NULL) return 0;
     CpVec d;
     f32 r = a->radius + b->radius;
     f32 dist;

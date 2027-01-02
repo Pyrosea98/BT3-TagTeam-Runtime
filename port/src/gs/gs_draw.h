@@ -66,6 +66,14 @@ typedef struct GsTarget {
    back end replays the list by rebuilding its passes around the current target and calling the pipeline. */
 extern float gsZMax; /* gs_draw.c */
 
+/* Round 169: the modern look, 0..100 each, 0 as the game draws it (gs_draw.c Port_Look). */
+typedef struct PortLook { int shading, rim, vivid, ambient, energy, energy_light, anime; unsigned rim_color; float shade[3], lit[3]; } PortLook; /* shade, lit: the place's light (stage_light.h), 1 = as it is */
+const PortLook *Port_Look(void);
+#define GS_LIGHTS 16
+#define GS_LIGHT_SETS 8
+typedef struct GsLight { float x, y, rad, z, r, g, b, w; } GsLight;
+extern GsLight gsGradeLights[GS_LIGHT_SETS][GS_LIGHTS];
+extern int gsGradeLightCount[GS_LIGHT_SETS];
 typedef struct GsDraw {
     int vu;      /* 1, 2, 3: vertex programs' vertices (gsVuVerts, uniform block at `uniform`); 0: gsVerts */
     int uniform;
@@ -85,6 +93,8 @@ typedef struct GsDraw {
     float orig[4];  /* a texture pack's replacement: xy = the original texture's size in texels, z = its largest alpha */
     float blendc;
     int scissor[4]; /* x, y, width, height, at SCALE */
+    GsTex tex2;     /* round 179: a fighter's shading mask (tex: the model's own texture), 0 for every other draw */
+    float anime[6]; /* its strength (0: no such draw), the model layer's colour; the place's light: green and blue of its shade (red is orig[3], what is lit orig[0..2]) */
     int wall;       /* triangles of the wall at the edge of the map (gs_draw.c, Port_WallMesh): in-between pictures draw it anew */
 } GsDraw;
 
@@ -154,6 +164,8 @@ typedef struct GsBackend {
     int (*pipeGet)(uint32_t key);         /* the back end's pipeline for a key, creating it if new */
     int (*targetRead)(int i, uint8_t *rgba); /* target i's picture as 512 x 448 RGBA, top row first; 0 = not read */
     void (*targetCopy)(int src, int dst);    /* the colour of target src into target dst, as it is now */
+    void (*framePrepare)(void);              /* round 177: what frameEnd does with the window, the input and the interface's
+                                                contents, ahead of it and on the game's thread; NULL: frameEnd stays there */
 } GsBackend;
 
 extern GsBackend sVulkanBackend; /* gs_gpu.c */

@@ -2583,12 +2583,18 @@ void BtlActB_UpdateMashRate(BtlActBChr *chr, f32 *rate, s32 scaled) {
     *rate = BtlUtil_ApproachF(*rate, target, 4.0f / 30.0f);
 }
 
+#ifdef PORT
+extern s32 Bt2Story_Fighting(void); /* bt2_story.c: a fight of BT2's story has no script that calls the next fighter in */
+#define SCRIPTED_FIGHT() (Battle_GetMode() == 1 && !Bt2Story_Fighting())
+#else
+#define SCRIPTED_FIGHT() (Battle_GetMode() == 1)
+#endif
 /* Whether a knocked-out fighter is to be replaced by its next member: under the fight state (flag 3), dead, flag 0xAF
    clear, a member left alive (and in mode 1 only with flag 0x10E). With a counter it answers 1 from the 31st call.
    The last two tests have to share the final `return 0` (written as early returns the compiler turns the counter
    test into slti / sltiu; with one `return 0` reached from two places it keeps the branches). */
 s32 BtlActB_TickMemberChange(BtlActBChr *chr, s32 *frames) {
-    if (Battle_GetMode() == 1 && !BtlChar_TestFlag(chr, 0x10E)) {
+    if (SCRIPTED_FIGHT() && !BtlChar_TestFlag(chr, 0x10E)) {
         return 0;
     }
     if (!BtlChar_TestFlag(chr, 3)) {
@@ -3202,6 +3208,18 @@ s32 BtlAct_BlowAwayHandler(BtlActBChr *chr, s32 phase) {
         if (PortStages_TournamentRecovery()) {
             *timer = *timer * (1.0f - BtlMember_GetHealthRatio(chr));
         }
+#ifdef PORT
+        /* Round 29 (K): blown away by a far stronger fighter (btl_char_hit.c): x2 doubles the speed, x4 also doubles
+           the flight time. work[10] holds the factor for the run phase. */
+        {
+            extern float Port_KnockbackTake(int);
+            f32 kb = Port_KnockbackTake(chr->player);
+            *(f32 *)&chr->work[10] = kb;
+            if (kb > 2.0f) {
+                *timer = (s32)(*timer * (kb * 0.5f));
+            }
+        }
+#endif
         BtlAnim_Play(chr, sel, blend);
         BtlChar_SetHeldFlag(chr, 0xE);
         BtlChar_GetPos(chr)->fallSpeed = 0.0f;
@@ -3252,6 +3270,11 @@ s32 BtlAct_BlowAwayHandler(BtlActBChr *chr, s32 phase) {
                     break;
             }
         }
+#ifdef PORT
+        if (*(f32 *)&chr->work[10] > 1.0f) {
+            speed *= *(f32 *)&chr->work[10] > 2.0f ? 2.0f : *(f32 *)&chr->work[10];
+        }
+#endif
         BtlMove_Step(chr, 6, 6, sel, speed, 10000.0f);
         BtlMove_ApplyGravity(chr);
         BtlChar_SetFlag(chr, 0x1B);

@@ -244,6 +244,13 @@ def main_win():
     take_lang(out)
     shutil.copy2(setup, out / "Tenkaichi3Decomp-setup.exe")
     shutil.copy2(dll, out / "SDL3.dll")
+    physics = ROOT / "port/physics/windows"  # round 131: Active Ragdolls (port/physics/README.md); without them the game's own reactions
+    if (physics / "ImpactPhysics.dll").exists() and (physics / "mujoco.dll").exists():
+        (out / "physics/licenses").mkdir(parents=True, exist_ok=True)
+        for name in ("ImpactPhysics.dll", "mujoco.dll"):
+            shutil.copy2(physics / name, out / "physics" / name)
+        for name in ("LICENSE", "LICENSES_THIRD_PARTY.md"):
+            shutil.copy2(ROOT / "port/physics/licenses" / name, out / "physics/licenses" / name)
     (out / "README.txt").write_text(WIN_README.replace("\n", "\r\n"))
     lic = out / "licenses"
     lic.mkdir()

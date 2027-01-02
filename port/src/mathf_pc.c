@@ -8,6 +8,7 @@
  */
 #include <stdint.h>
 #include <string.h>
+#include <math.h> /* round 117: fmod */
 #include "port/vu0_a.h"
 
 extern float gMathfSinCoef[4]; /* x^9, x^7, x^5, x^3 */
@@ -39,6 +40,12 @@ float Mathf_WrapAngle(float angle, float half) {
        hair's swing angle). Such an angle has no direction left to keep: 0.) */
     if (((a >> 23) & 0xFF) >= ((range >> 23) & 0xFF) + 24) {
         return 0.0f;
+    }
+    /* Round 117: 4096 turns or more (2^12 x the range) took seconds of these loops a call, a frame after frame: the
+       game stood frozen 90 s twice on 2026-12-22 (Mathf_WrapAngle under the cosine). The exact remainder first
+       (fmod of two floats is exact and the same on every machine), then the loops below take a turn or two. */
+    if (((a >> 23) & 0xFF) >= ((range >> 23) & 0xFF) + 12 && ((range >> 23) & 0xFF) != 0) {
+        a = bits((float)fmod((double)from(a), (double)from(range)));
     }
     while (RefVu0_LtBits(a, range)) {
         a = RefVu0_AddBits(a, range);

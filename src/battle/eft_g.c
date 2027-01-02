@@ -1175,6 +1175,12 @@ void EftSmoke_Draw(EftTask *task) {
         if (part->life != 0) {
             life = part->life;
             alpha = work->arg.alpha;
+#ifdef PORT
+            { extern f32 Bt2Story_DustAt(Vec4 *pos, f32 half, s32 who); /* bt2_story.c: this stage's smoke stood behind the dome */
+              Vec4 seen = part->pos;
+              seen.w = 1.0f;
+              alpha *= Bt2Story_DustAt(&seen, 160.0f, 0); }
+#endif
             if (life < fade) {
                 alpha = alpha * (f32)life / (f32)fade;
             }
@@ -1547,9 +1553,15 @@ void EftBound_Reset(void) {
 
 /* Per-fighter draw callback. Skipped when the fighter is hidden, or locked on while it or its opponent has a
    rush connected, or when the wall is disabled. */
+#ifdef PORT
+extern s32 Bt2Story_InScene(void); /* bt2_story.c: BT2's scenes go up to the edge of a stage, and show no wall there */
+#endif
 void EftBound_Draw(EftTask *task) {
     EftBoundChar *work = task->work;
 
+#ifdef PORT
+    if (Bt2Story_InScene()) { return; }
+#endif
     if (!EftStage_IsDrawOn()) {
         return;
     }
@@ -1626,6 +1638,12 @@ void EftBoundMgr_Disable(void) {
     }
 }
 
+#ifdef PORT /* bt2_story.c */
+extern s32 Bt2Story_PlayerOf(s32 objId);
+extern void *Bt2Story_AttackData(s32 player, s32 skill);
+extern s32 Bt2Story_SlotData(s32 player, s32 slot, s32 begins);
+extern void Bt2Story_AttackSetup(s32 player, void *def);
+#endif
 /* Turns the low bits of a shot's flag word into the attribute mask of the fighter's animation events. */
 u64 EftShot_AttrMaskFromBits(u64 bits) {
     u64 mask = (bits << 8) & 0x200;
@@ -1691,6 +1709,10 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
         return 0x36;
     }
     mask = EftShot_AttrMaskFromBits(bits);
+#ifdef PORT
+    { extern s32 Bt2Story_StartNode(s32 objId); /* bt2_story.c: a scene that begins an attack itself */
+      if ((bits & 6) && Bt2Story_StartNode(objId) >= 0) { return Bt2Story_StartNode(objId); } }
+#endif
     r = BtlCharApi_ObjTestAttr(objId, mask);
     if (r != 0) {
         return BtlCharApi_ObjGetAttrKind(objId, mask);
@@ -1700,7 +1722,11 @@ s32 EftShot_GetAttrKind(s32 objId, u64 bits) {
 
 /* 1 when the definition of a character's slot has flag 0x2000. */
 s32 EftShot_IsSlotFlag2000(s32 chr, s32 slot) {
+#ifdef PORT
+    EftShotChar *c = &gEftShot->chr[Bt2Story_PlayerOf(chr)];
+#else
     EftShotChar *c = &gEftShot->chr[chr];
+#endif
     EftShotSlot *s = &c->slot[slot];
 
     if (s->def->flags & 0x2000) {
@@ -1788,7 +1814,11 @@ void EftShot_SetCurSlot(s32 chr, s32 slot) {
 
 /* Slot a character is using, -1 for none. */
 s32 EftShot_GetCurSlot(s32 chr) {
+#ifdef PORT /* (a character of a BT2 event has its number in place of a fighter's) */
+    EftShotChar *c = &gEftShot->chr[Bt2Story_PlayerOf(chr)];
+#else
     EftShotChar *c = &gEftShot->chr[chr];
+#endif
 
     return c->curSlot;
 }
@@ -1907,6 +1937,9 @@ void EftShotChar_Update(void) {
 
     for (i = 0; i < gEftShot->count; i++) {
         chr = &gEftShot->chr[i];
+#ifdef PORT
+        if (Bt2Story_AttackData(i, 0) != NULL) { continue; }
+#endif
         if (!BtlCharApi_IsInTechnique(i) && !BtlCharApi_IsInSkill(i)) {
             chr->curSlot = -1;
         }
@@ -1963,7 +1996,13 @@ s32 EftShot_InitSlot(s32 chr, s32 slot, void *pack) {
     }
     s->pack = pack;
     s->def = &c->def[slot];
+#ifdef PORT
+    EftShot_BuildParam(chr, Bt2Story_SlotData(chr, slot, 1), &c->def[slot], 0);
+    Bt2Story_SlotData(chr, slot, 0);
+    Bt2Story_AttackSetup(chr, &c->def[slot]);
+#else
     EftShot_BuildParam(chr, slot, &c->def[slot], 0);
+#endif
     return 1;
 }
 

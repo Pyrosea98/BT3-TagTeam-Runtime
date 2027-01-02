@@ -413,7 +413,7 @@ typedef struct EftBodyFxArg {
 typedef struct EftBodyFxMgr {
     /* 0x000 */ EftOSet set[EFT_BODYFX_SETS];
 #ifdef PORT /* (the experiment of more than two fighters: one for every object id, BTL_OBJ_MAX; allocated by its size) */
-    /* 0x320 */ EftOTask *task[12];
+    /* 0x320 */ EftOTask *task[32];
 #else
     /* 0x320 */ EftOTask *task[2];
 #endif

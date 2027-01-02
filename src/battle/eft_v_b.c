@@ -17,7 +17,7 @@ void EftImpact_SpawnParts(s32 objId, EftVTask *task, EftVSet *set) {
     s32 i;
 
     for (type = 0; type < 19; type++) {
-        if (*set->mask & (1 << type)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << type))) { /* round 130: an effect pack without this effect */
             EftVGroupDef *g = set->grp[type].def;
 
             for (i = 0; i < g->count; i++) {

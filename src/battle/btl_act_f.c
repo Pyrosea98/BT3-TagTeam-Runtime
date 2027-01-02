@@ -623,6 +623,9 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
         if ((flagsB & 0x2000) && BtlMember_GetActiveGauge(chr)->variant == 0 && STORY_AUTO_CLOTHES(chr->player)) {
             chr->work[0] |= 1;
         }
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), (int)flagsB); }
+#endif
     }
     if (phase == 1) {
         BtlSuperObj *obj = BtlChar_GetObj(chr);
@@ -637,6 +640,29 @@ void BtlAct_SuperBeamHandler(BtlSuperChr *chr, s32 phase) {
             BtlChange_RequestChara(chr->player, chr->formChara, chr->formCostume, chr->form14, chr->form18,
                                    chr->form1C, chr->form20);
         }
+#ifdef PORT
+        {   /* Round 177: a beam whose wind-up is far longer than any other's (mod_exhaustion_native.inc) */
+            extern float Port_BeamChargeRate(int, int);
+            extern int Port_BeamChargeCap(int, int), Port_BeamLong(void);
+            float rate = Port_BeamChargeRate(chr->player, cls);
+            int id = BtlAnim_GetId(chr), cap = Port_BeamChargeCap(chr->player, cls);
+            static s8 slow[16]; /* this one's wind-up is the long one (an outfit may bring another) */
+            extern f32 BtlAnim_GetLength(BtlSuperChr *);
+            int who = chr->player & 15;
+            if (rate > 1.0f && id == SUPER_ANIM(cls, 0)) {
+                slow[who] = BtlAnim_GetLength(chr) >= (float)Port_BeamLong();
+                if (slow[who]) BtlAnim_SetStep(chr, 2.0f * rate); /* (2 a frame is the game's own) */
+            } else if (rate > 1.0f && id == SUPER_ANIM(cls, 2) && slow[who]) {
+                BtlAnim_SetStep(chr, 2.0f);
+            }
+            if (cap > 0 && slow[who] && id == SUPER_ANIM(cls, 1) && *timer >= cap) {
+                BtlChar_SetHeldFlag(chr, 0xA7);
+            }
+            {   static int trace = -1; extern char *getenv(const char *); extern void Port_BattleAttackLog(int, int, int, int, int);
+                if (trace < 0) trace = getenv("BT3_BEAM_TRACE") != 0;
+                if (trace) Port_BattleAttackLog(17, chr->player, id, (int)BtlAnim_GetFrame(chr), BtlObjAnim_QueryEvent(obj, 0x400, 0, 0)); }
+        }
+#endif
         switch (BtlAnim_GetId(chr)) {
         case 0x105:
         case 0x127:
@@ -790,6 +816,9 @@ void BtlAct_SuperWarpBeamHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 2); }
+#endif
     }
     if (phase == 1) {
         s32 warped = 0;
@@ -975,6 +1004,9 @@ void BtlAct_SuperLongBeamHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 2); }
+#endif
     }
     if (phase == 1) {
         s32 aim = 0;
@@ -1109,6 +1141,9 @@ void BtlAct_SuperChargeHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_SetStartFx(chr, cls);
         BtlSuper_SetClassFlag(chr, cls, 0);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 3); }
+#endif
     }
     if (phase == 1) {
         BtlSuperObj *obj = BtlChar_GetObj(chr);
@@ -1282,6 +1317,9 @@ void BtlAct_SuperRepeatHandler(BtlSuperChr *chr, s32 phase) {
         BtlSuper_RequestCut(chr, cls);
         BtlMember_SpendKi(chr, BtlSuper_GetKiCost(chr, cls), 1);
         BtlChar_ResetLook(chr);
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 2); }
+#endif
     }
     if (phase == 1) {
         BtlSuperObj *obj = BtlChar_GetObj(chr);
@@ -1468,6 +1506,9 @@ void BtlAct_SuperQuickBeamHandler(BtlSuperChr *chr, s32 phase) {
         if (BtlAct_GetPrev(chr) == 0x2E) {
             BtlChar_SetFlag(chr, 0xCD);
         }
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 1); }
+#endif
     }
     if (phase == 1) {
         BtlSuperObj *obj = BtlChar_GetObj(chr);
@@ -1558,6 +1599,9 @@ void BtlAct_SuperQuickLongBeamHandler(BtlSuperChr *chr, s32 phase) {
         if (BtlAct_GetPrev(chr) == 0x2E) {
             BtlChar_SetFlag(chr, 0xCD);
         }
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, cls, BtlAct_GetCurrent(chr), 1); }
+#endif
     }
     if (phase == 1) {
         s32 aim = 0;
@@ -2176,6 +2220,7 @@ void BtlAct_SuperRushStrikeHandler(ActGChr *chr, s32 phase) {
    had come and its request was over, and waited in action 0x13A for ever; a fighter in the sequence holds the
    battle clock, so the fight never ended). The one that waits for the OTHER's load also goes on when the other
    is already past this step, or has left the sequence. */
+#include <stdio.h>
 extern s32 BtlChar_GetCount(void);
 extern void Port_Dbg3(const char *what, int a, int b, int c, int d); /* port/src/plat_stub.c (BT3_HEAPCHK) */
 static s32 Port_RushLoaded(ActGChr *chr, s32 side, s32 level) {
@@ -2185,11 +2230,19 @@ static s32 Port_RushLoaded(ActGChr *chr, s32 side, s32 level) {
     if (BtlChange_IsLoadedFor(side)) {
         return 1;
     }
-    if (BtlChar_GetCount() <= 2 || side == chr->player || (u32)side >= (u32)BtlChar_GetCount()) {
+    if (side == chr->player || (u32)side >= (u32)BtlChar_GetCount()) {
         return 0;
     }
     other = (ActGChr *)BtlChar_Get(side);
     action = BtlAct_GetCurrent(other);
+    if (BtlChar_GetCount() <= 2) { /* round 133e: two alone, only when the other one is out of the sequence for good */
+        if ((action >= 0x12D && action <= 0x12F) ||
+            (action >= 0x139 && action <= 0x13B) || chr->actionFrame < 45) {
+            return 0;
+        }
+        fprintf(stderr, "bt3: rush sequence: actor%d goes on, its rival left it (action 0x%X, step %d)\n", (int)chr->player, (unsigned)action, (int)level);
+        return 1;
+    }
     if (!((action >= 0x12D && action <= 0x12F) || (action >= 0x139 && action <= 0x13B)) ||
         BtlAct_GetMotionLevel(other, BtlAnim_GetId(other)) > level) {
         Port_Dbg3("rush sequence: fighter / goes on without the load of / that one's action / step", chr->player, side, action, level);
@@ -2800,6 +2853,9 @@ void BtlAct_SuperRushFollowHandler(ActGChr *chr, s32 phase) {
         if (BtlAct_GetPrev(chr) == 0x2E) {
             BtlChar_SetFlag(chr, 0xCD);
         }
+#ifdef PORT
+        { extern void Port_BattleAttackLog(int, int, int, int, int); Port_BattleAttackLog(0, chr->player, slot, BtlAct_GetCurrent(chr), 1); }
+#endif
     }
     if (phase == 1) {
         f32 lean = 0.0f;
@@ -3518,3 +3574,24 @@ void BtlActThrow_TurnByRootYaw(ActGChr *chr) {
         BtlMove_SetHeading(chr, BtlUtil_WrapAngle(BtlChar_GetPos(chr)->yaw - yaw), 0.0f);
     }
 }
+
+#ifdef PORT
+/* Round 212: where a beam technique is. 0 elsewhere; 1 winding up; 2 throwing, its animation fires by itself; 3 throwing
+   with an animation that never does; 4 past the throw. *frame: of the animation. *cls: 2..4. */
+int Port_TechThrowPhase(int player, int *frame, int *cls) {
+    ActGChr *chr = BtlChar_Get(player);
+    int id, k;
+    if (chr == NULL) return 0;
+    id = BtlAnim_GetId(chr);
+    *frame = (int)BtlAnim_GetFrame(chr);
+    for (k = 2; k <= 4; k++) {
+        int b = SUPER_ANIM(k, 0);
+        if (id < b || id > b + 6) continue;
+        *cls = k;
+        if (id < b + 2) return 1;
+        if (id == b + 2) return BtlObjAnim_QueryEvent(BtlChar_GetObj(chr), 0x400, 0, 3) > 0 ? 2 : 3;
+        return 4;
+    }
+    return 0;
+}
+#endif

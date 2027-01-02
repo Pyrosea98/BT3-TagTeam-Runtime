@@ -686,7 +686,9 @@ void EftShotFx_SpawnBodyLines(s32 objId, f32 life, s32 delay) {
             Vec4_Sub(V(&end), V(&end), V(&pos));
             dist = Vec3_Length(V(&end));
             if (dist > gEftShotFxSegs[i].spacing) {
-                steps = dist / gEftShotFxSegs[i].spacing + 1.0f;
+                /* Port: a bone far off (a body just summoned, warped or deformed) made billions of steps: the game froze in
+                   here. 64 at most (a body segment needs a handful). */
+                steps = dist < gEftShotFxSegs[i].spacing * 63.0f ? (s32)(dist / gEftShotFxSegs[i].spacing + 1.0f) : 64;
                 Vec3_Scale(V(&step), V(&end), 1.0f / steps);
             } else {
                 steps = 1;
@@ -766,7 +768,9 @@ void EftShotFx_SpawnVanishColumn(s32 objId, f32 life) {
             Vec4_Sub(V(&end), V(&end), V(&pos));
             dist = Vec3_Length(V(&end));
             if (dist > gEftShotFxRows[i].spacing) {
-                steps = dist / gEftShotFxRows[i].spacing + 1.0f;
+                /* Port: a bone far off (a body just summoned, warped or deformed) made billions of steps: the game froze in
+                   here. 64 at most (a body segment needs a handful). */
+                steps = dist < gEftShotFxRows[i].spacing * 63.0f ? (s32)(dist / gEftShotFxRows[i].spacing + 1.0f) : 64;
                 Vec3_Scale(V(&step), V(&end), 1.0f / steps);
             } else {
                 steps = 1;
@@ -845,7 +849,9 @@ void EftShotFx_SpawnAppearColumn(s32 objId, f32 life) {
             Vec4_Sub(V(&end), V(&end), V(&pos));
             dist = Vec3_Length(V(&end));
             if (dist > gEftShotFxRows[i].spacing) {
-                steps = dist / gEftShotFxRows[i].spacing + 1.0f;
+                /* Port: a bone far off (a body just summoned, warped or deformed) made billions of steps: the game froze in
+                   here. 64 at most (a body segment needs a handful). */
+                steps = dist < gEftShotFxRows[i].spacing * 63.0f ? (s32)(dist / gEftShotFxRows[i].spacing + 1.0f) : 64;
                 Vec3_Scale(V(&step), V(&end), 1.0f / steps);
             } else {
                 steps = 1;

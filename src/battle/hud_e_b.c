@@ -616,8 +616,8 @@ void HudPrompt_DrawButton(void) {
         extern s32 Battle_IsSplitScreen(void);
         s32 side=gHudPrompt->side, kind=gHudPrompt->btn.kind[side];
         HudESprite *active=&gHudPrompt->spr[1];
-        if (!Battle_IsSplitScreen() && !gHudPrompt->btnGroup[side] && kind>=0 && kind<=12 &&
-            Port_EsenciaCombatPrompt(HUD_SCR(side),kind,(active->flags&1)?0:active->a*2,
+        if (!gHudPrompt->btnGroup[side] && kind>=0 && kind<=12 && /* round 169: a split screen too, each in its part */
+            Port_EsenciaCombatPrompt(Battle_IsSplitScreen()?side:HUD_SCR(side),kind,(active->flags&1)?0:active->a*2,
                 (s32)(gHudPrompt->btnPulse[side].value*255.f), sHudPromptActionHint[side])) return;
     }
 #endif
@@ -875,10 +875,24 @@ void HudPrompt_DrawCommand(void) {
         const HudESprite *sprite = &gHudPrompt->spr[6];
         extern s32 Battle_IsSplitScreen(void);
         extern int Port_EsenciaTechniqueBoost(int, int, int, int);
+        extern int Port_EsenciaCommandRow(int, int, int, int, int);
+        const s32 many = gHudPrompt->row.count[side];
+        if (many > 1 && many <= 4) { /* round 169: a direction and a button, or several */
+            s32 icons = 0, n, fits = 1;
+            for (n = 0; n < many; n++) {
+                s32 id = gHudPrompt->row.icon[side][n].icon;
+                if (id < 0 || id > 0x20) fits = 0;
+                icons |= (id & 255) << (n * 8);
+            }
+            if (fits && gHudPrompt->row.icon[side][many - 1].icon < 4 &&
+                Port_EsenciaCommandRow(Battle_IsSplitScreen() ? side : HUD_SCR(side), many, icons,
+                    (sprite->flags&1) ? 0 : sprite->a*2, gHudPrompt->cmd.state[side] == 6))
+                return;
+        }
         /* The native single-face command is the prompt for boosting the active technique. */
-        if (!Battle_IsSplitScreen() && gHudPrompt->row.count[side] == 1 &&
+        if (gHudPrompt->row.count[side] == 1 &&
             (u32)icon->icon < 4 && (icon->mode == 1 || icon->mode == 2) &&
-            Port_EsenciaTechniqueBoost(HUD_SCR(side), icon->icon,
+            Port_EsenciaTechniqueBoost(Battle_IsSplitScreen() ? side : HUD_SCR(side), icon->icon,
                 (sprite->flags&1) ? 0 : sprite->a*2,
                 gHudPrompt->cmd.state[side] == 6))
             return;

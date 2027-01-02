@@ -5,6 +5,7 @@
  * PC only: the screens of the port's own (menu/port_screen.c). They run in one progress mode of their own, which
  * the game does not have; which screen runs is gPortScreen, set before the mode is chosen. See docs/port/menus.md.
  */
+#define MPROG_MODE_BT2 79 /* a chapter of BT2's story (battle/bt2_story.c) */
 #define MPROG_MODE_PORT_SCREEN 80 /* (the game's modes end at 70) */
 
 enum {

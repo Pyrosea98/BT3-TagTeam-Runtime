@@ -190,6 +190,7 @@ s32 BtlAiCond_GuardRoll(BtlAiWork *ai) {
     BtlAiStatus *st = &ai->status;
     s8 cls = gBtlAi->data->act->actClass[BtlCharApi_GetUnk974(AI_OTHER(ai->objId))];
     s32 roll = Rand_Range(100);
+    s32 failRate;
 
     if (!((u32)(cls - 1) < 7) && cls != 0x16 && cls != 0x17) {
         return 0;
@@ -197,7 +198,8 @@ s32 BtlAiCond_GuardRoll(BtlAiWork *ai) {
     if (st->flags & 0x1000000) {
         return 0;
     }
-    if (roll < 25) {
+    failRate = (ai->level >= 29) ? 5 : ((ai->level >= 21) ? 12 : 25);
+    if (roll < failRate) {
         return 0;
     }
     st->react &= ~0x10000;

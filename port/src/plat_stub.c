@@ -67,6 +67,13 @@ unsigned gPortVBlanks; /* vertical blanks since start: the headless build's cloc
 /* With a window, a vertical blank is also the clock: one every 1/59.94 s. The game waits for one per frame in
    the menus (60 frames per second) and two in a battle (30), as on the console. Headless runs do not wait. */
 extern int GsGpu_Enabled(void);
+/* Round 27aq: where the game's own part of a slow frame went (gs_core.c prints it): 0 file reads, 1 the CPU tactics
+   tick, 2 the CPU input overlays, 3 Raichi's ghosts. */
+PORT_HOST unsigned long long gPortProfNs[4];
+PORT_HOST unsigned gPortProfN[4];
+PORT_HOST unsigned long long gPortIoBytes, gPortIoBigNs;
+PORT_HOST char gPortIoBig[96];
+void Port_ProfAdd(int slot, unsigned long long ns) { if (slot >= 0 && slot < 4) { gPortProfNs[slot] += ns; gPortProfN[slot]++; } }
 PORT_HOST unsigned long long gPortSleptNs = 0; /* time spent waiting here (the renderer's frame timing subtracts it) */
 
 static unsigned long long now_ns(void) {
@@ -74,6 +81,7 @@ static unsigned long long now_ns(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
 }
+unsigned long long Port_NowNs(void) { return now_ns(); }
 
 /* (real time, not game state: PORT_HOST) */
 PORT_HOST static unsigned long long sPacePrev = 0, sPaceMin = ~0ull, sPaceMax = 0;
@@ -269,6 +277,7 @@ static void late_wait(void) {
     }
 }
 void Port_VBlank(void) {
+    { extern void Port_HangBeat(int); Port_HangBeat(0); } /* round 43: plat_crash.c, the hang watch */
     Port_LagMark('W'); /* (the game has come to wait for a blank) */
     {
         extern void Port_SessionPoll(void); /* gs/state.c: the state at the first blank is kept; an online session
@@ -286,9 +295,29 @@ void Port_VBlank(void) {
         int warp = Port_NetWarp();
         extern int Port_NetResim(void); /* blanks being run again after a rollback: not shown, not timed either */
         int again = Port_NetResim();
+        static int sTurboOn = 0;
+        static unsigned sTurboN = 0;
         if (Port_NetSession() || again) {
             gPortResim = warp || again; /* an online session's start-up up to the versus menu is not shown and not timed */
+        } else {
+            /* Round 96: turbo auto battles. A fight of the auto battles shows 1 blank in N and waits for none: the
+               others run like the online rollback's re-run blanks (gPortResim: the same logic, no picture, no sound),
+               so the result is the one the fight would have had at normal speed. Setting auto_battles_turbo (0 off,
+               2..64), only in a fight of the auto battles. */
+            extern int Port_AutoBattleRunning(void), BtlSeq_GetState(void), Port_BtlSeqLive(void);
+            int tf = Port_Setting("auto_battles_turbo", 0);
+            if (tf > 64) tf = 64;
+            int bs = BtlSeq_GetState(); /* Round 99: the stage fly-over, the talk, the finish and the winner scene too */
+            if (tf >= 2 && (Port_AutoBattleRunning() || getenv("BT3_TOWER_CPU") != NULL) && Port_BtlSeqLive() && bs >= 0 && bs <= 5) {
+                gPortResim = (++sTurboN % (unsigned)tf) != 0;
+                if (!sTurboOn) fprintf(stderr, "bt3: turbo: the fight runs %dx, showing 1 picture in %d\n", tf, tf);
+                sTurboOn = 1;
+            } else if (sTurboOn) {
+                gPortResim = 0;
+                sTurboOn = 0;
+            }
         }
+        warp = warp || sTurboOn; /* (turbo: never timed) */
         {
             /* gs/gs_draw.c: the pictures of the tick that follow its first (in-between pictures and the real one):
                those due before this blank now, those due at it after the wait */
@@ -405,6 +434,9 @@ static unsigned char sPadLast[4][18] = {{0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}, {0
                                         {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}, {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80}};
 static int pad_read(int socket, unsigned char *data);
 
+/* plat_story.c: is cross held on the first pad (the buttons are 0 when held; cross is bit 6 of the second byte) */
+int Port_PadCross(void) { return (sPadLast[0][1] & 0x40) == 0; }
+
 int scePad2Read(int socket, unsigned char *data) {
     extern int Port_NetActive(void);                       /* gs/net.c: online play */
     extern void Port_NetInput(int player, unsigned char *data);
@@ -428,8 +460,33 @@ int scePad2Read(int socket, unsigned char *data) {
     return n;
 }
 
+/* (the tests, round 207) BT3_PAD_TEST=<controller 1..4>[,<r3>]: that controller charges and asks for the ultimate
+   (L2, then down and Triangle) again and again; with a second number it also taps R3 after it. */
+static int pad_test(int socket, unsigned char *data) {
+    static int at = -2, r3, t;
+    int i, k;
+
+    if (at == -2) {
+        const char *e = getenv("BT3_PAD_TEST");
+        at = e != NULL ? atoi(e) - 1 : -1;
+        r3 = e != NULL && strchr(e, ',') != NULL;
+    }
+    if (at < 0 || socket != at) { return 0; }
+    k = t++ % 120;
+    data[0] = data[1] = 0xFF;
+    for (i = 2; i < 6; i++) { data[i] = 0x80; }
+    for (i = 6; i < 18; i++) { data[i] = 0; }
+    if (k < 50) { data[1] &= ~0x01; }
+    if (k >= 38 && k < 50) { data[0] &= ~0x40; }
+    if (k >= 42 && k < 48) { data[1] &= ~0x10; }
+    if (r3 && k >= 60 && k % 20 < 3) { data[0] &= ~0x04; }
+    return 1;
+}
+
 static int pad_read(int socket, unsigned char *data) {
     int i;
+
+    if (pad_test(socket, data)) { return 18; }
 
     if (!sPadFilesTried) {
         sPadFilesTried = 1;
@@ -662,6 +719,7 @@ void Port_ThirdTransformTaken(int frame, int index, int chara) {
     fprintf(stderr, "bt3: the third fighter is made to transform at frame %d (picture %u): transformation %d, into character %d\n", frame, gGsFrame, index, chara);
 }
 /* (the experiment's tool) BT3_THIRD_DAMAGED=<frame>: src/battle/btl_char_mgr.c, BtlChars_UpdateMain. */
+int Port_DamagedWho(void) { const char *e = getenv("BT3_DAMAGED_WHO"); return e ? atoi(e) : 2; }
 int Port_ThirdDamagedDue(int frame) {
     static int at = -2;
     extern unsigned gGsFrame;

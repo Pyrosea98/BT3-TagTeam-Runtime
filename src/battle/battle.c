@@ -147,6 +147,7 @@ s32 Battle_Restart(void) {
 #ifdef PORT
     extern void PortPanels_SetSceneVisible(int);
     PortPanels_SetSceneVisible(0);
+    {extern void Port_ActiveRagdollsReset(void);Port_ActiveRagdollsReset();}
     /* Pelea nueva: no queda ningun efecto propio vivo de la anterior. */
     {extern void Port_Fx_Clear(void);Port_Fx_Clear();}
 #endif
@@ -237,17 +238,39 @@ s32 Battle_Update(void) {
     s32 i;
     s32 singleView;
 
+#ifdef PORT
+    { extern void Port_HangBeat(int); Port_HangBeat(1); } /* round 43: the hang watch knows a fight is running */
+#endif
     BtlChars_UpdateInput();
 
     PORT_HEAPCHK("update: after BtlChars_UpdateInput");
     BtlChars_UpdateMain();
     PORT_HEAPCHK("update: after BtlChars_UpdateMain");
+#ifdef PORT
+    /* Round 196: while time stands still (mod_time_stop.inc) the effects of the field do too, but those of the blows he lands. */
+    extern int TimeWorld(void), TimeCastOwner(void);
+    extern void EftHit_BeginFrame(void), EftCam_Update(void), TimeFxDrawStep(void), TimeCastTest(int);
+    if (TimeWorld() && TimeCastOwner() < 0) {
+        EftHit_BeginFrame();
+        EftCam_Update();
+        TimeFxDrawStep();
+    } else {
+#endif
     BtlScene_Update();
     PORT_HEAPCHK("update: after BtlScene_Update");
+#ifdef PORT
+    TimeCastTest(1);
+#endif
     EftDet_Update();
+#ifdef PORT
+    TimeCastTest(0);
+#endif
     PORT_HEAPCHK("update: after EftDet_Update");
     BtlScene_PostUpdate();
     PORT_HEAPCHK("update: after BtlScene_PostUpdate");
+#ifdef PORT
+    }
+#endif
     BtlChars_PostScene();
     PORT_HEAPCHK("update: after BtlChars_PostScene");
     BtlScene_CheckStageChange();
@@ -345,6 +368,10 @@ s32 Battle_Draw(void) {
     Dbg_ProfMark(prof);
     Gfx_MarkPass(3);
     StgFx_DrawPost();
+#ifdef PORT
+    { extern void Bt2Story_DrawOpening(void); /* bt2_story.c */
+      Bt2Story_DrawOpening(); }
+#endif
     Dbg_ProfColor(prof, 0x80FFFFFF);
     Dbg_ProfMark(prof);
     Gfx_MarkPass(0);
@@ -395,9 +422,15 @@ static void Port_DrawQuad(void) {
     Dbg_ProfColor(gBattleProf, 0x80FFFFFF);
     Dbg_ProfMark(gBattleProf);
     Gfx_MarkPass(2);
+#ifdef PORT
+    {extern void Port_ActiveRagdollsDraw(void);Port_ActiveRagdollsDraw();} /* round 131: once a frame, before every view */
+#endif
     BtlObjDraw_Draw();
     Port_QuadViews(1);
     BtlObjDraw_Draw();
+#ifdef PORT
+    {extern void Port_ActiveRagdollsRestore(void);Port_ActiveRagdollsRestore();}
+#endif
     Dbg_ProfColor(gBattleProf, 0x8040FF40);
     Dbg_ProfMark(gBattleProf);
     Gfx_MarkPass(3);
@@ -522,6 +555,12 @@ void Battle_Loop(void) {
         if (!(Battle_GetWork()->flags & BATTLE_FLAG_PAUSE)) {
             Gsc_Update();
             BtlScript_Update();
+#ifdef PORT
+            {
+                extern void Bt2Story_Update(s32 task);
+                Bt2Story_Update(Battle_GetEventWork()->unk4);
+            }
+#endif
         }
         BtlChars_CheckStart();
         Pad_Update();
@@ -539,6 +578,7 @@ void Battle_Loop(void) {
             Battle_Draw();
         }
 #ifdef PORT
+        { extern void TimePaint(void); TimePaint(); } /* round 196 */
         Gfx_EndFrame(Port_FightVsyncs());
 #else
         Gfx_EndFrame(2);
@@ -556,6 +596,7 @@ s32 Battle_Main(void) {
     Battle_GetWork()->running = 1;
 #ifdef PORT
     {extern void Port_ModHudResetViews(void),Port_Beta8ChargeReset(void);Port_ModHudResetViews();Port_Beta8ChargeReset();}
+    {extern void Port_TourBattleInput(int);Port_TourBattleInput(1);} /* round 199 */
 #endif
     Battle_Init();
 #ifdef PORT
@@ -565,12 +606,21 @@ s32 Battle_Main(void) {
 #endif
     Battle_Loop();
 #ifdef PORT
+    {extern void Port_TourBattleInput(int);Port_TourBattleInput(0);}
     {extern void PortInput_KeyboardContext(u32);PortInput_KeyboardContext(0);}
 #endif
 #ifdef PORT
     PortPanels_SetSceneVisible(0);
 #endif
     Battle_Term();
+#ifdef PORT
+    {   /* round 195: what a battle leaves behind */
+        extern void Port_BattleTextRelease(void), Port_FileCacheBattleEnd(void), Port_LowUsage(int);
+        Port_BattleTextRelease();
+        Port_FileCacheBattleEnd();
+        Port_LowUsage(1);
+    }
+#endif
     Battle_GetWork()->running = 0;
     return 1;
 }

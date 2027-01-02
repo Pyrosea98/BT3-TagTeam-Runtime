@@ -70,6 +70,9 @@ void EftTransform_SpawnParts(s32 objId, EftAbTask *task, EftAbSet *set) {
     s32 part;
     s32 sub;
 
+    if (set == NULL || set->mask == NULL) {
+        return;
+    }
     for (part = 0; part < 0x13; part++) {
         if (*set->mask & (1 << part)) {
             EftAbPartDef *def = set->part[part].def;
@@ -179,6 +182,12 @@ void EftTransform_UpdateNodes(EftAbTask *task, s32 kind) {
             s32 objId = arg->objId;
             s32 partner = BtlCharApi_GetPartnerObjId(objId);
 
+#ifdef PORT /* a scene of BT2's story: the light is there at once, its animations have no mark for it */
+            extern s32 Bt2Story_InScene(void);
+            if (Bt2Story_InScene()) {
+                w->flags |= EFT_TF_JOINED;
+            } else
+#endif
             if (BtlCharApi_ObjTestAttr(arg->objId, 0x1000)) {
                 w->flags |= EFT_TF_JOINED;
             } else if (partner >= 0 && BtlCharApi_ObjTestAttr(partner, 0x1000)) {

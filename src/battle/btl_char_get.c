@@ -240,11 +240,19 @@ Pad *BtlChar_GetPad(BtlCharGetChr *chr) {
 /* 1 while the fighter's freeze counter is running. */
 s32 BtlChar_IsFrozen(BtlCharGetChr *chr) {
 #ifdef PORT
+    {extern int TimeHeldActor(int);if(TimeHeldActor(chr->player))return 1;} /* round 196 */
     {extern int Port_FusionConsumedActor(int);if(Port_FusionConsumedActor(chr->player))return 1;}
     /* Story grips use motion/position holds, not IsFrozen: beams must hit them. */
 #endif
     return chr->freeze > 0;
 }
+
+#ifdef PORT
+/* Round 27aq: the hit-stop / scene hold alone, for effects (btl_scene.c). A parked or fused-away fighter reads as
+   frozen above (its logic must not run), but its shots then hung in the air for good: a Raichi ghost who faded with a
+   super out left the blast frozen on the field. Its effects finish instead. */
+s32 Port_SceneHeldOnly(BtlCharGetChr *chr) { return chr != NULL && chr->freeze > 0; }
+#endif
 
 /* 1 when the fighter is alive, flag 0xBE is clear and counter 0xFE0 has run out. */
 s32 BtlChar_IsFree(BtlCharGetChr *chr) {
@@ -282,7 +290,12 @@ s32 BtlChar_Rand(void) {
     u64 state = gBtlChars->randState;
     s32 next = (state * 714025 + 4096) % 150889;
 
+#ifdef PORT
+    extern s32 Port_TimeGoesOn(void); /* round 193: a scene the others go on through: their luck does too */
+    if (!BtlChars_IsTimeStopped() || Port_TimeGoesOn()) {
+#else
     if (!BtlChars_IsTimeStopped()) {
+#endif
         gBtlChars->randState = next;
     }
     return next;

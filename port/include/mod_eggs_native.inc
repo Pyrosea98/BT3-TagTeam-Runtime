@@ -10,8 +10,8 @@ typedef struct EggPlan {int source,target,cost,count,actor[16],identity[16];} Eg
 static EggPlan sEggPlan[16];
 static int eg_on(BtlActJChr*c){if(Port_ScenarioActive())return !Port_NetActive()&&!BattleReplay_IsActive();return !Port_NetActive()&&!BattleReplay_IsActive()&&Port_Setting("easter_eggs",0)&&(Port_TargetHuman(c->player)||Port_Setting("easter_eggs_cpu",0));}
 static int eg_matches(const EggRule*r,int id){int k;
- if(r->absorber==255&&r->result==140&&(id==240||id==236))return 1;
- if(r->absorber==291){switch(id){case 29:case 30:case 31:case 32:case 33:case 34:case 35:case 36:case 38:case 122:case 170:case 237:case 202:case 240:case 236:case 244:return 1;default:return 0;}}
+ if(r->absorber==255&&r->result==140&&(id==240||id==236||id==733))return 1;
+ if(r->absorber==291){switch(id){case 29:case 30:case 31:case 32:case 33:case 34:case 35:case 36:case 38:case 122:case 170:case 237:case 202:case 240:case 236:case 733:case 749:case 244:return 1;default:return 0;}}
  if(r->absorber==292){switch(id){case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 7:case 8:case 9:case 10:case 11:case 161:case 169:case 180:case 200:case 231:case 232:case 233:return 1;default:return 0;}}
  if(r->absorber==255&&r->result==272&&id==233)return 1;if(r->result==274&&r->targets[0]==91&&(id==95||id==96))return 1;for(k=0;k<4;k++)if(r->targets[k]!=255&&r->targets[k]==id)return 1;return 0;}
 static int eg_pick(BtlActJChr*c,const EggRule*r,int exact){

@@ -59,6 +59,10 @@ void Ot_Init(void) {
     memset(gOt, 0, sizeof(Ot));
     gOt->bufSize = Ot_Align64(0x68FFF);
     gOt->bufSize += 0xA000;
+#ifdef PORT
+    { extern s32 Bt2Story_Active(void); /* bt2_story.c: the lights of a BT2 scene are many more triangles */
+      if (Bt2Story_Active()) { gOt->bufSize += 0x300000; } }
+#endif
     buf = Heap_Alloc(Ot_Align64(gOt->bufSize + OT_ENTRY_COUNT * sizeof(OtEntry)), 0x20, 0, HEAP_ANY);
     memset(buf, 0, 4);
     Ot_SetBuffer(buf, gOt->bufSize);

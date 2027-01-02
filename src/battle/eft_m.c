@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "battle/eft_m.h"
 
 /*
@@ -792,9 +795,22 @@ void EftAura_SpawnSparks(EftAura *aura, s32 objId, s32 emitter, s32 once) {
         Vec4_Sub(&d, &nodePos, &pos);
         len = sqrtf(Vec3_Dot(&d, &d));
         Vec4_Copy(&delta, &d);
+#ifdef PORT
+        /* Round 79 (log: 15 s hang on General Rilld bone 1.84467e+19): guard NaN/huge len, tiny step, cap <= 32. */
+        if (!(len == len) || len <= 0.0f || len > 2000.0f || !(step == step) || step < 0.05f) {
+            static int saidSpark;
+            if (saidSpark++ < 5) fprintf(stderr, "bt3: aura sparks: ignored bad bone len=%g step=%g\n", (double)len, (double)step);
+            count = 1;
+        } else if (step < len) {
+            count = (s32)(len / step + 1.0f);
+            if (count < 1) count = 1;
+            if (count > 32) count = 32;
+        }
+#else
         if (step < len) {
             count = len / step + 1.0f;
         }
+#endif
     }
     for (i = 0; i < count; i++) {
         EftAura_SpawnSpark(aura, objId, emitter, kind, &offset, RANDF());
@@ -1237,9 +1253,13 @@ s32 EftAura_SpawnFlames(EftAura *aura, s32 objId, s32 part, s32 once) {
         Vec4_Sub(&d, &nodePos, &pos);
         len = sqrtf(Vec3_Dot(&d, &d));
         Vec4_Copy(&delta, &d);
+#ifdef PORT
+        { extern int Port_FlameCount(float, float); count = Port_FlameCount(len, step); } /* round 64: 15 s hang */
+#else
         if (step < len) {
             count = len / step + one;
         }
+#endif
     }
     for (i = 0; i < count; i++) {
         if (part < 2) {

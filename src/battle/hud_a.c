@@ -1,5 +1,8 @@
 #include "common.h"
 #include "battle/hud_a.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "battle/battle.h"
 #include "sys/heap.h"
 
@@ -173,14 +176,38 @@ extern void HudPrompt_SlideIn(f32 seconds);
 extern void HudPrompt_DrawNames(void);
 extern void HudGfx_SetEnv(void);
 
+#ifdef PORT
+/* Round 126 (crash in the auto battles: something wrote over a sheet's header): the headers as Hud_Init left them. A
+   damaged one is noted, with what it holds, and its marks are left alone (no writing over what may now be another's
+   memory); the fight goes on. */
+static HudRes *sHudResKeep[HUD_RES_COUNT];
+static HudRes sHudHeadKeep[HUD_RES_COUNT];
+static void hud_res_keep(void) {
+    int i;
+    for (i = 0; i < HUD_RES_COUNT; i++) { sHudResKeep[i] = gHud->res[i]; sHudHeadKeep[i] = *gHud->res[i]; }
+}
+static int hud_res_ok(int i) {
+    static int sSaid;
+    HudRes *r = sHudResKeep[i];
+    if (r == NULL) return 1;
+    if (gHud->res[i] == r && r->texCount == sHudHeadKeep[i].texCount && r->tex == sHudHeadKeep[i].tex) return 1;
+    if (sSaid < 8) { sSaid++; fprintf(stderr, "bt3: hud: sheet %d damaged (at %p, was %p; count %d, was %d; textures %p, were %p)\n", i, (void *)gHud->res[i], (void *)r, (int)r->texCount, (int)sHudHeadKeep[i].texCount, (void *)r->tex, (void *)sHudHeadKeep[i].tex); }
+    return 0;
+}
+#endif
+
 /* Clears the mark of every texture entry of the five sheets. */
 void Hud_ClearTexMarks(void) {
     s32 i;
     s32 j;
 
     for (i = 0; i < HUD_RES_COUNT; i++) {
-        s32 n = gHud->res[i]->texCount;
+        s32 n;
 
+#ifdef PORT
+        if (!hud_res_ok(i)) continue;
+#endif
+        n = gHud->res[i]->texCount;
         for (j = 0; j < n; j++) {
             HudTex *t = &gHud->res[i]->tex[j];
 
@@ -324,6 +351,9 @@ void Hud_Init(void) {
     Res_RelocateOffsets(&gHud->res[2], gHud->res[2], gHud->res[2]);
     gHud->res[4] = (HudRes *)((u8 *)file + ((file[3] >> 2) << 2));
     Res_RelocateOffsets(&gHud->res[4], gHud->res[4], gHud->res[4]);
+#ifdef PORT
+    hud_res_keep();
+#endif
     HudGauge_Init(&gHud->gauge, gHud->res[0]);
     HudTimer_Init(&gHud->timer, gHud->res[0]);
     HudTeam_Init(&gHud->team, gHud->res[0]);

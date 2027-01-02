@@ -1,5 +1,8 @@
 #include "common.h"
 #include "sys/gfxm_e.h"
+#ifdef PORT
+#include <stdio.h> /* round 83b: the real stderr (a hand-written "extern void *stderr" linked to a generated stub) */
+#endif
 
 /*
  * Texture block pointers inside a model's VIF streams, 0x114860..0x114B18. See include/sys/gfxm_e.h.
@@ -23,12 +26,33 @@
    (single == 0). First pass: the lowest TBP0 / CBP of the first TEX0 values, starting from minTbp / minCbp.
    Second pass: first TEX0 = (old - lowest) + tbp / cbp; second TEX0: TBP0 = tbp2, CBP = old + cbp2. */
 void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32 cbp2, u32 minTbp, u32 minCbp) {
+#ifdef PORT
+    extern int Port_MemReadable(const void *, unsigned long long);
+    extern const void *Port_MemReadableEnd(const void *, unsigned long long);
+#endif
     u32 *p;
+    const u32 *lim; /* Round 84: end of the readable memory the stream lies in (every read stays below it) */
     ObjMdlMesh *mesh;
     u32 v;
 
+    if (chain == NULL || (u64)chain < 0x10000) {
+        return;
+    }
+#ifdef PORT
+    if (!Port_MemReadable(chain, single != 0 ? 48u : sizeof(ObjMdlMesh))) {
+        static int sSkipTex;
+        if (sSkipTex++ < 8) fprintf(stderr, "bt3: MDL-TEX-SKIP bad chain 0x%llX (single=%d)\n", (unsigned long long)(u64)chain, single);
+        return;
+    }
+    lim = (const u32 *)Port_MemReadableEnd(chain, 65536u * 4u + 64u);
+    if (lim == NULL) return;
+#else
+    lim = (const u32 *)chain + 65536 + 16;
+#endif
     if (single != 0) {
-        for (p = chain; *p != MDLTEX_VIF_END; p++) {
+        s32 step;
+        for (p = chain, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
+            if (*p == MDLTEX_VIF_END) break;
             if (*p == MDLTEX_VIF_TEX) {
                 if ((p[MDLTEX_TEX0A_LO] & 0x3FFF) < minTbp) {
                     minTbp = p[MDLTEX_TEX0A_LO] & 0x3FFF;
@@ -38,7 +62,8 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
                 }
             }
         }
-        for (p = chain; *p != MDLTEX_VIF_END; p++) {
+        for (p = chain, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
+            if (*p == MDLTEX_VIF_END) break;
             if (*p == MDLTEX_VIF_TEX) {
                 v = (p[MDLTEX_TEX0A_LO] & 0x3FFF) - minTbp + tbp;
                 p[MDLTEX_TEX0A_LO] = (p[MDLTEX_TEX0A_LO] & ~0x3FFF) | v;
@@ -50,10 +75,23 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
             }
         }
     } else {
+        /* Round 82/83c (hang fix: Port_MemReadable per word did thousands of VirtualQuery syscalls and froze loads 15+ s):
+           check readability once per mesh node and once per mesh->vif stream, keeping 256-node / 65536-word caps and offset checks. */
+        s32 iter, step;
         mesh = chain;
-        for (;;) {
-            if (mesh->enabled != 0) {
-                for (p = mesh->vif; *p != MDLTEX_VIF_END; p++) {
+        for (iter = 0; iter < 256; iter++) {
+#ifdef PORT
+            if (!Port_MemReadable(mesh, sizeof(ObjMdlMesh))) return;
+#endif
+            if (mesh->enabled != 0 && mesh->vif != NULL && (u64)mesh->vif >= 0x10000) {
+#ifdef PORT
+                lim = (const u32 *)Port_MemReadableEnd(mesh->vif, 65536u * 4u + 64u);
+                if (lim == NULL) return;
+#else
+                lim = (const u32 *)mesh->vif + 65536 + 16;
+#endif
+                for (p = mesh->vif, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
+                    if (*p == MDLTEX_VIF_END) break;
                     if (*p == MDLTEX_VIF_TEX) {
                         if ((p[MDLTEX_TEX0A_LO] & 0x3FFF) < minTbp) {
                             minTbp = p[MDLTEX_TEX0A_LO] & 0x3FFF;
@@ -64,15 +102,25 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
                     }
                 }
             }
-            if (mesh->last != 0) {
+            if (mesh->last != 0 || mesh->next == 0 || (mesh->next & 3u) != 0u || mesh->next > 0x400000u) {
                 break;
             }
             mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);
         }
         mesh = chain;
-        for (;;) {
-            if (mesh->enabled != 0) {
-                for (p = mesh->vif; *p != MDLTEX_VIF_END; p++) {
+        for (iter = 0; iter < 256; iter++) {
+#ifdef PORT
+            if (!Port_MemReadable(mesh, sizeof(ObjMdlMesh))) return;
+#endif
+            if (mesh->enabled != 0 && mesh->vif != NULL && (u64)mesh->vif >= 0x10000) {
+#ifdef PORT
+                lim = (const u32 *)Port_MemReadableEnd(mesh->vif, 65536u * 4u + 64u);
+                if (lim == NULL) return;
+#else
+                lim = (const u32 *)mesh->vif + 65536 + 16;
+#endif
+                for (p = mesh->vif, step = 0; step < 65536 && p + MDLTEX_TEX0B_HI < lim; p++, step++) {
+                    if (*p == MDLTEX_VIF_END) break;
                     if (*p == MDLTEX_VIF_TEX) {
                         v = (p[MDLTEX_TEX0A_LO] & 0x3FFF) - minTbp + tbp;
                         p[MDLTEX_TEX0A_LO] = (p[MDLTEX_TEX0A_LO] & ~0x3FFF) | v;
@@ -84,7 +132,7 @@ void MdlTex_RebaseChain(s32 single, void *chain, s32 tbp, s32 cbp, s32 tbp2, s32
                     }
                 }
             }
-            if (mesh->last != 0) {
+            if (mesh->last != 0 || mesh->next == 0 || (mesh->next & 3u) != 0u || mesh->next > 0x400000u) {
                 break;
             }
             mesh = (ObjMdlMesh *)((u8 *)mesh + mesh->next);

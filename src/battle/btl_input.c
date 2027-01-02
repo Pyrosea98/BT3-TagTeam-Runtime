@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/time_stop.h"
 #include "battle/btl_input.h"
 #include "battle/btl_char_ctl.h"
 #include "battle/battle.h"
@@ -384,7 +385,9 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
 
         buttons = chr->injectButtons;
 #ifdef PORT
-        {extern int Port_ReviveCpuHold(int);if(Port_ReviveCpuHold(chr->player)){buttons=0;x=y=0;}}
+        {extern int Port_ReviveCpuHold(int);if(Port_ReviveCpuHold(chr->player)){buttons=0;x=y=0;}
+         else {extern int Port_CpuReviveInput(int,unsigned*,float*,float*);unsigned b_=buttons;float x_=x,y_=y;if(Port_CpuReviveInput(chr->player,&b_,&x_,&y_)){buttons=b_;x=x_;y=y_;}}} /* round 131: on its way to a fallen teammate */
+        {extern unsigned Port_TeamChaseInput(int,unsigned),Port_FollowInput(int,unsigned);buttons=Port_FollowInput(chr->player,Port_TeamChaseInput(chr->player,buttons));}
 #endif
         fstick[0] = x;
         fstick[1] = y;
@@ -409,6 +412,9 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
 
         if (raw != NULL) {
             buttons = BtlInput_RemapButtons(raw->rawHeld, raw->mask);
+#ifdef PORT
+            {extern unsigned Port_TeamChaseInput(int,unsigned),Port_FollowInput(int,unsigned);buttons=Port_FollowInput(chr->player,Port_TeamChaseInput(chr->player,buttons));} /* rounds 131, 132 */
+#endif
             stick[0] = raw->rawStickX;
             stick[1] = raw->rawStickY;
         }
@@ -419,11 +425,16 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
     active = 0;
     if (BtlChar_TestFlag(chr, 2) || BtlChar_TestFlag(chr, 3)) {
         if (!BtlChar_TestFlag(chr, 0x136)) {
-            active = BtlChars_IsTimeStopped() == 0;
+            active = TIME_STOPPED_FOR(chr) == 0;
         }
     }
     if (active) {
+#ifdef PORT
+        extern s32 BattleReplay_IsPlaying(void);
+        if (BattleReplay_IsPlaying()) {
+#else
         if (BattleReplay_IsActive()) {
+#endif
             BtlReplay_Play(chr, &buttons, stick);
             commands = BtlInput_BuildCommands(chr, buttons, prevButtons);
         } else {
@@ -444,7 +455,7 @@ void BtlInput_BuildRecord(BtlInputChr *chr) {
     chr->input.rec.stickY = stick[1];
     chr->input.rec.commands = commands;
     chr->input.rec.unk5 = 0;
-    if (!BtlChars_IsTimeStopped()) {
+    if (!TIME_STOPPED_FOR(chr)) {
         BtlInput_TickCounters(&chr->input.recCount, buttons, buttons & ~prevButtons, prevButtons & ~buttons);
         BtlInput_TickCounters(&chr->input.recCmdCount, commands, commands & ~prevCommands, prevCommands & ~commands);
     }
@@ -623,6 +634,7 @@ void BtlInput_Sample(BtlInputChr *chr) {
     }
 #endif
 #ifdef PORT
+    {extern void TimeButton(int,unsigned);TimeButton(chr->player,in->rawHeld);} /* round 196: L3 */
     {extern unsigned Port_FusionConsentInput(int,unsigned,unsigned),Port_AssistInput(int,unsigned,unsigned);in->rawHeld=Port_FusionConsentInput(chr->player,in->rawHeld,PAD_R3);in->rawHeld=Port_AssistInput(chr->player,in->rawHeld,PAD_R3);}
 #endif
     BtlInput_BuildRecord(chr);
@@ -667,6 +679,11 @@ void BtlInput_Update(BtlInputChr *chr) {
 
     BtlChar_GetPad(chr);
     BtlInput_Fetch(chr, &buttons, &commands, stick);
+#ifdef PORT
+    {extern int Port_DummyActor(int);if(Port_DummyActor(chr->player)){buttons=commands=0;stick[0]=stick[1]=127;}} /* round 199 */
+    {extern int TimeCpuStep(int);int cmd=TimeCpuStep(chr->player); /* round 196: what the computer does with time stopped */
+     if(cmd){stick[0]=stick[1]=127;buttons=BtlInput_MergeStick(chr,cmd&255,stick);commands=BtlInput_BuildCommands(chr,buttons,in->held);}}
+#endif
     released = in->held & ~buttons;
     rawX = in->stickRaw[0];
     rawY = in->stickRaw[1];
@@ -690,7 +707,7 @@ void BtlInput_Update(BtlInputChr *chr) {
     in->cmdHeld = commands;
     in->stickRaw[0] = BtlInput_ByteToStick(stick[0]);
     in->stickRaw[1] = BtlInput_ByteToStick(stick[1]);
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         in->stick[0] = in->stickRaw[0];
         in->stick[1] = in->stickRaw[1];
     } else {
@@ -710,7 +727,7 @@ void BtlInput_Update(BtlInputChr *chr) {
     } else {
         in->stickTurn = 0.0f;
     }
-    if (!BtlChars_IsTimeStopped()) {
+    if (!TIME_STOPPED_FOR(chr)) {
         BtlInput_TickCounters(&in->count, in->held, in->pressed, in->released);
         BtlInput_TickCounters(&in->cmdCount, in->cmdHeld, in->cmdPressed, in->cmdReleased);
     }

@@ -132,8 +132,290 @@ typedef struct Tex {
     int battleText; /* the source texture has Battle font artwork, even with Original selected */
     uint32_t ow, oh, rw, rh; /* then: the original's size and the replacement's */
     uint32_t amax;           /* and the largest alpha byte of the original */
+    uint32_t bytes;          /* Round 27aq: its size in video memory (all levels) */
+    uint64_t hdKey;          /* Round 27ar: its HD replacement is being decoded (gs_texpack.c, TexPack_LoadAsync) */
+    unsigned char hdDeferred; /* Round 29b fix: HD held back by the per-frame upload budget */
+    unsigned hdGen;
+    float avg[3];            /* round 169: its average colour, by alpha, 0..1 */
+    int ink;                 /* round 205: a fighter's ramp whose shadow is black ink (toon_mask) */
 } Tex;
 static Tex sTex[MAX_TEX];
+/* ---- Round 169: the modern look (F1 > Effects). From PRODIGYBT3's Tenkaichi3-PAL-Online and the BT4decomp port
+   (AGPL-3.0; there, what a script mod asks for). Only the picture changes, never the fight.
+   Shading: a fighter's ramp (vertex program 0, layer 1) redrawn: cool shadows, a soft short edge. Rim: the same
+   triangles again (vu0.vert layer 6), light along the silhouette. Energy: what adds light drawn livelier. Vivid, ambient,
+   energy light: one pass before the HUD (native effect 6, marker 0x70 of hud_0.c; shaders/grade.frag, gs_gpu.c). */
+#include "../../include/stage_light.h"
+extern int Port_InMenus(void); /* headless.c: the menus, their 3D scenes too */
+int gPortStageNow = -1; /* the stage being fought on (mod_stage_phases.inc) */
+extern const char *PortStages_File(int stage);
+/* Round 186: the light of the place, worked out again only when the place or the setting changes. */
+static void look_place(PortLook *look, int strength) {
+    static StageLight now;
+    static int stage = -2, was = -1, on;
+    static unsigned colour;
+    int k, at = Port_InMenus() ? -1 : gPortStageNow;
+    if (at != stage || strength != was || look->rim_color != colour) {
+        int rim[3] = {(int)(look->rim_color >> 24 & 0xFF), (int)(look->rim_color >> 16 & 0xFF), (int)(look->rim_color >> 8 & 0xFF)};
+        const char *file = at >= 0 ? PortStages_File(at) : "";
+        stage = at;
+        was = strength;
+        colour = look->rim_color;
+        on = stage_light_make(at >= 0 ? stage_light_row(at, file) : NULL, strength, rim, &now);
+        if (getenv("BT3_STAGE_LIGHT_LOG") != NULL) {
+            fprintf(stderr, "stage light: stage %d %s, strength %d: shade %d %d %d, lit %d %d %d, rim %d %d %d\n", at, file, strength,
+                    now.shade[0], now.shade[1], now.shade[2], now.lit[0], now.lit[1], now.lit[2], now.rim[0], now.rim[1], now.rim[2]);
+        }
+    }
+    for (k = 0; k < 3; k++) {
+        look->shade[k] = on ? now.shade[k] / 256.0f : 1.0f;
+        look->lit[k] = on ? now.lit[k] / 256.0f : 1.0f;
+    }
+    if (on) { look->rim_color = (unsigned)now.rim[0] << 24 | (unsigned)now.rim[1] << 16 | (unsigned)now.rim[2] << 8 | 0xFFu; }
+}
+/* How much of the fighters' own camera light gives way to the stage's (gfxm_d_c.c ObjDraw_SetLight), 0..100. */
+int Port_LookOneLight(void) {
+    static int test = -2;
+    if (test == -2) { const char *e = getenv("BT3_ONE_LIGHT"); test = e != NULL ? atoi(e) : -1; }
+    /* (Round 204: in the menus there is no stage, and the light left there comes from the front: no shadow was left) */
+    return Port_Setting("look_modern", 0) <= 0 || Port_InMenus() ? 0 : test >= 0 ? test : Port_Setting("look_one_light", 75);
+}
+const PortLook *Port_Look(void) {
+    static PortLook look;
+    static unsigned at = ~0u;
+    if (at != gGsFrame) { /* (once a frame) */
+        static const unsigned kRim[4] = {0xFFECD6FFu, 0xD8ECFFFFu, 0xFFD27AFFu, 0x8FD8FFFFu}; /* warm, cool, gold, cyan */
+        int on = Port_Setting("look_modern", 0), c = Port_Setting("look_rim_colour", 0), pc = on == 1 ? 50 : 100;
+        at = gGsFrame;
+        memset(&look, 0, sizeof(look));
+        if (on > 0) {
+            look.shading = Port_Setting("look_shading", 100) * pc / 100;
+            look.anime = Port_Setting("look_anime", 100) * pc / 100;
+            /* Round 204: the fighters of the menus (the select's viewer above all) keep the game's own shading. The modern
+               one is made for a stage's light: here they came out burnt, clothes yellow and black hair grey. */
+            if (Port_InMenus()) { look.shading = look.anime = 0; }
+            { static int alt = -1; if (alt < 0) alt = getenv("BT3_ANIME_ALT") != NULL; if (alt && (gGsFrame & 1)) look.anime = 0; } /* (a test: with and without it, picture by picture) */
+            look.rim = Port_InMenus() ? 0 : Port_Setting("look_rim", 100) * pc / 100;
+            look.vivid = Port_Setting("look_vivid", 100) * pc / 100;
+            look.ambient = Port_Setting("look_ambient", 100) * pc / 100;
+            look.energy = Port_Setting("look_energy", 60) * pc / 100;
+            look.energy_light = Port_Setting("look_energy_light", 0) * pc / 100;
+            look.rim_color = kRim[c < 0 || c > 3 ? 0 : c];
+            { int s = Port_Setting("look_stage_light", 70) * pc / 100; static int alt = -1;
+              if (alt < 0) { alt = getenv("BT3_STAGE_LIGHT_ALT") != NULL; }
+              look_place(&look, alt && (gGsFrame & 1) ? 0 : s); } /* (a test: with and without it, picture by picture) */
+        }
+    }
+    return &look;
+}
+static int sToonWanted; /* the texture asked for now is a fighter's shading ramp (GsGpu_DrawVu0, layer 1) */
+static float sTexAvg[3] = {1.0f, 1.0f, 1.0f}; /* (texture_get: the average colour of the texture being made) */
+/* The energy lights of the frame: every additive draw of a fight is a light where it is on the screen, at its depth,
+   in its colour (vertex colour times its texture's average); nearby ones merged, the GS_LIGHTS strongest kept. */
+static GsLight sLights[GS_LIGHTS];
+static int sLightCount, sLightSet;
+static unsigned sLightFrame = ~0u, sGradeFrame = ~0u;
+GsLight gsGradeLights[GS_LIGHT_SETS][GS_LIGHTS];
+int gsGradeLightCount[GS_LIGHT_SETS];
+
+static void light_add(float x0, float y0, float x1, float y1, float z, float r, float g, float b) {
+    float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, rad = fmaxf(x1 - x0, y1 - y0) * 0.5f;
+    float w = (r + g + b) / 3.0f * fminf(rad, 160.0f);
+    int i, weakest = 0;
+    if (sLightFrame != gGsFrame) {
+        sLightFrame = gGsFrame;
+        sLightCount = 0;
+    }
+    if (rad < 2.0f || w <= 0.02f) {
+        return;
+    }
+    for (i = 0; i < sLightCount; i++) { /* one that overlaps on the screen and in depth: the two as one */
+        GsLight *l = &sLights[i];
+        float dx = l->x - cx, dy = l->y - cy;
+        if (dx * dx + dy * dy < (l->rad + rad) * (l->rad + rad) * 0.36f && fabsf(l->z - z) < 0.02f) {
+            float k = w / (l->w + w);
+            float nx0 = fminf(l->x - l->rad, cx - rad), nx1 = fmaxf(l->x + l->rad, cx + rad);
+            float ny0 = fminf(l->y - l->rad, cy - rad), ny1 = fmaxf(l->y + l->rad, cy + rad);
+            l->x = (nx0 + nx1) * 0.5f;
+            l->y = (ny0 + ny1) * 0.5f;
+            l->rad = fmaxf(nx1 - nx0, ny1 - ny0) * 0.5f;
+            l->z += (z - l->z) * k;
+            l->r += (r - l->r) * k; l->g += (g - l->g) * k; l->b += (b - l->b) * k;
+            l->w += w;
+            return;
+        }
+        if (l->w < sLights[weakest].w) {
+            weakest = i;
+        }
+    }
+    if (sLightCount < GS_LIGHTS) {
+        i = sLightCount++;
+    } else if (sLights[weakest].w < w) {
+        i = weakest;
+    } else {
+        return;
+    }
+    sLights[i].x = cx; sLights[i].y = cy; sLights[i].rad = rad; sLights[i].z = z;
+    sLights[i].r = r; sLights[i].g = g; sLights[i].b = b; sLights[i].w = w;
+}
+
+/* Round 179: the ramp as a mask for the shadows made from the model's own colours (gs.frag, extra.y). The game takes
+   the ramp away from the picture, so its brightest end is the shadow. Red: 0 lit .. 255 darkest, where gs.frag
+   cuts the light from the shadow; green: how much the game itself takes away there; blue: 1 + what it takes away in the light, 0 for a row that is no shading ramp (a flat
+   one keeps the game's own way). 256 wide. */
+static int sToonInk; /* (round 205: the ramp just made, toon_mask; kept in Tex.ink) */
+static uint32_t *toon_mask(const uint32_t *px, uint32_t w, uint32_t h, uint32_t *ow, uint32_t *oh) {
+    const uint32_t W = w < 256 ? 256 : w;
+    uint32_t *out = (uint32_t *)malloc((size_t)W * h * 4), x, y;
+    if (out == NULL) {
+        return NULL;
+    }
+    for (y = 0; y < h; y++) {
+        const uint8_t *row = (const uint8_t *)(px + (size_t)y * w);
+        int ink;
+        float lmin = 1e9f, lmax = -1e9f;
+        for (x = 0; x < w; x++) {
+            float l = row[x * 4] * 0.3f + row[x * 4 + 1] * 0.59f + row[x * 4 + 2] * 0.11f;
+            lmin = l < lmin ? l : lmin;
+            lmax = l > lmax ? l : lmax;
+        }
+        /* Round 205: two grey ramps that make silver paint dark: the definitive Ultra Instinct's hair (nothing in the light, as
+           good as everything in the shade: black with a silver edge) and the -Sign-'s (even steps, 0 25 50 75 100: dark
+           grey). With a painter's soft shadow both were the same light grey: these stay as the game has them (0 below:
+           gs.frag's plain) and lit as the game does (GsGpu_DrawVu0). */
+        { const uint8_t *end = row + (size_t)(w - 1) * 4, *c1 = row + (size_t)(w * 18 / 31) * 4, *c2 = row + (size_t)(w * 22 / 31) * 4, *c3 = row + (size_t)(w * 26 / 31) * 4;
+          ink = lmin < 8.0f && end[0] == end[1] && end[1] == end[2] && (end[0] >= 140 || (end[0] == 100 && c1[0] == 25 && c2[0] == 50 && c3[0] == 75)); }
+        if (y == 0) {
+            sToonInk = ink;
+            if (ink && getenv("BT3_TOON_LOG") != NULL) { fprintf(stderr, "ramp: ink, ends in %d\n", row[w * 4 - 4]); }
+        }
+        for (x = 0; x < W; x++) {
+            float sx = ((float)x + 0.5f) * w / W - 0.5f, f, l0, l1, l, t, e, al;
+            int x0 = (int)floorf(sx), x1 = x0 + 1;
+            const uint8_t *c0, *c1;
+            uint8_t *dst = (uint8_t *)(out + (size_t)y * W + x);
+            f = sx - (float)x0;
+            x0 = x0 < 0 ? 0 : x0 > (int)w - 1 ? (int)w - 1 : x0;
+            x1 = x1 < 0 ? 0 : x1 > (int)w - 1 ? (int)w - 1 : x1;
+            c0 = row + x0 * 4; c1 = row + x1 * 4;
+            l0 = c0[0] * 0.3f + c0[1] * 0.59f + c0[2] * 0.11f;
+            l1 = c1[0] * 0.3f + c1[1] * 0.59f + c1[2] * 0.11f;
+            l = l0 + (l1 - l0) * f;
+            al = c0[3] + (c1[3] - c0[3]) * f;
+            t = lmax - lmin > 10.0f ? (l - lmin) / (lmax - lmin) : 0.0f;
+            e = t; /* (gs.frag cuts it, as wide as a pixel needs) */
+            dst[0] = (uint8_t)(e * 255.0f + 0.5f);
+            dst[1] = (uint8_t)(l + 0.5f);
+            dst[2] = lmax - lmin > 10.0f && !ink ? (uint8_t)(1.5f + lmin * 254.0f / 255.0f) : 0; /* (what it takes away in the light too: some models are painted lighter than they are shown) */
+            dst[3] = (uint8_t)(al + 0.5f);
+        }
+    }
+    *ow = W;
+    *oh = h;
+    return out;
+}
+
+/* The ramp `px` (w x h, GS RGBA) redrawn at `sharp` (1..100) into a new picture 256 wide: *ow, *oh. NULL: left as
+   it is. */
+static uint32_t *toon_sharpen(const uint32_t *px, uint32_t w, uint32_t h, int sharp, uint32_t *ow, uint32_t *oh) {
+    static const float kCool[3] = {0.84f, 0.84f, 1.10f};
+    const uint32_t W = w < 256 ? 256 : w;
+    uint32_t *out = (uint32_t *)malloc((size_t)W * h * 4), x, y;
+    const float k = sharp / 100.0f;
+    if (out == NULL) {
+        return NULL;
+    }
+    for (y = 0; y < h; y++) {
+        const uint8_t *row = (const uint8_t *)(px + (size_t)y * w);
+        float lmin = 1e9f, lmax = -1e9f, lit[3], shade[3], ll, sl;
+        uint32_t imin = 0, imax = 0;
+        int ch;
+        for (x = 0; x < w; x++) {
+            const uint8_t *c = row + x * 4;
+            float l = c[0] * 0.3f + c[1] * 0.59f + c[2] * 0.11f;
+            if (l < lmin) { lmin = l; imin = x; }
+            if (l > lmax) { lmax = l; imax = x; }
+        }
+        for (ch = 0; ch < 3; ch++) { /* the shadow tone a little over a third of the way to the lit one: its darkest
+                                        alone made dark suits nearly black */
+            lit[ch] = row[imax * 4 + ch];
+            shade[ch] = row[imin * 4 + ch] + (lit[ch] - row[imin * 4 + ch]) * 0.38f;
+        }
+        ll = (lit[0] + lit[1] + lit[2]) / 3.0f;
+        sl = (shade[0] + shade[1] + shade[2]) / 3.0f;
+        for (x = 0; x < W; x++) {
+            /* the original at this point of the wider ramp, linearly */
+            float sx = ((float)x + 0.5f) * w / W - 0.5f, f, l, t, e;
+            int x0 = (int)floorf(sx), x1 = x0 + 1;
+            uint8_t o[4], *dst = (uint8_t *)(out + (size_t)y * W + x);
+            f = sx - (float)x0;
+            x0 = x0 < 0 ? 0 : x0 > (int)w - 1 ? (int)w - 1 : x0;
+            x1 = x1 < 0 ? 0 : x1 > (int)w - 1 ? (int)w - 1 : x1;
+            for (ch = 0; ch < 4; ch++) {
+                o[ch] = (uint8_t)(row[x0 * 4 + ch] + (row[x1 * 4 + ch] - row[x0 * 4 + ch]) * f + 0.5f);
+            }
+            l = o[0] * 0.3f + o[1] * 0.59f + o[2] * 0.11f;
+            t = lmax - lmin > 4.0f ? (l - lmin) / (lmax - lmin) : 0.5f;
+            e = t < 0.36f ? 0.0f : t > 0.6f ? 1.0f : (t - 0.36f) / 0.24f; /* (the soft edge) */
+            e = e * e * (3.0f - 2.0f * e);
+            for (ch = 0; ch < 3; ch++) {
+                float b = ll + (lit[ch] - ll) * 1.12f;                 /* (lit: a little more saturated) */
+                float a = (sl + (shade[ch] - sl) * 1.15f) * kCool[ch]; /* (shadow: saturated, cooler) */
+                float want = a + (b - a) * e;
+                want = want < 0.0f ? 0.0f : want > 255.0f ? 255.0f : want;
+                dst[ch] = (uint8_t)(o[ch] + (want - o[ch]) * k + 0.5f);
+            }
+            dst[3] = o[3];
+        }
+    }
+    *ow = W;
+    *oh = h;
+    return out;
+}
+
+/* Round 27aq: a video-memory budget for the texture cache (setting gpu_texture_budget_mb, default 1536; 0 = none).
+   The cache only swept itself once 8192 textures were held; with HD replacements (a 4x AutoHD texture is 5.6 MB
+   with its levels) the video memory grew all session: frames slowed (the driver paging textures) and then the
+   graphics library could not get memory for a frame's data and the game closed (SDL_PushGPUVertexUniformData).
+   Over budget, the same sweep runs (at most once a frame): what was not drawn for 2 s goes. */
+/* Round 27ar: an entry drawn with the original while its replacement decodes: once that is in memory the entry
+   goes stale (a TEX0 no texture has) and the next lookup makes the HD one; the stale one is swept like any other. */
+/* Round 29 (T4): the per-frame budget of HD uploads (texpack_upload_per_frame, 0 = no limit) */
+static unsigned sHdFrame=~0u;static int sHdUsed,sHdCap=-1;static unsigned sHdCapAt;
+static void hd_budget_frame(void){if(sHdFrame!=gGsFrame){sHdFrame=gGsFrame;sHdUsed=0;if(sHdCap<0||gGsFrame-sHdCapAt>=300u){sHdCap=Port_Setting("texpack_upload_per_frame",0);sHdCapAt=gGsFrame;}}}
+static int hd_upload_deferred(void){hd_budget_frame();if(sHdCap<=0)return 0;if(sHdUsed>=sHdCap)return 1;sHdUsed++;return 0;}
+/* Round 29b fix: a held-back texture is rebuilt only when this frame's budget has room. Without this every held-back
+   texture was dropped and decoded again every frame (logged: 300+ ms of decoding a frame, about 1 fps, black screen). */
+static int hd_budget_full(void){hd_budget_frame();return sHdCap>0&&sHdUsed>=sHdCap;}
+static int tex_hd_arrived(Tex *c){unsigned g;if(!c->hdKey)return 0;if(c->hdDeferred&&hd_budget_full())return 0;g=TexPack_AsyncGen();if(g==c->hdGen)return 0;c->hdGen=g;
+    if(!TexPack_Ready(c->hdKey))return 0;c->hdKey=0;c->tex0=~0ull;c->last=0;return 1;}
+static uint64_t sTexBytes;static int sTexBudgetMb=-1;static unsigned sTexBudgetFrame=~0u;
+/* Round 177: the budget goes by the card's memory (gs_vram.c) and what a choke takes from it is given back. The old
+   gpu_texture_budget_mb is no longer read: one bad moment had left it at 256 for good, under the 900 MB a fight draws.
+   gpu_texture_budget: MB, 0 = by the card. gpu_texture_choke: the budget a choke left, kept in the settings only until
+   the card has gone two minutes without another, so that a run the driver ended starts small again. */
+#include "mod_r177_perf.h"
+static int sTexBudgetFull;static unsigned sTexCalmAt;
+static void tex_budget_init(void){
+    extern int GsVram_Mb(void);int own=Port_Setting("gpu_texture_budget",0),left=Port_Setting("gpu_texture_choke",0);
+    sTexBudgetFull=own>0?own:r177_tex_budget(GsVram_Mb());
+    sTexBudgetMb=left>=256&&left<sTexBudgetFull?left:sTexBudgetFull;sTexCalmAt=gGsFrame;
+    fprintf(stderr,"bt3: texture budget %d MB of %d (card %d MB)\n",sTexBudgetMb,sTexBudgetFull,GsVram_Mb());}
+static void tex_budget_calm(void){
+    if(sTexBudgetMb<0||sTexBudgetMb>=sTexBudgetFull||gGsFrame-sTexCalmAt<R177_CALM)return;
+    sTexCalmAt=gGsFrame;sTexBudgetMb=r177_tex_recover(sTexBudgetMb,sTexBudgetFull);
+    Port_SettingSave("gpu_texture_choke",sTexBudgetMb>=sTexBudgetFull?0:sTexBudgetMb);
+    fprintf(stderr,"bt3: texture budget back to %d MB\n",sTexBudgetMb);}
+/* Round 57 (logged: a 13-fighter Lychee fight at 26 fps, 17% of frames over 45 ms, 888 MB of textures in use under a
+   359 MB budget): when everything held is being drawn the budget sweep cannot get under it, and it ran again nearly
+   every frame: textures destroyed and decoded again, the whole table rehashed. A sweep that frees under a tenth
+   now waits 10 s (300 frames) before the next budget sweep; the full-cache sweep and the choke sweep still run. */
+static unsigned sTexBudgetBackoff;static int sTexBudgetBackoffSaid;
+static int tex_over_budget(void){
+    if(sTexBudgetMb<0)tex_budget_init();
+    if(sTexBudgetBackoff&&gGsFrame<sTexBudgetBackoff&&gGsFrame+600u>sTexBudgetBackoff)return 0;
+    if(sTexBudgetMb==0||sTexBytes<=((uint64_t)sTexBudgetMb<<20)||sTexBudgetFrame==gGsFrame)return 0;
+    sTexBudgetFrame=gGsFrame;return 1;}
 static uint16_t sTexBucket[TEX_BUCKETS]; /* index + 1 of a cache entry, 0 = empty (open addressing) */
 static Tex *sLast; /* the entry the previous lookup returned */
 static int sBloodActor=-1,sBloodPart=-1;
@@ -349,6 +631,75 @@ static GsTex tbo_texture(uint32_t id) {
    the texture and takes the decoded pixels (freed after it has uploaded them). */
 extern unsigned Port_Beta8TraceEpoch(void);
 extern void Port_Beta8TraceTexture(unsigned,unsigned long long,unsigned,const void*,unsigned,int);
+/* Round 195: the reading of 8 and 4 bit textures by blocks, and the once-a-frame key of a run of pages, are Pyrosea98's
+   (nightly of 31-12-2026). */
+static const uint8_t offset8[16][16]={
+{0,4,16,20,32,36,48,52,2,6,18,22,34,38,50,54},
+{8,12,24,28,40,44,56,60,10,14,26,30,42,46,58,62},
+{33,37,49,53,1,5,17,21,35,39,51,55,3,7,19,23},
+{41,45,57,61,9,13,25,29,43,47,59,63,11,15,27,31},
+{96,100,112,116,64,68,80,84,98,102,114,118,66,70,82,86},
+{104,108,120,124,72,76,88,92,106,110,122,126,74,78,90,94},
+{65,69,81,85,97,101,113,117,67,71,83,87,99,103,115,119},
+{73,77,89,93,105,109,121,125,75,79,91,95,107,111,123,127},
+{128,132,144,148,160,164,176,180,130,134,146,150,162,166,178,182},
+{136,140,152,156,168,172,184,188,138,142,154,158,170,174,186,190},
+{161,165,177,181,129,133,145,149,163,167,179,183,131,135,147,151},
+{169,173,185,189,137,141,153,157,171,175,187,191,139,143,155,159},
+{224,228,240,244,192,196,208,212,226,230,242,246,194,198,210,214},
+{232,236,248,252,200,204,216,220,234,238,250,254,202,206,218,222},
+{193,197,209,213,225,229,241,245,195,199,211,215,227,231,243,247},
+{201,205,217,221,233,237,249,253,203,207,219,223,235,239,251,255}};
+static const uint16_t offset4[16][32]={
+{0,8,32,40,64,72,96,104,2,10,34,42,66,74,98,106,4,12,36,44,68,76,100,108,6,14,38,46,70,78,102,110},
+{16,24,48,56,80,88,112,120,18,26,50,58,82,90,114,122,20,28,52,60,84,92,116,124,22,30,54,62,86,94,118,126},
+{65,73,97,105,1,9,33,41,67,75,99,107,3,11,35,43,69,77,101,109,5,13,37,45,71,79,103,111,7,15,39,47},
+{81,89,113,121,17,25,49,57,83,91,115,123,19,27,51,59,85,93,117,125,21,29,53,61,87,95,119,127,23,31,55,63},
+{192,200,224,232,128,136,160,168,194,202,226,234,130,138,162,170,196,204,228,236,132,140,164,172,198,206,230,238,134,142,166,174},
+{208,216,240,248,144,152,176,184,210,218,242,250,146,154,178,186,212,220,244,252,148,156,180,188,214,222,246,254,150,158,182,190},
+{129,137,161,169,193,201,225,233,131,139,163,171,195,203,227,235,133,141,165,173,197,205,229,237,135,143,167,175,199,207,231,239},
+{145,153,177,185,209,217,241,249,147,155,179,187,211,219,243,251,149,157,181,189,213,221,245,253,151,159,183,191,215,223,247,255},
+{256,264,288,296,320,328,352,360,258,266,290,298,322,330,354,362,260,268,292,300,324,332,356,364,262,270,294,302,326,334,358,366},
+{272,280,304,312,336,344,368,376,274,282,306,314,338,346,370,378,276,284,308,316,340,348,372,380,278,286,310,318,342,350,374,382},
+{321,329,353,361,257,265,289,297,323,331,355,363,259,267,291,299,325,333,357,365,261,269,293,301,327,335,359,367,263,271,295,303},
+{337,345,369,377,273,281,305,313,339,347,371,379,275,283,307,315,341,349,373,381,277,285,309,317,343,351,375,383,279,287,311,319},
+{448,456,480,488,384,392,416,424,450,458,482,490,386,394,418,426,452,460,484,492,388,396,420,428,454,462,486,494,390,398,422,430},
+{464,472,496,504,400,408,432,440,466,474,498,506,402,410,434,442,468,476,500,508,404,412,436,444,470,478,502,510,406,414,438,446},
+{385,393,417,425,449,457,481,489,387,395,419,427,451,459,483,491,389,397,421,429,453,461,485,493,391,399,423,431,455,463,487,495},
+{401,409,433,441,465,473,497,505,403,411,435,443,467,475,499,507,405,413,437,445,469,477,501,509,407,415,439,447,471,479,503,511}};
+
+/* Preserve native PS2 layout and palette. One address translation per
+   256-byte GS block. For narrow/short textures visit only valid texels. */
+static void indexed_blocks(uint32_t *px, const uint32_t *pal, unsigned bp, unsigned bw,
+                           unsigned psm, unsigned w, unsigned h) {
+    const unsigned step=psm==0x13?16:32;
+    for(unsigned y=0;y<h;y+=16) for(unsigned x=0;x<w;x+=step){
+        const uint8_t *block=Gs_BlockPtr(bp,bw,psm,x,y);
+        unsigned cols=w-x<step?w-x:step, rows=h-y<16?h-y:16;
+        for(unsigned r=0;r<rows;r++) {
+            uint32_t *dst=px+(y+r)*w+x;
+            if(psm==0x13){
+                for(unsigned c=0;c<cols;c++) dst[c]=pal[block[offset8[r][c]]];
+            }else{
+                for(unsigned c=0;c<cols;c++){
+                    unsigned a=offset4[r][c];
+                    dst[c]=pal[(block[a>>1]>>((a&1)*4))&15];
+                }
+            }
+        }
+    }
+    static int check=-1;
+    if(check<0)check=getenv("BT3_CHECK_INDEXED")!=NULL;
+    if(check){
+        static unsigned counted[2];
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)
+            if(px[y*w+x]!=pal[Gs_VramRead(bp,bw,psm,x,y)]){
+                fprintf(stderr,"texdiag mismatch %u %u %u %u %u\n",psm,w,h,x,y);abort();
+            }
+        if((++counted[psm-19]%256)==1)
+            fprintf(stderr,"texdiag verified format=%u count=%u\n",psm,counted[psm-19]);
+    }
+}
 static GsTex texture_get(int ctx) {
     extern unsigned long long Port_Fx_GetSurfaceState(int);
     unsigned long long bloodState=ctx==0?Port_Fx_GetSurfaceState(sBloodActor):0;
@@ -360,6 +711,8 @@ static GsTex texture_get(int ctx) {
     Tex *t;
     uint64_t tex_t0;
     TexPackImage pack;
+    uint64_t hdKey = 0; /* round 27ar */
+    int hdDefer = 0;    /* round 29 */
     uint32_t packMaxAlpha = 255, rw = tw, rh = th;
     int packFormat = GS_TEXFMT_RGBA8, replaced = 0, menuText = 0, sharedText = 0, battleText = 0;
 
@@ -368,8 +721,22 @@ static GsTex texture_get(int ctx) {
     rw = tw; rh = th;
     pages = ((tbw ? tbw : 1) * 64 * th * (bits == 24 ? 32 : bits) / 8 + 8191) / 8192;
     /* `gen` identifies the CONTENT: a hash over the pages the texture and its palette occupy */
-    for (i = 0; i <= pages; i++) {
-        gen = (gen ^ Gs_PageHash(tbp / 32 + i)) * 16777619u + i;
+    {
+        static struct PageRun {uint32_t frame,base,n,hash,stamp[65];} runs[64];
+        uint32_t page0=tbp/32;
+        struct PageRun *run=&runs[page0&63];
+        int fit=pages>=2 && pages<65 && page0+pages<512;
+        if(fit && run->frame==gGsFrame && run->base==page0 && run->n==pages &&
+           !memcmp(run->stamp,gGsPageGen+page0,(pages+1)*4))gen=run->hash;
+        else {
+            for (i = 0; i <= pages; i++) {
+                gen = (gen ^ Gs_PageHash(tbp / 32 + i)) * 16777619u + i;
+            }
+            if(fit){
+                memcpy(run->stamp,gGsPageGen+page0,(pages+1)*4);
+                run->frame=gGsFrame;run->base=page0;run->n=pages;run->hash=gen;
+            }
+        }
     }
     if (bits <= 8) {
         gen = (gen ^ clut_hash(cbp, cpsm, bits == 8 ? 256 : 16)) * 16777619u;
@@ -377,6 +744,9 @@ static GsTex texture_get(int ctx) {
     /* Font replacements follow their settings and resolution. A new label catalog also refreshes cached Battle
        texture identities when the artwork is still on "Original". */
     gen ^= MenuText_TexKey((int)tw, (int)th, bits <= 8, (int)tbp, (int)cbp, MenuText_RasterScale(SCALE));
+    int toonSharp = sToonWanted ? Port_Look()->shading : 0; /* (a fighter's shading ramp, redrawn: its own copy) */
+    if (toonSharp > 0) { gen ^= 0x70017000u + (uint32_t)toonSharp * 0x9E3779B1u; }
+    if (sToonWanted == 2) { toonSharp = 1; gen ^= 0x17900179u; } /* (round 179: its own copy too) */
     if (sTexPackOn && TexPack_Count() != 0) {
         gen ^= 0x5BD1E995u; /* with the pack and without it are different textures: switching it takes effect at once */
     }
@@ -397,7 +767,7 @@ static GsTex texture_get(int ctx) {
         gen^=(uint32_t)(sBloodActor+1)*0x9E3779B9u^piece*0x85EBCA6Bu;
     }
     gen^=(uint32_t)bloodState*0x27D4EB2Du^(uint32_t)(bloodState>>32)*0x165667B1u;
-    if (sLast != NULL && sLast->tex0 == t0 && sLast->texa == texa && sLast->gen == gen) {
+    if (sLast != NULL && sLast->tex0 == t0 && sLast->texa == texa && sLast->gen == gen && !tex_hd_arrived(sLast)) {
         sLast->last = gGsFrame;
         if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,NULL,0,1);
         return sLast->tex; /* the common case: the same texture as the previous primitive */
@@ -406,7 +776,7 @@ static GsTex texture_get(int ctx) {
         uint32_t h = tex_bucket(t0, texa, gen);
         while (sTexBucket[h] != 0) {
             Tex *c = &sTex[sTexBucket[h] - 1];
-            if (c->tex0 == t0 && c->texa == texa && c->gen == gen) {
+            if (c->tex0 == t0 && c->texa == texa && c->gen == gen && !tex_hd_arrived(c)) {
                 c->last = gGsFrame;
                 sLast = c;
                 if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,NULL,0,1);
@@ -418,15 +788,18 @@ static GsTex texture_get(int ctx) {
     if (sBackend->texSlotsLeft() <= 0) {
         return gsWhite;
     }
-    if (gsTexCount == MAX_TEX) {
+    {int overBudget = gsTexCount != MAX_TEX && tex_over_budget();
+    if (gsTexCount == MAX_TEX || overBudget) {
         /* full: drop everything not used for two seconds (or, failing that, not used this frame) in one sweep */
         unsigned keep = gGsFrame > 120 ? gGsFrame - 120 : 0;
         int pass, n;
-        for (pass = 0; pass < 2 && gsTexCount == MAX_TEX; pass++, keep = gGsFrame) {
+        uint64_t sweepBefore = sTexBytes; /* round 57 */
+        for (pass = 0; pass < (overBudget ? 1 : 2) && (gsTexCount == MAX_TEX || overBudget); pass++, keep = gGsFrame) {
             for (n = 0, i = 0; i < (uint32_t)gsTexCount; i++) {
                 if (sTex[i].last >= keep) {
                     sTex[n++] = sTex[i];
                 } else {
+                    sTexBytes -= sTex[i].bytes;
                     sBackend->texDestroy(sTex[i].tex);
                 }
             }
@@ -441,16 +814,33 @@ static GsTex texture_get(int ctx) {
             }
             sTexBucket[h] = (uint16_t)(i + 1);
         }
+        if (overBudget && sweepBefore - sTexBytes < sweepBefore / 10) { /* round 57: the working set is over the budget */
+            sTexBudgetBackoff = gGsFrame + 300u;
+            if (sTexBudgetBackoffSaid < 5) {
+                sTexBudgetBackoffSaid++;
+                fprintf(stderr, "bt3: texture budget sweep freed only %u of %u MB (budget %d MB): next one in 10 s\n",
+                        (unsigned)((sweepBefore - sTexBytes) >> 20), (unsigned)(sweepBefore >> 20), sTexBudgetMb);
+            }
+        }
         if (gsTexCount == MAX_TEX) {
             return gsWhite; /* this one frame uses more textures than the cache holds */
         }
-    }
+    }}
     tex_t0 = gpu_now();
     /* a texture pack's replacement for this texture, if there is one (gs_texpack.c) */
-    if (sTexPackOn && TexPack_Count() != 0) {
+    if ((sTexPackOn && TexPack_Count() != 0) || TexPack_Dumping() || (TexPack_AutoHD() && sBloodActor >= 0)) {
         const char *path = TexPack_Lookup(tbp, tbw, psm, tw, th, (uint32_t)((t0 >> 34) & 1), cbp, cpsm, &packMaxAlpha);
-        if (path != NULL && TexPack_Load(path, &pack)) {
+        if (!sTexPackOn) { path = NULL; } /* dumping only */
+        if (path != NULL && TexPack_LoadAsync(path, &pack, &hdKey)) {
             packFormat = pack.format & 3;
+            /* Round 29 (T4): texpack_upload_per_frame N > 0 sends at most N HD replacements to the GPU per frame
+               (a transformation brings dozens at once: the frame that submits them hitched 12..105 ms). The rest
+               show their original pixels this frame and are retried from the next (hdGen one behind). */
+            if (hd_upload_deferred()) {
+                TexPack_Free(&pack);
+                hdKey = TexPack_KeyOf(path);
+                hdDefer = 1;
+            } else
             if (sBackend->texSlotsLeft() >= pack.levels) {
                 replaced = 1;
                 gGpuTexReplaced++;
@@ -483,6 +873,8 @@ static GsTex texture_get(int ctx) {
                 valid=1;
             }
             for(i=0;i<65536;i++) px[i]=palette[indices[i]];
+        } else if(psm==0x13 || psm==0x14) {
+            indexed_blocks(px,palette,tbp,tbw,psm,tw,th);
         } else {
             for(y=0;y<th;y++) for(x=0;x<tw;x++) px[y*tw+x]=palette[Gs_VramRead(tbp,tbw,psm,x,y)];
         }
@@ -490,6 +882,7 @@ static GsTex texture_get(int ctx) {
         for(y=0;y<th;y++) for(x=0;x<tw;x++) px[y*tw+x]=Gs_Expand(Gs_VramRead(tbp,tbw,psm,x,y),psm);
     }
     if(traceEpoch)Port_Beta8TraceTexture(traceEpoch,t0,gen,px,px?tw*th*4:0,0);
+    if(px&&!replaced&&!hdKey&&(TexPack_Dumping()||(TexPack_AutoHD()&&sBloodActor>=0)))TexPack_Dump(px,tw,th); /* texture dump / automatic HD of the fighters (gs_texpack.h) */
     if(px&&!replaced&&sBloodActor>=0&&sBloodActor<16&&sBloodPart>=0&&sBloodPart<64) {
         const char *dir=getenv("BT3_BLOOD_SURFACE_DUMP");
         static uint64_t seen[16];uint64_t bit=UINT64_C(1)<<sBloodPart;
@@ -535,8 +928,32 @@ static GsTex texture_get(int ctx) {
                     (double)(gpu_now() - font_t0) / 1e6);
         }
     }
+    if (Port_Look()->energy_light > 0 && !replaced && !menuText && px != NULL) { /* its average colour, by alpha: an energy light's */
+        double sr = 0.0, sg = 0.0, sb = 0.0, sa = 0.0;
+        uint32_t n;
+        for (n = 0; n < tw * th; n += 4) {
+            uint32_t c = px[n];
+            double a = (double)(c >> 24);
+            sr += (c & 0xFF) * a; sg += ((c >> 8) & 0xFF) * a; sb += ((c >> 16) & 0xFF) * a; sa += a;
+        }
+        if (sa > 0.0) { sTexAvg[0] = (float)(sr / sa / 255.0); sTexAvg[1] = (float)(sg / sa / 255.0); sTexAvg[2] = (float)(sb / sa / 255.0); }
+    }
+    if (toonSharp > 0 && !replaced && !menuText && px != NULL) {
+        uint32_t sw = 0, sh = 0;
+        uint32_t *sharp = sToonWanted == 2 ? toon_mask(px, tw, th, &sw, &sh) : toon_sharpen(px, tw, th, toonSharp, &sw, &sh);
+        if (sharp != NULL) {
+            free(px);
+            px = sharp;
+            rw = sw;
+            rh = sh;
+        }
+    }
     gGpuTexNs += gpu_now() - tex_t0;
     t = &sTex[gsTexCount];
+    memcpy(t->avg, sTexAvg, sizeof(t->avg));
+    t->ink = sToonInk;
+    sToonInk = 0;
+    sTexAvg[0] = sTexAvg[1] = sTexAvg[2] = 1.0f;
     t->tex = replaced ? sBackend->texCreate(rw, rh, packFormat, pack.levels) : sBackend->texCreate(rw, rh, GS_TEXFMT_RGBA8, 1);
     if (t->tex == 0) {
         free(px);
@@ -590,6 +1007,10 @@ static GsTex texture_get(int ctx) {
     t->rw = rw;
     t->rh = rh;
     t->amax = replaced ? packMaxAlpha : 255u;
+    t->hdKey = replaced ? 0 : hdKey;
+    t->hdGen = t->hdKey ? TexPack_AsyncGen() - (hdDefer ? 1u : 0u) : 0;
+    t->hdDeferred = (unsigned char)hdDefer;
+    {uint32_t b = 0; int l; if (replaced) { for (l = 0; l < pack.levels; l++) b += pack.bytes[l]; } else b = rw * rh * 4; t->bytes = b; sTexBytes += b;}
     return t->tex;
 }
 
@@ -1037,6 +1458,7 @@ void Port_WallMesh(const void *key, int second, int culled, const float *screen,
    four ints (the scissor a draw has recorded). */
 static int same_state(const GsDraw *a, const GsDraw *b) {
     return !a->native && a->vu == b->vu && a->wall == b->wall && a->target == b->target && a->tex == b->tex && a->sampler == b->sampler && a->pipeline == b->pipeline &&
+           a->tex2 == b->tex2 && memcmp(a->anime, b->anime, sizeof(a->anime)) == 0 &&
            memcmp(a->mode, b->mode, sizeof(a->mode)) == 0 && a->misc[0] == b->misc[0] && a->misc[1] == b->misc[1] &&
            a->misc[2] == b->misc[2] && a->misc[3] == b->misc[3] && a->blendc == b->blendc &&
            memcmp(a->rect, b->rect, sizeof(a->rect)) == 0 && memcmp(a->orig, b->orig, sizeof(a->orig)) == 0 &&
@@ -1307,6 +1729,43 @@ void GsGpu_Draw(int type, int ctx, const GsVertex *v) {
             }
         }
     }
+    {   /* the modern look: a fight's draws that add light (Cs * (As, Ad or FIX) + Cd: ki
+           blasts, beams, sparks, flashes), not the HUD's and not the menus' */
+        const PortLook *lk = Port_Look();
+        uint64_t a = gGs.alpha[ctx];
+        if ((lk->energy > 0 || lk->energy_light > 0) && !gPortMenuMode && gsAnchor == 0 && ((gGs.prim >> 6) & 1) &&
+            d.tex != gsWhite && (a & 3) == 0 && ((a >> 2) & 3) == 2 && ((a >> 6) & 3) == 1) {
+            uint32_t k;
+            if (lk->energy_light > 0 && !d.tex_is_target && gsTargets[d.target].fbp == (uint32_t)gGsMainFbp) {
+                /* a light of the frame, for the grade pass */
+                float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z = 0.0f, r = 0.0f, g = 0.0f, b = 0.0f, nv = 0.0f;
+                const float *ta = sLast != NULL && sLast->tex == d.tex ? sLast->avg : NULL;
+                for (k = d.first; k < gsVertCount; k++) {
+                    const Vtx *w = &gsVerts[k];
+                    float al = fminf(2.0f, w->a / 128.0f);
+                    x0 = fminf(x0, w->x); x1 = fmaxf(x1, w->x); y0 = fminf(y0, w->y); y1 = fmaxf(y1, w->y);
+                    z += w->z;
+                    r += w->r / 255.0f * al; g += w->g / 255.0f * al; b += w->b / 255.0f * al;
+                    nv += 1.0f;
+                }
+                if (nv > 0.0f && x1 - x0 < 900.0f) { /* (not a full-screen flash: that is no light in a place) */
+                    r /= nv; g /= nv; b /= nv;
+                    if (ta != NULL) { r *= ta[0]; g *= ta[1]; b *= ta[2]; }
+                    light_add(x0, y0, x1, y1, z / nv * gsZMax / 65536.0f, r * 2.0f, g * 2.0f, b * 2.0f);
+                }
+            }
+            if (lk->energy > 0) { /* livelier and stronger: it feeds the glow more too */
+                float m = 1.0f + 0.55f * lk->energy / 100.0f, sat = 1.0f + 0.35f * lk->energy / 100.0f;
+                for (k = d.first; k < gsVertCount; k++) {
+                    float r = gsVerts[k].r, g = gsVerts[k].g, b = gsVerts[k].b, l = (r + g + b) / 3.0f;
+                    r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
+                    gsVerts[k].r = (uint8_t)fminf(255.0f, fmaxf(0.0f, r * m));
+                    gsVerts[k].g = (uint8_t)fminf(255.0f, fmaxf(0.0f, g * m));
+                    gsVerts[k].b = (uint8_t)fminf(255.0f, fmaxf(0.0f, b * m));
+                }
+            }
+        }
+    }
     /* A piece of a side panel of the HUD (a health bar, a portrait) that can be seen was drawn: the frame it was
        in. What the overlay shows with the HUD (the players' names of an online fight, ui.cpp) asks through
        GsDraw_HudShown, and is not there in an intro or wherever else the game leaves the HUD out. */
@@ -1571,6 +2030,27 @@ static void terrain_prof_frame(void){
  for(i=0;i<TP_SLOTS;i++){__atomic_store_n(&sTpUs[i],0u,__ATOMIC_RELAXED);__atomic_store_n(&sTpN[i],0u,__ATOMIC_RELAXED);sTpMax[i]=0;}
  start=now;frames=0;worst=0;rb=sTerrainCache.builds;rf=sTerrainCache.failures;tb=Port_TerrainProfInfo(0);th=Port_TerrainProfInfo(1);
 }
+/* Round 27an: hitch log. A frame over 45 ms (at most 200 lines a run, loads of 3 s and more left out) goes to the
+   log with the terrain work done inside it: crater commits (collision walls), structure updates, render-cache
+   builds. A slowdown with no hitch line is the game's own slow motion, not a stall. */
+static unsigned sHitchUs[2],sHitchN[2];
+unsigned Port_HitchNow(void){return (unsigned)(SDL_GetTicksNS()/1000u);}
+void Port_HitchAdd(int slot,unsigned t0){if(slot<0||slot>1)return;__atomic_fetch_add(&sHitchUs[slot],Port_HitchNow()-t0,__ATOMIC_RELAXED);__atomic_fetch_add(&sHitchN[slot],1u,__ATOMIC_RELAXED);}
+/* Round 29b: per fight (Port_HitchFightReset / Port_HitchFightReport, from the CPU brain): frames, average fps, frames
+   over 45 ms, the worst one; the 200 hitch lines are counted per fight (one long fight used them all before). */
+static unsigned sFpFrames,sFpHitch,sFpWorst,sHitchLines;static unsigned long long sFpUs;
+void Port_HitchFightReset(void){sFpFrames=sFpHitch=sFpWorst=sHitchLines=0;sFpUs=0;}
+void Port_HitchFightReport(void){if(!sFpFrames||!sFpUs)return;
+ fprintf(stderr,"bt3: fight perf: %u frames, %.1f fps average, %u frames over 45 ms (%.1f%%), worst %.1f ms\n",sFpFrames,sFpFrames*1e6/(double)sFpUs,sFpHitch,sFpHitch*100.0/sFpFrames,sFpWorst/1000.0);}
+static void hitch_frame(void){
+ static unsigned last;static uint64_t rb;unsigned now=Port_HitchNow(),d=now-last,cu,cn,su,sn;uint64_t b=sTerrainCache.builds;
+ cu=__atomic_exchange_n(&sHitchUs[0],0u,__ATOMIC_RELAXED);cn=__atomic_exchange_n(&sHitchN[0],0u,__ATOMIC_RELAXED);
+ su=__atomic_exchange_n(&sHitchUs[1],0u,__ATOMIC_RELAXED);sn=__atomic_exchange_n(&sHitchN[1],0u,__ATOMIC_RELAXED);
+ if(last&&d<3000000u){sFpFrames++;sFpUs+=d;if(d>sFpWorst)sFpWorst=d;if(d>45000u)sFpHitch++;}
+ if(last&&d>45000u&&d<3000000u&&sHitchLines<200){sHitchLines++;
+  fprintf(stderr,"bt3: hitch: a frame took %u.%u ms (crater commits %u: %u.%u ms; structures %u: %u.%u ms; terrain render builds %u)\n",
+   d/1000u,d/100u%10u,cn,cu/1000u,cu/100u%10u,sn,su/1000u,su/100u%10u,(unsigned)(b-rb));}
+ last=now;rb=b;}
 static void gs_draw_vu4_stage(int ctx,const float*vertices,uint32_t count,const float*consts);
 void GsGpu_DrawVu4(int ctx,const float*vertices,uint32_t count,const float*consts){unsigned t0;
  if(!sTerrainStagePass||Port_TerrainProfOn()<=0){gs_draw_vu4_stage(ctx,vertices,count,consts);return;}
@@ -1652,16 +2132,50 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
         return;
     }
     Vu0Uniform u;
-    GsDraw d, *last;
+    GsDraw d, *last, base;
     float us, vs;
     uint32_t i, k;
+    int anime = 0, ink = 0;
 
     if (count < 3 || gsVuVertCount + count > MAX_VU_VERTS || gsVuIdxCount + (count - 2) * 3 > MAX_VU_IDX || gsDrawCount == MAX_DRAWS ||
         gsVuUniCount == MAX_VU_UNIFORMS) {
         return;
     }
+    /* Round 179: shadows made from the model's own colours: the layer that has just drawn these triangles gives them. */
+    last = gsDrawCount ? &gsDraws[gsDrawCount - 1] : NULL;
+    if (layer == 1 && Port_Look()->anime > 0 && sBackend == &sVulkanBackend && last != NULL && !last->native && last->vu == 1 &&
+        gsVuUni[last->uniform].misc[3] == 0.0f && last->first + last->count == gsVuIdxCount && last->mode[0] != 0 && !last->tex_is_target &&
+        last->anime[0] == 0.0f) {
+        base = *last;
+        anime = 1;
+    }
+    sToonWanted = layer == 1 ? 1 + anime : 0; /* (the shading ramp: toon_sharpen, toon_mask) */
     if (!draw_state(ctx, 0, 0, 1, &d, &us, &vs)) {
+        sToonWanted = 0;
         return;
+    }
+    sToonWanted = 0;
+    if (anime && d.mode[0] == 1 && d.misc[1] == 0.0f && !d.tex_is_target) {
+        static int log = -1;
+        if (log < 0) { log = getenv("BT3_TOON_LOG") != NULL ? 60 : 0; }
+        if (log > 0) {
+            log--;
+            fprintf(stderr, "toon: alpha %02X fix %d | ramp mode %d %d %d %d, colour %.0f %.0f %.0f %.0f | model mode %d %d %d %d, colour %.0f %.0f %.0f %.0f, sampler %d\n",
+                    (unsigned)(gGs.alpha[ctx] & 0xFF), (int)(gGs.alpha[ctx] >> 32) & 0xFF, d.mode[0], d.mode[1], d.mode[2], d.mode[3],
+                    consts[92], consts[93], consts[94], consts[95], base.mode[0], base.mode[1], base.mode[2], base.mode[3],
+                    consts[88], consts[89], consts[90], consts[91], base.sampler);
+        }
+        ink = sLast != NULL && sLast->tex == d.tex && sLast->ink;
+        d.tex2 = d.tex;
+        d.tex = base.tex;
+        d.sampler = base.sampler;
+        d.mode[0] = base.mode[0];
+        d.anime[0] = Port_Look()->anime / 100.0f;
+        for (i = 0; i < 3; i++) { d.orig[i] = Port_Look()->lit[i]; }
+        d.orig[3] = Port_Look()->shade[0]; d.anime[4] = Port_Look()->shade[1]; d.anime[5] = Port_Look()->shade[2];
+        for (i = 0; i < 3; i++) { d.anime[1 + i] = base.mode[1] == 1 ? 128.0f / 255.0f : consts[88 + i] / 255.0f; }
+    } else {
+        anime = 0;
     }
     if (layer == 2 && d.misc[1] == 1.0f && d.misc[2] != 0.0f) {
         /* TEST.DATE rejects pixels marked by FBA. Stencil also rejects overlap within this
@@ -1675,6 +2189,19 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
     memcpy(u.pivotB, &consts[36], 16);
     memcpy(u.screen, &consts[56], 64);
     u.light[0] = consts[40]; u.light[1] = consts[44]; u.light[2] = consts[48]; u.light[3] = consts[52];
+    if (ink) { /* round 205: the light of the game's own close-ups (ObjDraw_SetLight, 0x400000): from the eye, a little aside */
+        float f[3] = {consts[59], consts[63], consts[67]}, r[3] = {consts[56], consts[60], consts[64]}, n, dot; /* (the matrix's w and x rows) */
+        n = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+        if (n > 0.0f) {
+            for (i = 0; i < 3; i++) { f[i] /= n; }
+            dot = r[0] * f[0] + r[1] * f[1] + r[2] * f[2];
+            for (i = 0; i < 3; i++) { r[i] -= dot * f[i]; }
+            n = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+            for (i = 0; i < 3 && n > 0.0f; i++) { r[i] = r[i] / n * 0.7f - f[i]; }
+            n = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+            for (i = 0; i < 3 && n > 0.0f; i++) { u.light[i] = r[i] / n; }
+        }
+    }
     memcpy(u.color0, &consts[88], 16);
     memcpy(u.color1, &consts[92], 16);
     u.misc[0] = (float)(gGs.xyoffset[ctx] & 0xFFFF) / 16.0f;
@@ -1683,6 +2210,7 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
     if (depth_frac()) { u.misc[2] = -u.misc[2]; }
     u.misc[3] = (float)layer;
     u.light2[0] = consts[41]; u.light2[1] = consts[45]; u.light2[2] = consts[49]; u.light2[3] = consts[53];
+    if (layer == 1) { u.light2[3] = anime ? 7.0f : 0.0f; } /* (program 1 alone reads it otherwise; vu0.vert) */
     d.vu = 1;
     last=gsDrawCount ? &gsDraws[gsDrawCount-1] : NULL;
     if(layer==1 && last && !last->native && last->vu==1 &&
@@ -1720,6 +2248,41 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
     d.uniform = (int)gsVuUniCount;
     gsVuUni[gsVuUniCount++] = u;
     gsDraws[gsDrawCount++] = d;
+    /* The rim light (Port_Look): after a fighter's shading layer, in the picture itself, the same triangles
+       again (layer 6 of shaders/vu0.vert): light added along the edges of the silhouette, more on the side facing
+       the light, nothing written to depth. */
+    if (Port_Look()->rim > 0 && layer == 1 && gsTargets[d.target].fbp == (uint32_t)gGsMainFbp && gsDrawCount < MAX_DRAWS &&
+        gsVuUniCount < MAX_VU_UNIFORMS) {
+        const PortLook *lk = Port_Look();
+        GsDraw r = d;
+        uint64_t alpha = gGs.alpha[ctx], prim = gGs.prim, zbuf = gGs.zbuf[ctx];
+        gGs.alpha[ctx] = (alpha & ~0xFFull) | 0x48; /* Cs * As + Cd */
+        gGs.prim = prim | (1ull << 6);              /* (blending on) */
+        gGs.zbuf[ctx] = zbuf | (1ull << 32);        /* (depth not written) */
+        r.pipeline = pipeline_get(ctx, 0, 1, 0);
+        gGs.alpha[ctx] = alpha;
+        gGs.prim = prim;
+        gGs.zbuf[ctx] = zbuf;
+        r.tex = gsWhite;
+        r.tex2 = 0;
+        r.anime[0] = 0.0f;
+        r.mode[0] = 0; /* untextured: the colour the shader gives */
+        r.mode[3] = 0; /* no alpha test */
+        r.misc[1] = 0.0f;
+        if (anime) { /* (round 185: with the model's own colours too: a line of light that never burns what is already bright) */
+            r.tex = base.tex;
+            r.sampler = base.sampler;
+            r.anime[0] = -Port_Look()->anime / 100.0f;
+        }
+        u.misc[3] = 6.0f;
+        u.light2[0] = (float)(lk->rim_color >> 24 & 0xFF);
+        u.light2[1] = (float)(lk->rim_color >> 16 & 0xFF);
+        u.light2[2] = (float)(lk->rim_color >> 8 & 0xFF);
+        u.light2[3] = lk->rim / 100.0f * 1.4f;
+        r.uniform = (int)gsVuUniCount;
+        gsVuUni[gsVuUniCount++] = u;
+        gsDraws[gsDrawCount++] = r;
+    }
 }
 
 /* The game uploaded pixels straight into a display buffer (a movie frame). Remembers the place in the frame's
@@ -1730,7 +2293,9 @@ void GsGpu_DrawVu0(int layer, int ctx, const float *vertices, uint32_t count, co
    blocky over the new one (seen by the user as pixelated outlines in an intro). 0 = not kept (the game's own
    way is used). */
 #define SNAP_FBP 0x1FF
+void GsGpu_ShowWait(void);
 int GsGpu_Snapshot(uint32_t fbp) {
+    GsGpu_ShowWait();
     int src = GsDraw_TargetGet(fbp, 0), dst;
     if (src < 0 || !gsTargets[src].cleared) {
         src = gGsMainFbp >= 0 ? GsDraw_TargetGet((uint32_t)gGsMainFbp, 0) : -1;
@@ -1779,7 +2344,56 @@ void GsGpu_FbUpload(int second) {
     }
 }
 
+/* Vivid colours, ambient shadows and energy light (Port_Look): native effect 6, a pass over the fight's
+   picture before its HUD (shaders/grade.frag); only the back end of SDL's GPU API draws it (gs_gpu.c). */
+static void grade_add(void) {
+    const PortLook *lk = Port_Look();
+    GsDraw g;
+    float k = lk->vivid / 100.0f;
+    int ls;
+
+    if ((lk->vivid <= 0 && lk->ambient <= 0 && lk->energy_light <= 0) || sBackend != &sVulkanBackend ||
+        sGradeFrame == gGsFrame || gsDrawCount >= MAX_DRAWS || gGsMainFbp < 0) {
+        return;
+    }
+    memset(&g, 0, sizeof(g));
+    g.native = 6;
+    g.target = GsDraw_TargetGet((uint32_t)gGsMainFbp, 0);
+    if (g.target < 0) {
+        return;
+    }
+    g.misc[0] = 1.0f + 0.30f * k;            /* saturation */
+    g.misc[1] = 0.35f * k;                   /* vibrance */
+    g.misc[2] = 1.0f + 0.10f * k;            /* contrast */
+    g.misc[3] = lk->vivid > 0 ? 1.0f : 0.0f; /* strength (0: the colours as they are) */
+    {   /* the ambient shadows: strength, and the ring they look in (10 PS2 pixels, as wide at any shape) */
+        static int debug = -1;
+        int zpsm = (int)((gGs.zbuf[0] >> 24) & 15);
+        if (debug < 0) { debug = getenv("BT3_AO_DEBUG") != NULL ? atoi(getenv("BT3_AO_DEBUG")) : 0; }
+        g.orig[0] = lk->ambient / 100.0f * 0.85f;
+        g.orig[1] = 10.0f / 512.0f * 1333.333f / (float)Port_PageAspectMilli();
+        g.orig[2] = 10.0f / 448.0f;
+        g.orig[3] = (float)debug;
+        g.blendc = (zpsm == 0 ? 4294967295.0f : zpsm == 1 ? 16777215.0f : 65535.0f) / 65536.0f; /* (depth's maximum) */
+    }
+    g.rect[0] = -0.4f; g.rect[1] = -0.2f; g.rect[2] = 0.9f; /* the shadows' tint: toward blue-violet */
+    g.rect[3] = (float)Port_PageAspectMilli() / 1000.0f * 448.0f / 512.0f; /* a GS pixel's width over its height */
+    g.mode[0] = lk->vivid / 2;  /* the balance: half of the scene's colour cast out, with the vivid colours */
+    g.mode[1] = lk->energy_light;
+    ls = sLightSet++ % GS_LIGHT_SETS; /* the frame's lights, as a set of their own for the pass */
+    gsGradeLightCount[ls] = sLightFrame == gGsFrame ? sLightCount : 0;
+    memcpy(gsGradeLights[ls], sLights, sizeof(sLights));
+    g.src = ls;
+    sLightCount = 0;
+    gsDraws[gsDrawCount++] = g;
+    sGradeFrame = gGsFrame;
+}
+
 void GsGpu_Native(int effect) {
+    if (effect == 0x70) { /* the fight's HUD begins (hud_0.c): the picture graded first, once a frame */
+        if (!GS_NO_PICTURE) { grade_add(); }
+        return;
+    }
     if(((unsigned)effect&0xf0000000u)==0x60000000u){int y=effect&0x0fffffff;if(y&0x08000000)y|=(int)0xf0000000u;sLiquidY=y*.01f;sLiquidEnabled=1;return;}
     if(effect==0x7D02||effect==0x7D03){sLiquidPass=effect==0x7D02;return;}
     if(effect==0x7D04){sLiquidEnabled=sLiquidPass=0;return;}
@@ -2394,28 +3008,7 @@ static int interp_camera_centre(const double *screen, double *c) {
     return c[0] == c[0] && c[1] == c[1] && c[2] == c[2];
 }
 
-/* A bone half way: the average of the two matrices, with each axis given back its length (the average of two
-   directions is shorter than either), and, for a bone that holds the place as seen from the camera, the place
-   moved around the camera and not through the chord. */
-static void interp_bone(const float *p, const float *c, float t, int around, float *o) {
-    int col, k;
-
-    for (k = 0; k < 16; k++) {
-        o[k] = p[k] + (c[k] - p[k]) * t;
-    }
-    for (col = 0; col < (around ? 4 : 3); col++) {
-        const float *a = &p[col * 4], *b = &c[col * 4];
-        float *m = &o[col * 4];
-        float la = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), lb = sqrtf(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
-        float lm = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), want = la + (lb - la) * t;
-        if (lm > 1e-12f && la > 1e-12f && lb > 1e-12f && lm > 0.3f * want) {
-            float f = want / lm;
-            m[0] *= f;
-            m[1] *= f;
-            m[2] *= f;
-        }
-    }
-}
+#include "gs_interp_model.h" /* interp_bone, and which layers are a model's */
 
 /* (of the view being worked on: interp_build_view) */
 static uint32_t jumped, nscreens;
@@ -3068,14 +3661,14 @@ blend:
                something else: how bright the piece is drawn. A piece of scenery paired with another one that stands
                like it (the second chance above) got the average of two brightnesses: the grey veil over a whole
                in-between picture, whenever the pieces on screen changed. */
-            for (k = 0; k < ((sInterpKind[i] >> 6) == 1 && c->misc[3] <= 1.0f ? 60 : 56); k++) {
+            for (k = 0; k < ((sInterpKind[i] >> 6) == 1 && interp_lit_layer(c->misc[3]) ? 60 : 56); k++) {
                 of[k] = pf[k] + (cf[k] - pf[k]) * t;
             }
             if (memcmp(c->boneA, q->boneA, 40 * sizeof(float)) == 0) {
                 /* it stands as it stood: its bones are this picture's to the last bit (pieces of scenery laid over
                    each other must come out at exactly the same depth) */
                 memcpy(o->boneA, c->boneA, 40 * sizeof(float));
-            } else if (sInterpSig[i] != 0x53484457u && (c->misc[3] <= 1.0f || c->misc[3] == 5.0f)) { /* (a model's two bones: not the shadow's and other programs' use of these slots) */
+            } else if (sInterpSig[i] != 0x53484457u && interp_model_layer(c->misc[3])) { /* (a model's two bones: not the shadow's and other programs' use of these slots) */
                 /* Layer 5 is the reflection of a shiny model (program 1's second texture), drawn over the same
                    triangles as its layer 0. With the plain average of the matrices above, its triangles were a
                    little smaller and elsewhere than the layer's under it, in the in-between pictures only: the
@@ -4298,6 +4891,26 @@ static void interp_counts_restore(void) {
    takes, smoothed; sInterpCap: the most pictures a 33 ms tick may have now (8, 4, 2 or 1). */
 static uint64_t sInterpCostNs;
 static int sInterpCap = 8;
+/* Round 177: the above looks at what a picture costs only; with six fighters the pictures were cheap enough and the
+   tick, the fight's own work with them, took 48 ms of its 33. The whole tick counts now (r177_smooth): the pictures
+   in between go first, and come back after three seconds with room for them. Setting smooth_motion_yield, 1. */
+uint64_t gGpuTickWorkNs; /* gs_core.c: the last tick's work, without the waiting */
+static R177Smooth sSmooth = {8, 0};
+static void interp_yield(int blanks) {
+    static int avg, on = -1, said;
+    int was = sSmooth.cap, tick = (int)(Port_BlankNs() / 1000u) * blanks;
+    if (on < 0) on = Port_Setting("smooth_motion_yield", 1);
+    if (!on || getenv("BT3_INTERP_NOCAP") != NULL || getenv("BT3_UNCAPPED") != NULL) {
+        sSmooth.cap = 8;
+        return;
+    }
+    if (blanks != 2 || gGpuTickWorkNs == 0 || gGpuTickWorkNs > 150000000u) return; /* (a menu, a load) */
+    avg = r177_smooth_avg(avg, (int)(gGpuTickWorkNs / 1000u), tick);
+    r177_smooth(&sSmooth, avg, (int)(sInterpCostNs / 1000u), tick);
+    if (sSmooth.cap > interp_steps() * 2) sSmooth.cap = interp_steps() * 2; /* (more than asked for says nothing) */
+    if (sSmooth.cap < was && sSmooth.cap < interp_steps() && said++ < 40)
+        fprintf(stderr, "bt3: smooth motion yields: a tick takes %.1f ms of %.1f; %d pictures in it now\n", avg / 1000.0, tick / 1000.0, sSmooth.cap);
+}
 
 static void interp_cost(uint64_t ns) {
     static int said;
@@ -4336,6 +4949,7 @@ static void interp_cost(uint64_t ns) {
 
 /* Shows picture `step` of the tick's sInterpSteps: the list replayed `step / steps` of the way from the previous
    tick; the last one is the tick itself. The recorded list has to be in place (interp_counts_restore). */
+static void after_picture(void);
 static void interp_show(int step) {
     if (step < sInterpSteps) {
         Vu0Uniform *real = gsVuUni;
@@ -4376,8 +4990,7 @@ static void interp_show(int step) {
         }
         interp_wall_restore();
         interp_present_log('R');
-        scale_apply();
-        menu_labels_apply();
+        after_picture();
     }
 }
 
@@ -4387,10 +5000,145 @@ static void interp_show(int step) {
    18 ms to the next). Called from Port_VBlank before it waits for the blank (`ahead` = what may be waited for here:
    the pictures that fall before the blank) and after (those at it).
    all = 1: the game is back with a new tick: what is left is dropped, except the tick's real picture. */
+/* ---- Round 177: the pictures on a core of their own ------------------------------------------------------------
+ * Showing a picture (the in-between one worked out, the vertices handed to the card, the draws issued, the wait for
+ * the screen's buffer) took 14 ms with six fighters, and an in-between picture as much again, on the thread that plays
+ * the fight. In a fight it now runs on a second thread while the game computes its next tick. The older render thread
+ * (gs_core.c, BT3_GS_THREAD) read the game's own list while the game was writing it, hence its jumping camera; this
+ * one begins after the list has been walked, reads nothing of the game's, and has the recorded lists to itself:
+ * whatever is about to touch the renderer waits for it first (GsGpu_ShowWait: the next list, an upload, a read back).
+ * Window, input and the interface's contents stay with the game (GsBackend.framePrepare). Only in a fight, offline,
+ * with the settings window closed. Setting render_thread, 1; BT3_SHOW_THREAD=0/1 for a test. */
+#include <pthread.h>
+static pthread_t sShowThread;
+static pthread_mutex_t sShowLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t sShowWake = PTHREAD_COND_INITIALIZER, sShowDone = PTHREAD_COND_INITIALIZER;
+static int sShowJob, sShowStep;     /* job: 0 none, 1 picture `step` of the tick, 2 the tick's only one */
+static int sShowOut, sShowAfter;    /* the game's: a job was handed over and not waited for / owes after_picture */
+static __thread int sOnShowThread;
+static uint64_t sShowNs;            /* what the last job took */
+uint64_t gGpuShowWaitNs;            /* (BT3_GS_VERBOSE: what the game waited for it) */
+unsigned gGpuShown2;                /* pictures shown there */
+static void after_picture(void) {
+    if (sOnShowThread) { sShowAfter = 1; return; }
+    scale_apply();
+    menu_labels_apply();
+}
+/* BT3_SHOW_RACE=1 (testing): the recorded lists hashed as they are handed over and again when the picture is done;
+   a difference is somebody writing into them meanwhile. The count of pictures looked at is said every 300. */
+static uint32_t sRaceN[5];
+static uint64_t sRaceHash;
+static uint64_t show_hash(void) {
+    const void *p[5] = {gsVerts, gsVuVerts, gsVuIdx, gsVuUni, gsDraws};
+    size_t z[5] = {sizeof(Vtx), 48, sizeof(uint32_t), sizeof(Vu0Uniform), sizeof(GsDraw)};
+    uint64_t h = 1469598103934665603ull;
+    int i;
+    for (i = 0; i < 5; i++) {
+        const uint32_t *w = p[i];
+        size_t n = sRaceN[i] * z[i] / 4, k;
+        for (k = 0; k < n; k++) h = (h ^ w[k]) * 1099511628211ull;
+    }
+    return h ^ (uint64_t)(uint32_t)gsTexCount ^ (uint64_t)(uint32_t)gsTargetCount << 32;
+}
+static void show_race(int done) {
+    static unsigned looked, bad;
+    if (getenv("BT3_SHOW_RACE") == NULL) return;
+    if (!done) {
+        sRaceN[0] = gsVertCount; sRaceN[1] = gsVuVertCount; sRaceN[2] = gsVuIdxCount; sRaceN[3] = gsVuUniCount; sRaceN[4] = gsDrawCount;
+        sRaceHash = show_hash();
+        return;
+    }
+    if (show_hash() != sRaceHash && bad++ < 20) fprintf(stderr, "bt3: show race: the lists changed while picture %u was drawn\n", looked);
+    if (++looked % 300 == 0) fprintf(stderr, "bt3: show race: %u pictures, %u with changes\n", looked, bad);
+}
+static void show_run(int job, int step) {
+    uint64_t t0 = gpu_now();
+    if (job == 1) {
+        interp_show(step);
+        if (step == 1) {
+            sInterpBlendShown = gpu_now();
+            sInterpBlendTook = sInterpBlendShown - t0;
+            if (sInterpBlendTook > 4000000ull) {
+                sInterpBlendTook = 4000000ull;
+            }
+        }
+    } else {
+        sBackend->frameEnd();
+        interp_cost(gpu_now() - t0);
+        interp_present_log('S');
+        after_picture();
+    }
+    sShowNs = gpu_now() - t0;
+}
+static void *show_thread(void *arg) {
+    (void)arg;
+    sOnShowThread = 1;
+    pthread_mutex_lock(&sShowLock);
+    for (;;) {
+        while (sShowJob == 0) pthread_cond_wait(&sShowWake, &sShowLock);
+        {
+            int job = sShowJob, step = sShowStep;
+            pthread_mutex_unlock(&sShowLock);
+            show_run(job, step);
+            show_race(1);
+            pthread_mutex_lock(&sShowLock);
+        }
+        sShowJob = 0;
+        pthread_cond_broadcast(&sShowDone);
+    }
+    return NULL;
+}
+void GsGpu_ShowWait(void) {
+    uint64_t t0;
+    if (!sShowOut || sOnShowThread) return;
+    t0 = gpu_now();
+    pthread_mutex_lock(&sShowLock);
+    while (sShowJob != 0) pthread_cond_wait(&sShowDone, &sShowLock);
+    pthread_mutex_unlock(&sShowLock);
+    sShowOut = 0;
+    gGpuShowWaitNs += gpu_now() - t0;
+    gGpuShown2++;
+    if (sShowAfter) { sShowAfter = 0; after_picture(); }
+}
+static int show_threaded(void) {
+    extern int Port_BtlSeqLive(void), BtlSeq_GetState(void), Port_NetSession(void);
+    extern int gPortOverlayOpen;
+    static int made; /* 1 running, -1 none to be had */
+    const char *e = getenv("BT3_SHOW_THREAD");
+    int state;
+    if (sBackend == NULL || sBackend->framePrepare == NULL || made < 0 || !(e != NULL ? atoi(e) : Port_Setting("render_thread", 1))) return 0;
+    if (gPortOverlayOpen || gsPendingScale != 0 || Port_NetSession() || !Port_BtlSeqLive()) return 0;
+    state = BtlSeq_GetState();
+    if (state < 0 || state > 3) return 0;
+    if (made == 0) {
+        made = pthread_create(&sShowThread, NULL, show_thread, NULL) == 0 ? 1 : -1;
+        if (made < 0) return 0;
+        atexit(GsGpu_ShowWait); /* (the driver is not taken down under it) */
+        fprintf(stderr, "bt3: a fight's pictures are drawn on a thread of their own\n");
+    }
+    return 1;
+}
+/* Shows a picture: there if it may, here otherwise. */
+static void show_post(int job, int step) {
+    if (!show_threaded()) {
+        show_run(job, step);
+        return;
+    }
+    sBackend->framePrepare();
+    show_race(0);
+    pthread_mutex_lock(&sShowLock);
+    sShowOut = 1;
+    sShowStep = step;
+    sShowJob = job;
+    pthread_cond_signal(&sShowWake);
+    pthread_mutex_unlock(&sShowLock);
+}
+
 void GsGpu_InterpPump(int ahead_ms, int all) {
     if (sInterpNext == 0 || sBackend == NULL) {
         return;
     }
+    GsGpu_ShowWait();
     if (gsDrawCount != 0 || gsVertCount != 0 || gsVuUniCount != 0) {
         /* the game drew before the tick's pictures were shown: its new draws would be mixed into the kept list */
         static int said;
@@ -4434,7 +5182,8 @@ void GsGpu_InterpPump(int ahead_ms, int all) {
         {
             int step = sInterpNext;
             sInterpNext = step == sInterpSteps ? 0 : step + 1;
-            interp_show(step);
+            show_post(1, step);
+            if (sInterpNext != 0) GsGpu_ShowWait();
         }
     }
 }
@@ -4489,8 +5238,148 @@ static void skip_decide(void) {
     }
 }
 
+/* Round 27av: the graphics card choking. A crash log (nvoglv64.dll reading 0x108 under SDL's submit) came after
+   ~100 frames of 180..350 ms spent only in handing the frame to the driver, on the character select, with no new
+   texture: the driver paging video memory. The budget sweep only runs when a texture is made, which that screen
+   never does. Now, after 3 frames in a row whose hand-over takes over 100 ms, what was not drawn for 2 s is
+   freed right here, on the drawing thread, between frames (at most every 10 s; setting gpu_choke_sweep, 1). */
+unsigned GsGpu_TexMb(void){return (unsigned)(sTexBytes>>20);}
+static void tex_choke(uint64_t endNs){
+    tex_budget_calm();
+    static int run,on=-1;static unsigned lastAt;unsigned keep,i,n,before;
+    if(on<0)on=Port_Setting("gpu_choke_sweep",1);
+    if(!on)return;
+    run=endNs>80000000ull?run+1:0; /* round 40: 2 frames over 80 ms (was 3 over 100: the driver fell right after) */
+    if(run<2||(lastAt&&gGsFrame-lastAt<300))return;
+    run=0;lastAt=gGsFrame?gGsFrame:1;keep=gGsFrame>60?gGsFrame-60:0;before=(unsigned)(sTexBytes>>20);
+    for(n=0,i=0;i<(unsigned)gsTexCount;i++){if(sTex[i].last>=keep)sTex[n++]=sTex[i];else{sTexBytes-=sTex[i].bytes;sBackend->texDestroy(sTex[i].tex);}}
+    i=(unsigned)gsTexCount-n;gsTexCount=(int)n;sLast=NULL;memset(sTexBucket,0,sizeof(sTexBucket));
+    for(n=0;n<(unsigned)gsTexCount;n++){uint32_t h=tex_bucket(sTex[n].tex0,sTex[n].texa,sTex[n].gen);
+        while(sTexBucket[h]!=0)h=(h+1)&(TEX_BUCKETS-1);sTexBucket[h]=(uint16_t)(n+1);}
+    fprintf(stderr,"bt3: the graphics card takes %.0f ms per frame: %u textures not drawn for 2 s freed (%u MB -> %u MB)\n",
+            (double)endNs/1e6,i,before,(unsigned)(sTexBytes>>20));
+    /* Round 40: the card choked at this size (633 MB on the select, then nvoglv64.dll fell, twice): from now on, and in
+       the next runs (saved), the cache's budget stays at three quarters of it, so the select never climbs back there. */
+    {int want;if(sTexBudgetMb<0)tex_budget_init();want=r177_tex_choked(sTexBudgetMb,(int)before);sTexCalmAt=gGsFrame;
+     if(want!=sTexBudgetMb){sTexBudgetMb=want;Port_SettingSave("gpu_texture_choke",want);
+      fprintf(stderr,"bt3: texture budget lowered to %d MB (the card choked at %u MB)\n",want,before);}}
+}
+/* Round 169: the low-end PC mode (setting modest: 0 not used yet, 1 on, 2 left by the player or already told about it),
+   after PRODIGYBT3's Tenkaichi3-PAL-Online (AGPL-3.0): 1x, 30 pictures a second and no blurs, which is where a
+   weak chip and a slow core lose their time. It writes the ordinary settings and remembers what they were; leaving it
+   puts back those nobody changed meanwhile. Only the picture changes. */
+#define MODEST_FX (16u | 32u) /* distance blur, movement blur */
+static int sModest = -1;
+int GsDraw_Modest(void) {
+    if (sModest < 0) {
+        sModest = Port_Setting("modest", 0);
+    }
+    return sModest == 1;
+}
+void GsDraw_ModestSet(int on) {
+    int scale = gsPendingScale ? gsPendingScale : gsScale, interp = gsInterp < 0 ? Port_Setting("interp", 0) : gsInterp;
+
+    if ((on != 0) == GsDraw_Modest()) {
+        return;
+    }
+    if (on) {
+        Port_SettingSave("modest_scale", scale);
+        Port_SettingSave("modest_interp", interp);
+        Port_SettingSave("modest_fx", (int)gsFxOff);
+        scale = 1;
+        interp = 0;
+        gsFxOff |= MODEST_FX;
+    } else {
+        if (scale == 1) {
+            scale = Port_Setting("modest_scale", 2);
+            scale = scale < 1 ? 1 : scale > 8 ? 8 : scale;
+        }
+        if (interp == 0) {
+            interp = Port_Setting("modest_interp", 0);
+            interp = interp < 0 ? 0 : interp > 3 ? 3 : interp;
+        }
+        gsFxOff &= ~(MODEST_FX & ~(unsigned)Port_Setting("modest_fx", 0));
+    }
+    gsPendingScale = scale; /* applied between two frames */
+    if (gsInterp >= 0) {
+        gsInterp = interp;
+    }
+    sModest = on ? 1 : 2;
+    Port_SettingSave("modest", sModest);
+    Port_SettingSave("scale", scale);
+    Port_SettingSave("interp", interp);
+    Port_SettingSave("fx_off", (int)gsFxOff);
+    Port_SettingsWrite();
+    fprintf(stderr, "bt3: low-end PC mode %s: %dx, %d fps\n", on ? "on" : "off", scale, 30 << interp);
+}
+/* Does this machine need it? By what the player sees: of the pictures a fight owes in half a second, more than one in
+   eight not shown (skipped, or the game running slowly). Ten such half seconds within a minute bring a line that says
+   where the mode is, once; it is never switched on by itself unless modest_auto is 1. Not in a fight's first seconds, not over one long stop, and not with more than four fighters: there
+   the fight itself is the work, and a smaller picture would not help. */
+static void modest_watch(void) {
+    extern int Port_BtlSeqLive(void), BtlSeq_GetState(void), BtlChar_GetCount(void), Port_NetActive(void); /* (state 0 to 3 until the fight is decided) */
+    extern void Port_UiNotice(const char *text);
+    extern int gPortOverlayOpen;
+    static uint64_t from;
+    static unsigned shown, ticks, at;
+    static uint8_t bad[120]; /* (a minute of half seconds) */
+    uint64_t now, took, due;
+    int state, i, count = 0, es;
+
+    if (sModest < 0) {
+        GsDraw_Modest();
+    }
+    if (sModest != 0) {
+        return;
+    }
+    state = Port_BtlSeqLive() ? BtlSeq_GetState() : -1;
+    if (state < 0 || state > 3 || gPortOverlayOpen || Port_NetActive() || getenv("BT3_UNCAPPED") != NULL || BtlChar_GetCount() > 4) {
+        from = 0;
+        ticks = state < 0 ? 0 : ticks;
+        return;
+    }
+    if (++ticks < 120 || ((gsPendingScale ? gsPendingScale : gsScale) == 1 && gsInterp <= 0)) { /* (or nothing left to give) */
+        return;
+    }
+    now = SDL_GetTicksNS();
+    if (from == 0) {
+        from = now;
+        shown = 0;
+        return;
+    }
+    shown++;
+    took = now - from;
+    if (took < 500000000ull) {
+        return;
+    }
+    due = took * 100 / (2 * Port_BlankNs()); /* (hundredths of a picture: the fight's own are 30 a second) */
+    bad[at] = took < 900000000ull && shown * 10000ull < due * 88;
+    from = now;
+    shown = 0;
+    at = (at + 1) % 120;
+    for (i = 0; i < 120; i++) {
+        count += bad[i];
+    }
+    if (count < 10) {
+        return;
+    }
+    memset(bad, 0, sizeof(bad));
+    es = Port_Setting("mod_language", 1) == 1;
+    if (!Port_Setting("modest_auto", 0)) { /* the picture is the player's: only told, once */
+        sModest = 2;
+        Port_SettingSave("modest", sModest);
+        Port_SettingsWrite();
+        Port_UiNotice(es ? "El juego va a tirones. Si quieres, hay un modo PC modesto en F1 > V\xc3\xad" "deo."
+                         : "The game is stuttering. There is a low-end PC mode in F1 > Video, if you want it.");
+        return;
+    }
+    GsDraw_ModestSet(1);
+    Port_UiNotice(es ? "Tu PC va justo: modo PC modesto activado. Se quita en F1 > V\xc3\xad" "deo."
+                     : "This PC is struggling: low-end PC mode is on. Switch it off in F1 > Video.");
+}
 void GsGpu_FrameEnd(void) {
     terrain_prof_frame();
+    hitch_frame();
     sTerrainWallsViews=0;sLiquidViews=0;sLiquidPass=0;
     if(sTerrainCache.valid){TdState t;if(!Port_TerrainSnapshot(&t))TC_Clear(&sTerrainCache);}
     if (gPortResim) { /* a frame that is only being re-run: nothing was recorded, nothing is shown */
@@ -4510,6 +5399,8 @@ void GsGpu_FrameEnd(void) {
         return;
     }
     uint64_t t0 = gpu_now();
+    GsGpu_ShowWait();
+    if (sShowNs != 0) { if (sBackend != NULL) tex_choke(sShowNs); sShowNs = 0; } /* (the last picture's; the textures of this list are new enough to stay) */
     if (sBackend != NULL) {
         int i;
 
@@ -4542,7 +5433,9 @@ void GsGpu_FrameEnd(void) {
             unsigned blanks = gPortVBlanks - sInterpLastBlank;
             sInterpLastBlank = gPortVBlanks;
             blanks = blanks < 1 ? 1 : blanks > 2 ? 2 : blanks;
-            sInterpSteps = (interp_steps() < sInterpCap ? interp_steps() : sInterpCap) * (int)blanks / 2;
+            if (gsInterp > 0) interp_yield((int)blanks);
+            sInterpSteps = interp_steps() < sInterpCap ? interp_steps() : sInterpCap;
+            sInterpSteps = (blanks == 2 && sSmooth.cap < sInterpSteps ? sSmooth.cap : sInterpSteps) * (int)blanks / 2;
             sInterpTickNs = (uint64_t)blanks * Port_BlankNs();
         }
         if (gsInterp > 0) {
@@ -4550,8 +5443,6 @@ void GsGpu_FrameEnd(void) {
             sInterpPrimCount = interp_prims(sInterpPrims);
         }
         if (gsInterp > 0 && sInterpSteps > 1 && interp_build(getenv("BT3_INTERP_T") != NULL ? (float)atof(getenv("BT3_INTERP_T")) : 1.0f / (float)sInterpSteps, 1)) {
-            uint64_t before;
-
             sInterpSaved.verts = gsVertCount;
             sInterpSaved.vuVerts = gsVuVertCount;
             sInterpSaved.vuIdx = gsVuIdxCount;
@@ -4563,14 +5454,8 @@ void GsGpu_FrameEnd(void) {
             for (i = 0; i < gsTargetCount && i < MAX_TARGETS; i++) {
                 sInterpSaved.tdraws[i] = gsTargets[i].draws;
             }
-            before = gpu_now();
-            interp_show(1); /* the first in-between picture; the others and the real one follow (GsGpu_InterpPump) */
-            sInterpBlendShown = gpu_now();
-            sInterpBlendTook = sInterpBlendShown - before;
-            if (sInterpBlendTook > 4000000ull) {
-                sInterpBlendTook = 4000000ull;
-            }
             sInterpNext = 2;
+            show_post(1, 1); /* the first in-between picture; the others and the real one follow (GsGpu_InterpPump) */
             if (getenv("BT3_INTERP_LOG") != NULL && (gInterpTicks++ % 300) == 299) {
                 fprintf(stderr, "interp: %u in-between pictures shown, %u ticks without; blocks: %u blended, %u not\n", gInterpShown, gInterpSkipped, gInterpPaired, gInterpUnpaired);
                 fprintf(stderr, "interp:   of those without a partner, %u moved with the camera\n", gInterpCamera);
@@ -4584,19 +5469,14 @@ void GsGpu_FrameEnd(void) {
                 gInterpPaired = gInterpUnpaired = gInterpCamera = gInterpTris = gInterpTrisBlended = 0;
             }
         } else {
-            uint64_t t1;
             if (gsInterp > 0) {
                 interp_remember();
                 gInterpSkipped++;
             }
-            t1 = gpu_now();
-            sBackend->frameEnd();
-            interp_cost(gpu_now() - t1);
-            interp_present_log('S');
-            scale_apply();
-            menu_labels_apply();
+            show_post(2, 0);
         }
     }
     gGpuEndNs += gpu_now() - t0;
+    modest_watch();
     skip_decide();
 }

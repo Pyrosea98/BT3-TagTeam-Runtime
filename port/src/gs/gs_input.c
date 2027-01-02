@@ -5,7 +5,7 @@
  * the settings file keeps.
  *
  * Each player has: one key per action (the 16 buttons and the 8 stick directions), one controller button or
- * trigger per pad button, and a controller slot (the n-th connected controller, or none). Defaults:
+ * trigger per pad button, and a controller slot (a stable controller position, or none). Defaults:
  *   player 1   first controller; arrows = d-pad, W A S D = left stick, Enter = START, Right Shift = SELECT,
  *              K = cross, L = circle, J = square, I = triangle, U = L1, O = R1, 7 = L2, 9 = R2
  *   player 2   second controller, no keys
@@ -415,66 +415,134 @@ static void test_pad(void) {
     }
 }
 
-/* The connected controllers, in SDL's order (the order the settings window lists them in), kept open. */
+/* Keep holes while other pads are playing. SDL instance IDs are per connection. */
 #define MAX_PADS 8
-static struct { SDL_JoystickID id; SDL_Gamepad *pad; } sOpen[MAX_PADS];
-static SDL_JoystickID sIds[MAX_PADS];
-static int sIdCount, sInit;
+typedef struct {
+    SDL_JoystickID id;
+    SDL_Gamepad *pad;
+    Uint16 vendor, product;
+    char path[512], serial[128];
+} PadDevice;
+static PadDevice sOpen[MAX_PADS];
+static int sInit;
+static Uint64 nextScan;
+static int scannedLayout;
+
+static int pad_present(SDL_JoystickID id, const SDL_JoystickID *ids, int count) {
+    for(int i=0;i<count;i++) if(ids[i]==id) return 1;
+    return 0;
+}
+
+static int same_device(const PadDevice *a,const PadDevice *b) {
+    if(a->path[0] && !strcmp(a->path,b->path)) return 1;
+    return a->vendor && a->vendor==b->vendor && a->serial[0] &&
+           !strcmp(a->serial,b->serial) && strspn(a->serial,"0:- ")!=strlen(a->serial);
+}
+
+static void remember(char *dst,size_t size,const char *s) {
+    if(s && strlen(s)<size) strcpy(dst,s);
+}
+
+/* A stale high-numbered layout can leave every physical pad unassigned.
+   Repair only an offset layout with no first slot, once per launch.
+   Keep disabled players, explicit sharing and ordinary permutations. */
+static void recover_layout(int live) {
+    int old[PORT_PLAYERS],high=0,next=0;
+    if(!live || scannedLayout) return;
+    scannedLayout=1;
+    if(live>PORT_PLAYERS) return;
+    for(int p=0;p<PORT_PLAYERS;p++){
+        old[p]=sPadSlot[p];
+        if(old[p]==0)return;
+        if(old[p]>=PORT_PLAYERS)high=1;
+    }
+    if(!high)return;
+    for(int p=0;p<PORT_PLAYERS;p++)if(old[p]>=0){
+        int q=0;
+        while(q<p && old[q]!=old[p])q++;
+        sPadSlot[p]=q<p?sPadSlot[q]:next++;
+    }
+    fprintf(stderr,"bt3: restored compact controller layout for %d live pads\n",live);
+}
+
+static void scan_pads(void) {
+    int count=0,live=0,changed=0;
+    SDL_JoystickID *ids=SDL_GetGamepads(&count);
+    if(!ids)return; /* an enumeration error is not an unplug */
+    for(int k=0;k<MAX_PADS;k++){
+        PadDevice *p=&sOpen[k];
+        if(!p->pad)continue;
+        if(pad_present(p->id,ids,count) && SDL_GamepadConnected(p->pad)){live++;continue;}
+        SDL_CloseGamepad(p->pad);
+        p->pad=NULL;p->id=0;changed=1;
+    }
+    PadDevice pending[MAX_PADS]={0};
+    int n=0;
+    for(int i=0;i<count && n+live<MAX_PADS;i++){
+        int k;
+        for(k=0;k<MAX_PADS;k++)if(sOpen[k].id==ids[i])break;
+        if(k<MAX_PADS)continue;
+        PadDevice d={0};d.id=ids[i];d.pad=SDL_OpenGamepad(d.id);
+        if(!d.pad)continue;
+        if(!SDL_GamepadConnected(d.pad)){SDL_CloseGamepad(d.pad);continue;}
+        d.vendor=SDL_GetGamepadVendor(d.pad);d.product=SDL_GetGamepadProduct(d.pad);
+        remember(d.path,sizeof d.path,SDL_GetGamepadPath(d.pad));
+        remember(d.serial,sizeof d.serial,SDL_GetGamepadSerial(d.pad));
+        for(k=0;k<MAX_PADS;k++)if(sOpen[k].pad && same_device(&sOpen[k],&d))break;
+        int j=0;
+        while(j<n && pending[j].id!=d.id && !same_device(&pending[j],&d))j++;
+        if(k<MAX_PADS || j<n){SDL_CloseGamepad(d.pad);continue;}
+        pending[n++]=d;
+    }
+    SDL_free(ids);
+    /* Resolve returning identities before a new pad can consume their slots.
+       Model matching is only a preference for vacant slots, never a dedup key. */
+    for(int pass=0;pass<3;pass++)for(int i=0;i<n;i++){
+        PadDevice *d=&pending[i];if(!d->pad)continue;
+        for(int k=0;k<MAX_PADS;k++){
+            PadDevice *p=&sOpen[k];
+            if(p->pad)continue;
+            if(pass==0&&!same_device(p,d))continue;
+            if(pass==1&&(!d->vendor||d->vendor!=p->vendor||d->product!=p->product))continue;
+            *p=*d;d->pad=NULL;live++;changed=1;break;
+        }
+    }
+    recover_layout(live);
+    if(changed)fprintf(stderr,"bt3: controller slots live=%d P1=%d P2=%d P3=%d P4=%d\n",live,sPadSlot[0]+1,sPadSlot[1]+1,sPadSlot[2]+1,sPadSlot[3]+1);
+}
 
 static void pads_refresh(void) {
     static unsigned calls;
-    SDL_JoystickID *ids;
-    int n = 0, i, k;
-
-    if (!sInit) {
+    if(!sInit){
         SDL_InitSubSystem(SDL_INIT_GAMEPAD);
-        sInit = 1;
-        test_pad();
-    } else if (calls++ % 120 != 0) { /* look for plugged and unplugged controllers about once a second */
-        return;
+        sInit=1;test_pad();
     }
-    ids = SDL_GetGamepads(&n);
-    sIdCount = 0;
-    for (i = 0; ids != NULL && i < n && sIdCount < MAX_PADS; i++) {
-        sIds[sIdCount++] = ids[i];
+    SDL_LockJoysticks();
+    Uint64 now=SDL_GetTicks();
+    if(now>=nextScan){
+        nextScan=now+250;
+        scan_pads();
+        if(calls++<4)test_pad_axes();
     }
-    SDL_free(ids);
-    for (k = 0; k < MAX_PADS; k++) { /* close the ones that are gone */
-        for (i = 0; i < sIdCount && sIds[i] != sOpen[k].id; i++) {
-        }
-        if (sOpen[k].pad != NULL && i == sIdCount) {
-            SDL_CloseGamepad(sOpen[k].pad);
-            sOpen[k].pad = NULL;
-        }
+    SDL_UnlockJoysticks();
+}
+
+int PortInput_PadIds(SDL_JoystickID *ids,int capacity) {
+    int count=0;
+    SDL_LockJoysticks();
+    for(int k=0;k<capacity;k++){
+        ids[k]=k<MAX_PADS?sOpen[k].id:0;
+        if(ids[k])count=k+1;
     }
-    for (i = 0; i < sIdCount; i++) { /* open the new ones */
-        for (k = 0; k < MAX_PADS && !(sOpen[k].pad != NULL && sOpen[k].id == sIds[i]); k++) {
-        }
-        if (k == MAX_PADS) {
-            for (k = 0; k < MAX_PADS && sOpen[k].pad != NULL; k++) {
-            }
-            if (k < MAX_PADS) {
-                sOpen[k].id = sIds[i];
-                sOpen[k].pad = SDL_OpenGamepad(sIds[i]);
-            }
-        }
-    }
-    if (calls < 400) {
-        test_pad_axes();
-    }
+    SDL_UnlockJoysticks();
+    return count;
 }
 
 static SDL_Gamepad *pad_of(int player) {
-    int slot = sPadSlot[player], k;
-    if (slot < 0 || slot >= sIdCount) {
-        return NULL;
-    }
-    for (k = 0; k < MAX_PADS; k++) {
-        if (sOpen[k].pad != NULL && sOpen[k].id == sIds[slot]) {
-            return sOpen[k].pad;
-        }
-    }
-    return NULL;
+    int k=sPadSlot[player];
+    if(k<0||k>=MAX_PADS)return NULL;
+    SDL_Gamepad *p=sOpen[k].pad;
+    return p && SDL_GamepadConnected(p)?p:NULL;
 }
 
 /* Shared keyboard routing uses physical/logical player slots, not fighter IDs. */
@@ -780,10 +848,17 @@ void PortInput_StickView(int player, PortStickView *out) {
  * controller, which is the one that plays there.
  */
 #define RUMBLE_MS 250
-static struct { SDL_Gamepad *pad; Uint16 low, high; Uint64 at; int lastLarge, lastSmall; } sRumble[PORT_PLAYERS];
+/* Round 178: some controllers (wireless ones) keep the caller waiting for each command, and the picture stopped with
+ * them. Every command is timed: a controller that takes SLOW or more gets at most one per ten times its longest call,
+ * each living long enough to reach the next; one that takes OFF or more twice gets no more until it is plugged again.
+ * (After NauTaro's correction in DBZ-BT4-Tag-Team-Decomp.) */
+#define RUMBLE_SLOW_NS 4000000ull
+#define RUMBLE_OFF_NS 50000000ull
+static struct { SDL_Gamepad *pad; Uint16 low, high; Uint64 at; int lastLarge, lastSmall; Uint64 cost; int stalls, off; } sRumble[PORT_PLAYERS];
 
 static void rumble_send(int player, SDL_Gamepad *g, Uint16 low, Uint16 high, int why) {
-    Uint64 now = SDL_GetTicks();
+    Uint64 now = SDL_GetTicks(), took;
+    int ms = RUMBLE_MS;
 
     if (sRumble[player].pad != g && sRumble[player].pad != NULL && (sRumble[player].low | sRumble[player].high) != 0) {
         int k; /* another controller became this player's: the old one, if it is still there, is stopped */
@@ -794,8 +869,23 @@ static void rumble_send(int player, SDL_Gamepad *g, Uint16 low, Uint16 high, int
         }
         sRumble[player].low = sRumble[player].high = 0;
     }
+    if (sRumble[player].pad != g) {
+        sRumble[player].cost = 0;
+        sRumble[player].stalls = sRumble[player].off = 0;
+    }
     sRumble[player].pad = g;
-    if (low == sRumble[player].low && high == sRumble[player].high && ((low | high) == 0 || now - sRumble[player].at < RUMBLE_MS / 2)) {
+    if (sRumble[player].off) {
+        return;
+    }
+    if (sRumble[player].cost != 0) {
+        Uint64 gap = sRumble[player].cost * 10 / 1000000;
+        if (gap < RUMBLE_MS / 2) { gap = RUMBLE_MS / 2; }
+        if (now - sRumble[player].at < gap) {
+            return;
+        }
+        ms = (int)gap + RUMBLE_MS;
+    }
+    if (low == sRumble[player].low && high == sRumble[player].high && ((low | high) == 0 || now - sRumble[player].at < (Uint64)ms / 2)) {
         return; /* (the same again: only said again before it would run out) */
     }
     if (getenv("BT3_RUMBLE_LOG") != NULL) {
@@ -806,7 +896,18 @@ static void rumble_send(int player, SDL_Gamepad *g, Uint16 low, Uint16 high, int
                 (low | high) != 0 ? RUMBLE_MS : 0, whys[why]);
     }
     if (g != NULL) {
-        SDL_RumbleGamepad(g, low, high, (low | high) != 0 ? RUMBLE_MS : 0);
+        took = SDL_GetTicksNS();
+        SDL_RumbleGamepad(g, low, high, (low | high) != 0 ? ms : 0);
+        took = SDL_GetTicksNS() - took;
+        if (took >= RUMBLE_OFF_NS && ++sRumble[player].stalls >= 2) {
+            sRumble[player].off = 1;
+            fprintf(stderr, "rumble: player %d's controller held the game for %d ms: no more vibration for it\n", player + 1, (int)(took / 1000000));
+        } else if (took >= RUMBLE_SLOW_NS && took > sRumble[player].cost) {
+            if (sRumble[player].cost == 0) {
+                fprintf(stderr, "rumble: player %d's controller takes %d ms for a command: fewer are sent\n", player + 1, (int)(took / 1000000));
+            }
+            sRumble[player].cost = took;
+        }
     }
     sRumble[player].low = low;
     sRumble[player].high = high;

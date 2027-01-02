@@ -30,14 +30,27 @@
 #include "mod_achievements.h"
 #include <stdio.h>
 #include "plat_beta8.h" /* port/include: file ids for the Beta8 model volumes (the mod's added characters) */
+extern int Port_Beta8VoiceDonor(int chara);
+extern int Port_VoiceDonorOverride(int chara);  /* plat_beta8.c: corrected MT/SX voice donors, -1 = table value */
+extern int Port_StreamVoiceDonor(int logical);  /* plat_beta8.c: a stock character 0..160 for every id */
+extern int Port_IsBeta25(void);
 /* A voice bank exists only for the stock character ids; an added character uses the first stock voice. */
+extern int Port_R135Voice(int chara,int costume); /* plat_beta8.c, round 135: a child's outfit speaks as a child */
 static s32 Port_BattleVoiceFile(s32 chara){
  s32 language=(gSaveData->flags&SAVE_FLAG_VOICE)!=0;
- if(chara==301)return Port_Beta8VoiceFileId(chara,language);
+ if(chara==301||(chara>=330&&chara<=450)||(chara>=624&&chara<=820&&Port_VoiceDonorOverride(chara)<0)){ /* 624..820: round 26 / 30 own ISO voice banks (unless corrected: 813) */
+  s32 file=Port_Beta8VoiceFileId(chara,language);
+  if(file>=0)return file;
+ }
+ { int fix = Port_VoiceDonorOverride(chara); int donor = fix >= 0 ? fix : Port_Beta8VoiceDonor(chara); if (donor >= 0) chara = donor; }
+ /* Model-host aliases whose stock bank is another character's voice. */
+ if(Port_IsBeta25()){}
+ else if(chara>=296&&chara<=299)chara=97; /* King Cold forms (hosts: Cooler / Mecha Frieza) */
+ else if(chara==321)chara=101;            /* Android 17 GT (host: Tapion) */
  if(chara>160){
   s32 stock=Port_Beta8StockAlias(chara);
   if(stock>=0)chara=stock;
-  else {s32 file=Port_Beta8VoiceFileId(chara,language);if(file>=0)return file;chara=0;}
+  else {s32 file=Port_Beta8VoiceFileId(chara,language);if(file>=0)return file;chara=Port_StreamVoiceDonor(chara);if(chara>160)chara=0;} /* (no bank of its own: its stream donor, e.g. Raditz Great Ape 188 -> 78) */
  }
  if(chara<0)chara=0;
  return chara+(language?BTL_FILE_VOICE_ALT:BTL_FILE_VOICE);
@@ -47,9 +60,23 @@ static s32 Port_BattleMemberFile(s32 chara,s32 side){
  s32 mapped=Port_Beta8MemberFileId(chara,side);
  s32 stock;
  if(mapped>=0)return mapped;
- stock=Port_Beta8StockAlias(chara);
- if(stock>=0)chara=stock;
- else if(chara<0||chara>160)chara=0;
+ if(chara==482)chara=46;
+ else if(chara==483||chara==562)chara=47;
+ else if(chara==484)chara=44;
+ else if(chara==485||chara==563)chara=45;
+ else {
+  stock=Port_Beta8StockAlias(chara);
+  if(stock>=0)chara=stock;
+  else if(chara<0||chara>160)chara=0;
+ }
+ /* Round 132: the stand-in of some forms (the added Great Apes: 592 -> 174) is an added character itself. The disc
+    has this block for 0..160 only: the file taken for 174 is another thing, far larger, and it was written over the
+    block's 0x1000 bytes and the heap behind them. */
+ if(chara<0||chara>160){
+  mapped=Port_Beta8MemberFileId(chara,side);
+  if(mapped>=0)return mapped;
+  chara=0;
+ }
  return chara*2+side+BTL_FILE_CHARA_DATA;
 }
 extern int Port_ExtraSetup(int mode, int members0, int members1, int split, int replay, int script);
@@ -98,9 +125,15 @@ static s32 Port_LoadObj(s32 i) {
 /* The Beta8 image's playable disc stages (0..34 and 0x27..0x29) load the mod's own stage maps, not the stock
    disc's: AFS1 entry 1141 + stage for the normal model (global id 1142 + stage) and 1203 + stage for the
    split-screen one (global 1204 + stage). The stock 0x171/0x198 ids point at the 1x variants. */
-#define PORT_DISC_STAGE_MODEL(stage) ((stage) + 1142)
-#define PORT_DISC_STAGE_SPLIT(stage) ((stage) + 1204)
-#define BTL_STAGE_MODEL(stage) (Port_IsAddedStage(stage) ? PORT_ADDED_STAGE_FILE(stage) : PORT_DISC_STAGE_MODEL(stage))
+extern int Port_IsBeta25(void); /* port/src/plat_beta25.c: the 2.5 disc keeps the stock ids */
+#define PORT_DISC_STAGE_MODEL(stage) ((stage) + (Port_IsBeta25() ? BTL_FILE_STAGE : 1142))
+#define PORT_DISC_STAGE_SPLIT(stage) ((stage) + (Port_IsBeta25() ? BTL_FILE_STAGE_SPLIT : 1204))
+/* Round 184: the places of BT2's scenes, made from the player's own disc (bt2_story.c); their numbers are far behind
+   those of added stages (0x40.. and 0x4A.. there, 0x340.. and 0x34A.. here). */
+#define BT2_EVENT_STAGE 0x340
+#define BT2_OWN_STAGE 0x34A
+#define BT2_STAGE_FILE(stage) ((stage) >= BT2_OWN_STAGE ? 0xD48 + 100000 + 59970 + ((stage) - BT2_OWN_STAGE) : 0xD48 + 100000 + 2488 + ((stage) - BT2_EVENT_STAGE))
+#define BTL_STAGE_MODEL(stage) ((stage) >= BT2_EVENT_STAGE ? BT2_STAGE_FILE(stage) : Port_IsAddedStage(stage) ? PORT_ADDED_STAGE_FILE(stage) : PORT_DISC_STAGE_MODEL(stage))
 /* Only stages 0..34 have a bank at 0x14E + stage on this disc. 0x23 (random) and the Beta8 extras 0x27..0x29
    would fall on stage model files (AFS1 368+, header 0x19), which Snd_SetupBank reads as a bank and crashes on;
    they use stage 0's bank, as an added stage does. */
@@ -288,7 +321,7 @@ s32 BtlLoad_StepStageReload(BtlJob *job) {
 #ifdef PORT
         /* PC build: a stage added from outside the disc has one model only; a disc stage (0..34, 0x27..0x29)
            uses the Beta8 normal/split maps (PORT_DISC_STAGE_* above). */
-        if (Port_IsAddedStage(Battle_GetStage())) {
+        if (Port_IsAddedStage(Battle_GetStage()) || Battle_GetStage() >= BT2_EVENT_STAGE) {
             id = BTL_STAGE_MODEL(Battle_GetStage());
         } else
 #endif
@@ -520,6 +553,7 @@ s32 BtlLoad_StepChara(BtlJob *job) {
            parameters and animation/voice requests; CH3 keeps its severed arm. */
         if(job->chara==22&&job->costume==0&&job->variant&&Port_StoryChapter()==6)
             model=Port_Beta8ResolveFile(23,0,1,0,model);
+        { extern void Port_LoadStepLog(int, int, int, int); Port_LoadStepLog((int)job->side, (int)job->chara, (int)job->costume, (int)model); } /* round 64 */
 #endif
 #ifdef PORT
         if (job->side >= 2) {
@@ -548,7 +582,7 @@ s32 BtlLoad_StepChara(BtlJob *job) {
             file8=Port_Beta8ResolveFile(job->animChara,job->costume,job->variant!=0,1,file8);
             file9=Port_Beta8ResolveFile(job->unk1C,job->costume,job->variant!=0,2,file9);
 #endif
-            voice = Port_BattleVoiceFile(job->voiceChara);
+            voice = Port_BattleVoiceFile(Port_R135Voice(job->voiceChara,job->costume));
             BtlRes_Reload(BattleSide_GetModelSlot(job->side), model, file8, file9);
             res->bank = File_Request3(voice, res->bank, res->bankSize);
             if (!BtlCtrl_IsSwitching(job->side)) {
@@ -734,8 +768,8 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
 #endif
         res->sndCommon = File_Request3(BTL_FILE_SND_COMMON, NULL, 0);
         res->sndStage = File_Request3(BTL_STAGE_BANK(Battle_GetStartStage()), NULL, 0);
-        res->sndChara[0] = File_Request3(Port_BattleVoiceFile(BattleSide_GetStartChara(0)), NULL, 0);
-        res->sndChara[1] = File_Request3(Port_BattleVoiceFile(BattleSide_GetStartChara(1)), NULL, 0);
+        res->sndChara[0] = File_Request3(Port_BattleVoiceFile(Port_R135Voice(BattleSide_GetStartChara(0),BattleSide_GetStartCostume(0))), NULL, 0);
+        res->sndChara[1] = File_Request3(Port_BattleVoiceFile(Port_R135Voice(BattleSide_GetStartChara(1),BattleSide_GetStartCostume(1))), NULL, 0);
         job->state++;
         return 0;
     case 1:
@@ -823,7 +857,7 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
 #ifdef PORT
         /* PC build: see the note in the stage-swap job: an added stage has one model; a disc stage uses the
            Beta8 normal/split maps. */
-        if (Port_IsAddedStage(Battle_GetStartStage())) {
+        if (Port_IsAddedStage(Battle_GetStartStage()) || Battle_GetStartStage() >= BT2_EVENT_STAGE) {
             id = BTL_STAGE_MODEL(Battle_GetStartStage());
         } else
 #endif
@@ -870,6 +904,12 @@ static s32 BtlLoad_StepInitialOnce(BtlJob *job) {
         ev = Battle_GetEventWork();
         ev->script = Gsc_LoadFile(res->script);
         Gsc_RunAction(ev->script, 1000);
+#ifdef PORT
+        {
+            extern void Bt2Story_Setup(s32 script);
+            Bt2Story_Setup(ev->script);
+        }
+#endif
         BtlScript_ScanEvents(ev->script);
         BtlScript_Nop();
         BattleSetup_Finish();
@@ -900,6 +940,8 @@ s32 BtlLoad_StepInitial(BtlJob *job) {
   return 0;
  }
 #endif
+ {static int trace=-1,last,calls;if(trace<0)trace=getenv("BT3_LOAD_TRACE")!=NULL;
+  if(trace&&(job->state!=last||++calls%120==0)){extern void Port_FileQueueLog(void);fprintf(stderr,"bt3: first load: step %d (from %d)\n",job->state,last);last=job->state;Port_FileQueueLog();}}
  return BtlLoad_StepInitialOnce(job);
 }
 
@@ -912,6 +954,9 @@ s32 BtlLoad_RequestStageReload(s32 stage) {
         return 0;
     }
     job = BtlJob_Alloc();
+#ifdef PORT
+    if (job == NULL) { return 0; } /* round 178: every loader is taken; asked again next frame */
+#endif
     memset(job, 0, sizeof(BtlJob));
     job->step = BtlLoad_StepStageReload;
     job->state = 0;
@@ -935,6 +980,9 @@ s32 BtlLoad_RequestStageChange(s32 stage) {
         return 0;
     }
     job = BtlJob_Alloc();
+#ifdef PORT
+    if (job == NULL) { return 0; } /* round 178: every loader is taken; asked again next frame */
+#endif
     memset(job, 0, sizeof(BtlJob));
     job->step = BtlLoad_StepStageChange;
     job->state = 0;
@@ -945,6 +993,9 @@ s32 BtlLoad_RequestStageChange(s32 stage) {
     return 1;
 }
 
+#ifdef PORT
+#include "../../port/include/mod_stage_phases.inc"
+#endif
 /* Per frame: turns a pending type-1 request of the fighter manager into a BtlLoad_StepObject job. */
 void BtlLoad_PollObjectRequest(void) {
     s32 id;
@@ -955,6 +1006,10 @@ void BtlLoad_PollObjectRequest(void) {
     BtlJob *job;
 
 #ifdef PORT
+    Port_StagePhaseTick();
+#endif
+
+#ifdef PORT
     for (side = 0; side < Port_LoadFighters(); side++) { /* (every fighter of the roster: an experiment) */
 #else
     for (side = 0; side < 2; side++) {
@@ -963,6 +1018,9 @@ void BtlLoad_PollObjectRequest(void) {
             s32 nativeObject;
             BtlChange_GetArgs(&id, &costume, &variant, &nativeObject, NULL, NULL, &slot);
             job = BtlJob_Alloc();
+#ifdef PORT
+            if (job == NULL) { return; } /* round 178: every loader is taken; asked again next frame */
+#endif
             memset(job, 0, sizeof(BtlJob));
             job->step = BtlLoad_StepObject;
             job->side = side;
@@ -1003,6 +1061,9 @@ void BtlLoad_PollCharaRequest(void) {
                 modelOnly = 0;
             }
             job = BtlJob_Alloc();
+#ifdef PORT
+            if (job == NULL) { return; } /* round 178: every loader is taken; asked again next frame */
+#endif
             memset(job, 0, sizeof(BtlJob));
             job->side = side;
             job->kind = BTL_JOB_KIND_CHANGE;
@@ -1490,7 +1551,9 @@ static void Port_LoadExtras(void) {
         /* (Local players 3 and 4, port/src/plat_fighters.c: a fight chosen for one player becomes the two players'
            split-screen one, side 2 on controller 2, before its stage, made for the screen mode, is asked for) */
         extern int Port_LocalQuadFight(int mode, int members0, int members1, int replay, int script);
-        if (!Battle_IsSplitScreen() && Port_LocalQuadFight(Battle_GetMode(), setup->sides[0].memberCount, setup->sides[1].memberCount,
+        extern int Port_Setting(const char *name, int def);
+        int com_vs_com = Port_Setting("duel_team_battle", 0) && (setup->sides[0].control == 2 && setup->sides[1].control == 2);
+        if (!Battle_IsSplitScreen() && !com_vs_com && Port_LocalQuadFight(Battle_GetMode(), setup->sides[0].memberCount, setup->sides[1].memberCount,
                                                           BattleReplay_IsActive(), Battle_GetScript() >= 0)) {
             setup->rule.screenMode = 1;
             if (!Port_CoopActive()) {
@@ -1887,8 +1950,8 @@ void BtlMember_Init(BattleMember *m, s32 chara, s32 costume, s32 variant, s32 cp
     if (items != NULL) {
         m->items = *items;
     }
-    BtlMember_ApplyItems(m);
     m->chara = chara;
+    BtlMember_ApplyItems(m);
     m->costume = costume;
     m->variant = variant;
     m->cpuLevel = cpuLevel;
@@ -2096,6 +2159,15 @@ void BattleSetup_SetRule(s32 screenMode, s32 mode, s32 bgm, s32 timeLimit, s32 a
         }
     }
 #endif
+#ifdef PORT
+    {
+        extern int Port_MusicRandomPick(void); /* round 121: "Música aleatoria" */
+        int pick = Port_MusicRandomPick();
+        if (pick >= 0) {
+            bgm = pick;
+        }
+    }
+#endif
     if (bgm == 24) {
         rule->bgm = rand() % 24;
     } else {
@@ -2299,8 +2371,26 @@ s32 BattleReplay_Load(BtlReplay *buf, s32 size) {
 
 /* Non-zero while the battle plays a replay. */
 s32 BattleReplay_IsActive(void) {
+#ifdef PORT /* Round 169: a fight recorded under a replay's rules (the game's own), so that it can be played back */
+    extern int Port_ReplayPure(void);
+    if (!gBattleReplay.active && Port_ReplayPure()) {
+        return 1;
+    }
+#endif
     return gBattleReplay.active;
 }
+
+#ifdef PORT
+/* The fight as it really begins (a test may have changed who fights after the block was made). */
+void BattleReplay_KeepSetup(void) {
+    gBattleReplay.setup = *SETUP();
+}
+
+/* Non-zero only while recorded input is played back. */
+s32 BattleReplay_IsPlaying(void) {
+    return gBattleReplay.active;
+}
+#endif
 
 /* Non-zero when the replay block came from BattleReplay_Load. */
 s32 BattleReplay_IsLoaded(void) {
@@ -2316,7 +2406,12 @@ BtlReplayRec *BattleReplay_GetData(void) {
 s32 BattleReplay_TestDataFlag(void) {
     BtlReplayRec *data = BattleReplay_GetData();
 
-    if (BattleReplay_IsActive() == 0) {
+#ifdef PORT /* (a fight being recorded under a replay's rules has not run out of input) */
+    if (gBattleReplay.active == 0 && BattleReplay_IsActive()) {
+        return 0;
+    }
+#endif
+    if (gBattleReplay.active == 0) {
         return 1;
     }
     if ((data->flags & 1) != 0) {

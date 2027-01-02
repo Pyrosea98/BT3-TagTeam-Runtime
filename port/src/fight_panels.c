@@ -51,7 +51,7 @@ extern int BtlChar_TestFlag(void GAME_PTR chr, unsigned n);
 
 extern int Port_FilePath(int ptid, int flid, const char *fname, char *out, int size); /* plat_file.c */
 #define FACE_FILE 0x2F9 /* the large portraits (the character select's): file FACE_FILE + character of partition 1 */
-#define CHARA_MAX 330 /* stock roster, native aliases and Yajirobe (301) */
+#define CHARA_MAX 2048 /* stock roster, native aliases, Yajirobe (301), Beta 2.5 (330..450), Multiverse (451..522), Super Expansion (523+) */
 
 /* include/battle/btl_char_member.h: BtlMemberChr */
 #define CHR_ACTIVE 0x994
@@ -90,7 +90,7 @@ static void portrait_path(int side, int slot, int chara, int costume) {
     }
     id=Port_Beta8PortraitFileId(chara,costume);
     if(id>=0){if(!Port_FilePath((id>>24)&15,id&0xffffff,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0;}
-    else if(!Port_FilePath(1,FACE_FILE+chara-1,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0;
+    else if(chara<1||chara>160||!Port_FilePath(1,FACE_FILE+chara-1,NULL,sPath[side][slot],FP_PATH))sPath[side][slot][0]=0; /* stock faces only */
 
 }
 
@@ -194,6 +194,112 @@ static void read_revive_rings(FpState*st){
   }
  }
 }
+/* Round 169: the list of techniques of each view's own fighter (names: the fighter's own list, battle object + 0xBC). From
+   PRODIGYBT3's Tenkaichi3-PAL-Online and the BT4decomp port (AGPL-3.0), here for every view of a split screen. */
+extern int BtlInput_IsHeld(void GAME_PTR chr, unsigned mask);
+extern int BtlSuper_GetKiCost(void GAME_PTR chr, int slot);
+extern int BtlSkill_GetBlastCost(void GAME_PTR chr, int slot);
+extern void GAME_PTR BtlChar_GetObj(void GAME_PTR chr);
+/* The name of entry n of a name list (u16 text: lines "xx[&NNN]*...name" after a first character): UTF-8 */
+static void entry_name(const uint16_t GAME_PTR p, int n, char *out, int size) {
+    int k = 0;
+    out[0] = '\0';
+    if (p == NULL) {
+        return;
+    }
+    p += 1;
+    while (*p != 0) {
+        const uint16_t GAME_PTR line;
+        p += 2;
+        if (p[-1] == 0 || p[-2] == 0) {
+            return;
+        }
+        if (p[0] == '&') {
+            p += 4; /* (an unlock condition: the entry counts whatever it says) */
+        }
+        if (p[0] == '@') {
+            return;
+        }
+        if (p[0] == '*') {
+            if (n <= 0) {
+                int i;
+                for (i = 0; i < 4 && p[i] != 0; i++) {
+                }
+                for (line = p + i; *line != 0 && *line != 10 && *line != 13 && k < size - 4; line++) {
+                    unsigned c = *line;
+                    if (c < 0x80) {
+                        out[k++] = (char)c;
+                    } else if (c < 0x800) {
+                        out[k++] = (char)(0xC0 | (c >> 6));
+                        out[k++] = (char)(0x80 | (c & 0x3F));
+                    } else {
+                        out[k++] = (char)(0xE0 | (c >> 12));
+                        out[k++] = (char)(0x80 | ((c >> 6) & 0x3F));
+                        out[k++] = (char)(0x80 | (c & 0x3F));
+                    }
+                }
+                while (k > 0 && out[k - 1] == ' ') {
+                    k--;
+                }
+                out[k] = '\0';
+                return;
+            }
+            n--;
+        }
+        while (*p != 0 && *p != 10 && *p != 13) {
+            p++;
+        }
+        if (*p != 0) {
+            p++;
+        }
+    }
+}
+/* Round 169: what the modern camera (gs/cam_modern.c) asks of a fighter: its number, its target's, their health. */
+void Port_CamFighters(int objId,int *me,int *foe,int *hp,int *foeHp){
+ extern void GAME_PTR BtlChar_FindByObjId(int);
+ void GAME_PTR c=BtlChar_FindByObjId(objId);int i,n=BtlChar_GetCount();uint8_t GAME_PTR m;
+ *me=*foe=*hp=*foeHp=-1;if(!c)return;
+ for(i=0;i<n;i++)if(BtlChar_Get(i)==c)*me=i;
+ if(*me<0)return;
+ m=(uint8_t GAME_PTR)c+CHR_MEMBERS+rd((uint8_t GAME_PTR)c,CHR_ACTIVE)*MEMBER_SIZE;*hp=rd(m,MEMBER_GAUGE);
+ *foe=Port_CamTarget(*me);
+ if(*foe>=0&&*foe<n&&(c=BtlChar_Get(*foe))!=0){m=(uint8_t GAME_PTR)c+CHR_MEMBERS+rd((uint8_t GAME_PTR)c,CHR_ACTIVE)*MEMBER_SIZE;*foeHp=rd(m,MEMBER_GAUGE);}
+}
+/* The name shown: the fighter's own; some of the community's fighters come without any, and get what the button is. */
+static void move_name(const uint16_t GAME_PTR names,int k,char *out,int size){
+ static const char *const plain[2][FP_MOVES]={{"Skill 1","Skill 2","Technique 1","Technique 2","Ultimate"},
+  {"Habilidad 1","Habilidad 2","T\xc3\xa9" "cnica 1","T\xc3\xa9" "cnica 2","T\xc3\xa9" "cnica definitiva"}};
+ char any[64];int j;
+ entry_name(names,k,out,size);
+ if(out[0])return;
+ for(j=0;j<FP_MOVES;j++){entry_name(names,j,any,(int)sizeof(any));if(any[0])return;} /* (only this one is missing: he has none) */
+ snprintf(out,size,"%s",plain[Port_Setting("mod_language",1)==1][k]);
+}
+static void read_moves(FpState *st){
+ int q,k;
+ for(q=0;q<st->viewCount;q++){FpView *v=&st->view[q];void GAME_PTR c;uint8_t GAME_PTR obj;const uint16_t GAME_PTR names;
+  if(v->me<0||v->me>=st->actorCount||!st->actor[v->me].present||!st->actor[v->me].player)continue;
+  c=BtlChar_Get(v->me);if(!c)continue;
+  v->chargeHeld=BtlInput_IsHeld(c,0x200)!=0;
+  obj=(uint8_t GAME_PTR)BtlChar_GetObj(c);if(!obj)continue;
+  names=*(const uint16_t GAME_PTR GAME_PTR)(obj+0xBC);
+  for(k=0;k<FP_MOVES;k++){FpMove *m=&v->move[k];
+   move_name(names,k,m->name,(int)sizeof(m->name));
+   if(!m->name[0])continue;
+   m->cost=k<2?BtlSkill_GetBlastCost(c,k):BtlSuper_GetKiCost(c,k);
+   m->usable=(k<2?st->actor[v->me].blast:st->actor[v->me].ki)>=m->cost&&(k<4||st->actor[v->me].poweredUp);
+  }
+ }
+}
+/* (the tests, BT3_MOVES_LOG: the list of every fighter, once a fight) */
+void Port_MovesLog(void){
+ int i,k,n=BtlChar_GetCount();char name[64];
+ for(i=0;i<n;i++){void GAME_PTR c=BtlChar_Get(i);uint8_t GAME_PTR obj=c?(uint8_t GAME_PTR)BtlChar_GetObj(c):0;uint8_t GAME_PTR m=c?(uint8_t GAME_PTR)BtlMember_GetActive(c):0;
+  if(!obj||!m)continue;
+  fprintf(stderr,"bt3: moves: %d",rd(m,0));
+  for(k=0;k<FP_MOVES;k++){move_name(*(const uint16_t GAME_PTR GAME_PTR)(obj+0xBC),k,name,(int)sizeof(name));fprintf(stderr," | %s (%d)",name,k<2?BtlSkill_GetBlastCost(c,k):BtlSuper_GetKiCost(c,k));}
+  fprintf(stderr,"\n");}
+}
 static void read_actors(FpState *st){
  int i,q,n=Port_ModHudViewCount(),quad=Port_QuadMode();FpPoint head;
  if(n<1||n>4)n=1;st->viewCount=n;st->actorCount=BtlChar_GetCount();if(st->actorCount>FP_ACTORS)st->actorCount=FP_ACTORS;
@@ -209,9 +315,28 @@ static void read_actors(FpState *st){
   a->blast=rd(m,0x54);a->blastMax=rd(m,0x58);a->maxPower=rd(m,0x5c);a->poweredUp=BtlChar_TestFlag(c,6);a->player=Port_TargetHuman(i)?rd(c,4)+1:0;a->team=Port_Team(i);a->fusionSeconds=Port_FusionClockSeconds(i);a->fusionMove=a->fusionAttack=-1;a->fusionSwap=0;
   {extern int Port_FusionControlPads(int,int*,int*),Port_FusionControlSeconds(int);if(Port_FusionControlPads(i,&a->fusionMove,&a->fusionAttack)){a->player=a->fusionAttack+1;a->fusionSwap=Port_FusionControlSeconds(i);}}
 
-  snprintf(a->name,sizeof(a->name),"%s",Port_CharaName(a->chara));
+  {
+   extern int Port_SpecialCopiedChara(int);
+   int copied = Port_SpecialCopiedChara(i);
+   if (copied >= 0) {
+    snprintf(a->name,sizeof(a->name),"%s [+%s]",Port_CharaName(a->chara),Port_CharaName(copied));
+   } else {
+    extern const char *Port_CharaNameCostume(int,int);
+    snprintf(a->name,sizeof(a->name),"%s",Port_CharaNameCostume(a->chara,a->costume)); /* round 49 */
+   }
+  }
   {extern void Port_ReviveHud(int,int*,int*,int*,int*);Port_ReviveHud(i,&a->reviveTarget,&a->reviveProgress,&a->reviveRecovering,&a->reviveInsufficient);}
+  {extern void Port_TeamChaseHud(int,int*,int*);Port_TeamChaseHud(i,&a->chaseKind,&a->chaseLeft);} /* round 131 */
+  {extern void Port_FollowHud(int,int*,int*);if(!a->chaseKind)Port_FollowHud(i,&a->chaseKind,&a->chaseLeft);} /* round 132 */
   {extern void Port_AssistHud(int,int*,int*,int*);Port_AssistHud(i,&a->assistKind,&a->assistState,&a->assistHelpers);}
+  {extern void Port_AssistMoveHud(int,char*,int);Port_AssistMoveHud(i,a->assistMove,(int)sizeof(a->assistMove));if(a->assistMove[0]&&!a->assistKind)a->assistKind=3;} /* round 193 */
+  {extern void Port_KaiokenHud(int,int*,int*);Port_KaiokenHud(i,&a->kaioken,&a->kaiokenTension);} /* round 45 */
+  {extern int Port_KaiokenNoTint(int);a->kaiokenAndroid=Port_KaiokenNoTint(i);} /* round 61 */
+  {extern void Port_SpeedHud(int,int*);int o[7];Port_SpeedHud(i,o);a->speedKind=o[0];a->speedLv=o[1];a->speedLvMax=o[2];a->speedBar=o[3];a->speedCd=o[4];a->speedBlind=o[5];a->speedPp=o[6];} /* round 113 */
+  {extern void Port_WearHud(int,int*,int*,int*);Port_WearHud(i,&a->wearBar,&a->wearWarn,&a->wearStyle);} /* round 113/115 */
+  {extern int Port_RestHud(int,int*);a->restKind=Port_RestHud(i,&a->restVal);} /* round 170 */
+  {extern void Port_MechHud(int,int*);int o[8];Port_MechHud(i,o);a->mechKind=o[0];a->mechVal=o[1];a->mechMax=o[2];a->mechPct=o[3];a->mechStyle=o[4];a->mechAux=o[5];a->mechWheelPack=o[6];a->mechWheelFill=o[7];} /* round 119, 124 */
+  {extern void Port_KaiokenHudEx(int,int*,int*,int*);Port_KaiokenHudEx(i,&a->kaiokenSore,&a->kaiokenLock,&a->kaiokenTop);} /* round 49 */
   {extern int Port_FusionReadyMask(void GAME_PTR),Port_FusionConsentHud(int),Port_FusionClockProgress(int);a->fusionReadyMask=Port_FusionReadyMask(c);a->fusionAccept=Port_FusionConsentHud(i);a->fusionProgress=Port_FusionClockProgress(i);}
   sHudLastAlive[i]=*a;
   BtlCharApi_GetNodePos(rd(c,12),0x30,&head);
@@ -254,7 +379,7 @@ void PortPanels_GameTick(void) {
         st.battle = st.side[0].found && st.side[1].found;
         h = gHud;
         {extern int Port_StoryAssistBlocked(void);st.gauges = st.battle && h != NULL && (h->flags & HUD_SHOW_GAUGES) != 0 && !Port_StoryAssistBlocked();}
-        if(st.gauges){uint8_t GAME_PTR work=(uint8_t GAME_PTR)Battle_GetWork();st.paused=work&&(rd(work,0x19F0)&0x100)!=0;if(!work||(rd(work,0x19F0)&(0x4000|0x2000|0x8000)))st.gauges=0;else {read_actors(&st);read_fusion_partners(&st);}}
+        if(st.gauges){uint8_t GAME_PTR work=(uint8_t GAME_PTR)Battle_GetWork();st.paused=work&&(rd(work,0x19F0)&0x100)!=0;if(!work||(rd(work,0x19F0)&(0x4000|0x2000|0x8000)))st.gauges=0;else {read_actors(&st);read_fusion_partners(&st);read_moves(&st);}}
         if (st.battle && !st.paused) read_defuse_lights(&st);
     }
     if (!st.battle) {

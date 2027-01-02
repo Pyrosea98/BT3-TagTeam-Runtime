@@ -20,6 +20,15 @@ int Port_TagTourConfig(int i){(void)i;return 4;}
 const char *Port_ModesName(int m){(void)m;return "test";}
 int Port_ModesFight(void){return test_online?0:test_mode;}
 int Port_ModesCount(void){return 0;}
+/* round 153: what plat_fighters.c asks of the rest of the port and this test does not look at */
+int Grand_Count(void){return 0;}
+int Grand_Fighter(int i,struct TTFighter*o){(void)i;(void)o;return 0;}
+long MenuLabels_Unpack(const unsigned char*d,size_t n,unsigned char*o,size_t s){(void)d;(void)n;(void)o;(void)s;return -1;}
+int PortA11y_Utf8(char*o,int n,const uint16_t*s){(void)s;if(n>0)o[0]=0;return 0;}
+const char*Port_Beta8DragonName(int c){(void)c;return 0;}
+void Port_Beta8PowerIdentity(int*c,int*s){(void)c;(void)s;}
+int Port_Beta8SelectFormOwner(int c){return c==160?159:-1;}
+int Port_CpuFormTier(int c,int*f,int*t){(void)c;(void)f;(void)t;return 0;}
 int Port_Beta8StockAlias(int c){return c==161?3:c==163?17:c==164?28:-1;}
 int Port_Beta8FileId(int c,int s,int d,int k){(void)c;(void)s;(void)d;(void)k;return 0x43000000;}
 int Port_Beta8ResolveFile(int c,int s,int d,int k,int fallback){(void)c;(void)s;(void)d;(void)k;(void)fallback;return 0x43000000;}

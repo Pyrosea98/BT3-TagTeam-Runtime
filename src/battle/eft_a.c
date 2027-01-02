@@ -117,6 +117,10 @@ EftHitRec *EftHit_GetNew(void) {
 
 /* Completes a record from its source (technique) or attack (blast) and appends it; nothing while time is stopped. */
 void EftHit_Add(EftHitRec *rec) {
+#ifdef PORT /* the attacks of a BT2 event are for show: the two fighters stand hidden on the same stage */
+    extern void *Bt2Story_AttackData(s32 player, s32 skill);
+    if (Bt2Story_AttackData(0, 0) || Bt2Story_AttackData(1, 0)) { return; }
+#endif
     if (BtlScene_IsTimeStopped()) {
         return;
     }
@@ -1783,12 +1787,15 @@ void EftGfx_DrawPolyScaledZ(EftGfxVert *verts, s32 arg1, s32 arg2, s32 arg3, s32
         for (i = 2; i < count; i++) {
             z = ((scr[0].z + scr[i - 1].z + scr[i].z) / 3) >> 8;
             if (flip) { z = 0x1000 - z; }
+#ifdef PORT
+            if (zScale < 0.0f) { z = 1; } /* its own place: eft_n.c, clash_sort */
+#endif
             if (scr[0].z > 0xFFFFFF) { scr[0].z = 0xFFFFFF; }
             if (scr[i - 1].z > 0xFFFFFF) { scr[i - 1].z = 0xFFFFFF; }
             if (scr[i].z > 0xFFFFFF) { scr[i].z = 0xFFFFFF; }
             if (front) { scr[0].z = 0xFFFFFF; scr[i - 1].z = 0xFFFFFF; scr[i].z = 0xFFFFFF; }
             EftPrim_DrawTriangle((void *)&scr[0], (void *)&scr[i - 1], (void *)&scr[i], &verts[0].uv, &verts[i - 1].uv, &verts[i].uv, &col[0],
-                          &col[i - 1], &col[i], arg2, arg3, arg1, (s32)(z * zScale), tex);
+                          &col[i - 1], &col[i], arg2, arg3, arg1, (s32)(z * (zScale < 0.0f ? -zScale : zScale)), tex);
         }
     }
 }
@@ -1920,6 +1927,10 @@ void EftGfx_DrawSprite(EftVec *pos, EftVec *color, f32 w, f32 h, f32 u0, f32 v0,
     if (EftPrim_IsOffScreen(scr.x + ia.x, scr.y + ia.y, scr.z)) {
         return;
     }
+#ifdef PORT
+    { extern s32 Bt2Story_LightFrontAt(s32 x, s32 margin); /* bt2_story.c */
+      front |= Bt2Story_LightFrontAt(scr.x, -32); }
+#endif
     if (front) {
         scr.z = 0xFFFFFF;
     }
@@ -1943,6 +1954,13 @@ void EftGfx_DrawSprite(EftVec *pos, EftVec *color, f32 w, f32 h, f32 u0, f32 v0,
     p->vif0 = 0x10000000;
     p->vif1 = 0x50000008;
     p->gifTag = 0xE400000000008001;
+#ifdef PORT
+    { extern f32 Bt2Story_LightAt(s32 x, s32 y, s32 whole); /* bt2_story.c */
+      static EftVec seen;
+      seen = *color;
+      seen.w *= Bt2Story_LightAt(scr.x, scr.y, 1);
+      color = &seen; }
+#endif
     p->regs = 0x42142142142160 + (ctx << 4);
     p->next = NULL;
     p->rgbaq0.r = color->x;

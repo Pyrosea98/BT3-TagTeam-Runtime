@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 #include "battle/eft_owner.h"
 #include "battle/battle.h"
 #include "battle/battle_setup.h"
@@ -263,6 +266,9 @@ void BtlScene_Reset(s32 mode) {
 void BtlScene_Draw(s32 first) {
     gBtlScene->notFirstView = first != 1;
     if (first) {
+#ifdef PORT
+        {extern int TimeWorld(void);extern void TimeKeep(int);TimeKeep(TimeWorld());} /* round 196 */
+#endif
         EftSurf_BuildPalettes();
         if (BtlStage_IsReady()) {
 #ifdef PORT
@@ -276,6 +282,7 @@ void BtlScene_Draw(s32 first) {
     BtlTaskList_Draw(gBtlScene->root);
 #ifdef PORT
  {extern void Port_GroundChargeDraw(void);Port_GroundChargeDraw();}
+    { extern void Bt2Story_DrawScene(void); Bt2Story_DrawScene(); } /* bt2_story.c */
 #endif
 }
 
@@ -288,12 +295,37 @@ s32 *BtlScene_GetCommonEntry(s32 idx) {
 
 /* Returns entry idx of a pack: base + (offset table word idx, rounded down to 4). */
 s32 *BtlScene_GetPackEntry(s32 *base, s32 idx) {
-    return (s32 *)((u8 *)base + ((u32)base[idx] >> 2 << 2));
+    if (base == NULL || idx < 0) {
+        return NULL;
+    }
+    u32 off = (u32)base[idx];
+    if (off >= 0x80000000u) {
+        return NULL;
+    }
+#ifdef PORT
+    /* Round 108 (crash 21-12 18:16 in EftEmit_LoadSet from EftBlastMgr_Init / EftShot_CreateSlotTask, reading far
+       past the heap): a pack of the larger roster whose offset table points hundreds of MB away. No pack comes near
+       32 MB; such an entry is left out (that technique without its effect set). */
+    if (off >= 0x2000000u) {
+        static int sSaid;
+        if (sSaid++ < 8) fprintf(stderr, "bt3: pack entry %d points %u bytes away: left out\n", (int)idx, (unsigned)off);
+        return NULL;
+    }
+#endif
+    return (s32 *)((u8 *)base + ((off >> 2) << 2));
 }
 
 /* Returns the size of entry idx of a pack (next offset - this offset). */
 s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
-    return base[idx + 1] - base[idx];
+    if (base == NULL || idx < 0) {
+        return 0;
+    }
+    u32 off = (u32)base[idx];
+    u32 next = (u32)base[idx + 1];
+    if (off >= 0x80000000u || next >= 0x80000000u || next < off) {
+        return 0;
+    }
+    return (s32)(next - off);
 }
 
 /* Tests bit (bit - 1) of the first word of entry 1 of entry 1 of a character's pack. */
@@ -303,8 +335,15 @@ s32 BtlScene_GetPackEntrySize(s32 *base, s32 idx) {
 s32 BtlScene_TestCharPackBit(s32 side, s32 bit) {
     s32 *pack = BtlScene_GetCharPackEntry(side, 1);
     u32 mask = 1 << (bit - 1);
-    u32 *flags = (u32 *)BtlScene_GetPackEntry(pack, 1);
+    u32 *flags;
 
+    if (pack == NULL) {
+        return 0;
+    }
+    flags = (u32 *)BtlScene_GetPackEntry(pack, 1);
+    if (flags == NULL) {
+        return 0;
+    }
     return (*flags & mask) != 0;
 }
 
@@ -318,10 +357,13 @@ s32 *BtlScene_GetCharPackEntry(s32 side, s32 idx) {
 #endif
     s32 *base = BtlCharApi_GetPlayerObjUnk58(side);
 
-    if (base != NULL) {
-        return (s32 *)((u8 *)base + ((u32)base[idx] >> 2 << 2));
+    if (base != NULL && idx >= 0) {
+        if (base[0] == 0 && base[1] == 0) {
+            return NULL;
+        }
+        return BtlScene_GetPackEntry(base, idx);
     }
-    return base;
+    return NULL;
 }
 
 /* Returns gCommonRes + 0x24 (the stage data pointer). */
@@ -349,6 +391,14 @@ s32 BtlScene_IsTimeStopped(void) {
 s32 BtlScene_IsCharStopped(s32 objId) {
     s32 paused = 1;
     s32 result = BtlCharApi_IsFrozen(objId) != 0;
+#ifdef PORT
+    { /* round 27aq: a parked / fused-away owner does not hold its shots (btl_char_get.c, Port_SceneHeldOnly) */
+        extern void *BtlChar_FindByObjId(s32 objId);
+        extern s32 Port_SceneHeldOnly(void *chr);
+        void *chr = result ? BtlChar_FindByObjId(objId) : NULL;
+        if (chr != NULL) result = Port_SceneHeldOnly(chr) != 0;
+    }
+#endif
 
     if (Battle_GetWork()->flags & BATTLE_FLAG_PAUSE) {
         result = paused;
@@ -515,6 +565,13 @@ void BtlScene_CreateChar(s32 chr) {
 s32 BtlScene_IsEffectStopped(s32 objId, s32 kind) {
     s32 result = 0;
 
+#ifdef PORT
+    {   /* round 196: a technique thrown with time stopped moves; what the others had thrown does not */
+        extern int TimeCastOwner(void);
+        int source = TimeCastOwner();
+        if (source >= 0 && (unsigned)objId < 16 && objId != source) { return 1; }
+    }
+#endif
     switch (kind) {
     case 0:
         if (BtlScene_IsAnyCharStopped()) {
@@ -582,6 +639,7 @@ s32 BtlScene_IsEffectStopped(s32 objId, s32 kind) {
 s32 BtlScene_IsEffectHidden(s32 objId, s32 kind) {
     s32 result = 0;
 #ifdef PORT
+    {extern s32 Bt2Story_ShowsAttack(s32 objId);if(kind==1&&Bt2Story_ShowsAttack(objId))return 0;} /* bt2_story.c */
     /* Authored hand charges remain visible through their own fixed camera.
        This predicate is bounded to CH8 Kienzan / Nappa rescue, not combat. */
     {extern int Port_StoryChargeHandActive(int);if(kind==0&&Port_StoryChargeHandActive(objId))return 0;}
@@ -957,3 +1015,41 @@ void BtlScene_UpdateRecords(void) {
         }
     }
 }
+
+#ifdef PORT
+/* Round 196 (Pyrosea98): is a blast of `owner` about to reach this point? The records of the tick before: position at 0x20, the one before it at 0x30. */
+int TimeIncoming(int owner,float x,float y,float z){
+ BtlBlastList *list=EftHit_GetList();
+ if(!list||list->count<1||list->count>64)return 0;
+ for(int k=0;k<list->count;k++){
+  BtlBlastRec *r=&list->rec[k];
+  if(r->objId!=owner||r->active!=0||(r->flags&0x40))continue;
+  float p[8];__builtin_memcpy(p,((unsigned char*)r)+32,sizeof p);
+  float u=p[0]-p[4],v=p[1]-p[5],w=p[2]-p[6];
+  float a=x-p[0],b=y-p[1],c=z-p[2],speed=u*u+v*v+w*w;
+  if(!(speed>1.f&&speed<250000.f))continue;
+  float t=(u*a+v*b+w*c)/speed;
+  if(!(t>0.f&&t<=9.f))continue;
+  a-=t*u;b-=t*v;c-=t*w;
+  if(a*a+b*b+c*c<144.f)return 1;
+ }
+ return 0;
+}
+
+void TimeCastTest(int before){
+ extern int TimeCastOwner(void);
+ extern void TimeCastTesting(int),TimeSpecialEnd(int);
+ int owner=TimeCastOwner();
+ BtlBlastList *list;
+ int j;
+ TimeCastTesting(before&&owner>=0);
+ if(before||owner<0)return;
+ list=EftHit_GetList();
+ if(!list||list->count<1||list->count>64)return;
+ for(j=0;j<list->count;j++){
+  if(list->rec[j].objId==owner&&(EftHit_GetTaskFlags(j)&0x80ef)){
+   TimeSpecialEnd(-1);return;
+  }
+ }
+}
+#endif

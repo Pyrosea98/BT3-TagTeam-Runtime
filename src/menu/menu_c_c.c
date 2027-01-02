@@ -65,6 +65,12 @@ void HistResult_SplitEpisode(s32 id, s32 *menu, s32 *item) {
 /* Lists what the won battle gives (gProgress->reward, filled when the battle was set up) and writes it to the
    save: items, characters, stages, newly listed sub menus and episodes, and the dragon ball the battle result
    reports (BattleResult.unk44, 1-based). The points are doubled while item 0x88 is owned. */
+#ifdef PORT
+extern s32 Bt2Story_Money(void); /* src/battle/bt2_story.c */
+#define HR_STEP (Bt2Story_Money() >= 0 ? Bt2Story_Money() / 90 + 1 : 0x21) /* BT2 pays more: counted in three seconds */
+#else
+#define HR_STEP 0x21
+#endif
 void HistResult_BuildRewards(void) {
     s32 unlock[3];
     s32 menu;
@@ -77,6 +83,12 @@ void HistResult_BuildRewards(void) {
 
     memset(gHistResult->reward, 0, 0x88);
     gHistResult->rewardCount = 0;
+#ifdef PORT
+    if (Bt2Story_Money() >= 0) { /* a part of BT2's story: money only */
+        gHistResult->pointsTotal = Bt2Story_Money();
+        return;
+    }
+#endif
 #ifdef PORT
     if (sPortHistoryOutcome) {
         gHistResult->pointsTotal = sPortHistoryZeni;
@@ -205,7 +217,7 @@ void HistResult_Init(s32 section) {
     if (flags & 1) {
         bg = Rand_Range(3);
 #ifdef PORT
-        if (!sPortHistoryOutcome)
+        if (!sPortHistoryOutcome && Bt2Story_Money() < 0) /* (no episode of this game's story is cleared by BT2's) */
 #endif
         MSAVE->slot[gProgress->subMenu].val[1] |= (s32)(1U << gProgress->subMenuItem);
     } else {
@@ -364,7 +376,7 @@ void HistResult_Draw(void) {
     Flash_ClipSetTex(flash, &ref, gProgress->subMenuItem / 4);
 #ifdef PORT
     /* The stock episode caption describes a different fight; our recap supplies this title. */
-    if (sPortHistoryOutcome) Flash_ClipSetFlags(flash, &ref, 2, 0);
+    if (sPortHistoryOutcome || Bt2Story_Money() >= 0) Flash_ClipSetFlags(flash, &ref, 2, 0);
 #endif
     for (i = 0; i < HISTRESULT_FLASH_NUM; i++) {
         Flash_Draw(&gHistResult->flash[i]);
@@ -444,7 +456,7 @@ void HistResult_UpdateState(void) {
             gHistResult->state++;
             Snd_PlaySe(1, 1);
         } else {
-            gHistResult->points += 0x21;
+            gHistResult->points += HR_STEP;
             if (gHistResult->points >= gHistResult->pointsTotal) {
                 gHistResult->points = gHistResult->pointsTotal;
                 gHistResult->state++;
@@ -468,13 +480,13 @@ void HistResult_UpdateState(void) {
             gHistResult->points = 0;
             gHistResult->state++;
             Snd_PlaySe(1, 1);
-        } else if (gHistResult->points <= 0x20) {
+        } else if (gHistResult->points < HR_STEP) {
             Save_AddMoney(gHistResult->points);
             gHistResult->points = 0;
             gHistResult->state++;
         } else {
-            gHistResult->points -= 0x21;
-            Save_AddMoney(0x21);
+            gHistResult->points -= HR_STEP;
+            Save_AddMoney(HR_STEP);
         }
         break;
     case 3:

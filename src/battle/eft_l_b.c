@@ -661,7 +661,7 @@ void EftRingShot_Draw(s32 objId, EftTask *task, EftModel *model, s32 mode) {
     s32 sub;
 
     for (part = 0; part < 0x13; part++) {
-        if (*model->mask & (1 << part)) {
+        if (model != NULL && model->mask != NULL && (*model->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftModelPartDef *def = model->part[part].def;
 
             for (sub = 0; sub < def->count; sub++) {

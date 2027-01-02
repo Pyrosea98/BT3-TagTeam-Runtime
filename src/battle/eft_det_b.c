@@ -278,14 +278,32 @@ s32 StgCol_TraceSphere(s32 zoneIdx, StgColSweep *seg, StgColVec *hitPos, f32 *fr
 /* The `do { } while (0)` is needed to match: the original keeps `scale = 1.0f` in front of the branch although its
    only use is in the other block; without loop notes around that use the compiler moves the load next to it. */
 s32 StgCol_SplitStep(StgColVec *out, StgColVec *delta, f32 radius, f32 dist) {
+#ifdef PORT
+    /* Round 63 (log: bt3_crash.txt hang 15s in StgCol_UpdateFighter -> ColMesh_WalkNode):
+       guard NaN / zero radius and cap sweep sub-steps so a huge delta cannot hang the frame. */
+    if (!(dist >= 0.0f) || !(radius > 0.001f)) {
+        Vec4_Copy(out, delta);
+        return 1;
+    }
+#endif
     s32 n = dist / (radius * 0.5f);
     f32 scale = 1.0f;
 
     do {
+#ifdef PORT
+        if (n <= 0) {
+            Vec4_Copy(out, delta);
+            return 1;
+        }
+        if (n > 255) {
+            n = 255;
+        }
+#else
         if (n == 0) {
             Vec4_Copy(out, delta);
             return 1;
         }
+#endif
         n++;
         scale /= n;
         Vec3_Scale(out, delta, scale);
@@ -417,6 +435,11 @@ s32 StgCol_MoveFighter(StgColFighter *obj, StgColPushCtx *ctx, s32 zoneIdx, s32 
     const int cinematicBody = Port_Case06TurlesBodyContact(obj->objId);
 #endif
 
+#ifdef PORT
+    /* Round 63: belt-and-suspenders cap on sweep iterations in StgCol_MoveFighter. */
+    if (steps < 1) steps = 1;
+    if (steps > 256) steps = 256;
+#endif
     if (!crossZones) {
         zone = BtlStage_GetZone(zoneIdx);
         cur = zoneIdx;
@@ -1065,4 +1088,68 @@ int Port_TerrainSegmentMaySkip(void*context,const void*tri,const void*bounds){
  StgColCtx*ctx=context;return Port_TerrainRayReject(tri,&ctx->seg,bounds);
 }
 
+#endif
+
+#ifdef PORT
+/* Round 198 (Pyrosea98, nightly of 31-12-2026): what CameraClearWall asks the stage. */
+/* Camera only. The movement sweep rejects the back side of triangles.
+   Measure the nearest obstruction in either winding, across both endpoint zones. */
+typedef struct { StgColSeg ray; float fraction; } CameraRay;
+static s32 cameraWallLeaf(StgColNode *node,void *raw){
+    CameraRay *r=raw;
+    StgColPoly *p=ColMesh_GetPoly(gStgColMesh,node->poly);
+    if((p->flags & 0x0c000060) || __builtin_fabsf(p->nrm.y)>.94f)return 0;
+    StgColTri tri; StgColVec point; float t;
+    ColMesh_GetPolyVerts(gStgColMesh,p,tri.v,tri.v+1,tri.v+2);
+    tri.nrm=p->nrm;
+    if(!ColSeg_TestTri(&r->ray,&tri,&point,&t)){
+        StgColVec swap=tri.v[1];tri.v[1]=tri.v[2];tri.v[2]=swap;
+        if(!ColSeg_TestTri(&r->ray,&tri,&point,&t))return 0;
+    }
+    if(t>0.f && t<r->fraction)r->fraction=t;
+    return 0;
+}
+float CameraWallFraction(StgColVec *a,StgColVec *b){
+    CameraRay r={{*a,*b},1.f};
+    StgColBox box; StgColResult result;
+    int first=BtlStage_FindZoneNear(-1,a),last=BtlStage_FindZoneNear(-1,b);
+    if(first<0 && last<0)return 1.f;
+    if(first<0)first=last;
+    if(last<0)last=first;
+    ColBounds_OfSeg(&box,&r.ray);
+    StgCol_SetModeAll();
+    StgCol_QueryZone(&result,BtlStage_GetZone(first),&box,&r,cameraWallLeaf);
+    if(first!=last)StgCol_QueryZone(&result,BtlStage_GetZone(last),&box,&r,cameraWallLeaf);
+    return r.fraction;
+}
+/* GS world Y grows downward. Check for an eye or focus below a nearby
+   crater lip, using its original sloped surface rather than world zero. */
+float CameraRimLift(StgColVec *eye,StgColVec *target){
+    TdState t;
+    if(!Port_TerrainActive()||!Port_TerrainSnapshot(&t))return 0;
+    float lift=0;
+    for(int i=0;i<t.count && i<64;i++){
+        TdScar *c=&t.scars[i];
+        if(!(c->r>0 && c->depth>0))continue;
+        float plane=c->ay+c->sx*(eye->x-c->ax)+c->sz*(eye->z-c->az);
+        float dy=eye->y-plane;
+        if(!(dy>-(c->depth*.14f+5.f) && dy<c->depth+6.f))continue;
+        float ty=target->y-(c->ay+c->sx*(target->x-c->ax)+c->sz*(target->z-c->az));
+        float r=c->r+2.f;
+        int inside=td_dist2(c,eye->x,eye->z)<r*r;
+        int low=ty>0.f && ty<c->depth+6.f && td_dist2(c,target->x,target->z)<r*r;
+        if(!inside && !low)continue;
+        float clearance=c->depth*.14f+2.f;
+        if(clearance<5.f)clearance=5.f;
+        if(c->depth>8.f){
+            float floor=inside?TD_Depth(c,eye->x,eye->z):0.f;
+            clearance=3.f-floor;
+        }
+        float amount=dy+clearance;
+        if(amount>lift)lift=amount;
+    }
+    /* World craters reach depth 240. Limit by the local plane, not
+       by a fixed 32-unit step that leaves the camera inside deep craters. */
+    return lift>282.f?282.f:lift;
+}
 #endif

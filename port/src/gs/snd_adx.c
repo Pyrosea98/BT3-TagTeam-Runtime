@@ -769,6 +769,12 @@ void ADXT_SetOutputMono(int flag) {
     sMono = flag != 0;
 }
 
+/* Round 184: how far into its file a player is, 60ths of a second: BT2's scenes move their mouths by it (bt2_story.c). */
+int Port_AdxPosition(void *adxt) {
+    Player *p = adxt;
+    return p != NULL && p->rate != 0 ? (int)((uint64_t)p->pos * 60 / p->rate) : 0;
+}
+
 int ADXT_GetStat(void *adxt) {
     if (adxt != NULL && by_ticks()) {
         return gPortAdxView[(Player *)adxt - sPlayers].stat; /* counted in vertical blanks, the same on every machine */

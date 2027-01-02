@@ -14,7 +14,7 @@ static void Port_FusionCombatTrace(BtlMgrChr*chr,const char*phase){
  for(i=0;i<9;i++)last[who][i]=state[i];seen[who]=1;
  param=*(u32*)((u8*)obj+0x91c);atk=*(u32*)((u8*)obj+0x920);entry1=*(u32*)((u8*)obj+0x50);body=*(u32*)((u8*)obj+0x54);
  if(obj->file[0]&&obj->file[0][0]>=80&&obj->file[0][0]<65536){expectedParam=(u32)obj->file[0]+(obj->file[0][18]&~3u);expectedAtk=(u32)obj->file[0]+(obj->file[0][19]&~3u);}
- if(!log){log=fopen("bt3_fusion_combat.log","a");if(log)setvbuf(log,0,_IOFBF,16384);}count++;
+ if(!log){{extern FILE*Port_LogOpen(const char*,unsigned);log=Port_LogOpen("bt3_fusion_combat.log",2u<<20);}if(log)setvbuf(log,0,_IOFBF,16384);}count++;
  if(log){fprintf(log,"fusion-combat phase=%s actor=%d object=%d chara=%d costume=%d fused=%d variant=%d action=%x anim=%x atk_id=%d reaction=%d pending_target=%d flagBE=%d consumed=%d param=%08x expected_param=%08x atk=%08x expected_atk=%08x atk_match=%d entry1=%08x body=%08x\n",phase,who,chr->objId,m->chara,m->costume,m->gauge.unk34,m->gauge.unk20,chr->action,BtlAnim_GetId(chr),state[2],state[3],state[4],state[5],state[8],param,expectedParam,atk,expectedAtk,expectedAtk?(atk==expectedAtk):-1,entry1,body);
   if(phase[0]!='t'||heartbeat||count%32==0)fflush(log);if(count==512){fclose(log);log=0;}}
 }

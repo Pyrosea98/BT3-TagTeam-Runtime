@@ -1212,3 +1212,27 @@ s32 Port_AssistPathBlocked(const float*from,const float*to){
  return BtlCam_TraceStage(&hit,&a,&b,&fraction,&object)!=0;
 }
 #endif
+
+#ifdef PORT
+/* Round 181 (port/include/mod_stage_phases.inc): how many of the stage's objects still stand, and all of them broken. */
+int Port_StageWholeObjs(void) {
+    u32 i;
+    int n = 0;
+
+    for (i = 0; gBtlStage != NULL && gBtlStage->objs != NULL && i < gBtlStage->objCount; i++) {
+        n += (*(u8 *)&gBtlStage->objs[i] & 1) == 0;
+    }
+    return n;
+}
+void Port_StageBreakAll(void) {
+    u32 i;
+    Vec4 at;
+
+    memset(&at, 0, sizeof(at));
+    for (i = 0; gBtlStage != NULL && gBtlStage->objs != NULL && i < gBtlStage->objCount; i++) {
+        if ((*(u8 *)&gBtlStage->objs[i] & 1) == 0) {
+            BtlStage_DestroyObj(-1, (s32)i, &at);
+        }
+    }
+}
+#endif

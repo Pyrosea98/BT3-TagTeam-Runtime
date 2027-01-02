@@ -1468,12 +1468,12 @@ void BtlAct_ClashBlowsHandler(BtlActEChr *chr, s32 phase) {
                 }
                 break;
             case 0x175:
-                if (BtlAnim_Advance(chr, 0)) {
+                if (BtlAnim_Advance(chr, 0) || chr->actionFrame > 180) {
                     BtlAct_Request(chr, 0xB);
                 }
                 break;
             case 0x176:
-                if (BtlAnim_Advance(chr, 0)) {
+                if (BtlAnim_Advance(chr, 0) || chr->actionFrame > 180) {
 #ifdef PORT
                     {extern void Port_AssistRushLaunch(int);Port_AssistRushLaunch(chr->player);}
 #endif
@@ -1657,12 +1657,12 @@ s32 BtlAct_ClashExchangeHandler(BtlActEChr *chr, s32 phase) {
                 chr->unkD48 = 30;
                 break;
             case 0x175:
-                if (BtlAnim_Advance(chr, 0)) {
+                if (BtlAnim_Advance(chr, 0) || chr->actionFrame > 180) {
                     BtlAct_Request(chr, 0xB);
                 }
                 break;
             case 0x176:
-                if (BtlAnim_Advance(chr, 0)) {
+                if (BtlAnim_Advance(chr, 0) || chr->actionFrame > 180) {
 #ifdef PORT
                     {extern void Port_AssistRushLaunch(int);Port_AssistRushLaunch(chr->player);}
 #endif

@@ -662,6 +662,10 @@ s32 BtlAiPick_TransformSlot(BtlAiWork *ai, s32 n, s32 arg) {
  * candidates (none, or more than four) the parameter is 0. A single candidate is taken as it is with alternative
  * 0; otherwise the alternative is a second draw, Rand_Range(n). */
 s32 BtlAiPick_SwitchMember(BtlAiWork *ai, s32 n, s32 arg) {
+#ifdef PORT
+    extern int Port_CpuPrideActive(int who);
+    if (Port_CpuPrideActive(ai->objId)) return 0;
+#endif
     s32 score[8];
     s32 member[8];
     BtlAiSeqA *seq = SEQA(ai);
@@ -1578,6 +1582,15 @@ void BtlAi_SendInput(BtlAiWork *ai) {
       BtlCharApi_SetInjectedInput(ai->objId,buttons,0,0);return;
      }
     }
+#endif
+#ifdef PORT
+    /* CPU input-hold layer (mod_cpu_tactics_native.inc, setting cpu_input_hold): buttons a tactic must keep down
+       every frame (ki charge, guard) or tap on alternate frames (rush presses) are merged into this frame's word
+       before it reaches the fighter. The layer does nothing in netplay, replays, training or for a human. */
+    {extern void Port_CpuInputOverlay(int,unsigned*,float*,float*);
+     unsigned buttons=ai->out.buttons;float sx=ai->out.stickX,sy=ai->out.stickY;
+     Port_CpuInputOverlay(ai->objId,&buttons,&sx,&sy);
+     BtlCharApi_SetInjectedInput(ai->objId,buttons,sx,sy);return;}
 #endif
     BtlCharApi_SetInjectedInput(ai->objId, ai->out.buttons, ai->out.stickX, ai->out.stickY);
 }

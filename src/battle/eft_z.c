@@ -2,6 +2,9 @@
 #include "battle/eft_y.h"
 #include "sys/math3d.h"
 #include "sys/gfx_ot.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 
 /*
  * Line helpers (effect pack part kind 16), 0x195038..0x195EE8, written as the tail of eft_y.c (the declarations down to
@@ -1099,6 +1102,33 @@ void EftGndDust_SetDash(s32 objId, s32 stop, f32 bright) {
 /* Fighter request 0x34 (and 0x35 when the ground point is under water): one burst at the fighter. */
 void EftGndDust_SpawnBurst(s32 objId, f32 scale, f32 bright) {
     EftGndDustArg arg;
+#ifdef PORT
+    { /* Round 104 (hangs of 21-12 15:33 and 16:28, the game thread stuck in EftGndDust_SpawnBodyDust from
+         Port_GroundChargeTouch): the body dust lays one puff per quarter body height along six node-to-node
+         segments (len / h + 1 of them). A model whose node sits far off, or is not a number (Androids 14 & 15, 748),
+         gave millions of puffs in one frame. A burst whose segments are not body-sized is not laid. */
+        extern f32 BtlCharApi_GetHeight(s32 objId);
+        extern void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out);
+        static const s8 seg[6][2] = { { 0xB, 8 }, { 0xF, 0xC }, { 0x12, 0x15 }, { 0x20, 0x23 }, { 8, 0x12 }, { 0xC, 0x20 } };
+        static int sSaid;
+        f32 h = BtlCharApi_GetHeight(objId) * 0.25f, lim;
+        s32 k;
+        if (!(h >= 6.0f)) h = 6.0f;
+        lim = h * 64.0f;
+        for (k = 0; k < 6; k++) {
+            Vec4 a, b;
+            f32 dx, dy, dz, d2;
+            BtlCharApi_GetNodePos(objId, seg[k][0], &a);
+            BtlCharApi_GetNodePos(objId, seg[k][1], &b);
+            dx = b.x - a.x; dy = b.y - a.y; dz = b.z - a.z;
+            d2 = dx * dx + dy * dy + dz * dz;
+            if (!(d2 <= lim * lim)) {
+                if (sSaid++ < 8) fprintf(stderr, "bt3: ground dust: actor%d nodes %d-%d are not body-sized (height %d): no body dust\n", (int)objId, seg[k][0], seg[k][1], (int)(h * 4.0f));
+                return;
+            }
+        }
+    }
+#endif
 
     if (gEftGndDust != NULL) {
         memset(&arg, 0, sizeof(arg));
@@ -1331,6 +1361,51 @@ void EftGndDustPuff_Init(EftZTask *task, EftGndDustArg *arg) {
     }
 }
 
+#ifdef PORT
+/* A haze of dust at the sides of the picture (bt2_story.c): four puffs at the given places, which drift `way`. They come up
+   during `life` and are gone after `fade` more; `warm`: some are already on their way. Owner -2: seen only at the sides. */
+void EftGndDust_Haze(Vec4 *at, s32 n, Vec4 *way, f32 speed, s32 size, f32 grow, s32 life, s32 fade, s32 warm, u8 *rgba) {
+    EftGndDustArg arg;
+    EftZTask *task;
+    EftGndDustEmit *w;
+    EftGndDustPart *p;
+    s32 i;
+
+    if (gEftGndDust == NULL || n <= 0) { return; }
+    memset(&arg, 0, sizeof(arg));
+    Vec4_Copy(V(&arg.pos), &at[0]);
+    Vec4_Set(V(&arg.dir), 0.0f, -1.0f, 0.0f, 1.0f);
+    Vec4_Set(V(&arg.accel), 0.0f, 0.0f, 0.0f, 1.0f);
+    for (i = 0; i < 4; i++) { ((u8 *)arg.colA)[i] = ((u8 *)arg.colB)[i] = rgba[i]; }
+    ((u8 *)arg.colA)[3] = 0;
+    arg.chr = warm & 2 ? -3 : -2; /* -2: only at the sides of the picture */
+    arg.pool = 1;
+    arg.size = size;
+    arg.life = life;
+    arg.fade = fade;
+    arg.spin = 4;
+    arg.grow = grow;
+    arg.bright = arg.drag = arg.scale = 1.0f;
+    task = EftGndDust_Create(&arg, 0);
+    if (task == NULL) { return; }
+    w = task->work;
+    for (p = (EftGndDustPart *)List_GetHead(&w->parts), i = 0; p != NULL; p = (EftGndDustPart *)List_GetNext(&p->link), i++) {
+        f32 k = speed * (0.6f + 0.8f * Rand_Float01());
+        Vec4_Copy(&p->pos, &at[i % n]);
+        p->pos.w = 1.0f;
+        Vec4_Set(&p->vel, way->x * k, -0.01f - 0.04f * Rand_Float01(), way->z * k, 0.0f);
+        p->drag = 0.99f;
+        p->angle = Rand_Float01() * 6.28f - 3.14f;
+        p->scale = size * (0.7f + 0.6f * Rand_Float01());
+        if (warm & 1) {
+            f32 gone = Rand_Float01() * (life + fade * 0.7f);
+            p->life = gone < life ? life - gone : 1.0f;
+            if (gone > life) { p->fade = fade - (gone - life); }
+            p->size.x = p->size.y = 1.0f + grow * gone;
+        }
+    }
+}
+#endif
 /* Kind 0 term. */
 void EftGndDustPuff_Term(EftZTask *task) {
     EftGndDustEmit *w = task->work;
@@ -1363,17 +1438,40 @@ void EftGndDustPuff_Draw(EftZTask *task) {
     EftGndDustPart *p = (EftGndDustPart *)List_GetHead(&w->parts);
     Vec4 color;
     Vec4 pos;
+#ifdef PORT
+    extern void Bt2Story_Plain(s32 on); /* bt2_story.c */
+#endif
 
+#ifdef PORT
+    Bt2Story_Plain(1);
+#endif
     Vu0Cur_Push();
     Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
     while (p != NULL) {
         Vec4_Set(&color, p->color.x * w->arg.bright, p->color.y * w->arg.bright, p->color.z * w->arg.bright,
                  p->color.w * p->alpha);
         Vec3_Add(&pos, &p->pos, &p->base);
+#ifdef PORT
+        { extern f32 Bt2Story_DustAt(Vec4 *pos, f32 half, s32 who); /* bt2_story.c: only at the sides of the picture */
+          pos.w = 1.0f;
+          color.w *= Bt2Story_DustAt(&pos, (f32)p->scale * w->arg.scale * p->size.x, w->arg.chr); }
+#endif
+#ifdef PORT
+        if (w->arg.chr <= -2) { /* haze lies flat and stands on the ground: the ground would cut it off in a straight line */
+            extern s32 Bt2Story_FromAbove(void);
+            s32 above = Bt2Story_FromAbove();
+            f32 wide = (f32)p->scale * p->size.x, high = above ? wide : wide * 0.5f;
+            pos.y -= high * 0.05f; /* (a sprite's size is in sixteenths) */
+            EftGfx_DrawSprite(&pos, &color, wide, high, 0.0f, 0.0f, 1.0f, 1.0f, above ? p->angle : p->angle * 0.06f, w->arg.blend, 0, w->tex);
+        } else
+#endif
         EftGfx_DrawSprite(&pos, &color, (f32)p->scale * w->arg.scale * p->size.x, (f32)p->scale * w->arg.scale * p->size.y, 0.0f, 0.0f, 1.0f, 1.0f, p->angle, w->arg.blend, 0, w->tex);
         p = (EftGndDustPart *)List_GetNext(&p->link);
     }
     Vu0Cur_Pop();
+#ifdef PORT
+    Bt2Story_Plain(0);
+#endif
 }
 
 /* Kind 1 init: binds to the fighter and emits the first particles. */

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "battle/time_stop.h"
 #ifdef PORT
 extern int Port_StoryHeld(int);
 #endif
@@ -355,7 +356,11 @@ static void Port_PatchFighterSkillData(BtlMgrChr *chr){
         extern void Port_Beta8Ssj4Load(int,int,void*);
         Port_Beta8Ssj4Load(chr->objId,m->chara,*(void**)((u8*)obj+0x91c));
         Port_PatchSkillText(m->chara,m->costume,*(void**)((u8*)obj+0x91c),(u8*)obj+0xbc);
-        SB_Apply(m->chara,*(void**)((u8*)obj+0x91c),*(void**)((u8*)obj+0x920),*(void**)((u8*)obj+0x924),*(void**)((u8*)obj+0x92c));
+        extern int Port_R135Moves(int,int);const int moves=Port_R135Moves(m->chara,m->costume); /* Round 135 */
+        SB_Apply(moves,*(void**)((u8*)obj+0x91c),*(void**)((u8*)obj+0x920),*(void**)((u8*)obj+0x924),*(void**)((u8*)obj+0x92c));
+        {extern void Port_PatchFighterSuperData(s32,void*);Port_PatchFighterSuperData(moves,*(void**)((u8*)obj+0x92c));}
+        {extern int Port_GiveBodyChange(void*,int,int);extern void Port_RenameUltimate(void*,const char*,const char*); /* Round 196 */
+         if(Port_GiveBodyChange(obj,m->chara,m->costume))Port_RenameUltimate((u8*)obj+0xbc,"Cambio de cuerpo","Body Change");}
         /* Recipes are patched after model setup; discard pre-patch normalized copies. */
         {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
     }
@@ -424,10 +429,18 @@ void BtlChar_Reset(BtlMgrChr *chr) {
     BtlChar_ResetLook(chr);
     BtlChar_SetHeldFlag(chr, 5);
     obj = BtlChar_GetObj(chr);
+#ifdef PORT
+    { extern void Port_ObjOwnerNote(void *, int, int); extern int Port_FightChara(int), Port_FightCostume(int); /* round 83 */
+      Port_ObjOwnerNote(obj, side < 2 ? BattleSide_GetMemberChara(side, 0) : Port_FightChara(side - 2), side < 2 ? BattleSide_GetMemberCostume(side, 0) : Port_FightCostume(side - 2)); }
+#endif
     BtlChar_PoseToObj(chr, 1);
     BtlAnim_Play(chr, 0, 0.0f);
     BtlObjAnim_SamplePose(obj);
     BtlObjPose_CalcMatrices(obj);
+#ifdef PORT
+    { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); extern int Port_FightChara(int), Port_FightCostume(int); /* round 64 */
+      if (Port_ObjNoModel(obj)) Port_ModelBrokenNote(side < 2 ? BattleSide_GetMemberChara(side, 0) : Port_FightChara(side - 2), side < 2 ? BattleSide_GetMemberCostume(side, 0) : Port_FightCostume(side - 2), "fight start"); }
+#endif
     chr->memberCount = BattleSide_GetMemberCount(side);
     chr->unk1300 = BattleSide_GetUnk1FC(side);
     chr->unkCF4 = BattleSide_GetUnk200(side);
@@ -539,6 +552,13 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
 #endif
     obj = BtlChar_GetObj(chr);
     BtlChar_SetFlag(chr, 0x12B);
+#ifdef PORT
+    { extern void Port_ObjOwnerNote(void *, int, int); s32 a83 = BtlAct_GetCurrent(chr); BtlMgrMember *am83 = BtlMember_GetActive(chr); int tr83 = a83 >= 0xEC && a83 <= 0xF0; /* round 83 */
+      Port_ObjOwnerNote(obj, tr83 ? chr->newChara : (am83 ? am83->chara : -1), tr83 ? chr->newCostume : (am83 ? am83->costume : 0)); }
+    { extern int Port_ObjNoModel(void *); extern void Port_ModelBrokenNote(int, int, const char *); /* round 64 */
+      if (Port_ObjNoModel(obj)) { s32 a = BtlAct_GetCurrent(chr); BtlMgrMember *am = BtlMember_GetActive(chr); int tr = a >= 0xEC && a <= 0xF0;
+        Port_ModelBrokenNote(tr ? chr->newChara : (am ? am->chara : -1), tr ? chr->newCostume : (am ? am->costume : 0), tr ? "transformation" : "load"); } }
+#endif
     #ifdef PORT
     if (storyOutfitLoaded) BtlAnim_Play(chr, 0, 0.0f); else
     if (gtBaseClosing) BtlAnim_Play(chr, 0x1A4, 0.0f); else
@@ -547,7 +567,15 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     BtlObjAnim_SamplePose(obj);
     BtlChar_PoseToObj(chr, 1);
     BtlObjPose_CalcMatrices(obj);
-    switch (BtlAct_GetCurrent(chr)) {
+    s32 loadedAct = BtlAct_GetCurrent(chr);
+#ifdef PORT
+    {   /* round 133e: a change its fighter left behind is applied as the action that asked for it would */
+        extern s32 Port_StrandAction(s32, s32 *, s32 *, s32 *);
+        s32 sc, sk, sv, sa = Port_StrandAction(chr->side, &sc, &sk, &sv);
+        if (sa >= 0) { loadedAct = sa; chr->newChara = sc; chr->newCostume = sk; chr->new20 = sv; }
+    }
+#endif
+    switch (loadedAct) {
     case 0xEC:
     case 0xED:
     case 0xEE:
@@ -613,7 +641,7 @@ void BtlChar_OnModelLoaded(BtlMgrChr *chr) {
     case 0xF2:
         /* fusion: merge the partner member into the current one */
 #ifdef PORT
-        { extern void Port_FusionControlsCapture(void*,int);extern void Port_FusionClockCapture(void*,int,int);Port_FusionControlsCapture(chr,chr->fusionMember);Port_FusionClockCapture(chr,chr->fusionMember,BtlAct_GetCurrent(chr)); }
+        { extern void Port_FusionControlsCapture(void*,int);extern void Port_FusionClockCapture(void*,int,int,int);Port_FusionControlsCapture(chr,chr->fusionMember);Port_FusionClockCapture(chr,chr->fusionMember,BtlAct_GetCurrent(chr),chr->newChara); }
 #endif
         m = BtlMember_GetActive(chr);
         g = &m->gauge;
@@ -784,6 +812,7 @@ int Port_FormPresentationOwner(void){
  loadOwner=Port_ChangeOwner();
  for(pass=0;pass<6;pass++)for(i=0;i<n&&i<16;i++){
   BtlMgrChr*c=BtlChar_Get(i);int a;if(!c)continue;
+  {extern int Port_QuickTransformActive(int);if(Port_QuickTransformActive(i))continue;} /* round 31: nothing to wait for */
   if(!pass&&Port_DefusionPresenting(i))return loadOwner>=0&&loadOwner<n?loadOwner:i;
   a=pass?*(s32*)((u8*)c+pending[pass-1]):BtlAct_GetCurrent(c);
   if(a>=0xEC&&a<=0xF2)return loadOwner>=0&&loadOwner<n?loadOwner:i;
@@ -901,10 +930,16 @@ void BtlChars_UpdateFreeze(void) {
     }
 #endif
 #ifdef PORT
-    { int owner=Port_FormPresentationOwner();
+    { int owner=Port_FormPresentationOwner(),held=0,free_=0;extern s32 Port_SequencePartner(s32);extern int Port_FormFreezeWants(int,int);extern void Port_FormFreezeNote(int,int,int);
+      /* Round 29 (T3): only the rivals near the transforming fighter (35) or fighting it, and anyone changing form
+         themselves, wait; the rest of the fight goes on (transform_freeze_scope 0: everyone waits, as before) */
       if(owner>=0&&!Port_DefusionPresenting(owner))for(i=0;i<BtlChar_GetCount()&&i<16;i++){
-       chr=BtlChar_Get(i);chr->freezeNext=i!=owner;chr->freezeDelay=0;
+       chr=BtlChar_Get(i);
+       if(i==owner||Port_SequencePartner(owner)==i){chr->freezeNext=0; /* (193: the two of a rush move together) */chr->freezeDelay=0;}
+       else if(Port_FormFreezeWants(i,owner)){chr->freezeNext=1;chr->freezeDelay=0;held++;}
+       else free_++;
       }
+      Port_FormFreezeNote(owner>=0&&!Port_DefusionPresenting(owner)?owner:-1,held,free_);
     }
 #endif
 #ifdef PORT
@@ -943,6 +978,34 @@ void BtlChars_UpdateFreeze(void) {
             }
         }
     }
+#ifdef PORT
+    {   /* Round 27aq: a fighter held by a scene (a super's or a transformation's: everyone but its owner is frozen, renewed
+           every frame while it runs) for 10 s is reported, and after 25 s let go: with up to 11 fighters on the field a
+           scene whose end was missed (its owner knocked out, parked or swapped mid-scene) held the others for good. */
+        static int frozenTicks[16];
+        extern int Port_FusionConsumedActor(int), Port_FormPresentationOwner(void);
+        for (i = 0; i < BtlChar_GetCount() && i < 16; i++) {
+            chr = BtlChar_Get(i);
+            if ((chr->freeze == 0 && chr->freezeNext == 0) || Port_FusionConsumedActor(i) || BtlMember_GetHealthRatio(chr) <= 0.0f) { frozenTicks[i] = 0; continue; } /* Round 28: not a knocked-out fighter */
+            frozenTicks[i]++;
+            s32 owner219 = Port_FormPresentationOwner(), act219 = owner219 >= 0 && owner219 < BtlChar_GetCount() ? BtlAct_GetCurrent((BtlMgrChr *)BtlChar_Get(owner219)) : 0;
+            s32 tell219 = act219 >= 0xEC && act219 <= 0xF2 ? 450 : 300; /* Round 219: a fusion takes 13 s by itself: nothing is stuck before 15 */
+            if (frozenTicks[i] == tell219 || frozenTicks[i] == 540) { /* Round 52: let go after 18 s (was 25) */
+                fprintf(stderr, "bt3: freeze watchdog: actor%d held by a scene for %d s (action %d, presentation owner %d)%s\n", (int)i,
+                        frozenTicks[i] / 30, (int)BtlAct_GetCurrent((BtlMgrChr *)chr), Port_FormPresentationOwner(),
+                        frozenTicks[i] == 540 ? ": let go" : "");
+                if (frozenTicks[i] == tell219) { /* round 208: and what the others are at */
+                    s32 j;
+                    for (j = 0; j < BtlChar_GetCount() && j < 16; j++) {
+                        BtlMgrChr *o = BtlChar_Get(j);
+                        if (BtlMember_GetHealthRatio(o) > 0.0f) fprintf(stderr, "bt3: freeze watchdog:   actor%d action 0x%X freeze %d next %d\n", (int)j, (int)BtlAct_GetCurrent(o), (int)o->freeze, (int)o->freezeNext);
+                    }
+                }
+            }
+            if (frozenTicks[i] >= 540) { chr->freeze = chr->freezeNext = chr->freezeDelay = 0; frozenTicks[i] = 0; }
+        }
+    }
+#endif
 }
 
 /* Sets bit 1 of every fighter object's flags: for the fighter with flag 0x12A only, or for all without one. */
@@ -1042,6 +1105,11 @@ void BtlChars_UpdateObjFlag2(void) {
 qte:
     /* An ending can show its defeated actor without reviving him. The next normal
        visibility pass restores KO hiding as soon as this scoped scene ends. */
+    /* Round 201: in a fight of two the winner of a dramatic finish stayed hidden when his last blow had just made him
+       vanish (flag 0xB of a rush): the camera closed in on nobody. */
+    {extern int Port_FinishAlone(int);int alone;
+     for(i=0;i<BtlChar_GetCount();i++)if((alone=Port_FinishAlone(i))>=0){
+       if(alone)BtlChar_GetObj(BtlChar_Get(i))->flags|=2;else BtlChar_GetObj(BtlChar_Get(i))->flags&=~2;}}
     {extern s32 Port_StorySceneActorShown(s32 side);
      for(i=0;i<BtlChar_GetCount();i++)if(Port_StorySceneActorShown(i))
        BtlChar_GetObj(BtlChar_Get(i))->flags|=2;}
@@ -1494,7 +1562,7 @@ void BtlChar_UpdateSeqFlags(BtlMgrChr *chr) {
         break;
     }
     BtlChar_UpdateLockOn(chr);
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         BtlChar_SetHeldFlag(chr, 0x135);
     } else {
         BtlChar_ClearFlag(chr, 0x135);
@@ -1520,7 +1588,8 @@ void BtlChar_UpdateMotion(BtlMgrChr *chr) {
        the native warp pass below still applies this frame's authored placement. */
     { u64 at[2];int held=Port_StoryHeld(chr->side);
       if(held)memcpy(at,BtlChar_GetPos(chr),sizeof(at));
-      {extern float Port_StoryAnimRate(int);float r=Port_StoryAnimRate(chr->side);if(r>0){BtlAnim_SetObjRate(chr,r); /* +0x988 is also body scale: slow only the object animation. */}}
+      {extern float Port_StoryAnimRate(int);float r=Port_StoryAnimRate(chr->side);if(r>0){BtlAnim_SetObjRate(chr,r); /* +0x988 is also body scale: slow only the object animation. */}
+       else{extern float Port_ActorTimeRate(int);float tr=Port_ActorTimeRate(chr->side);if(tr!=1.0f)BtlAnim_SetObjRate(chr,tr);}} /* Round 93/94: Hit's time, Dyspo's light speed */
       BtlMove_UpdateAction(chr);
       if(held)memcpy(BtlChar_GetPos(chr),at,sizeof(at));
       {static int trace=-1,tick[16];extern char*getenv(const char*);extern void Port_Dbg3(const char*,int,int,int,int);extern float BtlAnim_GetProgress(BtlMgrChr*);
@@ -1614,7 +1683,7 @@ void BtlChar_UpdateStage8(BtlMgrChr *chr) {
     if (gBtlChars->flags & BTL_CHARS_STARTED) {
         started = 1;
     }
-    if (BtlChars_IsTimeStopped()) {
+    if (TIME_STOPPED_FOR(chr)) {
         started = 0;
     }
     StgCol_UpdateFighter(obj, flag, BtlCharApi_IsChanging(chr->objId) ? 0 : started);
@@ -2053,9 +2122,14 @@ void BtlChar_AllocAll(s32 count) {
     gBtlChars->tbl[4] = FILE_TABLE(gCommonRes->data[0], 8);
     gBtlChars->tbl[5] = FILE_TABLE(gCommonRes->data[0], 9);
 #ifdef PORT
-    { extern void Port_Beta8ApplyMemberStats(void*,int);
-      Port_Beta8ApplyMemberStats(gBtlChars->tbl[4],((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16); }
-    {extern int *Port_Beta8MultiverseGaugeRows(int*,int);gBtlChars->tbl[4]=Port_Beta8MultiverseGaugeRows(gBtlChars->tbl[4],((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16);}
+    { extern void Port_InitMemberStats(void **tbl4_out, void *origTbl4, int origCount);
+      Port_InitMemberStats((void **)&gBtlChars->tbl[4], gBtlChars->tbl[4], ((u8*)gBtlChars->tbl[5]-(u8*)gBtlChars->tbl[4])/16); }
+    { extern int *Port_Beta8MultiverseGaugeRows(int*,int);
+      extern int Port_IsBeta25(void);
+      if (!Port_IsBeta25()) {
+          gBtlChars->tbl[4] = Port_Beta8MultiverseGaugeRows((int*)gBtlChars->tbl[4], 2048); /* the whole table: with 1024 everybody from 330 on fought with the bars of Goku (Fin) */
+      }
+    }
 #endif
     BtlChar_ResetAll();
     BtlCharSnd_Init();
@@ -2073,13 +2147,19 @@ void BtlChar_FreeAll(void) {
     gBtlChars = NULL;
 }
 
+/* Returns pointer to common table [0..5] stored in gBtlChars safely on 32/64-bit architectures. */
+void *BtlChar_GetTable(s32 idx) {
+    if (gBtlChars == NULL || idx < 0 || idx >= 6) {
+        return NULL;
+    }
+    return gBtlChars->tbl[idx];
+}
+
 /* Zeroes the manager's state and every fighter, then sets each fighter up from the battle setup. */
 void BtlChar_ResetAll(void) {
 #ifdef PORT
     {extern void Port_StorySbcReleaseRetained(void);Port_StorySbcReleaseRetained();}
-#endif
-#ifdef PORT
-    { extern void Port_FusionClockReset(void),Port_ExtraRoundReset(void);Port_FusionClockReset();Port_ExtraRoundReset();{extern void Port_TakeoverReset(void);Port_TakeoverReset();{extern void Port_TrainingHealthReset(void);Port_TrainingHealthReset();}}{extern void Port_AssistReset(void);Port_AssistReset();}{extern void Port_ReviveReset(void);Port_ReviveReset();{extern void Port_CpuTacticsReset(void);Port_CpuTacticsReset();}} }
+    { extern void Port_FusionClockReset(void),Port_ExtraRoundReset(void);Port_FusionClockReset();Port_ExtraRoundReset();{extern void Port_TakeoverReset(void);Port_TakeoverReset();{extern void Port_TrainingHealthReset(void);Port_TrainingHealthReset();}}{extern void Port_AssistReset(void);Port_AssistReset();}{extern void Port_ReviveReset(void);Port_ReviveReset();{extern void Port_CpuTacticsReset(void);Port_CpuTacticsReset();{extern void Port_FormExhaustionReset(void);Port_FormExhaustionReset();}}} }
 #endif
     s32 i;
     BtlMgrChr *chr;
@@ -2151,6 +2231,7 @@ void BtlChars_OnModelLoaded(s32 side) {
            Story owner's request finish. Its model remains hidden/removed. */
         {extern s32 Port_StoryRetired(s32),Port_StorySceneParked(s32);extern void BtlChange_SetDone(s32);
          if(Port_StoryRetired(side)||Port_StorySceneParked(side))BtlChange_SetDone(side);}
+        {extern void Port_StrandLoaded(s32);Port_StrandLoaded(side);}
 #endif
     }
 }
@@ -2216,8 +2297,17 @@ void BtlChars_UpdateInput(void) {
         gBtlChars->frame &= 0x3FFFFFFF;
         gBtlChars->unk1C = BtlUtil_Max(gBtlChars->unk1C - 1, 0);
     }
+#ifdef PORT
+    else if (gBtlChars->flags & BTL_CHARS_STARTED) { /* round 193: the frame count is the others' clock */
+        extern s32 Port_TimeGoesOn(void);
+        if (Port_TimeGoesOn()) gBtlChars->frame = (gBtlChars->frame + 1) & 0x3FFFFFFF;
+    }
+#endif
     BtlChars_CheckRoundReset();
     BtlChars_UpdateFreeze();
+#ifdef PORT
+    {extern void TimeStep(int);TimeStep(BtlChars_IsTimeStopped());} /* round 196 */
+#endif
     BtlCharSnd_ClearRequests();
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_BeginFrame(BtlChar_Get(i));
@@ -2235,6 +2325,31 @@ extern void Port_UpdateTarget(void); /* btl_char_flag_opp.c: the third-fighter e
 /* (for the code that tests fighter against fighter: the object of roster entry i, -1 past the roster) */
 s32 Port_FighterObjId(s32 i) {
     return i >= 0 && i < BtlChar_GetCount() ? BtlChar_Get(i)->objId : -1;
+}
+#endif
+
+#ifdef PORT
+#include "place_r133.h"
+/* Round 133f: a fighter whose place stops being a number goes back to its last good one (before, both ended in opposite
+   corners of the map and the fight went on without them ever meeting). */
+static BtlMgrPose sPortGoodPose[16];
+static u8 sPortGoodPoseSet[16];
+
+static int Port_KeepPlace(BtlMgrChr *c, s32 i) {
+    f32 *at = (f32 *)BtlChar_GetPos(c);
+    int k;
+
+    if ((u32)i >= 16) return 0;
+    if (place_pose_ok(at)) {
+        sPortGoodPose[i] = *(BtlMgrPose *)at;
+        sPortGoodPoseSet[i] = 1;
+        return 0;
+    }
+    if (!sPortGoodPoseSet[i]) return 0;
+    *(BtlMgrPose *)at = sPortGoodPose[i];
+    for (k = 12; k < 32; k++) at[k] = 0.0f; /* its movements and impulse */
+    at[38] = at[39] = 0.0f;                 /* its speeds */
+    return 1;
 }
 #endif
 
@@ -2260,6 +2375,10 @@ void BtlChars_UpdateMain(void) {
                 Port_Dbg3("a fighter's place is not on the map: fighter / action / its target / that one's action", i, BtlAct_GetCurrent(c),
                           gPortTarget[i], BtlAct_GetCurrent(BtlChar_Get(gPortTarget[i])));
                 Port_Dbg3("... frame / its animation / previous action / -", n, BtlAnim_GetId(c), BtlAct_GetPrev(c), 0);
+            }
+            if (Port_KeepPlace(c, i)) {
+                static int said;
+                if (said++ < 60) Port_Dbg3("a fighter without a place goes back to its last one: fighter / action / animation / -", i, BtlAct_GetCurrent(c), BtlAnim_GetId(c), 0);
             }
         }
         if (++n % 150 == 0) {
@@ -2289,8 +2408,9 @@ void BtlChars_UpdateMain(void) {
            the damaged costume if it does not wear it. For showing that model change in a run without a window.) */
         extern int Port_ThirdDamagedDue(int frame); /* port/src/plat_stub.c: 1 once, when the frame has come */
         extern s32 BtlChar_FrameMod(s32 n);
-        if (BtlChar_GetCount() > 2 && Port_ThirdDamagedDue(BtlChar_FrameMod(0x7FFFFFFF))) {
-            BtlChar_SetHeldFlag(BtlChar_Get(2), 0xAB);
+        extern int Port_DamagedWho(void); /* (BT3_DAMAGED_WHO=<fighter>: another one than the third) */
+        if (BtlChar_GetCount() > Port_DamagedWho() && Port_ThirdDamagedDue(BtlChar_FrameMod(0x7FFFFFFF))) {
+            BtlChar_SetHeldFlag(BtlChar_Get(Port_DamagedWho()), 0xAB);
         }
     }
 #endif
@@ -2301,6 +2421,9 @@ void BtlChars_UpdateMain(void) {
         return;
     }
     for (i = 0; i < BtlChar_GetCount(); i++) {
+#ifdef PORT
+        {extern int Port_FinishHold(int);if(Port_FinishHold(i))continue;} /* round 200 */
+#endif
         BtlChar_UpdateMotion(BtlChar_Get(i));
     }
     for (i = 0; i < BtlChar_GetCount(); i++) {
@@ -2329,7 +2452,11 @@ void BtlChars_UpdateMain(void) {
     BtlReplay_UpdateViewer();
     BtlFx_UpdateRoster();
     BtlMembers_UpdateQueuedDamage();
+#ifdef PORT
+    {extern int TimeContact(void);if(!TimeContact())BtlChars_UpdateCollision();} /* round 196 */
+#else
     BtlChars_UpdateCollision();
+#endif
     for (i = 0; i < BtlChar_GetCount(); i++) {
         BtlChar_UpdateStage10(BtlChar_Get(i));
     }
@@ -2340,7 +2467,7 @@ void BtlChars_UpdateMain(void) {
            its model again) and out of the camera. */
         extern void Port_ExtraConsumedUpdate(void);
         Port_ExtraConsumedUpdate();
-        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();}}}} }
+        { extern void Port_FusionClockTick(void),Port_FusionControlsTick(void);Port_FusionClockTick();Port_FusionControlsTick();{extern void Port_FusionConsentTick(void);Port_FusionConsentTick();}{extern void Port_ReviveTick(void);Port_ReviveTick();{extern void Port_CpuTacticsTick(void);Port_CpuTacticsTick();{extern void Port_AssistTick(void);Port_AssistTick();{extern void Port_TeamChaseTick(void),Port_CpuReviveTick(void);Port_TeamChaseTick();Port_CpuReviveTick();{extern void Port_FollowTick(void);Port_FollowTick();}}{extern void Port_TrainingHealthTick(void);Port_TrainingHealthTick();{extern void Port_FormExhaustionTick(void);Port_FormExhaustionTick();}}}}} }
     }
 #endif
 }
@@ -2395,6 +2522,17 @@ s32 Port_AssistCommitPosition(s32 who,const f32*position,f32 yaw){
 #ifdef PORT
 /* Two independent native reveal flashes/ripples; never takes the global
    single-transformation effect, hides other fighters or adds a camera freeze. */
+/* Round 49: the Kaioken step-up shockwave (Videl (U.9)'s wave, for every Kaioken): the screen ring of the defusion
+   burst, wider and faster the higher the step, and from x40 a white flash on the body. Purely visual. */
+void Port_KaiokenWave(int who,int step){
+ extern int BtlObjFlash_Start(BtlMgrObj*,int),ScrWarp_Spawn(int,void*,float,float,float,float,float),Port_Setting(const char*,int);
+ extern void BtlCharApi_GetNodePos(int,int,void*);BtlMgrChr*c;BtlMgrObj*obj;float point[4],s,rad;int j;
+ if(!Port_Setting("kaioken_wave",1)||who<0||who>=BtlChar_GetCount())return;c=BtlChar_Get(who);obj=BtlChar_GetObj(c);if(!obj)return;
+ if(step>=40)BtlObjFlash_Start(obj,1);BtlCharApi_GetNodePos(c->objId,3,point);
+ for(j=0;j<3;j++)if(!(point[j]>=-1000000&&point[j]<=1000000))return;
+ s=step>=100?.95f:step>=40?.8f:step>=10?.65f:.5f;rad=step>=100?56.f:step>=40?46.f:step>=10?38.f:30.f;
+ ScrWarp_Spawn(c->objId,point,s,step>=40?8.f:6.f,rad,8.f,.15f);
+}
 void Port_DefusionBurst(int who){
  extern int BtlObjFlash_Start(BtlMgrObj*,int),ScrWarp_Spawn(int,void*,float,float,float,float,float);
  extern void BtlCharApi_GetNodePos(int,int,void*);BtlMgrChr*c;BtlMgrObj*obj;float point[4];int j;

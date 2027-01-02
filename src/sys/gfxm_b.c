@@ -308,6 +308,51 @@ void GfxPost_DrawTintRect(u64 alpha, Vec4 *color) {
     GfxPost_DrawTintRange(alpha, color, 0, 16);
 }
 
+#ifdef PORT
+/* The same, but only over what is at least as far away as the depth z. */
+void GfxPost_DrawTintFar(u64 alpha, Vec4 *color, u32 z) {
+    u64 *p;
+    u64 *tag;
+    s32 i;
+    s32 x = 0;
+
+    Gfx_AddDefaultEnv();
+    Dma_AddZbuf(GFX_ZBP, 1);
+    p = Dma_BeginDirect();
+    p[0] = GIF_TAG(5, 0, 1);
+    p[1] = GIF_REG_AD;
+    p += 2;
+    p[0] = alpha;
+    p[1] = GS_ALPHA_1;
+    p += 2;
+    p[0] = 0x50000;
+    p[1] = GS_TEST_1;
+    p += 2;
+    p[0] = 0;
+    p[1] = GS_FBA_1;
+    p += 2;
+    p[0] = 0x46;
+    p[1] = GS_PRIM;
+    p += 2;
+    p[0] = (u64)(u8)(u32)color->x | ((u64)(u8)(u32)color->y << 8) | ((u64)(u8)(u32)color->z << 16) |
+           ((u64)(u8)(u32)color->w << 24) | 0x3F80000000000000;
+    p[1] = GS_RGBAQ;
+    p += 2;
+    tag = p;
+    p += 2;
+    for (i = 0; i < 16; i++) {
+        p[0] = (s64)((x << 4) + GFX_OFX) | 0x72000000 | ((u64)z << 32);
+        p[1] = (s64)(((x + 32) << 4) + GFX_OFX) | 0x8E000000 | ((u64)z << 32);
+        p += 2;
+        x += 32;
+    }
+    tag[0] = GIF_TAG_EX(16, 1, GIF_FLG_REGLIST, 2);
+    tag[1] = 0x55;
+    Dma_EndDirect(p);
+    Dma_AddZbuf(GFX_ZBP, 0);
+}
+#endif
+
 /* Clears the flare table and its trailing words. */
 void GfxLens_Init(void) {
     memset(&gGfxLens, 0, sizeof(GfxLensWork));

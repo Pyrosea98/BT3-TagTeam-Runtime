@@ -193,8 +193,8 @@ typedef struct EftDiscMgr {
     /* 0x4B0 */ u8 modelB[0xA0];    /* model template of kinds 2 and 3 */
     /* 0x550 */ void *list;         /* task list of the discs */
 #ifdef PORT /* (the experiment of more than two fighters: one for every object id, BTL_OBJ_MAX; allocated by its size) */
-    /* 0x554 */ EftDiscNode *head[12]; /* per fighter */
-    /* 0x55C */ EftDiscNode *tail[12];
+    /* 0x554 */ EftDiscNode *head[32]; /* per fighter; EFT_DISC_RES_SIZE (eft_o_c.c) counts these two */
+    /* 0x55C */ EftDiscNode *tail[32];
 #else
     /* 0x554 */ EftDiscNode *head[2]; /* per fighter */
     /* 0x55C */ EftDiscNode *tail[2];

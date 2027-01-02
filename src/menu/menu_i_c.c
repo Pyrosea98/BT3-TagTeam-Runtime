@@ -42,8 +42,17 @@ void Logo_Term(void) {
  * Shows one full-screen picture: optional fade out of what is on screen first, fade in (from black or white),
  * `frames` + 2 frames, fade out (to black or white). The background partition load is polled every frame.
  */
+#ifdef PORT
+static s32 sLogoSkipAll; /* round 209: START goes past all the cards that are left; CROSS past one, as ever */
+#endif
 void Logo_Show(u32 *pack, s32 section, s32 frames, s32 fade, s32 skip, s32 inBlack, s32 outBlack, s32 fadeFirst) {
 #ifdef PORT
+    if (sLogoSkipAll) {
+        return;
+    }
+    if (skip == LOGO_SKIP_NONE) {
+        skip = LOGO_SKIP_ANY;
+    }
     extern void Port_ModStartupLog(int section);
     Port_ModStartupLog(section);
 #endif
@@ -93,6 +102,11 @@ void Logo_Show(u32 *pack, s32 section, s32 frames, s32 fade, s32 skip, s32 inBla
                 LOGO_FADE_OUT(outBlack, fade);
             }
         }
+#ifdef PORT
+        if (gPad[0].gamePressed & PADG_START) {
+            sLogoSkipAll = 1;
+        }
+#endif
         switch (skip) {
         case LOGO_SKIP_ANY:
             if (gPad[0].gamePressed & (PADG_START | PADG_CROSS)) {
@@ -181,7 +195,8 @@ void FirstRun_WaitPartition(s32 pt) {
    character select 537 vertical blanks before the other and the two never agreed again (2026-10-13). */
 extern int Port_Setting(const char *name, int def);
 extern int Port_NetFixedStart(void);
-#define FIRSTRUN_SHOW(name) (Port_NetFixedStart() || !Port_Setting(name, 0))
+extern int Port_AutoBattleResume(void); /* round 51: relaunched by the auto battle watchdog: straight to the fight */
+#define FIRSTRUN_SHOW(name) (Port_NetFixedStart() || (!Port_Setting(name, 0) && !Port_AutoBattleResume()))
 #else
 #define FIRSTRUN_SHOW(name) 1
 #endif
@@ -203,10 +218,10 @@ s32 FirstRun_Main(void) {
     }
 #ifdef PORT
     /* Our port credit follows ALL ISO cards. No button acknowledgement. */
-    if (!Port_NetFixedStart() && Port_Setting("show_credits_at_startup", 1)) {
+    if (!Port_NetFixedStart() && !Port_AutoBattleResume() && Port_Setting("show_credits_at_startup", 1)) {
         extern void Port_StartupCreditsFrame(int frame);
         s32 frame;
-        for (frame = 1; frame <= 240; frame++) {
+        for (frame = 1; frame <= 240 && !sLogoSkipAll && !(frame > 30 && (gPad[0].gamePressed & (PADG_START | PADG_CROSS))); frame++) {
             Port_StartupCreditsFrame(frame);
             Gfx_BeginFrame();
             Pad_Update();

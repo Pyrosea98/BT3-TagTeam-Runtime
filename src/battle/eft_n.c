@@ -5,6 +5,8 @@ extern s32 BtlCharApi_GetChara(s32);
 #endif
 #include "battle/eft_n.h"
 #include "sys/gfx_ot.h"
+#include "sys/dma.h"
+#include "sys/gfx.h"
 
 /*
  * Effect tasks, 0x1637A0..0x167E68. See include/battle/eft_n.h.
@@ -271,6 +273,10 @@ void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
     f32 w;
     f32 h;
     f32 d;
+#ifdef PORT
+    extern f32 Bt2Story_AuraSize(s32 objId); /* bt2_story.c: how large a scene's aura is */
+    f32 big = 1.0f;
+#endif
 
     camFwd.x = gBtlCamView->world2view2.m[0][2];
     camFwd.y = gBtlCamView->world2view2.m[1][2];
@@ -315,9 +321,15 @@ void EftAura_DrawFlames(EftAuraWork *aura, s32 objId, f32 alpha) {
         EftAura_BuildFlameMtx(&mtx, &ndir, &f->pos);
         w = f->stretch * f->scale * aura->unk58;
         h = f->size * f->scale * aura->unk58;
+#ifdef PORT
+        if (objId >= BtlScene_GetCharCount()) { big = Bt2Story_AuraSize(objId); w *= big; h *= big; }
+#endif
         for (i = 0; i < 4; i++) {
             c.x = corner[f->unk4][i].x * w;
             c.y = corner[f->unk4][i].y * f->scale;
+#ifdef PORT
+            c.y *= big;
+#endif
             c.z = corner[f->unk4][i].z * h;
             c.w = 1.0f;
             if (i >= 2) {
@@ -554,6 +566,14 @@ void EftAura_SetType(EftAuraWork *aura, s32 objId, s32 type, s32 paramFlags) {
     EftAura_LoadColors(aura, alt, multi);
 }
 
+#ifdef PORT
+#include "mod_power_fx.inc" /* round 198 */
+static float FxAura(int obj,int c){
+ static const float scale[6]={1.f,1.10f,1.20f,1.35f,1.45f,1.50f};
+ float special=Port_Beta8AuraMultiplier(c),general=scale[FxActive(obj,c)];
+ return special>general?special:general;
+}
+#endif
 /* Reads the fighter's aura type and height: called at creation and again every frame. */
 void EftAura_Setup(EftAuraWork *aura, s32 objId) {
     s32 flags = BtlCharApi_ObjGetParamFlags0(objId);
@@ -564,9 +584,15 @@ void EftAura_Setup(EftAuraWork *aura, s32 objId) {
         aura->scale = 0.7f;
     }
 #ifdef PORT
-    aura->scale *= Port_Beta8AuraMultiplier(BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
+    aura->scale *= FxAura(objId,BtlCharApi_GetChara(objId))*Port_Beta8ChargeScale(objId);
     {extern int Port_StoryExecutionAura(int);if(Port_StoryExecutionAura(objId))aura->scale*=.40f;}
     {extern int Port_StoryRescueAura(int);if(Port_StoryRescueAura(objId))aura->scale*=.55f;}
+    /* Round 93/94: Hit and Dyspo burn purple. The type's own colours keep their strength, in purple. */
+    {extern int Port_Setting(const char*,int);int ch=BtlCharApi_GetChara(objId);
+     if((ch==428||ch==544)&&Port_Setting("hit_dyspo_purple_aura",1)){int q;Vec4 *v[14];v[0]=&aura->colorStart;v[1]=&aura->colorEnd;
+      for(q=0;q<4;q++){v[2+q]=&aura->colorAlt[q];v[6+q]=&aura->sparkColor[q];v[10+q]=&aura->sparkColorAlt[q];}
+      for(q=0;q<14;q++){float l=v[q]->x;if(v[q]->y>l)l=v[q]->y;if(v[q]->z>l)l=v[q]->z;
+       if(q>=6){v[q]->x=l*.88f;v[q]->y=l*.62f;v[q]->z=l;}else{v[q]->x=l*.66f;v[q]->y=l*.24f;v[q]->z=l;}}}}
 #endif
 }
 
@@ -674,12 +700,21 @@ void EftAuraTask_Draw(EftNTask *task) {
     if (BtlCharApi_IsCamShown(*objId) && BtlCharApi_ObjTestFlagBit21(*objId)) {
         alpha = 0.3f;
     }
+#ifdef PORT
+    if (*objId < BtlScene_GetCharCount()) /* (a character of a BT2 scene keeps his aura in his attack) */
+#endif
     if (BtlCharApi_IsInTechnique(*objId)) {
         return;
     }
     if (BtlCharApi_IsInRushSequence(*objId)) {
         return;
     }
+#ifdef PORT
+    if (*objId >= BtlScene_GetCharCount()) { /* a character of a BT2 scene */
+        extern s32 Bt2Cast_Shown(s32 id);
+        if (!Bt2Cast_Shown(*objId)) { return; }
+    } else
+#endif
     if (EftGlow_IsActive(*objId)) {
         return;
     }
@@ -692,6 +727,24 @@ void EftAuraTask_Draw(EftNTask *task) {
     Vu0Cur_Pop();
 }
 
+#ifdef PORT
+/* The battle's effect memory has no room for more auras than the two fighters': those of a BT2 scene's characters. */
+#define SCENE_OBJS 12 /* BTL_OBJ_MAX of btl_obj.h */
+#define SCENE_AURAS 4
+static EftAuraFlame sSceneFlames[SCENE_OBJS * 50];
+static EftAuraSpark sSceneSparks[SCENE_OBJS * 18];
+#endif
+
+#ifdef PORT
+/* A character of a BT2 scene stands somewhere else from one picture to the next (bt2_story.c). The flames lean against the
+   way he moves: his aura is not to take the jump for a very fast flight. */
+void EftAura_Jumped(s32 objId) {
+    if (gPool != NULL && objId >= 0 && objId < gPool->count && gPool->tasks[objId] != NULL) {
+        ((EftAuraWork *)gPool->tasks[objId]->work)->flags |= 8;
+    }
+}
+#endif
+
 /* Manager init: the pool header, 50 flames and 18 sparks per character, the task table, the two texture sets
    (common entries 3 and 2), the parameter file (common entry 1) and the list the aura tasks live in. */
 void EftAuraMgr_Init(EftNTask *task) {
@@ -700,16 +753,28 @@ void EftAuraMgr_Init(EftNTask *task) {
     gEftAuraPool = BtlPool_Alloc(BtlPool_GetCurrent(), sizeof(EftAuraMgr));
     memset(gEftAuraPool, 0, sizeof(EftAuraMgr));
     gPool->count = BtlScene_GetCharCount();
+#ifdef PORT
+    {
+        extern s32 Bt2Story_Active(void); /* bt2_story.c: the characters of a BT2 scene have auras too */
+        if (Bt2Story_Active() && gPool->count < 12) { gPool->count = 12; } /* BTL_OBJ_MAX of btl_obj.h */
+    }
+#endif
     gPool->flameMax = gPool->count * 50;
     gPool->sparkMax = gPool->count * 18;
     gPool->flameFree = NULL;
     gPool->flameUsed = NULL;
     gPool->flameNext = 0;
+#ifdef PORT
+    if (gPool->count > BtlScene_GetCharCount()) { gPool->flames = sSceneFlames; } else
+#endif
     gPool->flames = BtlPool_Alloc(BtlPool_GetCurrent(), gPool->flameMax * sizeof(EftAuraFlame));
     memset(gPool->flames, 0, gPool->flameMax * sizeof(EftAuraFlame));
     gPool->sparkFree = NULL;
     gPool->sparkUsed = NULL;
     gPool->sparkNext = 0;
+#ifdef PORT
+    if (gPool->count > BtlScene_GetCharCount()) { gPool->sparks = sSceneSparks; } else
+#endif
     gPool->sparks = BtlPool_Alloc(BtlPool_GetCurrent(), gPool->sparkMax * sizeof(EftAuraSpark));
     memset(gPool->sparks, 0, gPool->sparkMax * sizeof(EftAuraSpark));
     gPool->tasks = BtlPool_Alloc(BtlPool_GetCurrent(), gPool->count * 4);
@@ -724,14 +789,24 @@ void EftAuraMgr_Init(EftNTask *task) {
     for (i = 0; i < gPool->count; i++) {
         gPool->tasks[i] = NULL;
     }
+#ifdef PORT
+    if (gPool->count > SCENE_AURAS) { /* (never more of them at once in a scene) */
+        gEftAuraTaskList = BtlTask_CreateChildList(task, SCENE_AURAS, sizeof(EftAuraWork));
+    } else
+#endif
     gEftAuraTaskList = BtlTask_CreateChildList(task, gPool->count, sizeof(EftAuraWork));
 }
 
 /* Manager term: frees everything the init allocated. */
 void EftAuraMgr_Term(void) {
     BtlPool_Free(BtlPool_GetCurrent(), gPool->tasks);
-    BtlPool_Free(BtlPool_GetCurrent(), gPool->flames);
-    BtlPool_Free(BtlPool_GetCurrent(), gPool->sparks);
+#ifdef PORT
+    if (gPool->flames != sSceneFlames)
+#endif
+    {
+        BtlPool_Free(BtlPool_GetCurrent(), gPool->flames);
+        BtlPool_Free(BtlPool_GetCurrent(), gPool->sparks);
+    }
     BtlPool_Free(BtlPool_GetCurrent(), gEftAuraPool);
     gEftAuraPool = NULL;
 }
@@ -755,6 +830,7 @@ void EftAuraMgr_Update(void) {
     }
     for (i = 0; i < gPool->count; i++) {
 #ifdef PORT
+        if (i >= BtlScene_GetCharCount()) { break; } /* (the fighters only) */
         Port_EftAuraRefreshLightning(i,gPool->started,BtlCharApi_IsModelNew(i));
 #else
         if (!gPool->started || BtlCharApi_IsModelNew(i)) {
@@ -1614,6 +1690,10 @@ void EftBolt_Draw(EftBoltWork *work, EftBolt *bolt, f32 alpha) {
             pkt->v[3].x = scr[3].x;
             pkt->v[3].y = scr[3].y;
             pkt->v[3].z = scr[3].z;
+#ifdef PORT
+            { extern f32 Bt2Story_BoltSize(s32 objId); /* the small ones in Cell's close-ups: over him, inside him they would not be seen */
+              if (Bt2Story_BoltSize(work->objId) < 1.0f) { pkt->v[0].z = pkt->v[1].z = pkt->v[2].z = pkt->v[3].z = 0xFFFFFF; } }
+#endif
             pkt->v[3].f = 0xFF;
             pkt->tex0 = work->tex0;
             /* the fourth term is scr[2].w, not scr[3].z: a typo in the original */
@@ -1728,7 +1808,12 @@ void EftBolt_UpdateAll(EftBoltWork *work, s32 objId) {
                 }
                 if (bolt->flags & 2) {
                     if (bolt->shown > 0) {
+#ifdef PORT
+                        { extern f32 Bt2Story_BoltSize(s32 objId); /* the small ones in Cell's close-ups stay long enough to be seen */
+                          if (Bt2Story_BoltSize(objId) < 1.0f) { bolt->shown -= 1; } else { bolt->shown = bolt->shown - rand() % 2 - 2; } }
+#else
                         bolt->shown = bolt->shown - rand() % 2 - 2;
+#endif
                         if (bolt->shown < 0) {
                             bolt->shown = 0;
                         }
@@ -1937,6 +2022,15 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
             count = 3;
         }
     }
+#ifdef PORT
+    { /* in Cell against Gohan they come as the scene wants them, with pauses */
+        extern s32 Bt2Story_BoltPace(s32 objId); /* bt2_story.c: how many at once * 256 + how rare; 0: as in a fight */
+        extern void Port_Bt2Log(const char *what, int a, int b);
+        s32 pace = Bt2Story_BoltPace(objId);
+        if (pace) { count = work->boltCount <= 0 && rand() % (pace & 0xFF) == 0 ? pace >> 8 : 0; }
+        if (pace && count) { Port_Bt2Log("lightning, on whom, how many", objId, count); }
+    }
+#endif
     if (count > 0) {
         spawned = 1;
         side = work->side;
@@ -1994,6 +2088,9 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
         } else {
             length = BOLTPAIRS[kind].length * work->scale;
         }
+#ifdef PORT
+        { extern f32 Bt2Story_BoltSize(s32 objId); length *= Bt2Story_BoltSize(objId); }
+#endif
         a.x = 0.0f;
         a.y = 1.0f;
         if (kind < 4) {
@@ -2072,3 +2169,1197 @@ void EftBolt_Spawn(EftBoltWork *work, s32 objId) {
         }
     }
 }
+
+#ifdef PORT
+/* The light where two beams of a BT2 event meet (Cell against Gohan): a white core with a blue glow, a pale disc that
+   turns, and thin blue ribbons that circle it. This game's own clash light has neither ribbons nor disc. */
+typedef struct ClashVert { Vec4 pos, uv, color; } ClashVert; /* what ClipVtx_Set fills */
+extern void EftGfx_DrawPolyScaledZ(ClashVert *verts, s32 blend, s32 a2, s32 a3, s32 front, s32 flip, u64 tex0, f32 zScale);
+extern f32 sinf(f32 x);
+extern f32 cosf(f32 x);
+/* Sine and cosine out of a table: the lights below ask for tens of thousands in a picture, and the game's own took a quarter of its time there. */
+#define WAVES 4096
+static f32 clash_sin(f32 a) {
+    static f32 table[WAVES + 1];
+    static s32 made;
+    f32 at = a * (WAVES / 6.2831853f), low;
+    s32 i = (s32)at;
+    if (!made) {
+        for (made = 0; made <= WAVES; made++) { table[made] = sinf(made * (6.2831853f / WAVES)); }
+    }
+    if (at < 0.0f) { i--; } /* down, not towards 0 */
+    at -= (f32)i;
+    i &= WAVES - 1;
+    low = table[i];
+    return low + (table[i + 1] - low) * at;
+}
+static f32 clash_cos(f32 a) { return clash_sin(a + 1.5707963f); }
+static s32 sClashGold;
+void Bt2Clash_Gold(s32 on) { sClashGold = on; } /* a yellow blast instead of a blue beam */
+static f32 sClashGround = 1.0e9f, sClashFoot = 1.0f; /* light that fades out towards the ground, from so far above it */
+static void clash_vert(ClashVert *v, Vec4 *pos, f32 r, f32 g, f32 b, f32 a) {
+    if (sClashGround < 1.0e8f) {
+        f32 t = (sClashGround - pos->y) / sClashFoot;
+        a *= t <= 0.0f ? 0.0f : t >= 1.0f ? 1.0f : t * t * (3.0f - 2.0f * t);
+    }
+    if (sClashGold) { f32 t = r; r = b; g += (b - g) * 0.5f; b = t * 0.8f; }
+    v->pos = *pos;
+    v->pos.w = 1.0f;
+    v->color.x = r; v->color.y = g; v->color.z = b; v->color.w = a;
+    v->uv.x = v->uv.y = v->uv.w = 0.0f;
+    v->uv.z = 1.0f;
+}
+extern f32 fabsf(f32 x);
+static s32 sClashFront;
+static f32 sClashSort = 1.0f; /* less: drawn before (under) other light; negative: one place for all of it */
+extern f32 Vec3_Length(Vec4 *v);
+static void clash_sort(Vec4 *pos, f32 k) { /* all of a light at once, as if it were at pos; k: 1 = there, more = nearer */
+    Vec4 out;
+    f32 d;
+    Vec4_Sub(&out, pos, V(&gBtlCamView->pos));
+    out.w = 0.0f;
+    d = Vec3_Length(&out);
+    sClashSort = -k * 12746.0f / (d > 3.2f ? d : 3.2f); /* the ordering table's place of that distance */
+}
+static f32 sClashLayer; /* the light around a beam, all of it in one layer: triangle by triangle, some would be before the dome and some behind it */
+void Bt2Clash_Layer(Vec4 *pos, f32 k) { /* NULL: as usual */
+    sClashLayer = 0.0f;
+    if (pos != NULL) { clash_sort(pos, k); sClashLayer = sClashSort; sClashSort = 1.0f; }
+}
+/* What a Kamehameha is coloured like, from its white middle out: white, bright cyan, blue. */
+static void clash_hue(f32 e, Vec4 *out) {
+    static const Vec4 step[4] = { { 255.0f, 255.0f, 255.0f, 0.0f }, { 128.0f, 254.0f, 255.0f, 0.0f }, { 56.0f, 174.0f, 255.0f, 0.0f }, { 32.0f, 104.0f, 255.0f, 0.0f } };
+    s32 i;
+    e = (e < 0.0f ? 0.0f : e > 1.0f ? 1.0f : e) * 3.0f;
+    i = e >= 2.0f ? 2 : (s32)e;
+    e -= i;
+    out->x = step[i].x + (step[i + 1].x - step[i].x) * e;
+    out->y = step[i].y + (step[i + 1].y - step[i].y) * e;
+    out->z = step[i].z + (step[i + 1].z - step[i].z) * e;
+}
+static void clash_tri(Vec4 *a, Vec4 *b, Vec4 *c, Vec4 *ca, Vec4 *cb, Vec4 *cc, s32 blend) {
+    ClashVert v[3];
+    clash_vert(&v[0], a, ca->x, ca->y, ca->z, ca->w);
+    clash_vert(&v[1], b, cb->x, cb->y, cb->z, cb->w);
+    clash_vert(&v[2], c, cc->x, cc->y, cc->z, cc->w);
+    EftGfx_DrawPolyScaledZ(v, blend, 0, 0, sClashFront, 0, 0, sClashSort);
+}
+/* BT2's own pictures for this scene's light, out of its effect file (bt2_story.c, load_flare): 0 as long as there are none. */
+enum { FL_TAPER, FL_SOFT, FL_STAR, FL_CROSS, FL_FAN, FL_NEEDLE, FL_COUNT };
+static u64 sClashTex[FL_COUNT];
+void Bt2Clash_Textures(const u64 *tex) { s32 i; for (i = 0; i < FL_COUNT; i++) { sClashTex[i] = tex != NULL ? tex[i] : 0; } }
+s32 Bt2Clash_HasFlare(void) { return sClashTex[FL_TAPER] != 0; }
+/* One of them in the plane of x and y: from `from` to `to` that way out of o, `half` to either side; top, end: which rows of it
+   are there. A colour of 128 is the picture's own. */
+static void clash_pic(s32 tex, Vec4 *o, Vec4 *x, Vec4 *y, f32 angle, f32 from, f32 to, f32 half, f32 top, f32 end, Vec4 *c0, Vec4 *c1, s32 blend) {
+    ClashVert v[4], t[3];
+    f32 c = clash_cos(angle), s = clash_sin(angle);
+    s32 i;
+    for (i = 0; i < 4; i++) {
+        f32 on = i < 2 ? from : to, off = i & 1 ? half : -half, a = c * on - s * off, b = s * on + c * off;
+        Vec4 p, *col = i < 2 ? c0 : c1;
+        p.x = o->x + x->x * a + y->x * b; p.y = o->y + x->y * a + y->y * b; p.z = o->z + x->z * a + y->z * b; p.w = 1.0f;
+        clash_vert(&v[i], &p, col->x, col->y, col->z, col->w);
+        v[i].uv.x = i & 1 ? 0.97f : 0.03f;
+        v[i].uv.y = i < 2 ? top : end;
+    }
+    t[0] = v[0]; t[1] = v[1]; t[2] = v[2];
+    EftGfx_DrawPolyScaledZ(t, blend, 0, 0, sClashFront, 0, sClashTex[tex], sClashSort);
+    t[0] = v[1]; t[1] = v[3]; t[2] = v[2];
+    EftGfx_DrawPolyScaledZ(t, blend, 0, 0, sClashFront, 0, sClashTex[tex], sClashSort);
+}
+static void clash_ray(s32 tex, Vec4 *o, Vec4 *x, Vec4 *y, f32 angle, f32 from, f32 to, f32 half, f32 top, f32 end, Vec4 *c) { /* it begins softly: no edge across whoever it lies over */
+    Vec4 none = *c;
+    f32 q = 0.22f;
+    none.w = 0.0f;
+    clash_pic(tex, o, x, y, angle, from, from + (to - from) * q, half, top, top + (end - top) * q, &none, c, 1);
+    clash_pic(tex, o, x, y, angle, from + (to - from) * q, to, half, top + (end - top) * q, end, c, c, 1);
+}
+/* two directions across `n` */
+static void clash_plane(Vec4 *n, Vec4 *x, Vec4 *y) {
+    Vec4 up = { 0.0f, 1.0f, 0.0f, 0.0f };
+    if (n->y > 0.9f || n->y < -0.9f) { up.x = 1.0f; up.y = 0.0f; }
+    Vec3_Cross(x, &up, n);
+    Vec3_Normalize(x, x);
+    Vec3_Cross(y, n, x);
+}
+static void clash_at(Vec4 *out, Vec4 *o, Vec4 *x, Vec4 *y, f32 angle, f32 r) {
+    f32 c = clash_cos(angle) * r, s = clash_sin(angle) * r;
+    out->x = o->x + x->x * c + y->x * s;
+    out->y = o->y + x->y * c + y->y * s;
+    out->z = o->z + x->z * c + y->z * s;
+    out->w = 1.0f;
+}
+/* a round light, `edge` its colour at the rim; every other spoke of `rays` weaker */
+static f32 sClashRound = 1.0f; /* how much lower discs are: these scenes have BT2's narrow view, which makes them eggs */
+static void clash_disc(Vec4 *o, Vec4 *n, f32 r0, f32 r1, Vec4 *middle, Vec4 *edge, f32 rays, s32 blend) {
+    Vec4 x, y, a, b, c, d, e2 = *edge, m2 = *middle;
+    s32 i;
+    clash_plane(n, &x, &y);
+    y.x *= sClashRound; y.y *= sClashRound; y.z *= sClashRound;
+    e2.w *= rays;
+    m2.w *= rays;
+    for (i = 0; i < 40; i++) {
+        f32 t = i * 0.15707963f, u = (i + 1) * 0.15707963f;
+        Vec4 *m0 = i & 1 ? &m2 : middle, *m1 = i & 1 ? middle : &m2, *e0 = i & 1 ? &e2 : edge, *e1 = i & 1 ? edge : &e2;
+        clash_at(&a, o, &x, &y, t, r0);
+        clash_at(&b, o, &x, &y, u, r0);
+        clash_at(&c, o, &x, &y, t, r1);
+        clash_at(&d, o, &x, &y, u, r1);
+        clash_tri(&a, &c, &d, m0, e0, e1, blend);
+        if (r0 > 0.0f) { clash_tri(&a, &d, &b, m0, e1, m1, blend); }
+    }
+}
+s32 Bt2Clash_Ahead(Vec4 *pos) { /* it is before the camera, not behind it */
+    extern void Mtx_MulVec4(Vec4 *out, Mtx44 *m, Vec4 *v);
+    Vec4 at = *pos, out;
+    at.w = 1.0f;
+    Mtx_MulVec4(&out, &gBtlCamView->world2screen, &at);
+    return out.w > 2.0f;
+}
+Vec4 *Bt2Clash_Eye(void) { return V(&gBtlCamView->pos); }
+static f32 clash_some(s32 a, s32 b) { /* 0 to 1, always the same for the same two */
+    u32 h = (u32)a * 374761393u + (u32)b * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (f32)(s32)((h ^ (h >> 16)) & 0xFFFF) / 65535.0f;
+}
+static f32 clash_soft(f32 a, f32 t) { /* -1 to 1, smooth, and without a seam all around */
+    return 0.5f * clash_sin(a * 5.0f + t * 1.1f) + 0.3f * clash_sin(a * 11.0f - t * 1.7f + 1.0f) + 0.2f * clash_sin(a * 23.0f + t * 2.9f + 2.0f);
+}
+static f32 clash_mix(f32 a, f32 b, f32 t) { return a + (b - a) * (t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t); }
+/* A beam seen from inside it: white light behind `to`, blue streaks that shoot in at him from all around, and himself a
+   blue shadow. The shadow is a blue light over everything, which the white one then covers except where he is before it.
+   How strong: 0 to 1; pale: how far his shadow has gone over into the light, 1 = nothing of him is seen; open: how far around him the
+   light before him begins. */
+extern void Port_Bt2Beams(int key, float *v);
+void Bt2Clash_Swallow(Vec4 *to, s32 age, f32 strong, f32 pale, f32 open, s32 close) { /* close: nothing of him is nearer than the light */
+    enum { TURNS = 48, RINGS = 9 }; /* (more of them slow the game down) */
+    static const f32 at[RINGS] = { 0.0f, 0.18f, 0.36f, 0.58f, 0.85f, 1.2f, 1.7f, 2.4f, 3.5f };
+    static const f32 streak[7] = { 0.55f, 1.25f, 2.35f, 2.75f, 3.7f, 4.55f, 5.6f };
+    const f32 *m = (const f32 *)&gBtlCamView->world2view2; /* (the first one is not filled) */
+    Vec4 *eye = V(&gBtlCamView->pos), x, y, n, way, o;
+    f32 d;
+    s32 i, k, b, layer;
+    x.x = m[0]; x.y = m[4]; x.z = m[8]; x.w = 0.0f;
+    y.x = m[1]; y.y = m[5]; y.z = m[9]; y.w = 0.0f;
+    n.x = m[2]; n.y = m[6]; n.z = m[10]; n.w = 0.0f;
+    Vec3_Normalize(&x, &x);
+    Vec3_Normalize(&y, &y);
+    Vec3_Normalize(&n, &n);
+    Vec4_Sub(&way, to, eye);
+    d = way.x * n.x + way.y * n.y + way.z * n.z;
+    { static f32 ahead = 0.0f; /* which way along n the camera looks */
+      if (ahead == 0.0f) { ahead = d < 0.0f ? -1.0f : 1.0f; }
+      d *= ahead;
+      if (d < 14.0f && open <= 0.0f) { d = 14.0f; way.x = n.x * ahead * d; way.y = n.y * ahead * d; way.z = n.z * ahead * d; way.w = 0.0f; } } /* he is beside or behind it: nothing but light */
+    if (d < 1.0f) { return; }
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    for (layer = 0; layer < 3; layer++) { /* the shadow, the light behind him, the light before him */
+        f32 far = layer == 1 ? 1.0f + 12.0f / d : open <= 0.0f ? 0.1f : 0.55f; /* (nothing of him before it either) */
+        if (layer == 2 && close && far * d > 2.5f) { far = 2.5f / d; }
+        Vec4 was[RINGS], now[RINGS], c0[RINGS], c1[RINGS];
+        o.x = eye->x + way.x * far; o.y = eye->y + way.y * far; o.z = eye->z + way.z * far; o.w = 1.0f;
+        clash_sort(to, layer == 0 ? 0.5f : layer == 1 ? 0.7f : 1.3f);
+        if (layer == 0) { /* the same all over: two triangles */
+            Vec4 dim = { 26.0f, 78.0f, 150.0f, 0.0f };
+            dim.x = clash_mix(26.0f, 255.0f, pale); dim.y = clash_mix(78.0f, 255.0f, pale); dim.z = clash_mix(150.0f, 255.0f, pale);
+            { float v[3] = { 84.0f, 0.0f, 0.0f }; /* how much of the light lies over him: his own colours show through */
+              Port_Bt2Beams(1236, v);
+              dim.w = clash_mix(v[0], 128.0f, pale * 1.6f) * strong; }
+            for (k = 0; k < 4; k++) { clash_at(&now[k], &o, &x, &y, 0.78539816f + k * 1.5707963f, 3.5f * d * far * 0.62f); }
+            clash_tri(&now[0], &now[1], &now[2], &dim, &dim, &dim, 0);
+            clash_tri(&now[0], &now[2], &now[3], &dim, &dim, &dim, 0);
+            continue;
+        }
+        for (i = 0; i <= TURNS; i++) {
+            f32 a = (i % TURNS) * (6.2831853f / TURNS), t = age * 0.22f + layer * 9.0f, still = 2.0f * clash_soft(a, 0.0f), spoke = clash_soft(a, t) * 0.6f + 0.4f * clash_sin(a * 37.0f + t);
+            for (k = 0; k < RINGS; k++) {
+                f32 q = at[k], run = clash_sin(q * 5.5f + age * 0.75f + still), m1 = (q - 0.35f) * 0.42f + (q > 0.2f ? 0.16f * spoke + 0.08f * run : 0.0f), dark = 0.0f;
+                clash_at(&now[k], &o, &x, &y, a, q * d * far * 0.62f);
+                for (b = 0; b < 7; b++) { /* thin at him, broad at the screen's edge */
+                    f32 off = a - streak[b] - 0.05f * clash_sin(age * 0.13f + b * 2.0f), wide = 0.09f + 0.035f * q, in = (q - 0.5f - 0.12f * clash_sin(age * 0.8f + b * 1.7f)) * 1.3f, e;
+                    e = 1.0f - off * off / (wide * wide);
+                    if (e > 0.0f && in > 0.0f) { e *= in > 1.0f ? 1.0f : in; if (e > dark) { dark = e; } }
+                }
+                c1[k].x = clash_mix(255.0f, 176.0f, m1); c1[k].y = clash_mix(255.0f, 226.0f, m1); c1[k].z = 255.0f;
+                c1[k].x = clash_mix(c1[k].x, 62.0f, dark * 0.8f); c1[k].y = clash_mix(c1[k].y, 132.0f, dark * 0.8f); c1[k].z = clash_mix(255.0f, 214.0f, dark * 0.8f);
+                c1[k].w = clash_mix(0.0f, 128.0f, layer == 2 ? (q - open) * 3.4f + 0.1f * spoke : 1.0f) * strong;
+            }
+            for (k = 0; i > 0 && k < RINGS - 1; k++) {
+                clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
+                if (k > 0) { clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0); }
+            }
+            for (k = 0; k < RINGS; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+        }
+    }
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+extern void BtlCharApi_GetNodePos(s32 objId, s32 node, Vec4 *out);
+extern void Port_Bt2Beams(int key, float *v);
+extern f32 BtlCharApi_GetHeight(s32 objId);
+/* A few faint wisps that the light draws out of him, soft and pale. */
+void Bt2Clash_Wisps(s32 id, Vec4 *way, s32 age, f32 strong) {
+    float v[3] = { 1.0f, 26.0f, 14.0f }; /* how large, how strong, how many */
+    Vec4 *eye = V(&gBtlCamView->pos), mid, n, x, y;
+    f32 u = BtlCharApi_GetHeight(id) / 23.0f, d;
+    s32 i;
+    if (!Bt2Clash_HasFlare() || strong <= 0.0f) { return; }
+    Port_Bt2Beams(1217, v);
+    BtlCharApi_GetNodePos(id, 17, &mid);
+    Vec4_Sub(&n, eye, &mid);
+    n.w = 0.0f;
+    d = Vec3_Length(&n);
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    if (u > d * 0.02f) { u = d * 0.02f; } /* (up close) */
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_sort(&mid, 1.1f);
+    for (i = 0; i < (s32)v[2]; i++) {
+        s32 life = 40 + (i * 7) % 23, clock = age + i * 17, turn = clock / life;
+        f32 t = (f32)(clock % life) / life, up = clash_sin(t * 3.1415927f), toX, toY, l, size, long_;
+        Vec4 at, col = { 52.0f, 82.0f, 116.0f, 0.0f }; /* (128 is the picture's own) */
+        BtlCharApi_GetNodePos(id, 9 + (s32)(clash_some(i, turn + 1) * 37.0f), &at);
+        toX = (at.x - mid.x) * x.x + (at.y - mid.y) * x.y + (at.z - mid.z) * x.z;
+        toY = (at.x - mid.x) * y.x + (at.y - mid.y) * y.y + (at.z - mid.z) * y.z;
+        l = sqrtf(toX * toX + toY * toY) + 0.01f;
+        toX = toX / l + (clash_some(i, turn + 2) - 0.5f) * 0.8f; toY = toY / l + (clash_some(i, turn + 3) - 0.5f) * 0.8f;
+        l = 6.0f * u * t;
+        at.x += (x.x * toX + y.x * toY) * l; at.y += (x.y * toX + y.y * toY) * l; at.z += (x.z * toX + y.z * toY) * l;
+        at.x += n.x * d * 0.3f; at.y += n.y * d * 0.3f; at.z += n.z * d * 0.3f; at.w = 1.0f; /* before all of him, and looks the same size */
+        size = u * v[0] * (1.4f + 1.4f * clash_some(i, turn + 4)) * (1.0f + 0.8f * t) * 0.7f;
+        long_ = size * (1.6f + 2.6f * t);
+        col.x += 50.0f * t; col.y += 32.0f * t; col.z += 10.0f * t;
+        col.w = v[1] * up * up * strong;
+        clash_pic(FL_SOFT, &at, &x, &y, atan2f(toY, toX), -long_, long_, size, 0.03f, 0.97f, &col, &col, 0);
+    }
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+/* A soft round light that faces the camera and ends above the ground. */
+static void clash_soft_disc(Vec4 *o, Vec4 *n, f32 r, f32 ground, Vec4 *col, f32 strong) {
+    static const f32 at[7] = { 0.0f, 0.16f, 0.34f, 0.52f, 0.7f, 0.86f, 1.0f }, lit[7] = { 1.0f, 0.9f, 0.65f, 0.38f, 0.17f, 0.05f, 0.0f };
+    Vec4 x, y, was[7], now[7], c0[7], c1[7];
+    s32 i, k;
+    clash_plane(n, &x, &y);
+    for (i = 0; i <= 40; i++) {
+        for (k = 0; k < 7; k++) {
+            f32 over;
+            clash_at(&now[k], o, &x, &y, (i % 40) * 0.15707963f, r * at[k]);
+            over = (ground - now[k].y) * 0.12f;
+            c1[k] = *col;
+            c1[k].w = col->w * lit[k] * strong * (over < 0.0f ? 0.0f : over > 1.0f ? 1.0f : over);
+        }
+        for (k = 0; i > 0 && k < 6; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 1);
+            if (k > 0) { clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 1); }
+        }
+        for (k = 0; k < 7; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+}
+/* A strip of light through `n` places: bright in the middle, `edge` outside. */
+static void clash_strip(Vec4 *p, s32 n, f32 *wide, Vec4 *mid, Vec4 *edge, f32 *lit, s32 blend) {
+    Vec4 was[3], now[3], side, out, m0, m1, e = *edge, *eye = V(&gBtlCamView->pos);
+    s32 k;
+    e.w = 0.0f;
+    for (k = 0; k < n; k++) {
+        Vec4_Sub(&side, &p[k < n - 1 ? k + 1 : k], &p[k < n - 1 ? k : k - 1]);
+        Vec4_Sub(&out, &p[k], eye);
+        side.w = out.w = 0.0f;
+        Vec3_Cross(&side, &side, &out);
+        Vec3_Normalize(&side, &side);
+        now[1] = p[k];
+        now[1].w = 1.0f;
+        now[0] = now[2] = now[1];
+        now[0].x -= side.x * wide[k]; now[0].y -= side.y * wide[k]; now[0].z -= side.z * wide[k];
+        now[2].x += side.x * wide[k]; now[2].y += side.y * wide[k]; now[2].z += side.z * wide[k];
+        m1 = *mid;
+        m1.w *= lit[k];
+        if (k > 0) {
+            clash_tri(&was[0], &was[1], &now[1], &e, &m0, &m1, blend);
+            clash_tri(&was[0], &now[1], &now[0], &e, &m1, &e, blend);
+            clash_tri(&was[2], &was[1], &now[1], &e, &m0, &m1, blend);
+            clash_tri(&was[2], &now[1], &now[2], &e, &m1, &e, blend);
+        }
+        was[0] = now[0]; was[1] = now[1]; was[2] = now[2]; m0 = m1;
+    }
+}
+/* Somebody gathers all his strength: golden light behind him and a little over him. glow, veil: how strong. */
+void Bt2Clash_Power(s32 id, s32 age, f32 ground, f32 glow, f32 veil, s32 pale_light) { /* pale: before the blue sky gold would turn green */
+    Vec4 at, n, back, gold = { 255.0f, 176.0f, 52.0f, 74.0f }, hot = { 255.0f, 226.0f, 140.0f, 86.0f }, pale = { 255.0f, 240.0f, 200.0f, 80.0f };
+    f32 tall = BtlCharApi_GetHeight(id), beat = 1.0f + 0.05f * clash_sin(age * 0.31f) + 0.03f * clash_sin(age * 0.83f);
+    if (pale_light) { gold.x = 200.0f; gold.y = 205.0f; gold.z = 235.0f; gold.w = 56.0f; hot.x = 255.0f; hot.y = 238.0f; hot.z = 205.0f; }
+    BtlCharApi_GetNodePos(id, 3, &at);
+    at.w = 1.0f;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), &at);
+    n.w = 0.0f;
+    if (Vec3_Length(&n) > tall * 4.0f) { glow *= 0.6f; }
+    Vec3_Normalize(&n, &n);
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    if (glow > 0.0f) {
+        back = at;
+        back.x -= n.x * tall * 0.45f; back.y -= n.y * tall * 0.45f; back.z -= n.z * tall * 0.45f;
+        clash_sort(&back, 0.9f);
+        clash_soft_disc(&back, &n, tall * (pale_light ? 1.7f : 2.6f) * beat, ground, &gold, glow);
+        clash_soft_disc(&back, &n, tall * 1.15f * beat, ground, &hot, glow);
+    }
+    if (veil > 0.0f) {
+        back = at;
+        back.x += n.x * tall * 0.3f; back.y += n.y * tall * 0.3f + tall * 0.2f; back.z += n.z * tall * 0.3f;
+        clash_sort(&back, 1.3f);
+        clash_soft_disc(&back, &n, tall * 0.8f * beat, ground, &pale, veil);
+    }
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+/* Lightning that runs over the dome and leaps off its rim, a new one every few frames. */
+void Bt2Clash_Arcs(Vec4 *pos, s32 age, f32 r, f32 ground, f32 strong) {
+    enum { BOLTS = 4, N = 12 };
+    Vec4 n, x, y;
+    s32 i, k;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_sort(pos, 1.65f);
+    for (i = 0; i < BOLTS; i++) {
+        s32 span = 9 + i % 4, clock = age + i * 5, turn = clock / span, t = clock % span, n2 = 0;
+        Vec4 p[N], white = { 235.0f, 246.0f, 255.0f, 120.0f }, glow = { 96.0f, 120.0f, 255.0f, 62.0f };
+        f32 wide[N], far[N], lit[N], live = (t < 2 ? 0.5f + 0.5f * t : (span - t) / (f32)(span - 1)) * strong;
+        f32 a = -3.1415927f * (0.04f + 0.92f * clash_some(i, turn)) * (y.y > 0.0f ? 1.0f : -1.0f), s = 0.55f + 0.5f * clash_some(i + 20, turn), go = (clash_some(i + 40, turn) - 0.5f) * 0.16f, out = (clash_some(i + 60, turn) - 0.35f) * 0.06f;
+        if (clash_some(i + 80, turn) > 0.45f) { continue; } /* a pause */
+        for (k = 0; k < N; k++) {
+            f32 h = s < 1.0f ? sqrtf(1.0f - s * s) : 0.0f, big = r * 1.02f;
+            p[k].x = pos->x + (n.x * h + (x.x * clash_cos(a) + y.x * clash_sin(a)) * s) * big;
+            p[k].y = pos->y + (n.y * h + (x.y * clash_cos(a) + y.y * clash_sin(a)) * s) * big;
+            p[k].z = pos->z + (n.z * h + (x.z * clash_cos(a) + y.z * clash_sin(a)) * s) * big;
+            p[k].w = 1.0f;
+            if (p[k].y > ground - 1.0f) { break; }
+            wide[k] = r * 0.0075f * (1.0f - 0.6f * k / (N - 1.0f));
+            far[k] = wide[k] * 3.4f;
+            lit[k] = live * (k == 0 ? 0.5f : 1.0f);
+            n2 = k + 1;
+            a += go + (clash_some(i * 31 + k, turn + 1) - 0.5f) * 0.13f;
+            s += out + (clash_some(i * 31 + k, turn + 2) - 0.5f) * 0.11f;
+            s = s < 0.2f ? 0.2f : s > 1.28f ? 1.28f : s;
+        }
+        if (n2 < 4) { continue; }
+        lit[n2 - 1] = 0.0f;
+        clash_strip(p, n2, far, &glow, &glow, lit, 1);
+        clash_strip(p, n2, wide, &white, &glow, lit, 1);
+    }
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+/* Blue light under a glow of this game's, with a rim that blazes. */
+static void clash_under(Vec4 *pos, Vec4 *x, Vec4 *y, s32 age, f32 big, f32 strong, f32 dense) { /* dense: 0 to 1, how little shows through */
+    static const f32 at[6] = { 0.0f, 0.45f, 0.8f, 0.97f, 1.09f, 1.3f }, blaze[6] = { 0.0f, 0.0f, 0.01f, 0.02f, 0.06f, 0.16f };
+    static const Vec4 under[6] = { { 225.0f, 242.0f, 255.0f, 66.0f }, { 185.0f, 226.0f, 255.0f, 80.0f }, { 105.0f, 178.0f, 255.0f, 100.0f }, { 60.0f, 138.0f, 248.0f, 108.0f }, { 45.0f, 112.0f, 240.0f, 52.0f }, { 40.0f, 92.0f, 235.0f, 0.0f } };
+    Vec4 was[6], now[6], c0[6], c1[6];
+    s32 i, k;
+    clash_sort(pos, 0.8f);
+    for (i = 0; i <= 64; i++) {
+        f32 a = (i % 64) * 0.09817477f, t = age * 0.45f;
+        for (k = 0; k < 6; k++) {
+            clash_at(&now[k], pos, x, y, a, big * at[k] * (1.0f + blaze[k] * clash_soft(a, t + k)));
+            c1[k] = under[k];
+            c1[k].w = (c1[k].w + (k < 4 ? 128.0f - c1[k].w : k == 4 ? 30.0f : 0.0f) * dense) * strong;
+        }
+        for (k = 0; i > 0 && k < 5; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
+            if (k > 0) { clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0); }
+        }
+        for (k = 0; k < 6; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+}
+void Bt2Clash_Glow(Vec4 *pos, s32 age, f32 r, f32 strong) {
+    Vec4 n, x, y;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    y.x *= sClashRound; y.y *= sClashRound; y.z *= sClashRound;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_under(pos, &x, &y, age, r, strong, 0.0f);
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+/* The dome where the beams meet, around this game's Spirit Bomb, painted as in the film: white light, blue only towards its
+   rim, which fades far out into the sky; a broad soft blue band where the two push each other, from which paler ones run
+   back over it to both sides. along: from one to the other; q: how far along the band is, -1 to 1. */
+static f32 clash_wave(f32 a, f32 t) { return 0.6f * clash_sin(a * 3.0f + t) + 0.4f * clash_sin(a * 7.0f - t * 1.3f + 1.0f); } /* broad ones only */
+static void clash_ring(Vec4 *was, Vec4 *now, Vec4 *c0, Vec4 *c1, s32 n, s32 first, s32 middle) { /* the strip between two rows of places */
+    s32 k;
+    for (k = 0; !first && k < n - 1; k++) {
+        clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
+        if (k > 0 || !middle) { clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0); }
+    }
+    for (k = 0; k < n; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+}
+static f32 sClashAxis;
+void Bt2Clash_Axis(f32 y) { sClashAxis = y; } /* how high the beams come into the dome */
+void Bt2Clash_Dome(Vec4 *pos, Vec4 *along, s32 age, f32 r, f32 q, f32 strong, f32 glow, f32 shell, f32 ground) {
+    enum { TURNS = 48, OUT = 9, IN = 12, BAND = 9 };
+    static const f32 at[OUT] = { 0.0f, 0.6f, 0.86f, 0.96f, 1.03f, 1.12f, 1.25f, 1.45f, 1.8f }, thick[OUT] = { 0.9f, 0.9f, 0.88f, 0.8f, 0.62f, 0.4f, 0.2f, 0.07f, 0.0f };
+    static const f32 over[BAND] = { -1.0f, -0.72f, -0.46f, -0.22f, 0.0f, 0.22f, 0.46f, 0.72f, 1.0f }, soft[BAND] = { 0.0f, 0.09f, 0.42f, 0.84f, 1.0f, 0.84f, 0.42f, 0.09f, 0.0f };
+    Vec4 n, x, y, was[IN], now[IN], c0[IN], c1[IN], side, core = *pos, *eye = V(&gBtlCamView->pos);
+    f32 d, big, last;
+    s32 i, k, b;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    Vec4_Sub(&n, eye, pos);
+    n.w = 0.0f;
+    d = Vec3_Length(&n);
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    big = d > r * 1.2f ? r * (1.0f + 0.5f * (r / d) * (r / d)) : r; /* a ball seen from near shows wider than a disc through its middle */
+    core.x += along->x * q * r * 0.8f; core.y += along->y * q * r * 0.8f; core.z += along->z * q * r * 0.8f;
+    sClashGround = ground; sClashFoot = r * 0.2f; /* it goes over into the light on the ground */
+    clash_sort(pos, 0.8f); /* its rim and what shines beyond it */
+    for (i = 0; i <= TURNS; i++) {
+        f32 a = (i % TURNS) * (6.2831853f / TURNS), wave = clash_wave(a, age * 0.09f), brush = clash_wave(a * 3.0f, -age * 0.13f);
+        for (k = 0; k < OUT; k++) {
+            f32 t = at[k] < 0.86f ? 0.0f : (at[k] - 0.86f) / 0.17f;
+            clash_at(&now[k], pos, &x, &y, a, big * at[k] * (1.0f + (k > 3 ? (k - 3) * (0.012f * wave + 0.008f * brush) : 0.0f)));
+            clash_hue(0.45f + 0.55f * t, &c1[k]);
+            c1[k].w = 128.0f * thick[k] * (k > 3 ? glow : 1.0f) * strong;
+        }
+        clash_ring(was, now, c0, c1, OUT, i == 0, 1);
+    }
+    /* the ball's side towards the camera, down to the ground before it */
+    last = d > r * 1.05f ? r / d : 0.95f; /* the cosine of where the ball turns away */
+    clash_sort(pos, 1.35f);
+    for (i = 0; i <= TURNS; i++) {
+        f32 a = (i % TURNS) * (6.2831853f / TURNS);
+        for (k = 0; k < IN; k++) {
+            f32 t = k / (IN - 1.0f), h, w, e, hue, off;
+            Vec4 o = *pos, l;
+            t = 1.0f - (1.0f - t) * (1.0f - t * 0.35f); /* closer together at the rim */
+            h = 1.0f - (1.0f - last) * t * t;
+            w = sqrtf(1.0f - h * h) * r;
+            o.x += n.x * h * r; o.y += n.y * h * r; o.z += n.z * h * r;
+            clash_at(&now[k], &o, &x, &y, a, w);
+            Vec4_Sub(&l, &now[k], &core);
+            off = Vec3_Length(&l) / r;
+            e = (t - 0.4f - 0.06f * clash_wave(a, age * 0.09f)) / 0.6f; /* white, then ever bluer */
+            e = e < 0.0f ? 0.0f : e > 1.0f ? 1.0f : e * e * (3.0f - 2.0f * e);
+            hue = 0.1f * (1.0f + clash_wave(a + t * 2.0f, age * 0.12f)) * t * off; /* faint strokes in the white */
+            { f32 in = l.x * along->x + l.z * along->z, up = l.y, rim = w / (r * sqrtf(1.0f - last * last)); /* where a beam comes in it is white already */
+              Vec4_Sub(&l, &now[k], pos);
+              in = (l.x * along->x + l.z * along->z) / r;
+              in = in < 0.0f ? -in : in;
+              up = (now[k].y - sClashAxis) / (r * 0.42f);
+              in = (in - 0.35f) * 2.2f; in = in < 0.0f ? 0.0f : in > 1.0f ? 1.0f : in;
+              up = 1.0f - up * up;
+              if (up > 0.0f) { e *= 1.0f - in * up; }
+              clash_hue(0.72f * e + 0.5f * hue, &c1[k]);
+              rim = (rim - 0.52f) / 0.48f; rim = rim < 0.0f ? 0.0f : rim > 1.0f ? 1.0f : rim;
+              c1[k].w = 128.0f * shell * strong * (1.0f - rim * rim * (3.0f - 2.0f * rim)); }
+        }
+        clash_ring(was, now, c0, c1, IN, i == 0, 1);
+    }
+    /* the bands: over the top, down on the camera's side */
+    { Vec4 up = { 0.0f, -1.0f, 0.0f, 0.0f };
+      Vec3_Cross(&side, &up, along);
+      Vec3_Normalize(&side, &side);
+      if (side.x * n.x + side.y * n.y + side.z * n.z < 0.0f) { side.x = -side.x; side.y = -side.y; side.z = -side.z; } }
+    clash_sort(pos, 1.5f);
+    for (b = 0; b < 5; b++) { /* the one between them; two on either side that run away from it */
+        f32 go = b == 0 ? 0.0f : (((age * 2 + (b & 2 ? 75 : 0)) % 150) / 150.0f), mid = b == 0 ? q : q + (b & 1 ? 1.0f : -1.0f) * (0.2f + 0.95f * go);
+        f32 dark = b == 0 ? 0.74f : 0.3f * clash_sin(go * 3.1415927f), wide = b == 0 ? 0.25f : 0.13f + 0.1f * go;
+        for (i = 0; i <= 26; i++) {
+            f32 f = -0.75f + i * 0.09f, fade = i < 7 ? i / 7.0f : 1.0f, m = mid + 0.045f * clash_wave(f * 0.8f + b, age * 0.1f), w = wide * (1.0f + 0.22f * clash_wave(f * 1.3f + b * 2.0f, -age * 0.12f));
+            for (k = 0; k < BAND; k++) {
+                f32 e = m + over[k] * w, h = clash_cos(e) * r, u = clash_cos(f) * h, v = clash_sin(f) * h, edge;
+                Vec4 l;
+                now[k].x = pos->x + along->x * clash_sin(e) * r + side.x * v;
+                now[k].y = pos->y + along->y * clash_sin(e) * r + side.y * v - u;
+                now[k].z = pos->z + along->z * clash_sin(e) * r + side.z * v;
+                now[k].w = 1.0f;
+                Vec4_Sub(&l, &now[k], pos);
+                edge = ((l.x * n.x + l.y * n.y + l.z * n.z) / r - last) * 3.5f; /* it goes over into the rim */
+                c1[k].x = 62.0f; c1[k].y = 182.0f; c1[k].z = 255.0f;
+                c1[k].w = 128.0f * soft[k] * dark * fade * strong * (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge);
+            }
+            clash_ring(was, now, c0, c1, BAND, i == 0, 0);
+        }
+    }
+    /* where they collide: white, through all of it */
+    if (d > r * 1.3f) {
+        Vec4 white = { 255.0f, 255.0f, 255.0f, 0.0f }, near;
+        f32 close = 1.0f - r * 1.02f / d;
+        near.x = eye->x + (core.x - eye->x) * close; near.y = eye->y + (core.y - eye->y) * close; near.z = eye->z + (core.z - eye->z) * close; near.w = 1.0f;
+        white.w = 112.0f * (1.0f + 0.05f * clash_sin(age * 0.21f));
+        clash_sort(pos, 1.6f);
+        sClashGround = near.y + (ground + r * 0.3f - core.y) * close; sClashFoot = r * 0.75f * close; /* (the same places, seen from the eye) */
+        clash_soft_disc(&near, &n, r * 0.7f * close, 1.0e9f, &white, strong);
+    }
+    sClashSort = 1.0f;
+    sClashGround = 1.0e9f;
+    Vu0Cur_Pop();
+}
+/* Blue light around a beam, under this game's own: on an orange stage that alone turns purple at its edges. */
+extern void Port_Bt2Beams(int key, float *v);
+static f32 sClashRun; /* how much weaker the light is between the waves that run through it */
+static void clash_ribbon(Vec4 *from, Vec4 *to, s32 age, f32 w, const Vec4 *light, const f32 *thick, f32 place) { /* place: all of it is drawn at once */
+    static const f32 at[7] = { -1.0f, -0.62f, -0.3f, 0.0f, 0.3f, 0.62f, 1.0f };
+    Vec4 was[7], now[7], c0[7], c1[7], way, *eye = V(&gBtlCamView->pos);
+    f32 len;
+    s32 i, k;
+    Vec4_Sub(&way, to, from);
+    way.w = 0.0f;
+    len = Vec3_Length(&way);
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    if (sClashLayer < 0.0f) { sClashSort = sClashLayer; } else if (place > 0.0f) { clash_sort(from, place); } else { sClashSort = 0.75f; }
+    for (i = 0; i <= 28; i++) {
+        f32 q = i / 28.0f, near, half, fade = i > 26 ? (28 - i) * 0.5f : 1.0f, open;
+        Vec4 p, out, side;
+        q *= q * q; /* finer at the hand */
+        p.x = from->x + way.x * q; p.y = from->y + way.y * q; p.z = from->z + way.z * q; p.w = 1.0f;
+        Vec4_Sub(&out, &p, eye);
+        out.w = 0.0f;
+        near = Vec3_Length(&out);
+        half = w > near * 0.5f ? near * 0.5f : w;
+        open = q * len / (w * 1.3f);
+        if (open < 1.0f) { open *= open * (3.0f - 2.0f * open); half *= 0.4f + 0.6f * open; fade *= open; }
+        if (near < 4.5f) { fade *= near < 1.5f ? 0.0f : (near - 1.5f) * 0.3333f; }
+        Vec3_Cross(&side, &way, &out);
+        Vec3_Normalize(&side, &side);
+        for (k = 0; k < 7; k++) {
+            f32 z = at[k] * half * (1.0f + 0.08f * clash_sin(q * 40.0f - age * 0.55f + k * 1.9f));
+            now[k].x = p.x + side.x * z; now[k].y = p.y + side.y * z; now[k].z = p.z + side.z * z; now[k].w = 1.0f;
+            c1[k].x = light->x; c1[k].y = light->y; c1[k].z = light->z; c1[k].w = thick[k] * fade * (sClashRun > 0.0f ? 1.0f - sClashRun * (0.5f + 0.5f * clash_sin(i * 0.8f - age * 0.32f)) : 1.0f);
+        }
+        for (k = 0; i > 0 && k < 6; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
+            clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0);
+        }
+        for (k = 0; k < 7; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+/* Under that beam: its white goes over into soft blue and into the ground, from below the palm out to the picture's side. w as above. */
+/* A beam's outline as the film paints it: torn, in tips that are swept back from the hand and run away from it. x: how far along, as
+   it is seen, in 0.35 of the distance; key: the white and the blue around it, above and below, are torn differently */
+static f32 sSwell[4]; /* how rough, how fast, the time, after how far it is open */
+void Bt2Clash_Swell(f32 much, f32 fast, s32 age, f32 front) { sSwell[0] = much; sSwell[1] = fast; sSwell[2] = age; sSwell[3] = front; }
+static f32 clash_tip(f32 q, f32 len, s32 key) { /* it grows slowly and ends at once: a tip that points away from the hand */
+    f32 f = q / len + 4000.0f, h;
+    s32 i = (s32)f;
+    f -= i;
+    h = 0.25f + 0.75f * clash_some(i, key);
+    f = f < 0.74f ? f / 0.74f : (1.0f - f) / 0.26f;
+    return h * f * f * (3.0f - 2.0f * f); /* (no corner) */
+}
+static f32 clash_torn(f32 x, s32 key) { /* around 1 */
+    f32 q = x - sSwell[1] * sSwell[2] * (1.0f + 0.1f * (key & 1)), near = x < 0.0f ? 0.0f : x < 0.9f ? x / 0.9f : 1.0f;
+    q += 0.3f * clash_sin(q * 1.1f + key * 2.0f) + 0.12f * clash_sin(q * 2.7f + key); /* no two are as long */
+    return 1.0f + sSwell[0] * near * (0.9f * clash_tip(q, 1.13f, key) + 0.65f * clash_tip(q + 0.31f, 0.71f, key + 50) + 0.35f * clash_tip(q + 0.17f, 0.43f, key + 90) - 0.7f + 0.25f * clash_sin(q * 1.7f + key));
+}
+void Bt2Clash_Skirt(Vec4 *from, Vec4 *way, f32 d, f32 w, f32 up) { /* up: 0: the lower half; else the upper one, so much of it */
+    enum { ROWS = 110, LAYERS = 3, COLS = 5 };
+    /* from the outside in: deep blue, light blue, the white body; each is torn on its own and ends in nothing */
+    static const Vec4 paint[LAYERS] = { { 25.0f, 95.0f, 245.0f, 84.0f }, { 95.0f, 185.0f, 255.0f, 108.0f }, { 255.0f, 255.0f, 255.0f, 127.0f } };
+    static const f32 size[LAYERS] = { 1.0f, 0.88f, 0.76f }, part[COLS] = { 0.0f, 0.6f, 0.8f, 0.92f, 1.0f }, seen[COLS] = { 1.0f, 1.0f, 0.82f, 0.4f, 0.0f };
+    float v[3] = { 0.22f, 0.15f, 1.0f }; /* as it is seen: how far down at the hand, how much more where it is open; how strong */
+    float sweep[3] = { 2.2f, 0.75f, 0.0f }; /* how far its tips are drawn out along it; from where on */
+    float rim[3] = { 1.0f, 1.0f, 0.14f }; /* how large the white is; how large the blue is; how long its corner at the palm is */
+    Vec4 was[COLS], now[COLS], c0[COLS], c1[COLS], out, back, *eye = V(&gBtlCamView->pos);
+    f32 along, across, most;
+    s32 i, k, j;
+    Port_Bt2Beams(1056, v);
+    Port_Bt2Beams(1252, rim);
+    Port_Bt2Beams(1253, sweep);
+    if (up > 0.0f) { v[0] = 0.15f; v[1] = 0.2f; Port_Bt2Beams(1058, v); v[0] *= up; v[1] *= up; } /* (a face is above the hand) */
+    Vec4_Sub(&out, from, eye);
+    out.w = 0.0f;
+    along = Vec3_Dot(&out, way) / d;
+    across = 1.0f - along * along;
+    across = across > 0.01f ? sqrtf(across) : 0.1f;
+    back.x = (way->x - out.x / d * along) / across; back.y = (way->y - out.y / d * along) / across; back.z = (way->z - out.z / d * along) / across; /* along it, in the plane of the picture */
+    most = 1.0f + 0.96f * along; /* up to there it is seen, and up to 1.4 there is a picture */
+    most = most > 0.05f ? 0.96f * across / most : 9.0f;
+    if (most > 1.4f) { most = 1.4f; }
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_sort(from, 1.1f);
+    sClashFront = 1;
+    for (j = 0; j < LAYERS; j++)
+    for (i = 0; i <= ROWS; i++) {
+        f32 at = most * i / ROWS, s = at * d / (across - at * along), deep = d + s * along, reach, edge, fade = i > ROWS - 6 ? (ROWS - i) / 6.0f : 1.0f, open = s / (d * 0.09f);
+        s32 key = (up > 0.0f ? 11 : 12) + 20 * j;
+        Vec4 p, side;
+        if (open > 1.0f) { open = 1.0f; }
+        fade *= v[2] * (0.55f + 0.45f * open * open * (3.0f - 2.0f * open));
+        if (i == 0) { fade = 0.0f; }
+        p.x = from->x + way->x * s; p.y = from->y + way->y * s; p.z = from->z + way->z * s; p.w = 1.0f;
+        Vec4_Sub(&out, &p, eye);
+        out.w = 0.0f;
+        Vec3_Cross(&side, way, &out);
+        Vec3_Normalize(&side, &side);
+        if ((side.y < 0.0f) != (up > 0.0f)) { side.x = -side.x; side.y = -side.y; side.z = -side.z; }
+        { f32 q = at / sSwell[3], o = q < 1.0f ? 1.0f - q : 0.0f; /* it opens little by little, and less and less */
+          reach = deep * (w / d + v[0] + v[1] * (1.0f - o * sqrtf(o) + (q > 1.0f ? 0.15f * (q - 1.0f) : 0.0f)));
+          if (at < rim[2]) { o = 1.0f - at / rim[2]; reach *= sqrtf(1.0f - o * o * 0.9f); } } /* thick from the palm on, only its corner is round */
+        edge = reach * size[j] * (j == 2 ? rim[0] : rim[1]) * clash_torn(at / 0.35f, key);
+        if (j < 2 && at < 0.3f) { fade *= 0.2f + 2.67f * at; } /* (it comes out of the light at the palm) */
+        for (k = 0; k < COLS; k++) {
+            f32 z = edge * part[k], b = z - reach * size[j] * sweep[1]; /* (one measure for all of a layer, or it folds over itself) */
+            b = b > 0.0f ? b * sweep[0] : 0.0f;
+            now[k].x = p.x + side.x * z + back.x * b; now[k].y = p.y + side.y * z + back.y * b; now[k].z = p.z + side.z * z + back.z * b; now[k].w = 1.0f;
+            c1[k] = paint[j];
+            c1[k].w *= fade * seen[k];
+        }
+        for (k = 0; i > 0 && k < COLS - 1; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
+            clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0);
+        }
+        for (k = 0; k < COLS; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+    sClashFront = 0;
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+void Bt2Clash_Halo(Vec4 *from, Vec4 *to, s32 age, f32 w, s32 near) { /* near: it comes past the camera; none of it may be before the white */
+    static const Vec4 blue = { 70.0f, 152.0f, 255.0f, 0.0f };
+    static const f32 thick[7] = { 0.0f, 44.0f, 92.0f, 105.0f, 92.0f, 44.0f, 0.0f };
+    sClashRun = near ? 0.4f : 0.0f;
+    clash_ribbon(from, to, age, w, &blue, thick, near ? 0.75f : 0.0f);
+    sClashRun = 0.0f;
+}
+void Bt2Clash_Cover(Vec4 *from, Vec4 *to, s32 age, f32 w) { /* white, and nothing of who stands in the beam shows through */
+    static const Vec4 white = { 248.0f, 252.0f, 255.0f, 0.0f };
+    static const f32 thick[7] = { 0.0f, 78.0f, 128.0f, 128.0f, 128.0f, 78.0f, 0.0f };
+    sClashFront = 1; /* the arm that reaches through the beam as well */
+    clash_ribbon(from, to, age, w, &white, thick, 1.2f);
+    sClashFront = 0;
+}
+/* The hands that hold a beam against another: a few thin rays that turn slowly. */
+void Bt2Clash_Body(Vec4 *from, Vec4 *to, s32 age, f32 w) { /* a beam's white from afar, in one layer up into the dome (Bt2Clash_Layer) */
+    static const Vec4 white = { 255.0f, 255.0f, 255.0f, 0.0f };
+    static const f32 thick[7] = { 0.0f, 70.0f, 128.0f, 128.0f, 128.0f, 70.0f, 0.0f };
+    f32 was = sClashLayer;
+    sClashLayer *= 1.022f;
+    clash_ribbon(from, to, age, w, &white, thick, 1.0f);
+    sClashLayer = was;
+}
+void Bt2Clash_Rays(Vec4 *pos, s32 age, f32 len, f32 strong) {
+    static const f32 at[5] = { 0.35f, 1.5f, 2.7f, 4.0f, 5.25f };
+    Vec4 n, x, y, a, b, c, m, hot = { 215.0f, 238.0f, 255.0f, 0.0f }, cool = { 110.0f, 180.0f, 255.0f, 0.0f }, none = { 60.0f, 140.0f, 255.0f, 0.0f };
+    s32 i;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    m = *pos;
+    m.x -= n.x * 7.0f; m.y -= n.y * 7.0f; m.z -= n.z * 7.0f; m.w = 1.0f; /* behind them */
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    for (i = 0; i < 5; i++) {
+        f32 t = at[i] + 0.14f * clash_sin(age * 0.05f + i * 2.0f), glow = strong * (0.8f + 0.2f * clash_sin(age * 0.22f + i * 1.7f)), w = 0.02f + 0.005f * clash_sin(age * 0.15f + i);
+        hot.w = 95.0f * glow;
+        cool.w = 26.0f * glow;
+        clash_at(&a, &m, &x, &y, t - w, len);
+        clash_at(&b, &m, &x, &y, t, len);
+        clash_at(&c, &m, &x, &y, t + w, len);
+        clash_tri(&m, &a, &b, &hot, &none, &cool, 1);
+        clash_tri(&m, &b, &c, &hot, &cool, &none, 1);
+    }
+    Vu0Cur_Pop();
+}
+/* The waves of a beam that breaks through: broad fronts of light that run from the hand along `way`, bright before and
+   blue behind. */
+void Bt2Clash_Across(Vec4 *pos, Vec4 *n, Vec4 *x, Vec4 *y) { /* n: from that place to the camera; x, y: across the picture (y is down) */
+    Vec4_Sub(n, V(&gBtlCamView->pos), pos);
+    n->w = 0.0f;
+    Vec3_Normalize(n, n);
+    clash_plane(n, x, y);
+}
+void Bt2Clash_OnScreen(Vec4 *pos, s32 *out) { /* where a place is in the picture, 1/16 pixels */
+    EftNScr scr;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    Vu0Cur_ProjectPoint(&scr, pos);
+    Vu0Cur_Pop();
+    out[0] = scr.x; out[1] = scr.y;
+}
+/* Light on the ground under pos. */
+void Bt2Clash_Ground(Vec4 *pos, f32 ground, f32 r) {
+    Vec4 up = { 0.0f, -1.0f, 0.0f, 0.0f }, o = *pos, middle = { 215.0f, 238.0f, 255.0f, 112.0f }, blue = { 62.0f, 150.0f, 255.0f, 92.0f }, pale = { 32.0f, 104.0f, 255.0f, 40.0f }, none = { 32.0f, 104.0f, 255.0f, 0.0f };
+    o.y = ground - 0.4f;
+    o.w = 1.0f;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_sort(pos, 0.62f); /* below all other light, and all of it at once */
+    clash_disc(&o, &up, 0.0f, r * 0.85f, &middle, &middle, 1.0f, 0);
+    clash_disc(&o, &up, r * 0.85f, r * 1.08f, &middle, &blue, 1.0f, 0);
+    clash_disc(&o, &up, r * 1.08f, r * 1.5f, &blue, &pale, 1.0f, 0);
+    clash_disc(&o, &up, r * 1.5f, r * 2.4f, &pale, &none, 1.0f, 0);
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+static f32 clash_jolt(s32 age) { /* every now and then one of them pushes, 0 to 1 and back */
+    s32 k = age % 37;
+    return k < 16 ? 0.5f - 0.5f * clash_cos(k * 0.3927f) : 0.0f; /* (it swells and sinks: a jump would flicker) */
+}
+void Bt2Clash_GroundGlow(Vec4 *pos, f32 ground, f32 r, f32 strong) { /* a beam lights the ground below it, softly */
+    Vec4 up = { 0.0f, -1.0f, 0.0f, 0.0f }, o = *pos, middle = { 70.0f, 140.0f, 255.0f, 62.0f * strong }, pale = { 45.0f, 105.0f, 235.0f, 26.0f * strong }, none = { 25.0f, 70.0f, 200.0f, 0.0f };
+    o.y = ground - 2.4f; /* (above the unevenness of the ground, which would cut pieces out of it) */
+    o.w = 1.0f;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_sort(&o, 0.58f);
+    clash_disc(&o, &up, 0.0f, r * 0.45f, &middle, &pale, 1.0f, 1);
+    clash_disc(&o, &up, r * 0.45f, r, &pale, &none, 1.0f, 1);
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+f32 Bt2Clash_Push(s32 age) { /* who is winning, -1 to 1 */
+    return 0.62f * clash_sin(age * 0.05f) + 0.2f * clash_sin(age * 0.17f + 1.0f) + ((age / 37) & 1 ? 0.18f : -0.18f) * clash_jolt(age);
+}
+f32 Bt2Clash_Jolt(s32 age) { return clash_jolt(age); }
+/* The light an orb throws on the hands, the body and the air around it: wide, weak, without an edge, and in front of all of them,
+   so that nothing cuts it. */
+void Bt2Clash_Spill(Vec4 *pos, s32 age, f32 r, f32 strong) {
+    static const f32 at[9] = { 0.0f, 0.1f, 0.2f, 0.32f, 0.45f, 0.58f, 0.72f, 0.86f, 1.0f };
+    Vec4 n, m = *pos, a = { 70.0f, 145.0f, 255.0f, 0.0f }, b = a;
+    f32 d;
+    s32 i;
+    strong *= 1.0f + 0.07f * clash_sin(age * 0.35f);
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    d = Vec3_Length(&n);
+    Vec3_Normalize(&n, &n);
+    m.x += n.x * d * 0.55f; m.y += n.y * d * 0.55f; m.z += n.z * d * 0.55f; m.w = 1.0f;
+    r *= 0.45f;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    for (i = 0; i < 8; i++) {
+        f32 s = 1.0f - at[i], t = 1.0f - at[i + 1];
+        a.w = 128.0f * strong * s * s * s;
+        b.w = 128.0f * strong * t * t * t;
+        clash_disc(&m, &n, r * at[i], r * at[i + 1], &a, &b, 1.0f, 1);
+    }
+    Vu0Cur_Pop();
+}
+void Bt2Clash_Round(Vec4 *pos) { /* what is drawn at pos next is round on the screen; NULL: as the view has it */
+    extern f32 Port_WideFactor(void);
+    extern void Bt2Clash_OnScreen(Vec4 *pos, s32 *out);
+    Vec4 n, x, y, a, b;
+    s32 o[4], p[4], q[4];
+    f32 across, down;
+    sClashRound = 1.0f;
+    if (pos == NULL) { return; }
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    a = b = *pos;
+    a.x += x.x; a.y += x.y; a.z += x.z;
+    b.x += y.x; b.y += y.y; b.z += y.z;
+    Bt2Clash_OnScreen(pos, o); Bt2Clash_OnScreen(&a, p); Bt2Clash_OnScreen(&b, q);
+    across = (f32)(p[0] - o[0]); down = (f32)(q[1] - o[1]);
+    across = across < 0.0f ? -across : across; down = down < 0.0f ? -down : down;
+    if (across > 8.0f && down > 8.0f) { sClashRound = across * 1.1666667f * Port_WideFactor() / down; }
+    if (sClashRound < 0.6f || sClashRound > 1.6f) { sClashRound = 1.0f; }
+}
+void Bt2Clash_Ball(Vec4 *pos, s32 age, f32 r) { /* a Kamehameha being charged */
+    Vec4 white = { 235.0f, 245.0f, 255.0f, 128.0f }, blue = { 40.0f, 120.0f, 255.0f, 120.0f }, deep = { 10.0f, 60.0f, 255.0f, 80.0f }, none = { 0.0f, 30.0f, 255.0f, 0.0f }, n;
+    f32 beat = 1.0f + 0.06f * clash_sin(age * 0.35f);
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    r *= beat;
+    clash_disc(pos, &n, 0.0f, r * 0.22f, &white, &white, 1.0f, 1);
+    clash_disc(pos, &n, r * 0.22f, r * 0.42f, &white, &blue, 1.0f, 1);
+    clash_disc(pos, &n, r * 0.42f, r * 0.6f, &blue, &none, 1.0f, 1);
+    { Vec4 back = *pos; /* its wide glow shines from behind him: over him it bleached all of him */
+      back.x -= n.x * r * 0.9f; back.y -= n.y * r * 0.9f; back.z -= n.z * r * 0.9f;
+      clash_disc(&back, &n, 0.0f, r * 0.5f, &blue, &blue, 1.0f, 1);
+      clash_disc(&back, &n, r * 0.5f, r * 0.8f, &blue, &deep, 1.0f, 1);
+      clash_disc(&back, &n, r * 0.8f, r * 1.3f, &deep, &none, 1.0f, 1); }
+    Vu0Cur_Pop();
+}
+/* The wave that streams out of a palm: soft light from `from` along `way`, len long, r0 to r1 half as wide. */
+/* Where a Kamehameha leaves the palm, as BT2 shows it: a white burst with a ragged rim, soft streaks to all sides, the longest
+   ones the way it is fired. `behind` the fighters all of it; before them only the glow. */
+void Bt2Clash_Burst(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, s32 behind) {
+    static const f32 at[5] = { 0.0f, 0.24f, 0.55f, 1.05f, 1.8f }, rag[5] = { 0.0f, 0.05f, 0.12f, 0.2f, 0.28f };
+    static const Vec4 light[5] = { { 255.0f, 255.0f, 255.0f, 128.0f }, { 238.0f, 248.0f, 255.0f, 100.0f }, { 150.0f, 200.0f, 255.0f, 52.0f }, { 70.0f, 140.0f, 255.0f, 22.0f }, { 50.0f, 105.0f, 255.0f, 0.0f } };
+    Vec4 n, x, y, o, was[5], now[5], c0[5], c1[5], a, b, m, e, hot, cool, none = { 70.0f, 130.0f, 255.0f, 0.0f };
+    f32 lean, toX, toY, d, t = age * 0.22f;
+    s32 i, k;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    d = Vec3_Length(&n);
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    toX = way->x * x.x + way->y * x.y + way->z * x.z;
+    toY = way->x * y.x + way->y * y.y + way->z * y.z;
+    lean = sqrtf(toX * toX + toY * toY);
+    if (lean > 0.01f) { toX /= lean; toY /= lean; }
+    k = 0;
+    { f32 on = behind ? -9.0f : d * 0.3f > 9.0f ? 9.0f : d * 0.3f; /* where it looks the same size */
+      o.x = pos->x + n.x * on; o.y = pos->y + n.y * on; o.z = pos->z + n.z * on; o.w = 1.0f;
+      r *= (d - on) / d; }
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    if (behind) { clash_under(&o, &x, &y, age, r * 1.15f, strong * 0.3f, 0.0f); } /* so that it is blue over the brown ground as well */
+    sClashSort = 1.0f;
+    for (i = 0; i <= 72; i++) {
+        f32 g = (i % 72) * 0.08726646f, along = 1.0f + 0.35f * lean * (clash_cos(g) * toX + clash_sin(g) * toY);
+        for (k = 0; k < 5; k++) {
+            clash_at(&now[k], &o, &x, &y, g, r * at[k] * along * (1.0f + rag[k] * clash_soft(g, t + k * 0.4f)));
+            c1[k] = light[k];
+            c1[k].w *= strong;
+        }
+        for (k = 0; i > 0 && k < 4; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 1);
+            if (k > 0) { clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 1); }
+        }
+        for (k = 0; k < 5; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+    for (i = behind == 1 ? 0 : 36; i < 36; i++) { /* (2: Bt2Clash_Flare has them) */ /* the streaks: each comes up, grows and is gone, and then comes at another place */
+        static const f32 on[4] = { 0.12f, 0.4f, 0.7f, 1.0f }, bright[4] = { 1.0f, 0.62f, 0.24f, 0.0f };
+        s32 span = 26 + (i * 7) % 15, turn = (age + i * 11) / span;
+        f32 u = (f32)((age + i * 11) % span) / span, up = clash_sin(u * 3.1415927f), g = (i + clash_some(turn, i)) * 0.17453293f, w, len;
+        f32 to = clash_cos(g) * toX + clash_sin(g) * toY, low = clash_sin(g) * y.y;
+        Vec4 m0, a0, b0, m1, a1, b1, h0, h1;
+        low = low < -0.2f ? 1.0f : low > 0.6f ? 0.0f : (0.6f - low) * 1.25f; /* the ground would cut them off */
+        up *= up;
+        len = r * (1.3f + 1.2f * clash_some(turn, i + 50)) * (0.8f + 0.35f * u) * (1.0f + 0.7f * lean * (to > 0.0f ? to : 0.0f)) * (0.6f + 0.4f * low);
+        w = 0.07f + 0.11f * clash_some(turn, i + 100);
+        for (k = 0; k < 4; k++) {
+            clash_at(&m1, &o, &x, &y, g, len * on[k]);
+            clash_at(&a1, &o, &x, &y, g - w, len * on[k]);
+            clash_at(&b1, &o, &x, &y, g + w, len * on[k]);
+            h1.x = 170.0f - 80.0f * on[k]; h1.y = 212.0f - 60.0f * on[k]; h1.z = 255.0f;
+            h1.w = strong * up * bright[k] * (34.0f + 38.0f * clash_some(turn, i + 150)) * (0.25f + 0.75f * low);
+            cool = h1; cool.w = 0.0f;
+            if (k > 0) {
+                none = h0; none.w = 0.0f;
+                clash_tri(&m0, &a0, &a1, &h0, &none, &cool, 1);
+                clash_tri(&m0, &a1, &m1, &h0, &cool, &h1, 1);
+                clash_tri(&m0, &b0, &b1, &h0, &none, &cool, 1);
+                clash_tri(&m0, &b1, &m1, &h0, &cool, &h1, 1);
+            }
+            m0 = m1; a0 = a1; b0 = b1; h0 = h1;
+        }
+    }
+    Vu0Cur_Pop();
+}
+/* The flare of BT2's own Kamehameha in this scene, made of its own pictures: a cross-shaped star and a fine one in the middle,
+   and ragged fans, long shafts and loose needles that shoot out of it at uneven angles, each for a while. They come and go
+   softly and one by one: all of it is messy, but nothing blinks. `behind` the fighters all of it; before them only shafts and
+   needles, and little of the stars. long_: how far they reach; heart: how much of the stars. */
+void Bt2Clash_Flare(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, f32 long_, f32 heart, s32 behind) { /* behind: 1 behind who fires, 0 a part of it before him, -1 all of it before him */
+    enum { FANS = 7, SHAFTS = 11, NEEDLES = 12 };
+    float how[3] = { 0.3f, 1.15f, 1.0f }, core[3] = { 0.8f, 0.7f, 0.8f }; /* fans, shafts, needles; cross, star: how strong, how large */
+    Vec4 n, x, y, o, a;
+    f32 d, on, toX, toY, lean;
+    s32 i, all = behind < 0;
+    if (all) { behind = 0; }
+    if (!Bt2Clash_HasFlare() || strong <= 0.0f) { return; }
+    Port_Bt2Beams(1215, how);
+    Port_Bt2Beams(1216, core);
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    d = Vec3_Length(&n);
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    toX = way->x * x.x + way->y * x.y + way->z * x.z;
+    toY = way->x * y.x + way->y * y.y + way->z * y.z;
+    lean = sqrtf(toX * toX + toY * toY);
+    if (lean > 0.01f) { toX /= lean; toY /= lean; }
+    on = behind ? -9.0f : d * 0.3f > 9.0f ? 9.0f : d * 0.3f; /* where it looks the same size */
+    o.x = pos->x + n.x * on; o.y = pos->y + n.y * on; o.z = pos->z + n.z * on; o.w = 1.0f;
+    r *= (d - on) / d;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    sClashSort = 1.0f;
+    {
+        f32 part = behind || all ? heart : 0.5f * heart;
+        for (i = heart > 0.0f ? 0 : 2; i < 2; i++) { /* the cross: two stars across each other, which sway */
+            f32 g = 0.62f + i * 0.86f + 0.09f * clash_sin(age * 0.037f + i * 2.3f), big = r * (i ? 1.9f : 2.7f) * core[2] * (1.0f + 0.07f * clash_sin(age * 0.13f + i * 1.9f));
+            a.x = i ? 112.0f : 78.0f; a.y = i ? 118.0f : 84.0f; a.z = 128.0f; a.w = (i ? 58.0f : 72.0f) * strong * core[0] * part;
+            clash_pic(FL_CROSS, &o, &x, &y, g, -big * 1.35f, big * 1.35f, big, 0.03f, 0.97f, &a, &a, 1);
+        }
+        a.x = 104.0f; a.y = 112.0f; a.z = 128.0f; a.w = 92.0f * strong * core[1] * part;
+        if (heart > 0.0f) clash_pic(FL_STAR, &o, &x, &y, age * 0.006f, -r * 3.1f * core[2], r * 3.1f * core[2], r * 3.1f * core[2], 0.03f, 0.97f, &a, &a, 1);
+    }
+    for (i = 0; i < FANS + SHAFTS + NEEDLES; i++) {
+        s32 kind = i < FANS ? 0 : i < FANS + SHAFTS ? 1 : 2, k = kind == 0 ? i : kind == 1 ? i - FANS : i - FANS - SHAFTS, many = kind == 0 ? FANS : kind == 1 ? SHAFTS : NEEDLES;
+        s32 span = kind == 0 ? 40 + (k * 13) % 23 : kind == 1 ? 34 + (k * 11) % 27 : 20 + (k * 7) % 13, turn = (age + i * 19) / span;
+        f32 u = (f32)((age + i * 19) % span) / span, up = clash_sin(u * 3.1415927f), some = clash_some(turn, i + 50), thin = clash_some(turn, i + 100), warm = clash_some(turn, i + 150);
+        f32 g = (k + 1.25f * clash_some(turn, i)) * 6.2831853f / many, low = clash_sin(g) * y.y, along = clash_cos(g) * toX + clash_sin(g) * toY, len, half, from = 0.0f;
+        if (!behind && !all && kind == 0) { continue; }
+        if (how[kind] <= 0.0f) { continue; }
+        low = low < -0.2f ? 1.0f : low > 0.75f ? 0.25f : 1.0f - (low + 0.2f) * 0.79f; /* the ground would cut them off */
+        up *= up;
+        along = 1.0f + 0.35f * lean * (along > 0.0f ? along : 0.0f);
+        a.x = 84.0f + 44.0f * warm; a.y = 80.0f + 46.0f * warm; a.z = 128.0f; /* violet to white, as BT2's */
+        if (kind == 0) { /* its bright root lies in the middle */
+            len = r * (1.7f + 1.9f * some) * along * long_ * (0.55f + 0.45f * low);
+            half = len * (0.3f + 0.3f * thin);
+            a.w = 88.0f * up * strong * how[0] * (all ? 0.25f : 1.0f) * (0.4f + 0.6f * low); /* (all: more of it would hide a face) */
+            clash_ray(FL_FAN, &o, &x, &y, g, -len * 0.1f, len, half, 0.02f, 0.97f, &a);
+        } else if (kind == 1) {
+            len = r * (2.2f + 4.2f * some * some) * along * long_ * (0.85f + 0.3f * u) * (0.55f + 0.45f * low);
+            half = r * (0.1f + 0.24f * thin * thin);
+            a.w = (64.0f + 52.0f * warm) * up * strong * how[1] * (0.4f + 0.6f * low) * (all ? 0.35f : 1.0f); /* (all: the beam leads there, not its rays) */
+            clash_ray(FL_TAPER, &o, &x, &y, g, 0.0f, len, half, 0.97f, 0.03f, &a);
+        } else { /* these fly */
+            from = r * (1.0f + 0.7f * some + (1.5f + 1.3f * thin) * u) * long_ * (0.55f + 0.45f * low);
+            len = r * (0.45f + 0.95f * some) * (0.6f + 0.8f * u);
+            half = r * (0.05f + 0.06f * thin);
+            a.x = 118.0f; a.y = 118.0f; a.w = 120.0f * up * strong * how[2] * (0.3f + 0.7f * low);
+            clash_pic(FL_NEEDLE, &o, &x, &y, g, from, from + len, half, 0.03f, 0.97f, &a, &a, 1);
+        }
+    }
+    Vu0Cur_Pop();
+}
+/* The light of a beam on whoever throws it, and on nothing else: strong at `at` and gone at r, white inside and violet further out.
+   Called as soon as the fighters are drawn and before their outlines (btl_obj.c): until then every one of them has its number in
+   the picture's alpha, and the stage and the sky have 255 there, which the GS can test. The lines stay dark that way, too. */
+void Bt2Clash_BodyLight(Vec4 *at, f32 r, f32 strong) {
+    enum { N = 10 };
+    static u64 place[N + 1][N + 1], light[N + 1][N + 1];
+    Vec4 n, x, y;
+    u64 *p, *tag;
+    s32 i, k, m;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), at);
+    n.w = 0.0f;
+    if (strong <= 0.0f || Vec3_Length(&n) < 1.0f) { return; }
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    for (i = 0; i <= N; i++) {
+        for (k = 0; k <= N; k++) {
+            f32 a = i * 2.0f / N - 1.0f, b = k * 2.0f / N - 1.0f, q = sqrtf(a * a + b * b), w = q < 1.0f ? (1.0f - q) * (1.0f - q) : 0.0f;
+            EftNScr scr;
+            Vec4 c;
+            s32 sx, sy, alpha = (s32)(128.0f * strong * w);
+            c.x = at->x + (x.x * a + y.x * b) * r; c.y = at->y + (x.y * a + y.y * b) * r; c.z = at->z + (x.z * a + y.z * b) * r; c.w = 1.0f;
+            Vu0Cur_ProjectPoint(&scr, &c);
+            sx = (s32)scr.x; sy = (s32)scr.y;
+            sx = sx < 0 ? 0 : sx > 0xFFFF ? 0xFFFF : sx; sy = sy < 0 ? 0 : sy > 0xFFFF ? 0xFFFF : sy;
+            place[i][k] = (u64)sx | ((u64)sy << 16) | ((u64)0xFFFFFF << 32);
+            q = q > 0.7f ? 1.0f : q / 0.7f;
+            light[i][k] = (u64)(s32)(248.0f - 92.0f * q) | ((u64)(s32)(252.0f - 104.0f * q) << 8) | ((u64)0xFF << 16) | ((u64)(alpha > 255 ? 255 : alpha) << 24) | 0x3F80000000000000ULL;
+        }
+    }
+    Vu0Cur_Pop();
+    Gfx_AddDefaultEnv();
+    Dma_AddZbuf(GFX_ZBP, 1);
+    Dma_AddFrame((gGfx.frame & 1) ? 0 : 0x70, 8, 0xFF000000); /* the numbers stay for the outlines */
+    Dma_AddColClamp(1);
+    p = Dma_BeginDirect();
+    p[0] = GIF_TAG(4, 0, 1); p[1] = 0xE;
+    p[2] = 0x48; p[3] = 0x42;    /* ALPHA_1: light */
+    p[4] = 0x34000; p[5] = 0x47; /* TEST_1: at any depth, where the alpha that is there is below 128 */
+    p[6] = 0; p[7] = 0x4A;       /* FBA_1 */
+    p[8] = 0x4B; p[9] = 0x00;    /* PRIM: triangles, shaded, blended */
+    tag = p + 10;
+    p += 12;
+    for (i = 0; i < N; i++) {
+        for (k = 0; k < N; k++) {
+            for (m = 0; m < 6; m++) {
+                static const u8 kI[6] = { 0, 1, 1, 0, 1, 0 }, kK[6] = { 0, 0, 1, 0, 1, 1 };
+                *p++ = light[i + kI[m]][k + kK[m]];
+                *p++ = place[i + kI[m]][k + kK[m]];
+            }
+        }
+    }
+    tag[0] = GIF_TAG_EX(N * N * 6, 1, GIF_FLG_REGLIST, 2);
+    tag[1] = 0x51; /* RGBAQ, XYZ2 */
+    Dma_EndDirect(p);
+    Dma_AddFrame((gGfx.frame & 1) ? 0 : 0x70, 8, 0);
+    Dma_AddZbuf(GFX_ZBP, 0);
+    Gfx_AddDefaultEnv();
+}
+/* The white-hot middle of a ball that is being charged, as BT2 has it: a soft white light with a violet edge, and a fine star. */
+void Bt2Clash_Core(Vec4 *pos, s32 age, f32 r, f32 strong) {
+    Vec4 n, x, y, a = { 128.0f, 128.0f, 128.0f, 0.0f }, b = { 92.0f, 80.0f, 128.0f, 0.0f };
+    f32 beat = 1.0f + 0.05f * clash_sin(age * 0.35f);
+    if (!Bt2Clash_HasFlare() || strong <= 0.0f) { return; }
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    r *= beat;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    sClashSort = 1.0f;
+    b.w = 84.0f * strong;
+    clash_pic(FL_SOFT, pos, &x, &y, 0.0f, -r * 2.1f, r * 2.1f, r * 2.1f, 0.03f, 0.97f, &b, &b, 1);
+    a.w = 128.0f * strong;
+    clash_pic(FL_SOFT, pos, &x, &y, 0.0f, -r, r, r, 0.03f, 0.97f, &a, &a, 0); /* covers, so that it is white over anything */
+    clash_pic(FL_SOFT, pos, &x, &y, 0.0f, -r * 0.8f, r * 0.8f, r * 0.8f, 0.03f, 0.97f, &a, &a, 1);
+    a.w = 90.0f * strong;
+    clash_pic(FL_STAR, pos, &x, &y, age * 0.011f, -r * 1.9f, r * 1.9f, r * 1.9f, 0.03f, 0.97f, &a, &a, 1);
+    Vu0Cur_Pop();
+}
+/* A low, wide haze of that light behind him. */
+void Bt2Clash_Haze(Vec4 *at, f32 wide, f32 high, Vec4 *color, f32 strong) {
+    Vec4 n, x, y, a = *color;
+    if (!Bt2Clash_HasFlare() || strong <= 0.0f) { return; }
+    Vec4_Sub(&n, V(&gBtlCamView->pos), at);
+    n.w = 0.0f;
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    a.w = 128.0f * strong;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    clash_pic(FL_SOFT, at, &x, &y, 0.0f, -wide, wide, high, 0.03f, 0.97f, &a, &a, 1);
+    Vu0Cur_Pop();
+}
+/* The bright heart of that burst, before the fighters: what they hold into the beam is lost in the light. It fades out without a
+   rim, slowly along the beam and quickly towards their faces. It lies `along` the beam and `low` below the palm, in radii. */
+void Bt2Clash_Veil(Vec4 *pos, Vec4 *way, s32 age, f32 r, f32 strong, f32 along, f32 low, f32 high) { /* high: how far up, for as far down */
+    static const f32 at[10] = { 0.0f, 0.3f, 0.5f, 0.68f, 0.86f, 1.04f, 1.24f, 1.46f, 1.7f, 2.0f }, thick[10] = { 128.0f, 128.0f, 121.0f, 104.0f, 80.0f, 56.0f, 34.0f, 17.0f, 6.0f, 0.0f };
+    Vec4 n, x, y, o, was[10], now[10], c0[10], c1[10];
+    f32 toX, toY, d, on;
+    s32 i, k;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), pos);
+    n.w = 0.0f;
+    d = Vec3_Length(&n);
+    Vec3_Normalize(&n, &n);
+    clash_plane(&n, &x, &y);
+    toX = (way->x * x.x + way->y * x.y + way->z * x.z) * r * along;
+    toY = (way->x * y.x + way->y * y.y + way->z * y.z) * r * along + y.y * r * low;
+    on = d * 0.35f > 9.0f ? 9.0f : d * 0.35f;
+    o.x = pos->x + x.x * toX + y.x * toY; o.y = pos->y + x.y * toX + y.y * toY; o.z = pos->z + x.z * toX + y.z * toY; o.w = 1.0f;
+    Vec4_Sub(&n, V(&gBtlCamView->pos), &o);
+    o.x += n.x * on / d; o.y += n.y * on / d; o.z += n.z * on / d;
+    r *= (d - on) / d;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    sClashFront = 1;
+    for (i = 0; i <= 48; i++) {
+        f32 g = (i % 48) * 0.13089969f, side = clash_cos(g), down = clash_sin(g), wave = clash_soft(g, age * 0.16f);
+        if (along > 0.0f) {
+            side *= side * toX > 0.0f ? 1.5f : 0.58f;
+            down *= down * y.y > 0.0f ? 1.1f : high;
+        }
+        for (k = 0; k < 10; k++) {
+            f32 far = r * at[k] * (1.0f + 0.05f * at[k] * wave), pale = at[k] < 0.5f ? 0.0f : (at[k] - 0.5f) / 1.5f;
+            now[k].x = o.x + (x.x * side + y.x * down) * far; now[k].y = o.y + (x.y * side + y.y * down) * far; now[k].z = o.z + (x.z * side + y.z * down) * far; now[k].w = 1.0f;
+            c1[k].x = 255.0f - 130.0f * pale; c1[k].y = 255.0f - 65.0f * pale; c1[k].z = 255.0f; c1[k].w = thick[k] * strong;
+        }
+        for (k = 0; i > 0 && k < 9; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 0);
+            if (k > 0) { clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 0); }
+        }
+        for (k = 0; k < 10; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+    sClashFront = 0;
+    Vu0Cur_Pop();
+}
+void Bt2Clash_Stream(Vec4 *from, Vec4 *way, s32 age, f32 len, f32 r0, f32 r1) {
+    static const f32 at[7] = { -1.7f, -0.85f, -0.4f, 0.0f, 0.4f, 0.85f, 1.7f };
+    Vec4 col[7] = { { 20.0f, 50.0f, 255.0f, 0.0f }, { 50.0f, 120.0f, 255.0f, 60.0f }, { 170.0f, 215.0f, 255.0f, 105.0f }, { 255.0f, 255.0f, 255.0f, 128.0f }, { 170.0f, 215.0f, 255.0f, 105.0f }, { 50.0f, 120.0f, 255.0f, 60.0f }, { 20.0f, 50.0f, 255.0f, 0.0f } };
+    Vec4 was[7], now[7], c0[7], c1[7];
+    s32 i, k;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    if (sClashLayer < 0.0f) { sClashSort = sClashLayer * 1.045f; }
+    for (i = 0; i <= 20; i++) {
+        f32 q = i / 20.0f, w = r0 + (r1 - r0) * q, fade = q < 0.1f ? q * 10.0f : q < 0.6f ? 1.0f : (1.0f - q) * 2.5f;
+        Vec4 p, out, side;
+        if (q < 0.15f) { w *= 0.45f + q * 3.67f; } /* it opens at the palm */
+        p.x = from->x + way->x * len * q; p.y = from->y + way->y * len * q; p.z = from->z + way->z * len * q; p.w = 1.0f;
+        Vec4_Sub(&out, &p, V(&gBtlCamView->pos));
+        out.w = 0.0f;
+        Vec3_Cross(&side, way, &out);
+        Vec3_Normalize(&side, &side);
+        for (k = 0; k < 7; k++) {
+            f32 z = at[k] * w * (1.0f + 0.1f * clash_sin(q * 14.0f - age * 0.55f + k * 2.1f) + 0.06f * clash_sin(q * 31.0f - age * 0.8f + k));
+            now[k].x = p.x + side.x * z; now[k].y = p.y + side.y * z; now[k].z = p.z + side.z * z; now[k].w = 1.0f;
+            c1[k] = col[k];
+            c1[k].w *= fade;
+        }
+        for (k = 0; i > 0 && k < 6; k++) {
+            clash_tri(&was[k], &was[k + 1], &now[k + 1], &c0[k], &c0[k + 1], &c1[k + 1], 1);
+            clash_tri(&was[k], &now[k + 1], &now[k], &c0[k], &c1[k + 1], &c1[k], 1);
+        }
+        for (k = 0; k < 7; k++) { was[k] = now[k]; c0[k] = c1[k]; }
+    }
+    sClashSort = 1.0f;
+    Vu0Cur_Pop();
+}
+void Bt2Clash_Draw(Vec4 *pos, s32 age, f32 core, f32 disc, f32 ribbons, f32 radius) { /* core, disc, ribbons: how strong */
+    Vec4 white = { 255.0f, 255.0f, 255.0f, 128.0f }, cool = { 200.0f, 230.0f, 255.0f, 110.0f }, blue = { 60.0f, 130.0f, 255.0f, 0.0f };
+    Vec4 pale = { 215.0f, 215.0f, 215.0f, 44.0f }, rim = { 240.0f, 240.0f, 240.0f, 60.0f }, n, cam, x, y;
+    s32 i, k;
+    Vu0Cur_Push();
+    Vu0Cur_LoadMtx(&gBtlCamView->world2screen);
+    cam = *V(&gBtlCamView->pos);
+    if (disc > 0.0f) {
+        n.x = clash_sin(age * 0.21f);
+        n.y = 0.45f * clash_cos(age * 0.13f);
+        n.z = clash_cos(age * 0.21f);
+        n.w = 0.0f;
+        Vec3_Normalize(&n, &n);
+        pale.w *= disc;
+        rim.w *= disc;
+        clash_disc(pos, &n, 0.0f, radius, &pale, &rim, 0.6f, 0);
+    }
+    if (ribbons > 0.0f) {
+        for (i = 0; i < 11; i++) {
+            f32 r = radius * (0.5f + 0.07f * ((i * 7) % 11)), a0 = i * 2.4f + age * (i & 1 ? 0.085f : -0.07f), dir = i & 1 ? -1.0f : 1.0f;
+            Vec4 was[5];
+            n.x = clash_sin(i * 2.1f) * 0.75f;
+            n.y = 0.9f;
+            n.z = clash_cos(i * 3.7f) * 0.75f;
+            n.w = 0.0f;
+            Vec3_Normalize(&n, &n);
+            clash_plane(&n, &x, &y);
+            for (k = 0; k <= 20; k++) { /* head to tail */
+                Vec4 p, q, side, out, now[5], edge = { 20.0f, 70.0f, 255.0f, 0.0f }, mid = { 70.0f, 140.0f, 255.0f, 0.0f }, wasEdge, wasMid;
+                f32 t = k / 20.0f, fade = (t < 0.1f ? t * 10.0f : (1.0f - t) / 0.9f) * ribbons, w = radius * 0.016f * (1.0f - 0.7f * t);
+                f32 t1 = (k - 1) / 20.0f, fade1 = (t1 < 0.1f ? t1 * 10.0f : (1.0f - t1) / 0.9f) * ribbons;
+                clash_at(&p, pos, &x, &y, a0 + dir * t * 2.6f, r);
+                clash_at(&q, pos, &x, &y, a0 + dir * (t * 2.6f + 0.02f), r);
+                Vec4_Sub(&side, &q, &p);
+                Vec4_Sub(&out, &p, &cam);
+                Vec3_Cross(&side, &side, &out);
+                Vec3_Normalize(&side, &side);
+                now[0].x = p.x - side.x * w * 1.6f; now[0].y = p.y - side.y * w * 1.6f; now[0].z = p.z - side.z * w * 1.6f; now[0].w = 1.0f;
+                now[1] = p;
+                now[2].x = p.x + side.x * w * 1.6f; now[2].y = p.y + side.y * w * 1.6f; now[2].z = p.z + side.z * w * 1.6f; now[2].w = 1.0f;
+                wasEdge = edge;
+                wasMid = mid;
+                mid.w = 100.0f * fade;
+                wasMid.w = 100.0f * fade1;
+                if (k > 0) {
+                    clash_tri(&was[0], &was[1], &now[1], &wasEdge, &wasMid, &mid, 1);
+                    clash_tri(&was[0], &now[1], &now[0], &wasEdge, &mid, &edge, 1);
+                    clash_tri(&was[2], &was[1], &now[1], &wasEdge, &wasMid, &mid, 1);
+                    clash_tri(&was[2], &now[1], &now[2], &wasEdge, &mid, &edge, 1);
+                }
+                was[0] = now[0]; was[1] = now[1]; was[2] = now[2];
+            }
+        }
+    }
+    if (core > 0.0f) {
+        f32 beat = 1.0f + 0.03f * clash_sin(age * 0.21f);
+        Vec4_Sub(&n, &cam, pos);
+        Vec3_Normalize(&n, &n);
+        clash_disc(pos, &n, 0.0f, radius * 0.24f * core * beat, &white, &white, 1.0f, 1);
+        clash_disc(pos, &n, radius * 0.24f * core * beat, radius * 0.40f * core * beat, &white, &cool, 0.8f, 1);
+        clash_disc(pos, &n, radius * 0.40f * core * beat, radius * 0.72f * core * beat, &cool, &blue, 0.8f, 1);
+    }
+    Vu0Cur_Pop();
+}
+#endif

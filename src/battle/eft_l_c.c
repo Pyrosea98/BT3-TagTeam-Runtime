@@ -62,7 +62,7 @@ void EftAbsorb_DrawOne(s32 objId, EftTask *task, EftModel *model, EftModelInst *
     s32 sub;
 
     for (part = 0; part < 0x13; part++) {
-        if (*model->mask & (1 << part)) {
+        if (model != NULL && model->mask != NULL && (*model->mask & (1 << part))) { /* round 130: an effect pack without this effect */
             EftModelPartDef *def = model->part[part].def;
 
             for (sub = 0; sub < def->count; sub++) {
@@ -235,7 +235,7 @@ void EftAbsorbMgr_Init(EftTask *task, s32 *arg) {
     model = (EftAbsorbModel *)mgr->model;
     pack = BtlScene_GetCharPackEntry(arg[0], 0xB);
     model->pack = pack;
-    if (pack != NULL) {
+    if (pack != NULL && BtlScene_GetPackEntrySize(pack, 1) > 0) {
         EftEmit_LoadSet(NULL, model, 0, pack, 2, 1);
     }
     list = BtlTask_CreateChildList(task, 6, sizeof(EftAbsorb));

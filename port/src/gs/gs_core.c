@@ -51,6 +51,7 @@ static Target sTargets[16];
 static int sTargetCount;
 static unsigned sMissingTex;
 static unsigned sPix[5]; /* per frame: outside scissor, failed alpha test, failed depth test, colour written, depth written */
+int gPortShotLeft;           /* BT3_SHOT_BORROW=<frames>: the reference draws and saves only these frames after a borrowed motion (bobj_a.c) */
 static int sDrawFrom;       /* BT3_GS_FROM=<frame>: draw only from this frame on (the reference is slow) */
 static int sProbeX = -1, sProbeY = -1;
 static int sDumpFrame = -1; /* BT3_GS_DUMP=<frame>: list that frame's primitives */
@@ -605,7 +606,7 @@ static void vertex(uint32_t x, uint32_t y, uint32_t z, int kick) {
         if (kick && gs.vcount >= (type == 6 || type == 1 || type == 2 ? 2 : type == 0 ? 1 : 3)) { count++; }
         if (stop > 0 && (int)sFrame == sDrawFrom && count > (unsigned)stop) { kick = 0; }
     }
-    if ((int)sFrame < sDrawFrom) {
+    if ((int)sFrame < sDrawFrom || (!sGpu && gPortShotLeft <= 0 && getenv("BT3_SHOT_BORROW") != NULL)) {
         kick = 0; /* BT3_GS_FROM: uploads and state are processed, nothing is drawn yet */
     }
     if (sDumpFrame == (int)sFrame && kick && gs.vcount >= (type == 6 || type == 1 || type == 2 ? 2 : type == 0 ? 1 : 3)) {
@@ -1041,7 +1042,8 @@ static void screenshot(void) {
             ScrXfade_Start(1, 0x3F800000u);
         }
     }
-    if (every > 0 && best != NULL && !sGpu && sFrame % (unsigned)every == 0 &&
+    if (gPortShotLeft > 0 && !gPortResim) gPortShotLeft--;
+    if (every > 0 && best != NULL && !sGpu && (gPortShotLeft > 0 || getenv("BT3_SHOT_BORROW") == NULL) && sFrame % (unsigned)every == 0 &&
         (getenv("BT3_SHOT_FROM") == NULL || (int)sFrame >= atoi(getenv("BT3_SHOT_FROM"))) &&
         (getenv("BT3_SHOT_TO") == NULL || (int)sFrame <= atoi(getenv("BT3_SHOT_TO")))) {
         uint64_t fr = (gs.frame[0] & 0x1FF) == best->fbp ? gs.frame[0] : (gs.frame[1] & 0x1FF) == best->fbp ? gs.frame[1] : shown;
@@ -1274,6 +1276,7 @@ void Port_GsGifChannel(uint32_t addr, uint32_t qwc, int chain) {
     if (!gs_on()) {
         return;
     }
+    { extern void GsGpu_ShowWait(void); if (sGpu) GsGpu_ShowWait(); } /* round 177: gs_draw.c */
     if (sThreaded) {
         render_wait(); /* the GS is one device: this transfer goes after the list that is being drawn */
     }
@@ -1312,6 +1315,7 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         return;
     }
     tChain = now_ns();
+    { extern void GsGpu_ShowWait(void); GsGpu_ShowWait(); } /* round 177: the last picture is still being drawn from the lists this one goes into */
     if (sThreaded) {
         render_wait(); /* the previous list must be finished before this one starts (the PS2's sceGsSyncPath) */
     } else {
@@ -1327,12 +1331,30 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         {   /* a frame over budget: where the time went and what was created in it */
             extern unsigned gGpuNewTex, gGpuNewTexPixels, gGpuNewPipes;
             extern uint64_t gGpuTexNs, gGpuPipeNs, gGpuEndNs;
-            if (work > 33366700ull && getenv("BT3_GS_VERBOSE") != NULL) {
+            static unsigned slowLines; /* Round 27ap: the first 300 frames over 45 ms are always explained in the log */
+            if (work > 33366700ull && (getenv("BT3_GS_VERBOSE") != NULL || (work > 45000000ull && slowLines++ < 300))) {
                 fprintf(stderr, "slow: frame %u: %.1f ms = game %.1f ms + display list %.1f ms; %u new textures (%u pixels), %u new pipelines\n",
                         sFrame, (double)work / 1e6, (double)(tChain - start) / 1e6, (double)(t - tChain) / 1e6, gGpuNewTex, gGpuNewTexPixels,
                         gGpuNewPipes);
-                fprintf(stderr, "slow:   of the display list time: texture decoding %.1f ms, pipeline creation %.1f ms, submitting the frame %.1f ms\n",
-                        (double)gGpuTexNs / 1e6, (double)gGpuPipeNs / 1e6, (double)gGpuEndNs / 1e6);
+                { extern unsigned GsGpu_TexMb(void);
+                fprintf(stderr, "slow:   of the display list time: texture decoding %.1f ms, pipeline creation %.1f ms, submitting the frame %.1f ms (textures held %u MB)\n",
+                        (double)gGpuTexNs / 1e6, (double)gGpuPipeNs / 1e6, (double)gGpuEndNs / 1e6, GsGpu_TexMb()); }
+                { /* Round 27aq: and of the game's part */
+                    extern unsigned long long gPortProfNs[4], gPortIoBytes, gPortIoBigNs;
+                    extern unsigned gPortProfN[4];
+                    extern char gPortIoBig[96];
+                    fprintf(stderr, "slow:   of the game time: file reads %u (%.1f ms, %llu KB%s%s %.1f ms), CPU tactics %.1f ms, CPU input %.1f ms (%u), ghosts %.1f ms\n",
+                            gPortProfN[0], (double)gPortProfNs[0] / 1e6, gPortIoBytes >> 10, gPortProfN[0] ? "; slowest " : "",
+                            gPortProfN[0] ? gPortIoBig : "", gPortProfN[0] ? (double)gPortIoBigNs / 1e6 : 0.0,
+                            (double)gPortProfNs[1] / 1e6, (double)gPortProfNs[2] / 1e6, gPortProfN[2], (double)gPortProfNs[3] / 1e6);
+                }
+            }
+            {
+                extern unsigned long long gPortProfNs[4], gPortIoBytes, gPortIoBigNs;
+                extern unsigned gPortProfN[4];
+                memset(gPortProfNs, 0, sizeof(gPortProfNs));
+                memset(gPortProfN, 0, sizeof(gPortProfN));
+                gPortIoBytes = gPortIoBigNs = 0;
             }
             /* per second: where the work goes (the game's own code, walking the list, and of that the GPU side) */
             sumGame += tChain - start > waited ? tChain - start - waited : 0;
@@ -1349,6 +1371,7 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
             }
         }
         sum += work;
+        { extern uint64_t gGpuTickWorkNs; gGpuTickWorkNs = work; } /* round 177: gs_draw.c, smooth motion */
         if (work > worst) { worst = work; }
         if (work > 33366700ull) { over++; }
         if (++n == 60) {
@@ -1358,6 +1381,9 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
                 fprintf(stderr, "time:   of the average: game code %.1f ms, display list %.1f ms (of which: texture decoding %.1f, "
                                 "pipeline creation %.1f, ending and submitting the frame %.1f)\n",
                         (double)sumGame / 60e6, (double)sumList / 60e6, (double)sumTex / 60e6, (double)sumPipe / 60e6, (double)sumEnd / 60e6);
+                { extern uint64_t gGpuShowWaitNs; extern unsigned gGpuShown2;
+                fprintf(stderr, "time:   pictures shown on the second thread %u, waited for it %.1f ms a tick\n", gGpuShown2, (double)gGpuShowWaitNs / 60e6);
+                gGpuShowWaitNs = 0; gGpuShown2 = 0; }
             }
             if (getenv("BT3_GS_VERBOSE") != NULL) {
                 fprintf(stderr, "time:   frames lasted %.1f to %.1f ms (33.4 in a fight, 16.7 in the menus)\n", (double)perMin / 1e6, (double)perMax / 1e6);
@@ -1457,7 +1483,10 @@ void Gs_StoreImage(unsigned bp, unsigned w, unsigned h, unsigned char *rgb) {
     extern int GsGpu_ReadFrame(uint32_t fbp, uint8_t *rgba); /* gs_draw.c */
     static uint8_t kept[512 * 448 * 4];
     static unsigned keptFrame = ~0u, keptFbp = ~0u;
+    extern void GsGpu_ShowWait(void);
     unsigned fbp = bp / 0xE00 * 0x70, y0 = bp % 0xE00 / 8, x, y;
+
+    GsGpu_ShowWait();
 
     if (w > 512) { w = 512; }
     memset(rgb, 0, (size_t)w * h * 3);

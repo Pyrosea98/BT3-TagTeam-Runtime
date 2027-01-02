@@ -1,5 +1,8 @@
 #include "common.h"
 #include "battle/eft_l.h"
+#ifdef PORT
+#include <stdio.h>
+#endif
 
 /*
  * Speed-line spawners, 0x15EF18..0x15F728: the first two functions of the speed-line module (class D_002C3A18,
@@ -92,7 +95,19 @@ s32 EftSpdLine_SpawnBodyTrails(s32 objId) {
             len = Vec3_Length(&p1);
             if (len > 6.0f) {
                 extra = len / 6.0f;
+#ifdef PORT
+                /* Round 126 (two hangs in the auto battles, both in this loop): a node with a broken position gives a huge
+                   or invalid length, and the loop below ran for ever. Ordinary limbs are untouched (same rand() draws). */
+                if (!(len <= 192.0f)) {
+                    static int sSaid;
+                    if (!sSaid) { sSaid = 1; fprintf(stderr, "bt3: speed lines: obj %d node %d has a broken position: trail left out\n", (int)objId, (int)sNodes[i].node2); }
+                    extra = 0.0f;
+                }
+#endif
             }
+#ifdef PORT
+            else if (len != len) extra = 0.0f;
+#endif
         }
         angle = EFT_RANDF() * 6.2831853f;
         radius = EFT_RANDF() + 0.0f;

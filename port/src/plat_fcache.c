@@ -9,6 +9,7 @@
  * is closed when another is needed.
  * (Its variables must NOT be part of the saved state: port/tools/make_state.py leaves this file out.)
  */
+#include <errno.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -18,7 +19,7 @@ extern void Port_StateTouch(void *p, unsigned long n); /* gs/state.c */
 
 extern const char *Port_FileRoot(void); /* plat_file.c: BT3_DATA or "gamedata" */
 
-enum { SLOTS = 32 };
+enum { SLOTS = 256 };
 static struct { char rel[128]; FILE *fp; long size; unsigned long used; } sSlot[SLOTS];
 static unsigned long sClock;
 static volatile int sLock;
@@ -83,6 +84,17 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
     int external_stage = PortStages_Alias(rel, target, (unsigned)sizeof(target));
     FILE *fp = map_profile_open(rel, external_stage ? target : NULL, path, n);
     if (fp != NULL) return fp;
+    /* Round 119: "Auras brillantes" (Kinnikuchu's Auras Flashy): 1 = halfway (00002_soft), 2 = the mod as it is.
+       Only the aura textures and colours (reside): not in the gameplay fingerprint, read when the game loads it. */
+    if (strcmp(rel, "pzs3us1/00002.bin") == 0) {
+        extern int Port_Setting(const char *name, int def);
+        int ab = Port_Setting("auras_bright", 0);
+        if (ab == 1 || ab == 2) {
+            snprintf(path, n, "%s/mods/aura-bright/00002_%s_r135.bin", Port_FileRoot(), ab == 2 ? "full" : "soft");
+            fp = fopen(path, "rb");
+            if (fp != NULL) return fp;
+        }
+    }
 
     /* a stage added from outside the disc: the game asks for a file id past the disc's own, and the file is
        the one the stage list names (plat_stages.c), under the data folder */
@@ -94,6 +106,11 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
             fp = fopen(path, "rb");
         }
     }
+    if (fp == NULL && strncmp(rel, "pak3us2/1", 9) == 0 && strlen(rel) == 18) {
+        /* round 184: a file of BT2's story (100000 and on), under the name of the disc's own folder on Beta8 data too */
+        snprintf(path, n, "%s/mods/pzs3us2/%s", Port_FileRoot(), rel + 8);
+        fp = fopen(path, "rb");
+    }
     if (fp == NULL) { /* a file under mods/ wins over the original */
         snprintf(path, n, "%s/mods/%s", Port_FileRoot(), rel);
         fp = fopen(path, "rb");
@@ -102,7 +119,37 @@ FILE *Port_FileOpenHost(const char *rel, char *path, size_t n) {
         snprintf(path, n, "%s/%s", Port_FileRoot(), rel);
         fp = fopen(path, "rb");
     }
+    if (fp == NULL && strncmp(rel, "pak3us4/", 8) == 0) {
+        snprintf(path, n, "%s/dlc/%s", Port_FileRoot(), rel + 8);
+        fp = fopen(path, "rb");
+    }
+    if (fp == NULL && strncmp(rel, "dlc/", 4) == 0) {
+        snprintf(path, n, "%s/pak3us4/%s", Port_FileRoot(), rel + 4);
+        fp = fopen(path, "rb");
+    }
     return fp;
+}
+
+/* Round 195 (Pyrosea98's nightly of 31-12-2026). With sLock held: only this cache owns these streams, the game keeps the
+   name and the position, and a file closed here is opened again at its next read. */
+static int discard_idle_files(unsigned long recent) {
+    int i, closed = 0;
+    for (i = 0; i < SLOTS; i++) {
+        if (sSlot[i].fp == NULL || sClock - sSlot[i].used < recent) { continue; }
+        fclose(sSlot[i].fp);
+        sSlot[i].fp = NULL;
+        closed++;
+    }
+    return closed;
+}
+/* A battle is over: all but the 32 reads of last. */
+void Port_FileCacheBattleEnd(void) {
+    int closed;
+    while (__sync_lock_test_and_set(&sLock, 1)) {
+    }
+    closed = discard_idle_files(32);
+    __sync_lock_release(&sLock);
+    if (getenv("BT3_HEAPCHK") != NULL) { fprintf(stderr, "bt3: file cache: %d closed after the battle\n", closed); }
 }
 
 static int slot_of(const char *rel) {
@@ -117,6 +164,9 @@ static int slot_of(const char *rel) {
         }
     }
     fp = Port_FileOpenHost(rel, path, sizeof(path));
+    if (fp == NULL && errno == EMFILE && discard_idle_files(0)) { /* too many open at once */
+        fp = Port_FileOpenHost(rel, path, sizeof(path));
+    }
     if (fp == NULL) {
         fprintf(stderr, "bt3: file not found: %s\n", path);
         return -1;

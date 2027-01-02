@@ -17,7 +17,7 @@ MTexRes *Port_MenuChip(s32 chara, s32 costume) {
     void *raw;
     MTexRes *res;
 
-    if (chara < 0xA1 || chara > 0x122) {
+    if (chara < 0xA1 || chara >= 2048) {
         return NULL;
     }
     for (i = 0; i < sMenuChipCount; i++) {
@@ -119,6 +119,14 @@ s32 Progress_Main(s32 arg) {
         FirstRun_Main();
         gProgress->flags &= ~MPROG_FIRST_RUN;
     }
+#ifdef PORT
+    {   /* round 184: a battle of BT2's story is over (battle/bt2_story.c) */
+        extern s32 Bt2Story_AfterBattle(void);
+        s32 next = Bt2Story_AfterBattle();
+        if (next == 1) { return 0; }
+        if (next == 2) { gProgress->mode = 4; BattleResult_Set(0, 0); }
+    }
+#endif
     flags = BattleResult_GetFlags();
     reason = BattleResult_GetReason();
 #ifdef PORT
@@ -320,6 +328,11 @@ s32 Progress_Main(s32 arg) {
             Shen_Main();
             break;
 #ifdef PORT
+        case MPROG_MODE_BT2: {
+            extern s32 Bt2Story_Launch(void);
+            if (Bt2Story_Launch()) { done = 1; } else { gProgress->mode = 4; }
+            break;
+        }
         case MPROG_MODE_PORT_SCREEN: /* the port's own screens (menu/port_screen.c) */
             if (PortScreen_Main()) {
                 done = 1;

@@ -33,13 +33,22 @@ typedef struct FpSide {
 #define FP_ACTORS 16
 #define FP_VIEWS 4
 typedef struct FpActor {
- int assistKind,assistState,assistHelpers;
+ int assistKind,assistState,assistHelpers;char assistMove[64]; /* round 193: the combined move at hand ("": none) */
  int fusionReadyMask,fusionAccept,fusionProgress;
  int reviveTarget,reviveProgress,reviveRecovering,reviveInsufficient;
+ int chaseKind,chaseLeft; /* round 131: team chase, 1 Cross / 2 Triangle, what is left of the window (per mille) */
+ int kaioken,kaiokenTension,kaiokenAndroid; /* round 61: kaiokenAndroid: the HUD says POTENCIA */ /* round 45: the Kaioken step (0 out) and its strain 0..1000 */
+ int speedKind,speedLv,speedLvMax,speedBar,speedCd,speedBlind,speedPp,wearBar,wearWarn,wearStyle,restKind,restVal; /* round 113: Hit / Dyspo / slowed rival, the form wear bar (-1 none) */
+ int mechKind,mechVal,mechMax,mechPct,mechStyle,mechAux; /* round 119: a mechanic's bar over the head (0 none): Moro, Gomah, Broly, Ultra Ego, Saitama, Shaggy */
+ int mechWheelPack,mechWheelFill; /* round 124: the adaptation wheel (mech_r124_pack_o6 / o7; 0: none); kind 7 Hildegarn */
+ int kaiokenSore,kaiokenLock,kaiokenTop; /* round 49: sore / locked frames left, the fighter's top step (0: no Kaioken) */
  int present,chara,costume,hp,hpMax,ki,kiMax,blast,blastMax,maxPower,poweredUp,player,team,fusionSeconds,fusionMove,fusionAttack,fusionSwap;
  int visible[4],x[4],y[4];char name[96];
 } FpActor;
-typedef struct FpView {int x,y,w,h,me,target,takeover;} FpView;
+/* Round 169: a view's own fighter's techniques: 0, 1 skills (blast stocks), 2, 3 specials (ki), 4 the ultimate. */
+#define FP_MOVES 5
+typedef struct FpMove {char name[64];int cost,usable;} FpMove;
+typedef struct FpView {int x,y,w,h,me,target,takeover,chargeHeld;FpMove move[FP_MOVES];} FpView;
 typedef struct FpReviveRing {int active,team;int visible[4][25],x[4][25],y[4][25];} FpReviveRing;
 /* the defuse cinematic's crack on a fighter, per view: segments in 1/16 HUD units, alpha 0..255, width in 1/16 HUD
    units (port/include/mod_defuse_cinematic.inc: Port_DefuseCrack). Two at once at most. */

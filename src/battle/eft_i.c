@@ -578,6 +578,21 @@ void EftEmit_SpawnType12(EftEmitSet *set, EftEmitHandles *handles, s32 flags, s3
 /* EftEmit_Spawn for the set's own fighter: object id and node come from the set's owner, arg7 is 1. */
 void EftEmit_SpawnOwn(EftEmitSet *set, EftEmitState *state, EftEmitNodes *nodes, Vec4 *pos, Vec4 *dir, s32 type,
                       s32 idx, s32 flags, f32 scale) {
+#ifdef PORT
+    extern f32 Bt2Story_SizeOf(s32 objId); /* bt2_story.c: an attack of a BT2 event is wider in the shots from afar */
+    extern f32 Bt2Story_PartSize(s32 objId, s32 n);
+    scale *= Bt2Story_SizeOf(set->owner->objId) * Bt2Story_PartSize(set->owner->objId, set->grp[type].first + idx);
+    extern s32 Bt2Story_PartPlace(s32 objId, s32 n, Vec4 *pos);
+    EftEmitNodes moved;
+    Vec4 at;
+    if (Bt2Story_PartPlace(set->owner->objId, set->grp[type].first + idx, &at)) { /* the scene has one node for all of them */
+        s32 i;
+        moved = *nodes;
+        for (i = 0; i < EFT_EMIT_NODES; i++) { moved.n[i][0].pos = moved.n[i][1].pos = at; }
+        nodes = &moved;
+        pos = &at;
+    }
+#endif
     EftEmit_Spawn(set, state, nodes, pos, dir, set->owner->objId, set->owner->param->node, 1, type, idx, flags,
                   scale);
 }
@@ -862,6 +877,9 @@ void EftEmit_MarkCond(s32 objId, s32 extra, EftEmitSet *set, EftEmitState *state
     if (extra) {
         mask |= 0x20;
     }
+    if (!set || !set->hdr || !state) {
+        return;
+    }
     hdr = set->hdr;
     for (half = 0; half < 2; half++) {
         for (type = 0; type < EFT_EMIT_TYPES; type++) {
@@ -873,10 +891,17 @@ void EftEmit_MarkCond(s32 objId, s32 extra, EftEmitSet *set, EftEmitState *state
                 if (gd == NULL) { continue; }
 #endif
 
+                if (!gd || !set->defs) {
+                    continue;
+                }
                 for (i = 0; i < gd->count; i++) {
                     s32 n = grp->first + i;
-                    EftEmitDef *def = &set->defs[n];
+                    EftEmitDef *def;
 
+                    if (n < 0 || n >= EFT_EMIT_MAX) {
+                        continue;
+                    }
+                    def = &set->defs[n];
                     if ((def->flags2 & 4) && (mask & (1 << def->cond))) {
                         state->flags[n] |= EFT_EMIT_ALTNODE;
                     }
@@ -890,8 +915,12 @@ void EftEmit_MarkCond(s32 objId, s32 extra, EftEmitSet *set, EftEmitState *state
 void EftEmit_MarkKind6(EftEmitSet *set, EftEmitState *state) {
     s32 type;
     s32 i;
-    EftEmitHdr *hdr = set->hdr;
+    EftEmitHdr *hdr;
 
+    if (!set || !set->hdr || !state) {
+        return;
+    }
+    hdr = set->hdr;
     for (type = 0; type < EFT_EMIT_TYPES; type++) {
         if (hdr->mask & (1 << type)) {
             EftEmitGroup *grp = &set->grp[type];
@@ -901,10 +930,17 @@ void EftEmit_MarkKind6(EftEmitSet *set, EftEmitState *state) {
                 if (gd == NULL) { continue; }
 #endif
 
+            if (!gd || !set->defs) {
+                continue;
+            }
             for (i = 0; i < gd->count; i++) {
                 s32 n = grp->first + i;
-                EftEmitDef *def = &set->defs[n];
+                EftEmitDef *def;
 
+                if (n < 0 || n >= EFT_EMIT_MAX) {
+                    continue;
+                }
+                def = &set->defs[n];
                 if (!(state->flags[n] & EFT_EMIT_STARTED)) {
                     s32 stopped = state->flags[n] & EFT_EMIT_STOPPED;
 
@@ -922,8 +958,12 @@ void EftEmit_KillAll(EftEmitSet *set, EftEmitState *state) {
     s32 half;
     s32 type;
     s32 i;
-    EftEmitHdr *hdr = set->hdr;
+    EftEmitHdr *hdr;
 
+    if (!set || !set->hdr || !state) {
+        return;
+    }
+    hdr = set->hdr;
     for (half = 0; half < 2; half++) {
         EftEmitHandles *handles = &state->handle[half];
 
@@ -936,9 +976,15 @@ void EftEmit_KillAll(EftEmitSet *set, EftEmitState *state) {
                 if (gd == NULL) { continue; }
 #endif
 
+                if (!gd) {
+                    continue;
+                }
                 for (i = 0; i < gd->count; i++) {
                     s32 n = grp->first + i;
 
+                    if (n < 0 || n >= EFT_EMIT_MAX) {
+                        continue;
+                    }
                     switch (type) {
                     case 0:
                         if (handles->h[n] != NULL) {
@@ -1017,10 +1063,15 @@ void EftEmit_KillAll(EftEmitSet *set, EftEmitState *state) {
    emitter that is not a one-shot (kind 2). */
 s32 EftEmit_UpdateAlive(EftEmitSet *set, EftEmitState *state) {
     s32 result = 0;
-    EftEmitHdr *hdr = set->hdr;
+    EftEmitHdr *hdr;
     s32 half;
     s32 type;
     s32 i;
+
+    if (!set || !set->hdr || !state) {
+        return 0;
+    }
+    hdr = set->hdr;
 
     for (half = 0; half < 2; half++) {
         EftEmitHandles *handles = &state->handle[half];
@@ -1034,9 +1085,17 @@ s32 EftEmit_UpdateAlive(EftEmitSet *set, EftEmitState *state) {
                 if (gd == NULL) { continue; }
 #endif
 
+                if (!gd || !set->defs) {
+                    continue;
+                }
                 for (i = 0; i < gd->count; i++) {
                     s32 n = grp->first + i;
-                    EftEmitDef *def = &set->defs[n];
+                    EftEmitDef *def;
+
+                    if (n < 0 || n >= EFT_EMIT_MAX) {
+                        continue;
+                    }
+                    def = &set->defs[n];
 
                     switch (type) {
                     case 0:
@@ -1277,7 +1336,12 @@ void EftEmit_RefreshFixedNodes(s32 objId, EftEmitNodes *nodes) {
 
 /* Advances the trail width animation of the set header by one frame. */
 void EftEmit_UpdateTrailWidth(EftEmitSet *set, EftEmitState *state) {
-    EftEmitHdr *hdr = set->hdr;
+    EftEmitHdr *hdr;
+
+    if (!set || !set->hdr || !state) {
+        return;
+    }
+    hdr = set->hdr;
 
     if (0.0f < hdr->widthTime) {
         f32 total = hdr->widthTime * 30.0f;
@@ -1316,11 +1380,17 @@ void EftEmit_UpdateTrailWidth(EftEmitSet *set, EftEmitState *state) {
 
 /* Current trail width factor. */
 f32 EftEmit_GetTrailWidth(EftEmitState *state) {
+    if (!state) {
+        return 1.0f;
+    }
     return state->trailWidth;
 }
 
 /* Does the set header use the second animation. */
 s32 EftEmit_HasWidth2(EftEmitSet *set) {
+    if (!set || !set->hdr) {
+        return 0;
+    }
     if (set->hdr->flags & 4) {
         return 1;
     }
@@ -1329,7 +1399,12 @@ s32 EftEmit_HasWidth2(EftEmitSet *set) {
 
 /* Advances the second animation of the set header by one frame. */
 void EftEmit_UpdateWidth2(EftEmitSet *set, EftEmitState *state) {
-    EftEmitHdr *hdr = set->hdr;
+    EftEmitHdr *hdr;
+
+    if (!set || !set->hdr || !state) {
+        return;
+    }
+    hdr = set->hdr;
 
     if (0.0f < hdr->bTime) {
         f32 total = hdr->bTime * 30.0f;
@@ -1363,6 +1438,9 @@ void EftEmit_UpdateWidth2(EftEmitSet *set, EftEmitState *state) {
 
 /* Current value of the second animation. */
 f32 EftEmit_GetWidth2(EftEmitState *state) {
+    if (!state) {
+        return 1.0f;
+    }
     return state->width2;
 }
 
@@ -1538,9 +1616,14 @@ void EftSweep_AddHit(EftTask *task) {
 
 /* Gives every part of the effect pack its command for this frame. */
 void EftSweep_Emit(s32 objId, EftTask *task, EftEmitSet *set, s32 reset) {
-    EftSweepWork *w = task->work;
+    EftSweepWork *w;
     s32 type;
     s32 i;
+
+    if (!task || !task->work || !set || !set->hdr) {
+        return;
+    }
+    w = task->work;
 
     for (type = 0; type < EFT_EMIT_TYPES; type++) {
         if (set->hdr->mask & (1 << type)) {
@@ -1550,6 +1633,9 @@ void EftSweep_Emit(s32 objId, EftTask *task, EftEmitSet *set, s32 reset) {
                 if (gd == NULL) { continue; }
 #endif
 
+            if (!gd) {
+                continue;
+            }
             for (i = 0; i < gd->count; i++) {
                 s32 flags;
 
@@ -1809,9 +1895,14 @@ void EftFollow_UpdateLight(EftTask *task) {
 
 /* Gives every part of the effect pack its command for this frame. */
 void EftFollow_Emit(s32 objId, EftTask *task, EftEmitSet *set, s32 reset) {
-    EftFollowWork *w = task->work;
+    EftFollowWork *w;
     s32 type;
     s32 i;
+
+    if (!task || !task->work || !set || !set->hdr) {
+        return;
+    }
+    w = task->work;
 
     for (type = 0; type < EFT_EMIT_TYPES; type++) {
         if (set->hdr->mask & (1 << type)) {
@@ -1821,6 +1912,9 @@ void EftFollow_Emit(s32 objId, EftTask *task, EftEmitSet *set, s32 reset) {
                 if (gd == NULL) { continue; }
 #endif
 
+            if (!gd) {
+                continue;
+            }
             for (i = 0; i < gd->count; i++) {
                 s32 flags;
 

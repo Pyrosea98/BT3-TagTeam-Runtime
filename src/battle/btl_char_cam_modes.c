@@ -566,6 +566,12 @@ shake:
     cam->rot.w = 0.0f;
     cam->pos.w = 1.0f;
     cam->target.w = 1.0f;
+#ifdef PORT
+    if (keepBehind || turn) { /* round 198 */
+        extern void CameraClearWall(Vec4 *, Vec4 *, Vec4 *, int);
+        CameraClearWall(&cam->pos, &cam->target, &cam->rot, chr->side);
+    }
+#endif
 }
 
 /* Largest side angle of the lock-on camera: atan(obj + 0x1000), at least pi/4. */

@@ -324,7 +324,7 @@ void BtlObjPoolE0_Init(void) {
 
     memset(pool, 0, sizeof(BtlObjPoolE0Work));
     node = pool->nodes;
-    for (i = 0; i < 512; i++) {
+    for (i = 0; i < (s32)(sizeof(pool->nodes) / sizeof(pool->nodes[0])); i++) {
         SList_PushFront(&pool->free, &node->link);
         node++;
     }
@@ -376,7 +376,7 @@ void BtlObjPool70_Init(void) {
     s32 i;
 
     memset(pool, 0, sizeof(BtlObjPool70Work));
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < (s32)(sizeof(pool->nodes) / sizeof(pool->nodes[0])); i++) {
         SList_PushFront(&pool->free, &pool->nodes[i].link);
     }
 }
@@ -511,6 +511,9 @@ s32 BtlObj_FreeId(s32 id) {
 
 /* Returns the object with this id, NULL if the id is free. */
 BtlObj *BtlObj_Get(s32 id) {
+#ifdef PORT
+    if ((u32)id >= BTL_OBJ_MAX) return NULL; /* round 43: -1 from a refused effect model (EftObj_Create) read the word before the table */
+#endif
     return gBtlObjTbl[id];
 }
 
@@ -549,6 +552,7 @@ void BtlObj_Setup(BtlObj *obj, s32 type, BtlResSlot *res, s32 id, s32 active) {
     BtlObjMdl_Destroy(obj);
     BtlObjMdl_Create(type, obj, res);
 #ifdef PORT
+    if (!obj->unk04) { obj->active = 0; obj->id = id; return; } /* Round 29e: model refused (round 40: fighters too, instead of the crash) */
     /* Damage-costume reloads can reuse the same object, fighter and table addresses. */
     {extern void Port_BattleScaleObjectChanged(void*);Port_BattleScaleObjectChanged(obj);}
 #endif
@@ -572,6 +576,9 @@ s32 BtlObj_Create(s32 type, BtlResSlot *res, s32 active) {
     }
     obj = BtlObj_Get(id);
     BtlObj_Setup(obj, type, res, id, active);
+#ifdef PORT
+    if (type != BTL_OBJ_TYPE_CHARA && !obj->unk04) { BtlObj_FreeId(id); return -1; } /* Round 29e */
+#endif
     if (type == BTL_OBJ_TYPE_CHARA) {
         obj->charaWork = BtlObj_GetCharaWork(id);
         BtlObjFlash_Reset(obj);
@@ -838,6 +845,10 @@ void BtlObj_CalcViewColor(BtlObj *obj, BtlObjView *view) {
     } else {
         Vec4_Copy(&view->color, (Vec4 *)&color);
     }
+#ifdef PORT
+    { extern void Bt2Story_ObjLight(Vec4 *at, Vec4 *dir, Vec4 *color); /* bt2_story.c: the light of a beam */
+      if (!(view->flags & BTL_OBJ_FLAG_COLOR_BLACK)) { Bt2Story_ObjLight(NULL, NULL, &view->color); } }
+#endif
 }
 
 /* Returns 1 when all eight corners of the object's box are beyond the same edge of the view. */
@@ -935,6 +946,11 @@ void BtlObj_UpdateView(BtlObj *obj) {
         if (BtlObj_IsOffscreen(obj)) {
             view->flags &= ~BTL_OBJ_FLAG_VISIBLE;
         } else {
+#ifdef PORT
+            extern s32 Bt2Story_InScene(void); /* bt2_story.c */
+            if (Bt2Story_InScene()) {
+            } else
+#endif
             if (!(Battle_GetWork()->flags & 0x2000000000000000) && obj->type == BTL_OBJ_TYPE_CHARA &&
                 (state->flags & BTL_OBJ_FLAG_CHECK_NEAR)) {
                 BtlObjBody *body = &obj->body;
@@ -1185,6 +1201,10 @@ void BtlObj_TermDraw(void) {
 /* Sets the full-screen scissor and starts a frame of the drawing modules. */
 void BtlObj_BeginDraw(void) {
     Dma_AddScissor(0, 0x1FF, 0, 0x1BF);
+#ifdef PORT
+    { extern void Bt2Story_DrawBodyLight(void); /* bt2_story.c: the light of a beam on the fighters */
+      Bt2Story_DrawBodyLight(); }
+#endif
     GfxPost_CopyAlphaToDepth();
     GfxAlphaKey_Draw();
     ObjOutline_Draw();

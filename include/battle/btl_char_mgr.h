@@ -198,6 +198,8 @@ typedef struct BtlCharMgr {
 
 extern BtlCharMgr *gBtlChars;
 
+void *BtlChar_GetTable(s32 idx);
+
 void BtlChar_BindObject(BtlMgrChr *chr);
 void BtlChar_CopyMemberBonus(BtlMgrChr *chr, s32 idx);
 void BtlChar_CopyAllBonus(BtlMgrChr *chr);

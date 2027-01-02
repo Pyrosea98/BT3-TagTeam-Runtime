@@ -163,6 +163,7 @@ void BtlMember_LoadParams(BtlMemberChr *chr, s32 member, s32 init, f32 healthPct
         g->healthMax = BtlUtil_Max(g->healthMax, 10000);
 #ifdef PORT
         {extern int Port_ScenarioHealthMax(int,int);g->healthMax=Port_ScenarioHealthMax(chr->side,g->healthMax);}
+        {extern int Port_CostumeHealthMax(int,int,int);g->healthMax=Port_CostumeHealthMax(m->chara,m->costume,g->healthMax);}
         {extern int Port_PotaraHealthBars(int);int bars=Port_PotaraHealthBars(m->chara);if(bars>0&&g->healthMax>bars*10000)g->healthMax=bars*10000;}
 #endif
     }
@@ -392,6 +393,7 @@ void BtlMember_PrevSwitchTarget(BtlMemberChr *chr) {
 /* Only matches with BtlColl_NextPoolMember defined above in this file (bgtz, not bgtzl, after BtlMember_CountAlive). */
 static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int profile,int costume) {
 #ifdef PORT
+    {extern int Port_DragonPowerTier(int,int);if(amount>0&&owner>=0&&Port_DragonPowerTier(owner,chr->side)>=2)return 0;}
     {extern int Port_ReviveProtected(int);if(Port_ReviveProtected(chr->side))return 0;}
     /* BtlMemberChr.side is the actor ID at offset 0 (BtlChar_Init: side=i).
        Do not confuse it with HitChr.side at offset 8, which is the view/team. */
@@ -465,6 +467,19 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
     if (!BtlChar_TestFlag(chr, 3) && !(flags & BTL_DMG_ANY_STATE)) {
         return 0;
     }
+#ifdef PORT
+    /* Merge note: upstream's percent-armor scaling runs before our special adjust / exhaustion feed, so the
+       exhaustion drain sees the damage actually dealt. */
+    {extern int Port_PercentImpact(int,int,int,int,int);
+     amount=Port_PercentImpact(owner,chr->side,profile,costume,amount);}
+    if (amount > 0) {
+        extern void Port_ExhaustionOnDamage(int, int, int);
+        extern int Port_SpecialAdjustDamage(int, int, int);
+        if (!(flags & BTL_DMG_EXACT)) amount = Port_SpecialAdjustDamage(chr->side, amount, g->healthMax);
+        Port_ExhaustionOnDamage(chr->side, amount, g->healthMax);
+        { extern void Port_CpuCreditDamage(int, int, int, int); Port_CpuCreditDamage(owner, chr->side, amount, g->healthMax); } /* round 43: every hit to its maker (beams and ki too) */
+    }
+#endif
     if (!(flags & BTL_DMG_EXACT) && amount >= 10) {
         s32 r = amount % 10;
 
@@ -473,8 +488,6 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         }
     }
 #ifdef PORT
-    extern int Port_PercentImpact(int,int,int,int,int);
-    amount=Port_PercentImpact(owner,chr->side,profile,costume,amount);
     extern int Port_TrainingNoKO(int);
 #endif
     if (Battle_GetMode() == 5 || Battle_GetMode() == 6
@@ -500,6 +513,14 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
             amount = lethalLimit;
     }
     g->health = health - amount;
+#ifdef PORT
+    if (health > 0 && g->health <= 0) { /* round 200 */
+        extern void Port_FinishBlow(int, int, int) __attribute__((weak));
+        extern int BtlChar_GetCount(void);
+        int who = owner;
+        if (Port_FinishBlow) Port_FinishBlow(who, chr->side, who >= 0 && who < BtlChar_GetCount() ? BtlAct_GetCurrent(BtlChar_Get(who)) : -1);
+    }
+#endif
     if (amount > 0 || (flags & BTL_DMG_FORCE)) {
         if (flags & BTL_DMG_NO_HIT) {
             if (!(flags & BTL_DMG_NO_TOTAL)) {
@@ -533,6 +554,12 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         g->health = 0;
         health = 0;
     }
+    if (amount > 0) {
+        extern void Port_StagePhaseHit(int flags); /* round 181 */
+        Port_StagePhaseHit(flags);
+    }
+    { extern void Port_DamageLog(int actor, int owner, int asked, int before, int after, int flags);
+      if (amount > 0) Port_DamageLog(chr->side, owner, amount, before, health, flags); }
     if (before > 0 && health == 0) {
         s32 other = BtlOpp_GetPlayer(chr);
 
@@ -563,6 +590,24 @@ static s32 damage_from(BtlMemberChr *chr, s32 amount, s32 flags,int owner,int pr
         g->maxPower = 0;
         chr->unkFE0 = 0;
         BtlChar_ClearFlag(chr, 0xBE);
+#ifdef PORT
+        {   /* Round 183: Royal Rumble: the next entrant takes the place of the one who fell */
+            extern int Port_RumbleNext(int actor, int *chara, int *costume);
+            extern void BtlMember_Init(void *m, s32 chara, s32 costume, s32 variant, s32 cpuLevel, f32 health, void *items);
+            int c, k;
+            u32 in[0x64 / 4];
+            extern void Port_RumbleFall(int actor, int by);
+            extern int Port_LastHitter(int victim);
+            extern int Port_RumbleFirst(int actor, int before);
+            int first = Port_RumbleFirst(chr->side, before); /* round 208: one entrant per fall, not one per blow */
+            if (first) Port_RumbleFall(chr->side, owner >= 0 ? owner : Port_LastHitter(chr->side)); /* round 211 */
+            if (first && Port_RumbleNext(chr->side, &c, &k)) {
+                memset(in, 0, sizeof(in));
+                BtlMember_Init(in, c, k, 0, BtlMember_Get(chr, chr->active)->cpuLevel, 100.0f, NULL);
+                BtlMember_Replace(chr, (BtlMemberSetup *)in);
+            }
+        }
+#endif
         if (Battle_GetMode() == 3) {
             if (BtlMember_CountAlive(chr) <= 0) {
                 BtlColl_NextPoolMember(chr);
@@ -817,6 +862,7 @@ s32 BtlMember_HasAnyListedAbility(BtlMemberChr *chr) {
 static s32 Port_AssistQueuedDamage(BtlMemberChr*source,s32 damage,s32 flags){
     extern int Port_AssistDamage(int,int,int),Port_AssistBeamQueuedDamage(int,int,int);
     damage=Port_AssistBeamQueuedDamage(source->side,BtlOpp_GetPlayer(source),damage);
+    if((flags&0x2000000)&&damage>0){extern void Port_ComboHit(int,int);Port_ComboHit(source->side,BtlOpp_GetPlayer(source));} /* round 182 */
     return (flags&0x2000000)?Port_AssistDamage(source->side,4,damage):damage;
 }
 #else
@@ -839,11 +885,19 @@ static int combat_damage_with_profile(void *victim,int amount,int flags,int atta
         amount = gap > amount ? 1 : amount / (int)gap;
         flags |= BTL_DMG_NO_KILL;
     }
-    return damage_from(chr,amount,flags,attacker,profile,costume);
+    {extern void BulmaCombatContact(int,int);int before=BtlMember_GetActiveGauge(chr)->health;int result=damage_from(chr,amount,flags,attacker,profile,costume);if(BtlMember_GetActiveGauge(chr)->health<before)BulmaCombatContact(attacker,chr->side);return result;}
 }
 
+/* Round 84: the source of the damage being applied, for the CPU's report and learning (techniques by their flags). */
+static int sPortDmgSrc=-1;
+int Port_DmgSrcSet(int src){int o=sPortDmgSrc;sPortDmgSrc=src;return o;}
+int Port_DmgSrcGet(void){return sPortDmgSrc;}
 int Port_CombatDamageFrom(void *victim,int amount,int flags,int attacker){
-    return combat_damage_with_profile(victim,amount,flags,attacker,-1,0);
+    int o=sPortDmgSrc,r;
+    {extern int Port_FollowDamage(int,int);if(!(flags&0x3E00000))amount=Port_FollowDamage(attacker,amount);} /* round 132 */
+    if(flags&0x3E00000)sPortDmgSrc=2;
+    r=combat_damage_with_profile(victim,amount,flags,attacker,-1,0);
+    sPortDmgSrc=o;return r;
 }
 
 /* Rush-cinematic hits bypass projectile collision. Notify Story only AFTER actual native damage. */
@@ -855,8 +909,9 @@ static s32 Port_StoryQueuedHit(BtlMemberChr*source,BtlMemberChr*victim,s32 damag
         if(assist>=0){profile=112;damage=assist;}
     }
     int amount=Port_AssistQueuedDamage(source,damage,flags);
-    s32 lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);
+    s32 lost;{int o=Port_DmgSrcSet((flags&0x3E00000)?2:-1);lost=combat_damage_with_profile(victim,amount,flags,source->side,profile,costume);Port_DmgSrcSet(o);}
     s32 slot=(flags&0x2000000)?4:(flags&0x1000000)?3:(flags&0x800000)?2:-1;
+    if(source&&victim&&damage>0&&(slot==3||slot==-1)){extern void Port_SpecialCopyOnAttack(void*,void*);Port_SpecialCopyOnAttack(source,victim);}
     if(slot>=2){extern int Port_StoryGenkiCinematicHit(int,int,int);if(lost>0||Port_StoryGenkiCinematicHit(source->side,victim->side,slot)){extern void Port_StoryAttackContact(int,int,int);Port_StoryAttackContact(source->side,victim->side,0x100+slot);}}
     return lost;
 }

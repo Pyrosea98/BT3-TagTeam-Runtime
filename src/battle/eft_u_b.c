@@ -39,6 +39,11 @@ extern u64 EftVram_AddClut(EftUPtclTex *tex);                     /* uploads the
 
 /* Copies entries a (image) and b (palette) of a texture set into the work and remembers b as the cache slot. */
 void EftPtcl_PickTexture(EftUPtclWork *w, EftUPtclTex *tex, s32 a, s32 b) {
+#ifdef PORT
+    if (w == NULL || (u64)tex < 0x10000 || a < 0 || b < 0) {
+        return;
+    }
+#endif
     w->texA = tex[a];
     w->texB = tex[b];
     w->arg.texIdx = b;
@@ -47,6 +52,11 @@ void EftPtcl_PickTexture(EftUPtclWork *w, EftUPtclTex *tex, s32 a, s32 b) {
 /* The emitter's TEX0 for this frame: uploads image and palette the first time the set's entry is used and
    caches the value in the set; later emitters of the frame take the cached value. */
 void EftPtcl_UploadTexture(EftUPtclWork *w, EftUPtclWork *w2) {
+#ifdef PORT
+    if (w == NULL || w2 == NULL || (u64)w2->arg.res < 0x10000 || (u32)w2->arg.texIdx >= 32U) {
+        return;
+    }
+#endif
     if (!(w2->arg.res->uploaded & (1U << w2->arg.texIdx))) {
         w->tex0 = EftVram_AddImage(&w->texA, 1, 0);
         w->tex0 |= (u64)EftVram_AddClut(&w->texB) << 37;
@@ -344,6 +354,15 @@ void EftPtcl_FreePtcls(EftUPtclWork *w) {
     w->tail = NULL;
 }
 
+#ifdef PORT
+/* How many particles a source gives in a frame on average. Its countdown stands still in the frame it gives some in: one
+   "in every frame" gives them in every second. */
+static f32 EftPtcl_CalmRate(EftUPtclCur *cur) {
+    f32 n = cur->count + cur->countRange * 0.5f;
+
+    return cur->interval >= 1.0f ? n / (cur->interval + 1.0f) : n / (cur->interval * 2.0f);
+}
+#endif
 /* Creates `count` particles from the emitter's current values: life, spin, the three stages of speed, width and
    height, a direction inside the emitter's cone, a start offset and a drift, start and end colours and the fade
    times, each with a libc random part. Returns 0 when the pool runs out. */
@@ -364,6 +383,46 @@ s32 EftPtcl_Spawn(EftUPtclWork *w, EftUPtclWork *w2, s32 count) {
     f32 to;
     f32 life;
     s32 i;
+#ifdef PORT
+    extern s32 Bt2Story_Calm(s32 objId); /* bt2_story.c */
+    EftUPtclCur calm;
+
+    if (Bt2Story_Calm(w->arg.objId)) { /* a few big puffs of light, each of another size and life, would flicker: all are average */
+        EftUPtclCur *cur0 = cur;
+        calm = *cur;
+        cur = &calm;
+#define EFTU_CALM(what) (calm.what += calm.what##Range * 0.5f, calm.what##Range = 0.0f)
+        EFTU_CALM(life); EFTU_CALM(startDist); EFTU_CALM(radius); EFTU_CALM(ring);
+        { f32 *v = &calm.color.x, *r = &calm.colorRange.x, *e = &calm.colorEnd.x, *q = &calm.colorEndRange.x;
+          for (i = 0; i < 4; i++) { v[i] += r[i] * 0.5f; r[i] = 0.0f; e[i] += q[i] * 0.5f; q[i] = 0.0f; } }
+        for (i = 0; i < 3; i++) {
+            calm.speed[i] += calm.speedRange[i] * 0.5f; calm.speedRange[i] = 0.0f;
+            calm.width[i] += calm.widthRange[i] * 0.5f; calm.widthRange[i] = 0.0f;
+            calm.height[i] += calm.heightRange[i] * 0.5f; calm.heightRange[i] = 0.0f;
+        }
+        calm.widthPulseRange = calm.heightPulseRange = 0.0f;
+        if (Bt2Story_Calm(w->arg.objId) == 4) { /* Cell charges his beam: this game's is golden, in this sky all of it was yellow */
+            f32 *v = &calm.color.x, *e = &calm.colorEnd.x, top = v[0] > v[1] ? v[0] : v[1], end = e[0] > e[1] ? e[0] : e[1];
+            static const f32 blue[4] = { 0.42f, 0.7f, 1.0f, 0.34f };
+            if (v[2] > top) { top = v[2]; }
+            if (e[2] > end) { end = e[2]; }
+            top = top > 255.0f ? 255.0f : top;
+            end = end > 255.0f ? 255.0f : end;
+            for (i = 0; i < 3; i++) { v[i] = top * blue[i]; e[i] = end * blue[i]; }
+            v[3] = (v[3] > 255.0f ? 255.0f : v[3]) * blue[3]; e[3] = (e[3] > 255.0f ? 255.0f : e[3]) * blue[3];
+        } else if (Bt2Story_Calm(w->arg.objId) >= 2) { /* this game's charge-up is white: gold, and he still shows in it (3: Gohan's, weaker) */
+            f32 *v = &calm.color.x, *e = &calm.colorEnd.x;
+            static const f32 gold[4] = { 1.0f, 0.72f, 0.24f, 0.36f };
+            for (i = 0; i < 4; i++) { v[i] = (v[i] > 255.0f ? 255.0f : v[i]) * gold[i]; e[i] = (e[i] > 255.0f ? 255.0f : e[i]) * gold[i]; }
+            if (Bt2Story_Calm(w->arg.objId) == 3) { v[3] *= 0.45f; e[3] *= 0.45f; }
+        }
+        if (calm.interval > 0.15f) { /* EftPtcl_Emit: some in every frame instead, so much weaker */
+            f32 part = EftPtcl_CalmRate(cur0) / count;
+            calm.color.w = (calm.color.w > 255.0f ? 255.0f : calm.color.w) * part;
+            calm.colorEnd.w = (calm.colorEnd.w > 255.0f ? 255.0f : calm.colorEnd.w) * part;
+        }
+    }
+#endif
 
     while (n > 0) {
         p = EftPtcl_AllocPtcl(w);
@@ -823,6 +882,22 @@ void EftPtcl_StepPtcls(EftUPtclWork *w, EftUPtclWork *w2) {
 void EftPtcl_Emit(EftPtclWork *w, EftPtclWork *w2) {
     EftPtclCur *cur = &w->cur;
     s32 n = 0;
+#ifdef PORT
+    extern s32 Bt2Story_Calm(s32 objId);
+    
+    if (cur->interval > 0.15f && Bt2Story_Calm(w->arg.objId)) { /* the same light in every frame, not more in every second one */
+        f32 rate = EftPtcl_CalmRate((EftUPtclCur *)cur);
+        n = (s32)rate;
+        if (n < rate) {
+            n++;
+        }
+        if (n > 0 && EFT_PTCL_MAX - gEftPtcl->used >= n) {
+            EftPtcl_Spawn(w, w2, n);
+        }
+        w->emitTimer = 0.0f;
+        return;
+    }
+#endif
 
     while (w->emitTimer <= 0.0f) {
         s32 free = EFT_PTCL_MAX - gEftPtcl->used;

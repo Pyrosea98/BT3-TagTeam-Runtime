@@ -520,7 +520,7 @@ void EftRushBurst_Emit(s32 objId, EftQTask *task, EftQEmitSet *set) {
     s32 sub;
 
     for (group = 0; group < 0x13; group++) {
-        if (*set->mask & (1 << group)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << group))) { /* round 130: an effect pack without this effect */
             EftQEmitGroupDef *def = set->group[group].def;
 
             for (sub = 0; sub < def->count; sub++) {
@@ -1777,7 +1777,7 @@ void EftCharaFx_Emit(s32 objId, EftQTask *task, EftQEmitSet *set, EftQEmitState 
     s32 sub;
 
     for (group = 0; group < 0x13; group++) {
-        if (*set->mask & (1 << group)) {
+        if (set != NULL && set->mask != NULL && (*set->mask & (1 << group))) { /* round 130: an effect pack without this effect */
             EftQEmitGroupDef *def = set->group[group].def;
 
             for (sub = 0; sub < def->count; sub++) {

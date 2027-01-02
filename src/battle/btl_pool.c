@@ -12,6 +12,11 @@ extern s32 gBtlPoolInitArg;
  * the compiler reloads gBtlPool, which a direct `gBtlPool->arenaMem = x` does not reproduce. */
 #define ARENA_MEM (*&gBtlPool->arenaMem)
 
+#ifdef PORT
+#define BTL_POOL_ROOM 0x1000 /* more in each block: the auras of a BT2 scene */
+#else
+#define BTL_POOL_ROOM 0
+#endif
 s32 BtlPool_CalcArenaSize(void);
 void BtlPool_CarveArenas(void);
 u8 *BtlPool_InitSlot(BtlPoolSlot *slot, s32 size, u8 *mem);
@@ -38,6 +43,37 @@ static void Port_PoolWatch(s32 slot, BtlPoolSlot *s) {
             Port_PoolFull(slot, s->size, s->used);
         }
         sPortPoolPeak[slot] = s->used;
+    }
+}
+/* Round 178: what does not fit an arena gets a block of its own, freed when the arena is emptied, in place of the
+   next arena's first bytes (the same correction as ZENKAI Power's). */
+typedef struct PortPoolSpill {
+    struct PortPoolSpill *next;
+    s32 pad[7];
+} PortPoolSpill;
+static PortPoolSpill *sPortPoolSpill[BTL_POOL_SLOT_COUNT];
+static void *Port_PoolSpillAlloc(s32 slot, s32 aligned) {
+    PortPoolSpill *p = (PortPoolSpill *)Port_GameBigAlloc(aligned + 32);
+
+    if (p == NULL) {
+        p = Heap_Alloc(aligned + 32, 0x20, 0, HEAP_ANY);
+    }
+    if (p == NULL) {
+        return NULL;
+    }
+    p->next = sPortPoolSpill[slot];
+    sPortPoolSpill[slot] = p;
+    return (u8 *)p + 32;
+}
+static void Port_PoolSpillFree(s32 slot) {
+    PortPoolSpill *p = sPortPoolSpill[slot];
+
+    sPortPoolSpill[slot] = NULL;
+    while (p != NULL) {
+        PortPoolSpill *next = p->next;
+
+        Heap_Free(p);
+        p = next;
     }
 }
 static void Port_PoolExtraArenas(void) {
@@ -74,7 +110,11 @@ static s32 Port_PoolGrow(s32 slot) {
 
     return gPortExtraObjs > 1 ? (gPortExtraObjs - 1) * kEach[slot] : 0;
 }
-#define POOL_SIZE(slot, size) BtlPool_AlignUp32((size) + Port_PoolGrow(slot))
+/* Round 178: the logs show arena 1 running past its end in fights of two (the added forms' auras hold more than
+   the disc's), and what ran past it was written over the next arena. Every arena has a quarter more room when the
+   block can come from the port's own memory. */
+static s32 sPortPoolRoom;
+#define POOL_SIZE(slot, size) BtlPool_AlignUp32((size) + (sPortPoolRoom ? (size) / 4 : 0) + Port_PoolGrow(slot))
 #else
 #define POOL_SIZE(slot, size) BtlPool_AlignUp32(size)
 #endif
@@ -90,11 +130,19 @@ void BtlPool_Init(s32 arg) {
 #ifdef PORT
     gBtlPool->arenaMask |= BTL_POOL_ARENA_BIT(9) | BTL_POOL_ARENA_BIT(10);
 #endif
+#ifdef PORT
+    memset(sPortPoolSpill, 0, sizeof(sPortPoolSpill)); /* (what a fight that was not closed left behind is gone) */
+    sPortPoolRoom = 1;
+#endif
     size = BtlPool_CalcArenaSize();
     if (size > 0) {
 #ifdef PORT
         /* (a block larger than the game's is not asked of its heap, which is sized for two fighters) */
-        ARENA_MEM = gPortExtraObjs > 1 ? (u8 *)Port_GameBigAlloc(size) : NULL;
+        ARENA_MEM = (u8 *)Port_GameBigAlloc(size);
+        if (ARENA_MEM == NULL) {
+            sPortPoolRoom = 0;
+            size = BtlPool_CalcArenaSize();
+        }
         if (ARENA_MEM == NULL)
 #endif
         ARENA_MEM = Heap_Alloc(size, 0x20, 0, HEAP_ANY);
@@ -117,6 +165,7 @@ void BtlPool_Term(void) {
                 Port_Dbg3("effect arena: number / size / most used / fighters", i, gBtlPool->slots[i].size, sPortPoolPeak[i], 2 + gPortExtraObjs);
             }
             sPortPoolPeak[i] = 0;
+            Port_PoolSpillFree(i);
         }
     }
     if (sPortArenaMem != NULL) {
@@ -141,6 +190,18 @@ void *BtlPool_Alloc(s32 slot, s32 size) {
     void *ptr;
 
     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(slot)) {
+#ifdef PORT
+        if (s->size > 0 && (s->cur - s->base) + aligned > s->size) {
+            ptr = Port_PoolSpillAlloc(slot, aligned);
+            if (ptr != NULL) {
+                if (sPortPoolPeak[slot] <= s->size) {
+                    Port_PoolFull(slot, s->size, s->used + aligned);
+                    sPortPoolPeak[slot] = s->size + 1;
+                }
+                return ptr;
+            }
+        }
+#endif
         ptr = s->cur;
         s->cur += aligned;
         s->used += aligned;
@@ -170,6 +231,9 @@ void BtlPool_Reset(s32 slot) {
     if (gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(slot)) {
         s->cur = s->base;
         s->used = 0;
+#ifdef PORT
+        Port_PoolSpillFree(slot);
+#endif
     }
 }
 
@@ -277,3 +341,16 @@ s32 BtlPool_AlignUp32(s32 size) {
     }
     return size;
 }
+
+#ifdef PORT
+/* BT2's scenes (bt2_story.c): bytes left in the fullest of the pool's blocks. */
+s32 BtlPool_Left(void) {
+    s32 i, left = 0x7FFFFFFF;
+    for (i = 0; i < BTL_POOL_SLOT_COUNT; i++) {
+        if ((gBtlPool->arenaMask & BTL_POOL_ARENA_BIT(i)) && gBtlPool->slots[i].size - gBtlPool->slots[i].used < left) {
+            left = gBtlPool->slots[i].size - gBtlPool->slots[i].used;
+        }
+    }
+    return left;
+}
+#endif

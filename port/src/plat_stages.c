@@ -26,6 +26,18 @@ int Port_IsAddedStage(int id) {
     return 0;
 }
 
+/* Round 181: a map whose name in maps.txt begins with "-" is a later phase of the one before it: never in a list. */
+int Port_StageHidden(int id) {
+    int i;
+
+    for (i = 0; i < gPortExtraStageCount; i++) {
+        if (gPortExtraStages[i] == id) {
+            return gPortStageNames[i][0] == '-';
+        }
+    }
+    return 0;
+}
+
 typedef struct StageAlias {
     char rel[48];   /* the path the game asks for, under the data root */
     char target[192]; /* where it is served from */

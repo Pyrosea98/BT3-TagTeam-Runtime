@@ -211,6 +211,9 @@ void EftBoltTask_Draw(EftOTask *task) {
     EftOBoltWork *w = task->work;
     s32 *objId = &w->objId;
 
+#ifdef PORT
+    { extern s32 Bt2Story_FirstPicture(void); if (Bt2Story_FirstPicture()) { return; } } /* they are still where he was in the shot before */
+#endif
     if (!BtlCharApi_IsHidden(*objId)) {
         if (BtlScene_IsCharInView(*objId) && BtlCharApi_ObjTestFlagBit21(*objId)) {
             alpha = 0.3f;
@@ -220,6 +223,12 @@ void EftBoltTask_Draw(EftOTask *task) {
     }
 }
 
+#ifdef PORT
+#define SCENE_OBJS 12 /* BTL_OBJ_MAX of btl_obj.h */
+#define SCENE_BOLTS 4 /* characters with lightning at once in a scene */
+static u64 sSceneJoints[SCENE_BOLTS * 100 * 8];
+#endif
+
 /* Init callback of the manager: the joint pool (100 per fighter), the task table and the two texture sets. */
 void EftBoltMgr_Init(EftOTask *task) {
     EftOBoltTex *t;
@@ -228,7 +237,19 @@ void EftBoltMgr_Init(EftOTask *task) {
     gEftBoltPool = BtlPool_Alloc(BtlPool_GetCurrent(), sizeof(EftOBoltPool));
     memset(gEftBoltPool, 0, sizeof(EftOBoltPool));
     gEftBoltPool->count = BtlScene_GetCharCount();
+#ifdef PORT
+    {
+        extern s32 Bt2Story_Active(void); /* bt2_story.c: the characters of a BT2 scene have lightning too */
+        if (Bt2Story_Active()) { gEftBoltPool->count = SCENE_OBJS; }
+    }
+#endif
     gEftBoltPool->max = gEftBoltPool->count * 100;
+#ifdef PORT /* (the battle's effect memory has no room for more than the fighters') */
+    if (gEftBoltPool->count == SCENE_OBJS) {
+        gEftBoltPool->max = SCENE_BOLTS * 100;
+        gEftBoltPool->pool = (void *)sSceneJoints;
+    } else
+#endif
     gEftBoltPool->pool = BtlPool_Alloc(BtlPool_GetCurrent(), gEftBoltPool->max << 6);
     memset(gEftBoltPool->pool, 0, gEftBoltPool->max << 6);
     gEftBoltPool->tasks = BtlPool_Alloc(BtlPool_GetCurrent(), gEftBoltPool->count * 4);
@@ -244,12 +265,18 @@ void EftBoltMgr_Init(EftOTask *task) {
     for (i = 0; i < gEftBoltPool->count; i++) {
         gEftBoltPool->tasks[i] = NULL;
     }
+#ifdef PORT
+    if (gEftBoltPool->count == SCENE_OBJS) { gEftBoltList = BtlTask_CreateChildList(task, SCENE_BOLTS, sizeof(EftOBoltWork)); } else
+#endif
     gEftBoltList = BtlTask_CreateChildList(task, gEftBoltPool->count, sizeof(EftOBoltWork));
 }
 
 /* Term callback of the manager. */
 void EftBoltMgr_Term(void) {
     BtlPool_Free(BtlPool_GetCurrent(), gEftBoltPool->tasks);
+#ifdef PORT
+    if ((void *)gEftBoltPool->pool != (void *)sSceneJoints)
+#endif
     BtlPool_Free(BtlPool_GetCurrent(), gEftBoltPool->pool);
     BtlPool_Free(BtlPool_GetCurrent(), gEftBoltPool);
     gEftBoltPool = NULL;
@@ -298,6 +325,16 @@ s32 EftBolt_Disable(s32 objId) {
     }
     return 1;
 }
+
+#ifdef PORT
+/* At once, before the character of a BT2 scene is removed. */
+void EftBolt_Kill(s32 objId) {
+    if (gEftBoltPool != NULL && objId < gEftBoltPool->count && gEftBoltPool->tasks[objId] != NULL) {
+        ((EftOBoltWork *)gEftBoltPool->tasks[objId]->work)->flags |= 4;
+    }
+}
+s32 EftBolt_Ready(void) { return gEftBoltPool != NULL; }
+#endif
 
 /* ---- effect pack part kind 2: rays ------------------------------------------------------------------------ */
 
@@ -513,10 +550,28 @@ void EftRays_Draw(EftOTask *task) {
 
     if (!BtlScene_IsEffectHidden(arg->chr, arg->type)) {
         ray = (EftRay *)List_GetHead(&w->list);
+#ifdef PORT
+        { extern s32 Bt2Story_BlueRays(s32 objId, Vec4 *pos); Bt2Story_BlueRays(arg->chr, &w->pos); }
+#endif
         Vu0Cur_Push();
         Vu0Cur_LoadMtx(&gBtlCamView->screenMtx);
         for (; ray != NULL; ray = (EftRay *)List_GetNext(&ray->node)) {
             if (ray->flags & 1) {
+#ifdef PORT
+                { extern s32 Bt2Story_SoftRays(s32 objId, f32 *wide); /* bt2_story.c */
+                  f32 haze[2];
+                  s32 soft = Bt2Story_SoftRays(arg->chr, haze);
+                  if (soft < 0) { continue; }
+                  if (soft) { /* a wide weak one around each: no hard edges */
+                      f32 len = ray->len, alpha = w->alpha;
+                      ray->len = len * haze[0]; w->alpha = alpha * haze[1];
+                      EftRays_DrawRay(w, ray);
+                      ray->len = len; w->alpha = alpha * soft / 256.0f;
+                      EftRays_DrawRay(w, ray);
+                      w->alpha = alpha;
+                      continue;
+                  } }
+#endif
                 EftRays_DrawRay(w, ray);
             }
         }
@@ -589,6 +644,10 @@ void EftRays_DrawRay(EftRays *w, EftRay *ray) {
     color.y = rect->color.g * ray->col[1];
     color.z = rect->color.b * ray->col[2];
     color.w = rect->color.a * w->alpha;
+#ifdef PORT
+    { extern s32 Bt2Story_BlueRays(s32 objId, Vec4 *pos); /* bt2_story.c: Cell's Kamehameha is blue, and these are violet */
+      if (Bt2Story_BlueRays(w->arg.chr, NULL)) { color.x *= 0.5f; color.y *= 1.45f; } }
+#endif
     color.x = EFT_RAYS_CLAMP(color.x, 0.0f, 255.0f);
     color.y = EFT_RAYS_CLAMP(color.y, 0.0f, 255.0f);
     color.z = EFT_RAYS_CLAMP(color.z, 0.0f, 255.0f);
