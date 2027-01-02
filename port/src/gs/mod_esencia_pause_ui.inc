@@ -107,7 +107,7 @@ static void esencia_pause_detail(ImDrawList *d,ImFont *font,const char *utf8,
     struct Token {const char *native; const char *text; int glyph;};
     static const Token tokens[]={
         {"○","",MP_CIRCLE},{"□","",MP_SQUARE},{"△","",MP_TRIANGLE},{"×","",MP_CROSS},
-        {"←","",MP_LEFT},{"→","",MP_RIGHT},{"↑","↑",-1},{"↓","↓",-1},
+        {"←","",MP_LEFT},{"→","",MP_RIGHT},{"↑","",MP_UP},{"↓","",MP_DOWN},
         {"Ｆ㊧","←",-1},{"Ｆ㊨","→",-1},{"＋","+",-1},{"／","/",-1},
         {"（","(",-1},{"）",")",-1},{"Ｒ３","",MP_R3},{"Ｌ２","",MP_L2},
         {"Ｌ１","L1",-1},{"Ｌ３","L3",-1},{"Ｒ１","R1",-1},{"Ｒ２","R2",-1},

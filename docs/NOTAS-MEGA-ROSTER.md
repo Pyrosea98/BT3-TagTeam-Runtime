@@ -721,6 +721,7 @@ Guía para quien lo integre: `docs/port/rounds_178_184.md`.
   abruman (12, 15 o 18 segundos según los rivales; se repite tras 30), con una onda que aparta sin dañar y un hueco final en que pierde el interés; y
   **«Destructor»**, a la tercera o por debajo del 30 % de vida, hasta el final. Recupera un 5 % y un 12 % de vida, nunca más del 20 % por pelea ni
   más de lo perdido en esa paliza. Ojo, collar y aura propios. Ajuste `beerus_serious`.
+- **220, corrección 4 de Pyrosea98:** la lista de ataques de General Blue muestra «¡Chispa de motor cohete!» y las flechas arriba y abajo salen con los iconos del mando. Sus definitivos ya estaban desde la 208.
 - **219, Bills desgastado:** contra tres o más, «Se acabó el juego» salta también al bajar del 60 % de vida aunque lo desgasten poco a poco (una vez por pelea). El
   informe de la CPU ya no cuenta como golpes los cambios de su barra de vida, y el aviso de «personaje retenido» espera a que acabe una fusión.
 - **200, remate cinematográfico:** si una técnica derriba al último rival, el ganador se queda solo en pantalla en la pose del golpe y la cámara se le acerca a la cara; después sigue la escena de victoria de siempre. Vale para el jugador y para la CPU, en combates locales. Cuatro encuadres, uno propio para los duelos famosos (`dramatic_finish`). Idea y encuadre de Pyrosea98; sus cinco duelos con guion propio no están.

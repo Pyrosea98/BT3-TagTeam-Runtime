@@ -1656,6 +1656,58 @@ static int skill_emit_entry(uint16_t *out, int cap, int icon, int cost, const ch
     return n;
 }
 
+/* Round 220, after Pyrosea98's hotfix 4: the Spanish list of General Blue lacks his fifth technique, which the other
+   languages have. It goes in before the next page; the script of the disc is not touched. Four bars, what those lists
+   say and what it costs here (round 208). */
+static void skill_blue_ultimate(void *textSlot) {
+    extern unsigned Port_BattleTextAlloc(int size);
+    unsigned addr = 0;
+    const uint16_t *src;
+    uint16_t *out, row[160];
+    int i, len, insert = -1, fourth = -1, entries = 0, extra;
+
+    if (textSlot == NULL) return;
+    memcpy(&addr, textSlot, sizeof(addr));
+    if (addr == 0) return;
+    src = (const uint16_t *)(uintptr_t)addr;
+    for (len = 0; len < 0x8000 && src[len] != 0; len++) {}
+    if (len < 12 || len == 0x8000) return;
+    for (i = 0; i + 6 < len; i++) {
+        if (i && src[i - 1] != '\n' && src[i - 1] != 0xFEFF) continue;
+        if (src[i] != '!' || src[i + 1] != 'F') continue;
+        if (src[i + 2] == '$' && src[i + 3] != '0') { if (src[i + 3] == '1') insert = i; break; }
+        if (src[i + 2] == '*' && ++entries == 4) fourth = i;
+    }
+    if (insert < 0 || entries != 4 || fourth < 0 || !skill_has(src + fourth, insert - fourth, "Skewer!")) return;
+    extra = skill_name_units(row, 160, "!F*140\302\241Chispa de motor cohete!\n"
+        "!1#<PAD=\357\274\254\357\274\222\357\274\213\342\206\223\357\274\213\342\226\263>\n"
+        "!2#<PAD=\342\200\240\344\270\213\357\274\213\342\205\241\345\277\205\357\274\221>\n"
+        "!8#<PAD=\357\274\262\357\274\221\357\274\213\342\206\223\357\274\213\342\226\263>\n"
+        "!4#<PAD=\357\274\254\357\274\221\357\274\213\342\206\223\357\274\213\342\226\263>\n");
+    if (extra <= 0 || extra >= 160 || (out = (uint16_t *)(uintptr_t)Port_BattleTextAlloc((len + extra + 1) * 2)) == NULL) return;
+    memcpy(out, src, (size_t)insert * 2);
+    memcpy(out + insert, row, (size_t)extra * 2);
+    memcpy(out + insert + extra, src + insert, (size_t)(len + 1 - insert) * 2);
+    addr = (unsigned)(uintptr_t)out;
+    memcpy(textSlot, &addr, sizeof(addr));
+    fprintf(stderr, "bt3: skill list: character 150 gets its fifth technique\n");
+}
+/* (the tests) BT3_SKILL_DUMP=1: the list as it is, in the log */
+static void skill_dump(int chara, int costume, const char *when, void *textSlot) {
+    unsigned addr = 0; const uint16_t *s; int i;
+    if (getenv("BT3_SKILL_DUMP") == NULL || textSlot == NULL) return;
+    memcpy(&addr, textSlot, sizeof(addr));
+    if (addr == 0) return;
+    fprintf(stderr, "skill dump %s %d %d:\n", when, chara, costume);
+    for (s = (const uint16_t *)(uintptr_t)addr, i = 0; i < 1400 && s[i]; i++) {
+        unsigned c = s[i];
+        if (c < 0x80) fputc((int)c, stderr);
+        else if (c < 0x800) fprintf(stderr, "%c%c", 0xC0 | c >> 6, 0x80 | (c & 63));
+        else fprintf(stderr, "%c%c%c", 0xE0 | c >> 12, 0x80 | (c >> 6 & 63), 0x80 | (c & 63));
+    }
+    fprintf(stderr, "\nskill dump end\n");
+}
+
 void Port_PatchSkillText(int chara, int costume, void *param, void *textSlot) {
     unsigned char *p = (unsigned char *)param;
     uint16_t *src;
@@ -1858,6 +1910,8 @@ if (chara == 29 && costume == 4) {
             recipeSlots[liveFusion++] = i;
         }
     }
+    skill_dump(chara, costume, "before", textSlot);
+    if (chara == 150) { skill_blue_ultimate(textSlot); skill_dump(chara, costume, "after", textSlot); }
     if (!rewriteForms && liveTrans == 0 && liveFusion == 0) {
         return; /* (nothing to list) */
     }
